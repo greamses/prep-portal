@@ -1,0 +1,293 @@
+#!/usr/bin/env node
+/* ============================================================================
+   RENDER A PREPBOT FILM TO A VIDEO FILE — no screen sharing, no watching
+   ----------------------------------------------------------------------------
+   *"I sent the media recorded video to my phone and it cuts after some
+   seconds. I was hoping I can just click and download the video without
+   watching it."*
+
+   Runs on a GitHub Actions machine (.github/workflows/render-film.yml), or
+   on any computer with Node, Chrome (Playwright) and ffmpeg:
+
+     node scripts/render-film/render.mjs --film sim-eq [--voice <id>|dansum] [--out out]
+
+   1. The site is served from this checkout; a headless Chrome opens
+      tools/render/?film=<id>: PrepBot's real TV, its screen filling a
+      1920 x 1080 window.
+   2. PICTURE: Chrome's screencast streams every frame it paints, each with
+      its time; frames go straight into ffmpeg at a constant 30 a second (a
+      frame that does not change is repeated), so the video keeps the film's
+      own time however busy the machine is.
+   3. SOUND: every line PrepBot says is fetched from ElevenLabs here (the
+      lesson voice: the same model, settings and lines-either-side the site
+      uses — server/routes/tts.js), cached in .render-cache so a line is paid
+      for once; a line the admin KEPT in the film editor plays from its
+      recording instead. The page reports when each line and each drawing
+      sound starts; ffmpeg lays the real files at those moments.
+   4. The file: H.264 + AAC MP4 with its index at the front (+faststart),
+      which phones, WhatsApp and YouTube all play to the end. Beside it,
+      <id>.json: the title and a description with chapter times.
+
+   Env: ELEVENLABS_API_KEY (the voice), FFMPEG (default "ffmpeg"),
+        CHROME_PATH (optional), PLAYWRIGHT_PATH (optional, a path to the module).
+   ========================================================================== */
+
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
+const FILM = arg("film");
+if (!FILM) { console.error("usage: render.mjs --film <id> [--voice <id>|dansum] [--out dir] [--encode 0]"); process.exit(2); }
+const OUT = path.resolve(ROOT, arg("out", "out"));
+const ENCODE = arg("encode", "1") !== "0";
+const FPS = Number(arg("fps", 30));
+const W = Number(arg("width", 1920)), H = Number(arg("height", 1080));
+const MAX_MIN = Number(arg("max-minutes", 45));
+const FFMPEG = process.env.FFMPEG || "ffmpeg";
+const API_KEY = process.env.ELEVENLABS_API_KEY || "";
+const CACHE = path.join(ROOT, ".render-cache");
+const TTS = path.join(CACHE, "tts"), KEPT = path.join(CACHE, "kept"), SFX = path.join(CACHE, "sfx");
+for (const d of [OUT, TTS, KEPT, SFX]) fs.mkdirSync(d, { recursive: true });
+const log = (...a) => console.log(`[render ${FILM}]`, ...a);
+
+/* ── the voice: as server/routes/tts.js says a lesson line ─────────────────── */
+const ALICE = "Xb7hH8MSUJpSbSDYk0k2";
+const MODEL = "eleven_multilingual_v2";
+const SETTINGS = { stability: 0.5, similarity_boost: 0.8, style: 0.12, use_speaker_boost: true, speed: 0.94 };
+let VOICE = arg("voice", ALICE);
+
+async function resolveVoice() {
+  if (VOICE !== "dansum") return;
+  const r = await fetch("https://api.elevenlabs.io/v1/voices", { headers: { "xi-api-key": API_KEY } });
+  const { voices = [] } = r.ok ? await r.json() : {};
+  const name = (v) => String(v.name || "").trim().toLowerCase();
+  const hit = voices.find((v) => name(v) === "dansum") || voices.find((v) => name(v).includes("dansum"));
+  VOICE = hit ? hit.voice_id : ALICE;
+  log("voice dansum ->", hit ? VOICE : "not found, Alice");
+}
+
+let paid = 0, reused = 0;
+async function tts(text, prev, next) {
+  const p = String(prev || "").slice(-600).trim(), n = String(next || "").slice(-600).trim().slice(0, 600);
+  const key = crypto.createHash("sha1").update(JSON.stringify([VOICE, MODEL, SETTINGS, p, text, n])).digest("hex");
+  const file = path.join(TTS, `${key}.mp3`);
+  if (fs.existsSync(file)) { reused++; return `/__render/audio/${key}.mp3`; }
+  /* TESTING WITHOUT A KEY: a silent line as long as the words would take to say (2.6 words a second) */
+  if (!API_KEY && process.env.RENDER_FAKE_VOICE === "1") {
+    const secs = Math.max(0.6, text.split(/\s+/).length / 2.6), rate = 8000, n = Math.round(secs * rate);
+    const wav = Buffer.alloc(44 + n * 2);
+    wav.write("RIFF", 0); wav.writeUInt32LE(36 + n * 2, 4); wav.write("WAVEfmt ", 8); wav.writeUInt32LE(16, 16);
+    wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(rate, 24); wav.writeUInt32LE(rate * 2, 28);
+    wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write("data", 36); wav.writeUInt32LE(n * 2, 40);
+    fs.writeFileSync(path.join(TTS, `${key}.wav`), wav);
+    return `/__render/audio/${key}.wav`;
+  }
+  if (!API_KEY) throw new Error("ELEVENLABS_API_KEY is not set: the film would have no voice");
+  let plain = false;
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${VOICE}`, {
+      method: "POST",
+      headers: { "xi-api-key": API_KEY, "Content-Type": "application/json", Accept: "audio/mpeg" },
+      body: JSON.stringify({
+        text, model_id: MODEL,
+        voice_settings: plain ? { stability: 0.5, similarity_boost: 0.8 } : SETTINGS,
+        ...(p && !plain ? { previous_text: p } : {}),
+        ...(n && !plain ? { next_text: n } : {}),
+      }),
+    });
+    if (r.ok) {
+      fs.writeFileSync(file, Buffer.from(await r.arrayBuffer()));
+      paid++;
+      return `/__render/audio/${key}.mp3`;
+    }
+    const body = (await r.text().catch(() => "")).slice(0, 200);
+    if ([400, 422].includes(r.status) && !plain) { plain = true; continue; }
+    if (r.status === 429 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, attempt * 3000)); continue; }
+    throw new Error(`ElevenLabs ${r.status}: ${body}`);
+  }
+  throw new Error("ElevenLabs kept failing");
+}
+
+/* ── the site, served from this checkout ───────────────────────────────────── */
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
+  ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+  ".webp": "image/webp", ".gif": "image/gif", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".woff2": "font/woff2", ".woff": "font/woff",
+  ".ttf": "font/ttf", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json", ".txt": "text/plain" };
+const server = http.createServer((req, res) => {
+  try {
+    let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    let file;
+    if (p.startsWith("/__render/audio/")) file = path.join(TTS, path.basename(p));
+    else {
+      file = path.join(ROOT, p);
+      if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
+      if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+    }
+    if (!fs.existsSync(file)) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(file).toLowerCase()] || "application/octet-stream", "Cache-Control": "no-store" });
+    fs.createReadStream(file).pipe(res);
+  } catch { res.writeHead(500).end(); }
+});
+await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+const BASE = `http://127.0.0.1:${server.address().port}`;
+
+/* ── the browser ───────────────────────────────────────────────────────────── */
+const pw = await import(process.env.PLAYWRIGHT_PATH ? pathToFileURL(process.env.PLAYWRIGHT_PATH).href : "playwright");
+const chromium = pw.chromium || pw.default?.chromium;
+await resolveVoice();
+const browser = await chromium.launch({
+  headless: true,
+  executablePath: process.env.CHROME_PATH || undefined,
+  args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio", "--hide-scrollbars", "--force-color-profile=srgb"],
+});
+const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 1, serviceWorkers: "block" });
+const page = await ctx.newPage();
+page.on("pageerror", (e) => log("page error:", e.message.slice(0, 200)));
+await page.addInitScript(() => {
+  try {
+    localStorage.setItem("pp-film-sfx", "on");
+    localStorage.setItem("prepbot-voice", "talk");
+    localStorage.setItem("prepbot-bubble", "off");     // no subtitles in the video
+  } catch { /* fine */ }
+});
+/* the site's own server is not here: its API answers "unavailable" at once instead of hanging */
+await page.route("**/api/**", (r) => r.fulfill({ status: 503, body: "" }));
+
+const said = [], sounds = [], steps = [];
+let ended = null;
+const endP = new Promise((ok) => { ended = ok; });
+await page.exposeFunction("__ppRenderVoice", (text, prev, next) => tts(text, prev, next));
+await page.exposeFunction("__ppRenderSaid", (src, t) => { said.push({ src, t }); });
+await page.exposeFunction("__ppRenderSfx", (name, t) => { sounds.push({ name, t }); });
+await page.exposeFunction("__ppRenderStep", (i, chapter, t) => { steps.push({ i, chapter, t }); });
+await page.exposeFunction("__ppRenderEnd", () => ended());
+
+log("opening", `${BASE}/tools/render/?film=${FILM}`);
+await page.goto(`${BASE}/tools/render/?film=${encodeURIComponent(FILM)}`, { waitUntil: "load", timeout: 120000 });
+await page.waitForFunction(() => window.__renderReady === true, null, { timeout: 120000 });
+const meta = await page.evaluate(() => window.__renderFilm);
+
+/* ── the picture: the screencast, straight into ffmpeg ─────────────────────── */
+const videoPath = path.join(OUT, `${FILM}.video.mp4`);
+const ff = ENCODE ? spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-",
+  "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), videoPath], { stdio: ["pipe", "inherit", "inherit"] }) : null;
+const ffDone = ff ? once(ff, "exit") : Promise.resolve([0]);
+let t0 = null, last = null, written = 0, queue = Promise.resolve();
+const put = async (buf) => {
+  written++;
+  if (ff && !ff.stdin.write(buf)) await once(ff.stdin, "drain");
+};
+const upTo = async (t) => { const n = Math.round(((t - t0) / 1000) * FPS) - written; for (let i = 0; i < n; i++) await put(last); };
+const cdp = await ctx.newCDPSession(page);
+cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
+  cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+  const t = metadata.timestamp * 1000;
+  const buf = Buffer.from(data, "base64");
+  queue = queue.then(async () => {
+    if (t0 === null) t0 = t;
+    if (last) await upTo(t);
+    last = buf;
+  });
+});
+await cdp.send("Page.startScreencast", { format: "jpeg", quality: 92, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
+for (let i = 0; i < 50 && t0 === null; i++) await new Promise((ok) => setTimeout(ok, 100));
+if (t0 === null) t0 = Date.now();
+await new Promise((ok) => setTimeout(ok, 800));      // a still beat before the curtain moves
+log("playing");
+await page.evaluate(() => window.__renderGo());
+
+const cap = setTimeout(() => { log(`stopping at the ${MAX_MIN}-minute cap`); ended(); }, MAX_MIN * 60000);
+let lastNote = Date.now();
+const ticker = setInterval(() => { if (Date.now() - lastNote > 30000) { lastNote = Date.now(); log(`${Math.round((Date.now() - t0) / 1000)} s rendered, ${said.length} lines said`); } }, 5000);
+await endP;
+clearTimeout(cap); clearInterval(ticker);
+await new Promise((ok) => setTimeout(ok, 1800));     // the last picture holds a moment
+const tEnd = Date.now();
+await cdp.send("Page.stopScreencast").catch(() => {});
+await queue;
+if (last) await upTo(tEnd);
+if (ff) { ff.stdin.end(); const [code] = await ffDone; if (code) throw new Error(`ffmpeg (video) exited ${code}`); }
+log(`${((tEnd - t0) / 1000).toFixed(1)} s, ${written} frames, ${said.length} lines (${paid} new, ${reused} cached), ${sounds.length} sounds`);
+
+/* ── the sound ─────────────────────────────────────────────────────────────── */
+const fileFor = async (src) => {
+  if (src.includes("/__render/audio/")) return path.join(TTS, path.basename(new URL(src, BASE).pathname));
+  if (src.startsWith("data:")) {
+    const f = path.join(KEPT, `${crypto.createHash("sha1").update(src).digest("hex")}.mp3`);
+    if (!fs.existsSync(f)) fs.writeFileSync(f, Buffer.from(src.slice(src.indexOf(",") + 1), "base64"));
+    return f;
+  }
+  const f = path.join(KEPT, `${crypto.createHash("sha1").update(src).digest("hex")}.mp3`);    // a kept recording
+  if (!fs.existsSync(f)) { const r = await fetch(src); if (!r.ok) return null; fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())); }
+  return f;
+};
+const tracks = [];
+for (const s of said) { const f = await fileFor(s.src); if (f) tracks.push({ f, at: s.t - t0, vol: 1 }); }
+for (const name of [...new Set(sounds.map((s) => s.name))]) {
+  const f = path.join(SFX, `${name}.wav`);
+  if (!fs.existsSync(f)) {
+    const b64 = await page.evaluate(async (n) => (await import("/utils/components/workbook/film-fx.js")).renderSfxWav(n), name);
+    if (b64) fs.writeFileSync(f, Buffer.from(b64, "base64"));
+  }
+}
+for (const s of sounds) { const f = path.join(SFX, `${s.name}.wav`); if (fs.existsSync(f)) tracks.push({ f, at: s.t - t0, vol: 0.55 }); }
+await browser.close();
+server.close();
+
+const keep = tracks.filter((t) => t.at >= 0 && t.at < tEnd - t0).sort((a, b) => a.at - b.at).slice(0, 900);
+fs.writeFileSync(path.join(OUT, `${FILM}.timeline.json`), JSON.stringify({ t0, ms: tEnd - t0, steps, said, sounds }, null, 1));
+
+/* ── the description: the chapters YouTube shows (first at 0:00, at least 10 s apart) ── */
+const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const chapters = [];
+for (const st of steps) {
+  if (!st.chapter) continue;
+  const at = chapters.length ? st.t - t0 : 0;
+  if (chapters.length && at - chapters[chapters.length - 1].at < 10000) continue;
+  chapters.push({ at, name: st.chapter });
+}
+const TAG = { percent: "percentages", ratio: "ratio", patterns: "patterns", averages: "averages", soroban: "soroban", geometry: "geometry", algebra: "algebra" };
+const description = [
+  `${meta.name} | PrepBot TV`, "",
+  "PrepBot works it through step by step: every step is drawn on the board and said out loud, so you see WHY it works, not just the answer. Pause at any step and try the next one yourself.", "",
+  ...(chapters.length >= 3 ? ["Chapters", ...chapters.map((c) => `${fmt(c.at)} ${c.name}`), ""] : []),
+  "Practise this, and many more like it, at https://www.prepportal.com.ng", "",
+  ["#PrepBot", "#maths", TAG[meta.topic] ? `#${TAG[meta.topic]}` : "", "#mathstutorial", "#learnmaths"].filter(Boolean).join(" "),
+].join("\n");
+const finalPath = path.join(OUT, `${FILM}.mp4`);
+fs.writeFileSync(path.join(OUT, `${FILM}.json`), JSON.stringify({
+  id: FILM, title: `${meta.name} | PrepBot TV`.slice(0, 100), description, file: `${FILM}.mp4`,
+  tags: ["PrepBot", "maths", "math tutorial", TAG[meta.topic] || "maths", "Prep Portal"], seconds: Math.round((tEnd - t0) / 1000),
+}, null, 1));
+
+if (!ENCODE) { log("--encode 0: timeline and description written, no video made"); process.exit(0); }
+
+/* the voice and the sounds laid at their moments, mixed under the picture; the index at the front */
+const ffArgs = ["-y", "-loglevel", "error", "-i", videoPath];
+keep.forEach((t) => ffArgs.push("-i", t.f));
+if (keep.length) {
+  const lines = keep.map((t, i) => {
+    const ms = Math.round(t.at);
+    return `[${i + 1}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,adelay=${ms}|${ms},volume=${t.vol}[a${i}]`;
+  });
+  lines.push(`${keep.map((_, i) => `[a${i}]`).join("")}amix=inputs=${keep.length}:normalize=0:dropout_transition=0,alimiter=limit=0.95[aout]`);
+  const script = path.join(OUT, `${FILM}.mix.txt`);
+  fs.writeFileSync(script, lines.join(";\n"));
+  ffArgs.push("-filter_complex_script", script, "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k",
+    "-t", String((tEnd - t0) / 1000));
+} else {
+  ffArgs.push("-c", "copy");
+}
+ffArgs.push("-movflags", "+faststart", finalPath);
+const mix = spawn(FFMPEG, ffArgs, { stdio: ["ignore", "inherit", "inherit"] });
+const [code] = await once(mix, "exit");
+if (code) throw new Error(`ffmpeg (mix) exited ${code}`);
+fs.rmSync(videoPath, { force: true });
+log("done:", finalPath, `${(fs.statSync(finalPath).size / 1048576).toFixed(1)} MB`);
+process.exit(0);

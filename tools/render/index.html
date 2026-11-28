@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+    <!-- seo:head -->
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- /seo:head -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Film render | Prep Portal</title>
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&family=Shantell+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/utils/components/theme.css" />
+  <link rel="stylesheet" href="/utils/components/components.css" />
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #14130f; cursor: none; }
+    * { cursor: none !important; }
+  </style>
+</head>
+<body>
+  <!-- THE RENDER STAGE (scripts/render-film/render.mjs). A headless browser opens this at 1920 x 1080:
+       the film plays in PrepBot's real TV, in its recording layout (the screen alone, filling the
+       window), and the renderer captures the frames and lays the voice and the effects on a
+       soundtrack. Nothing here is for people: it waits to be told to go. -->
+  <script type="module">
+    import { playLesson, FILMS } from "/utils/components/workbook/tv-lessons.js";
+    const id = new URLSearchParams(location.search).get("film") || "sim-eq";
+    const film = FILMS.find((f) => f.id === id);
+    window.__renderFilm = { id, name: film?.name || id, of: film?.of || "", topic: film?.topic || "" };
+    playLesson(id, film?.name || "");
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    for (let i = 0; i < 300 && !document.querySelector(".mm-tv-overlay [data-tv='play']"); i++) await wait(100);
+    const box = document.querySelector(".mm-tv-overlay");
+    box?.classList.add("mm-tv-overlay--rec");
+    window.__renderGo = () => box?.querySelector("[data-tv='play']")?.click();
+    await wait(1500);              // the set lays itself out at the recording size
+    window.__renderReady = !!box;
+  </script>
+</body>
+</html>

@@ -42,3 +42,7 @@ exam-archive/national/waec/english/*.js
 exam-archive/national/waec/physics/*.js
 exam-archive/national/waec/chemistry/chemistry-2024.js
 exam-archive/national/jamb/chemistry/*.js
+
+# film renders
+.render-cache
+out

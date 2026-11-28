@@ -1,0 +1,93 @@
+name: Render film
+run-name: Render ${{ inputs.film }}
+
+# Makes a PrepBot TV film into a proper MP4 on GitHub's machines — no screen sharing, nobody
+# watching (scripts/render-film/render.mjs): the real TV in a headless Chrome, its frames
+# streamed into ffmpeg, PrepBot's voice from ElevenLabs (cached between runs, so a line is paid
+# for once) and the drawing sounds laid on the soundtrack where they happen. H.264 + AAC with
+# the index at the front, so it plays to the end on a phone.
+#
+# The file is put on the "films" release, so it downloads straight from:
+#   https://github.com/greamses/prep-portal/releases/download/films/<film>.mp4
+# and, if asked, uploaded to the PrepBot YouTube channel (scripts/render-film/youtube.mjs).
+#
+# Run it from the TV's "Make video" key (admin), or here: Actions > Render film > Run workflow.
+# Secrets: ELEVENLABS_API_KEY; for YouTube YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN.
+
+on:
+  workflow_dispatch:
+    inputs:
+      film:
+        description: "Film id (as in utils/components/workbook/tv-lessons.js FILMS, e.g. sim-eq, ratio-what)"
+        required: true
+      youtube:
+        description: "Upload to YouTube?"
+        type: choice
+        options: [private, unlisted, public, "no"]
+        default: private
+      voice:
+        description: "ElevenLabs voice id, or dansum (Teacher Dansum's own). Default: Alice"
+        default: Xb7hH8MSUJpSbSDYk0k2
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-film-${{ inputs.film }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: ffmpeg and a browser
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-noto-core fonts-noto-color-emoji > /dev/null
+          ffmpeg -version | head -1
+          npm install --no-save --no-audit --no-fund playwright@1.65.1
+          npx playwright install --with-deps chromium
+
+      # every line ever said, kept between runs: a re-render pays only for lines that changed
+      - uses: actions/cache@v4
+        with:
+          path: .render-cache
+          key: render-cache-${{ github.run_id }}
+          restore-keys: render-cache-
+
+      - name: Render
+        env:
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          FILM: ${{ inputs.film }}
+          VOICE: ${{ inputs.voice }}
+        run: |
+          case "$FILM" in *[!a-z0-9-]*|"") echo "not a film id: $FILM"; exit 1;; esac
+          node scripts/render-film/render.mjs --film "$FILM" --voice "$VOICE" --out out
+
+      - name: Put it on the films release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILM: ${{ inputs.film }}
+        run: |
+          gh release view films > /dev/null 2>&1 || gh release create films --title "PrepBot TV films" --notes "Rendered PrepBot TV films. Each file: <film id>.mp4" --latest=false
+          gh release upload films "out/$FILM.mp4" --clobber
+          URL="https://github.com/${{ github.repository }}/releases/download/films/$FILM.mp4"
+          echo "**Download:** $URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Size: $(du -h "out/$FILM.mp4" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to YouTube
+        if: ${{ inputs.youtube != 'no' }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          FILM: ${{ inputs.film }}
+          PRIVACY: ${{ inputs.youtube }}
+        run: node scripts/render-film/youtube.mjs --meta "out/$FILM.json" --privacy "$PRIVACY" --thumb "tools/film-thumbnail/png/$FILM.png"

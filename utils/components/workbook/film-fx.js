@@ -132,6 +132,10 @@ export const SFX = Object.keys(MAKERS);
 /** Play one effect, `delay` seconds from now. Quiet, short, and never an error. */
 export function sfx(name, delay = 0) {
   if (!sfxOn() || !MAKERS[name]) return;
+  /* a film being rendered to a video file (scripts/render-film) puts the effect on its soundtrack */
+  if (typeof window !== "undefined" && typeof window.__ppRenderSfx === "function") {
+    try { window.__ppRenderSfx(name, Date.now() + Math.max(0, delay) * 1000); } catch { /* not rendering */ }
+  }
   try {
     const a = audio();
     if (!a) return;
@@ -202,4 +206,37 @@ export function transition(stage, kind = "wipe", gsap = null, opts = {}) {
   const done = () => d.remove();
   if (tw && typeof tw.eventCallback === "function") tw.eventCallback("onComplete", done);
   else setTimeout(done, 1000);
+}
+
+
+/**
+ * ONE EFFECT AS A WAV FILE (base64), made offline: the renderer (scripts/render-film) lays these on a
+ * video's soundtrack where the film played them. The same makers, through the same limiter.
+ */
+export async function renderSfxWav(name) {
+  const make = MAKERS[name];
+  if (!make || typeof OfflineAudioContext === "undefined") return null;
+  const rate = 48000, off = new OfflineAudioContext(2, Math.ceil(rate * 1.6), rate);
+  const keep = master, keepNoise = noiseBuf;
+  master = off.createGain();
+  master.gain.value = 0.85;
+  const limit = off.createDynamicsCompressor();
+  limit.threshold.value = -10; limit.knee.value = 6; limit.ratio.value = 8; limit.attack.value = 0.003; limit.release.value = 0.12;
+  master.connect(limit).connect(off.destination);
+  noiseBuf = null;
+  try { make(off, 0.01); } finally { /* restored below, after rendering */ }
+  const buf = await off.startRendering();
+  master = keep; noiseBuf = keepNoise;
+  /* 16-bit PCM WAV */
+  const ch = [buf.getChannelData(0), buf.getChannelData(1)], n = buf.length;
+  const out = new DataView(new ArrayBuffer(44 + n * 4));
+  const str = (o, t) => [...t].forEach((c, i) => out.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); out.setUint32(4, 36 + n * 4, true); str(8, "WAVE"); str(12, "fmt ");
+  out.setUint32(16, 16, true); out.setUint16(20, 1, true); out.setUint16(22, 2, true); out.setUint32(24, rate, true);
+  out.setUint32(28, rate * 4, true); out.setUint16(32, 4, true); out.setUint16(34, 16, true); str(36, "data"); out.setUint32(40, n * 4, true);
+  for (let i = 0, o = 44; i < n; i++) for (let c = 0; c < 2; c++, o += 2) out.setInt16(o, Math.max(-1, Math.min(1, ch[c][i])) * 0x7fff, true);
+  let bin = "";
+  const bytes = new Uint8Array(out.buffer);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }

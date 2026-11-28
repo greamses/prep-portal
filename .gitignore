@@ -19,3 +19,7 @@ writing/activity/flip-template.html
 
 # secrets pulled from Vercel (vercel env pull)
 .env.*
+
+# film renders (scripts/render-film): the voice cache and the output
+.render-cache/
+out/

@@ -278,6 +278,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
     `<button class="mm-tv-btn" data-tv="cc" type="button" aria-pressed="false" aria-label="Subtitles" data-tip="Subtitles: PrepBot's words on the screen (T)">${UI.speech(22)}</button>` +
     `<button class="mm-tv-btn" data-tv="full" type="button" aria-label="Fullscreen" title="Full screen (F)" aria-keyshortcuts="F">${ICON_FULLSCREEN}</button>` +
     `<button class="mm-tv-btn" data-tv="hide" type="button" aria-label="Hide the controls for more room" data-tip="Hide the controls for more room (C)" aria-keyshortcuts="C">${ICON_TUCK}</button>` +
+    (onEdit && filmId ? `<button class="mm-tv-btn" data-tv="make" type="button" aria-label="Make a video file on GitHub" data-tip="Make a video file on GitHub: no watching, no screen share. A phone-ready MP4, and a private upload to YouTube">${UI.youtube(22)}</button>` : "") +
     (onEdit && filmId ? `<button class="mm-tv-btn" data-tv="rec" type="button" aria-label="Record this film to a video file" data-tip="Record this film to a video file: it plays from the start and downloads when it ends (Esc stops early)">${UI.video(22)}</button>` : "") +
     (onEdit && filmId ? `<button class="mm-tv-btn" data-tv="desc" type="button" aria-label="YouTube description with timestamps" data-tip="YouTube description with timestamps, to copy">${UI.doc(22)}</button>` : "") +
     `</div></div></div></div>` +
@@ -409,6 +410,8 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
       if (mine !== token || closed) return;
     }
     steps[index].show?.(stage, { gsap, instant: !gsap });
+    /* the renderer's chapter marks (a video description's timestamps) */
+    if (speak && playing) try { window.__ppRenderStep?.(index, steps[index].chapter || "", Date.now()); } catch { /* not rendering */ }
     scale();
     paintControls();
     teacher.show();
@@ -432,7 +435,12 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
       try { await teacher.narrationDone; } catch { /* stopped */ }
     }
     if (mine !== token || closed || !playing) return;
-    if (index >= steps.length - 1) { playing = false; paintControls(); atEnd.splice(0).forEach((fn) => fn()); return; }
+    if (index >= steps.length - 1) {
+      playing = false; paintControls(); atEnd.splice(0).forEach((fn) => fn());
+      /* a film being rendered to a video file (scripts/render-film): the end of the film */
+      try { window.__ppRenderEnd?.(); } catch { /* not rendering */ }
+      return;
+    }
     /* THINKING TIME. A step that hands the work over says `hold`, and the
        film waits that many seconds before going on — counted down on the
        screen, so the child can see how long they have got rather than
@@ -1044,6 +1052,59 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
   q("cc")?.addEventListener("click", () => teacher.toggleBubble());
   window.addEventListener("prepbot-bubble", paintCc);
   paintCc();
+
+  /* ── MAKE A VIDEO FILE ON GITHUB (admin; server/routes/admin.js /render-film) ───────────────
+     *"I was hoping I can just click and download the video without watching it"*. The film is
+     rendered on GitHub's machines (scripts/render-film): a proper MP4 that plays to the end on a
+     phone, put on the films release and uploaded to YouTube (private). The key says how it is
+     getting on while the TV is open; once it is made, pressing it downloads the file. */
+  q("make")?.addEventListener("click", async () => {
+    const key = q("make");
+    const tip = (t) => { key.dataset.tip = t; key.setAttribute("aria-label", t); };
+    if (key.dataset.ready) { window.open(key.dataset.ready, "_blank", "noopener"); return; }
+    if (key.classList.contains("is-busy")) return;
+    const user = auth?.currentUser;
+    if (!user) { tip("Sign in as the admin first"); return; }
+    const call = async (method, body) => {
+      const token = await user.getIdToken();
+      const r = await fetch(`/api/admin/render-film${method === "GET" ? `?film=${encodeURIComponent(filmId)}` : ""}`, {
+        method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+      return { ok: r.ok, ...(await r.json().catch(() => ({}))) };
+    };
+    const since = Date.now();
+    key.classList.add("is-busy");
+    tip("Starting the render on GitHub...");
+    const go = await call("POST", { film: filmId, youtube: "private" }).catch((e) => ({ ok: false, error: e.message }));
+    if (!go.ok) {
+      key.classList.remove("is-busy");
+      tip(`Could not start: ${go.error || "unknown"}${go.actions ? " (press to open GitHub)" : ""}`);
+      if (go.actions) key.dataset.ready = go.actions;
+      return;
+    }
+    const poll = async () => {
+      if (closed) return;
+      const s = await call("GET").catch(() => null);
+      const run = s?.run;
+      if (run && run.status === "completed" && Date.parse(run.started) >= since - 90000) {
+        key.classList.remove("is-busy");
+        if (run.conclusion === "success" && s.file) {
+          key.dataset.ready = s.file.url;
+          key.classList.add("is-on");
+          tip(`Ready, ${(s.file.size / 1048576).toFixed(0)} MB: press to download. Also on YouTube (private) if it is set up`);
+        } else {
+          key.dataset.ready = run.url;
+          tip("The render failed: press to see why on GitHub");
+        }
+        return;
+      }
+      tip(run && Date.parse(run.started) >= since - 90000
+        ? `Making the video on GitHub (${run.status === "in_progress" ? "rendering" : run.status}): about one and a half times the film's length`
+        : "Waiting for GitHub to start...");
+      setTimeout(poll, 30000);
+    };
+    setTimeout(poll, 15000);
+  });
 
   q("full").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen?.(); else tv.requestFullscreen?.(); });
   box.addEventListener("click", (e) => { if (e.target === box) close(); });

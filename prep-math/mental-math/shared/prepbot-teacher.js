@@ -372,6 +372,12 @@ export class PrepbotTeacher {
       const k = this.keyOf(text);
       if (this.kept.has(k)) return this.kept.get(k);
     }
+    /* A FILM BEING RENDERED TO A VIDEO FILE (scripts/render-film): the renderer supplies every line
+       not kept, in the lesson voice, with the lines either side as context. Absent: nothing changes. */
+    if (typeof window !== "undefined" && typeof window.__ppRenderVoice === "function") {
+      const c = this.lineContext.get(text) || {};
+      try { const u = await window.__ppRenderVoice(text, c.prev || "", c.next || ""); if (u) return u; } catch { /* fall through */ }
+    }
     if (!this.elevenLabsAvailable || !this.auth) return null;
     /* the voice the learner chose (Teacher Dansum's own by default): one voice all lesson,
        so it is read once, when the first line is said */
@@ -449,6 +455,10 @@ export class PrepbotTeacher {
         this.typeTimer = setInterval(() => typeTo(total * (audioEl.currentTime / (audioEl.duration || 1)) + 2), 40);
       });
       const done = () => { if (!alive()) return; clearInterval(this.mouthTimer); finish(); };
+      /* the renderer lays this very file on the soundtrack, at the moment it starts */
+      if (typeof window !== "undefined" && typeof window.__ppRenderSaid === "function") {
+        audioEl.addEventListener("playing", () => { try { window.__ppRenderSaid(dataUrl, Date.now()); } catch { /* not rendering */ } }, { once: true });
+      }
       audioEl.addEventListener("ended", done);
       audioEl.addEventListener("error", done);
       audioEl.play().catch(done);

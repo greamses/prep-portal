@@ -56,6 +56,57 @@ module.exports = function (db, auth) {
     throw new Error(`GitHub dispatch ${r.status}: ${body.slice(0, 200)}`);
   }
 
+  /* ── MAKE A FILM INTO A VIDEO FILE (scripts/render-film, .github/workflows/render-film.yml) ──
+     The TV's "Make video" key (admin): the workflow renders the film on GitHub's machines, puts the
+     MP4 on the "films" release and, if asked, uploads it to YouTube. Uses the same GH_DISPATCH_TOKEN.
+     The workflow file must be on the branch it is dispatched on: GH_RENDER_REF (default the
+     working branch). */
+  const GH_RENDER_REF = process.env.GH_RENDER_REF || "grammar-cups-editing";
+  const gh = (path, init = {}) => fetch(`https://api.github.com${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${process.env.GH_DISPATCH_TOKEN}`, Accept: "application/vnd.github+json",
+      "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "prep-portal-render", ...(init.headers || {}),
+    },
+  });
+  const FILM_ID = /^[a-z0-9-]{1,60}$/;
+  const download = (film) => `https://github.com/${GH_REPO}/releases/download/films/${film}.mp4`;
+  router.post("/render-film", async (req, res) => {
+    const film = String(req.body?.film || "");
+    const youtube = ["private", "unlisted", "public", "no"].includes(req.body?.youtube) ? req.body.youtube : "private";
+    if (!FILM_ID.test(film)) return res.status(400).json({ error: "Not a film id." });
+    const actions = `https://github.com/${GH_REPO}/actions/workflows/render-film.yml`;
+    if (!process.env.GH_DISPATCH_TOKEN) return res.status(503).json({ error: "GH_DISPATCH_TOKEN is not set.", actions });
+    try {
+      const r = await gh(`/repos/${GH_REPO}/actions/workflows/render-film.yml/dispatches`, {
+        method: "POST", body: JSON.stringify({ ref: GH_RENDER_REF, inputs: { film, youtube } }),
+      });
+      if (r.status !== 204) throw new Error(`GitHub ${r.status}: ${(await r.text()).slice(0, 200)}`);
+      res.json({ ok: true, actions, download: download(film) });
+    } catch (e) {
+      console.error("[/api/admin/render-film]", e.message);
+      res.status(502).json({ error: "Couldn't start the render: " + e.message, actions });
+    }
+  });
+  /* how the latest render of a film is getting on, and the file when there is one */
+  router.get("/render-film", async (req, res) => {
+    const film = String(req.query.film || "");
+    if (!FILM_ID.test(film)) return res.status(400).json({ error: "Not a film id." });
+    if (!process.env.GH_DISPATCH_TOKEN) return res.status(503).json({ error: "GH_DISPATCH_TOKEN is not set." });
+    try {
+      const runs = await (await gh(`/repos/${GH_REPO}/actions/workflows/render-film.yml/runs?per_page=30`)).json();
+      const run = (runs.workflow_runs || []).find((w) => w.display_title === `Render ${film}`) || null;
+      const rel = await gh(`/repos/${GH_REPO}/releases/tags/films`);
+      const asset = rel.ok ? ((await rel.json()).assets || []).find((a) => a.name === `${film}.mp4`) : null;
+      res.json({
+        run: run && { status: run.status, conclusion: run.conclusion, url: run.html_url, started: run.created_at },
+        file: asset && { url: asset.browser_download_url, size: asset.size, updated: asset.updated_at },
+      });
+    } catch (e) {
+      res.status(502).json({ error: e.message });
+    }
+  });
+
   let lastPublish = 0;
   router.post("/publish", async (req, res) => {
     const hasGh = !!process.env.GH_DISPATCH_TOKEN;
