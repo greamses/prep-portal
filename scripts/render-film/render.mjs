@@ -58,7 +58,14 @@ const FPS = Number(arg("fps", 30));
 const W = Number(arg("width", 1920)), H = Number(arg("height", 1080));
 const MAX_MIN = Number(arg("max-minutes", 45));
 const FFMPEG = process.env.FFMPEG || "ffmpeg";
-const API_KEY = process.env.ELEVENLABS_API_KEY || "";
+/* the key from the environment, or (on this computer) from server/.env, which git ignores */
+const fromDotEnv = (name) => {
+  try {
+    const line = fs.readFileSync(path.join(ROOT, "server/.env"), "utf8").split(/\r?\n/).find((l) => l.startsWith(`${name}=`));
+    return line ? line.slice(name.length + 1).trim().replace(/^["']|["']$/g, "") : "";
+  } catch { return ""; }
+};
+const API_KEY = process.env.ELEVENLABS_API_KEY || fromDotEnv("ELEVENLABS_API_KEY");
 const CACHE = path.join(ROOT, ".render-cache");
 const TTS = path.join(CACHE, "tts"), KEPT = path.join(CACHE, "kept"), SFX = path.join(CACHE, "sfx");
 for (const d of [OUT, TTS, KEPT, SFX]) fs.mkdirSync(d, { recursive: true });
@@ -117,7 +124,7 @@ async function tts(text, prev, next) {
     const body = (await r.text().catch(() => "")).slice(0, 200);
     if ([400, 422].includes(r.status) && !plain) { plain = true; continue; }
     if (r.status === 429 || r.status >= 500) { await new Promise((ok) => setTimeout(ok, attempt * 3000)); continue; }
-    throw new Error(`ElevenLabs ${r.status}: ${body}`);
+    throw new Error(r.status === 401 ? `ElevenLabs refused the key (${body.includes("missing_permissions") ? "it lacks the Text to Speech permission" : "unauthorised"})` : `ElevenLabs ${r.status}: ${body}`);
   }
   throw new Error("ElevenLabs kept failing");
 }
@@ -175,6 +182,19 @@ await page.addInitScript(() => {
 });
 /* the site's own server is not here: its API answers "unavailable" at once instead of hanging */
 await page.route("**/api/**", (r) => r.fulfill({ status: 503, body: "" }));
+/* ...except the KEPT VOICE: the lines the admin saved live on Cloudinary (server/routes/tts.js
+   /kept), one manifest per film; read straight from there, so a kept line is never paid for again */
+const CLOUDINARY = process.env.CLOUDINARY_CLOUD_NAME || "duvqnpvbu";
+await page.route("**/api/tts/kept*", async (r) => {
+  const film = new URL(r.request().url()).searchParams.get("film") || "";
+  let lines = {};
+  try {
+    const m = await fetch(`https://res.cloudinary.com/${CLOUDINARY}/raw/upload/prep-portal/film-audio/${encodeURIComponent(film)}/manifest.json?cb=${Date.now()}`);
+    if (m.ok) lines = (await m.json())?.lines || {};
+  } catch { /* none kept */ }
+  if (Object.keys(lines).length) log(`kept voice for ${film}: ${Object.keys(lines).length} lines`);
+  r.fulfill({ contentType: "application/json", body: JSON.stringify({ lines }) });
+});
 if (TOUR) {
   const empty = (r) => r.fulfill({ contentType: "text/javascript", body: "" });
   await ctx.route("**/utils/auth/login-guard.js", empty);
@@ -184,7 +204,13 @@ if (TOUR) {
 const said = [], sounds = [], steps = [];
 let ended = null;
 const endP = new Promise((ok) => { ended = ok; });
-await page.exposeFunction("__ppRenderVoice", (text, prev, next) => tts(text, prev, next));
+/* A REFUSED VOICE STOPS THE RENDER: the page would quietly carry on without one, and a silent video
+   is worse than no video */
+let fatal = null;
+await page.exposeFunction("__ppRenderVoice", async (text, prev, next) => {
+  try { return await tts(text, prev, next); }
+  catch (e) { if (!fatal) { fatal = e; log("STOPPING:", e.message); ended(); } return null; }
+});
 await page.exposeFunction("__ppRenderSaid", (src, t) => { said.push({ src, t }); });
 await page.exposeFunction("__ppRenderSfx", (name, t) => { sounds.push({ name, t }); });
 await page.exposeFunction("__ppRenderStep", (i, chapter, t) => { steps.push({ i, chapter, t }); });
@@ -238,6 +264,7 @@ let lastNote = Date.now();
 const ticker = setInterval(() => { if (Date.now() - lastNote > 30000) { lastNote = Date.now(); log(`${Math.round((Date.now() - t0) / 1000)} s rendered, ${said.length} lines said`); } }, 5000);
 await endP;
 clearTimeout(cap); clearInterval(ticker);
+if (fatal) { await browser.close(); server.close(); console.error(`[render ${FILM}] no video made: ${fatal.message}`); process.exit(1); }
 await new Promise((ok) => setTimeout(ok, 1800));     // the last picture holds a moment
 const tEnd = Date.now();
 await cdp.send("Page.stopScreencast").catch(() => {});
