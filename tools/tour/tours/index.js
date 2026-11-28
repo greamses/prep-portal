@@ -2,4 +2,5 @@
    async function of the tour (../tour.js makeTour). */
 export const TOURS = [
   { id: "simeq", name: "Simultaneous equations on Algebra Moves", load: () => import("./simeq.js") },
+  { id: "farm", name: "Chickens and cows: a word problem on Algebra Moves", load: () => import("./farm.js") },
 ];

@@ -129,7 +129,15 @@
       + `<path d="M10 103 H150 M32 6 V106" stroke="#2a2723" stroke-width="3"/>`
       + `<path d="M24 14 L146 104" stroke="#c74440" stroke-width="5" stroke-linecap="round"/><path d="M46 108 L112 6" stroke="#2d70b3" stroke-width="5" stroke-linecap="round"/>`
       + `<circle cx="80" cy="55" r="9" fill="#2f7d4a" stroke="#fff" stroke-width="3"/></svg>`;
-    const ART = { "pct-boys": { art: classroomArt }, "sim-eq": { art: simEqArt }, "tour-simeq": { art: simEqArt } };
+    /* chickens and cows: the two equations as two little cards, heads and legs */
+    const farmArt = () => `<svg viewBox="0 0 160 110">`
+      + `<rect x="8" y="12" width="88" height="34" fill="#e6dcf5" transform="rotate(-2 52 29)"/>`
+      + `<text x="52" y="36" text-anchor="middle" font-family="STIX Two Text, serif" font-style="italic" font-size="20" fill="#2a2723">c + k = 20</text>`
+      + `<rect x="40" y="58" width="112" height="34" fill="#c8f0c0" transform="rotate(1.5 96 75)"/>`
+      + `<text x="96" y="82" text-anchor="middle" font-family="STIX Two Text, serif" font-style="italic" font-size="19" fill="#2a2723">2c + 4k = 56</text>`
+      + `<text x="104" y="34" font-family="JetBrains Mono, monospace" font-weight="700" font-size="10" fill="#6b645b">heads</text>`
+      + `<text x="8" y="80" font-family="JetBrains Mono, monospace" font-weight="700" font-size="10" fill="#6b645b">legs</text></svg>`;
+    const ART = { "pct-boys": { art: classroomArt }, "sim-eq": { art: simEqArt }, "tour-simeq": { art: simEqArt }, "tour-farm": { art: farmArt } };
 
     const INK = "#2a2723";
     /* ONE ENTRY PER SUBJECT: its name, its note papers (the site's sticky pastels), a deeper dot

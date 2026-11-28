@@ -322,6 +322,16 @@ function shiftScene() {
    after one of them should not have to sit through the other four
    (./bar-films.js). `bar` still answers, as the first of them, so anything
    that linked to the old single film still opens something sensible. */
+/** A tour as a film: one step that drives the real site, in a bigger set (so the site shows at its own
+    size), from the start so the screen does not change size when the tour begins. */
+const tourFilm = (id) => ({
+  build(stage) {
+    stage.innerHTML = `<div class="vm-tv"></div>`;
+    stage.closest(".mm-tv-overlay")?.classList.add("mm-tv-overlay--tour");
+  },
+  steps: [tourStep(id)],
+});
+
 const SCENES = {
   ratio: ratioScene,
   shift: shiftScene,
@@ -368,14 +378,8 @@ const SCENES = {
   "sim-eq": simEq,
   /* A TOUR: PrepBot works the real site inside the TV's screen (tools/tour) — one step that drives
      the page, between the set's own title and practise cards */
-  "tour-simeq": () => ({
-    build(stage) {
-      stage.innerHTML = `<div class="vm-tv"></div>`;
-      /* a bigger set for a tour, from the start, so the screen does not change size when the tour begins */
-      stage.closest(".mm-tv-overlay")?.classList.add("mm-tv-overlay--tour");
-    },
-    steps: [tourStep("simeq")],
-  }),
+  "tour-simeq": () => tourFilm("simeq"),
+  "tour-farm": () => tourFilm("farm"),
   "seq-rule": seqRule, "seq-nth": seqNth, "seq-sum": seqSum,
   "geo-two-circles": geoTwoCircles,
   "pct-boys": classBoys, "pct-handed": classBoys,
@@ -460,6 +464,7 @@ export const FILMS = [
   { id: "avg-mean-median", group: "Mean, median, mode and range from a list", name: "Mean plus median of eight marks", of: "ANMC 22nd second round, Q32", topic: "averages" },
   { id: "avg-range-mode", group: "Mean, median, mode and range from a list", name: "Range plus mode of twenty numbers", of: "ANMC 22nd first round, Q32", topic: "averages" },
   { id: "quad-formula", lesson: true, name: "Deriving the quadratic formula", of: "Algebra: derivations", topic: "algebra" },
+  { id: "tour-farm", group: "Word problems", name: "Chickens and cows on Algebra Moves", of: "Algebra Moves, a word problem", topic: "algebra" },
   { id: "tour-simeq", lesson: true, name: "Simultaneous equations on Algebra Moves", of: "Algebra Moves, on the real site", topic: "algebra" },
   { id: "sim-eq", lesson: true, name: "Simultaneous equations: three methods", of: "Algebra: simultaneous equations", topic: "algebra" },
   { id: "pct-what", lesson: true, name: "What is a percentage?", of: "Percentages, lesson 1", topic: "percent", thumb: { n: 5, k: 1 } },

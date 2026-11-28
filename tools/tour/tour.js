@@ -80,6 +80,13 @@ export function makeTour({ stage, frame, layer, teacher, cards }) {
         await wait(120);
       }
     },
+    /** Where the question banner ends, in the frame's own pixels (0 when there is none): the cards
+        stand below it, however many lines the question takes. */
+    askFoot() {
+      if (ask.hidden) return 0;
+      const k = stage.clientWidth / (frame.clientWidth || stage.clientWidth);
+      return (ask.getBoundingClientRect().bottom - stage.getBoundingClientRect().top) / k;
+    },
     /** Load a page in the frame and wait for it to be ready. */
     async open(url, ready = () => true) {
       const loaded = new Promise((r) => frame.addEventListener("load", r, { once: true }));
@@ -296,10 +303,19 @@ export function algebraMoves(T) {
   const textOf = (h) => (h.textContent || h.getAttribute("aria-label") || "").trim();
   const AM = {
     key: (label) => T.find(() => keyEl(label), 5000),
+    /** A key, from whichever of the keypad's tabs (123, ABC ...) has it: the tab is pressed first. */
+    async keyAnyTab(label) {
+      if (keyEl(label)) return keyEl(label);
+      for (const tab of [...T.doc.querySelectorAll(".am-subtab")].filter(vis)) {
+        await T.click(tab, { ms: 380, after: 300 });
+        if (keyEl(label)) return keyEl(label);
+      }
+      return AM.key(label);
+    },
     /** Type on the keypad, key by key, and put it on the canvas. */
     async keys(list, { submit = true } = {}) {
-      for (const l of list) await T.click(AM.key(l), { ms: 380, after: 140 });
-      if (submit) await T.click(AM.key("Put it on the canvas"), { after: 900 });
+      for (const l of list) await T.click(await AM.keyAnyTab(l), { ms: 380, after: 140 });
+      if (submit) await T.click(await AM.keyAnyTab("Put it on the canvas"), { after: 900 });
     },
     /** The keypad, opened from the bottom bar if it is put away. */
     async openKeypad() {
@@ -350,6 +366,32 @@ export function algebraMoves(T) {
         to the middle (the page's own key). The first few are shown being closed; the rest go quickly. */
     /** Anything left from before: an open tool panel (the Graph, the calculator) or a card. */
     leftovers: () => !!(T.doc.querySelector(".am-card") || [...T.doc.querySelectorAll(".wb-panel__close")].some((x) => x.getClientRects().length)),
+    /** HOME, THE MENU, ALGEBRA MOVES: the way a learner gets there, then a clean canvas. */
+    async openFromHome(hello) {
+      await T.open("/", (d) => d.querySelector(".nav-main-label"));
+      await T.say(hello);
+      await T.wait(1200);   // the home page settles (it can scroll itself as it loads)
+      T.win.scrollTo(0, 0);
+      const activities = await T.find(() => [...T.doc.querySelectorAll(".nav-main-label")].find((n) => n.textContent.trim() === "Activities"));
+      /* the menu is open when its item says so (nav-builder.js puts "open" on the <li>); a closed
+         menu keeps its links laid out, only unseen, so a link's box says nothing */
+      const isOpen = () => !!activities.closest("li")?.classList.contains("open");
+      const leaf = () => [...(activities.closest("li")?.querySelectorAll("a.nav-leaf") || [])].find((a) => a.textContent.trim().startsWith("Algebra Moves"));
+      await T.sayWhile("Up in the menu, open Activities.", async () => {
+        /* a press that lands while the page is still settling can miss: press again, as anyone would */
+        for (let i = 0; i < 3 && !isOpen(); i++) { await T.click(activities, { after: 900 }); }
+      });
+      const link = await T.find(() => isOpen() && leaf());
+      await T.point(link);
+      T.ring(link);
+      await T.say("Under Prep-Math Activities, there's Algebra Moves. That's the one we want.");
+      await T.click(link, { after: 200, follow: false });
+      await T.go(link.href, (d) => d.querySelector(".am-key") && d.querySelector(".am-line"));
+      await wait(1800);   // cards saved from before can arrive a moment after the page
+      if (AM.leftovers()) {
+        await T.sayWhile("First, a clean canvas. Anything left open from before gets closed.", () => AM.clear());
+      }
+    },
     /** Every open tool panel (the Graph, the calculator) closed by its own close key. */
     async closePanels() {
       for (let i = 0; i < 8; i++) {
@@ -374,6 +416,7 @@ export function algebraMoves(T) {
         placed by its left/top in the canvas's own pixels (workspace.js), so that is what moves. */
     async arrange(list, { top = 168, gap = 44 } = {}) {
       list = list.filter((c) => c && c.isConnected);
+      top = Math.max(top, T.askFoot() + 22);
       if (!list.length) return;
       const W = T.win.innerWidth;
       const railKey = [...T.doc.querySelectorAll(".wb-tools__btn")].find((b) => b.getClientRects().length && b.getBoundingClientRect().left >= 0);

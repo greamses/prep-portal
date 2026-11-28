@@ -16,30 +16,7 @@ export default async function simeq(T) {
   const AM = algebraMoves(T);
 
   /* ── OPEN THE PAGE ── */
-  await T.open("/", (d) => d.querySelector(".nav-main-label"));
-  await T.say("This is Prep Portal. I'm going to solve a pair of simultaneous equations, using the real tools on the site. Watch where I click, so you can do it too.");
-  await T.wait(1200);   // the home page settles (it can scroll itself as it loads)
-  T.win.scrollTo(0, 0);
-  const activities = await T.find(() => [...T.doc.querySelectorAll(".nav-main-label")].find((n) => n.textContent.trim() === "Activities"));
-  /* the menu is open when its item says so (nav-builder.js puts "open" on the <li>); a closed
-     menu keeps its links laid out, only unseen, so a link's box says nothing */
-  const isOpen = () => !!activities.closest("li")?.classList.contains("open");
-  const leaf = () => [...(activities.closest("li")?.querySelectorAll("a.nav-leaf") || [])].find((a) => a.textContent.trim().startsWith("Algebra Moves"));
-  await T.sayWhile("Up in the menu, open Activities.", async () => {
-    /* a press that lands while the page is still settling can miss: press again, as anyone would */
-    for (let i = 0; i < 3 && !isOpen(); i++) { await T.click(activities, { after: 900 }); }
-  });
-  const link = await T.find(() => isOpen() && leaf());
-  await T.point(link);
-  T.ring(link);
-  await T.say("Under Prep-Math Activities, there's Algebra Moves. That's the one we want.");
-  await T.click(link, { after: 200, follow: false });
-  await T.go(link.href, (d) => d.querySelector(".am-key") && d.querySelector(".am-line"));
-  await T.wait(1800);   // cards saved from before can arrive a moment after the page
-
-  if (AM.leftovers()) {
-    await T.sayWhile("First, a clean canvas. Anything left open from before gets closed.", () => AM.clear());
-  }
+  await AM.openFromHome("This is Prep Portal. I'm going to solve a pair of simultaneous equations, using the real tools on the site. Watch where I click, so you can do it too.");
   await T.say("This is Algebra Moves. You type an equation, tap a term, and pick the move you want to make. It writes the next line for you. And it only offers moves that are allowed, so every line it writes is correct.");
 
   /* ── SET THE QUESTION ── */
