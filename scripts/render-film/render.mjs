@@ -138,6 +138,20 @@ const server = http.createServer((req, res) => {
   try {
     let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
     let file;
+    if (req.method === "PUT" && p.startsWith("/__render/piece/")) {
+      const dest = path.join(OUT, path.basename(p));
+      const pos = Number(new URL(req.url, "http://x").searchParams.get("pos") || 0);
+      const parts = [];
+      req.on("data", (d) => parts.push(d));
+      req.on("end", () => {
+        const buf = Buffer.concat(parts);
+        const fd = fs.openSync(dest, fs.existsSync(dest) ? "r+" : "w");
+        fs.writeSync(fd, buf, 0, buf.length, pos);
+        fs.closeSync(fd);
+        res.writeHead(200).end("ok");
+      });
+      return;
+    }
     if (req.method === "PUT" && p.startsWith("/__render/save/")) {
       const w = fs.createWriteStream(path.join(OUT, path.basename(p)));
       req.pipe(w);
@@ -296,7 +310,7 @@ for (const name of [...new Set(sounds.map((s) => s.name))]) {
 }
 for (const s of sounds) { const f = path.join(SFX, `${s.name}.wav`); if (fs.existsSync(f)) tracks.push({ f, at: s.t - t0, vol: 0.55 }); }
 const keep = tracks.filter((t) => t.at >= 0 && t.at < tEnd - t0).sort((a, b) => a.at - b.at).slice(0, 900);
-fs.writeFileSync(path.join(OUT, `${FILM}.timeline.json`), JSON.stringify({ t0, ms: tEnd - t0, steps, said, sounds }, null, 1));
+fs.writeFileSync(path.join(OUT, `${FILM}.timeline.json`), JSON.stringify({ t0, ms: tEnd - t0, steps, said, sounds, frames: frameList }, null, 1));
 
 /* ── the description: the chapters YouTube shows (first at 0:00, at least 10 s apart) ── */
 const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -326,17 +340,30 @@ if (!ENCODE) { await browser.close(); server.close(); log("--encode 0: timeline 
 if (WEB) {
   /* ── CHROME'S OWN ENCODERS: picture and sound, made into an MP4 in a page of this browser ── */
   const urlOf = (f) => (f.startsWith(TTS) ? `/__render/audio/${path.basename(f)}` : f.startsWith(SFX) ? `/__render/sfx/${path.basename(f)}` : `/__render/kept/${path.basename(f)}`);
+  fs.rmSync(path.join(OUT, `${FILM}.mp4`), { force: true });
   const enc = await ctx.newPage();
   enc.on("console", (m) => { if (m.text().startsWith("[enc]")) log(m.text()); });
   enc.on("pageerror", (e) => log("encoder error:", e.message));
   await enc.goto(`${BASE}/tools/render/blank.html`);
   const res = await enc.evaluate(async ({ frames, tracks, ms, fps, W, H, name }) => {
-    const { Muxer, ArrayBufferTarget } = await import("https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/+esm");
+    const { Muxer, StreamTarget } = await import("https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/+esm");
     const RATE = 48000;
+    /* THE FILE GOES TO DISK AS IT IS MADE: holding a whole film in memory was more than a small
+       computer had (a render was stopped for it). Each piece is written at its place; the muxer
+       comes back at the end to fill in the header. */
+    let writes = Promise.resolve(), bytes = 0;
+    const target = new StreamTarget({
+      chunked: true, chunkSize: 8 * 1024 * 1024,
+      onData: (data, position) => {
+        const copy = data.slice();
+        bytes = Math.max(bytes, position + copy.byteLength);
+        writes = writes.then(() => fetch(`/__render/piece/${name}?pos=${position}`, { method: "PUT", body: copy }));
+      },
+    });
     const muxer = new Muxer({
-      target: new ArrayBufferTarget(), fastStart: "in-memory", firstTimestampBehavior: "offset",
+      target, fastStart: false, firstTimestampBehavior: "offset",
       video: { codec: "avc", width: W, height: H, frameRate: fps },
-      ...(tracks.length ? { audio: { codec: "aac", numberOfChannels: 2, sampleRate: RATE } } : {}),
+      ...(tracks.length ? { audio: { codec: "aac", numberOfChannels: 1, sampleRate: RATE } } : {}),
     });
     let failed = null;
     /* the picture: a constant fps, each frame the latest one Chrome painted by then */
@@ -364,7 +391,9 @@ if (WEB) {
     /* the sound: every line and every effect at its moment, through a limiter */
     if (tracks.length) {
       const len = Math.ceil((ms / 1000) * RATE);
-      const off = new OfflineAudioContext(2, len, RATE);
+      /* ONE channel: the voice is mono, and a stereo mix of a long film held twice the memory (a
+         render was stopped for it) */
+      const off = new OfflineAudioContext(1, len, RATE);
       const limit = off.createDynamicsCompressor();
       limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.1;
       limit.connect(off.destination);
@@ -382,13 +411,11 @@ if (WEB) {
       console.log("[enc] mixing the sound");
       const mix = await off.startRendering();
       const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { failed = e; } });
-      aenc.configure({ codec: "mp4a.40.2", sampleRate: RATE, numberOfChannels: 2, bitrate: 160000 });
-      const L = mix.getChannelData(0), R = mix.getChannelData(1), STEP = 4800;
+      aenc.configure({ codec: "mp4a.40.2", sampleRate: RATE, numberOfChannels: 1, bitrate: 128000 });
+      const L = mix.getChannelData(0), STEP = 4800;
       for (let i = 0; i < len; i += STEP) {
-        const n = Math.min(STEP, len - i), data = new Float32Array(n * 2);
-        data.set(L.subarray(i, i + n), 0);
-        data.set(R.subarray(i, i + n), n);
-        const ad = new AudioData({ format: "f32-planar", sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((i / RATE) * 1e6), data });
+        const n = Math.min(STEP, len - i);
+        const ad = new AudioData({ format: "f32-planar", sampleRate: RATE, numberOfFrames: n, numberOfChannels: 1, timestamp: Math.round((i / RATE) * 1e6), data: L.slice(i, i + n) });
         aenc.encode(ad);
         ad.close();
       }
@@ -396,9 +423,8 @@ if (WEB) {
       if (failed) throw failed;
     }
     muxer.finalize();
-    const out = muxer.target.buffer;
-    const r = await fetch(`/__render/save/${name}`, { method: "PUT", body: out });
-    return { ok: r.ok, bytes: out.byteLength };
+    await writes;
+    return { ok: true, bytes };
   }, { frames: frameList, tracks: keep.map((t) => ({ url: urlOf(t.f), at: t.at, vol: t.vol })), ms: tEnd - t0, fps: FPS, W, H, name: `${FILM}.mp4` });
   await browser.close();
   server.close();
