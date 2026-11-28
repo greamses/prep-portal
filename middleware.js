@@ -74,6 +74,7 @@ const GATED = new Set([
   "/results-compiler",
   "/tools/film-thumbnail",
   "/tools/organ-tracer",
+  "/tools/render",
   "/tools/social-kit",
   "/tools/tour",
   "/virtual-lab/biology",
