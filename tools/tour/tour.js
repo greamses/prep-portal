@@ -1,0 +1,341 @@
+/* ============================================================================
+   PREPBOT TOURS — PrepBot drives the REAL pages, and it can be recorded
+   ----------------------------------------------------------------------------
+   *"create another one by using the exact pages not a simulated one. We want
+   to teach and advertise. So show how to open page, set the question and use
+   the tools to solve it"*
+
+   A film (utils/components/workbook/*-films.js) is a drawing of a page. A
+   tour is the page itself: the real site is loaded in a frame on a 16:9
+   stage, and PrepBot works it the way a learner would — a pointer glides to
+   the real button and presses it, the real keypad's keys are tapped one by
+   one, a term on a real Algebra Moves card is tapped and the real move is
+   chosen from the menu it opens. Nothing on the page is faked: what the page
+   does next is whatever the page does.
+
+   Why a frame on a host page, and not a script inside the page: the tour
+   crosses pages (the home page, then the nav, then Algebra Moves), and a page
+   that navigates throws away its own scripts, its voice and any recording it
+   was making. The host never navigates, so PrepBot keeps talking, the
+   captions keep their place and ONE recording covers the whole tour.
+
+   A tour is a script of plain awaits (./tours/<id>.js):
+
+       await T.say("Words, said and captioned.");
+       await T.click(T.find(() => T.doc.querySelector(".nav-main-label")));
+       await T.keys(["x", "+", "y", "=", "5"]);
+       await T.glyph(card, "x"); await T.move(/Take x from both sides/);
+
+   Events are made in the element's OWN window (its PointerEvent, its
+   KeyboardEvent), because a page that checks `e instanceof InputEvent`
+   checks against its own realm's InputEvent.
+   ========================================================================== */
+
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+export function makeTour({ stage, frame, layer, teacher, cards }) {
+  const cursor = layer.querySelector(".tour-cursor");
+  const cap = layer.querySelector(".tour-cap");
+  const ask = layer.querySelector(".tour-ask");
+  let at = { x: stage.clientWidth * 0.62, y: stage.clientHeight * 0.55 };
+  let stopped = false;
+  const log = [];
+
+  const T = {
+    log,
+    get doc() { return frame.contentDocument; },
+    get win() { return frame.contentWindow; },
+    wait,
+    stop() { stopped = true; teacher.stop(); },
+    get stopped() { return stopped; },
+
+    /* ── where a thing is, on the stage ───────────────────────────────────
+       An element's box in its own window, carried out through every frame it
+       sits in, up to the stage's own frame (which fills the stage). */
+    rectOf(el) {
+      let r = el.getBoundingClientRect();
+      let x = r.left, y = r.top;
+      let w = el.ownerDocument.defaultView;
+      while (w && w !== frame.contentWindow) {
+        const fe = w.frameElement;
+        if (!fe) break;
+        const fr = fe.getBoundingClientRect();
+        x += fr.left + fe.clientLeft;
+        y += fr.top + fe.clientTop;
+        w = w.parent;
+      }
+      const k = stage.clientWidth / (frame.clientWidth || stage.clientWidth);
+      return { x: x * k, y: y * k, w: r.width * k, h: r.height * k, cx: (x + r.width / 2) * k, cy: (y + r.height / 2) * k };
+    },
+
+    /* ── waiting for the page ─────────────────────────────────────────── */
+    async find(fn, ms = 15000) {
+      const t0 = Date.now();
+      for (;;) {
+        let v = null;
+        try { v = fn(); } catch { v = null; }
+        if (v) return v;
+        if (Date.now() - t0 > ms || stopped) throw new Error(`tour: not found in ${ms} ms: ${fn}`);
+        await wait(120);
+      }
+    },
+    /** Load a page in the frame and wait for it to be ready. */
+    async open(url, ready = () => true) {
+      const loaded = new Promise((r) => frame.addEventListener("load", r, { once: true }));
+      frame.src = url;
+      await loaded;
+      await T.find(() => ready(T.doc, T.win), 45000);
+      T.unveil();
+    },
+    /** A link was clicked inside the frame: wait for the next page. */
+    async arrive(ready = () => true) {
+      await T.find(() => frame.contentDocument?.readyState === "complete" && ready(T.doc, T.win), 45000);
+      T.unveil();
+    },
+    /* the page's own sign-in veils are lifted by the page once it knows who is signed in; a
+       test with no account (tools/tour/?test=1) lifts them by hand, here only */
+    unveil() {
+      if (!/[?&]test=1/.test(location.search)) return;
+      const go = (d) => d?.querySelectorAll("#pp-premium-veil, #pp-login-veil, .pp-premium-veil, .pp-login-veil, .log-in, #pp-about").forEach((n) => n.remove());
+      /* a veil can be put up after the page has arrived: keep lifting them while the test runs */
+      if (!T._unveiling) T._unveiling = setInterval(() => T.unveil(), 800);
+      go(frame.contentDocument);
+      frame.contentDocument?.querySelectorAll("iframe").forEach((f) => { try { go(f.contentDocument); } catch { /* not ours */ } });
+    },
+
+    /* ── the voice, and the words on the screen ────────────────────────── */
+    /** Say a line (captioned), and wait for it to be said. */
+    async say(text, { pause = 0.35, caption = true } = {}) {
+      if (stopped) return;
+      log.push({ t: performance.now(), say: text });
+      await Promise.race([teacher.prepare?.(text), wait(2500)]);
+      /* THE CAPTION GOES A SENTENCE AT A TIME, paced to the voice (about 2.6 words a second): a whole
+         paragraph in one box covers the page it is talking about */
+      const chunks = caption ? T.chunks(text) : [];
+      const timers = [];
+      let t = 0;
+      chunks.forEach((c) => { timers.push(setTimeout(() => T.caption(c), t * 1000)); t += c.split(/\s+/).length / 2.6; });
+      if (!caption) T.caption("");
+      teacher.speak([{ text, mode: "speech" }]);
+      try { await teacher.narrationDone; } catch { /* stopped */ }
+      timers.forEach(clearTimeout);
+      if (chunks.length) T.caption(chunks[chunks.length - 1]);
+      await wait(pause * 1000);
+    },
+    /** A line cut into caption-sized pieces: whole sentences, joined while they stay short. */
+    chunks(text) {
+      const out = [];
+      for (const s of String(text).split(/(?<=[.?!])\s+/)) {
+        const last = out[out.length - 1];
+        if (last && (last + " " + s).split(/\s+/).length <= 14) out[out.length - 1] = last + " " + s;
+        else out.push(s);
+      }
+      return out;
+    },
+    /** Say a line WHILE doing something: both have to finish. */
+    async sayWhile(text, act) {
+      await Promise.all([T.say(text, { pause: 0.2 }), (async () => { await wait(350); await act(); })()]);
+    },
+    caption(text) { cap.textContent = text || ""; cap.hidden = !text; },
+    /** The question, across the top of the stage (TeX between \( \) is set in MathJax). */
+    async question(html) {
+      if (!html) { ask.hidden = true; return; }
+      const { mathLoad, texInline } = await import("/utils/components/workbook/film-math.js");
+      await mathLoad();
+      ask.innerHTML = html.replace(/\\\((.*?)\\\)/g, (_, tex) => `<span class="tour-ask__m">${texInline(tex) || tex}</span>`);
+      ask.hidden = false;
+    },
+
+    /* ── the pointer ───────────────────────────────────────────────────── */
+    async glide(x, y, ms = 650) {
+      const from = { ...at };
+      const d = Math.hypot(x - from.x, y - from.y);
+      const dur = Math.max(260, Math.min(ms, 200 + d * 0.9));
+      const t0 = performance.now();
+      cursor.hidden = false;
+      await new Promise((done) => {
+        const tick = (now) => {
+          const t = Math.min(1, Math.max(0, (now - t0) / dur)), e = ease(t);
+          at = { x: from.x + (x - from.x) * e, y: from.y + (y - from.y) * e };
+          cursor.style.transform = `translate(${at.x}px, ${at.y}px)`;
+          if (t < 1) requestAnimationFrame(tick); else done();
+        };
+        requestAnimationFrame(tick);
+      });
+    },
+    async point(el, ms) {
+      const r = T.rectOf(el);
+      await T.glide(r.cx, r.cy, ms);
+      T.fire(el, ["pointerover", "pointerenter", "mouseover", "mouseenter", "pointermove", "mousemove"]);
+      return r;
+    },
+    /** Point at a spot inside an element, given in the element's own CSS pixels (a point on a graph). */
+    async pointAt(el, px, py, ms) {
+      const r = T.rectOf(el);
+      const k = r.w / (el.getBoundingClientRect().width || 1);
+      await T.glide(r.x + px * k, r.y + py * k, ms);
+      return { x: r.x + px * k, y: r.y + py * k };
+    },
+    /** A ring round a spot on the stage. */
+    ringAt(x, y, d = 46, ms = 2600) {
+      const g = document.createElement("div");
+      g.className = "tour-ring";
+      Object.assign(g.style, { left: `${x - d / 2}px`, top: `${y - d / 2}px`, width: `${d}px`, height: `${d}px` });
+      layer.appendChild(g);
+      setTimeout(() => g.remove(), ms);
+    },
+    /** A ring drawn round something, to say "this". */
+    async ring(el, ms = 1600) {
+      const r = T.rectOf(el);
+      const g = document.createElement("div");
+      g.className = "tour-ring";
+      Object.assign(g.style, { left: `${r.x - 6}px`, top: `${r.y - 6}px`, width: `${r.w + 12}px`, height: `${r.h + 12}px` });
+      layer.appendChild(g);
+      setTimeout(() => g.remove(), ms);
+    },
+    /** The events of a press, made in the element's own window, at its middle. */
+    fire(el, types, extra = {}) {
+      const W = el.ownerDocument.defaultView;
+      const r = el.getBoundingClientRect();
+      const o = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2,
+        button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true, view: W, ...extra };
+      for (const t of types) {
+        const Ctor = t.startsWith("pointer") ? W.PointerEvent : W.MouseEvent;
+        el.dispatchEvent(new Ctor(t, /down$/.test(t) ? { ...o, buttons: 1 } : o));
+      }
+    },
+    /** Glide to it and press it, with a ripple where the press lands. */
+    async click(el, { ms, after = 350 } = {}) {
+      if (stopped) return;
+      el = await el;
+      const r = await T.point(el, ms);
+      cursor.classList.add("is-down");
+      const rip = document.createElement("span");
+      rip.className = "tour-ripple";
+      Object.assign(rip.style, { left: `${r.cx}px`, top: `${r.cy}px` });
+      layer.appendChild(rip);
+      setTimeout(() => rip.remove(), 700);
+      await wait(90);
+      T.fire(el, ["pointerdown", "mousedown"]);
+      await wait(70);
+      T.fire(el, ["pointerup", "mouseup", "click"]);
+      /* a real link is followed by the browser on a trusted click only: follow it ourselves */
+      const a = el.closest?.("a[href]");
+      if (a && !a.getAttribute("href").startsWith("#")) a.ownerDocument.defaultView.location.href = a.href;
+      cursor.classList.remove("is-down");
+      await wait(after);
+    },
+
+    /* ── typing ────────────────────────────────────────────────────────── */
+    /** Keys typed into a field, as key presses (Algebra Moves reads each keydown into its boxes). */
+    async typeKeys(input, text, gap = 110) {
+      const W = input.ownerDocument.defaultView;
+      await T.point(input, 500);
+      input.focus();
+      for (const ch of text) {
+        input.dispatchEvent(new W.KeyboardEvent("keydown", { key: ch, bubbles: true, cancelable: true }));
+        await wait(gap);
+      }
+    },
+    /** Text typed into a plain field, as input events (the grapher reads the field's value). */
+    async typeValue(input, text, gap = 90) {
+      const W = input.ownerDocument.defaultView;
+      await T.click(input, { after: 120 });
+      input.focus();
+      for (const ch of text) {
+        input.value += ch;
+        input.dispatchEvent(new W.InputEvent("input", { bubbles: true, data: ch, inputType: "insertText" }));
+        await wait(gap);
+      }
+    },
+    async enter(input) {
+      const W = input.ownerDocument.defaultView;
+      input.dispatchEvent(new W.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await wait(500);
+    },
+
+    /* ── the cards on the screen (the TV's own title and practise cards) ── */
+    async card(kind, title = "") {
+      const div = document.createElement("div");
+      div.className = "tour-card";
+      layer.appendChild(div);
+      const step = kind === "intro" ? cards.introStep(title) : cards.outroStep();
+      cursor.hidden = true;      // the hand is off the page while the card is up
+      step.show(div);
+      await T.say(step.say, { pause: 0.8, caption: false });
+      if (kind === "intro") { div.classList.add("is-gone"); setTimeout(() => div.remove(), 600); }
+      return div;
+    },
+  };
+  return T;
+}
+
+/* ═══ ALGEBRA MOVES, as a learner works it ═════════════════════════════════
+   The keypad's keys by their names, a card by its name (E₁), a glyph on a
+   card's live line by what it says, a move in the menu by what it is called.
+   Every one is found on the real page, never assumed. */
+export function algebraMoves(T) {
+  const vis = (n) => !!(n && n.getClientRects().length && n.ownerDocument.defaultView.getComputedStyle(n).visibility !== "hidden");
+  const keyEl = (label) => [...T.doc.querySelectorAll(".am-key")].find((k) => vis(k) && (k.getAttribute("aria-label") || k.textContent.trim()) === label);
+  const cardsOn = () => [...T.doc.querySelectorAll(".am-card")];
+  const nameOf = (c) => (c.querySelector(".am-card__label")?.textContent || "").replace(/\s/g, "");
+  const textOf = (h) => (h.textContent || h.getAttribute("aria-label") || "").trim();
+  const AM = {
+    key: (label) => T.find(() => keyEl(label), 5000),
+    /** Type on the keypad, key by key, and put it on the canvas. */
+    async keys(list, { submit = true } = {}) {
+      for (const l of list) await T.click(AM.key(l), { ms: 380, after: 140 });
+      if (submit) await T.click(AM.key("Put it on the canvas"), { after: 900 });
+    },
+    /** The keypad, opened from the bottom bar if it is put away. */
+    async openKeypad() {
+      if (keyEl("Put it on the canvas")) return;
+      await T.click(T.find(() => T.doc.querySelector(".am-tool--key")), { after: 600 });
+    },
+    card: (n) => T.find(() => cardsOn().find((c) => nameOf(c) === `E${n}` || nameOf(c) === `E${"₀₁₂₃₄₅₆₇₈₉"[n]}`) || cardsOn()[n - 1], 8000),
+    glyphEl: (card, text, i = 0) => [...card.querySelectorAll(".am-work.is-live .am-hit")].filter((h) => textOf(h) === text)[i],
+    /** Tap a glyph on a card's live line. */
+    async tap(card, text, i = 0, opts) {
+      const h = await T.find(() => AM.glyphEl(card, text, i), 6000);
+      await T.click(h, { after: 500, ...opts });
+    },
+    /** Choose a move from the menu that tapping opened. */
+    async move(re) {
+      const offered = () => [...T.doc.querySelectorAll(".am-menu:not([hidden]) .am-move")];
+      const b = await T.find(() => offered().find((m) => re.test(m.getAttribute("aria-label") || "")), 5000)
+        .catch((err) => { T.log.push({ probe: ["no move " + re, ...offered().map((m) => m.getAttribute("aria-label"))] }); throw err; });
+      await T.point(b, 500);
+      await wait(250);
+      await T.click(b, { after: 1500 });
+    },
+    /** Tap one term, then the term it joins (Algebra Moves' destination tap). */
+    async join(card, a, ai, b, bi) {
+      await AM.tap(card, a, ai);
+      await AM.tap(card, b, bi, { after: 1500 });
+    },
+    /** The first of several taps that offers its move (a page may offer a move on one glyph and not
+        another): each is [glyph, index, move]. The menu is closed between tries by tapping the glyph again. */
+    async either(card, tries) {
+      for (const [text, i, re] of tries) {
+        const h = AM.glyphEl(card, text, i);
+        if (!h) continue;
+        await T.click(h, { after: 500 });
+        const m = [...T.doc.querySelectorAll(".am-menu:not([hidden]) .am-move")].find((b) => re.test(b.getAttribute("aria-label") || ""));
+        if (m) { await T.point(m, 500); await wait(250); await T.click(m, { after: 1500 }); return true; }
+        T.log.push({ probe: [`no ${re} on ${text}`, ...[...T.doc.querySelectorAll(".am-menu:not([hidden]) .am-move")].map((x) => x.getAttribute("aria-label"))] });
+        await wait(450);   // never a double tap
+      }
+      throw new Error("tour: none of the tries offered its move");
+    },
+    live: (card) => [...card.querySelectorAll(".am-work.is-live .am-hit")].map(textOf).join(" "),
+    /** The side rail tucked away (more room for the cards) or brought back (for its tools). */
+    async rail(open) {
+      const tab = await T.find(() => T.doc.querySelector(".wb-tools__tab"));
+      const isOpen = !!T.doc.querySelector(".wb-tools__btn") && [...T.doc.querySelectorAll(".wb-tools__btn")].some((b) => b.getClientRects().length && b.getBoundingClientRect().left >= 0);
+      if (isOpen !== open) await T.click(tab, { after: 700 });
+    },
+    tool: (label) => T.find(() => [...T.doc.querySelectorAll(".wb-tools__btn")].find((n) => n.getAttribute("aria-label") === label)),
+  };
+  return AM;
+}

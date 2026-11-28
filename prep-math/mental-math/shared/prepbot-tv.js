@@ -216,6 +216,9 @@ async function downloadThumb(id) {
   return true;
 }
 
+/* the title and practise cards, for the PrepBot tours that drive the real pages (tools/tour) */
+export { introStep, outroStep };
+
 export async function openTv({ title = "", build = () => {}, steps: told = [], onEdit = null, related = [], onPick = null, filmId = "", question = "", topic = "", below = null } = {}) {
   const more = related.length && typeof onPick === "function";
   /* the chapters of the film: the title card, the question, each idea or method, the practice card */

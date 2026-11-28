@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>PrepBot Tours | Prep Portal</title>
+  <link rel="icon" type="image/svg+xml" href="/logo/logo-light.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/utils/components/theme.css" />
+  <link rel="stylesheet" href="/utils/components/components.css" />
+  <link rel="stylesheet" href="/prep-math/mental-math/shared/prepbot-teacher.css" />
+  <link rel="stylesheet" href="/prep-math/mental-math/shared/prepbot-tv.css" />
+  <style>
+    /* ═══ PREPBOT TOURS: the real site in a 16:9 frame, PrepBot driving it ═══ */
+    html, body { margin: 0; height: 100%; background: #14130f; color: #f6f1e7; font-family: "JetBrains Mono", monospace; }
+    .tour-wrap { min-height: 100%; display: grid; place-items: center; gap: 14px; padding: 14px; box-sizing: border-box; }
+    /* the stage IS a TV screen, so PrepBot, the title card and the practise card dress exactly as in the films */
+    .tour-stage.mm-tv-screen { width: min(100%, calc((100vh - 96px) * 16 / 9)); aspect-ratio: 16 / 9; background: #fffdf8; box-shadow: none; position: relative; overflow: hidden; }
+    /* the page is laid out at a fixed desktop size, 1600 x 900, and scaled to the stage: the same layout on
+       any screen (Algebra Moves places cards by the window's width), and Chrome re-rasters the scaled page sharp */
+    .tour-frame { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; max-width: none; border: 0; background: #fffdf8; transform-origin: 0 0; }
+    .tour-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
+    .tour-stage .mm-prepbot { z-index: 9; }
+
+    /* the pointer: PrepBot's hand on the page */
+    .tour-cursor { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -3px 0 0 -4px; z-index: 12; filter: drop-shadow(1px 2px 2px rgba(20,19,15,.35)); transition: scale .09s ease; }
+    .tour-cursor svg { width: 100%; height: 100%; display: block; }
+    .tour-cursor.is-down { scale: 0.84; }
+    .tour-ripple { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 3px solid #2d70b3; z-index: 11; animation: tour-rip .6s ease-out forwards; }
+    @keyframes tour-rip { from { transform: scale(.4); opacity: 1; } to { transform: scale(3.4); opacity: 0; } }
+    .tour-ring { position: absolute; border: 3px solid #c0453f; border-radius: 50%; z-index: 10; animation: tour-ring 1.6s ease-out forwards; }
+    @keyframes tour-ring { 0% { opacity: 0; transform: scale(1.3); } 18% { opacity: 1; transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+
+    /* the caption: what PrepBot is saying, for a video watched with the sound off */
+    .tour-cap { position: absolute; left: 50%; bottom: 8.6%; transform: translateX(-50%); max-width: 66%; z-index: 10;
+      padding: .45em .9em; background: rgba(20,19,15,.84); color: #fffdf6; font: 600 clamp(11px, 1.45cqw, 26px)/1.4 "JetBrains Mono", monospace; text-align: center; }
+    /* the question, pinned across the top while it is being worked */
+    .tour-ask { position: absolute; left: 50%; top: 9.6%; transform: translateX(-50%); max-width: 72%; z-index: 10;
+      padding: .5em 1em; background: #fff3a8; color: #14130f; box-shadow: 0 1px 1px rgba(20,19,15,.1), 4px 8px 14px -5px rgba(20,19,15,.38);
+      font: 600 clamp(11px, 1.4cqw, 26px)/1.45 "JetBrains Mono", monospace; text-align: center; rotate: -.6deg; }
+    .tour-ask__m svg { vertical-align: -0.2em; height: 1.15em; width: auto; }
+    /* the title and practise cards sit on paper over the page */
+    .tour-card { position: absolute; inset: 0; z-index: 9; background: #fffdf8; transition: opacity .5s ease; }
+    .tour-card.is-gone { opacity: 0; }
+
+    .tour-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+    .tour-bar select, .tour-bar button { font: 600 14px "JetBrains Mono", monospace; padding: 8px 14px; border: 0; background: #fffdf6; color: #14130f; cursor: pointer; }
+    .tour-bar button[data-k="rec"] { background: #c0453f; color: #fff; }
+    .tour-bar button:disabled { opacity: .5; cursor: default; }
+    .tour-note { font-size: 12px; color: #b9b2a5; max-width: 760px; text-align: center; }
+    body.is-rec .tour-bar, body.is-rec .tour-note { display: none; }
+    body.is-rec .tour-wrap { padding: 0; }
+    body.is-rec .tour-stage.mm-tv-screen { width: min(100vw, calc(100vh * 16 / 9)); }
+  </style>
+</head>
+<body>
+  <div class="tour-wrap">
+    <div class="tour-stage mm-tv-screen" id="stage">
+      <!-- fullscreen is the TOUR's to take: a page in the frame that fills the screen covers PrepBot and the captions -->
+      <iframe class="tour-frame" id="frame" title="Prep Portal" src="about:blank" allow="fullscreen 'none'"></iframe>
+      <div class="tour-layer" id="layer">
+        <div class="tour-ask" hidden></div>
+        <div class="tour-cap" hidden></div>
+        <div class="tour-cursor" hidden><svg viewBox="0 0 24 24"><path d="M4 2.5 L19.5 13.6 L12.4 14.6 L16.2 21.6 L13.3 23 L9.6 16 L4.6 20.6 Z" fill="#fffdf6" stroke="#14130f" stroke-width="1.4" stroke-linejoin="round"/></svg></div>
+      </div>
+      <div class="mm-prepbot">
+        <div class="mm-prepbot-bubble mm-prepbot-bubble--speech" aria-hidden="true"><p></p></div>
+        <div class="mm-prepbot-avatar-wrap"><div class="mm-prepbot-avatar" aria-hidden="true"></div></div>
+      </div>
+    </div>
+    <div class="tour-bar">
+      <select id="pick" aria-label="Which tour"></select>
+      <button type="button" data-k="play">Play</button>
+      <button type="button" data-k="rec">Record to a video file</button>
+      <button type="button" data-k="stop" disabled>Stop</button>
+    </div>
+    <p class="tour-note" id="note">PrepBot works the real pages, signed in as you. Record: choose "This tab" and tick "Also share tab audio"; the file downloads when the tour ends (Esc stops early and still saves).</p>
+  </div>
+  <script type="module">
+    import { makeTour } from "./tour.js";
+    import { PrepbotTeacher } from "/prep-math/mental-math/shared/prepbot-teacher.js";
+    import { introStep, outroStep } from "/prep-math/mental-math/shared/prepbot-tv.js";
+    import { TOURS } from "./tours/index.js";
+
+    const $ = (s) => document.querySelector(s);
+    const stage = $("#stage"), frame = $("#frame"), layer = $("#layer");
+    const pick = $("#pick");
+    const fit = () => { frame.style.transform = `scale(${stage.clientWidth / 1600})`; };
+    new ResizeObserver(fit).observe(stage);
+    fit();
+    pick.innerHTML = TOURS.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
+    const q = new URLSearchParams(location.search);
+    if (TOURS.some((t) => t.id === q.get("t"))) pick.value = q.get("t");
+
+    /* PrepBot's voice is the account's: wait for the sign-in to settle before choosing it (prepbot-one-voice) */
+    let auth = null;
+    try { auth = (await import("/firebase-init.js")).auth || null; await auth?.authStateReady?.(); } catch { auth = null; }
+    const teacher = new PrepbotTeacher({ root: stage.querySelector(".mm-prepbot"), boundsEl: stage, auth });
+    teacher.lessonVoice = true;
+    try { const m = await import("https://cdn.jsdelivr.net/npm/gsap@3.12.5/+esm"); teacher.gsap = m.default || m.gsap || m; } catch { /* still */ }
+
+    let running = null;
+    const keys = (on) => { $('[data-k="play"]').disabled = on; $('[data-k="rec"]').disabled = on; $('[data-k="stop"]').disabled = !on; };
+
+    async function run({ record = false } = {}) {
+      if (running) return;
+      const tour = TOURS.find((t) => t.id === pick.value);
+      let rec = null;
+      if (record) {
+        const R = await import("/prep-math/mental-math/shared/film-record.js");
+        document.body.classList.add("is-rec");
+        try { rec = await R.captureElement(stage, { fps: 30 }); }
+        catch (err) { document.body.classList.remove("is-rec"); $("#note").textContent = err?.name === "NotAllowedError" ? "Recording cancelled." : `Could not record: ${err?.message || err}`; return; }
+        try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.(); } catch { /* windowed */ }
+        rec.onEnded(() => T.stop());
+        await new Promise((r) => setTimeout(r, 900));
+        rec.start();
+        rec.R = R;
+      }
+      layer.querySelectorAll(".tour-card, .tour-ring, .tour-ripple").forEach((n) => n.remove());
+      const T = makeTour({ stage, frame, layer, teacher, cards: { introStep, outroStep } });
+      running = T;
+      window.__tour = T;
+      keys(true);
+      try { await (await tour.load()).default(T); }
+      catch (err) { if (!T.stopped) { console.error("tour stopped", err); $("#note").textContent = `The tour stopped: ${err.message}`; } }
+      finally {
+        await new Promise((r) => setTimeout(r, 1200));
+        if (rec) {
+          const blob = await rec.stop();
+          if (blob.size) rec.R.saveBlob(blob, rec.R.fileNameFor(`prepbot-tour-${tour.id}`, rec.ext));
+          setTimeout(() => rec.cleanup?.(), 10 * 60 * 1000);
+          document.body.classList.remove("is-rec");
+          if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+          $("#note").textContent = `Saved ${rec.width} x ${rec.height}, ${(blob.size / 1048576).toFixed(1)} MB.`;
+        }
+        running = null;
+        window.__tourDone = true;
+        keys(false);
+      }
+    }
+    $('[data-k="play"]').addEventListener("click", () => run());
+    $('[data-k="rec"]').addEventListener("click", () => run({ record: true }));
+    $('[data-k="stop"]').addEventListener("click", () => running?.stop());
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") running?.stop(); });
+    window.__runTour = run;
+  </script>
+</body>
+</html>
