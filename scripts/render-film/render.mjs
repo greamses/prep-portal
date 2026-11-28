@@ -46,6 +46,14 @@ const FILM = arg("film");
 if (!FILM) { console.error("usage: render.mjs --film <id> [--voice <id>|dansum] [--out dir] [--encode 0]"); process.exit(2); }
 const OUT = path.resolve(ROOT, arg("out", "out"));
 const ENCODE = arg("encode", "1") !== "0";
+/* ffmpeg (GitHub, any machine with it) or Chrome's own H.264 + AAC encoders (WebCodecs) and a
+   JavaScript MP4 writer: the same phone-safe file where there is no ffmpeg */
+const ENCODER = arg("encoder", "ffmpeg");
+const WEB = ENCODE && ENCODER === "webcodecs";
+const FRAMES = path.join(OUT, `${FILM}.frames`);
+/* a TOUR drives the real site: here, served from this checkout with no account, the pages' sign-in
+   guards are switched off and the tour's test mode lifts their veils (tools/tour/tour.js unveil) */
+const TOUR = FILM.startsWith("tour-");
 const FPS = Number(arg("fps", 30));
 const W = Number(arg("width", 1920)), H = Number(arg("height", 1080));
 const MAX_MIN = Number(arg("max-minutes", 45));
@@ -123,7 +131,16 @@ const server = http.createServer((req, res) => {
   try {
     let p = decodeURIComponent(new URL(req.url, "http://x").pathname);
     let file;
+    if (req.method === "PUT" && p.startsWith("/__render/save/")) {
+      const w = fs.createWriteStream(path.join(OUT, path.basename(p)));
+      req.pipe(w);
+      w.on("finish", () => res.writeHead(200).end("saved"));
+      return;
+    }
     if (p.startsWith("/__render/audio/")) file = path.join(TTS, path.basename(p));
+    else if (p.startsWith("/__render/frames/")) file = path.join(FRAMES, path.basename(p));
+    else if (p.startsWith("/__render/kept/")) file = path.join(KEPT, path.basename(p));
+    else if (p.startsWith("/__render/sfx/")) file = path.join(SFX, path.basename(p));
     else {
       file = path.join(ROOT, p);
       if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
@@ -158,6 +175,11 @@ await page.addInitScript(() => {
 });
 /* the site's own server is not here: its API answers "unavailable" at once instead of hanging */
 await page.route("**/api/**", (r) => r.fulfill({ status: 503, body: "" }));
+if (TOUR) {
+  const empty = (r) => r.fulfill({ contentType: "text/javascript", body: "" });
+  await ctx.route("**/utils/auth/login-guard.js", empty);
+  await ctx.route("**/utils/auth/premium-guard.js", empty);
+}
 
 const said = [], sounds = [], steps = [];
 let ended = null;
@@ -169,13 +191,15 @@ await page.exposeFunction("__ppRenderStep", (i, chapter, t) => { steps.push({ i,
 await page.exposeFunction("__ppRenderEnd", () => ended());
 
 log("opening", `${BASE}/tools/render/?film=${FILM}`);
-await page.goto(`${BASE}/tools/render/?film=${encodeURIComponent(FILM)}`, { waitUntil: "load", timeout: 120000 });
+await page.goto(`${BASE}/tools/render/?film=${encodeURIComponent(FILM)}${TOUR ? "&test=1" : ""}`, { waitUntil: "load", timeout: 120000 });
 await page.waitForFunction(() => window.__renderReady === true, null, { timeout: 120000 });
 const meta = await page.evaluate(() => window.__renderFilm);
 
 /* ── the picture: the screencast, straight into ffmpeg ─────────────────────── */
 const videoPath = path.join(OUT, `${FILM}.video.mp4`);
-const ff = ENCODE ? spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-",
+const frameList = [];               // WebCodecs: each changed frame once, with its time
+if (WEB) { fs.rmSync(FRAMES, { recursive: true, force: true }); fs.mkdirSync(FRAMES, { recursive: true }); }
+const ff = ENCODE && !WEB ? spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-",
   "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), videoPath], { stdio: ["pipe", "inherit", "inherit"] }) : null;
 const ffDone = ff ? once(ff, "exit") : Promise.resolve([0]);
 let t0 = null, last = null, written = 0, queue = Promise.resolve();
@@ -191,6 +215,13 @@ cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
   const buf = Buffer.from(data, "base64");
   queue = queue.then(async () => {
     if (t0 === null) t0 = t;
+    if (WEB) {
+      const name = `${String(frameList.length).padStart(6, "0")}.jpg`;
+      fs.writeFileSync(path.join(FRAMES, name), buf);
+      frameList.push({ name, t: t - t0 });
+      last = buf;
+      return;
+    }
     if (last) await upTo(t);
     last = buf;
   });
@@ -211,9 +242,9 @@ await new Promise((ok) => setTimeout(ok, 1800));     // the last picture holds a
 const tEnd = Date.now();
 await cdp.send("Page.stopScreencast").catch(() => {});
 await queue;
-if (last) await upTo(tEnd);
+if (last && !WEB) await upTo(tEnd);
 if (ff) { ff.stdin.end(); const [code] = await ffDone; if (code) throw new Error(`ffmpeg (video) exited ${code}`); }
-log(`${((tEnd - t0) / 1000).toFixed(1)} s, ${written} frames, ${said.length} lines (${paid} new, ${reused} cached), ${sounds.length} sounds`);
+log(`${((tEnd - t0) / 1000).toFixed(1)} s, ${WEB ? `${frameList.length} distinct` : written} frames, ${said.length} lines (${paid} new, ${reused} cached), ${sounds.length} sounds`);
 
 /* ── the sound ─────────────────────────────────────────────────────────────── */
 const fileFor = async (src) => {
@@ -237,9 +268,6 @@ for (const name of [...new Set(sounds.map((s) => s.name))]) {
   }
 }
 for (const s of sounds) { const f = path.join(SFX, `${s.name}.wav`); if (fs.existsSync(f)) tracks.push({ f, at: s.t - t0, vol: 0.55 }); }
-await browser.close();
-server.close();
-
 const keep = tracks.filter((t) => t.at >= 0 && t.at < tEnd - t0).sort((a, b) => a.at - b.at).slice(0, 900);
 fs.writeFileSync(path.join(OUT, `${FILM}.timeline.json`), JSON.stringify({ t0, ms: tEnd - t0, steps, said, sounds }, null, 1));
 
@@ -266,7 +294,94 @@ fs.writeFileSync(path.join(OUT, `${FILM}.json`), JSON.stringify({
   tags: ["PrepBot", "maths", "math tutorial", TAG[meta.topic] || "maths", "Prep Portal"], seconds: Math.round((tEnd - t0) / 1000),
 }, null, 1));
 
-if (!ENCODE) { log("--encode 0: timeline and description written, no video made"); process.exit(0); }
+if (!ENCODE) { await browser.close(); server.close(); log("--encode 0: timeline and description written, no video made"); process.exit(0); }
+
+if (WEB) {
+  /* ── CHROME'S OWN ENCODERS: picture and sound, made into an MP4 in a page of this browser ── */
+  const urlOf = (f) => (f.startsWith(TTS) ? `/__render/audio/${path.basename(f)}` : f.startsWith(SFX) ? `/__render/sfx/${path.basename(f)}` : `/__render/kept/${path.basename(f)}`);
+  const enc = await ctx.newPage();
+  enc.on("console", (m) => { if (m.text().startsWith("[enc]")) log(m.text()); });
+  enc.on("pageerror", (e) => log("encoder error:", e.message));
+  await enc.goto(`${BASE}/tools/render/blank.html`);
+  const res = await enc.evaluate(async ({ frames, tracks, ms, fps, W, H, name }) => {
+    const { Muxer, ArrayBufferTarget } = await import("https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/+esm");
+    const RATE = 48000;
+    const muxer = new Muxer({
+      target: new ArrayBufferTarget(), fastStart: "in-memory", firstTimestampBehavior: "offset",
+      video: { codec: "avc", width: W, height: H, frameRate: fps },
+      ...(tracks.length ? { audio: { codec: "aac", numberOfChannels: 2, sampleRate: RATE } } : {}),
+    });
+    let failed = null;
+    /* the picture: a constant fps, each frame the latest one Chrome painted by then */
+    const venc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: (e) => { failed = e; } });
+    venc.configure({ codec: "avc1.640028", width: W, height: H, bitrate: 6_000_000, framerate: fps, latencyMode: "quality", avc: { format: "avc" } });
+    const total = Math.round((ms / 1000) * fps);
+    let fi = 0, bmp = null;
+    for (let n = 0; n < total; n++) {
+      if (failed) throw failed;
+      const at = (n * 1000) / fps;
+      let changed = false;
+      while (fi < frames.length && frames[fi].t <= at) { fi++; changed = true; }
+      if (changed || !bmp) {
+        bmp?.close();
+        bmp = await createImageBitmap(await (await fetch(`/__render/frames/${frames[Math.max(0, fi - 1)].name}`)).blob());
+      }
+      const vf = new VideoFrame(bmp, { timestamp: Math.round(at * 1000), duration: Math.round(1e6 / fps) });
+      venc.encode(vf, { keyFrame: n % (fps * 2) === 0 });
+      vf.close();
+      while (venc.encodeQueueSize > 24) await new Promise((r) => setTimeout(r, 5));
+      if (n % (fps * 30) === 0) console.log(`[enc] picture ${Math.round(at / 1000)} s of ${Math.round(ms / 1000)} s`);
+    }
+    await venc.flush();
+    bmp?.close();
+    /* the sound: every line and every effect at its moment, through a limiter */
+    if (tracks.length) {
+      const len = Math.ceil((ms / 1000) * RATE);
+      const off = new OfflineAudioContext(2, len, RATE);
+      const limit = off.createDynamicsCompressor();
+      limit.threshold.value = -3; limit.knee.value = 0; limit.ratio.value = 20; limit.attack.value = 0.002; limit.release.value = 0.1;
+      limit.connect(off.destination);
+      const decoded = new Map();
+      for (const t of tracks) {
+        if (!decoded.has(t.url)) decoded.set(t.url, await off.decodeAudioData(await (await fetch(t.url)).arrayBuffer()).catch(() => null));
+        const buf = decoded.get(t.url);
+        if (!buf) continue;
+        const src = off.createBufferSource(), g = off.createGain();
+        src.buffer = buf;
+        g.gain.value = t.vol;
+        src.connect(g).connect(limit);
+        src.start(Math.max(0, t.at / 1000));
+      }
+      console.log("[enc] mixing the sound");
+      const mix = await off.startRendering();
+      const aenc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: (e) => { failed = e; } });
+      aenc.configure({ codec: "mp4a.40.2", sampleRate: RATE, numberOfChannels: 2, bitrate: 160000 });
+      const L = mix.getChannelData(0), R = mix.getChannelData(1), STEP = 4800;
+      for (let i = 0; i < len; i += STEP) {
+        const n = Math.min(STEP, len - i), data = new Float32Array(n * 2);
+        data.set(L.subarray(i, i + n), 0);
+        data.set(R.subarray(i, i + n), n);
+        const ad = new AudioData({ format: "f32-planar", sampleRate: RATE, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((i / RATE) * 1e6), data });
+        aenc.encode(ad);
+        ad.close();
+      }
+      await aenc.flush();
+      if (failed) throw failed;
+    }
+    muxer.finalize();
+    const out = muxer.target.buffer;
+    const r = await fetch(`/__render/save/${name}`, { method: "PUT", body: out });
+    return { ok: r.ok, bytes: out.byteLength };
+  }, { frames: frameList, tracks: keep.map((t) => ({ url: urlOf(t.f), at: t.at, vol: t.vol })), ms: tEnd - t0, fps: FPS, W, H, name: `${FILM}.mp4` });
+  await browser.close();
+  server.close();
+  if (!res.ok) throw new Error("the finished file could not be saved");
+  fs.rmSync(FRAMES, { recursive: true, force: true });
+  log("done:", path.join(OUT, `${FILM}.mp4`), `${(res.bytes / 1048576).toFixed(1)} MB`);
+  process.exit(0);
+}
+await browser.close();
+server.close();
 
 /* the voice and the sounds laid at their moments, mixed under the picture; the index at the front */
 const ffArgs = ["-y", "-loglevel", "error", "-i", videoPath];
