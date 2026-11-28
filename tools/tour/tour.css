@@ -1,8 +1,7 @@
 /* ═══ A PREPBOT TOUR, inside the TV's own screen ════════════════════════════
-   The site is laid out at 1600 x 900 in a frame and scaled to the screen (the same layout on
-   any screen; Chrome re-rasters it sharp). The TV keeps its set: frame, panel, PrepBot. */
+   The site is shown at its own size (tour.js fit: scaled down only below 1280 across). The TV keeps its set: frame, panel, PrepBot. */
 .tour-box { position: absolute; inset: 0; overflow: hidden; z-index: 2; background: #fffdf8; }
-.tour-frame { position: absolute; left: 0; top: 0; width: 1600px; height: 900px; max-width: none; border: 0; background: #fffdf8; transform-origin: 0 0; }
+.tour-frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; border: 0; background: #fffdf8; transform-origin: 0 0; }
 .tour-layer { position: absolute; inset: 0; pointer-events: none; z-index: 8; }
 
 /* the pointer: PrepBot's hand on the page */

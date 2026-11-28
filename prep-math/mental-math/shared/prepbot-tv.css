@@ -719,7 +719,7 @@
    everything that is not the lesson is put away: the controls, the stand, the
    step sticker. The capture is cropped to .mm-tv-screen, so this is the video. */
 .mm-tv-overlay.mm-tv-overlay--rec { padding: 0; background: #14130f; }
-.mm-tv-overlay--rec .mm-tv-col { width: min(100vw, calc(100vh * 16 / 9)); }
+.mm-tv-overlay.mm-tv-overlay--rec .mm-tv-col { width: min(100vw, calc(100vh * 16 / 9)); }   /* beats the tour's bigger set too */
 .mm-tv-overlay--rec .mm-tv { padding: 0; box-shadow: none; background: transparent; }
 .mm-tv-overlay--rec .mm-tv-panel,
 .mm-tv-overlay--rec .mm-tv-stand,
@@ -730,3 +730,6 @@
 
 /* the subtitle key, when subtitles are on */
 .mm-tv-btn[data-tv="cc"].is-on { background: var(--accent-primary, #f4c95d); }
+
+/* A TOUR (the real site in the screen) gets a bigger set, so the site shows at its own size */
+.mm-tv-overlay.mm-tv-overlay--tour .mm-tv-col { width: min(1600px, 100%, calc((100vh - 150px) * 16 / 9)); }

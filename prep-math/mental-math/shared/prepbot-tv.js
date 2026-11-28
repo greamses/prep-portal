@@ -1020,7 +1020,9 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
     token++;
     teacher.stop();
     playing = false;
-    await new Promise((r) => setTimeout(r, 700));      // the layout settles, the share bar goes
+    /* THE LAYOUT SETTLES BEFORE A FRAME IS KEPT: the screen has just changed size (recording mode,
+       full screen), and a tour's page re-lays itself to it — recorded, that is a jump at the start */
+    await new Promise((r) => setTimeout(r, 1800));
     rec.start();
     await new Promise((r) => setTimeout(r, 400));
     atEnd.push(() => setTimeout(finish, 1500));        // a beat of the last picture, then stop

@@ -368,7 +368,14 @@ const SCENES = {
   "sim-eq": simEq,
   /* A TOUR: PrepBot works the real site inside the TV's screen (tools/tour) — one step that drives
      the page, between the set's own title and practise cards */
-  "tour-simeq": () => ({ build(stage) { stage.innerHTML = `<div class="vm-tv"></div>`; }, steps: [tourStep("simeq")] }),
+  "tour-simeq": () => ({
+    build(stage) {
+      stage.innerHTML = `<div class="vm-tv"></div>`;
+      /* a bigger set for a tour, from the start, so the screen does not change size when the tour begins */
+      stage.closest(".mm-tv-overlay")?.classList.add("mm-tv-overlay--tour");
+    },
+    steps: [tourStep("simeq")],
+  }),
   "seq-rule": seqRule, "seq-nth": seqNth, "seq-sum": seqSum,
   "geo-two-circles": geoTwoCircles,
   "pct-boys": classBoys, "pct-handed": classBoys,

@@ -348,7 +348,19 @@ export function algebraMoves(T) {
     live: (card) => [...card.querySelectorAll(".am-work.is-live .am-hit")].map(textOf).join(" "),
     /** A CLEAN CANVAS: every card already on it comes off, by its own close key, and the view goes back
         to the middle (the page's own key). The first few are shown being closed; the rest go quickly. */
+    /** Anything left from before: an open tool panel (the Graph, the calculator) or a card. */
+    leftovers: () => !!(T.doc.querySelector(".am-card") || [...T.doc.querySelectorAll(".wb-panel__close")].some((x) => x.getClientRects().length)),
+    /** Every open tool panel (the Graph, the calculator) closed by its own close key. */
+    async closePanels() {
+      for (let i = 0; i < 8; i++) {
+        const x = [...T.doc.querySelectorAll(".wb-panel__close")].find((b) => b.getClientRects().length);
+        if (!x) break;
+        await T.click(x, { ms: 420, after: 450 });
+      }
+    },
     async clear() {
+      /* the side rail's panels first (*"prepbot do not close the graph before start afresh"*) */
+      await AM.closePanels();
       for (let i = 0; i < 60; i++) {
         const x = cardsOn().map((c) => c.querySelector('[data-act="close"]')).find(Boolean);
         if (!x) break;
@@ -385,6 +397,12 @@ export function algebraMoves(T) {
     follow(list) { AM.row = list; return AM.arrange(list); },
     async respace() {
       const list = (AM.row || []).filter((c) => c.isConnected);
+      /* a card grown past the bottom bar: the page's own Zoom out key, as a learner would press it */
+      const foot = T.win.innerHeight - 96;
+      if (list.some((c) => c.getBoundingClientRect().bottom > foot)) {
+        const out = T.doc.querySelector("#am-zoom-out");
+        if (out) { await T.click(out, { after: 500 }); await AM.arrange(list); return; }
+      }
       if (list.length < 2) return;
       const rs = list.map((c) => c.getBoundingClientRect());
       /* a card that grew is touching its neighbour, or one that narrowed has left a hole */
@@ -433,7 +451,17 @@ export function tourStep(id) {
       const screen = stage.closest(".mm-tv-screen");
       screen?.classList.add("is-touring");
       const frame = box.querySelector(".tour-frame"), layer = box.querySelector(".tour-layer");
-      const fit = () => { frame.style.transform = `scale(${box.clientWidth / 1600})`; };
+      /* THE SITE AT ITS OWN SIZE (*"the site seemed to be zoomed in to 80% and it is showing smaller than
+         normal"*): the frame is the screen's real size, unscaled, whenever the screen is at least
+         1280 across; only a smaller screen lays the page out at 1280 and shrinks it to fit */
+      const fit = () => {
+        const w = box.clientWidth, h = box.clientHeight;
+        if (!w || !h) return;
+        const k = Math.min(1, w / 1280);
+        frame.style.width = `${w / k}px`;
+        frame.style.height = `${h / k}px`;
+        frame.style.transform = k < 1 ? `scale(${k})` : "";
+      };
       const watch = new ResizeObserver(fit);
       watch.observe(box);
       fit();

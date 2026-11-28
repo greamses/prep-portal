@@ -37,8 +37,8 @@ export default async function simeq(T) {
   await T.go(link.href, (d) => d.querySelector(".am-key") && d.querySelector(".am-line"));
   await T.wait(1800);   // cards saved from before can arrive a moment after the page
 
-  if (T.doc.querySelector(".am-card")) {
-    await T.sayWhile("First, a clean canvas. Anything left on it from before comes off.", () => AM.clear());
+  if (AM.leftovers()) {
+    await T.sayWhile("First, a clean canvas. Anything left open from before gets closed.", () => AM.clear());
   }
   await T.say("This is Algebra Moves. You type an equation, tap a term, and pick the move you want to make. It writes the next line for you. And it only offers moves that are allowed, so every line it writes is correct.");
 
@@ -169,6 +169,7 @@ export default async function simeq(T) {
   await T.say("Two straight lines. Look where they cross. Right here.");
   await T.say("Go down from that point to the x axis: three. Across to the y axis: two. So x is three and y is two, the same answer the cards gave us.");
   await T.say("Three methods, one answer. Elimination, substitution, and the graph, all on Algebra Moves.");
+  await T.sayWhile("I'll close the graph, so the canvas is clean for next time.", () => AM.closePanels());
 
   T.question("");
 }

@@ -38,11 +38,14 @@
 
 /** Which container + codecs this browser can record, best first, with its bits-per-pixel budget. */
 const FORMATS = [
-  { mime: "video/mp4;codecs=avc1.640028,mp4a.40.2", ext: "mp4", bpp: 0.055 },
-  { mime: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4", bpp: 0.055 },
-  { mime: "video/webm;codecs=vp9,opus", ext: "webm", bpp: 0.03 },
-  { mime: "video/webm;codecs=vp8,opus", ext: "webm", bpp: 0.05 },
-  { mime: "video/webm", ext: "webm", bpp: 0.05 },
+  /* bits per pixel per frame. A tour MOVES (a pointer, cards sliding, a page scrolling), and the first
+     budget, sized for slow drawings, broke into blocks whenever it did ("The recording is also
+     glitching"): about 6 Mbps at 1080p for H.264 now, 4 for VP9 */
+  { mime: "video/mp4;codecs=avc1.640028,mp4a.40.2", ext: "mp4", bpp: 0.1 },
+  { mime: "video/mp4;codecs=avc1,mp4a.40.2", ext: "mp4", bpp: 0.1 },
+  { mime: "video/webm;codecs=vp9,opus", ext: "webm", bpp: 0.065 },
+  { mime: "video/webm;codecs=vp8,opus", ext: "webm", bpp: 0.1 },
+  { mime: "video/webm", ext: "webm", bpp: 0.1 },
 ];
 
 export const canRecord = () =>
@@ -58,7 +61,7 @@ export function pickFormat(prefer = "auto") {
  * between a floor (so a small window is still readable) and a ceiling (so a
  * 4K screen does not make a 100 MB minute).
  */
-export function targetBitrate(width, height, fps, bpp, { min = 900_000, max = 6_000_000 } = {}) {
+export function targetBitrate(width, height, fps, bpp, { min = 1_500_000, max = 9_000_000 } = {}) {
   return Math.round(Math.max(min, Math.min(max, width * height * fps * bpp)));
 }
 
