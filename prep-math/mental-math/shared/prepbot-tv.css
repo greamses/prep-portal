@@ -613,7 +613,7 @@
 .mm-tv-keepbox[data-kind="ok"] .mm-tv-keepbox__t { color: var(--accent-success, #2f7d4a); }
 .mm-tv-keepbox[data-kind="ok"] .mm-tv-keepbox__bar i { background: var(--accent-success, #3f8f5a); }
 .mm-tv-keepbox[data-kind="bad"] .mm-tv-keepbox__t { color: var(--accent-danger, #c0453f); }
-.mm-tv-btn[data-tv="keep"].is-busy, .mm-tv-btn[data-tv="redo"].is-busy { animation: mmKeepBusy 1s ease-in-out infinite; }
+.mm-tv-btn[data-tv="rec"].is-busy, .mm-tv-btn[data-tv="keep"].is-busy, .mm-tv-btn[data-tv="redo"].is-busy { animation: mmKeepBusy 1s ease-in-out infinite; }
 @keyframes mmKeepBusy { 50% { opacity: .45; } }
 /* the tick on saved things: the keep key, and a video card whose film's voice is saved */
 .mm-tv-keep__n.is-tick { padding: 1px; line-height: 0; border-radius: 50%; background: #fff; }
@@ -713,3 +713,17 @@
 .mm-tv-overlay--below { overflow-y: auto; place-items: start center; }
 .mm-tv-overlay--below .mm-tv-col { margin: auto 0; }
 .mm-tv-below { width: min(760px, 100%); margin: 6px auto 24px; }
+
+/* ── RECORDING (film-record.js) ──────────────────────────────────────────
+   The screen alone fills the window at 16:9, at the display's own pixels, and
+   everything that is not the lesson is put away: the controls, the stand, the
+   step sticker. The capture is cropped to .mm-tv-screen, so this is the video. */
+.mm-tv-overlay.mm-tv-overlay--rec { padding: 0; background: #14130f; }
+.mm-tv-overlay--rec .mm-tv-col { width: min(100vw, calc(100vh * 16 / 9)); }
+.mm-tv-overlay--rec .mm-tv { padding: 0; box-shadow: none; background: transparent; }
+.mm-tv-overlay--rec .mm-tv-panel,
+.mm-tv-overlay--rec .mm-tv-stand,
+.mm-tv-overlay--rec .mm-tv-below,
+.mm-tv-overlay--rec .mm-tv-untuck,
+.mm-tv-overlay--rec .mm-tv-step-sticker { display: none !important; }
+.mm-tv-overlay--rec .mm-tv-screen { width: 100%; max-height: 100vh; border: 0; }

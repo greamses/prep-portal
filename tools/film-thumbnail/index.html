@@ -122,7 +122,14 @@
     import { PLAYLISTS } from "/utils/components/workbook/playlists.js";
     import { classroomArt } from "/utils/components/workbook/class-films.js";
     /* a film can show its OWN picture on the note instead of its subject's sign */
-    const ART = { "pct-boys": { art: classroomArt } };
+    /* simultaneous equations: the red and blue lines of the side-rail grapher crossing at their one shared point */
+    const simEqArt = () => `<svg viewBox="0 0 160 110">`
+      + Array.from({ length: 9 }, (_, i) => `<line x1="${16 + i * 16}" x2="${16 + i * 16}" y1="6" y2="104" stroke="#2a2723" stroke-opacity=".12" stroke-width="1.4"/>`).join("")
+      + Array.from({ length: 7 }, (_, i) => `<line x1="10" x2="150" y1="${7 + i * 16}" y2="${7 + i * 16}" stroke="#2a2723" stroke-opacity=".12" stroke-width="1.4"/>`).join("")
+      + `<path d="M10 103 H150 M32 6 V106" stroke="#2a2723" stroke-width="3"/>`
+      + `<path d="M24 14 L146 104" stroke="#c74440" stroke-width="5" stroke-linecap="round"/><path d="M46 108 L112 6" stroke="#2d70b3" stroke-width="5" stroke-linecap="round"/>`
+      + `<circle cx="80" cy="55" r="9" fill="#2f7d4a" stroke="#fff" stroke-width="3"/></svg>`;
+    const ART = { "pct-boys": { art: classroomArt }, "sim-eq": { art: simEqArt } };
 
     const INK = "#2a2723";
     /* ONE ENTRY PER SUBJECT: its name, its note papers (the site's sticky pastels), a deeper dot

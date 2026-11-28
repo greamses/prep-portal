@@ -274,6 +274,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
       : `<button class="mm-tv-btn" data-tv="save" type="button" aria-label="Download this explanation" title="Download this explanation (D)" aria-keyshortcuts="D">${UI.download(22)}</button>`) +
     `<button class="mm-tv-btn" data-tv="full" type="button" aria-label="Fullscreen" title="Full screen (F)" aria-keyshortcuts="F">${ICON_FULLSCREEN}</button>` +
     `<button class="mm-tv-btn" data-tv="hide" type="button" aria-label="Hide the controls for more room" data-tip="Hide the controls for more room (C)" aria-keyshortcuts="C">${ICON_TUCK}</button>` +
+    (onEdit && filmId ? `<button class="mm-tv-btn" data-tv="rec" type="button" aria-label="Record this film to a video file" data-tip="Record this film to a video file: it plays from the start and downloads when it ends (Esc stops early)">${UI.video(22)}</button>` : "") +
     (onEdit && filmId ? `<button class="mm-tv-btn" data-tv="desc" type="button" aria-label="YouTube description with timestamps" data-tip="YouTube description with timestamps, to copy">${UI.doc(22)}</button>` : "") +
     `</div></div></div></div>` +
     `<button class="mm-tv-btn" data-tv="close" type="button" aria-label="Turn the TV off" data-tip="Turn the TV off (Esc)" aria-keyshortcuts="Escape">${ICON_POWER}</button>` +
@@ -354,6 +355,9 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
      turn the sound down — and a lesson that begins before you asked for it is
      one you have already missed the start of. Press play. */
   let playing = false;
+  /* told when the last step has been said (the recorder stops on it) */
+  const atEnd = [];
+  let recording = null;
   let token = 0;        // every move makes a new one, and a narration that is not the latest stops driving
   let closed = false;
 
@@ -410,7 +414,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
     teacher.speak([{ text: steps[index].say, mode: "speech" }], { colorSeed: index });
     try { await teacher.narrationDone; } catch { /* stopped */ }
     if (mine !== token || closed || !playing) return;
-    if (index >= steps.length - 1) { playing = false; paintControls(); return; }
+    if (index >= steps.length - 1) { playing = false; paintControls(); atEnd.splice(0).forEach((fn) => fn()); return; }
     /* THINKING TIME. A step that hands the work over says `hold`, and the
        film waits that many seconds before going on — counted down on the
        screen, so the child can see how long they have got rather than
@@ -505,6 +509,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
   function close() {
     if (closed) return;
     closed = true;
+    recording?.finish();
     token++;
     teacher.destroy();
     document.removeEventListener("visibilitychange", onVisible);
@@ -521,7 +526,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
      hears them (an opened workbook closes on Escape too). */
   const onKey = (e) => {
     if (["Escape", "ArrowRight", "ArrowLeft"].includes(e.key)) { e.stopImmediatePropagation(); e.preventDefault(); }
-    if (e.key === "Escape") close();
+    if (e.key === "Escape") { if (recording) recording.finish(); else close(); }
     else if (e.key === "ArrowRight") stepTo(index + 1);
     else if (e.key === "ArrowLeft") stepTo(index - 1);
     else if (e.key === " " && !e.target.closest?.("input, textarea, button")) { e.preventDefault(); toggle(); }
@@ -942,6 +947,67 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
       setTimeout(() => { key.dataset.tip = "Copy"; }, 2000);
     });
   }
+
+  /* ── RECORD THE FILM TO A FILE (./film-record.js) ─────────────────────────
+     *"for download of the videos so I dont have to screen record"*. One click: the browser asks to
+     share THIS tab, the screen alone is cut out of it (no controls), the film plays from its first
+     step, and when the last line has been said the file downloads. While it records, the set
+     fills the window at 16:9 so the video is the display's own pixels; Esc or "Stop sharing" ends
+     it early and still saves what was recorded. */
+  q("rec")?.addEventListener("click", async () => {
+    if (recording) { recording.finish(); return; }
+    const key = q("rec");
+    let rec;
+    try {
+      const { captureElement, leftoverRecordings } = await import("./film-record.js");
+      /* parts left behind by a crashed recording are kept three days for recovery, then cleared */
+      leftoverRecordings().then((old) => old.filter((r) => Date.now() - r.when > 3 * 864e5).forEach((r) => r.drop())).catch(() => {});
+      box.classList.add("mm-tv-overlay--rec");
+      rec = await captureElement(screen, { fps: 30 });
+    } catch (err) {
+      box.classList.remove("mm-tv-overlay--rec");
+      if (err?.name !== "NotAllowedError") console.error("Could not start recording", err);
+      key.dataset.tip = err?.name === "NotAllowedError" ? "Recording cancelled" : `Could not record: ${err?.message || err}`;
+      return;
+    }
+    /* full screen for the most pixels, if the browser still allows it after the share prompt */
+    try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.(); } catch { /* windowed is fine */ }
+    key.classList.add("is-busy");
+    if (!document.querySelector(".mm-tv-overlay")) { rec.cancel(); return; }
+    const { saveBlob, fileNameFor } = await import("./film-record.js");
+    let done = false;
+    const finish = async () => {
+      if (done) return;
+      done = true;
+      recording = null;
+      const blob = await rec.stop();
+      box.classList.remove("mm-tv-overlay--rec");
+      key.classList.remove("is-busy");
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      if (blob.size) saveBlob(blob, fileNameFor(filmId || title, rec.ext));
+      /* the download reads the parts from disk as it goes: they are deleted well after it has finished */
+      setTimeout(() => rec.cleanup?.(), 10 * 60 * 1000);
+      const mb = (blob.size / 1048576).toFixed(1);
+      key.dataset.tip = `Saved ${rec.width} x ${rec.height}, ${mb} MB. Record again`;
+      console.info(`PrepBot film recorded: ${rec.mime}, ${rec.width}x${rec.height}, ${Math.round(rec.bitrate / 1000)} kbps target, ${mb} MB`);
+    };
+    recording = { finish };
+    rec.onEnded(finish);
+    /* the voice must come from the tab to be heard in the file */
+    if (!rec.hasAudio) console.warn("Recording without sound: tick \"Also share tab audio\" in the share prompt");
+    /* from the very start: shut set, curtain up, step 1 */
+    token++;
+    teacher.stop();
+    playing = false;
+    await new Promise((r) => setTimeout(r, 700));      // the layout settles, the share bar goes
+    rec.start();
+    await new Promise((r) => setTimeout(r, 400));
+    atEnd.push(() => setTimeout(finish, 1500));        // a beat of the last picture, then stop
+    if (!started) toggle();
+    else { playing = true; go(0); }
+  });
+  const closeRec = () => recording?.finish();
+  window.addEventListener("pagehide", closeRec);
 
   q("full").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen?.(); else tv.requestFullscreen?.(); });
   box.addEventListener("click", (e) => { if (e.target === box) close(); });

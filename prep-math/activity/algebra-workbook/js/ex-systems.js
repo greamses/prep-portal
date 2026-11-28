@@ -28,6 +28,7 @@ import { levelOf } from "./poly.js";
 import { want } from "/utils/components/workbook/want.js";
 import { modelSvg, blankModelSvg } from "/prep-math/activity/maths-workbook/js/modelart.js";
 import { billsHtml, billsFig, billMark, withMark } from "/utils/components/workbook/purse.js";
+import { lessonStrip } from "/utils/components/workbook/tv-lessons.js";
 
 /* MONEY IS SAID IN PREPBILLS, and the prepbill carries a MARK, which is drawn
    and never typed (utils/components/workbook/purse.js). In the words of a
@@ -84,6 +85,8 @@ const subReady = {
   id: "sy-sub-ready",
   group: "sy-sub",
   label: "y is already alone",
+  /* PrepBot works one pair all three ways (substitution, elimination, the graph), then a harder one */
+  video: () => lessonStrip("sim-eq", "Simultaneous equations: three methods"),
   blurb: "y = 2x + 1 says what y is: swap it into the other equation.",
   heading: "Substitution: one equation already says what y is",
   instruction: () =>
