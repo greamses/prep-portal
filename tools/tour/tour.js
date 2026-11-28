@@ -88,6 +88,15 @@ export function makeTour({ stage, frame, layer, teacher, cards }) {
       await T.find(() => ready(T.doc, T.win), 45000);
       T.unveil();
     },
+    /** The press on a link is shown; the page is then changed by the frame itself (a link followed from a
+        script inside a page that is busy with its own menu can stall), and the next page waited for. */
+    async go(url, ready = () => true) {
+      const loaded = new Promise((r) => frame.addEventListener("load", r, { once: true }));
+      frame.src = url;
+      await Promise.race([loaded, wait(30000)]);
+      await T.find(() => frame.contentDocument?.readyState === "complete" && ready(T.doc, T.win), 45000);
+      T.unveil();
+    },
     /** A link was clicked inside the frame: wait for the next page. */
     async arrive(ready = () => true) {
       await T.find(() => frame.contentDocument?.readyState === "complete" && ready(T.doc, T.win), 45000);
@@ -206,7 +215,7 @@ export function makeTour({ stage, frame, layer, teacher, cards }) {
       }
     },
     /** Glide to it and press it, with a ripple where the press lands. */
-    async click(el, { ms, after = 350 } = {}) {
+    async click(el, { ms, after = 350, follow = true } = {}) {
       if (stopped) return;
       el = await el;
       const r = await T.point(el, ms);
@@ -222,7 +231,7 @@ export function makeTour({ stage, frame, layer, teacher, cards }) {
       T.fire(el, ["pointerup", "mouseup", "click"]);
       /* a real link is followed by the browser on a trusted click only: follow it ourselves */
       const a = el.closest?.("a[href]");
-      if (a && !a.getAttribute("href").startsWith("#")) a.ownerDocument.defaultView.location.href = a.href;
+      if (follow && a && !a.getAttribute("href").startsWith("#")) a.ownerDocument.defaultView.location.href = a.href;
       cursor.classList.remove("is-down");
       await wait(after);
     },
@@ -338,4 +347,52 @@ export function algebraMoves(T) {
     tool: (label) => T.find(() => [...T.doc.querySelectorAll(".wb-tools__btn")].find((n) => n.getAttribute("aria-label") === label)),
   };
   return AM;
+}
+
+/* ═══ A TOUR AS ONE STEP OF A PREPBOT TV FILM ═══════════════════════════════
+   *"The TV should keep its design while showing our site"*. The tour plays INSIDE the TV's
+   screen: the set keeps its frame, panel and stand, its curtain and title card open it and its
+   practise card closes it (prepbot-tv.js openTv adds those to every film). This is the one step
+   between them. prepbot-tv.js `go()` sees `run` and hands the screen over until the tour ends;
+   pause, the arrows, leaving the page or turning the TV off call `stop()`, and play starts the
+   tour again from the top. */
+const CURSOR = `<svg viewBox="0 0 24 24"><path d="M4 2.5 L19.5 13.6 L12.4 14.6 L16.2 21.6 L13.3 23 L9.6 16 L4.6 20.6 Z" fill="#fffdf6" stroke="#14130f" stroke-width="1.4" stroke-linejoin="round"/></svg>`;
+
+export function tourStep(id) {
+  let T = null;
+  return {
+    once: true,      // a tour is never replayed under the steps after it
+    say: "",
+    show() { /* the screen is laid when the tour runs */ },
+    async run(stage, { teacher }) {
+      if (!document.querySelector('link[href="/tools/tour/tour.css"]')) {
+        const l = document.createElement("link");
+        l.rel = "stylesheet"; l.href = "/tools/tour/tour.css";
+        document.head.appendChild(l);
+      }
+      const box = document.createElement("div");
+      box.className = "tour-box";
+      /* fullscreen is the TV's to take: a page in the frame that fills the screen covers PrepBot */
+      box.innerHTML = `<iframe class="tour-frame" title="Prep Portal" src="about:blank" allow="fullscreen 'none'"></iframe>`
+        + `<div class="tour-layer"><div class="tour-ask" hidden></div><div class="tour-cap" hidden></div>`
+        + `<div class="tour-cursor" hidden>${CURSOR}</div></div>`;
+      stage.appendChild(box);
+      const frame = box.querySelector(".tour-frame"), layer = box.querySelector(".tour-layer");
+      const fit = () => { frame.style.transform = `scale(${box.clientWidth / 1600})`; };
+      const watch = new ResizeObserver(fit);
+      watch.observe(box);
+      fit();
+      T = makeTour({ stage: box, frame, layer, teacher, cards: null });
+      if (typeof window !== "undefined") window.__tour = T;
+      try {
+        const { TOURS } = await import("./tours/index.js");
+        const tour = TOURS.find((t) => t.id === id);
+        await (await tour.load()).default(T);
+      } finally {
+        watch.disconnect();
+        if (T._unveiling) clearInterval(T._unveiling);
+      }
+    },
+    stop() { T?.stop(); if (T?._unveiling) clearInterval(T._unveiling); },
+  };
 }

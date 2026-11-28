@@ -361,6 +361,10 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
   /* told when the last step has been said (the recorder stops on it) */
   const atEnd = [];
   let recording = null;
+  /* A RUN STEP (a PrepBot tour, tools/tour/tour.js) drives the real site in the screen rather than
+     being said: the step that is running it, so anything that stops the lesson stops the tour too */
+  let running = null;
+  const haltRun = () => { try { running?.stop?.(); } catch { /* gone */ } running = null; };
   let token = 0;        // every move makes a new one, and a narration that is not the latest stops driving
   let closed = false;
 
@@ -382,6 +386,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
   async function go(i, speak = true) {
     if (closed || !steps.length) return;
     const mine = ++token;
+    haltRun();
     teacher.stop();
     index = Math.max(0, Math.min(steps.length - 1, i));
     markTime(index, speak);
@@ -398,7 +403,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
     /* THE DRAWING STARTS WHEN THE VOICE DOES. A line's audio is fetched first (a
        moment at most, and usually already fetched while the step before was said),
        so the hand draws while the words about it are being heard, not seconds ahead. */
-    if (speak && playing) {
+    if (speak && playing && !steps[index].run) {
       await Promise.race([teacher.prepare?.(steps[index].say), new Promise((r) => setTimeout(r, 2500))]);
       if (mine !== token || closed) return;
     }
@@ -412,10 +417,19 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
       await new Promise((r) => setTimeout(r, steps[index].lead * 1000));
       if (mine !== token || closed) return;
     }
-    /* and the next line is fetched while this one is said */
-    if (steps[index + 1]?.say) teacher.prepare?.(steps[index + 1].say);
-    teacher.speak([{ text: steps[index].say, mode: "speech" }], { colorSeed: index });
-    try { await teacher.narrationDone; } catch { /* stopped */ }
+    if (steps[index].run) {
+      /* the tour talks for itself (through this same teacher) and drives the page; it ends when it ends */
+      if (!playing) return;
+      running = steps[index];
+      try { await steps[index].run(stage, { teacher, alive: () => mine === token && !closed && playing }); }
+      catch (err) { if (mine === token) console.error("the tour stopped", err); }
+      if (running === steps[index]) running = null;
+    } else {
+      /* and the next line is fetched while this one is said */
+      if (steps[index + 1]?.say) teacher.prepare?.(steps[index + 1].say);
+      teacher.speak([{ text: steps[index].say, mode: "speech" }], { colorSeed: index });
+      try { await teacher.narrationDone; } catch { /* stopped */ }
+    }
     if (mine !== token || closed || !playing) return;
     if (index >= steps.length - 1) { playing = false; paintControls(); atEnd.splice(0).forEach((fn) => fn()); return; }
     /* THINKING TIME. A step that hands the work over says `hold`, and the
@@ -470,6 +484,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
       awayPlaying = playing && index >= 0;
       playing = false;
       token++;
+      haltRun();
       teacher.stop();
       teacher.stopIdle();
       paintControls();
@@ -493,6 +508,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
       turnedPlaying = playing && index >= 0;
       playing = false;
       token++;
+      haltRun();
       teacher.stop();
       teacher.stopIdle();
       paintControls();
@@ -514,6 +530,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
     closed = true;
     recording?.finish();
     token++;
+    haltRun();
     teacher.destroy();
     document.removeEventListener("visibilitychange", onVisible);
     upright.removeEventListener?.("change", onTurn);
@@ -574,7 +591,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
       return;
     }
     playing = !playing;
-    if (playing) go(index >= steps.length - 1 ? 0 : Math.max(0, index)); else { token++; teacher.stop(); paintControls(); }
+    if (playing) go(index >= steps.length - 1 ? 0 : Math.max(0, index)); else { token++; haltRun(); teacher.stop(); paintControls(); }
   }
   /** Stepping by hand before the curtain is up starts it too, and stays put. */
   const stepTo = async (i) => {

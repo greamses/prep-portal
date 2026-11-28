@@ -6,6 +6,8 @@
    (combine the two cards), stepped back, by substitution (one card reaches
    into the other) — and then the side rail's Graph, where the two lines
    cross. What the page writes is what the page writes: PrepBot only taps.
+   It plays inside PrepBot's TV (../tour.js tourStep): the set's own title and
+   practise cards open and close it.
    ========================================================================== */
 
 import { algebraMoves } from "../tour.js";
@@ -13,29 +15,26 @@ import { algebraMoves } from "../tour.js";
 export default async function simeq(T) {
   const AM = algebraMoves(T);
 
-  await T.card("intro", "Simultaneous equations, on Algebra Moves");
-
   /* ── OPEN THE PAGE ── */
   await T.open("/", (d) => d.querySelector(".nav-main-label"));
   await T.say("This is Prep Portal. I'm going to solve a pair of simultaneous equations, using the real tools on the site. Watch where I click, so you can do it too.");
   await T.wait(1200);   // the home page settles (it can scroll itself as it loads)
   T.win.scrollTo(0, 0);
   const activities = await T.find(() => [...T.doc.querySelectorAll(".nav-main-label")].find((n) => n.textContent.trim() === "Activities"));
-  const shown = (a) => a && a.getBoundingClientRect().width > 0 && a.getBoundingClientRect().top >= 0 && a.getBoundingClientRect().top < T.win.innerHeight;
-  const leaf = () => [...T.doc.querySelectorAll("a.nav-leaf")].find((a) => a.textContent.trim().startsWith("Algebra Moves"));
+  /* the menu is open when its item says so (nav-builder.js puts "open" on the <li>); a closed
+     menu keeps its links laid out, only unseen, so a link's box says nothing */
+  const isOpen = () => !!activities.closest("li")?.classList.contains("open");
+  const leaf = () => [...(activities.closest("li")?.querySelectorAll("a.nav-leaf") || [])].find((a) => a.textContent.trim().startsWith("Algebra Moves"));
   await T.sayWhile("Up in the menu, open Activities.", async () => {
     /* a press that lands while the page is still settling can miss: press again, as anyone would */
-    for (let i = 0; i < 3 && !shown(leaf()); i++) { await T.click(activities, { after: 900 }); }
+    for (let i = 0; i < 3 && !isOpen(); i++) { await T.click(activities, { after: 900 }); }
   });
-  const link = await T.find(() => shown(leaf()) && leaf());
+  const link = await T.find(() => isOpen() && leaf());
   await T.point(link);
   T.ring(link);
   await T.say("Under Prep-Math Activities, there's Algebra Moves. That's the one we want.");
-  const from = T.win.location.pathname;
-  await T.click(link, { after: 200 });
-  await T.wait(4000);
-  if (T.win.location.pathname === from) T.win.location.href = link.href;
-  await T.arrive((d) => d.querySelector(".am-key") && d.querySelector(".am-line"));
+  await T.click(link, { after: 200, follow: false });
+  await T.go(link.href, (d) => d.querySelector(".am-key") && d.querySelector(".am-line"));
   await T.wait(800);
 
   await T.say("This is Algebra Moves. You type an equation, tap a term, and pick the move you want to make. It writes the next line for you. And it only offers moves that are allowed, so every line it writes is correct.");
@@ -165,5 +164,4 @@ export default async function simeq(T) {
   await T.say("Three methods, one answer. Elimination, substitution, and the graph, all on Algebra Moves.");
 
   T.question("");
-  await T.card("outro");
 }

@@ -41,6 +41,7 @@ import { ratioWhat, ratioParts, ratioCompound } from "./ratio-intro.js";
 import { pctWhat, pctChange } from "./percent-intro.js";
 import { quadFormula } from "./algebra-films.js";
 import { simEq } from "./simeq-films.js";
+import { tourStep } from "/tools/tour/tour.js";
 import { pctKwPart, pctKwAdd, pctKwAway, pctKwOut, pctKwWhole } from "./pct-keywords.js";
 import { geoTwoCircles } from "./geo-films.js";
 import { classBoys } from "./class-films.js";
@@ -365,6 +366,9 @@ const SCENES = {
   "pct-what": pctWhat,
   "quad-formula": quadFormula,
   "sim-eq": simEq,
+  /* A TOUR: PrepBot works the real site inside the TV's screen (tools/tour) — one step that drives
+     the page, between the set's own title and practise cards */
+  "tour-simeq": () => ({ build(stage) { stage.innerHTML = `<div class="vm-tv"></div>`; }, steps: [tourStep("simeq")] }),
   "seq-rule": seqRule, "seq-nth": seqNth, "seq-sum": seqSum,
   "geo-two-circles": geoTwoCircles,
   "pct-boys": classBoys, "pct-handed": classBoys,
@@ -449,6 +453,7 @@ export const FILMS = [
   { id: "avg-mean-median", group: "Mean, median, mode and range from a list", name: "Mean plus median of eight marks", of: "ANMC 22nd second round, Q32", topic: "averages" },
   { id: "avg-range-mode", group: "Mean, median, mode and range from a list", name: "Range plus mode of twenty numbers", of: "ANMC 22nd first round, Q32", topic: "averages" },
   { id: "quad-formula", lesson: true, name: "Deriving the quadratic formula", of: "Algebra: derivations", topic: "algebra" },
+  { id: "tour-simeq", lesson: true, name: "Simultaneous equations on Algebra Moves", of: "Algebra Moves, on the real site", topic: "algebra" },
   { id: "sim-eq", lesson: true, name: "Simultaneous equations: three methods", of: "Algebra: simultaneous equations", topic: "algebra" },
   { id: "pct-what", lesson: true, name: "What is a percentage?", of: "Percentages, lesson 1", topic: "percent", thumb: { n: 5, k: 1 } },
   { id: "pct-change", lesson: true, name: "Percent of, increase and decrease", of: "Percentages, lesson 2", topic: "percent", thumb: { n: 5, k: 6 } },
