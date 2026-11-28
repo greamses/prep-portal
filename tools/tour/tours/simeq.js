@@ -35,8 +35,11 @@ export default async function simeq(T) {
   await T.say("Under Prep-Math Activities, there's Algebra Moves. That's the one we want.");
   await T.click(link, { after: 200, follow: false });
   await T.go(link.href, (d) => d.querySelector(".am-key") && d.querySelector(".am-line"));
-  await T.wait(800);
+  await T.wait(1800);   // cards saved from before can arrive a moment after the page
 
+  if (T.doc.querySelector(".am-card")) {
+    await T.sayWhile("First, a clean canvas. Anything left on it from before comes off.", () => AM.clear());
+  }
   await T.say("This is Algebra Moves. You type an equation, tap a term, and pick the move you want to make. It writes the next line for you. And it only offers moves that are allowed, so every line it writes is correct.");
 
   /* ── SET THE QUESTION ── */
@@ -44,14 +47,16 @@ export default async function simeq(T) {
   await T.say("Here's our question. x plus y equals five, and two x minus y equals four. Find x and y.");
   await T.sayWhile("First, set the question. The keypad is already open. x, plus, y, equals, five. Then put it on the canvas.",
     () => AM.keys(["x", "+", "y", "=", "5"]));
+  const e1 = await AM.card(1);
+  await AM.arrange([e1]);
   await T.say("There's our first card. Algebra Moves names it E one.");
   await AM.openKeypad();
   await T.sayWhile("Now the second one. Two, x, minus, y, equals, four.", () => AM.keys(["2", "x", "−", "y", "=", "4"]));
-  await T.say("And that's E two. Both equations are on the canvas, ready to work.");
+  const e2 = await AM.card(2);
+  await T.sayWhile("And that's E two. I'll line the two cards up side by side, so we can read them together.", () => AM.follow([e1, e2]));
 
   /* ── METHOD 1: ELIMINATION ── */
   await T.sayWhile("I'll tuck the side rail away for now, to give the cards more room. We'll need it later.", () => AM.rail(false));
-  const e1 = await AM.card(1), e2 = await AM.card(2);
   await T.say("Method one is elimination. Look at the y's. E one has plus y, and E two has minus y. If we add the two equations, the y's cancel out.");
   await T.sayWhile("So tap the equals sign on E one, and choose: do something to both sides, or combine with another equation.", async () => {
     await AM.tap(e1, "=");
@@ -63,6 +68,7 @@ export default async function simeq(T) {
     await T.enter(line);
   });
   const e3 = await AM.card(3);
+  await AM.follow([e1, e2, e3]);
   const live = (c) => T.log.push({ probe: [AM.live(c)] });
   await T.say("A new card, E three. It's E one and E two added together, side by side: x plus y plus two x minus y, equals five plus four.");
   await T.sayWhile("Now tidy it up. Tap the y, then tap the minus y. Plus y and minus y make nought.", () => AM.join(e3, "y", 0, "y", 1));
@@ -94,6 +100,7 @@ export default async function simeq(T) {
   });
   live(e1);
   await T.sayWhile("And I'll take E three off the canvas. We don't need it this time.", () => T.click(T.find(() => e3.querySelector('[data-act="close"]')), { after: 700 }));
+  await AM.follow([e1, e2]);
   await T.say("Substitution means: get one letter on its own, then put what it equals into the other equation.");
   await T.sayWhile("On E one, tap the x, and take x from both sides. Now y equals five minus x.", async () => { await AM.tap(e1, "x"); await AM.move(/Take x from both sides/); });
   live(e1);
@@ -130,7 +137,7 @@ export default async function simeq(T) {
   });
   const gframe = await T.find(() => T.doc.querySelector("iframe[src*='cartesian-art']"));
   const gdoc = () => gframe.contentDocument;
-  await T.find(() => gdoc()?.querySelector(".ca-eq-input"), 20000);
+  await T.find(() => gdoc()?.querySelector(".ca-eq-input"), 45000);
   T.unveil();
   await T.wait(600);
   /* the grapher remembers its last lines: clear them, the way a learner would */

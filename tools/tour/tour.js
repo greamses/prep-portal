@@ -91,10 +91,14 @@ export function makeTour({ stage, frame, layer, teacher, cards }) {
     /** The press on a link is shown; the page is then changed by the frame itself (a link followed from a
         script inside a page that is busy with its own menu can stall), and the next page waited for. */
     async go(url, ready = () => true) {
-      const loaded = new Promise((r) => frame.addEventListener("load", r, { once: true }));
-      frame.src = url;
-      await Promise.race([loaded, wait(30000)]);
-      await T.find(() => frame.contentDocument?.readyState === "complete" && ready(T.doc, T.win), 45000);
+      /* a page that stalls (a slow or dropped load) is asked for again, as anyone would press reload */
+      for (let attempt = 1; ; attempt++) {
+        const loaded = new Promise((r) => frame.addEventListener("load", r, { once: true }));
+        frame.src = attempt > 1 ? `${url}${url.includes("?") ? "&" : "?"}r=${attempt}` : url;
+        await Promise.race([loaded, wait(25000)]);
+        try { await T.find(() => frame.contentDocument?.readyState === "complete" && ready(T.doc, T.win), 25000); break; }
+        catch (err) { if (attempt >= 3 || stopped) throw err; T.log.push({ probe: [`reloading ${url} (try ${attempt + 1})`] }); }
+      }
       T.unveil();
     },
     /** A link was clicked inside the frame: wait for the next page. */
@@ -316,12 +320,16 @@ export function algebraMoves(T) {
         .catch((err) => { T.log.push({ probe: ["no move " + re, ...offered().map((m) => m.getAttribute("aria-label"))] }); throw err; });
       await T.point(b, 500);
       await wait(250);
-      await T.click(b, { after: 1500 });
+      await T.click(b, { after: 650 });
+      await AM.respace();
+      await wait(700);
     },
     /** Tap one term, then the term it joins (Algebra Moves' destination tap). */
     async join(card, a, ai, b, bi) {
       await AM.tap(card, a, ai);
-      await AM.tap(card, b, bi, { after: 1500 });
+      await AM.tap(card, b, bi, { after: 650 });
+      await AM.respace();
+      await wait(700);
     },
     /** The first of several taps that offers its move (a page may offer a move on one glyph and not
         another): each is [glyph, index, move]. The menu is closed between tries by tapping the glyph again. */
@@ -331,13 +339,58 @@ export function algebraMoves(T) {
         if (!h) continue;
         await T.click(h, { after: 500 });
         const m = [...T.doc.querySelectorAll(".am-menu:not([hidden]) .am-move")].find((b) => re.test(b.getAttribute("aria-label") || ""));
-        if (m) { await T.point(m, 500); await wait(250); await T.click(m, { after: 1500 }); return true; }
+        if (m) { await T.point(m, 500); await wait(250); await T.click(m, { after: 650 }); await AM.respace(); await wait(700); return true; }
         T.log.push({ probe: [`no ${re} on ${text}`, ...[...T.doc.querySelectorAll(".am-menu:not([hidden]) .am-move")].map((x) => x.getAttribute("aria-label"))] });
         await wait(450);   // never a double tap
       }
       throw new Error("tour: none of the tries offered its move");
     },
     live: (card) => [...card.querySelectorAll(".am-work.is-live .am-hit")].map(textOf).join(" "),
+    /** A CLEAN CANVAS: every card already on it comes off, by its own close key, and the view goes back
+        to the middle (the page's own key). The first few are shown being closed; the rest go quickly. */
+    async clear() {
+      for (let i = 0; i < 60; i++) {
+        const x = cardsOn().map((c) => c.querySelector('[data-act="close"]')).find(Boolean);
+        if (!x) break;
+        if (i < 4) await T.click(x, { ms: 420, after: 320 });
+        else x.click();
+      }
+      const mid = T.doc.querySelector("#am-zoom-reset");
+      if (mid) await T.click(mid, { after: 500 });
+    },
+    /** THE CARDS IN ONE ROW, side by side and top-aligned, centred in the room beside the rail. A card is
+        placed by its left/top in the canvas's own pixels (workspace.js), so that is what moves. */
+    async arrange(list, { top = 168, gap = 44 } = {}) {
+      list = list.filter((c) => c && c.isConnected);
+      if (!list.length) return;
+      const W = T.win.innerWidth;
+      const railKey = [...T.doc.querySelectorAll(".wb-tools__btn")].find((b) => b.getClientRects().length && b.getBoundingClientRect().left >= 0);
+      const lo = railKey ? railKey.getBoundingClientRect().right + 48 : 32, hi = W - 32;
+      const rects = list.map((c) => c.getBoundingClientRect());
+      const total = rects.reduce((a, r) => a + r.width, 0) + gap * (list.length - 1);
+      let x = Math.max(lo, (lo + hi) / 2 - total / 2);
+      list.forEach((c, i) => {
+        const r = rects[i], k = r.width / (c.offsetWidth || r.width) || 1;
+        c.style.transition = "left .7s cubic-bezier(.3,.7,.2,1), top .7s cubic-bezier(.3,.7,.2,1)";
+        c.style.left = `${(parseFloat(c.style.left) || 0) + (x - r.left) / k}px`;
+        c.style.top = `${(parseFloat(c.style.top) || 0) + (top - r.top) / k}px`;
+        setTimeout(() => { c.style.transition = ""; }, 800);
+        x += r.width + gap;
+      });
+      await wait(850);
+    },
+    /** THE ROW IS KEPT: a card grows wider as lines are added, so after every move the row is laid out
+        again (a short slide, only when something would touch). */
+    row: null,
+    follow(list) { AM.row = list; return AM.arrange(list); },
+    async respace() {
+      const list = (AM.row || []).filter((c) => c.isConnected);
+      if (list.length < 2) return;
+      const rs = list.map((c) => c.getBoundingClientRect());
+      /* a card that grew is touching its neighbour, or one that narrowed has left a hole */
+      const off = rs.some((r, i) => i && (r.left - rs[i - 1].right < 30 || r.left - rs[i - 1].right > 90));
+      if (off) await AM.arrange(list);
+    },
     /** The side rail tucked away (more room for the cards) or brought back (for its tools). */
     async rail(open) {
       const tab = await T.find(() => T.doc.querySelector(".wb-tools__tab"));
@@ -377,6 +430,8 @@ export function tourStep(id) {
         + `<div class="tour-layer"><div class="tour-ask" hidden></div><div class="tour-cap" hidden></div>`
         + `<div class="tour-cursor" hidden>${CURSOR}</div></div>`;
       stage.appendChild(box);
+      const screen = stage.closest(".mm-tv-screen");
+      screen?.classList.add("is-touring");
       const frame = box.querySelector(".tour-frame"), layer = box.querySelector(".tour-layer");
       const fit = () => { frame.style.transform = `scale(${box.clientWidth / 1600})`; };
       const watch = new ResizeObserver(fit);
@@ -389,10 +444,11 @@ export function tourStep(id) {
         const tour = TOURS.find((t) => t.id === id);
         await (await tour.load()).default(T);
       } finally {
+        screen?.classList.remove("is-touring");
         watch.disconnect();
         if (T._unveiling) clearInterval(T._unveiling);
       }
     },
-    stop() { T?.stop(); if (T?._unveiling) clearInterval(T._unveiling); },
+    stop() { T?.stop(); if (T?._unveiling) clearInterval(T._unveiling); document.querySelector(".mm-tv-screen.is-touring")?.classList.remove("is-touring"); },
   };
 }

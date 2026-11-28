@@ -275,6 +275,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
     (filmId
       ? `<button class="mm-tv-btn" data-tv="save" type="button" aria-label="Download this film's thumbnail" title="Download this film's thumbnail (D)" aria-keyshortcuts="D">${UI.download(22)}</button>`
       : `<button class="mm-tv-btn" data-tv="save" type="button" aria-label="Download this explanation" title="Download this explanation (D)" aria-keyshortcuts="D">${UI.download(22)}</button>`) +
+    `<button class="mm-tv-btn" data-tv="cc" type="button" aria-pressed="false" aria-label="Subtitles" data-tip="Subtitles: PrepBot's words on the screen (T)">${UI.speech(22)}</button>` +
     `<button class="mm-tv-btn" data-tv="full" type="button" aria-label="Fullscreen" title="Full screen (F)" aria-keyshortcuts="F">${ICON_FULLSCREEN}</button>` +
     `<button class="mm-tv-btn" data-tv="hide" type="button" aria-label="Hide the controls for more room" data-tip="Hide the controls for more room (C)" aria-keyshortcuts="C">${ICON_TUCK}</button>` +
     (onEdit && filmId ? `<button class="mm-tv-btn" data-tv="rec" type="button" aria-label="Record this film to a video file" data-tip="Record this film to a video file: it plays from the start and downloads when it ends (Esc stops early)">${UI.video(22)}</button>` : "") +
@@ -1028,6 +1029,19 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
   });
   const closeRec = () => recording?.finish();
   window.addEventListener("pagehide", closeRec);
+
+  /* SUBTITLES ARE OFF UNTIL THEY ARE ASKED FOR (*"Switch off the subtitle except I switch it on"*):
+     the teacher's own choice (T, remembered), shown on the key, and on the screen as `cc-on` so a
+     tour's caption bar (tools/tour/tour.css) comes and goes with it */
+  const paintCc = () => {
+    const on = !teacher.quiet;
+    q("cc")?.setAttribute("aria-pressed", String(on));
+    q("cc")?.classList.toggle("is-on", on);
+    screen.classList.toggle("cc-on", on);
+  };
+  q("cc")?.addEventListener("click", () => teacher.toggleBubble());
+  window.addEventListener("prepbot-bubble", paintCc);
+  paintCc();
 
   q("full").addEventListener("click", () => { if (document.fullscreenElement) document.exitFullscreen?.(); else tv.requestFullscreen?.(); });
   box.addEventListener("click", (e) => { if (e.target === box) close(); });

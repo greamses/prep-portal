@@ -24,3 +24,8 @@
 .tour-ask__m svg { vertical-align: -0.2em; height: 1.15em; width: auto; }
 .tour-card { position: absolute; inset: 0; z-index: 9; background: #fffdf8; transition: opacity .5s ease; }
 .tour-card.is-gone { opacity: 0; }
+
+/* SUBTITLES ONLY WHEN SWITCHED ON (the TV's subtitle key puts .cc-on on the screen); during a tour
+   the words are the caption bar, never PrepBot's speech bubble as well */
+.mm-tv-screen:not(.cc-on) .tour-cap { display: none !important; }
+.mm-tv-screen.is-touring .mm-prepbot-bubble { display: none !important; }

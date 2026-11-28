@@ -768,6 +768,8 @@ export class PrepbotTeacher {
     this.root?.classList.toggle("mm-prepbot--quiet", this.quiet);
     try { localStorage.setItem("prepbot-bubble", this.quiet ? "off" : "on"); } catch { /* not kept */ }
     if (!this.quiet) this.show();
+    /* the TV's subtitle key and a tour's caption bar follow the same choice */
+    try { window.dispatchEvent(new CustomEvent("prepbot-bubble", { detail: { on: !this.quiet } })); } catch { /* old browser */ }
   }
 
   /** Whether the words have to be written: muted, they are all there is. */

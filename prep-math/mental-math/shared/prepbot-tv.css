@@ -727,3 +727,6 @@
 .mm-tv-overlay--rec .mm-tv-untuck,
 .mm-tv-overlay--rec .mm-tv-step-sticker { display: none !important; }
 .mm-tv-overlay--rec .mm-tv-screen { width: 100%; max-height: 100vh; border: 0; }
+
+/* the subtitle key, when subtitles are on */
+.mm-tv-btn[data-tv="cc"].is-on { background: var(--accent-primary, #f4c95d); }
