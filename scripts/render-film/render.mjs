@@ -51,6 +51,20 @@ const ENCODE = arg("encode", "1") !== "0";
 const ENCODER = arg("encoder", "ffmpeg");
 const WEB = ENCODE && ENCODER === "webcodecs";
 const FRAMES = path.join(OUT, `${FILM}.frames`);
+const LIB = path.join(ROOT, ".render-cache", "lib");
+async function muxerLib() {
+  const f = path.join(LIB, "mp4-muxer.mjs");
+  if (fs.existsSync(f) && fs.statSync(f).size > 10000) return;
+  fs.mkdirSync(LIB, { recursive: true });
+  for (let i = 1; i <= 6; i++) {
+    try {
+      const r = await fetch("https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs");
+      if (r.ok) { fs.writeFileSync(f, Buffer.from(await r.arrayBuffer())); return; }
+    } catch { /* again */ }
+    await new Promise((ok) => setTimeout(ok, i * 2000));
+  }
+  throw new Error("could not fetch the MP4 writer (mp4-muxer)");
+}
 /* a TOUR drives the real site: here, served from this checkout with no account, the pages' sign-in
    guards are switched off and the tour's test mode lifts their veils (tools/tour/tour.js unveil) */
 const TOUR = FILM.startsWith("tour-");
@@ -162,6 +176,7 @@ const server = http.createServer((req, res) => {
     else if (p.startsWith("/__render/frames/")) file = path.join(FRAMES, path.basename(p));
     else if (p.startsWith("/__render/kept/")) file = path.join(KEPT, path.basename(p));
     else if (p.startsWith("/__render/sfx/")) file = path.join(SFX, path.basename(p));
+    else if (p.startsWith("/__render/lib/")) file = path.join(LIB, path.basename(p));
     else {
       file = path.join(ROOT, p);
       if (!file.startsWith(ROOT)) { res.writeHead(403).end(); return; }
@@ -230,19 +245,34 @@ await page.exposeFunction("__ppRenderSfx", (name, t) => { sounds.push({ name, t 
 await page.exposeFunction("__ppRenderStep", (i, chapter, t) => { steps.push({ i, chapter, t }); });
 await page.exposeFunction("__ppRenderEnd", () => ended());
 
+/* --resume: a render stopped after its capture (the machine short of memory, the network gone) is
+   finished from what it left on disk — the frames, the voice and the chapters — without playing the
+   film again */
+const RESUME = process.argv.includes("--resume");
+const videoPath = path.join(OUT, `${FILM}.video.mp4`);
+let meta = null, t0 = null, tEnd = null, frameList = [], written = 0;
+if (RESUME) {
+  const tl = JSON.parse(fs.readFileSync(path.join(OUT, `${FILM}.timeline.json`), "utf8"));
+  if (!tl.frames?.length || !fs.existsSync(FRAMES)) throw new Error("nothing to resume: no frames were kept");
+  t0 = tl.t0; tEnd = tl.t0 + tl.ms; frameList = tl.frames;
+  said.push(...tl.said); sounds.push(...tl.sounds); steps.push(...tl.steps);
+  const prev = fs.existsSync(path.join(OUT, `${FILM}.json`)) ? JSON.parse(fs.readFileSync(path.join(OUT, `${FILM}.json`), "utf8")) : {};
+  meta = tl.meta || { id: FILM, name: String(prev.title || FILM).replace(/ \| PrepBot TV$/, ""), of: "", topic: "" };
+  await page.goto(`${BASE}/tools/render/blank.html`);
+  log(`resuming from ${frameList.length} frames, ${said.length} lines`);
+} else {
 log("opening", `${BASE}/tools/render/?film=${FILM}`);
 await page.goto(`${BASE}/tools/render/?film=${encodeURIComponent(FILM)}${TOUR ? "&test=1" : ""}`, { waitUntil: "load", timeout: 120000 });
 await page.waitForFunction(() => window.__renderReady === true, null, { timeout: 120000 });
-const meta = await page.evaluate(() => window.__renderFilm);
+meta = await page.evaluate(() => window.__renderFilm);
 
 /* ── the picture: the screencast, straight into ffmpeg ─────────────────────── */
-const videoPath = path.join(OUT, `${FILM}.video.mp4`);
-const frameList = [];               // WebCodecs: each changed frame once, with its time
+// WebCodecs: each changed frame once, with its time (frameList)
 if (WEB) { fs.rmSync(FRAMES, { recursive: true, force: true }); fs.mkdirSync(FRAMES, { recursive: true }); }
 const ff = ENCODE && !WEB ? spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-",
   "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String(FPS), videoPath], { stdio: ["pipe", "inherit", "inherit"] }) : null;
 const ffDone = ff ? once(ff, "exit") : Promise.resolve([0]);
-let t0 = null, last = null, written = 0, queue = Promise.resolve();
+let last = null, queue = Promise.resolve();
 const put = async (buf) => {
   written++;
   if (ff && !ff.stdin.write(buf)) await once(ff.stdin, "drain");
@@ -280,12 +310,13 @@ await endP;
 clearTimeout(cap); clearInterval(ticker);
 if (fatal) { await browser.close(); server.close(); console.error(`[render ${FILM}] no video made: ${fatal.message}`); process.exit(1); }
 await new Promise((ok) => setTimeout(ok, 1800));     // the last picture holds a moment
-const tEnd = Date.now();
+tEnd = Date.now();
 await cdp.send("Page.stopScreencast").catch(() => {});
 await queue;
 if (last && !WEB) await upTo(tEnd);
 if (ff) { ff.stdin.end(); const [code] = await ffDone; if (code) throw new Error(`ffmpeg (video) exited ${code}`); }
 log(`${((tEnd - t0) / 1000).toFixed(1)} s, ${WEB ? `${frameList.length} distinct` : written} frames, ${said.length} lines (${paid} new, ${reused} cached), ${sounds.length} sounds`);
+}
 
 /* ── the sound ─────────────────────────────────────────────────────────────── */
 const fileFor = async (src) => {
@@ -310,7 +341,7 @@ for (const name of [...new Set(sounds.map((s) => s.name))]) {
 }
 for (const s of sounds) { const f = path.join(SFX, `${s.name}.wav`); if (fs.existsSync(f)) tracks.push({ f, at: s.t - t0, vol: 0.55 }); }
 const keep = tracks.filter((t) => t.at >= 0 && t.at < tEnd - t0).sort((a, b) => a.at - b.at).slice(0, 900);
-fs.writeFileSync(path.join(OUT, `${FILM}.timeline.json`), JSON.stringify({ t0, ms: tEnd - t0, steps, said, sounds, frames: frameList }, null, 1));
+fs.writeFileSync(path.join(OUT, `${FILM}.timeline.json`), JSON.stringify({ t0, ms: tEnd - t0, meta, steps, said, sounds, frames: frameList }, null, 1));
 
 /* ── the description: the chapters YouTube shows (first at 0:00, at least 10 s apart) ── */
 const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -340,13 +371,14 @@ if (!ENCODE) { await browser.close(); server.close(); log("--encode 0: timeline 
 if (WEB) {
   /* ── CHROME'S OWN ENCODERS: picture and sound, made into an MP4 in a page of this browser ── */
   const urlOf = (f) => (f.startsWith(TTS) ? `/__render/audio/${path.basename(f)}` : f.startsWith(SFX) ? `/__render/sfx/${path.basename(f)}` : `/__render/kept/${path.basename(f)}`);
+  await muxerLib();
   fs.rmSync(path.join(OUT, `${FILM}.mp4`), { force: true });
   const enc = await ctx.newPage();
   enc.on("console", (m) => { if (m.text().startsWith("[enc]")) log(m.text()); });
   enc.on("pageerror", (e) => log("encoder error:", e.message));
   await enc.goto(`${BASE}/tools/render/blank.html`);
   const res = await enc.evaluate(async ({ frames, tracks, ms, fps, W, H, name }) => {
-    const { Muxer, StreamTarget } = await import("https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/+esm");
+    const { Muxer, StreamTarget } = await import("/__render/lib/mp4-muxer.mjs");
     const RATE = 48000;
     /* THE FILE GOES TO DISK AS IT IS MADE: holding a whole film in memory was more than a small
        computer had (a render was stopped for it). Each piece is written at its place; the muxer
