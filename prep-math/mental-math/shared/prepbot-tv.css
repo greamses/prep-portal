@@ -726,12 +726,13 @@
 .mm-tv-overlay--rec .mm-tv-below,
 .mm-tv-overlay--rec .mm-tv-untuck,
 .mm-tv-overlay--rec .mm-tv-step-sticker { display: none !important; }
-.mm-tv-overlay--rec .mm-tv-screen { width: 100%; max-height: 100vh; border: 0; }
+.mm-tv-overlay--rec .mm-tv-screen { width: 100%; max-height: 100vh; border: 0; box-shadow: none; }   /* no vignette: the video is the screen, edge to edge */
 
 /* the subtitle key, when subtitles are on */
 .mm-tv-btn[data-tv="cc"].is-on { background: var(--accent-primary, #f4c95d); }
 
 /* A TOUR (the real site in the screen) gets a bigger set, so the site shows at its own size */
-.mm-tv-overlay.mm-tv-overlay--tour .mm-tv-col { width: min(1600px, 100%, calc((100vh - 150px) * 16 / 9)); }
+/* (not while recording: the recording fills the whole picture, edge to edge) */
+.mm-tv-overlay.mm-tv-overlay--tour:not(.mm-tv-overlay--rec) .mm-tv-col { width: min(1600px, 100%, calc((100vh - 150px) * 16 / 9)); }
 
 .mm-tv-btn[data-tv="make"].is-on { background: var(--accent-primary, #f4c95d); }
