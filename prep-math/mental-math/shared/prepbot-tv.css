@@ -736,3 +736,12 @@
 .mm-tv-overlay.mm-tv-overlay--tour:not(.mm-tv-overlay--rec) .mm-tv-col { width: min(1600px, 100%, calc((100vh - 150px) * 16 / 9)); }
 
 .mm-tv-btn[data-tv="make"].is-on { background: var(--accent-primary, #f4c95d); }
+
+/* WHILE RECORDING, THE CARDS ARE SIZED FOR A FULL-FRAME VIDEO (*"same with the intro and cards pages"*):
+   the title card, the practise card and the up-next cards cap their type in rem, which a 1920 screen
+   reaches at once, so they sat small in the middle of the frame. The page's own size goes up, and
+   every capped size with it; a film's drawing is measured in the screen's own units and is unchanged. */
+:root:has(.mm-tv-overlay--rec) { font-size: 180%; }
+/* the up-next cards and PrepBot are sized in pixels: the same 1.8 while recording */
+.mm-tv-overlay--rec .mm-tv-upnext > * { zoom: 1.8; }
+.mm-tv-overlay--rec .mm-tv-screen .mm-prepbot { zoom: 1.8; }
