@@ -512,13 +512,17 @@ export function tourStep(id) {
       /* THE SITE AT ITS OWN SIZE (*"the site seemed to be zoomed in to 80% and it is showing smaller than
          normal"*): the frame is the screen's real size, unscaled, whenever the screen is at least
          1280 across; only a smaller screen lays the page out at 1280 and shrinks it to fit */
+      /* *"the page seemed zoomed in to 80%. Please zoom out to 100%"*: the page is laid out 1536 wide
+         (a laptop's own width) and scaled to the screen, so a 1920 recording shows it at 125%, the
+         size a person sees it at 100% on their own screen, not a desktop zoomed out */
+      const LAYOUT = 1536;
       const fit = () => {
         const w = box.clientWidth, h = box.clientHeight;
         if (!w || !h) return;
-        const k = Math.min(1, w / 1280);
-        frame.style.width = `${w / k}px`;
+        const k = w / LAYOUT;
+        frame.style.width = `${LAYOUT}px`;
         frame.style.height = `${h / k}px`;
-        frame.style.transform = k < 1 ? `scale(${k})` : "";
+        frame.style.transform = `scale(${k})`;
       };
       const watch = new ResizeObserver(fit);
       watch.observe(box);
