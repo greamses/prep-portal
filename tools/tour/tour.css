@@ -28,3 +28,14 @@
    the words are the caption bar, never PrepBot's speech bubble as well */
 .mm-tv-screen:not(.cc-on) .tour-cap { display: none !important; }
 .mm-tv-screen.is-touring .mm-prepbot-bubble { display: none !important; }
+
+/* WHILE A PAGE LOADS IN THE SCREEN: where we are going, on paper, never a blank white frame */
+.tour-cover { position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; justify-items: center; gap: 1.2em;
+  background: #fffdf8; opacity: 0; pointer-events: none; transition: opacity .45s ease;
+  font: 700 clamp(14px, 2.2cqw, 40px)/1.2 "JetBrains Mono", monospace; color: #2a2723; }
+.tour-cover.is-on { opacity: 1; }
+.tour-cover__dots { display: flex; gap: .45em; }
+.tour-cover__dots i { width: .5em; height: .5em; border-radius: 50%; background: #f4c95d; animation: tour-dot 1s ease-in-out infinite; }
+.tour-cover__dots i:nth-child(2) { background: #6fb7e8; animation-delay: .15s; }
+.tour-cover__dots i:nth-child(3) { background: #8fd39a; animation-delay: .3s; }
+@keyframes tour-dot { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.5em); } }

@@ -38,6 +38,13 @@ export function makeTour({ stage, frame, layer, teacher, cards }) {
   const cursor = layer.querySelector(".tour-cursor");
   const cap = layer.querySelector(".tour-cap");
   const ask = layer.querySelector(".tour-ask");
+  /* WHILE A PAGE LOADS: a card saying where we are going, never a blank white screen */
+  const cover = stage.querySelector(".tour-cover");
+  const covering = (on, label = "") => {
+    if (!cover) return;
+    if (label) cover.querySelector(".tour-cover__where").textContent = label;
+    cover.classList.toggle("is-on", on);
+  };
   let at = { x: stage.clientWidth * 0.62, y: stage.clientHeight * 0.55 };
   let stopped = false;
   const log = [];
@@ -88,16 +95,23 @@ export function makeTour({ stage, frame, layer, teacher, cards }) {
       return (ask.getBoundingClientRect().bottom - stage.getBoundingClientRect().top) / k;
     },
     /** Load a page in the frame and wait for it to be ready. */
-    async open(url, ready = () => true) {
+    async open(url, ready = () => true, label = "Opening prepportal.com.ng") {
+      covering(true, label);
       const loaded = new Promise((r) => frame.addEventListener("load", r, { once: true }));
       frame.src = url;
       await loaded;
       await T.find(() => ready(T.doc, T.win), 45000);
       T.unveil();
+      await wait(600);          // the page paints its first picture under the card
+      covering(false);
     },
     /** The press on a link is shown; the page is then changed by the frame itself (a link followed from a
         script inside a page that is busy with its own menu can stall), and the next page waited for. */
-    async go(url, ready = () => true) {
+    async go(url, ready = () => true, label = "Opening the page") {
+      covering(true, label);
+      try { await T._go(url, ready); } finally { await wait(500); covering(false); }
+    },
+    async _go(url, ready) {
       /* a page that stalls (a slow or dropped load) is asked for again, as anyone would press reload */
       for (let attempt = 1; ; attempt++) {
         const loaded = new Promise((r) => frame.addEventListener("load", r, { once: true }));
@@ -386,7 +400,7 @@ export function algebraMoves(T) {
       T.ring(link);
       await T.say("Under Prep-Math Activities, there's Algebra Moves. That's the one we want.");
       await T.click(link, { after: 200, follow: false });
-      await T.go(link.href, (d) => d.querySelector(".am-key") && d.querySelector(".am-line"));
+      await T.go(link.href, (d) => d.querySelector(".am-key") && d.querySelector(".am-line"), "Opening Algebra Moves");
       await wait(1800);   // cards saved from before can arrive a moment after the page
       if (AM.leftovers()) {
         await T.sayWhile("First, a clean canvas. Anything left open from before gets closed.", () => AM.clear());
@@ -488,6 +502,7 @@ export function tourStep(id) {
       box.className = "tour-box";
       /* fullscreen is the TV's to take: a page in the frame that fills the screen covers PrepBot */
       box.innerHTML = `<iframe class="tour-frame" title="Prep Portal" src="about:blank" allow="fullscreen 'none'"></iframe>`
+        + `<div class="tour-cover is-on"><span class="tour-cover__dots"><i></i><i></i><i></i></span><span class="tour-cover__where">Opening prepportal.com.ng</span></div>`
         + `<div class="tour-layer"><div class="tour-ask" hidden></div><div class="tour-cap" hidden></div>`
         + `<div class="tour-cursor" hidden>${CURSOR}</div></div>`;
       stage.appendChild(box);

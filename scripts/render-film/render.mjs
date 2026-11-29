@@ -210,6 +210,37 @@ await page.addInitScript(() => {
   } catch { /* fine */ }
 });
 /* the site's own server is not here: its API answers "unavailable" at once instead of hanging */
+/* THE OUTSIDE WORLD, FETCHED HERE WITH RETRIES AND KEPT: a kept voice on Cloudinary, MathJax and its
+   fonts, the web fonts, GSAP. A connection the browser lost used to drop the closing line silently
+   and leave the maths in plain text; here a file is asked for again until it comes, then kept in
+   .render-cache/net for the next render. */
+const NET = path.join(CACHE, "net");
+fs.mkdirSync(NET, { recursive: true });
+const OUTSIDE = /^https:\/\/(res\.cloudinary\.com|cdn\.jsdelivr\.net|fonts\.googleapis\.com|fonts\.gstatic\.com|unpkg\.com|cdnjs\.cloudflare\.com|www\.gstatic\.com)\//;
+await ctx.route((u) => OUTSIDE.test(u.href), async (route) => {
+  const req = route.request();
+  if (req.method() !== "GET") return route.continue();
+  const url = req.url();
+  const fresh = /[?&]cb=/.test(url);                       // a manifest asked for fresh: not kept
+  const key = crypto.createHash("sha1").update(url).digest("hex");
+  const body = path.join(NET, key), head = `${body}.json`;
+  const send = (buf, type, status = 200) => route.fulfill({ status, body: buf, headers: { "content-type": type || "application/octet-stream", "access-control-allow-origin": "*" } });
+  if (!fresh && fs.existsSync(body) && fs.existsSync(head)) return send(fs.readFileSync(body), JSON.parse(fs.readFileSync(head, "utf8")).type);
+  for (let i = 1; i <= 6; i++) {
+    try {
+      const r = await fetch(url, { headers: { "user-agent": req.headers()["user-agent"] || "Mozilla/5.0" } });
+      if (r.status === 404 || r.status === 403) return send(Buffer.from(""), "text/plain", r.status);
+      if (r.ok) {
+        const buf = Buffer.from(await r.arrayBuffer()), type = r.headers.get("content-type") || "";
+        if (!fresh) { fs.writeFileSync(body, buf); fs.writeFileSync(head, JSON.stringify({ url, type })); }
+        return send(buf, type);
+      }
+    } catch { /* again */ }
+    await new Promise((ok) => setTimeout(ok, i * 1500));
+  }
+  log("could not fetch", url.slice(0, 100));
+  return route.abort();
+});
 await page.route("**/api/**", (r) => r.fulfill({ status: 503, body: "" }));
 /* ...except the KEPT VOICE: the lines the admin saved live on Cloudinary (server/routes/tts.js
    /kept), one manifest per film; read straight from there, so a kept line is never paid for again */
