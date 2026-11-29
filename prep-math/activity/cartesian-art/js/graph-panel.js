@@ -13,7 +13,7 @@
 
 import { analyze, fmtNum } from "./graph-model.js";
 import { setItems, initGraph, initTrace, shapePoints } from "./graph.js";
-import { addShape } from "./state.js";
+import { addShape, setCursor } from "./state.js";
 import { niceStep } from "./scale.js";
 import { toTeX } from "/utils/components/math-linear.js";
 import { mathNode, mathReady, whenMathDrawn, preloadMath } from "/utils/components/sticky-math.js";
@@ -502,6 +502,9 @@ function wire() {
         e.target.closest("tbody").appendChild(tr);
       }
       r.src = tableSrc(r);
+      /* a finished pair: the marker goes to its point, so the eye follows the table onto the grid */
+      const [px, py] = r.table[i];
+      if (num(px) && num(py)) setCursor(+px, +py);
       refreshSoon();
       save();
       return;

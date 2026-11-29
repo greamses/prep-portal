@@ -97,6 +97,10 @@ export default async function graph(T) {
   await T.sayWhile("And in the second table, x three gives y four as well. Three and four is the pair that both equations agree on.", async () => { const c = await cell(1, 3, 1); await T.point(c); T.ring(c.closest("tr"), 3000); });
   const grid = await new T.win.Function('return import("/prep-math/activity/cartesian-art/js/grid.js")')();
   const svg = Object.values(grid.layers).find((g) => g?.ownerSVGElement)?.ownerSVGElement;
+  /* the marker goes to the crossing too */
+  const st = await new T.win.Function('return import("/prep-math/activity/cartesian-art/js/state.js")')();
+  st.setCursor(3, 4);
+  await T.wait(300);
   if (svg) {
     const at = grid.toPx(3, 4);
     const spot = await T.pointAt(svg, at.x, at.y);
