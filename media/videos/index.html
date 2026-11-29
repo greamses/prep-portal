@@ -70,6 +70,8 @@
       const TOPICS = [
         ["ratio", "Ratio"], ["percent", "Percentages"], ["averages", "Averages"], ["patterns", "Sequences"], ["soroban", "Soroban"], ["geometry", "Geometry"],
         ["algebra", "Algebra"], ["workbook", "Workbook lessons"], ["english", "English"],
+        /* PrepBot working the real pages (tools/tour): every tour together, under one filter */
+        ["tours", "Site tours"],
       ];
       const topicOf = (f) => f.topic || (/^Comprehension/.test(f.of || "") ? "english" : /algebra|quadratic/i.test(f.of || "") ? "algebra" : "workbook");
       const typeOf = (f) => (f.lesson ? "Lessons" : (f.group || (f.topic ? "Worked questions" : "Lessons")));

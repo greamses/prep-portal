@@ -380,6 +380,7 @@ const SCENES = {
      the page, between the set's own title and practise cards */
   "tour-simeq": () => tourFilm("simeq"),
   "tour-farm": () => tourFilm("farm"),
+  "tour-fruit": () => tourFilm("fruit"),
   "seq-rule": seqRule, "seq-nth": seqNth, "seq-sum": seqSum,
   "geo-two-circles": geoTwoCircles,
   "pct-boys": classBoys, "pct-handed": classBoys,
@@ -464,8 +465,10 @@ export const FILMS = [
   { id: "avg-mean-median", group: "Mean, median, mode and range from a list", name: "Mean plus median of eight marks", of: "ANMC 22nd second round, Q32", topic: "averages" },
   { id: "avg-range-mode", group: "Mean, median, mode and range from a list", name: "Range plus mode of twenty numbers", of: "ANMC 22nd first round, Q32", topic: "averages" },
   { id: "quad-formula", lesson: true, name: "Deriving the quadratic formula", of: "Algebra: derivations", topic: "algebra" },
-  { id: "tour-farm", group: "Word problems", name: "Chickens and cows on Algebra Moves", of: "Algebra Moves, a word problem", topic: "algebra" },
-  { id: "tour-simeq", lesson: true, name: "Simultaneous equations on Algebra Moves", of: "Algebra Moves, on the real site", topic: "algebra" },
+  /* SITE TOURS: PrepBot works the real pages (tools/tour), all under one topic in the video list */
+  { id: "tour-fruit", group: "Fruit Sums", name: "A fruit system of equations", of: "Fruit Sums, on the real site", topic: "tours" },
+  { id: "tour-farm", group: "Algebra Moves", name: "Chickens and cows on Algebra Moves", of: "Algebra Moves, a word problem", topic: "tours" },
+  { id: "tour-simeq", group: "Algebra Moves", name: "Simultaneous equations on Algebra Moves", of: "Algebra Moves, on the real site", topic: "tours" },
   { id: "sim-eq", lesson: true, name: "Simultaneous equations: three methods", of: "Algebra: simultaneous equations", topic: "algebra" },
   { id: "pct-what", lesson: true, name: "What is a percentage?", of: "Percentages, lesson 1", topic: "percent", thumb: { n: 5, k: 1 } },
   { id: "pct-change", lesson: true, name: "Percent of, increase and decrease", of: "Percentages, lesson 2", topic: "percent", thumb: { n: 5, k: 6 } },

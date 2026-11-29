@@ -276,8 +276,21 @@ function putBack() {
   say("The lines are back as they were dealt.");
 }
 
+/* ?seed=58&level=starter: one particular puzzle, for the FIRST deal only (to share a puzzle, or for
+   PrepBot's tour of this page, which talks about the numbers on it). New deals are random again. */
+let asked = (() => {
+  try {
+    const q = new URLSearchParams(location.search);
+    const seed = Number(q.get("seed"));
+    if (!(seed > 0)) return null;
+    return { seed: seed >>> 0, level: LEVELS.some((l) => l.id === q.get("level")) ? q.get("level") : null };
+  } catch { return null; }
+})();
+
 function deal() {
-  const seed = (Math.floor(Math.random() * 999983) + 1) >>> 0;
+  if (asked?.level) S.level = asked.level;
+  const seed = asked ? asked.seed : (Math.floor(Math.random() * 999983) + 1) >>> 0;
+  asked = null;
   S.p = makePuzzle({ level: S.level, seed, fruits: FRUIT_IDS });
   S.orig = clone({ equations: S.p.equations, question: S.p.question });
   closeMenu();

@@ -381,7 +381,7 @@ export function algebraMoves(T) {
     /** Anything left from before: an open tool panel (the Graph, the calculator) or a card. */
     leftovers: () => !!(T.doc.querySelector(".am-card") || [...T.doc.querySelectorAll(".wb-panel__close")].some((x) => x.getClientRects().length)),
     /** HOME, THE MENU, ALGEBRA MOVES: the way a learner gets there, then a clean canvas. */
-    async openFromHome(hello) {
+    async openFromHome(hello, { leaf: leafName = "Algebra Moves", query = "", ready: isReady = null, under = "Prep-Math Activities", cleanUp = true } = {}) {
       await T.open("/", (d) => d.querySelector(".nav-main-label"));
       await T.say(hello);
       await T.wait(1200);   // the home page settles (it can scroll itself as it loads)
@@ -390,7 +390,7 @@ export function algebraMoves(T) {
       /* the menu is open when its item says so (nav-builder.js puts "open" on the <li>); a closed
          menu keeps its links laid out, only unseen, so a link's box says nothing */
       const isOpen = () => !!activities.closest("li")?.classList.contains("open");
-      const leaf = () => [...(activities.closest("li")?.querySelectorAll("a.nav-leaf") || [])].find((a) => a.textContent.trim().startsWith("Algebra Moves"));
+      const leaf = () => [...(activities.closest("li")?.querySelectorAll("a.nav-leaf") || [])].find((a) => a.textContent.trim().startsWith(leafName));
       await T.sayWhile("Up in the menu, open Activities.", async () => {
         /* a press that lands while the page is still settling can miss: press again, as anyone would */
         for (let i = 0; i < 3 && !isOpen(); i++) { await T.click(activities, { after: 900 }); }
@@ -398,11 +398,11 @@ export function algebraMoves(T) {
       const link = await T.find(() => isOpen() && leaf());
       await T.point(link);
       T.ring(link);
-      await T.say("Under Prep-Math Activities, there's Algebra Moves. That's the one we want.");
+      await T.say(`Under ${under}, there's ${leafName}. That's the one we want.`);
       await T.click(link, { after: 200, follow: false });
-      await T.go(link.href, (d) => d.querySelector(".am-key") && d.querySelector(".am-line"), "Opening Algebra Moves");
+      await T.go(link.href + query, isReady || ((d) => d.querySelector(".am-key") && d.querySelector(".am-line")), `Opening ${leafName}`);
       await wait(1800);   // cards saved from before can arrive a moment after the page
-      if (AM.leftovers()) {
+      if (cleanUp && AM.leftovers()) {
         await T.sayWhile("First, a clean canvas. Anything left open from before gets closed.", () => AM.clear());
       }
     },
