@@ -515,7 +515,7 @@ export function tourStep(id) {
       /* *"the page seemed zoomed in to 80%. Please zoom out to 100%"*: the page is laid out 1536 wide
          (a laptop's own width) and scaled to the screen, so a 1920 recording shows it at 125%, the
          size a person sees it at 100% on their own screen, not a desktop zoomed out */
-      const LAYOUT = 1536;
+      const LAYOUT = 1280;      // 1.5x in a 1920 video (1536 was still too small: "it didnt scale up")
       const fit = () => {
         const w = box.clientWidth, h = box.clientHeight;
         if (!w || !h) return;
