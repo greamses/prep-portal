@@ -145,7 +145,24 @@
       return `<svg viewBox="0 0 160 110">${f("orange", 2, 16)}${t("+", 40, 38)}${f("orange", 46, 16)}${t("+", 84, 38)}${f("banana", 90, 16)}${t("= 18", 140, 38)}`
         + `${f("orange", 2, 62)}${t("+", 40, 84)}${f("banana", 46, 62)}${t("+", 84, 84)}${f("banana", 90, 62)}${t("= ?", 140, 84)}</svg>`;
     };
-    const ART = { "pct-boys": { art: classroomArt }, "sim-eq": { art: simEqArt }, "tour-simeq": { art: simEqArt }, "tour-farm": { art: farmArt }, "tour-fruit": { art: fruitArt } };
+    /* the graph tour: a little table of values beside two lines crossing at its shared row */
+    const tableArt = () => {
+      const rows = [[0, 1, 7], [1, 2, 6], [2, 3, 5], [3, 4, 4], [4, 5, 3]];
+      let t = `<rect x="4" y="8" width="62" height="96" fill="#fffdf8" stroke="#2a2723" stroke-width="2"/>`
+        + `<path d="M24 8V104M4 24H66" stroke="#2a2723" stroke-width="2"/>`
+        + `<text x="14" y="20" text-anchor="middle" font-family="STIX Two Text, serif" font-style="italic" font-size="12">x</text>`
+        + `<text x="45" y="20" text-anchor="middle" font-family="STIX Two Text, serif" font-style="italic" font-size="12">y</text>`;
+      rows.forEach(([x, a], i) => {
+        const y = 40 + i * 15;
+        if (i === 3) t += `<rect x="5" y="${y - 11}" width="60" height="15" fill="#fff3a8"/>`;
+        t += `<text x="14" y="${y}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#2a2723">${x}</text>`
+          + `<text x="45" y="${y}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="11" fill="#c74440">${a}</text>`;
+      });
+      return `<svg viewBox="0 0 160 110">${t}<path d="M76 100H156M84 106V8" stroke="#2a2723" stroke-width="2.4"/>`
+        + `<path d="M84 90L150 24" stroke="#c74440" stroke-width="4" stroke-linecap="round"/><path d="M84 30L150 96" stroke="#2d70b3" stroke-width="4" stroke-linecap="round"/>`
+        + `<circle cx="117" cy="57" r="6" fill="#2f7d4a" stroke="#fff" stroke-width="2"/></svg>`;
+    };
+    const ART = { "pct-boys": { art: classroomArt }, "sim-eq": { art: simEqArt }, "tour-simeq": { art: simEqArt }, "tour-farm": { art: farmArt }, "tour-fruit": { art: fruitArt }, "tour-graph": { art: tableArt } };
 
     const INK = "#2a2723";
     /* ONE ENTRY PER SUBJECT: its name, its note papers (the site's sticky pastels), a deeper dot

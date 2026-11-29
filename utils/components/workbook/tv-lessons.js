@@ -381,6 +381,7 @@ const SCENES = {
   "tour-simeq": () => tourFilm("simeq"),
   "tour-farm": () => tourFilm("farm"),
   "tour-fruit": () => tourFilm("fruit"),
+  "tour-graph": () => tourFilm("graph"),
   "seq-rule": seqRule, "seq-nth": seqNth, "seq-sum": seqSum,
   "geo-two-circles": geoTwoCircles,
   "pct-boys": classBoys, "pct-handed": classBoys,
@@ -466,6 +467,7 @@ export const FILMS = [
   { id: "avg-range-mode", group: "Mean, median, mode and range from a list", name: "Range plus mode of twenty numbers", of: "ANMC 22nd first round, Q32", topic: "averages" },
   { id: "quad-formula", lesson: true, name: "Deriving the quadratic formula", of: "Algebra: derivations", topic: "algebra" },
   /* SITE TOURS: PrepBot works the real pages (tools/tour), all under one topic in the video list */
+  { id: "tour-graph", group: "Cartesian Art", name: "Simultaneous equations from a table", of: "Cartesian Art, on the real site", topic: "tours" },
   { id: "tour-fruit", group: "Fruit Sums", name: "A fruit system of equations", of: "Fruit Sums, on the real site", topic: "tours" },
   { id: "tour-farm", group: "Algebra Moves", name: "Chickens and cows on Algebra Moves", of: "Algebra Moves, a word problem", topic: "tours" },
   { id: "tour-simeq", group: "Algebra Moves", name: "Simultaneous equations on Algebra Moves", of: "Algebra Moves, on the real site", topic: "tours" },

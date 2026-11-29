@@ -2370,3 +2370,13 @@ body.ca-fs .ca-fs-exit { display: block; }
 .ca-eq-ineq button:hover { background: var(--surface-secondary); }
 .ca-eq-ineq button:active { transform: translateY(1px); box-shadow: none; }
 .ca-eq-step { width: 48px; }
+
+/* ── A TABLE OF VALUES in the Graph panel (graph-panel.js tableHtml) ── */
+.ca-eq-row--table .ca-eq-field { min-height: 0; }
+.ca-eq-row--table .ca-eq-input, .ca-eq-row--table .ca-eq-math { display: none; }
+.ca-tbl { border-collapse: collapse; margin: 2px 6px 4px; font-family: var(--font-mono); font-size: 0.9rem; }
+.ca-tbl th { font-family: "STIX Two Text", serif; font-size: 1.05rem; font-weight: 400; padding: 2px 10px; border-bottom: 2px solid var(--ink); text-align: center; }
+.ca-tbl th:first-child, .ca-tbl td:first-child { border-right: 2px solid var(--ink); }
+.ca-tbl td { padding: 0; border-bottom: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+.ca-tbl-in { width: 4.2em; height: 28px; border: 0; background: transparent; text-align: center; font: inherit; color: var(--ink); }
+.ca-tbl-in:focus { outline: 2px solid var(--accent-secondary); outline-offset: -2px; background: color-mix(in srgb, var(--accent-secondary) 8%, transparent); }

@@ -199,6 +199,9 @@ export function makeTour({ stage, frame, layer, teacher, cards }) {
       });
     },
     async point(el, ms) {
+      /* something scrolled out of sight (a long table in a panel) is brought into view first */
+      const own = el.getBoundingClientRect(), W = el.ownerDocument.defaultView;
+      if (own.bottom > W.innerHeight - 8 || own.top < 8) { el.scrollIntoView({ block: "center", behavior: "instant" }); await wait(150); }
       const r = T.rectOf(el);
       await T.glide(r.cx, r.cy, ms);
       T.fire(el, ["pointerover", "pointerenter", "mouseover", "mouseenter", "pointermove", "mousemove"]);

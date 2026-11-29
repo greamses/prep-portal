@@ -42,12 +42,30 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify({ rows: getGraphRows(), deg })); } catch {}
 }
 
+/* ── A TABLE OF VALUES ────────────────────────────────────────────────────
+   *"graphing a simultaneous equation using a table"*: a row can be a table, x in one column and
+   y in the other. Every filled pair is a point, drawn in the row's colour by the same points
+   plotting as "(1, 2), (3, 4)" (the table writes that list as the row's src), so a table needs
+   nothing new from the grapher. A blank pair is always waiting at the bottom. */
+const tableOf = (o) => (Array.isArray(o.table) ? { table: [...o.table.map((c) => [String(c[0] ?? ""), String(c[1] ?? "")]), ["", ""]] } : {});
+const num = (t) => /^\s*-?(\d+\.?\d*|\.\d+)\s*$/.test(t);
+function tableSrc(r) {
+  return r.table.filter(([x, y]) => num(x) && num(y)).map(([x, y]) => `(${x.trim()}, ${y.trim()})`).join(", ");
+}
+function tableHtml(r) {
+  const cell = (i, j, v) => `<td><input class="ca-tbl-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"`
+    + ` data-i="${i}" data-j="${j}" value="${escape(v)}" aria-label="${j ? "y" : "x"}, row ${i + 1}" /></td>`;
+  return `<table class="ca-tbl"><thead><tr><th><i>x</i></th><th><i>y</i></th></tr></thead><tbody>`
+    + r.table.map(([x, y], i) => `<tr>${cell(i, 0, x)}${cell(i, 1, y)}</tr>`).join("") + `</tbody></table>`;
+}
+
 /** The rows as plain data (for saving and the share link). */
 export function getGraphRows() {
   return rows
-    .filter((r) => r.src.trim())
-    .map(({ src, color, style, width, hidden, label, slider, range }) => {
+    .filter((r) => r.src.trim() || r.table)
+    .map(({ src, color, style, width, hidden, label, slider, range, table }) => {
       const o = { src, color };
+      if (table) o.table = table.filter((c) => c[0] !== "" || c[1] !== "");
       if (style !== "solid") o.style = style;
       if (width !== "normal") o.width = width;
       if (hidden) o.hidden = 1;
@@ -64,7 +82,7 @@ export function setGraphRows(list) {
   stopAll();
   rows = list.map((o) => newRow(String(o.src || ""), {
     color: o.color || undefined, style: o.style || "solid", width: o.width || "normal",
-    hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range,
+    hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, ...tableOf(o),
   }));
   rows.forEach((r, i) => { if (!r.color) r.color = COLORS[i % COLORS.length]; });
   rows.push(newRow());
@@ -102,6 +120,10 @@ function rowEl(r) {
   const input = $(".ca-eq-input", li);
   input.value = r.src;
   input.placeholder = rows[0] === r ? "Type an equation, e.g. y = x^2" : "";
+  if (r.table) {
+    li.classList.add("ca-eq-row--table");
+    $(".ca-eq-field", li).innerHTML = tableHtml(r);
+  }
   paintDot(li, r);
   return li;
 }
@@ -125,7 +147,7 @@ const liOf = (r) => listEl.querySelector(`.ca-eq-row[data-id="${r.id}"]`);
 
 function updateMath(r) {
   const li = liOf(r);
-  if (!li) return;
+  if (!li || r.table) return;
   const box = $(".ca-eq-math", li);
   const input = $(".ca-eq-input", li);
   const editing = document.activeElement === input;
@@ -430,6 +452,7 @@ function focusRow(r, atEnd = true) {
   const li = liOf(r);
   if (!li) return;
   const input = $(".ca-eq-input", li);
+  if (!input) { li.querySelector(".ca-tbl-in")?.focus(); return; }   // a table: its first cell
   input.focus();
   if (atEnd) input.setSelectionRange(input.value.length, input.value.length);
 }
@@ -468,6 +491,21 @@ function wire() {
   listEl.addEventListener("input", (e) => {
     const r = rowOf(e.target);
     if (!r) return;
+    if (e.target.classList.contains("ca-tbl-in") && r.table) {
+      const i = +e.target.dataset.i, j = +e.target.dataset.j;
+      r.table[i][j] = e.target.value;
+      /* the last pair started: a blank one appears under it */
+      if (i === r.table.length - 1 && (r.table[i][0] || r.table[i][1])) {
+        r.table.push(["", ""]);
+        const tr = document.createElement("tr");
+        tr.innerHTML = [0, 1].map((k) => `<td><input class="ca-tbl-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-i="${i + 1}" data-j="${k}" value="" aria-label="${k ? "y" : "x"}, row ${i + 2}" /></td>`).join("");
+        e.target.closest("tbody").appendChild(tr);
+      }
+      r.src = tableSrc(r);
+      refreshSoon();
+      save();
+      return;
+    }
     if (e.target.classList.contains("ca-eq-input")) {
       r.src = e.target.value;
       // always keep one empty line at the bottom to type into
@@ -523,6 +561,12 @@ function wire() {
 
   listEl.addEventListener("keydown", (e) => {
     const t = e.target;
+    if (t.classList.contains("ca-tbl-in") && (e.key === "Enter" || e.key === "ArrowDown" || e.key === "ArrowUp")) {
+      e.preventDefault();
+      const tb = t.closest("tbody"), i = +t.dataset.i + (e.key === "ArrowUp" ? -1 : 1);
+      tb.querySelector(`.ca-tbl-in[data-i="${i}"][data-j="${t.dataset.j}"]`)?.focus();
+      return;
+    }
     if (!t.classList.contains("ca-eq-input")) return;
     const r = rowOf(t);
     if (e.key === "Enter") {
@@ -600,11 +644,11 @@ export function initGraphPanel() {
       deg = !!saved.deg;
       rows = saved.rows.map((o) => newRow(String(o.src || ""), {
         color: o.color, style: o.style || "solid", width: o.width || "normal",
-        hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range,
+        hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, ...tableOf(o),
       }));
     }
   } catch {}
-  if (!rows.length || rows[rows.length - 1].src.trim()) rows.push(newRow());
+  if (!rows.length || rows[rows.length - 1].src.trim() || rows[rows.length - 1].table) rows.push(newRow());
 
   renderList();
   wire();
@@ -613,6 +657,25 @@ export function initGraphPanel() {
   $("#eq-add")?.addEventListener("click", () => {
     const last = rows[rows.length - 1];
     focusRow(last && !last.src.trim() ? last : insertAfter(last));
+  });
+  /* A NEW TABLE: at the bottom of the list, and the line under it wears its colour, so the table's
+     points and the equation typed next are plainly one thing */
+  $("#eq-table")?.addEventListener("click", () => {
+    let last = rows[rows.length - 1];
+    let t;
+    if (last && !last.src.trim() && !last.table) {
+      t = last;
+      t.table = [["", ""]];
+    } else {
+      t = insertAfter(last);
+      t.table = [["", ""]];
+    }
+    const next = newRow("", { color: t.color });
+    rows.push(next);
+    renderList();
+    refresh();
+    save();
+    liOf(t)?.querySelector(".ca-tbl-in")?.focus();
   });
   $("#eq-clear")?.addEventListener("click", () => {
     stopAll();
