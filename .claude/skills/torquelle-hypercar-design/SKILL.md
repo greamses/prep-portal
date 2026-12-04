@@ -165,6 +165,31 @@ Outside reviews (other AIs) were checked against measurements. Wheel inset and t
 real. "Cabin compressed against a long rear deck" is the mid-engine archetype itself; ignored.
 Surface "ripples" are partly decimation (body ratio 0.18) and need a zebra check before acting.
 
+### T-series rears and the arch "clay" fix (patch 8)
+
+The user's brief for T1/T2 rears was a dark, technical tail: lit lines, black bands, exposed exhausts
+up high, real diffuser fins. Built as separate modules run *after* every other part (and after the T1
+warp), so they ray-cast the finished skin:
+
+- `t1v2/t1_rear.py` (`T1_REAR=3`): full-width LED bar on a black band with a small dip over the badge,
+  C-shaped corner returns, two rows of "torque tick" dashes, a carbon panel, hex outlets, a lit diffuser
+  (fins with lit trailing edges, end plates inside the body width), a hex fog lamp, a carbon engine cover
+  with louvres and twin hexagon pipes (`ti_heat` material) set high.
+- `t2/t2_rear.py` (`T2_REAR=2`): split LED bars on a carbon band, a honeycomb strip, small red
+  reflectors, a slim fog lamp, round twin pipes high on the deck, a swan-neck wing, carbon arch
+  trims, and a gloss-black contrast roof.
+- Old tail lamps, intakes and low exhausts are switched off by env flags, not deleted (rollback = flag).
+- **Exhaust position feeds the game.** `fx.gd` `EX` = [half spacing, height, inset from body rear].
+  Measure it from the `ti_heat` faces in the game blend (`pipez.py` pattern), never by eye:
+  T1 [0.118, 0.815, 0.17], T2 [0.10, 0.89, 0.03].
+- **Rims:** gloss black (or a coloured anodised finish) on every car, never bare silver.
+
+**Arch "clay" shading.** It came from the bake, not the model. Decimation flattened the arch lips, and
+normal transfer with `POLYINTERP_NEAREST` borrowed the black arch liner's normals. Both `bake_game.py`
+files now: (1) give the decimate modifier a vertex group `dec` with weight 0 within ~wr+0.12-0.22 m of
+each wheel centre (|x| > 0.45), so the lips keep their detail; (2) transfer normals with
+`POLYINTERP_LNORPROJ`. The cost is about 5k extra triangles per car.
+
 ---
 
 ## 3. Building a car from numbers (hardpoint method)
