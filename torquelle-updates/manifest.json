@@ -1,9 +1,9 @@
 {
  "base": 20,
- "patch": 4,
- "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_4.pck",
- "size": 11026144,
- "sha256": "9bf9a715bbed725fcd8bc3bc0e327982137d67f4be136cf296c71ac9ffea2ac0",
+ "patch": 5,
+ "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_5.pck",
+ "size": 11048176,
+ "sha256": "fb7b63ff43d3feaf261b3d4bd01b8c589c98036c2ed66eb9be485f227f144ddb",
  "files": [
   "assets/cars/t1.glb",
   "assets/cars/t1_lod.glb",

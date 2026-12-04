@@ -118,6 +118,15 @@ the rims staggered (front 0.95 of rear).
   - only the skin above 0.80 m moves over the arch, so the arch stays round
   Rule learned: drag comes from base area. Keep the cut-off sharp, but make the face small and approach
   it with a gentle downslope.
+- **Lights (patch 5): "twin blades", the T1's signature.**
+  - Front: a thin light blade with one DRL line, a low-beam line and an amber indicator. Under it, on the
+    same sweep, runs a dark air blade (mesh insert) that starts behind the nose corner.
+  - Rear: a full-width light blade right under the Kamm edge. Under it sit a shorter outer light blade and
+    a dark air blade, the rear-arch pressure outlet.
+  - The lamps are drawn in post-warp coordinates and mapped back through the warp (`pre()` in
+    `t1_intakes.py`), so they fit the lowered tail.
+  - Ours, not a copy: the idea of thin light blades is generic. Don't reproduce any maker's specific lamp
+    outline (C-shapes, boomerangs, blades set in mesh). The family rule stays: horizontal light elements.
 - **Body 5 % wider** (W/H 1.88), front track 1.68 (0.79 W).
 - **Same 20" rims both ends:** rear tyre 305/30 R20, front/rear diameter 0.98.
 - The interior moved forward 0.14 m with the cabin. The mirrors moved onto the new door top.
