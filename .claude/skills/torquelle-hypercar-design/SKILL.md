@@ -110,6 +110,14 @@ the rims staggered (front 0.95 of rear).
   - the nose top is lowered 0.07 m and the nose tapered in plan (0.78)
   - the tail is tapered in plan (0.92)
   - a 4.5 % waist is pulled in between the arches, on the outer skin only
+- **Rear (patch 4):** the v2 deck ran flat at 0.95 m to a 0.72 m tall vertical tail face. Now:
+  - the deck drops to 0.80 H over the rear axle (wedge 2.1°)
+  - it then slopes about 8° down to a sharp Kamm edge; under ~12° the flow stays attached
+  - the tail is 0.05 m shorter (rear overhang 0.32 WB) and tapered in plan
+  - the tail face went from 1.02 m² to 0.76 m² (−26 %); the wing moves down with the deck as one piece
+  - only the skin above 0.80 m moves over the arch, so the arch stays round
+  Rule learned: drag comes from base area. Keep the cut-off sharp, but make the face small and approach
+  it with a gentle downslope.
 - **Body 5 % wider** (W/H 1.88), front track 1.68 (0.79 W).
 - **Same 20" rims both ends:** rear tyre 305/30 R20, front/rear diameter 0.98.
 - The interior moved forward 0.14 m with the cabin. The mirrors moved onto the new door top.
