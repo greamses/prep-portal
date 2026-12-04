@@ -1,0 +1,93 @@
+
+== senna.json
+  body_height_H_m                             1.188                   
+  L/WB                                        1.825  [1.7 .. 1.85]    PASS
+  H/L                                         0.250  [0.225 .. 0.262] PASS
+  W/H                                         1.869  [1.78 .. 2.05]   PASS
+  front_overhang/WB                           0.466  [0.4 .. 0.48]    PASS
+  rear_overhang/WB                            0.359  [0.29 .. 0.37]   PASS
+  rear/front_overhang                         0.771  [0.7 .. 0.82]    PASS
+  rear_wheel_dia/H                            0.595  [0.57 .. 0.67]   PASS
+  front/rear_wheel_dia                        1.022  [0.97 .. 1.03]   PASS
+  track_f/W                                   0.733  [0.72 .. 0.8]    PASS
+  track_r/W                                   0.738  [0.72 .. 0.8]    PASS
+  ground_clearance_m                          0.099  [0.09 .. 0.13]   PASS
+  nose_top(5%L)/H                             0.472  [0.42 .. 0.48]   PASS
+  top@front_axle/H                            0.681  [0.64 .. 0.72]   PASS
+  top@rear_axle/H                             0.766  [0.73 .. 0.93]   PASS
+  tail_top(95%L)/H                            1.027  [0.78 .. 1.05]   PASS
+  plan_halfw(5%L)/max                         0.582  [0.55 .. 0.85]   PASS
+  plan_halfw(95%L)/max                        0.886  [0.86 .. 0.93]   PASS
+  wedge_angle_deg                             2.216  [2 .. 5.5]       PASS
+  nose_plunge_deg                            14.294  [13 .. 19]       PASS
+  screen_base_u                              -0.033  [-0.06 .. 0.05]  PASS
+  roof_peak_u                                 0.450  [0.42 .. 0.55]   PASS
+  glass_end_u                                 1.008  [0.85 .. 1.08]   PASS
+  cowl/H                                      0.615  [0.58 .. 0.7]    PASS
+  roof_peak/H                                 0.982  [0.94 .. 1]      PASS
+  screen_chord_deg                           19.177  [13 .. 22]       PASS
+  greenhouse_w/W                              0.760  [0.74 .. 0.89]   PASS
+  tumblehome(halfw@90%top / max) mid          0.579  [0.56 .. 0.72]   PASS
+  -> 0 outside the envelope
+
+== countach.json
+  body_height_H_m                             1.128                   
+  L/WB                                        1.733  [1.7 .. 1.85]    PASS
+  H/L                                         0.232  [0.225 .. 0.262] PASS
+  W/H                                         2.003  [1.78 .. 2.05]   PASS
+  front_overhang/WB                           0.423  [0.4 .. 0.48]    PASS
+  rear_overhang/WB                            0.310  [0.29 .. 0.37]   PASS
+  rear/front_overhang                         0.732  [0.7 .. 0.82]    PASS
+  rear_wheel_dia/H                            0.653  [0.57 .. 0.67]   PASS
+  front/rear_wheel_dia                        1.000  [0.97 .. 1.03]   PASS
+  track_f/W                                   0.789  [0.72 .. 0.8]    PASS
+  track_r/W                                   0.789  [0.72 .. 0.8]    PASS
+  ground_clearance_m                          0.128  [0.09 .. 0.13]   PASS
+  nose_top(5%L)/H                             0.439  [0.42 .. 0.48]   PASS
+  top@front_axle/H                            0.701  [0.64 .. 0.72]   PASS
+  top@rear_axle/H                             0.913  [0.73 .. 0.93]   PASS
+  tail_top(95%L)/H                            0.834  [0.78 .. 1.05]   PASS
+  plan_halfw(5%L)/max                         0.825  [0.55 .. 0.85]   PASS
+  plan_halfw(95%L)/max                        0.910  [0.86 .. 0.93]   PASS
+  wedge_angle_deg                             4.877  [2 .. 5.5]       PASS
+  nose_plunge_deg                            17.330  [13 .. 19]       PASS
+  screen_base_u                               0.021  [-0.06 .. 0.05]  PASS
+  roof_peak_u                                 0.520  [0.42 .. 0.55]   PASS
+  glass_end_u                                 1.001  [0.85 .. 1.08]   PASS
+  cowl/H                                      0.690  [0.58 .. 0.7]    PASS
+  roof_peak/H                                 0.985  [0.94 .. 1]      PASS
+  screen_chord_deg                           13.339  [13 .. 22]       PASS
+  greenhouse_w/W                              0.800  [0.74 .. 0.89]   PASS
+  tumblehome(halfw@90%top / max) mid          0.629  [0.56 .. 0.72]   PASS
+  -> 0 outside the envelope
+
+== t1.json
+  body_height_H_m                             1.134                   
+  L/WB                                        1.732  [1.7 .. 1.85]    PASS
+  H/L                                         0.247  [0.225 .. 0.262] PASS
+  W/H                                         1.798  [1.78 .. 2.05]   PASS
+  front_overhang/WB                           0.394  [0.4 .. 0.48]    LOW 
+  rear_overhang/WB                            0.338  [0.29 .. 0.37]   PASS
+  rear/front_overhang                         0.857  [0.7 .. 0.82]    HIGH
+  rear_wheel_dia/H                            0.632  [0.57 .. 0.67]   PASS
+  front/rear_wheel_dia                        0.948  [0.97 .. 1.03]   LOW 
+  track_f/W                                   0.834  [0.72 .. 0.8]    HIGH
+  track_r/W                                   0.815  [0.72 .. 0.8]    HIGH
+  ground_clearance_m                          0.129  [0.09 .. 0.13]   PASS
+  nose_top(5%L)/H                             0.531  [0.42 .. 0.48]   HIGH
+  top@front_axle/H                            0.713  [0.64 .. 0.72]   PASS
+  top@rear_axle/H                             0.842  [0.73 .. 0.93]   PASS
+  tail_top(95%L)/H                            1.023  [0.78 .. 1.05]   PASS
+  plan_halfw(5%L)/max                         0.881  [0.55 .. 0.85]   HIGH
+  plan_halfw(95%L)/max                        0.949  [0.86 .. 0.93]   HIGH
+  wedge_angle_deg                             3.153  [2 .. 5.5]       PASS
+  nose_plunge_deg                            14.221  [13 .. 19]       PASS
+  screen_base_u                               0.143  [-0.06 .. 0.05]  HIGH
+  roof_peak_u                                 0.376  [0.42 .. 0.55]   LOW 
+  glass_end_u                                 0.713  [0.85 .. 1.08]   LOW 
+  cowl/H                                      0.674  [0.58 .. 0.7]    PASS
+  roof_peak/H                                 0.981  [0.94 .. 1]      PASS
+  screen_chord_deg                           29.438  [13 .. 22]       HIGH
+  greenhouse_w/W                              0.736  [0.74 .. 0.89]   LOW 
+  tumblehome(halfw@90%top / max) mid          0.692  [0.56 .. 0.72]   PASS
+  -> 13 outside the envelope
