@@ -1,9 +1,9 @@
 {
  "base": 20,
- "patch": 8,
- "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_8.pck",
- "size": 16310704,
- "sha256": "d514cc8d4255767c1690de4a2b6b695a613d674ada48bfe69cb2f4822940aaa3",
+ "patch": 9,
+ "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_9.pck",
+ "size": 16315184,
+ "sha256": "bec987490e573abedb77f3c234c710344787146bbe2bb9b238000597d83d26bb",
  "files": [
   "assets/cars/chiron_shadow.glb",
   "assets/cars/countach_shadow.glb",
@@ -48,8 +48,10 @@
   "scripts/sfx.gd",
   "scripts/track.gd",
   "scripts/world.gd",
+  "shaders/flame.gdshader",
   "shaders/nitro_ring.gdshader",
   "shaders/nitro_shell.gdshader",
+  "shaders/speed_blur.gdshader",
   "shaders/wheel_blur.gdshader",
   "assets/cars/t1.json",
   "assets/cars/t2.json"
