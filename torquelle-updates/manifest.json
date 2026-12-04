@@ -1,12 +1,18 @@
 {
  "base": 20,
- "patch": 5,
- "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_5.pck",
- "size": 11048176,
- "sha256": "fb7b63ff43d3feaf261b3d4bd01b8c589c98036c2ed66eb9be485f227f144ddb",
+ "patch": 6,
+ "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_6.pck",
+ "size": 15095664,
+ "sha256": "7ffe0536650f1387465f16af012fb03c6f98b9b1510cc64218be125399ee0219",
  "files": [
   "assets/cars/t1.glb",
   "assets/cars/t1_lod.glb",
+  "assets/cars/t2.glb",
+  "assets/cars/t2_center.png",
+  "assets/cars/t2_cluster.png",
+  "assets/cars/t2_lod.glb",
+  "assets/cars/t2_lod_center.png",
+  "assets/cars/t2_lod_cluster.png",
   "assets/sfx/back.wav",
   "assets/sfx/bov.wav",
   "assets/sfx/confirm.wav",
@@ -15,6 +21,8 @@
   "assets/sfx/pass.wav",
   "assets/sfx/place_up.wav",
   "assets/sfx/tick.wav",
+  "assets/ui/car_t1.png",
+  "assets/ui/car_t2.png",
   "assets/ui/road_city.jpg",
   "assets/ui/road_coast.jpg",
   "assets/ui/road_desert.jpg",
@@ -26,12 +34,15 @@
   "assets/ui/road_town.jpg",
   "scripts/car.gd",
   "scripts/cities.gd",
+  "scripts/fx.gd",
   "scripts/hud.gd",
   "scripts/main.gd",
+  "scripts/net.gd",
   "scripts/roads.gd",
   "scripts/sfx.gd",
   "scripts/track.gd",
   "scripts/world.gd",
-  "assets/cars/t1.json"
+  "assets/cars/t1.json",
+  "assets/cars/t2.json"
  ]
 }

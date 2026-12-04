@@ -136,6 +136,37 @@ pods (2.135 m). The body alone is 2.109 m: track/W 0.797 front, 0.787 rear, both
 
 ---
 
+### T2 history: the sports-slot convertible (patch 6)
+
+T2 took the game's 458 Spider slot (same stats; the lineup table's "T4 / sports" package, WB 2.62,
+L 4.43, H 1.15, 245/35 R21 F, 305/30 R21 R). Signatures: rear haunch above the belt, stacked twin-dash
+lamps, vertical scoop ahead of the rear arch, ducktail (no wing), glass over the rear of a V8.
+
+Lessons, each a rule for every car:
+
+- **Tyre face inset.** Track/W is a weak check because the reference W includes mirrors. Measure the
+  tyre's outer face against the body side *at the axle*: it must sit **1-3 cm** inside the arch lip.
+  T2 v1 had 10 cm front and 12 cm rear (track 1.60/1.58 on a 2.04-2.12 m body). The wheels looked
+  sunk, and an outside review caught it. Fixed with track 1.77/1.80. `validate_design.py` then flags
+  track/W HIGH; that is expected for a car with tucked mirrors and is documented here.
+- **Arch liners stop inside the skin.** A liner tube run out to `y_max + 1 cm` shows as a black flare
+  around the arch. Ray-cast the body and end the liner 1 cm inside the surface at every angle.
+- **Convertible = separate nodes.** The canopy grid is split *before* subsurf into the fixed part
+  (windscreen and header, tonneau hump, glass over the engine), `Roof` (with the headliner joined)
+  and `Glass_L`/`Glass_R`. The export keeps those three as their own glTF nodes (`t1.json`
+  `"convertible"`), and the game stows them (`car.gd` `_pose_top`). The ring at the roof's rear edge
+  is capped with a black bulkhead, and the fixed canopy gets a 14 mm solidify so the header has a
+  real edge from above. Bake body AO with the roof hidden: the open cabin is the case that has to
+  look right.
+- Test renders with the top open (`render_open.py` pattern: hide `roof`, `glass_*` and the roof's
+  children), not just closed.
+
+Outside reviews (other AIs) were checked against measurements. Wheel inset and the arch flare were
+real. "Cabin compressed against a long rear deck" is the mid-engine archetype itself; ignored.
+Surface "ripples" are partly decimation (body ratio 0.18) and need a zebra check before acting.
+
+---
+
 ## 3. Building a car from numbers (hardpoint method)
 
 Work top-down. **Never sculpt before the hardpoints validate.**
@@ -301,6 +332,7 @@ If a reviewer can name the real car in one glance, it fails, whatever the metric
 - [ ] Screen base on the front axle line, roof peak at u 0.42–0.55, cabin ends at u ≈ 1
 - [ ] Screen chord 13–22°, wedge 2–5.5°, nose plunge 13–19°
 - [ ] W ≈ 1.9 H, track 0.72–0.80 W, rims equal, arches wrap the tyres
+- [ ] Tyre outer face 1–3 cm inside the body side at each axle; arch liners end inside the skin
 - [ ] Narrow teardrop canopy (greenhouse 0.74–0.89 W, tumblehome 0.56–0.72)
 - [ ] `validate_design.py --archetype=<type>`: 0 outside (or documented)
 - [ ] `originality.py`: thresholds met against all five references and the other Torquelle cars
