@@ -92,19 +92,30 @@ Ref B L 4.87, WB 2.81, H 1.13, W 2.26.
      steep wedge (~5°).
    - Mixing them halfway gives a car with no character. Choose, then push.
 
-### Diagnosis of the current T1 (validator output, `reference/validation_report.txt`)
+### T1 history: the v1 diagnosis and the v2 fix (patch 3)
 
-13 metrics are out of the envelope. The T1 reads as "sporty coupé" rather than hypercar because:
-- **Cabin too far back and too short:** screen base u = 0.14 (should be ≈ 0), glass ends at u = 0.71
-  (should be ≈ 1.0).
-- **Screen too upright:** chord 29° (should be 13–22°).
-- **Nose too high and blunt:** nose top 0.53 H (should be 0.42–0.48), plan 0.88 (should be ≤ 0.85).
-- **Front overhang too short:** 0.39 WB (should be ≥ 0.40). Rear/front ratio 0.86 (should be ≤ 0.82).
-- **Wheels stick out:** track 0.81–0.83 of W (should be ≤ 0.80).
-- **Staggered rims:** front 0.95 of rear diameter (should be 0.97–1.03).
+T1 v1 had 13 metrics out of the envelope and read as a "sporty coupé": the cabin was too far back and too
+short (screen base u 0.14, glass end u 0.71), the screen too upright (chord 29°), the nose high and blunt
+(0.53 H, plan 0.88), the front overhang short (0.39 WB), the wheels sticking out (track 0.81–0.83 W) and
+the rims staggered (front 0.95 of rear).
 
-A T1 revision should move the screen base forward ~0.37 m, lay the screen down ~10°, lower and taper
-the nose, widen the arches, and match the rims.
+**T1 v2 passes all 27 checks** (`reference/measured_t1v2.json`), with originality ≥ 0.086 side and
+≥ 0.050 plan against all five references. How it was fixed (scripts in the scratchpad `t1v2/`):
+- **Canopy rebuilt cab-forward:** base front at the front axle line (u 0.03), roof peak at u 0.46,
+  glass runs from the cowl to the roof peak and on into a rear screen over the engine (glass end
+  u 0.87). Chord 19.6°.
+- **Space warp after the details are built** (`t1_warp.py`), so lamps, intakes and badges stay glued
+  to the skin:
+  - the nose is stretched 0.12 m ahead of the front arch with a C1 ramp, so the arch stays round
+  - the nose top is lowered 0.07 m and the nose tapered in plan (0.78)
+  - the tail is tapered in plan (0.92)
+  - a 4.5 % waist is pulled in between the arches, on the outer skin only
+- **Body 5 % wider** (W/H 1.88), front track 1.68 (0.79 W).
+- **Same 20" rims both ends:** rear tyre 305/30 R20, front/rear diameter 0.98.
+- The interior moved forward 0.14 m with the cabin. The mirrors moved onto the new door top.
+
+Measurement caveat: `W_body` takes the widest point at z 0.25–0.85 m, which on the T1 is the mirror
+pods (2.135 m). The body alone is 2.109 m: track/W 0.797 front, 0.787 rear, both still in range.
 
 ---
 
@@ -227,7 +238,7 @@ Each must be **ours** (section 5). Detail never fixes bad proportion. Validate p
    The references differ from each other by side 0.092, plan 0.077 (normalised RMS).
    A new car must be **≥ 0.06 side AND ≥ 0.045 plan from each reference**, and **≥ 0.05 side from
    every other Torquelle car** (family resemblance yes, clones no). Current T1: 0.095 / 0.088 vs A,
-   0.147 / 0.051 vs B.
+   0.147 / 0.051 vs B. T1 v2: 0.086 / 0.076 vs A, 0.132 / 0.053 vs B.
 7. **Compare visually:** run `python3 scripts/plot_study.py name=#hex` from a folder holding the measured
    jsons. It overlays the new car on the references in side, plan and section.
 8. **Game model:** bake AO and decimate with `t1/bake_game.py` (~60k tris hero, ~20k LOD). Re-measure

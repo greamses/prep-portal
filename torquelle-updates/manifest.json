@@ -1,10 +1,12 @@
 {
  "base": 20,
- "patch": 2,
- "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_2.pck",
- "size": 7552544,
- "sha256": "dfaf54d003b9b451ac2ae6856b160a79a0f8079fd0fec8effd26b89b3a6c2392",
+ "patch": 3,
+ "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_3.pck",
+ "size": 11022912,
+ "sha256": "103e5008d1775d45c27c11bce1808303006e312efc557234313fd4f53361968c",
  "files": [
+  "assets/cars/t1.glb",
+  "assets/cars/t1_lod.glb",
   "assets/sfx/back.wav",
   "assets/sfx/bov.wav",
   "assets/sfx/confirm.wav",
@@ -29,6 +31,7 @@
   "scripts/roads.gd",
   "scripts/sfx.gd",
   "scripts/track.gd",
-  "scripts/world.gd"
+  "scripts/world.gd",
+  "assets/cars/t1.json"
  ]
 }
