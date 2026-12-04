@@ -1,9 +1,9 @@
 {
  "base": 20,
- "patch": 9,
- "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_9.pck",
- "size": 16315184,
- "sha256": "bec987490e573abedb77f3c234c710344787146bbe2bb9b238000597d83d26bb",
+ "patch": 10,
+ "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_10.pck",
+ "size": 16317600,
+ "sha256": "58d1b2dd9216a4a90330736d9a1d86fed41cf042817fdb81ba9229e56eb8121a",
  "files": [
   "assets/cars/chiron_shadow.glb",
   "assets/cars/countach_shadow.glb",
