@@ -1,1 +1,19 @@
-{"base": 20, "patch": 0}
+{
+ "base": 20,
+ "patch": 1,
+ "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_1.pck",
+ "size": 2247728,
+ "sha256": "9dc1b10a97b5c409e356db35cb9444f09bfd7bfc09fc39052fcdab419f235a55",
+ "files": [
+  "assets/sfx/back.wav",
+  "assets/sfx/bov.wav",
+  "assets/sfx/confirm.wav",
+  "assets/sfx/finish.wav",
+  "assets/sfx/nitro_on.wav",
+  "assets/sfx/pass.wav",
+  "assets/sfx/place_up.wav",
+  "assets/sfx/tick.wav",
+  "scripts/main.gd",
+  "scripts/sfx.gd"
+ ]
+}
