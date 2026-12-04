@@ -1,9 +1,16 @@
 ---
 name: torquelle-hypercar-design
-description: Design and build original mid-engine hypercars for the Torquelle game (Blender bpy -> Godot glb) with the proportions of the best track cars and wedge GTs, without replicating any real car. Use whenever designing, modelling, reviewing or fixing a Torquelle car body (new cars, T1 revisions, replacing the licensed cars), or when someone asks why a car "looks wrong". Contains a measured proportion envelope, the construction math, signature-element rules, a validator and an originality check.
+description: Design and build original Torquelle cars (Blender bpy -> Godot glb) for every slot in the lineup - track hypercar, wedge GT, mid-engine sports car, rear-engine coupé and grand hypercar - with measured, real-world proportions but without replicating any real car. Use whenever designing, modelling, reviewing or fixing any Torquelle car body (the replacement cars T2-T6, T1 revisions, new additions), or when someone asks why a car "looks wrong". Contains measured proportion envelopes per archetype, the planned lineup with computed packages, the construction math, signature-element rules, a validator and an originality check.
 ---
 
-# Torquelle hypercar design
+# Torquelle car design (all archetypes)
+
+This skill covers **every Torquelle car**, not only the T1. The game's five licensed cars are being
+replaced by original designs (lineup in section 7). Each replacement belongs to an **archetype**, and each
+archetype has its own measured envelope (section 8), because proportions that are right for one kind of
+car are wrong for another.
+
+Sections 2–3 explain the method using the hypercar archetype. Sections 7–8 apply it to every slot.
 
 The proportion system below is **measured**, not guessed. Two reference cars the team admires were sliced
 every 1 % of their length in Blender and reduced to ratios that don't depend on size:
@@ -213,8 +220,10 @@ Each must be **ours** (section 5). Detail never fixes bad proportion. Validate p
    (one Blender process per car; never name a script `inspect.py`).
 5. **Validate:** `python3 scripts/validate_design.py out/measured_car.json`. Target **0 outside the
    envelope**, or every exception written down as an intentional choice.
-6. **Originality:**
-   `python3 scripts/originality.py out/measured_car.json reference/measured_senna.json reference/measured_countach.json`.
+6. **Originality** (always against all five measured references, plus the other Torquelle cars):
+   `python3 scripts/originality.py out/measured_car.json reference/measured_{senna,countach,f458,gt3,chiron}.json`.
+   Validate proportions with the car's own archetype:
+   `python3 scripts/validate_design.py --archetype=sports out/measured_car.json`.
    The references differ from each other by side 0.092, plan 0.077 (normalised RMS).
    A new car must be **≥ 0.06 side AND ≥ 0.045 plan from each reference**, and **≥ 0.05 side from
    every other Torquelle car** (family resemblance yes, clones no). Current T1: 0.095 / 0.088 vs A,
@@ -265,7 +274,129 @@ If a reviewer can name the real car in one glance, it fails, whatever the metric
 - [ ] Screen chord 13–22°, wedge 2–5.5°, nose plunge 13–19°
 - [ ] W ≈ 1.9 H, track 0.72–0.80 W, rims equal, arches wrap the tyres
 - [ ] Narrow teardrop canopy (greenhouse 0.74–0.89 W, tumblehome 0.56–0.72)
-- [ ] `validate_design.py`: 0 outside (or documented)
-- [ ] `originality.py`: ≥ 0.06 side and ≥ 0.045 plan from both references
+- [ ] `validate_design.py --archetype=<type>`: 0 outside (or documented)
+- [ ] `originality.py`: thresholds met against all five references and the other Torquelle cars
 - [ ] Signature list of 3 original elements; none from section 5
 - [ ] Game model baked, re-measured, metrics unchanged
+
+---
+
+## 7. The Torquelle lineup (replacements for the licensed cars)
+
+One original car per slot. Each slot keeps the **gameplay role** (stats in `car.gd` spec) of the car it
+replaces, but takes **none of its design**.
+
+All packages below were computed with the 3.1/3.2 formulas and pass their archetype envelope with
+0 failures (`reference/lineup.json`). They are deliberately offset from each slot's reference so the
+silhouettes don't converge on it.
+
+| Slot | Replaces (role) | Archetype | WB | r f / r | L | H | W | Track | Wedge | Nose plunge | Screen chord |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| **T1** | (ours, keep and revise) | hyper / wedge | 2.65 | 0.340 / 0.358 | 4.59 | 1.13 | 2.04 | 1.70 | 3.2° | 14.2° | 29.4° (fix to ≤ 22°) |
+| **T2** | Senna (track weapon) | hyper / track | 2.64 | 0.355 / 0.360 | 4.752 | 1.171 | 2.248 | 1.675 | 2.7° | 15.0° | 18.3° |
+| **T3** | Countach (wedge flagship) | hyper / wedge | 2.74 | 0.365 / 0.365 | 4.795 | 1.141 | 2.247 | 1.741 | 4.5° | 16.9° | 15.2° |
+| **T4** | 458 (agile all-rounder) | sports | 2.62 | 0.350 / 0.355 | 4.428 | 1.183 | 2.201 | 1.574 | 3.0° | 17.2° | 19.4° |
+| **T5** | 911 GT3 (precise, light) | rear | 2.48 | 0.340 / 0.355 | 4.526 | 1.235 | 1.852 | 1.408 | 4.8° | 17.3° | 23.7° |
+| **T6** | Chiron (top-speed king) | grand | 2.76 | 0.360 / 0.375 | 4.720 | 1.250 | 2.325 | 1.790 | 2.9° | 15.3° | 21.5° |
+
+Hardpoints per slot, as fractions of H; u in wheelbases from the front axle:
+
+| Slot | Nose (t=0.05) | Top @ front axle | Top @ rear axle | Cowl | Screen base u | Roof peak u | Roof / H |
+|---|---|---|---|---|---|---|---|
+| T2 | 0.445 | 0.665 | 0.770 | 0.610 | −0.02 | 0.47 | 0.975 |
+| T3 | 0.440 | 0.690 | 0.880 | 0.665 | +0.01 | 0.50 | 0.985 |
+| T4 | 0.455 | 0.675 | 0.790 | 0.630 | −0.08 | 0.35 | 0.965 |
+| T5 | 0.460 | 0.660 | 0.830 | 0.655 | +0.10 | 0.44 | 0.955 |
+| T6 | 0.515 | 0.690 | 0.800 | 0.665 | +0.02 | 0.33 | 0.935 |
+
+**Signature briefs.** These are starting points, each original. Refine them, but keep three per car and
+check every one against section 5 and 8.
+
+- **T2 (track):**
+  - Nose: a split-blade nose with a single central air rib, and headlights as two thin vertical slashes at
+    the front-arch tips.
+  - Wing: a single high wing carried on a **central dorsal fin** running from the roof to the tail (no twin
+    pylons).
+  - Intakes: flow-through channels cut over the top of the doors into the rear haunches.
+- **T3 (wedge):**
+  - A single horizontal blade crease at belt height wrapping the whole car.
+  - Full-width light bars front and rear with a centre notch.
+  - Roof-to-haunch air channels feeding the engine; butterfly doors; no wing.
+- **T4 (sports):**
+  - Soft muscular surfaces, with the rear arch rising higher than the belt.
+  - Stacked twin LED dashes for headlights.
+  - A vertical side intake that starts inside the rear arch line; integrated ducktail.
+- **T5 (rear-engine):**
+  - A flat bonnet *below* the wing tops; rectangular quad-dot headlights (never round).
+  - Louvred rear glass over the engine; a fixed wing on two outboard posts with a small gurney.
+  - Narrow hips that flare hard at the rear arch.
+- **T6 (grand):**
+  - A long tapering boat-tail rear; a smooth glass roof with no spine.
+  - A full-width front mouth with horizontal vanes.
+  - One sweeping crease from the front arch to the rear deck. The car's bulk is read through surface, not
+    vents.
+
+**Family DNA** (shared by every Torquelle car, so the lineup reads as one brand):
+- the Torquelle mark on the nose centre and tail
+- a light signature built from **horizontal LED dashes**
+- a thin red accent line in the lower intake
+- wheel designs from the Torquelle set (no copies of real rims)
+
+Shape, stance and signatures must still differ car to car (originality ≥ 0.05 side between Torquelle
+cars).
+
+**Build order:**
+1. T2 and T3: they share the hyper archetype, so build them back to back to keep them distinct.
+2. T4, then T6, then T5: the rear-engine car is the hardest to keep away from its reference.
+3. Revise T1 last, now that the family exists.
+
+## 8. Archetype envelopes (`reference/archetypes.json`)
+
+`hyper` is the two-reference envelope from section 2. The other three are single-reference envelopes:
+the measured value ±8 % for ratios, ±0.06 for u values and clearance, ±3.5° for angles. They are wide
+enough for an original car and narrow enough to keep the archetype's character.
+
+What makes each archetype what it is (measured):
+
+| Metric | hyper (A / B) | sports (458-class) | rear (911-class) | grand (Chiron-class) |
+|---|---|---|---|---|
+| H / L | 0.250 / 0.232 | 0.273 | 0.286 | 0.258 |
+| W / H | 1.87 / 2.00 | 1.81 | **1.45** (narrow, tall) | 1.83 |
+| Rear / front overhang | 0.77 / 0.73 | 0.70 | **1.00** (engine behind the axle) | **0.95** |
+| Front overhang / WB | 0.47 / 0.42 | 0.42 | 0.43 | **0.36** (short nose) |
+| Screen base u | −0.03 / +0.02 | **−0.11** (ahead of the axle) | **+0.12** (cab-rearward) | +0.01 |
+| Roof peak u | 0.45 / 0.52 | 0.33 | 0.43 | **0.32** |
+| Glass / cabin ends u | 1.01 / 1.00 | 1.21 (glass engine cover) | 1.17 (fastback glass) | **0.67** (short cabin, long deck) |
+| Screen chord | 19° / 13° | 20° | **26°** (most upright) | 20° |
+| Nose top / H | 0.47 / 0.44 | 0.47 | 0.47 | **0.54** (tall, blunt nose) |
+| Plan nose (t = 0.05) | 0.58 / 0.83 | 0.69 | 0.74 | **0.56** |
+| Plan tail (t = 0.95) | 0.89 / 0.91 | 0.80 | 0.80 | **0.69** (tapering tail) |
+| Front / rear wheel D | 1.02 / 1.00 | 1.00 | **0.95** | **0.95** |
+| Tumblehome (mid) | 0.58 / 0.63 | 0.59 | 0.71 | 0.70 |
+
+Readings:
+- **Sports** is a shorter, slightly taller hypercar with the cabin pulled forward.
+- **Rear-engine** is narrow and tall, with equal overhangs, a rearward upright cabin and staggered rims.
+- **Grand** has a short blunt nose, a short cabin, a long tapering deck and staggered rims.
+
+Signature elements to **never** reproduce for the new references (same rules as section 5):
+- **458-class:**
+  - the specific swept headlight shape running back over the arch top
+  - triple centre exhausts in a single housing
+  - the winglet "moustache" intakes at the front corners
+  - the C-shaped side intake line
+- **911-class:**
+  - round or oval headlights on raised front wings either side of a lower bonnet ("frog-eye")
+  - the classic single-arc fastback roofline continuing unbroken into the tail
+  - a full-width tail light strip combined with a vertical-slat engine grille
+  - the "swan-neck" wing on tall centre posts
+- **Chiron-class:**
+  - the horseshoe grille
+  - the large C-shaped side sweep line
+  - a central spine/fin running the length of the roof
+  - quad-element headlights in a stacked strip
+  - the two-tone split along that sweep line
+
+Originality: run `originality.py` against **all five** references. A car must be ≥ 0.06 side and
+≥ 0.045 plan from its own archetype's reference(s), and ≥ 0.05 side from every other reference and
+every other Torquelle car.

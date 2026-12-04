@@ -1,0 +1,463 @@
+{
+ "hyper": {
+  "refs": [
+   "senna",
+   "countach"
+  ],
+  "ranges": {
+   "L/WB": [
+    1.7,
+    1.85
+   ],
+   "H/L": [
+    0.225,
+    0.262
+   ],
+   "W/H": [
+    1.78,
+    2.05
+   ],
+   "front_overhang/WB": [
+    0.4,
+    0.48
+   ],
+   "rear_overhang/WB": [
+    0.29,
+    0.37
+   ],
+   "rear/front_overhang": [
+    0.7,
+    0.82
+   ],
+   "rear_wheel_dia/H": [
+    0.57,
+    0.67
+   ],
+   "front/rear_wheel_dia": [
+    0.97,
+    1.03
+   ],
+   "track_f/W": [
+    0.72,
+    0.8
+   ],
+   "track_r/W": [
+    0.72,
+    0.8
+   ],
+   "ground_clearance_m": [
+    0.09,
+    0.13
+   ],
+   "nose_top(5%L)/H": [
+    0.42,
+    0.48
+   ],
+   "top@front_axle/H": [
+    0.64,
+    0.72
+   ],
+   "top@rear_axle/H": [
+    0.73,
+    0.93
+   ],
+   "tail_top(95%L)/H": [
+    0.78,
+    1.05
+   ],
+   "plan_halfw(5%L)/max": [
+    0.55,
+    0.85
+   ],
+   "plan_halfw(95%L)/max": [
+    0.86,
+    0.93
+   ],
+   "wedge_angle_deg": [
+    2.0,
+    5.5
+   ],
+   "nose_plunge_deg": [
+    13.0,
+    19.0
+   ],
+   "screen_base_u": [
+    -0.06,
+    0.05
+   ],
+   "roof_peak_u": [
+    0.42,
+    0.55
+   ],
+   "glass_end_u": [
+    0.85,
+    1.08
+   ],
+   "cowl/H": [
+    0.58,
+    0.7
+   ],
+   "roof_peak/H": [
+    0.94,
+    1.0
+   ],
+   "screen_chord_deg": [
+    13.0,
+    22.0
+   ],
+   "greenhouse_w/W": [
+    0.74,
+    0.89
+   ],
+   "tumblehome(halfw@90%top / max) mid": [
+    0.56,
+    0.72
+   ]
+  }
+ },
+ "sports": {
+  "refs": [
+   "f458"
+  ],
+  "ranges": {
+   "L/WB": [
+    1.574,
+    1.848
+   ],
+   "H/L": [
+    0.251,
+    0.295
+   ],
+   "W/H": [
+    1.669,
+    1.959
+   ],
+   "front_overhang/WB": [
+    0.386,
+    0.453
+   ],
+   "rear_overhang/WB": [
+    0.268,
+    0.315
+   ],
+   "rear/front_overhang": [
+    0.64,
+    0.751
+   ],
+   "rear_wheel_dia/H": [
+    0.533,
+    0.626
+   ],
+   "front/rear_wheel_dia": [
+    0.94,
+    1.03
+   ],
+   "track_f/W": [
+    0.647,
+    0.76
+   ],
+   "track_r/W": [
+    0.638,
+    0.749
+   ],
+   "ground_clearance_m": [
+    0.065,
+    0.185
+   ],
+   "nose_top(5%L)/H": [
+    0.431,
+    0.506
+   ],
+   "top@front_axle/H": [
+    0.63,
+    0.74
+   ],
+   "top@rear_axle/H": [
+    0.735,
+    0.863
+   ],
+   "tail_top(95%L)/H": [
+    0.713,
+    0.837
+   ],
+   "plan_halfw(5%L)/max": [
+    0.636,
+    0.747
+   ],
+   "plan_halfw(95%L)/max": [
+    0.733,
+    0.86
+   ],
+   "wedge_angle_deg": [
+    -0.5,
+    6.5
+   ],
+   "nose_plunge_deg": [
+    13.3,
+    20.3
+   ],
+   "screen_base_u": [
+    -0.17,
+    -0.05
+   ],
+   "roof_peak_u": [
+    0.265,
+    0.385
+   ],
+   "glass_end_u": [
+    1.15,
+    1.27
+   ],
+   "cowl/H": [
+    0.585,
+    0.687
+   ],
+   "roof_peak/H": [
+    0.891,
+    1.045
+   ],
+   "screen_chord_deg": [
+    16.1,
+    23.1
+   ],
+   "greenhouse_w/W": [
+    0.692,
+    0.812
+   ],
+   "tumblehome(halfw@90%top / max) mid": [
+    0.547,
+    0.642
+   ]
+  }
+ },
+ "rear": {
+  "refs": [
+   "gt3"
+  ],
+  "ranges": {
+   "L/WB": [
+    1.708,
+    2.005
+   ],
+   "H/L": [
+    0.263,
+    0.309
+   ],
+   "W/H": [
+    1.329,
+    1.56
+   ],
+   "front_overhang/WB": [
+    0.394,
+    0.462
+   ],
+   "rear_overhang/WB": [
+    0.394,
+    0.463
+   ],
+   "rear/front_overhang": [
+    0.922,
+    1.082
+   ],
+   "rear_wheel_dia/H": [
+    0.514,
+    0.604
+   ],
+   "front/rear_wheel_dia": [
+    0.9,
+    1.0
+   ],
+   "track_f/W": [
+    0.705,
+    0.828
+   ],
+   "track_r/W": [
+    0.713,
+    0.837
+   ],
+   "ground_clearance_m": [
+    0.044,
+    0.164
+   ],
+   "nose_top(5%L)/H": [
+    0.436,
+    0.511
+   ],
+   "top@front_axle/H": [
+    0.61,
+    0.716
+   ],
+   "top@rear_axle/H": [
+    0.765,
+    0.898
+   ],
+   "tail_top(95%L)/H": [
+    0.814,
+    0.956
+   ],
+   "plan_halfw(5%L)/max": [
+    0.682,
+    0.801
+   ],
+   "plan_halfw(95%L)/max": [
+    0.734,
+    0.862
+   ],
+   "wedge_angle_deg": [
+    1.6,
+    8.6
+   ],
+   "nose_plunge_deg": [
+    13.2,
+    20.2
+   ],
+   "screen_base_u": [
+    0.058,
+    0.178
+   ],
+   "roof_peak_u": [
+    0.366,
+    0.486
+   ],
+   "glass_end_u": [
+    1.109,
+    1.229
+   ],
+   "cowl/H": [
+    0.614,
+    0.721
+   ],
+   "roof_peak/H": [
+    0.878,
+    1.03
+   ],
+   "screen_chord_deg": [
+    22.8,
+    29.8
+   ],
+   "greenhouse_w/W": [
+    0.733,
+    0.861
+   ],
+   "tumblehome(halfw@90%top / max) mid": [
+    0.656,
+    0.77
+   ]
+  }
+ },
+ "grand": {
+  "refs": [
+   "chiron"
+  ],
+  "ranges": {
+   "L/WB": [
+    1.572,
+    1.845
+   ],
+   "H/L": [
+    0.237,
+    0.278
+   ],
+   "W/H": [
+    1.685,
+    1.978
+   ],
+   "front_overhang/WB": [
+    0.335,
+    0.394
+   ],
+   "rear_overhang/WB": [
+    0.317,
+    0.372
+   ],
+   "rear/front_overhang": [
+    0.869,
+    1.021
+   ],
+   "rear_wheel_dia/H": [
+    0.53,
+    0.622
+   ],
+   "front/rear_wheel_dia": [
+    0.9,
+    1.0
+   ],
+   "track_f/W": [
+    0.725,
+    0.851
+   ],
+   "track_r/W": [
+    0.693,
+    0.813
+   ],
+   "ground_clearance_m": [
+    0.028,
+    0.148
+   ],
+   "nose_top(5%L)/H": [
+    0.497,
+    0.583
+   ],
+   "top@front_axle/H": [
+    0.638,
+    0.749
+   ],
+   "top@rear_axle/H": [
+    0.746,
+    0.876
+   ],
+   "tail_top(95%L)/H": [
+    0.694,
+    0.815
+   ],
+   "plan_halfw(5%L)/max": [
+    0.515,
+    0.605
+   ],
+   "plan_halfw(95%L)/max": [
+    0.636,
+    0.747
+   ],
+   "wedge_angle_deg": [
+    -0.5,
+    6.5
+   ],
+   "nose_plunge_deg": [
+    10.2,
+    17.2
+   ],
+   "screen_base_u": [
+    -0.053,
+    0.067
+   ],
+   "roof_peak_u": [
+    0.255,
+    0.375
+   ],
+   "glass_end_u": [
+    0.606,
+    0.726
+   ],
+   "cowl/H": [
+    0.621,
+    0.729
+   ],
+   "roof_peak/H": [
+    0.856,
+    1.004
+   ],
+   "screen_chord_deg": [
+    16.5,
+    23.5
+   ],
+   "greenhouse_w/W": [
+    0.684,
+    0.803
+   ],
+   "tumblehome(halfw@90%top / max) mid": [
+    0.645,
+    0.757
+   ]
+  }
+ }
+}

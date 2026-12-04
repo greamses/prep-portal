@@ -1,5 +1,5 @@
-"""Check a measured car (measure_car.py output) against the Torquelle hypercar proportion envelope.
-usage: validate_design.py car.json [car2.json ...]
+"""Check a measured car (measure_car.py output) against a Torquelle archetype's proportion envelope.
+usage: validate_design.py [--archetype=hyper|sports|rear|grand] car.json [car2.json ...]   (default hyper)
 Each metric: value, target range, PASS / LOW / HIGH. Ranges come from the measured reference study (SKILL.md)."""
 import json, math, sys
 
@@ -68,7 +68,16 @@ RANGES = {
 }
 
 if __name__ == "__main__":
-    for path in sys.argv[1:]:
+    import os
+    args = sys.argv[1:]
+    arch = "hyper"
+    for a in list(args):
+        if a.startswith("--archetype="): arch = a.split("=", 1)[1]; args.remove(a)
+    af = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reference", "archetypes.json")
+    if os.path.exists(af):
+        RANGES = {k: tuple(v) for k, v in json.load(open(af))[arch]["ranges"].items()}
+    print(f"archetype: {arch}")
+    for path in args:
         m = metrics(json.load(open(path)))
         fails = 0
         print(f"\n== {path}")

@@ -31,7 +31,7 @@ for o in bpy.context.scene.objects:
         if any(k in n for k in ("light", "head", "lens", "int_")): return False
         if "glass" in n: return True
         if mt.use_nodes and "Principled BSDF" in mt.node_tree.nodes:
-            return mt.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value < 0.6
+            return mt.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value < 0.7
         return False
     gidx = {i for i, s in enumerate(o.material_slots) if glassy(s.material)}
     if gidx:
