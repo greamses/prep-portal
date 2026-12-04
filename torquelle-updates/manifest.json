@@ -1,9 +1,9 @@
 {
  "base": 20,
- "patch": 1,
- "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_1.pck",
- "size": 2247728,
- "sha256": "9dc1b10a97b5c409e356db35cb9444f09bfd7bfc09fc39052fcdab419f235a55",
+ "patch": 2,
+ "url": "https://raw.githubusercontent.com/greamses/prep-portal/ccr-8bd7696b-x2e4nz/torquelle-updates/patch_2.pck",
+ "size": 7552544,
+ "sha256": "dfaf54d003b9b451ac2ae6856b160a79a0f8079fd0fec8effd26b89b3a6c2392",
  "files": [
   "assets/sfx/back.wav",
   "assets/sfx/bov.wav",
@@ -13,7 +13,22 @@
   "assets/sfx/pass.wav",
   "assets/sfx/place_up.wav",
   "assets/sfx/tick.wav",
+  "assets/ui/road_city.jpg",
+  "assets/ui/road_coast.jpg",
+  "assets/ui/road_desert.jpg",
+  "assets/ui/road_docks.jpg",
+  "assets/ui/road_forest.jpg",
+  "assets/ui/road_graffiti.jpg",
+  "assets/ui/road_mountain.jpg",
+  "assets/ui/road_snow.jpg",
+  "assets/ui/road_town.jpg",
+  "scripts/car.gd",
+  "scripts/cities.gd",
+  "scripts/hud.gd",
   "scripts/main.gd",
-  "scripts/sfx.gd"
+  "scripts/roads.gd",
+  "scripts/sfx.gd",
+  "scripts/track.gd",
+  "scripts/world.gd"
  ]
 }
