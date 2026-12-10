@@ -449,7 +449,8 @@ export function mountTools(host = document.body, { tools = ["board", "calculator
     const into = full && !full.contains(host) ? full : host;
     if (el.parentNode !== into) into.appendChild(el);
     const panelsInto = full || document.body;
-    for (const p of document.querySelectorAll(".wb-panel")) if (p.parentNode !== panelsInto) panelsInto.appendChild(p);
+    /* the group receipts too: left on the body they open unseen behind the fullscreen element */
+    for (const p of [...flies.values(), ...document.querySelectorAll(".wb-panel")]) if (p.parentNode !== panelsInto) panelsInto.appendChild(p);
   };
   document.addEventListener("fullscreenchange", follow);
   document.addEventListener("webkitfullscreenchange", follow);
