@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- seo:head -->
+    <!-- Written by scripts/seo.mjs from scripts/seo/pages.mjs. Edit the registry, not this block. -->
+    <title>Pulley Simulator for Kids: Block and Tackle in 3D | Prep Portal</title>
+    <meta name="description" content="Thread a rope through fixed and moving pulleys, hang weights and haul them up with a spring balance. See how pulleys cut the force you need." />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://www.prepportal.com.ng/engineering/pulleys/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Prep Portal" />
+    <meta property="og:locale" content="en_NG" />
+    <meta property="og:url" content="https://www.prepportal.com.ng/engineering/pulleys/" />
+    <meta property="og:title" content="Pulley Simulator for Kids: Block and Tackle in 3D" />
+    <meta property="og:description" content="Thread a rope through fixed and moving pulleys, hang weights and haul them up with a spring balance. See how pulleys cut the force you need." />
+    <meta property="og:image" content="https://www.prepportal.com.ng/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Pulley Simulator for Kids: Block and Tackle in 3D" />
+    <meta name="twitter:description" content="Thread a rope through fixed and moving pulleys, hang weights and haul them up with a spring balance. See how pulleys cut the force you need." />
+    <meta name="twitter:image" content="https://www.prepportal.com.ng/og-image.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/engineering/pulleys/#page","url":"https://www.prepportal.com.ng/engineering/pulleys/","name":"Pulley Simulator for Kids: Block and Tackle in 3D","description":"Thread a rope through fixed and moving pulleys, hang weights and haul them up with a spring balance. See how pulleys cut the force you need.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Engineering","teaches":["What a single fixed pulley changes, and what it does not","How a moving pulley halves the pull","Block and tackle: less force, more rope"],"isAccessibleForFree":true,"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Engineering","item":"https://www.prepportal.com.ng/engineering/"},{"@type":"ListItem","position":3,"name":"Pulley Lab","item":"https://www.prepportal.com.ng/engineering/pulleys/"}]}]}</script>
+    <link rel="stylesheet" href="/utils/components/about.css" />
+    <!-- /seo:head -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;600;700&family=Shantell+Sans:wght@600;700&display=swap" rel="stylesheet" />
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js",
+          "firebase/storage": "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js"
+        }
+      }
+    </script>
+    <script src="/utils/components/loader.js"></script>
+    <link rel="stylesheet" href="/utils/components/nav.css" />
+    <link rel="stylesheet" href="/utils/components/components.css" />
+    <link rel="stylesheet" href="../circuit-bench/style.css" />
+    <link rel="stylesheet" href="/utils/components/sticky-ui.css" />
+  </head>
+  <body>
+    <nav class="site-nav" data-nav="main"></nav>
+
+    <main class="cb">
+      <section class="cb-stage">
+        <h1 class="cb-sr">Pulley Lab</h1>
+        <canvas id="bench" aria-label="3D frame of pulleys with a rope, weights and a spring balance"></canvas>
+        <a class="cb-back" href="/engineering/" aria-label="Back to Engineering" data-tip="Back to Engineering"></a>
+        <p class="cb-loading" id="loading">Setting up the bench...</p>
+        <p class="cb-message" id="message" role="status"></p>
+        <div class="cb-actions pp-receipt" id="actions">
+          <div class="pp-receipt__paper cb-keys">
+            <button type="button" class="pp-plain cb-key" id="view" aria-label="Look at the whole bench again" data-tip="Look at the whole bench again"></button>
+            <button type="button" class="pp-plain cb-key" id="clear" aria-label="Clear the bench" data-tip="Clear the bench"></button>
+            <button type="button" class="pp-plain cb-key" id="full" aria-label="Full screen" data-tip="Full screen"></button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="cb-rail cb-rail--left" id="parts" aria-label="Parts">
+        <div class="pp-receipt">
+          <div class="pp-receipt__paper cb-paper">
+            <div class="cb-tray" id="tray" role="toolbar" aria-label="Parts">
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="fixed" aria-label="Fixed pulley" data-tip="Fixed pulley"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">fixed</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="moving" aria-label="Moving pulley" data-tip="Moving pulley"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">moving</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="1" aria-label="1 kg weight" data-tip="1 kg weight"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">1 kg</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="2" aria-label="2 kg weight" data-tip="2 kg weight"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">2 kg</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="5" aria-label="5 kg weight" data-tip="5 kg weight"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">5 kg</span></div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </aside>
+
+      <aside class="cb-rail cb-rail--right" id="help" aria-label="Challenges">
+        <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="pp-receipt">
+          <div class="pp-receipt__paper cb-paper">
+            <h2 class="cb-sub">Challenges</h2>
+            <ol class="cb-challenges" id="challenges"></ol>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="/utils/components/nav-builder.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <!-- seo:about -->
+    <section id="pp-about" class="pp-about" data-access="free">
+      <nav class="pp-about-crumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/engineering/">Engineering</a> <span aria-hidden="true">/</span> <span aria-current="page">Pulley Lab</span>
+      </nav>
+      <h2 class="pp-about-title">Pulley Simulator for Kids: Block and Tackle in 3D</h2>
+      <p class="pp-about-intro">A pulley can turn a pull round, or share a load between lengths of rope. Add wheels to the frame, hang weights on the hook and drag the spring balance to see how hard you must pull, and how much rope you must haul to do it.</p>
+      <ul class="pp-about-points">
+        <li>What a single fixed pulley changes, and what it does not</li>
+        <li>How a moving pulley halves the pull</li>
+        <li>Block and tackle: less force, more rope</li>
+      </ul>
+      <h2 class="pp-about-more">More engineering</h2>
+      <ul class="pp-about-links">
+        <li><a href="/engineering/">Engineering</a></li>
+        <li><a href="/engineering/circuit-bench/">Circuit Bench</a></li>
+        <li><a href="/engineering/gears/">Gear Bench</a></li>
+        <li><a href="/engineering/levers/">Lever Lab</a></li>
+      </ul>
+    </section>
+    <!-- /seo:about -->
+  </body>
+</html>

@@ -866,12 +866,12 @@ export const PAGES = [
     section: "engineering",
     name: "Engineering",
     title: "Engineering for Kids: Build and Test Circuits Online",
-    desc: "Hands-on engineering in your browser: build circuits on a 3D breadboard, turn trains of gears and balance loads on levers.",
+    desc: "Hands-on engineering in your browser: build circuits on a 3D breadboard, turn trains of gears, balance levers and haul with pulleys.",
     intro:
       "Engineering is learnt by building something, seeing it fail and finding out why. These benches let a child do that with no kit to buy and nothing to break.",
     points: [
       "Build circuits on a 3D breadboard",
-      "Machines: gear trains on a pegboard and levers on a pivot",
+      "Machines: gear trains, levers and pulleys",
       "See why a circuit works, or why it does not",
       "Try the challenges, or make whatever you like",
     ],
@@ -925,6 +925,22 @@ export const PAGES = [
       "Balancing: weight times distance on each side",
       "Why moving the pivot makes a load easier to lift",
       "The three classes of lever, from the see-saw to the fishing rod",
+    ],
+  },
+
+  {
+    file: "engineering/pulleys/index.html",
+    access: "free",
+    section: "engineering",
+    name: "Pulley Lab",
+    title: "Pulley Simulator for Kids: Block and Tackle in 3D",
+    desc: "Thread a rope through fixed and moving pulleys, hang weights and haul them up with a spring balance. See how pulleys cut the force you need.",
+    intro:
+      "A pulley can turn a pull round, or share a load between lengths of rope. Add wheels to the frame, hang weights on the hook and drag the spring balance to see how hard you must pull, and how much rope you must haul to do it.",
+    points: [
+      "What a single fixed pulley changes, and what it does not",
+      "How a moving pulley halves the pull",
+      "Block and tackle: less force, more rope",
     ],
   },
 
