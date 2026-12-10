@@ -106,7 +106,7 @@ let allPosts = [];
 let currentSubject = "all";
 let currentClass = "all";
 let currentSearch = "";
-let krattsOnly = false;
+let currentVideo = "all"; // a video channel's name
 let currentUser = null;
 let isAdmin = false;
 let activePost = null;
@@ -215,6 +215,12 @@ async function initBlog() {
     currentClass = f;
     renderPosts();
   });
+  wireDropdown("videoDropdown", "videoDropdownBtn", "videoFilterText", (f) => {
+    currentVideo = f;
+    renderPosts();
+    // an older post with that channel may be past the first page of the feed
+    if (f !== "all" && feedCapped && !feedShowingAll) loadPosts({ full: true });
+  });
 
   // ?f=civil opens the page already filtered to one subject (nav deep links).
   const preFilter = params.get("f");
@@ -223,14 +229,6 @@ async function initBlog() {
       ?.querySelector(`.pp-select-item[data-filter="${preFilter}"]`)
       ?.click();
   }
-
-  document.getElementById("krattsToggle")?.addEventListener("click", (e) => {
-    krattsOnly = !krattsOnly;
-    e.currentTarget.setAttribute("aria-pressed", String(krattsOnly));
-    renderPosts();
-    // an older post with one of their videos may be past the first page of the feed
-    if (krattsOnly && feedCapped && !feedShowingAll) loadPosts({ full: true });
-  });
 
   // Attach search bar listener
   let st;
@@ -518,7 +516,7 @@ function filterPosts() {
     f = f.filter((p) => p.subject === currentSubject);
   if (currentClass !== "all")
     f = f.filter((p) => p.classLevel === currentClass);
-  if (krattsOnly) f = f.filter(hasKratts);
+  if (currentVideo !== "all") f = f.filter((p) => channelsOf(p).has(currentVideo));
   if (currentSearch) {
     const s = currentSearch.toLowerCase();
     f = f.filter(
@@ -592,7 +590,7 @@ function renderPosts() {
       '<div class="no-posts">No posts found for this filter.</div>';
     return;
   }
-  const sig = [currentSubject, currentClass, currentSearch, krattsOnly].join("|");
+  const sig = [currentSubject, currentClass, currentSearch, currentVideo].join("|");
   if (sig !== lastFilterSig) {
     currentPage = 1;
     lastFilterSig = sig;
@@ -615,7 +613,7 @@ function renderPosts() {
   // and we aren't already showing everything (and no filter is narrowing it).
   const existing = scienceGrid.parentElement?.querySelector(".load-all-btn");
   if (existing) existing.remove();
-  if (feedCapped && !feedShowingAll && !currentSearch && !krattsOnly) {
+  if (feedCapped && !feedShowingAll && !currentSearch && currentVideo === "all") {
     const more = document.createElement("button");
     more.className = "load-all-btn";
     more.type = "button";
@@ -630,35 +628,46 @@ function renderPosts() {
 }
 
 // ─── DYNAMIC FILTER DROPDOWNS ─────────────────────────────
-function buildSubjectDropdownItems() {
-  let html =
-    '<div class="pp-select-item active" data-filter="all" role="option">All Subjects</div>';
-  for (const [key, label] of Object.entries(SUBJECT_LABELS)) {
-    html += `<div class="pp-select-item" data-filter="${key}" role="option">${label}</div>`;
+const optionHtml = (value, label, active = false) =>
+  `<div class="pp-select-item${active ? " active" : ""}" data-filter="${escHtml(value)}" role="option" tabindex="0">`
+  + `<span>${escHtml(label)}</span><span class="pp-select-count"></span></div>`;
+
+// How many posts each choice would show. The video list is made from the
+// channels found; counts are left off while only part of the feed is here.
+function paintFilters() {
+  const partial = feedCapped && !feedShowingAll;
+  const perChannel = new Map();
+  allPosts.forEach((p) => channelsOf(p).forEach((c) => perChannel.set(c, (perChannel.get(c) || 0) + 1)));
+
+  const videoMenu = document.getElementById("videoDropdownMenu");
+  if (videoMenu) {
+    const names = [...perChannel.keys()].sort((a, b) => perChannel.get(b) - perChannel.get(a) || a.localeCompare(b));
+    videoMenu.innerHTML = optionHtml("all", "All videos", currentVideo === "all")
+      + names.map((n) => optionHtml(n, n, currentVideo === n)).join("");
+    document.getElementById("videoDropdown").hidden = !names.length && currentVideo === "all";
   }
+
+  const count = (menuId, of) => document.querySelectorAll(`#${menuId} .pp-select-item`).forEach((item) => {
+    const f = item.dataset.filter;
+    const n = f === "all" ? allPosts.length : of(f);
+    item.querySelector(".pp-select-count").textContent = partial ? "" : n;
+    item.classList.toggle("is-empty", !partial && !n);
+  });
+  count("subjectDropdownMenu", (f) => allPosts.filter((p) => p.subject === f).length);
+  count("classDropdownMenu", (f) => allPosts.filter((p) => p.classLevel === f).length);
+  count("videoDropdownMenu", (f) => perChannel.get(f) || 0);
+}
+
+function buildSubjectDropdownItems() {
+  let html = optionHtml("all", "All Subjects", true);
+  for (const [key, label] of Object.entries(SUBJECT_LABELS)) html += optionHtml(key, label);
   return html;
 }
 
 function buildClassDropdownItems() {
-  const classLevels = [
-    "primary-1",
-    "primary-2",
-    "primary-3",
-    "primary-4",
-    "primary-5",
-    "primary-6",
-    "jss-1",
-    "jss-2",
-    "jss-3",
-    "ss-1",
-    "ss-2",
-    "ss-3",
-  ];
-  let html =
-    '<div class="pp-select-item active" data-filter="all">All Classes</div>';
-  for (const level of classLevels) {
-    const label = getClassShort(level);
-    html += `<div class="pp-select-item" data-filter="${level}">${label}</div>`;
+  let html = optionHtml("all", "All Classes", true);
+  for (const [group, n] of [["primary", 6], ["jss", 3], ["ss", 3]]) {
+    for (let i = 1; i <= n; i++) html += optionHtml(`${group}-${i}`, getClassShort(`${group}-${i}`));
   }
   return html;
 }
@@ -668,29 +677,28 @@ function wireDropdown(dropdownId, btnId, textId, onSelect) {
   const btn = document.getElementById(btnId);
   const textEl = document.getElementById(textId);
   if (!dropdown || !btn) return;
+  const setOpen = (o) => {
+    dropdown.classList.toggle("open", o);
+    btn.setAttribute("aria-expanded", String(o));
+  };
 
-  btn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const o = dropdown.classList.toggle("open");
-    btn.setAttribute("aria-expanded", o);
-  });
+  btn.addEventListener("click", () => setOpen(!dropdown.classList.contains("open")));
   document.addEventListener("click", (e) => {
-    if (!dropdown.contains(e.target)) {
-      dropdown.classList.remove("open");
-      btn.setAttribute("aria-expanded", "false");
-    }
+    if (!dropdown.contains(e.target)) setOpen(false);
   });
-  dropdown.querySelectorAll(".pp-select-item").forEach((item) => {
-    item.addEventListener("click", () => {
-      dropdown
-        .querySelectorAll(".pp-select-item")
-        .forEach((i) => i.classList.remove("active"));
-      item.classList.add("active");
-      textEl.textContent = item.textContent.trim();
-      dropdown.classList.remove("open");
-      btn.setAttribute("aria-expanded", "false");
-      onSelect(item.dataset.filter);
-    });
+  // one listener for the lot: the choices are rebuilt when the posts arrive
+  dropdown.addEventListener("click", (e) => {
+    const item = e.target.closest(".pp-select-item");
+    if (!item) return;
+    dropdown.querySelectorAll(".pp-select-item").forEach((i) => i.classList.toggle("active", i === item));
+    textEl.textContent = item.firstElementChild.textContent;
+    setOpen(false);
+    onSelect(item.dataset.filter);
+  });
+  dropdown.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { setOpen(false); btn.focus(); return; }
+    const item = e.target.closest(".pp-select-item");
+    if (item && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); item.click(); btn.focus(); }
   });
 }
 
@@ -709,18 +717,19 @@ async function incViews(id) {
 const videoKey = (url) =>
   (String(url).match(/(?:v=|youtu\.be\/|embed\/)([\w-]{6,})/) || [])[1] || url;
 
-// ─── WILD KRATTS ──────────────────────────────────────────
+// ─── VIDEO CHANNELS ───────────────────────────────────────
 // A post stores bare video links, so the channel is asked of YouTube (oEmbed,
 // which allows this site to read it) and each answer is kept on this machine.
 const CHANNELS_KEY = "blog-video-channels";
 let channels = {};
 try { channels = JSON.parse(localStorage.getItem(CHANNELS_KEY)) || {}; } catch { /* ask again */ }
 
-const hasKratts = (post) =>
-  postVideoList(post).some((v) => /wild\s*kratts/i.test(channels[videoKey(v.url)] || ""));
+const channelsOf = (post) =>
+  new Set(postVideoList(post).map((v) => channels[videoKey(v.url)]).filter(Boolean));
 
-async function findKratts() {
+async function findChannels() {
   const unknown = allPosts.flatMap(postVideoList).filter((v) => !(videoKey(v.url) in channels));
+  if (!unknown.length) return;
   await Promise.all(unknown.map(async (v) => {
     try {
       const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(v.url)}`);
@@ -730,10 +739,8 @@ async function findKratts() {
     } catch { /* offline */ }
   }));
   try { localStorage.setItem(CHANNELS_KEY, JSON.stringify(channels)); } catch { /* storage full or off */ }
-  // the key is only there on a subject that has some
-  const key = document.getElementById("krattsToggle");
-  if (key) key.hidden = !krattsOnly && !allPosts.some(hasKratts);
-  if (krattsOnly) renderPosts();
+  paintFilters();
+  if (currentVideo !== "all") renderPosts();
 }
 
 function postVideoList(post) {
@@ -1439,7 +1446,8 @@ async function loadPosts({ force = false, full = false } = {}) {
       return;
     }
     renderPosts();
-    findKratts();
+    paintFilters();
+    findChannels();
     if (changed) window.scrollTo(0, scrollY);
     if (window.location.hash) openPostFromHash();
     if (!force) checkFeedFresh(full);
