@@ -1,0 +1,7 @@
+/* Prep Portal additions to the Inkworks page (the kit's own css/sheet.css stays untouched).
+   The "about" block scripts/seo.mjs writes sits in the page flow: on phones the page scrolls
+   and it shows under the drawing; on wide screens the drawing's panels are fixed to the
+   window and would sit on top of it, so there it is left out (the phase panel says the same). */
+#pp-about { position: relative; z-index: 4; background: var(--paper, #f8f9fb); font-family: var(--sans, system-ui, sans-serif); }
+@media (min-width: 961px) { #pp-about { display: none; } }
+body[data-layout="figure"] #pp-about { display: none; }

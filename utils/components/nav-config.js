@@ -213,6 +213,7 @@ const NAV_CONFIG = [
         description: "Explore science in 3D",
         children: [
           { text: "The Human Heart", href: "/virtual-lab/biology/heart/", description: "A beating 3D heart: turn it, take it apart, cut it open" },
+          { text: "How the Heart Pumps", href: "/virtual-lab/biology/heart-cycle/", description: "One heartbeat, slowed down: valves, lub-dub and pressure" },
         ],
       },
       /* The workbooks are books now: they are on the Editorials shelf (below). */
