@@ -2107,6 +2107,17 @@ body:has(.embed-overlay.active) {
 .blog-filter .pp-select-count { opacity: 0.6; font-variant-numeric: tabular-nums; }
 .blog-filter .pp-select-item.is-empty:not(.active, :hover) { opacity: 0.45; }
 
+/* each choice its own coloured slip; the one pointed at or in force stays black */
+.blog-filter .pp-select-list { gap: 0.25rem; }
+.blog-filter .pp-select-item { border-bottom: 0; }
+.blog-filter .pp-select-item:nth-child(6n+1) { --note: #fff3a8; }
+.blog-filter .pp-select-item:nth-child(6n+2) { --note: #e8c8ff; }
+.blog-filter .pp-select-item:nth-child(6n+3) { --note: #c8f0c0; }
+.blog-filter .pp-select-item:nth-child(6n+4) { --note: #bfe3ff; }
+.blog-filter .pp-select-item:nth-child(6n+5) { --note: #ffd7a3; }
+.blog-filter .pp-select-item:nth-child(6n) { --note: #b8ece2; }
+.blog-filter .pp-select-item:not(.active, :hover) { background: var(--note); color: #14130f; }
+
 @media (max-width: 640px) {
   .filter-dropdowns-row .blog-filter { flex: 1 1 8.5rem; min-width: 0; }
   .blog-filter .pp-select-trigger > span { max-width: none; }
