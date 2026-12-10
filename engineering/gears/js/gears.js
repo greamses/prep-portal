@@ -27,6 +27,38 @@ export function layerFor(gears, teeth, x, y, except) {
   return useful.length ? useful[0] : null;
 }
 
+/** Where a gear let go at (px, py) should sit: on a gear's axle if it is let go
+ *  on its middle, else pulled in until the teeth interlock, else on a peg. */
+export function snap(gears, teeth, px, py, except) {
+  const others = gears.filter((g) => g.id !== except);
+  const put = (x, y) => {
+    const layer = layerFor(gears, teeth, x, y, except);
+    return layer === null ? null : { teeth, x, y, layer };
+  };
+  const away = (x, y) => Math.hypot(x - px, y - py);
+  const axle = others.filter((g) => away(g.x, g.y) < 0.8).sort((a, b) => away(a.x, a.y) - away(b.x, b.y))[0];
+  if (axle) return put(axle.x, axle.y);
+
+  const reach = 1.4, spots = [];
+  others.forEach((a, i) => {
+    const ra = radius(a.teeth) + radius(teeth);
+    const d = apart(a, { x: px, y: py });
+    if (d && Math.abs(d - ra) < reach) spots.push([a.x + (px - a.x) * ra / d, a.y + (py - a.y) * ra / d]);
+    // the places where it would mesh with two at once
+    for (const b of others.slice(i + 1)) {
+      const rb = radius(b.teeth) + radius(teeth), c = apart(a, b);
+      if (!c || c > ra + rb || c < Math.abs(ra - rb) || a.layer !== b.layer) continue;
+      const along = (ra * ra - rb * rb + c * c) / (2 * c), off = Math.sqrt(Math.max(0, ra * ra - along * along));
+      const ux = (b.x - a.x) / c, uy = (b.y - a.y) / c;
+      for (const s of [-1, 1]) spots.push([a.x + ux * along - uy * off * s, a.y + uy * along + ux * off * s]);
+    }
+  });
+  const meshed = (g) => others.filter((o) => meshes(o, g)).length;
+  const best = spots.filter(([x, y]) => away(x, y) < reach).map(([x, y]) => put(x, y)).filter((g) => g && meshed(g))
+    .sort((a, b) => meshed(b) - meshed(a) || away(a.x, a.y) - away(b.x, b.y))[0];
+  return best || put(Math.round(px), Math.round(py));
+}
+
 const TAU = Math.PI * 2;
 const frac = (n) => ((n % 1) + 1) % 1;
 

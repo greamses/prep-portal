@@ -2,13 +2,13 @@
 import { UI } from "/utils/components/ui-icons.js";
 import { createStage } from "../../shared/stage.js";
 import { $, say, face, startShell, mountCarry, paintTray, drawChallenges } from "../../shared/shell.js";
-import { radius, layerFor, solve, BOARD, CHALLENGES } from "./gears.js";
+import { radius, snap, solve, BOARD, CHALLENGES } from "./gears.js";
 
 const KEY = "gear-bench";
 const COLOURS = { 8: "#d62828", 16: "#f2b705", 24: "#1c6fd1", 40: "#2f9e44" };
 const MOTOR_TURNS = 0.2; // a second
 const TOP = 0.8; // the face of the pegboard
-const IDLE = "Drag gears onto the pegs so their teeth meet. Tap a gear to put the motor on it.";
+const IDLE = "Drag a gear close to another and their teeth snap together. Tap a gear to put the motor on it.";
 
 let gears = [], motor = null, nextId = 1, running = false, way = 1;
 let done = new Set();
@@ -148,7 +148,7 @@ function update() {
 /* ── the finger ──────────────────────────────────────────────── */
 const pegAt = (e, layer = 0) => {
   const p = stage.onPlane(e, stage.V(0, 1, 0), stage.V(0, TOP + 0.4 + layer * 0.75, 0));
-  return p && { x: Math.round(p.x), y: Math.round(p.z) };
+  return p && { x: p.x, y: p.z };
 };
 
 function ghost(g) {
@@ -163,10 +163,8 @@ function ghost(g) {
 }
 
 const spot = (teeth, e, except) => {
-  const peg = e && pegAt(e);
-  if (!peg) return null;
-  const layer = layerFor(gears, teeth, peg.x, peg.y, except);
-  return layer === null ? null : { teeth, ...peg, layer };
+  const p = e && pegAt(e);
+  return p ? snap(gears, teeth, p.x, p.y, except) : null;
 };
 
 const NO_ROOM = "No room there. Gears can meet at the teeth or share a peg, but not overlap.";
