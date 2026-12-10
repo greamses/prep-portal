@@ -22,6 +22,7 @@ export const POSTS = {
 };
 
 const WIRES = ["#2f9e44", "#1c6fd1", "#f08c00", "#f2c200", "#7b4fc4"];
+const LEDS = { red: ["#d11f1f", "#ff1a05"], yellow: ["#d9a400", "#ffb800"], green: ["#128a2e", "#12ff40"], blue: ["#1452c9", "#1e5cff"] };
 const BANDS = ["#16130f", "#6b3a17", "#c92a2a", "#e8650c", "#f2c200", "#2b8a3e", "#1c6fd1", "#7b4fc4", "#6f6a62", "#f4f1ea"];
 const FONT = "'JetBrains Mono', monospace";
 
@@ -469,28 +470,224 @@ export function createModels(scene, B) {
     });
   }
 
+  /* the light you see round something bright: a soft round patch added on top of
+     the picture, facing the camera, or lying on the board */
+  const soft = new Map();
+  function patch(colour, strength, size, at, parent, flatOnBoard) {
+    const level = Math.max(1, Math.round(strength * 10));
+    const key = `${colour}|${level}`;
+    if (!soft.has(key)) {
+      const tex = new B.DynamicTexture("soft", { width: 128, height: 128 }, scene, true);
+      const g = tex.getContext();
+      const c = B.Color3.FromHexString(colour);
+      const ink = (a) => `rgba(${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}, ${a})`;
+      const fade = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+      fade.addColorStop(0, ink(0.95));
+      fade.addColorStop(0.18, ink(0.55));
+      fade.addColorStop(0.5, ink(0.16));
+      fade.addColorStop(1, ink(0));
+      g.fillStyle = fade;
+      g.fillRect(0, 0, 128, 128);
+      tex.hasAlpha = true;
+      tex.update();
+      const m = new B.StandardMaterial(`soft${key}`, scene);
+      m.emissiveTexture = tex;
+      m.opacityTexture = tex;
+      m.disableLighting = true;
+      m.alphaMode = B.Engine.ALPHA_ADD;
+      m.alpha = level / 10;
+      m.disableDepthWrite = true;
+      m.backFaceCulling = false;
+      soft.set(key, m);
+    }
+    const plane = B.MeshBuilder.CreatePlane("patch", { size }, scene);
+    plane.position = at;
+    plane.isPickable = false;
+    if (flatOnBoard) plane.rotation.x = Math.PI / 2;
+    else plane.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
+    return fit(plane, soft.get(key), null, parent);
+  }
+  /* everything a lit thing throws off; the bench reads `shine` and lights the scene */
+  function shine(colour, power, at, parent) {
+    patch(colour, 0.5 + power * 0.5, 2.2 + power * 2.4, at, parent);
+    patch(colour, 0.25 + power * 0.55, 7 + power * 7, V(at.x, TOP + 0.04, at.z), parent, true);
+    group(at, parent).metadata = { shine: { colour, power } };
+  }
+
+  /* legs straight up from the holes and in under the part, `gap` apart */
+  function stems(p, A, Z, flat, gap, top, parent) {
+    const mid = A.add(Z).scale(0.5);
+    for (const [end, at, s] of [["a", A, -1], ["b", Z, 1]]) {
+      const x = mid.x + flat.x * gap * s, z = mid.z + flat.z * gap * s;
+      tube([at, V(at.x, TOP + 0.35, at.z), V(x, top - 0.25, z), V(x, top, z)], 0.09, chrome(), { part: p.id, end }, parent);
+    }
+  }
+  const marks = (A, Z, flat, parent) => {
+    label("+", V(A.x - flat.x * 0.6, TOP + 1.1, A.z - flat.z * 0.6), 0.6, parent, "#b71c1c");
+    label("−", V(Z.x + flat.x * 0.6, TOP + 1.1, Z.z + flat.z * 0.6), 0.6, parent, "#17161a");
+  };
+
   function led(p, state, A, Z, flat, parent) {
     const meta = { part: p.id };
     const mid = A.add(Z).scale(0.5);
     const foot = TOP + 1.45;
-    for (const [end, at, s] of [["a", A, -1], ["b", Z, 1]]) {
-      const inX = mid.x + flat.x * 0.26 * s, inZ = mid.z + flat.z * 0.26 * s;
-      tube([at, V(at.x, TOP + 0.6, at.z), V(inX, TOP + 1.05, inZ), V(inX, foot + 0.35, inZ)], 0.09, chrome(), { ...meta, end }, parent);
-    }
+    stems(p, A, Z, flat, 0.26, foot + 0.35, parent);
     // what shows through the epoxy: the little cup on one lead and the post on the other
     box(0.36, 0.2, 0.22, V(mid.x + flat.x * 0.14, foot + 0.52, mid.z + flat.z * 0.14), chrome(), meta, parent);
     box(0.14, 0.16, 0.14, V(mid.x - flat.x * 0.26, foot + 0.44, mid.z - flat.z * 0.26), chrome(), meta, parent);
-    const glow = state.brightness ? +(0.5 + state.brightness * 1.3).toFixed(2) : 0;
+    const [off, on] = LEDS[p.colour] || LEDS.red;
+    const power = state.brightness || 0;
     const epoxy = state.burnt ? mat("#4b3a38", { rough: 0.2, alpha: 0.9 })
-      : mat(glow ? "#ff1500" : "#d11f1f", { rough: 0.08, glow, alpha: glow ? 0.88 : 0.68 });
+      : power ? mat(on, { rough: 0.15, glow: +(0.4 + power * 1.1).toFixed(1), alpha: 0.85 })
+        : mat(off, { rough: 0.08, alpha: 0.68 });
     const dome = [];
     for (let k = 0; k <= 8; k++) dome.push([Math.cos(k * Math.PI / 16) * 0.56, 1 + Math.sin(k * Math.PI / 16) * 0.56]);
     const body = group(V(mid.x, foot, mid.z), parent);
-    const shell = lathe([[0, 0], [0.68, 0], [0.68, 0.2], [0.56, 0.2], ...dome], epoxy, meta, body);
-    shell.metadata = { ...meta, lit: glow > 0 };
-    if (state.brightness) cyl(0.3, 0.24, V(0, 0.72, 0), mat("#ffd9c4", { glow: 1.4 }), { ...meta, lit: true }, body);
-    label("+", V(A.x - flat.x * 0.6, TOP + 1.1, A.z - flat.z * 0.6), 0.6, parent, "#b71c1c");
-    label("−", V(Z.x + flat.x * 0.6, TOP + 1.1, Z.z + flat.z * 0.6), 0.6, parent, "#17161a");
+    lathe([[0, 0], [0.68, 0], [0.68, 0.2], [0.56, 0.2], ...dome], epoxy, { ...meta, lit: power > 0 }, body);
+    if (power) {
+      // the chip itself, nearly white at the heart of the colour
+      const chip = B.MeshBuilder.CreateSphere("chip", { diameter: 0.34 + power * 0.14 }, scene);
+      chip.position = V(0, 0.75, 0);
+      fit(chip, mat("#fff4e6", { glow: 1.6 }), meta, body);
+      shine(on, power, V(mid.x, foot + 0.85, mid.z), parent);
+    }
+    marks(A, Z, flat, parent);
+  }
+
+  /* a filament bulb: glass over a coiled wire, on a screw base */
+  function lamp(p, state, A, Z, flat, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const power = state.brightness || 0;
+    const foot = TOP + 0.55;
+    stems(p, A, Z, flat, 0.5, foot + 0.1, parent);
+    const body = group(V(mid.x, foot, mid.z), parent);
+    body.scaling = V(1.3, 1.3, 1.3);
+    lathe([[0, 0], [0.82, 0], [0.82, 0.38], [0.6, 0.45]], mat("#1c1b20", { rough: 0.35 }), meta, body);
+    const thread = [];
+    for (let k = 0; k <= 8; k++) thread.push([k % 2 ? 0.55 : 0.48, 0.45 + k * 0.09]);
+    lathe(thread, brass(), meta, body);
+    cyl(0.16, 0.55, V(0, 1.45, 0), mat("#d8e4e8", { rough: 0.1, alpha: 0.6 }), meta, body);
+    const hot = power ? mat("#ffb347", { glow: +(1 + power * 2).toFixed(1) }) : mat("#5b564f", { metal: 0.8, rough: 0.4 });
+    for (const s of [-1, 1]) tube([V(s * 0.1, 1.15, 0), V(s * 0.32, 2.15, 0)], 0.025, chrome(), meta, body);
+    const coil = [];
+    for (let k = 0; k <= 60; k++) coil.push(V(-0.32 + k * 0.0107, 2.15 + Math.sin(k * 1.25) * 0.08, Math.cos(k * 1.25) * 0.08));
+    tube(coil, 0.028, hot, { ...meta, lit: power > 0 }, body);
+    lathe([[0.46, 1.17], [0.55, 1.45], [0.86, 1.85], [0.95, 2.3], [0.84, 2.75], [0.52, 3.05], [0, 3.16]],
+      power ? mat("#ffd27a", { rough: 0.02, glow: +(0.3 + power * 0.9).toFixed(1), alpha: 0.5 }) : mat("#cfe6f2", { rough: 0.02, alpha: 0.42 }), meta, body);
+    if (power) shine("#ffb454", power, V(mid.x, foot + 2.8, mid.z), parent);
+  }
+
+  function buzzer(p, A, Z, flat, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    stems(p, A, Z, flat, 0.5, TOP + 0.5, parent);
+    const body = group(V(mid.x, TOP + 0.4, mid.z), parent);
+    lathe([[0, 0], [1.15, 0], [1.15, 1], [1.05, 1.1], [0.34, 1.1], [0.28, 0.85], [0, 0.85]], mat("#18171c", { rough: 0.45 }), meta, body);
+    cyl(0.5, 0.04, V(0, 0.88, 0), brass(), meta, body);
+    marks(A, Z, flat, parent);
+  }
+
+  /* a small DC motor lying along its legs, with a fan on the shaft */
+  function motor(p, state, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const y = TOP + 1.5;
+    stems(p, A, Z, flat, 0.7, y - 0.6, parent);
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    const along = (diameter, length, x, material, into = body) => {
+      const m = cyl(diameter, length, V(x, 0, 0), material, meta, into);
+      m.rotation.z = Math.PI / 2;
+      return m;
+    };
+    along(1.55, 1.9, -0.1, chrome());
+    along(1.6, 0.5, -0.3, mat("#8d9299", { metal: 0.9, rough: 0.5 }));
+    along(1.45, 0.35, -1.2, mat("#e8e4da", { rough: 0.4 }));
+    along(0.55, 0.25, 0.97, brass());
+    along(0.16, 0.8, 1.4, chrome());
+    box(1.8, 0.25, 1.1, V(-0.1, -0.78, 0), mat("#1c1b20"), meta, body);
+    const rotor = group(V(1.75, 0, 0), body);
+    rotor.metadata = state.spin ? { spin: state.spin } : null;
+    along(0.5, 0.36, 0, mat("#e8650c", { rough: 0.35 }), rotor);
+    for (let k = 0; k < 3; k++) {
+      const arm = group(V(0, 0, 0), rotor);
+      arm.rotation.x = (k * Math.PI * 2) / 3;
+      const blade = B.MeshBuilder.CreateSphere("blade", { diameterX: 0.12, diameterY: 1.5, diameterZ: 0.6 }, scene);
+      blade.position = V(0, 0.9, 0);
+      blade.rotation.y = 0.5;
+      fit(blade, mat("#ff8a1f", { rough: 0.35 }), meta, arm);
+    }
+  }
+
+  /* a push button: a square tact switch with a round cap */
+  function button(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    stems(p, A, Z, flat, 0.65, TOP + 0.5, parent);
+    const body = group(V(mid.x, TOP + 0.4, mid.z), parent);
+    body.rotation.y = yaw;
+    box(1.7, 0.6, 1.7, V(0, 0.3, 0), black(), meta, body);
+    box(1.7, 0.12, 1.7, V(0, 0.66, 0), chrome(), meta, body);
+    for (const x of [-0.62, 0.62]) for (const z of [-0.62, 0.62]) cyl(0.2, 0.08, V(x, 0.74, z), black(), meta, body);
+    cyl(0.95, 0.6, V(0, p.on ? 0.85 : 1.06, 0), mat("#d62828", { rough: 0.3 }), meta, body);
+  }
+
+  /* a diode: a black barrel with a silver band at the end the current leaves by */
+  function diode(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const y = TOP + 0.9;
+    for (const [end, at, s] of [["a", A, 1], ["b", Z, -1]]) {
+      leg(at, V(mid.x - flat.x * 0.85 * s, y, mid.z - flat.z * 0.85 * s), V(flat.x * s, 0, flat.z * s), { ...meta, end }, parent);
+    }
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    cyl(0.8, 1.75, V(0, 0, 0), mat("#17161a", { rough: 0.3 }), meta, body).rotation.z = Math.PI / 2;
+    cyl(0.83, 0.28, V(0.48, 0, 0), chrome(), meta, body).rotation.z = Math.PI / 2;
+  }
+
+  /* a dimmer: a potentiometer, its pointer turning with the resistance */
+  function knob(p, A, Z, flat, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    stems(p, A, Z, flat, 0.6, TOP + 0.6, parent);
+    const body = group(V(mid.x, TOP + 0.5, mid.z), parent);
+    box(1.9, 0.75, 1.9, V(0, 0.37, 0), mat("#1f5fbf", { rough: 0.35 }), meta, body);
+    cyl(0.9, 0.2, V(0, 0.85, 0), chrome(), meta, body);
+    const dial = group(V(0, 0.95, 0), body);
+    dial.rotation.y = -2.2 + Math.max(0, [100, 1000, 4700, 10000].indexOf(p.ohms)) * 1.47;
+    cyl(1.4, 0.75, V(0, 0.37, 0), mat("#ece9e2", { rough: 0.4 }), meta, dial);
+    box(0.16, 0.06, 0.62, V(0, 0.77, 0.38), mat("#d62828"), meta, dial);
+  }
+
+  /* a light sensor: its snaking track, under a black cap when covered */
+  let track = null;
+  function sensor(p, A, Z, flat, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    stems(p, A, Z, flat, 0.3, TOP + 1.25, parent);
+    track ||= painted("ldr", 256, 256, (g) => {
+      g.fillStyle = "#f1d9a8";
+      g.fillRect(0, 0, 256, 256);
+      g.strokeStyle = "#b5391f";
+      g.lineWidth = 15;
+      g.beginPath();
+      g.moveTo(40, 40);
+      for (let i = 0; i < 6; i++) {
+        const y = 48 + i * 32;
+        g.lineTo(i % 2 ? 40 : 216, y);
+        g.lineTo(i % 2 ? 40 : 216, y + 32);
+      }
+      g.stroke();
+    }, { rough: 0.25 });
+    const body = group(V(mid.x, TOP + 1.2, mid.z), parent);
+    cyl(1.35, 0.3, V(0, 0.15, 0), mat("#d8b98a", { rough: 0.35 }), meta, body);
+    const face = B.MeshBuilder.CreateDisc("ldrFace", { radius: 0.62, tessellation: 32 }, scene);
+    face.position = V(0, 0.31, 0);
+    face.rotation.x = Math.PI / 2;
+    fit(face, track, meta, body);
+    if (p.dark) lathe([[0.85, 0], [0.85, 0.75], [0.7, 0.9], [0, 0.9]], mat("#131217", { rough: 0.7, alpha: 0.9 }), meta, body);
   }
 
   /* a toggle switch: the lever leans toward the second leg when it is on */
@@ -528,6 +725,13 @@ export function createModels(scene, B) {
     else if (p.type === "resistor") resistor(p, A, Z, flat, yaw, parent);
     else if (p.type === "led") led(p, state, A, Z, flat, parent);
     else if (p.type === "switch") toggle(p, A, Z, flat, yaw, parent);
+    else if (p.type === "lamp") lamp(p, state, A, Z, flat, parent);
+    else if (p.type === "buzzer") buzzer(p, A, Z, flat, parent);
+    else if (p.type === "motor") motor(p, state, A, Z, flat, yaw, parent);
+    else if (p.type === "button") button(p, A, Z, flat, yaw, parent);
+    else if (p.type === "diode") diode(p, A, Z, flat, yaw, parent);
+    else if (p.type === "knob") knob(p, A, Z, flat, parent);
+    else if (p.type === "ldr") sensor(p, A, Z, flat, parent);
   }
 
   return { mat, box, table, board, battery, controller, part };

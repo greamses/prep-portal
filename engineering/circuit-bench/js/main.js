@@ -2,20 +2,29 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, explain, isPost, CHALLENGES } from "./circuit.js";
+import { simulate, explain, isPost, working, CHALLENGES } from "./circuit.js";
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset } from "./bench.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5 };
+const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1 };
+const TURNS = [100, 1000, 4700, 10000]; // what the dimmer knob clicks through
+const SIDED = ["led", "buzzer", "diode"];
 const IDLE = "Drag a part onto the board. For power, drop a wire on a battery stud, then drag its other end into a hole.";
 const TOOLS = {
   wire: "Drag the wire onto the board, or tap where it starts and where it ends.",
   resistor: "Drag it onto the board, or tap two holes for its legs.",
   led: "Drag it onto the board, or tap the hole for the + leg and then the − leg.",
-  switch: "Drag it onto the board, or tap two holes in different columns.",
+  switch: "Drag it on. Once it is on the board, tap it to switch it.",
+  button: "Drag it on. Once it is on the board, press and hold it.",
+  lamp: "A filament bulb. It works either way round.",
+  buzzer: "Its first leg is +. It sounds when current goes through.",
+  motor: "It spins when current goes through, and the other way if you swap its legs.",
+  diode: "Current can only go one way through it: toward the silver band.",
+  knob: "Once it is on the board, tap it to turn up its resistance.",
+  ldr: "A light sensor. Once it is on the board, tap it to cover it.",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -23,7 +32,7 @@ const canvas = $("bench");
 const tray = $("tray");
 
 let parts = [], burnt = new Set(), done = new Set();
-let tool = null, ohms = 330, first = null, running = false, nextId = 1;
+let tool = null, variant = {}, first = null, running = false, nextId = 1;
 let bench = null;
 let program = [], blocks = null; // the code's steps, and the saved workspace
 let pins = {}, runner = null, timer = null, wasLit = false, blinks = 0;
@@ -39,6 +48,20 @@ try {
     blocks = saved.blocks || null;
   }
 } catch { /* a fresh bench */ }
+
+/* the buzzer's voice */
+let audio = null, tone = null;
+function buzz(on) {
+  if (on === !!tone || (on && !audio)) return;
+  if (!on) { tone.stop(); tone = null; return; }
+  tone = audio.createOscillator();
+  const soft = audio.createGain();
+  tone.type = "square";
+  tone.frequency.value = 2300;
+  soft.gain.value = 0.04;
+  tone.connect(soft).connect(audio.destination);
+  tone.start();
+}
 
 const keep = () => {
   try {
@@ -61,6 +84,11 @@ function update({ quiet = false } = {}) {
   if (running) {
     res = simulate(parts, burnt, pins);
     res.burntNow.forEach((id) => burnt.add(id));
+    for (const [id, l] of res.loads) {
+      const amps = Math.abs(l.current);
+      if (l.type === "lamp") leds.set(id, { brightness: amps > 0.012 ? Math.min(1, amps / 0.07) : 0 });
+      else if (l.type === "motor") leds.set(id, { spin: amps > 0.02 ? Math.sign(l.current) * Math.min(1, amps / 0.14) : 0 });
+    }
     for (const [id, s] of res.leds) {
       const brightness = s.current > 0.0005 ? Math.min(1, 0.2 + 0.8 * Math.sqrt(s.current / 0.021)) : 0;
       leds.set(id, { brightness, burnt: burnt.has(id) });
@@ -80,27 +108,29 @@ function update({ quiet = false } = {}) {
     const li = document.querySelector(`[data-challenge="${c.id}"]`);
     li.classList.toggle("is-done", done.has(c.id));
   }
+  buzz(!!res && working(res, "buzzer").length > 0);
   bench?.show(parts, { leds, pins });
   keep();
 }
 
 /* a tray key is armed for tapping two holes; tapping it again puts it down */
-function pick(name, value) {
+const variantOf = (key) => (key.dataset.ohms ? { ohms: +key.dataset.ohms } : key.dataset.colour ? { colour: key.dataset.colour } : {});
+function pick(name, value = {}) {
   tool = name;
-  if (value) ohms = value;
+  variant = value;
   first = null;
   bench?.mark(null);
   bench?.preview(null);
   tray.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed",
-    String(b.dataset.tool === name && (!b.dataset.ohms || +b.dataset.ohms === ohms))));
+    String(b.dataset.tool === name && Object.entries(variantOf(b)).every(([k, v]) => value[k] === v))));
   say(TOOLS[name] || IDLE);
 }
 
-const newPart = (type, a, b) => ({
-  id: `p${nextId}`, type, a, b,
-  ...(type === "resistor" ? { ohms } : {}),
-  ...(type === "switch" ? { on: false } : {}),
-});
+const defaults = (type) => ({
+  resistor: { ohms: 330 }, led: { colour: "red" }, switch: { on: false }, button: { on: false },
+  knob: { ohms: TURNS[0] }, ldr: { dark: false },
+}[type] || {});
+const newPart = (type, a, b, extra = variant) => ({ id: `p${nextId}`, type, a, b, ...defaults(type), ...extra });
 
 /* why a part cannot sit with its legs in a and b, or null if it can */
 function refusal(type, a, b, except) {
@@ -159,7 +189,10 @@ function pointerDown(e) {
   if (!bench || e.button > 0) return;
   const hit = bench.at(e.clientX, e.clientY);
   down = { x: e.clientX, y: e.clientY, hit, moved: false };
-  if (hit.part) bench.hold(true); // do not turn the bench while carrying
+  if (!hit.part) return;
+  bench.hold(true); // do not turn the bench while carrying
+  const part = parts.find((p) => p.id === hit.part);
+  if (part?.type === "button" && !tool) { part.on = true; update(); } // down for as long as the finger is
 }
 
 function pointerMove(e) {
@@ -170,6 +203,7 @@ function pointerMove(e) {
   const home = !!over(e, ".cb-rail--left");
   $("parts").classList.toggle("is-home", home);
   const part = parts.find((p) => p.id === hit.part);
+  if (part?.type === "button" && part.on) { part.on = false; update(); }
   const next = part && moved(part, hit.hole, hit.end, bench.at(e.clientX, e.clientY).hole);
   bench.preview(next && !refusal(next.type, next.a, next.b, next.id) ? next : null);
 }
@@ -193,17 +227,25 @@ function pointerUp(e) {
     return;
   }
   if (dragged) return; // they were turning the bench
-  if (part && part.type === "switch" && !first) {
-    part.on = !part.on;
-    update();
-    return;
+  if (part && !first) {
+    // a tap works the part: switch it, turn it, cover it
+    const worked = ["switch", "button", "knob", "ldr"].includes(part.type);
+    if (part.type === "switch") part.on = !part.on;
+    else if (part.type === "button") part.on = false;
+    else if (part.type === "knob") part.ohms = TURNS[(TURNS.indexOf(part.ohms) + 1) % TURNS.length];
+    else if (part.type === "ldr") part.dark = !part.dark;
+    if (worked) {
+      update();
+      if (part.type === "knob" && !running) say(`The knob is at ${part.ohms} ohms.`);
+      return;
+    }
   }
   if (!tool || !hit.hole) return;
   if (!first) {
     if (taken(hit.hole)) return say("There is already a leg in that hole. Use another one in the same column: they are joined.", "warn");
     first = hit.hole;
     bench.mark(first);
-    say(tool === "led" ? "Now tap the hole for the − leg." : "Now tap the second hole.");
+    say(SIDED.includes(tool) ? "Now tap the hole for the − leg." : "Now tap the second hole.");
     return;
   }
   const a = first;
@@ -219,7 +261,7 @@ let carry = null; // { type, x, y, out, ghost }
 tray.addEventListener("pointerdown", (e) => {
   const key = e.target.closest("[data-tool]");
   if (!key || !SPAN[key.dataset.tool] || !bench || e.button > 0) return;
-  carry = { type: key.dataset.tool, ohms: +key.dataset.ohms || 0, key, x: e.clientX, y: e.clientY, out: false, ghost: null };
+  carry = { type: key.dataset.tool, variant: variantOf(key), key, x: e.clientX, y: e.clientY, out: false, ghost: null };
 });
 
 document.addEventListener("pointermove", (e) => {
@@ -227,7 +269,7 @@ document.addEventListener("pointermove", (e) => {
   if (!carry.out) {
     if (Math.hypot(e.clientX - carry.x, e.clientY - carry.y) < 10) return;
     carry.out = true;
-    pick(null, carry.ohms);
+    pick(null, carry.variant);
     carry.ghost = carry.key.querySelector("img").cloneNode();
     carry.ghost.className = "cb-ghost";
     document.body.appendChild(carry.ghost);
@@ -260,7 +302,7 @@ tray.addEventListener("gotpointercapture", (e) => e.target.releasePointerCapture
 
 tray.addEventListener("click", (e) => {
   const key = e.target.closest("[data-tool]");
-  if (key) pick(key.getAttribute("aria-pressed") === "true" ? null : key.dataset.tool, +key.dataset.ohms || 0);
+  if (key) pick(key.getAttribute("aria-pressed") === "true" ? null : key.dataset.tool, variantOf(key));
 });
 
 /* ── the code ────────────────────────────────────────────────── */
@@ -314,6 +356,8 @@ $("sketch").addEventListener("click", () => {
 
 $("run").addEventListener("click", () => {
   running = !running;
+  // a browser only lets a page make noise once a key has been pressed
+  if (window.AudioContext) (audio ||= new AudioContext()).resume();
   if (running) startCode(); else stopCode();
   $("run").setAttribute("aria-pressed", String(running));
   face("run", running ? UI.pause : UI.play, running ? "Stop" : "Simulate");
@@ -332,8 +376,7 @@ $("view").addEventListener("click", () => fitStage());
 /* the tray shows the models themselves */
 const SAMPLES = () => [...tray.querySelectorAll("[data-tool]")].map((key, i) => {
   const type = key.dataset.tool;
-  const span = type === "wire" ? 3 : type === "led" ? 1 : SPAN[type];
-  return { key: i, part: { id: "sample", type, a: "e12", b: `e${12 + span}`, ohms: +key.dataset.ohms || 0, on: false } };
+  return { key: i, part: { ...newPart(type, "e12", `e${12 + (type === "wire" ? 3 : SPAN[type])}`, variantOf(key)), id: "sample" } };
 });
 async function paintTray() {
   const keys = tray.querySelectorAll("[data-tool]");

@@ -40,7 +40,8 @@ export function createBench(canvas, B) {
   camera.wheelDeltaPercentage = 0.02;
   camera.pinchDeltaPercentage = 0.01;
 
-  new B.HemisphericLight("sky", new B.Vector3(0.2, 1, -0.3), scene).intensity = 0.55;
+  const sky = new B.HemisphericLight("sky", new B.Vector3(0.2, 1, -0.3), scene);
+  sky.intensity = 0.55;
   const sun = new B.DirectionalLight("sun", new B.Vector3(-0.35, -1, 0.45), scene);
   sun.position = new B.Vector3(14, 40, -18);
   sun.intensity = 1.5;
@@ -49,7 +50,15 @@ export function createBench(canvas, B) {
   shadows.bias = 0.004;
   shadows.setDarkness(0.45);
   const cast = (mesh) => { if (mesh.isPickable) shadows.addShadowCaster(mesh); };
-  // only a lit LED glows
+  /* the lamps of whatever is lit. Made once and left dark, so that lighting
+     one does not rebuild every material */
+  const lamps = [0, 1].map((i) => {
+    const light = new B.PointLight(`lamp${i}`, new B.Vector3(0, 4, 0), scene);
+    light.intensity = 0;
+    light.range = 14;
+    return light;
+  });
+  // only a lit part glows
   const glow = new B.GlowLayer("glow", scene, { blurKernelSize: 48 });
   glow.intensity = 1.4;
   glow.customEmissiveColorSelector = (mesh, sub, material, out) => {
@@ -76,12 +85,28 @@ export function createBench(canvas, B) {
   const draw = (p, i, look, parent) =>
     models.part(p, i, look.leds.get(p.id) || { brightness: 0 }, holeTop(p.a), holeTop(p.b), parent);
 
-  let drawn = null;
-  /** parts: the bench; look.leds: id → { brightness, burnt }. */
+  let drawn = null, spinners = [];
+  /** parts: the bench; look.leds: id → { brightness, burnt, spin }. */
   function show(parts, look) {
     drawn?.dispose(false, false);
     drawn = new B.TransformNode("parts", scene);
     parts.forEach((p, i) => draw(p, i, look, drawn));
+    const made = drawn.getDescendants();
+    spinners = made.filter((n) => n.metadata?.spin);
+    // light thrown by the two brightest, and the room dimmed so that it shows
+    const shining = made.filter((n) => n.metadata?.shine).sort((x, y) => y.metadata.shine.power - x.metadata.shine.power);
+    lamps.forEach((light, i) => {
+      const from = shining[i];
+      light.intensity = from ? 55 * from.metadata.shine.power : 0;
+      if (!from) return;
+      light.position = from.getAbsolutePosition().add(V(0, 0.6, 0));
+      light.diffuse = B.Color3.FromHexString(from.metadata.shine.colour);
+      light.specular = light.diffuse;
+    });
+    const dim = shining.length ? Math.min(1, 0.4 + shining[0].metadata.shine.power) : 0;
+    sun.intensity = 1.5 - dim;
+    sky.intensity = 0.55 - 0.3 * dim;
+    scene.environmentIntensity = 0.75 - 0.45 * dim;
     // a pin the code has switched on glows
     for (const [id, on] of Object.entries(look.pins || {})) {
       if (!on) continue;
@@ -146,7 +171,10 @@ export function createBench(canvas, B) {
       node.position.z = 200; // well away from the bench
       node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
       const A = holeTop(part.a), Z = holeTop(part.b);
-      const [up, radius] = { wire: [1.8, 6.6], resistor: [0.7, 4.8], led: [1.45, 4.4], switch: [1.6, 5] }[part.type];
+      const [up, radius] = {
+        wire: [1.8, 6.6], resistor: [0.7, 4.8], led: [1.45, 4.4], switch: [1.6, 5], lamp: [2.1, 5.8], buzzer: [0.9, 4.6],
+        motor: [1.8, 7], button: [0.9, 4.4], diode: [0.7, 4.8], knob: [1.4, 5], ldr: [1.2, 3.8],
+      }[part.type];
       lens.target = V((A.x + Z.x) / 2, TOP + up, (A.z + Z.z) / 2 + 200);
       lens.radius = radius;
       await scene.whenReadyAsync();
@@ -191,7 +219,8 @@ export function createBench(canvas, B) {
   const wake = () => { busy = 60; };
   engine.runRenderLoop(() => {
     const now = performance.now();
-    if (busy <= 0 && now - last < 600) return;
+    for (const n of spinners) n.rotation.x = (now / 1000) * 22 * n.metadata.spin;
+    if (!spinners.length && busy <= 0 && now - last < 600) return;
     busy--;
     last = now;
     scene.render();
