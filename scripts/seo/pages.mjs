@@ -859,23 +859,6 @@ export const PAGES = [
     ],
   },
 
-  {
-    file: "virtual-lab/biology/heart-cycle/index.html",
-    access: "free",
-    section: "labs",
-    name: "How the Heart Pumps",
-    title: "How the Heart Pumps: The Cardiac Cycle in 3D",
-    desc: "Watch one heartbeat slowed down in 3D: the atria squeeze, the valves snap shut for the lub and dub, the ventricles pump, and exercise speeds it all up.",
-    intro:
-      "A heartbeat takes less than a second, far too fast to see what happens. Here one beat is slowed down as a moving engineering drawing of the heart: the four chambers fill and empty, the four valves open and shut, and blood low in oxygen and blood rich in oxygen take their two separate routes. Step through it a phase at a time, drag along the chart, or turn the exercise up and see which part of the beat gets cut short.",
-    points: [
-      "The five phases of the cardiac cycle, in order and in their real proportions",
-      "Why the heart sounds lub-dub: which valves shut, and when",
-      "The left ventricle's pressure and volume drawn as a loop",
-      "How exercise raises the heart rate and the blood pumped each minute",
-    ],
-  },
-
   /* ── Writing and coding ────────────────────────────────────────────── */
   {
     file: "writing/index.html",
