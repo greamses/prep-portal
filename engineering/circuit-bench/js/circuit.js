@@ -174,7 +174,7 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (!res.leds.size) return say("info", "Now add an LED so you can see the electricity.");
   if (parts.some((p) => p.type === "switch" && !p.on)) {
     const closed = simulate(setSwitches(parts, true), burnt, pins);
-    if (lit(closed).length || closed.burntNow.length) return say("info", "The switch is off. Choose Move, then tap the switch to press it.");
+    if (lit(closed).length || closed.burntNow.length) return say("info", "The switch is off. Tap it to press it.");
   }
   if ([...res.leds.values()].some((s) => s.reversed)) return say("warn", "The LED is the wrong way round. It only lets current in at its + leg and out at its − leg.");
   if (!battery && !wired("u5v") && !Object.values(pins).some(Boolean)) return say("info", "Your pin is off. The light comes on when your code turns it on.");

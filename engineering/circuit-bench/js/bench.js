@@ -201,7 +201,7 @@ export function createBench(canvas, B) {
     return WIRES[i % WIRES.length];
   };
   /* a leg goes up out of its hole and bends in to the body */
-  const leg = (from, to, meta, parent) => tube([from, V(from.x, to.y, from.z), to], 0.09, mat("#b9bcc2"), meta, parent);
+  const leg = (from, to, meta, parent) => tube([from, V(from.x, to.y, from.z), to], 0.12, mat("#b9bcc2"), meta, parent);
 
   function draw(p, i, look, parent) {
     const meta = { part: p.id };
@@ -216,14 +216,14 @@ export function createBench(canvas, B) {
       const path = B.Curve3.CreateCatmullRomSpline(
         [A, V(A.x, A.y + 0.7, A.z), V(mid.x, lift, mid.z), V(Z.x, Z.y + 0.7, Z.z), Z], 12, false).getPoints();
       tube(path, 0.17, mat(wireColour(p, i)), meta, parent);
-      for (const end of [A, Z]) box("pin", 0.5, 0.55, 0.5, V(end.x, end.y + 0.25, end.z), mat("#2a2723"), meta, parent);
+      for (const [end, at] of [["a", A], ["b", Z]]) box("pin", 0.6, 0.65, 0.6, V(at.x, at.y + 0.3, at.z), mat("#2a2723"), { part: p.id, end }, parent);
     } else if (p.type === "resistor") {
       const half = Math.min(1.1, Math.max(0.5, along.length() * 0.3));
       const y = TOP + 0.9;
       const e1 = V(mid.x - flat.x * half, y, mid.z - flat.z * half);
       const e2 = V(mid.x + flat.x * half, y, mid.z + flat.z * half);
-      leg(A, e1, meta, parent);
-      leg(Z, e2, meta, parent);
+      leg(A, e1, { ...meta, end: "a" }, parent);
+      leg(Z, e2, { ...meta, end: "b" }, parent);
       tube([e1, e2], 0.38, mat("#e3c89c"), meta, parent);
       const digits = String(p.ohms);
       const bands = [+digits[0], +digits[1] || 0, digits.length - 2].map((n) => BANDS[n]).concat("#c9a227");
@@ -237,8 +237,8 @@ export function createBench(canvas, B) {
       const colour = state.burnt ? "#4a4640" : "#e0433d";
       const material = state.brightness ? mat("#ff4a3d", +(0.35 + state.brightness * 0.65).toFixed(2)) : mat(colour);
       const foot = V(mid.x, TOP + 1.5, mid.z);
-      leg(A, V(foot.x - flat.x * 0.25, foot.y, foot.z - flat.z * 0.25), meta, parent);
-      leg(Z, V(foot.x + flat.x * 0.25, foot.y, foot.z + flat.z * 0.25), meta, parent);
+      leg(A, V(foot.x - flat.x * 0.25, foot.y, foot.z - flat.z * 0.25), { ...meta, end: "a" }, parent);
+      leg(Z, V(foot.x + flat.x * 0.25, foot.y, foot.z + flat.z * 0.25), { ...meta, end: "b" }, parent);
       const body = B.MeshBuilder.CreateCylinder("led", { diameter: 1.1, height: 0.9, tessellation: 24 }, scene);
       body.position = V(mid.x, foot.y + 0.45, mid.z);
       fit(body, material, meta, parent);
@@ -249,8 +249,8 @@ export function createBench(canvas, B) {
       label("−", V(Z.x + flat.x * 0.5, foot.y + 0.2, Z.z + flat.z * 0.5), 0.65, parent);
     } else if (p.type === "switch") {
       const y = TOP + 0.9;
-      leg(A, V(mid.x - flat.x * 0.6, y, mid.z - flat.z * 0.6), meta, parent);
-      leg(Z, V(mid.x + flat.x * 0.6, y, mid.z + flat.z * 0.6), meta, parent);
+      leg(A, V(mid.x - flat.x * 0.6, y, mid.z - flat.z * 0.6), { ...meta, end: "a" }, parent);
+      leg(Z, V(mid.x + flat.x * 0.6, y, mid.z + flat.z * 0.6), { ...meta, end: "b" }, parent);
       box("switch", 1.8, 0.8, 1.5, V(mid.x, y, mid.z), mat("#34302b"), meta, parent).rotation.y = yaw;
       const cap = B.MeshBuilder.CreateCylinder("cap", { diameter: 0.9, height: 0.55 }, scene);
       cap.position = V(mid.x, y + (p.on ? 0.45 : 0.68), mid.z);
@@ -270,31 +270,68 @@ export function createBench(canvas, B) {
     }
   }
 
-  /** What is at (clientX, clientY): { hole, part } (either may be null). */
+  /** What is at (clientX, clientY): { hole, part, end }, each or null. */
   function at(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left, y = clientY - rect.top;
     // a finger is wider than a resistor: look a little way around it too
     let hit = null;
     for (const [dx, dy] of [[0, 0], [0, -9], [0, 9], [-9, 0], [9, 0]]) {
-      hit = scene.pick(x + dx, y + dy, (m) => !!m.metadata);
+      hit = scene.pick(x + dx, y + dy, (m) => m.isPickable && !!m.metadata);
       if (hit?.hit) break;
     }
-    if (hit?.pickedMesh?.metadata.hole) return { hole: hit.pickedMesh.metadata.hole, part: null };
-    const part = hit?.pickedMesh?.metadata.part ?? null;
+    const meta = hit?.pickedMesh?.metadata || {};
+    if (meta.hole) return { hole: meta.hole, part: null, end: null };
     const ray = scene.createPickingRay(x, y, B.Matrix.Identity(), camera);
-    const t = (TOP - ray.origin.y) / ray.direction.y;
-    let hole = null;
-    if (t > 0) {
+    const snap = (height, posts, reach) => {
+      const t = (height - ray.origin.y) / ray.direction.y;
+      if (t <= 0) return null;
       const p = ray.origin.add(ray.direction.scale(t));
-      let best = 0.75;
+      let best = reach, found = null;
       for (const [id, h] of HOLES) {
-        if (isPost(id)) continue;
+        if (isPost(id) !== posts) continue;
         const d = Math.hypot(h.x - p.x, h.z - p.z);
-        if (d < best) { best = d; hole = id; }
+        if (d < best) { best = d; found = id; }
       }
+      return found;
+    };
+    // a post counts even when a wire's pin is sitting on top of it
+    const hole = snap(1.9, true, 0.9) || snap(4.1, true, 0.9) || snap(TOP, false, 0.75);
+    return { hole, part: meta.part ?? null, end: meta.end ?? null };
+  }
+
+  /* the part in the hand: the same model, see-through, not yet on the board */
+  let held = null;
+  function preview(part) {
+    held?.dispose(false, false);
+    held = null;
+    if (!part) return;
+    held = new B.TransformNode("held", scene);
+    draw({ ...part, id: "held" }, 0, { leds: new Map() }, held);
+    held.getChildMeshes().forEach((m) => { m.isPickable = false; m.visibility = 0.65; });
+  }
+
+  /** A picture of each model, for the tray. → { wire: dataUrl, … } */
+  async function pictures(samples) {
+    const LAYER = 0x10000000;
+    const lens = new B.ArcRotateCamera("lens", -Math.PI / 2, 0.85, 8, V(0, 0, 0), scene);
+    lens.layerMask = LAYER;
+    const out = {};
+    for (const part of samples) {
+      const node = new B.TransformNode("sample", scene);
+      draw(part, 0, { leds: new Map() }, node);
+      node.position.z = 200; // well away from the bench
+      node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; });
+      const A = holeTop(part.a), Z = holeTop(part.b);
+      lens.target = V((A.x + Z.x) / 2, TOP + (part.type === "led" ? 1.3 : 0.6), (A.z + Z.z) / 2 + 200);
+      lens.radius = { wire: 6.5, resistor: 6, led: 6, switch: 5 }[part.type];
+      await scene.whenReadyAsync();
+      out[part.type] = await B.Tools.CreateScreenshotUsingRenderTargetAsync(engine, lens, { width: 240, height: 150 });
+      node.dispose(false, false);
     }
-    return { hole, part };
+    lens.dispose();
+    scene.activeCamera = camera;
+    return out;
   }
 
   function mark(hole) {
@@ -307,7 +344,7 @@ export function createBench(canvas, B) {
   function frame() {
     const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     const half = Math.tan(camera.fov / 2);
-    const upright = aspect < 0.85;
+    const upright = (aspect < 0.85 || (aspect < 1.2 && canvas.clientWidth < 600));
     camera.target = new B.Vector3(upright ? -5 : -3, 0, 0);
     camera.alpha = upright ? Math.PI : -Math.PI / 2;
     camera.beta = upright ? 0.5 : 0.68;
@@ -321,7 +358,7 @@ export function createBench(canvas, B) {
   frame();
 
   return {
-    show, at, mark, frame,
+    show, at, mark, frame, preview, pictures,
     hold: (held) => (held ? camera.detachControl() : camera.attachControl(canvas, true)),
   };
 }

@@ -2,6 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { heroPaint } from "/utils/components/nav-icons.js";
+import { UI } from "/utils/components/ui-icons.js";
 import { simulate, explain, isPost, CHALLENGES } from "./circuit.js";
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
@@ -10,12 +11,12 @@ import { createBench, shift, offset } from "./bench.js";
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
 const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5 };
+const IDLE = "Drag a part onto the board. Drag a leg or a wire end to move just that end. Tap a switch to press it.";
 const TOOLS = {
-  move: "Drag a part to move it. Tap a switch to press it. Drag the empty bench to turn it.",
-  wire: "Tap where the wire starts, then where it ends.",
-  resistor: "Tap two holes for its two legs.",
-  led: "Tap a hole for the + leg, then one for the − leg.",
-  switch: "Tap two holes in different columns.",
+  wire: "Drag the wire onto the board, or tap where it starts and where it ends.",
+  resistor: "Drag it onto the board, or tap two holes for its legs.",
+  led: "Drag it onto the board, or tap the hole for the + leg and then the − leg.",
+  switch: "Drag it onto the board, or tap two holes in different columns.",
   remove: "Tap a part to take it away.",
 };
 
@@ -24,7 +25,7 @@ const canvas = $("bench");
 const tray = $("tray");
 
 let parts = [], burnt = new Set(), done = new Set();
-let tool = "wire", first = null, running = false, nextId = 1;
+let tool = null, first = null, running = false, nextId = 1;
 let bench = null;
 let program = [], blocks = null; // the code's steps, and the saved workspace
 let pins = {}, runner = null, timer = null, wasLit = false, blinks = 0;
@@ -75,7 +76,7 @@ function update({ quiet = false } = {}) {
     say(note.text, note.tone);
   } else {
     for (const id of burnt) leds.set(id, { brightness: 0, burnt: true });
-    if (!quiet) say(TOOLS[tool]);
+    if (!quiet) say(TOOLS[tool] || IDLE);
   }
   for (const c of CHALLENGES) {
     const li = document.querySelector(`[data-challenge="${c.id}"]`);
@@ -85,23 +86,35 @@ function update({ quiet = false } = {}) {
   keep();
 }
 
+/* a tray key is armed for tapping two holes; tapping it again puts it down */
 function pick(name) {
   tool = name;
   first = null;
   bench?.mark(null);
+  bench?.preview(null);
   tray.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === name)));
-  $("ohms-row").hidden = name !== "resistor";
-  say(TOOLS[name]);
+  say(TOOLS[name] || IDLE);
+}
+
+const newPart = (type, a, b) => ({
+  id: `p${nextId}`, type, a, b,
+  ...(type === "resistor" ? { ohms: +document.querySelector("[name=ohms]:checked").value } : {}),
+  ...(type === "switch" ? { on: false } : {}),
+});
+
+/* why a part cannot sit with its legs in a and b, or null if it can */
+function refusal(type, a, b, except) {
+  if (!a || !b || a === b) return "A part needs two different holes.";
+  if (taken(a, except) || taken(b, except)) return "There is already a leg in that hole. Use another one in the same column: they are joined.";
+  if (type !== "wire" && (isPost(a) || isPost(b))) return "Only wires go to the battery and the controller. Run a wire to the board first.";
+  return null;
 }
 
 function place(type, a, b) {
-  if (!a || !b || a === b) return say("A part needs two different holes.", "warn");
-  if (taken(a) || taken(b)) return say("There is already a leg in that hole. Use another one in the same column: they are joined.", "warn");
-  if (type !== "wire" && (isPost(a) || isPost(b))) return say("Only wires go to the battery and the controller. Run a wire to the board first.", "warn");
-  const part = { id: `p${nextId++}`, type, a, b };
-  if (type === "resistor") part.ohms = +document.querySelector("[name=ohms]:checked").value;
-  if (type === "switch") part.on = false;
-  parts.push(part);
+  const no = refusal(type, a, b);
+  if (no) return say(no, "warn");
+  parts.push(newPart(type, a, b));
+  nextId++;
   update();
 }
 
@@ -114,40 +127,72 @@ function remove(id) {
 /* ── the finger on the bench ─────────────────────────────────── */
 let down = null;
 
+/* where a held part would land if let go over `hole`: centred under the finger */
+function landing(type, hole) {
+  if (!hole || isPost(hole)) return null;
+  const half = Math.floor(SPAN[type] / 2);
+  const a = shift(hole, -half) || shift(hole, 1 - +hole.replace(/\D/g, ""));
+  const b = a && shift(a, SPAN[type]);
+  return b ? [a, b] : shift(hole, -SPAN[type]) ? [shift(hole, -SPAN[type]), hole] : null;
+}
+
+/* where the part being carried would end up: one end, or the whole of it */
+function moved(part, from, end, to) {
+  if (!to) return null;
+  if (end) return { ...part, [end]: to };
+  const step = from && offset(from, to);
+  if (!step) return null;
+  const [a, b] = ["a", "b"].map((k) => (isPost(part[k]) ? part[k] : shift(part[k], ...step)));
+  return a && b ? { ...part, a, b } : null;
+}
+
+const over = (e, selector) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.(selector);
+
 function pointerDown(e) {
   if (!bench || e.button > 0) return;
   const hit = bench.at(e.clientX, e.clientY);
   down = { x: e.clientX, y: e.clientY, hit, moved: false };
-  if (tool === "move" && hit.part) bench.hold(true); // do not turn the bench while carrying
+  if (hit.part && tool !== "remove") bench.hold(true); // do not turn the bench while carrying
 }
 
 function pointerMove(e) {
   if (!down) return;
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
-  if (down.moved && tool === "move" && down.hit.part) bench.mark(bench.at(e.clientX, e.clientY).hole);
+  const { hit } = down;
+  if (!down.moved || !hit.part || tool === "remove") return;
+  const part = parts.find((p) => p.id === hit.part);
+  const next = part && moved(part, hit.hole, hit.end, bench.at(e.clientX, e.clientY).hole);
+  bench.preview(next && !refusal(next.type, next.a, next.b, next.id) ? next : null);
 }
 
 function pointerUp(e) {
   if (!down) return;
-  const { hit, moved } = down;
+  const { hit, moved: dragged } = down;
   down = null;
-  if (tool === "move" && hit.part) {
-    bench.hold(false);
-    bench.mark(null);
-    const part = parts.find((p) => p.id === hit.part);
-    if (!moved) {
-      if (part.type === "switch") { part.on = !part.on; update(); }
-      return;
-    }
-    drag(part, hit.hole, bench.at(e.clientX, e.clientY).hole);
-    return;
-  }
-  if (moved) return; // they were turning the bench
+  bench.hold(false);
+  bench.preview(null);
+  const part = parts.find((p) => p.id === hit.part);
   if (tool === "remove") {
-    if (hit.part) remove(hit.part);
+    if (part && !dragged) remove(part.id);
     return;
   }
-  if (tool === "move" || !hit.hole) return;
+  if (part && dragged) {
+    if (over(e, "[data-tool=remove]")) return remove(part.id); // dragged to the bin
+    const next = moved(part, hit.hole, hit.end, bench.at(e.clientX, e.clientY).hole);
+    if (!next) return;
+    const no = refusal(next.type, next.a, next.b, next.id);
+    if (no) return say(no, "warn");
+    Object.assign(part, { a: next.a, b: next.b });
+    update();
+    return;
+  }
+  if (dragged) return; // they were turning the bench
+  if (part && part.type === "switch" && !first) {
+    part.on = !part.on;
+    update();
+    return;
+  }
+  if (!tool || !hit.hole) return;
   if (!first) {
     if (taken(hit.hole)) return say("There is already a leg in that hole. Use another one in the same column: they are joined.", "warn");
     first = hit.hole;
@@ -162,39 +207,55 @@ function pointerUp(e) {
   else say(TOOLS[tool]);
 }
 
-/* carry a part by whole holes; an end on the battery stays there */
-function drag(part, from, to) {
-  const step = from && to && offset(from, to);
-  if (!step) return;
-  const ends = ["a", "b"].map((k) => (isPost(part[k]) ? part[k] : shift(part[k], ...step)));
-  if (ends.some((h) => !h || taken(h, part.id))) return say("It will not fit there.", "warn");
-  [part.a, part.b] = ends;
-  update();
-}
+/* ── out of the tray and onto the board ──────────────────────── */
+let carry = null; // { type, x, y, out, ghost }
 
-/* a part dragged straight off the tray onto the board */
-let fromTray = null;
 tray.addEventListener("pointerdown", (e) => {
-  const b = e.target.closest("[data-tool]");
-  if (!b) return;
-  pick(b.dataset.tool);
-  if (SPAN[tool]) fromTray = { x: e.clientX, y: e.clientY };
+  const key = e.target.closest("[data-tool]");
+  if (!key || !SPAN[key.dataset.tool] || !bench || e.button > 0) return;
+  carry = { type: key.dataset.tool, x: e.clientX, y: e.clientY, out: false, ghost: null };
 });
-tray.addEventListener("click", (e) => {
-  const b = e.target.closest("[data-tool]");
-  if (b && b.dataset.tool !== tool) pick(b.dataset.tool); // keyboard
+
+document.addEventListener("pointermove", (e) => {
+  if (!carry) return;
+  if (!carry.out) {
+    if (Math.hypot(e.clientX - carry.x, e.clientY - carry.y) < 10) return;
+    carry.out = true;
+    pick(null);
+    carry.ghost = tray.querySelector(`[data-tool=${carry.type}] img`).cloneNode();
+    carry.ghost.className = "cb-ghost";
+    document.body.appendChild(carry.ghost);
+  }
+  const onBoard = e.target === canvas || document.elementFromPoint(e.clientX, e.clientY) === canvas;
+  const ends = onBoard && landing(carry.type, bench.at(e.clientX, e.clientY).hole);
+  const fits = ends && !refusal(carry.type, ...ends);
+  // over the board it is the model itself, snapped to the holes; elsewhere, its picture
+  bench.preview(fits ? newPart(carry.type, ...ends) : null);
+  carry.ghost.hidden = !!fits;
+  carry.ghost.style.left = `${e.clientX}px`;
+  carry.ghost.style.top = `${e.clientY}px`;
 });
-document.addEventListener("pointerup", (e) => {
-  const start = fromTray;
-  fromTray = null;
-  if (!start || !bench || Math.hypot(e.clientX - start.x, e.clientY - start.y) < 20) return;
-  const over = document.elementFromPoint(e.clientX, e.clientY);
-  if (over !== canvas) return;
-  const { hole } = bench.at(e.clientX, e.clientY);
-  if (hole) place(tool, hole, shift(hole, SPAN[tool]));
-});
+
+function letGo(e) {
+  const c = carry;
+  carry = null;
+  if (!c?.out) return;
+  c.ghost.remove();
+  bench.preview(null);
+  c.swallow = true;
+  if (e.type !== "pointerup" || document.elementFromPoint(e.clientX, e.clientY) !== canvas) return;
+  const ends = landing(c.type, bench.at(e.clientX, e.clientY).hole);
+  if (ends) place(c.type, ...ends);
+}
+document.addEventListener("pointerup", letGo);
+document.addEventListener("pointercancel", letGo);
 /* a finger that began on the tray keeps its events there: let them go */
 tray.addEventListener("gotpointercapture", (e) => e.target.releasePointerCapture(e.pointerId));
+
+tray.addEventListener("click", (e) => {
+  const key = e.target.closest("[data-tool]");
+  if (key) pick(key.dataset.tool === tool ? null : key.dataset.tool);
+});
 
 /* ── the code ────────────────────────────────────────────────── */
 function stopCode() {
@@ -260,12 +321,27 @@ $("clear").addEventListener("click", () => {
   update();
 });
 $("view").addEventListener("click", () => bench?.frame());
-$("ohms-row").addEventListener("change", () => say(TOOLS.resistor));
+$("ohms-row").addEventListener("change", () => {
+  say(TOOLS.resistor);
+  paintTray();
+});
+
+/* the tray shows the models themselves */
+const SAMPLES = () => Object.entries(SPAN).map(([type, span]) => ({
+  ...newPart(type, "e12", `e${12 + (type === "wire" ? 3 : span === 1 ? 1 : span)}`), id: "sample",
+}));
+async function paintTray() {
+  if (!bench) return;
+  for (const [type, src] of Object.entries(await bench.pictures(SAMPLES()))) {
+    tray.querySelector(`[data-tool=${type}] img`).src = src;
+  }
+}
 
 $("paint").innerHTML = heroPaint();
 $("challenges").innerHTML = CHALLENGES.map((c) => `<li data-challenge="${c.id}">${c.title}</li>`).join("");
 mountTooltips();
-pick(parts.length ? "move" : "wire");
+tray.querySelector("[data-tool=remove]").innerHTML = UI.trash(30);
+pick(null);
 update({ quiet: true });
 
 const script = document.createElement("script");
@@ -276,9 +352,10 @@ script.onload = async () => {
   canvas.addEventListener("pointerdown", pointerDown);
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);
-  window.addEventListener("pointercancel", () => { down = null; bench.hold(false); bench.mark(null); });
+  window.addEventListener("pointercancel", () => { down = null; bench.hold(false); bench.preview(null); });
   $("loading").hidden = true;
   update({ quiet: true });
+  await paintTray();
 };
 script.onerror = () => { $("loading").textContent = "The 3D bench could not load. Check your connection and reload."; };
 document.head.appendChild(script);

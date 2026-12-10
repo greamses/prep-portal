@@ -23,10 +23,20 @@ body { margin: 0; background: var(--app-bg, #f0ece3); color: var(--ink); font-fa
 
 .cb-tray { display: grid; gap: 0.7rem; }
 .cb button { cursor: pointer; }
-.cb-tray button { touch-action: none; }
-.cb-tray button[aria-pressed="true"],
 .cb-actions button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
-
+/* a part in the tray: its model on a sticky note */
+.cb-part { display: grid; place-items: center; height: 4.4rem; padding: 0; border: 0; background: var(--note); touch-action: none; transform: rotate(var(--tilt, -1.2deg));
+  box-shadow: 0 1px 1px rgba(20, 19, 15, 0.1), 5px 8px 12px -5px rgba(20, 19, 15, 0.3); }
+.cb-part:nth-child(1) { --note: #fff3a8; }
+.cb-part:nth-child(2) { --note: #bfe3ff; --tilt: 1deg; }
+.cb-part:nth-child(3) { --note: #e8c8ff; }
+.cb-part:nth-child(4) { --note: #ffd7a3; --tilt: 1deg; }
+.cb-part:nth-child(5) { --note: #c8f0c0; }
+.cb-part img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.cb-part[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; transform: none; }
+/* the part's picture, following the finger until it is over the board */
+.cb-ghost { position: fixed; z-index: 500; width: 8rem; transform: translate(-50%, -50%); pointer-events: none; }
+.cb-ghost[hidden] { display: none; }
 .cb-ohms { margin: 1rem 0 0; padding: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; font-size: 0.8rem; }
 .cb-ohms[hidden] { display: none; }
 .cb-ohms legend { margin-bottom: 0.4rem; padding: 0; font-weight: 700; }
@@ -50,11 +60,14 @@ body { margin: 0; background: var(--app-bg, #f0ece3); color: var(--ink); font-fa
 @media (max-width: 900px) {
   .cb { display: flex; flex-direction: column; height: auto; min-height: 0; }
   .cb-stage { order: 1; }
-  .cb-stage canvas { height: 62vh; }
+  .cb-stage canvas { height: 52vh; }
+  .cb-side h1 { display: none; }
   .cb-actions { position: static; padding-top: 0.4rem; }
   .cb-side { order: 2; align-self: stretch; }
   .cb-help { order: 3; align-self: stretch; }
-  .cb-tray { grid-template-columns: repeat(3, 1fr); }
+  .cb-tray { grid-template-columns: repeat(5, 1fr); gap: 0.45rem; }
+  .cb-part { height: 3.6rem; }
+  .cb-part img { transform: scale(1.35); }
   .cb-ohms { grid-template-columns: repeat(4, 1fr); }
   .cb-paper.pp-receipt__paper { max-height: none; }
 }
@@ -70,8 +83,6 @@ body { margin: 0; background: var(--app-bg, #f0ece3); color: var(--ink); font-fa
 .cb-blocks, .cb-arduino { flex: 1; min-height: 0; border: 1px solid rgba(42, 39, 35, 0.18); }
 .cb-arduino { margin: 0; padding: 0.8rem; overflow: auto; font: 600 0.78rem/1.6 var(--font-mono); background: var(--surface-secondary); }
 @media (max-width: 900px) {
-  .cb.is-coding .cb-help { order: 2; }
-  .cb.is-coding .cb-side { order: 3; }
   .cb.is-coding .cb-help .cb-paper { height: auto; }
   .cb-code { height: 30rem; flex: none; }
 }

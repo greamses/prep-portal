@@ -54,14 +54,13 @@
         <div class="pp-receipt__paper cb-paper">
           <h1 class="cb-title">Circuit Bench</h1>
           <div class="cb-tray" id="tray" role="toolbar" aria-label="Parts and tools">
-            <button type="button" data-tool="wire">Wire</button>
-            <button type="button" data-tool="resistor">Resistor</button>
-            <button type="button" data-tool="led">LED</button>
-            <button type="button" data-tool="switch">Switch</button>
-            <button type="button" data-tool="move">Move</button>
-            <button type="button" data-tool="remove">Remove</button>
+            <button type="button" class="pp-plain cb-part" data-tool="wire" aria-pressed="false" aria-label="Wire" data-tip="Wire"><img alt="" draggable="false" /></button>
+            <button type="button" class="pp-plain cb-part" data-tool="resistor" aria-pressed="false" aria-label="Resistor" data-tip="Resistor"><img alt="" draggable="false" /></button>
+            <button type="button" class="pp-plain cb-part" data-tool="led" aria-pressed="false" aria-label="LED" data-tip="LED"><img alt="" draggable="false" /></button>
+            <button type="button" class="pp-plain cb-part" data-tool="switch" aria-pressed="false" aria-label="Switch" data-tip="Switch"><img alt="" draggable="false" /></button>
+            <button type="button" class="pp-plain cb-part" data-tool="remove" aria-pressed="false" aria-label="Remove: drag a part here, or tap this and then the part" data-tip="Remove: drag a part here, or tap this and then the part"></button>
           </div>
-          <fieldset class="cb-ohms" id="ohms-row" hidden>
+          <fieldset class="cb-ohms" id="ohms-row">
             <legend>Resistance (ohms)</legend>
             <label><input type="radio" name="ohms" value="100" /> 100</label>
             <label><input type="radio" name="ohms" value="330" checked /> 330</label>
