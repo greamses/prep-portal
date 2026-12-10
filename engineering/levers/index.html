@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- seo:head -->
+    <!-- Written by scripts/seo.mjs from scripts/seo/pages.mjs. Edit the registry, not this block. -->
+    <title>Lever Simulator for Kids: Balance Beam and Moments | Prep Portal</title>
+    <meta name="description" content="Balance 1, 2 and 5 kg weights on a 3D beam, move the pivot and pull with a spring balance. See moments and the three classes of lever." />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://www.prepportal.com.ng/engineering/levers/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Prep Portal" />
+    <meta property="og:locale" content="en_NG" />
+    <meta property="og:url" content="https://www.prepportal.com.ng/engineering/levers/" />
+    <meta property="og:title" content="Lever Simulator for Kids: Balance Beam and Moments" />
+    <meta property="og:description" content="Balance 1, 2 and 5 kg weights on a 3D beam, move the pivot and pull with a spring balance. See moments and the three classes of lever." />
+    <meta property="og:image" content="https://www.prepportal.com.ng/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Lever Simulator for Kids: Balance Beam and Moments" />
+    <meta name="twitter:description" content="Balance 1, 2 and 5 kg weights on a 3D beam, move the pivot and pull with a spring balance. See moments and the three classes of lever." />
+    <meta name="twitter:image" content="https://www.prepportal.com.ng/og-image.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/engineering/levers/#page","url":"https://www.prepportal.com.ng/engineering/levers/","name":"Lever Simulator for Kids: Balance Beam and Moments","description":"Balance 1, 2 and 5 kg weights on a 3D beam, move the pivot and pull with a spring balance. See moments and the three classes of lever.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Engineering","teaches":["Balancing: weight times distance on each side","Why moving the pivot makes a load easier to lift","The three classes of lever, from the see-saw to the fishing rod"],"isAccessibleForFree":true,"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Engineering","item":"https://www.prepportal.com.ng/engineering/"},{"@type":"ListItem","position":3,"name":"Lever Lab","item":"https://www.prepportal.com.ng/engineering/levers/"}]}]}</script>
+    <link rel="stylesheet" href="/utils/components/about.css" />
+    <!-- /seo:head -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;600;700&family=Shantell+Sans:wght@600;700&display=swap" rel="stylesheet" />
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js",
+          "firebase/storage": "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js"
+        }
+      }
+    </script>
+    <script src="/utils/components/loader.js"></script>
+    <link rel="stylesheet" href="/utils/components/nav.css" />
+    <link rel="stylesheet" href="/utils/components/components.css" />
+    <link rel="stylesheet" href="../circuit-bench/style.css" />
+    <link rel="stylesheet" href="/utils/components/sticky-ui.css" />
+  </head>
+  <body>
+    <nav class="site-nav" data-nav="main"></nav>
+
+    <main class="cb is-long">
+      <section class="cb-stage">
+        <h1 class="cb-sr">Lever Lab</h1>
+        <canvas id="bench" aria-label="3D beam on a movable pivot with weights and a spring balance"></canvas>
+        <a class="cb-back" href="/engineering/" aria-label="Back to Engineering" data-tip="Back to Engineering"></a>
+        <p class="cb-loading" id="loading">Setting up the bench...</p>
+        <p class="cb-message" id="message" role="status"></p>
+        <div class="cb-actions pp-receipt" id="actions">
+          <div class="pp-receipt__paper cb-keys">
+            <button type="button" class="pp-plain cb-key" id="view" aria-label="Look at the whole bench again" data-tip="Look at the whole bench again"></button>
+            <button type="button" class="pp-plain cb-key" id="clear" aria-label="Clear the bench" data-tip="Clear the bench"></button>
+            <button type="button" class="pp-plain cb-key" id="full" aria-label="Full screen" data-tip="Full screen"></button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="cb-rail cb-rail--left" id="parts" aria-label="Parts">
+        <div class="pp-receipt">
+          <div class="pp-receipt__paper cb-paper">
+            <div class="cb-tray" id="tray" role="toolbar" aria-label="Parts">
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="1" aria-label="1 kg weight" data-tip="1 kg weight"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">1 kg</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="2" aria-label="2 kg weight" data-tip="2 kg weight"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">2 kg</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="5" aria-label="5 kg weight" data-tip="5 kg weight"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">5 kg</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="scale" aria-label="Spring balance" data-tip="Spring balance"><img alt="" draggable="false" /></button></div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </aside>
+
+      <aside class="cb-rail cb-rail--right" id="help" aria-label="Challenges">
+        <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="pp-receipt">
+          <div class="pp-receipt__paper cb-paper">
+            <h2 class="cb-sub">Challenges</h2>
+            <ol class="cb-challenges" id="challenges"></ol>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="/utils/components/nav-builder.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <!-- seo:about -->
+    <section id="pp-about" class="pp-about" data-access="free">
+      <nav class="pp-about-crumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/engineering/">Engineering</a> <span aria-hidden="true">/</span> <span aria-current="page">Lever Lab</span>
+      </nav>
+      <h2 class="pp-about-title">Lever Simulator for Kids: Balance Beam and Moments</h2>
+      <p class="pp-about-intro">A lever lets a small push move a big load, if the push is further from the pivot. Hang weights along the beam, slide the pivot underneath and add a spring balance to find out how much pull holds it level.</p>
+      <ul class="pp-about-points">
+        <li>Balancing: weight times distance on each side</li>
+        <li>Why moving the pivot makes a load easier to lift</li>
+        <li>The three classes of lever, from the see-saw to the fishing rod</li>
+      </ul>
+      <h2 class="pp-about-more">More engineering</h2>
+      <ul class="pp-about-links">
+        <li><a href="/engineering/">Engineering</a></li>
+        <li><a href="/engineering/circuit-bench/">Circuit Bench</a></li>
+        <li><a href="/engineering/gears/">Gear Bench</a></li>
+      </ul>
+    </section>
+    <!-- /seo:about -->
+  </body>
+</html>

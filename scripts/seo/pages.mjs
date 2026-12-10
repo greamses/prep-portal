@@ -866,11 +866,12 @@ export const PAGES = [
     section: "engineering",
     name: "Engineering",
     title: "Engineering for Kids: Build and Test Circuits Online",
-    desc: "Hands-on engineering in your browser. Put parts together, switch them on and see what happens, starting with a 3D breadboard for building real circuits.",
+    desc: "Hands-on engineering in your browser: build circuits on a 3D breadboard, turn trains of gears and balance loads on levers.",
     intro:
       "Engineering is learnt by building something, seeing it fail and finding out why. These benches let a child do that with no kit to buy and nothing to break.",
     points: [
       "Build circuits on a 3D breadboard",
+      "Machines: gear trains on a pegboard and levers on a pivot",
       "See why a circuit works, or why it does not",
       "Try the challenges, or make whatever you like",
     ],
@@ -891,6 +892,39 @@ export const PAGES = [
       "How a bigger resistance makes a dimmer light",
       "Short circuits and why they are dangerous",
       "Code the controller with blocks, and read the same program in Arduino",
+    ],
+  },
+
+  {
+    file: "engineering/gears/index.html",
+    access: "free",
+    section: "engineering",
+    name: "Gear Bench",
+    title: "Gear Simulator for Kids: Build a Gear Train in 3D",
+    desc: "A 3D pegboard with gears of 8, 16, 24 and 40 teeth and a motor. See which way each gear turns and how many times faster or slower it goes.",
+    intro:
+      "Gears pass turning from one wheel to the next, and change its speed on the way. Put them on the pegs so that their teeth meet, start the motor and read the number over each gear. Stack two on one peg to multiply the speed, or close a ring of three and find out why it jams.",
+    points: [
+      "Why two gears that mesh turn opposite ways",
+      "How the number of teeth sets the speed",
+      "Gear ratios, and stacked gears that multiply them",
+      "What an idler gear does and why a ring of three jams",
+    ],
+  },
+
+  {
+    file: "engineering/levers/index.html",
+    access: "free",
+    section: "engineering",
+    name: "Lever Lab",
+    title: "Lever Simulator for Kids: Balance Beam and Moments",
+    desc: "Balance 1, 2 and 5 kg weights on a 3D beam, move the pivot and pull with a spring balance. See moments and the three classes of lever.",
+    intro:
+      "A lever lets a small push move a big load, if the push is further from the pivot. Hang weights along the beam, slide the pivot underneath and add a spring balance to find out how much pull holds it level.",
+    points: [
+      "Balancing: weight times distance on each side",
+      "Why moving the pivot makes a load easier to lift",
+      "The three classes of lever, from the see-saw to the fishing rod",
     ],
   },
 

@@ -170,7 +170,19 @@
     <priority>0.6</priority>
   </url>
   <url>
+    <loc>https://www.prepportal.com.ng/engineering/gears/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://www.prepportal.com.ng/engineering/</loc>
+    <lastmod>2026-12-10</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
+    <loc>https://www.prepportal.com.ng/engineering/levers/</loc>
     <lastmod>2026-12-10</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.6</priority>

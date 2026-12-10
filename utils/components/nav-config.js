@@ -222,6 +222,8 @@ const NAV_CONFIG = [
         description: "Build it and test it",
         children: [
           { text: "Circuit Bench", href: "/engineering/circuit-bench/", description: "A 3D breadboard: wire it up and light an LED" },
+          { text: "Gear Bench", href: "/engineering/gears/", description: "Machines: gears on a pegboard with a motor" },
+          { text: "Lever Lab", href: "/engineering/levers/", description: "Machines: balance weights and lift loads" },
         ],
       },
       /* The workbooks are books now: they are on the Editorials shelf (below). */

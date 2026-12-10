@@ -78,3 +78,8 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
   .cb-rail--right .pp-receipt, .cb.is-coding .cb-rail--right .pp-receipt { width: calc(100vw - 1.8rem); }
   .cb-message { font-size: 0.72rem; top: 3.5rem; }
 }
+
+/* a long machine on a phone (Lever Lab): the parts rail rides above it */
+@media (max-width: 760px) {
+  .cb.is-long .cb-rail--left { top: 7.6rem; bottom: auto; align-items: flex-start; }
+}
