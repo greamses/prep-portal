@@ -106,6 +106,7 @@ let allPosts = [];
 let currentSubject = "all";
 let currentClass = "all";
 let currentSearch = "";
+let krattsOnly = false;
 let currentUser = null;
 let isAdmin = false;
 let activePost = null;
@@ -222,6 +223,14 @@ async function initBlog() {
       ?.querySelector(`.pp-select-item[data-filter="${preFilter}"]`)
       ?.click();
   }
+
+  document.getElementById("krattsToggle")?.addEventListener("click", (e) => {
+    krattsOnly = !krattsOnly;
+    e.currentTarget.setAttribute("aria-pressed", String(krattsOnly));
+    renderPosts();
+    // an older post with one of their videos may be past the first page of the feed
+    if (krattsOnly && feedCapped && !feedShowingAll) loadPosts({ full: true });
+  });
 
   // Attach search bar listener
   let st;
@@ -509,6 +518,7 @@ function filterPosts() {
     f = f.filter((p) => p.subject === currentSubject);
   if (currentClass !== "all")
     f = f.filter((p) => p.classLevel === currentClass);
+  if (krattsOnly) f = f.filter(hasKratts);
   if (currentSearch) {
     const s = currentSearch.toLowerCase();
     f = f.filter(
@@ -582,7 +592,7 @@ function renderPosts() {
       '<div class="no-posts">No posts found for this filter.</div>';
     return;
   }
-  const sig = [currentSubject, currentClass, currentSearch].join("|");
+  const sig = [currentSubject, currentClass, currentSearch, krattsOnly].join("|");
   if (sig !== lastFilterSig) {
     currentPage = 1;
     lastFilterSig = sig;
@@ -605,7 +615,7 @@ function renderPosts() {
   // and we aren't already showing everything (and no filter is narrowing it).
   const existing = scienceGrid.parentElement?.querySelector(".load-all-btn");
   if (existing) existing.remove();
-  if (feedCapped && !feedShowingAll && !currentSearch) {
+  if (feedCapped && !feedShowingAll && !currentSearch && !krattsOnly) {
     const more = document.createElement("button");
     more.className = "load-all-btn";
     more.type = "button";
@@ -698,6 +708,33 @@ async function incViews(id) {
 // engine; the first is the lead video.
 const videoKey = (url) =>
   (String(url).match(/(?:v=|youtu\.be\/|embed\/)([\w-]{6,})/) || [])[1] || url;
+
+// ─── WILD KRATTS ──────────────────────────────────────────
+// A post stores bare video links, so the channel is asked of YouTube (oEmbed,
+// which allows this site to read it) and each answer is kept on this machine.
+const CHANNELS_KEY = "blog-video-channels";
+let channels = {};
+try { channels = JSON.parse(localStorage.getItem(CHANNELS_KEY)) || {}; } catch { /* ask again */ }
+
+const hasKratts = (post) =>
+  postVideoList(post).some((v) => /wild\s*kratts/i.test(channels[videoKey(v.url)] || ""));
+
+async function findKratts() {
+  const unknown = allPosts.flatMap(postVideoList).filter((v) => !(videoKey(v.url) in channels));
+  await Promise.all(unknown.map(async (v) => {
+    try {
+      const res = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(v.url)}`);
+      // a private or removed video says so (4xx); anything else is asked again next time
+      if (res.ok) channels[videoKey(v.url)] = (await res.json()).author_name || "";
+      else if (res.status >= 400 && res.status < 500) channels[videoKey(v.url)] = "";
+    } catch { /* offline */ }
+  }));
+  try { localStorage.setItem(CHANNELS_KEY, JSON.stringify(channels)); } catch { /* storage full or off */ }
+  // the key is only there on a subject that has some
+  const key = document.getElementById("krattsToggle");
+  if (key) key.hidden = !krattsOnly && !allPosts.some(hasKratts);
+  if (krattsOnly) renderPosts();
+}
 
 function postVideoList(post) {
   const seen = new Set();
@@ -1402,6 +1439,7 @@ async function loadPosts({ force = false, full = false } = {}) {
       return;
     }
     renderPosts();
+    findKratts();
     if (changed) window.scrollTo(0, scrollY);
     if (window.location.hash) openPostFromHash();
     if (!force) checkFeedFresh(full);
