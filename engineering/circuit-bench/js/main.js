@@ -1,7 +1,6 @@
 /* The page: the tray of parts, placing and moving them, Simulate, and what
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
-import { heroPaint } from "/utils/components/nav-icons.js";
 import { UI } from "/utils/components/ui-icons.js";
 import { simulate, explain, isPost, CHALLENGES } from "./circuit.js";
 import { run, toArduino } from "./program.js";
@@ -11,13 +10,12 @@ import { createBench, shift, offset } from "./bench.js";
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
 const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5 };
-const IDLE = "Drag a part onto the board. Drag a leg or a wire end to move just that end. Tap a switch to press it.";
+const IDLE = "Drag a part onto the board. Drag one end to move just that end, or drag it back to the parts to put it away.";
 const TOOLS = {
   wire: "Drag the wire onto the board, or tap where it starts and where it ends.",
   resistor: "Drag it onto the board, or tap two holes for its legs.",
   led: "Drag it onto the board, or tap the hole for the + leg and then the − leg.",
   switch: "Drag it onto the board, or tap two holes in different columns.",
-  remove: "Tap a part to take it away.",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -25,7 +23,7 @@ const canvas = $("bench");
 const tray = $("tray");
 
 let parts = [], burnt = new Set(), done = new Set();
-let tool = null, first = null, running = false, nextId = 1;
+let tool = null, ohms = 330, first = null, running = false, nextId = 1;
 let bench = null;
 let program = [], blocks = null; // the code's steps, and the saved workspace
 let pins = {}, runner = null, timer = null, wasLit = false, blinks = 0;
@@ -87,18 +85,20 @@ function update({ quiet = false } = {}) {
 }
 
 /* a tray key is armed for tapping two holes; tapping it again puts it down */
-function pick(name) {
+function pick(name, value) {
   tool = name;
+  if (value) ohms = value;
   first = null;
   bench?.mark(null);
   bench?.preview(null);
-  tray.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.tool === name)));
+  tray.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed",
+    String(b.dataset.tool === name && (!b.dataset.ohms || +b.dataset.ohms === ohms))));
   say(TOOLS[name] || IDLE);
 }
 
 const newPart = (type, a, b) => ({
   id: `p${nextId}`, type, a, b,
-  ...(type === "resistor" ? { ohms: +document.querySelector("[name=ohms]:checked").value } : {}),
+  ...(type === "resistor" ? { ohms } : {}),
   ...(type === "switch" ? { on: false } : {}),
 });
 
@@ -152,14 +152,16 @@ function pointerDown(e) {
   if (!bench || e.button > 0) return;
   const hit = bench.at(e.clientX, e.clientY);
   down = { x: e.clientX, y: e.clientY, hit, moved: false };
-  if (hit.part && tool !== "remove") bench.hold(true); // do not turn the bench while carrying
+  if (hit.part) bench.hold(true); // do not turn the bench while carrying
 }
 
 function pointerMove(e) {
   if (!down) return;
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
   const { hit } = down;
-  if (!down.moved || !hit.part || tool === "remove") return;
+  if (!down.moved || !hit.part) return;
+  const home = !!over(e, ".cb-rail--left");
+  $("parts").classList.toggle("is-home", home);
   const part = parts.find((p) => p.id === hit.part);
   const next = part && moved(part, hit.hole, hit.end, bench.at(e.clientX, e.clientY).hole);
   bench.preview(next && !refusal(next.type, next.a, next.b, next.id) ? next : null);
@@ -171,13 +173,10 @@ function pointerUp(e) {
   down = null;
   bench.hold(false);
   bench.preview(null);
+  $("parts").classList.remove("is-home");
   const part = parts.find((p) => p.id === hit.part);
-  if (tool === "remove") {
-    if (part && !dragged) remove(part.id);
-    return;
-  }
   if (part && dragged) {
-    if (over(e, "[data-tool=remove]")) return remove(part.id); // dragged to the bin
+    if (over(e, ".cb-rail--left")) return remove(part.id); // dragged back to the parts
     const next = moved(part, hit.hole, hit.end, bench.at(e.clientX, e.clientY).hole);
     if (!next) return;
     const no = refusal(next.type, next.a, next.b, next.id);
@@ -213,7 +212,7 @@ let carry = null; // { type, x, y, out, ghost }
 tray.addEventListener("pointerdown", (e) => {
   const key = e.target.closest("[data-tool]");
   if (!key || !SPAN[key.dataset.tool] || !bench || e.button > 0) return;
-  carry = { type: key.dataset.tool, x: e.clientX, y: e.clientY, out: false, ghost: null };
+  carry = { type: key.dataset.tool, ohms: +key.dataset.ohms || 0, key, x: e.clientX, y: e.clientY, out: false, ghost: null };
 });
 
 document.addEventListener("pointermove", (e) => {
@@ -221,8 +220,8 @@ document.addEventListener("pointermove", (e) => {
   if (!carry.out) {
     if (Math.hypot(e.clientX - carry.x, e.clientY - carry.y) < 10) return;
     carry.out = true;
-    pick(null);
-    carry.ghost = tray.querySelector(`[data-tool=${carry.type}] img`).cloneNode();
+    pick(null, carry.ohms);
+    carry.ghost = carry.key.querySelector("img").cloneNode();
     carry.ghost.className = "cb-ghost";
     document.body.appendChild(carry.ghost);
   }
@@ -254,7 +253,7 @@ tray.addEventListener("gotpointercapture", (e) => e.target.releasePointerCapture
 
 tray.addEventListener("click", (e) => {
   const key = e.target.closest("[data-tool]");
-  if (key) pick(key.dataset.tool === tool ? null : key.dataset.tool);
+  if (key) pick(key.getAttribute("aria-pressed") === "true" ? null : key.dataset.tool, +key.dataset.ohms || 0);
 });
 
 /* ── the code ────────────────────────────────────────────────── */
@@ -284,6 +283,7 @@ function openCode(open) {
   document.querySelector(".cb").classList.toggle("is-coding", open);
   $("code").setAttribute("aria-pressed", String(open));
   $("codePane").hidden = !open;
+  if (open) slide("help", false); else fitStage();
   if (!open || editor) return;
   editor = createBlocks($("blocks"), blocks, (steps, state) => {
     const changed = JSON.stringify(steps) !== JSON.stringify(program);
@@ -320,28 +320,72 @@ $("clear").addEventListener("click", () => {
   bench?.mark(null);
   update();
 });
-$("view").addEventListener("click", () => bench?.frame());
-$("ohms-row").addEventListener("change", () => {
-  say(TOOLS.resistor);
-  paintTray();
-});
+$("view").addEventListener("click", () => fitStage());
 
 /* the tray shows the models themselves */
-const SAMPLES = () => Object.entries(SPAN).map(([type, span]) => ({
-  ...newPart(type, "e12", `e${12 + (type === "wire" ? 3 : span === 1 ? 1 : span)}`), id: "sample",
-}));
+const SAMPLES = () => [...tray.querySelectorAll("[data-tool]")].map((key, i) => {
+  const type = key.dataset.tool;
+  const span = type === "wire" ? 3 : type === "led" ? 1 : SPAN[type];
+  return { key: i, part: { id: "sample", type, a: "e12", b: `e${12 + span}`, ohms: +key.dataset.ohms || 0, on: false } };
+});
 async function paintTray() {
-  if (!bench) return;
-  for (const [type, src] of Object.entries(await bench.pictures(SAMPLES()))) {
-    tray.querySelector(`[data-tool=${type}] img`).src = src;
-  }
+  const keys = tray.querySelectorAll("[data-tool]");
+  for (const [i, src] of Object.entries(await bench.pictures(SAMPLES()))) keys[i].querySelector("img").src = src;
 }
 
-$("paint").innerHTML = heroPaint();
+/* ── the side rails: slid away behind their tabs, and back ───── */
+const RAILS = "circuit-bench:rails";
+const narrow = () => window.innerWidth < 760;
+
+function fitStage() {
+  const taken = (id) => {
+    const rail = $(id);
+    return rail.classList.contains("is-shut") ? 20 : rail.offsetWidth + 20;
+  };
+  bench?.frame({
+    left: taken("parts"), right: taken("help"),
+    top: $("message").offsetHeight + 16, bottom: $("actions").offsetHeight + 16,
+  });
+}
+
+function slide(id, away) {
+  const rail = $(id);
+  rail.classList.toggle("is-shut", away);
+  const tab = rail.querySelector(".cb-rail__tab");
+  const name = id === "parts" ? "parts" : "challenges and code";
+  tab.setAttribute("aria-expanded", String(!away));
+  tab.setAttribute("aria-label", `${away ? "Bring back" : "Slide away"} the ${name}`);
+  tab.dataset.tip = tab.getAttribute("aria-label");
+  rail.querySelector(".pp-receipt").inert = away;
+  if (!away && narrow()) {
+    const other = id === "parts" ? "help" : "parts";
+    if (!$(other).classList.contains("is-shut")) slide(other, true);
+  }
+  if (!narrow()) {
+    try { localStorage.setItem(RAILS, JSON.stringify({ parts: $("parts").classList.contains("is-shut"), help: $("help").classList.contains("is-shut") })); } catch { /* not kept */ }
+  }
+  fitStage();
+}
+
+for (const id of ["parts", "help"]) {
+  $(id).querySelector(".cb-rail__tab").addEventListener("click", () => slide(id, !$(id).classList.contains("is-shut")));
+}
+
+$("full").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(() => say("This browser will not go full screen.", "warn"));
+});
+
 $("challenges").innerHTML = CHALLENGES.map((c) => `<li data-challenge="${c.id}">${c.title}</li>`).join("");
 mountTooltips();
-tray.querySelector("[data-tool=remove]").innerHTML = UI.trash(30);
+$("full").innerHTML = UI.expand(22);
 pick(null);
+{
+  let was = {};
+  try { was = JSON.parse(localStorage.getItem(RAILS)) || {}; } catch { /* both open */ }
+  slide("parts", !narrow() && !!was.parts);
+  slide("help", narrow() || !!was.help);
+}
 update({ quiet: true });
 
 const script = document.createElement("script");
@@ -352,9 +396,10 @@ script.onload = async () => {
   canvas.addEventListener("pointerdown", pointerDown);
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);
-  window.addEventListener("pointercancel", () => { down = null; bench.hold(false); bench.preview(null); });
+  window.addEventListener("pointercancel", () => { down = null; bench.hold(false); bench.preview(null); $("parts").classList.remove("is-home"); });
   $("loading").hidden = true;
   update({ quiet: true });
+  fitStage();
   await paintTray();
 };
 script.onerror = () => { $("loading").textContent = "The 3D bench could not load. Check your connection and reload."; };

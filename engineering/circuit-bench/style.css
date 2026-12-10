@@ -1,88 +1,78 @@
-/* Circuit Bench: the tray, the 3D stage and the bench's voice. */
-body { margin: 0; background: var(--app-bg, #f0ece3); color: var(--ink); font-family: var(--font-mono); }
+/* Circuit Bench: the whole window is the table. The parts and the code live on
+   side rails that slide away behind their tabs, as the workbook's tools do. */
+body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f4f0e8); }
+.site-nav[data-nav] { display: none; }
 
-.cb-paint { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: 0.22; }
-.cb-paint svg { width: 100%; height: 100%; display: block; }
-[data-theme="dark"] .cb-paint { opacity: 0.12; }
-
-.cb {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: 13rem minmax(0, 1fr) 17rem;
-  gap: 0.8rem;
-  height: calc(100vh - 76px);
-  min-height: 30rem;
-  padding: 0.8rem;
-  box-sizing: border-box;
-}
-.cb-side, .cb-help { min-height: 0; align-self: start; max-height: 100%; }
-.cb-paper.pp-receipt__paper { padding: 1.3rem 1.2rem; max-height: calc(100vh - 100px); overflow-y: auto; box-sizing: border-box; }
-.cb-title { margin: 0 0 0.9rem; font-family: var(--font-display); font-size: 1rem; }
-.cb-sub { margin: 1.2rem 0 0.5rem; font-family: var(--font-display); font-size: 0.8rem; }
-
-.cb-tray { display: grid; gap: 0.7rem; }
-.cb button { cursor: pointer; }
-.cb-actions button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
-/* a part in the tray: its model on a sticky note */
-.cb-part { display: grid; place-items: center; height: 4.4rem; padding: 0; border: 0; background: var(--note); touch-action: none; transform: rotate(var(--tilt, -1.2deg));
-  box-shadow: 0 1px 1px rgba(20, 19, 15, 0.1), 5px 8px 12px -5px rgba(20, 19, 15, 0.3); }
-.cb-part:nth-child(1) { --note: #fff3a8; }
-.cb-part:nth-child(2) { --note: #bfe3ff; --tilt: 1deg; }
-.cb-part:nth-child(3) { --note: #e8c8ff; }
-.cb-part:nth-child(4) { --note: #ffd7a3; --tilt: 1deg; }
-.cb-part:nth-child(5) { --note: #c8f0c0; }
-.cb-part img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
-.cb-part[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; transform: none; }
-/* the part's picture, following the finger until it is over the board */
-.cb-ghost { position: fixed; z-index: 500; width: 8rem; transform: translate(-50%, -50%); pointer-events: none; }
-.cb-ghost[hidden] { display: none; }
-.cb-ohms { margin: 1rem 0 0; padding: 0; border: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; font-size: 0.8rem; }
-.cb-ohms[hidden] { display: none; }
-.cb-ohms legend { margin-bottom: 0.4rem; padding: 0; font-weight: 700; }
-
-.cb-stage { position: relative; min-width: 0; min-height: 0; }
+.cb { position: relative; height: 100vh; height: 100dvh; overflow: hidden; }
+.cb-stage { position: absolute; inset: 0; background: #ab7c4c; }
 .cb-stage canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
-.cb-loading { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; }
-.cb-loading[hidden] { display: none; }
-.cb-actions { position: absolute; left: 0; right: 0; bottom: 0.4rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.9rem; pointer-events: none; }
-.cb-actions button { pointer-events: auto; }
-#run { font-size: 1.1rem; min-width: 9rem; }
+.cb-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
+.cb-loading { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; font: 700 0.9rem var(--font-mono); color: #fffdf8; }
 
-.cb-message { margin: 0; padding: 0.7rem 0.8rem; font-size: 0.85rem; line-height: 1.6; border-left: 5px solid var(--accent-secondary); background: var(--surface-secondary); }
-.cb-message[data-tone="good"] { border-left-color: var(--accent-success); }
-.cb-message[data-tone="warn"] { border-left-color: var(--accent-danger); }
-.cb-challenges { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.4rem; font-size: 0.8rem; }
-.cb-challenges li { display: flex; align-items: center; gap: 0.6rem; }
-.cb-challenges li::before { content: ""; flex: none; width: 12px; height: 12px; box-shadow: inset 0 0 0 2px var(--ink); }
-.cb-challenges li.is-done::before { background: var(--accent-success); box-shadow: none; }
+.cb button { cursor: pointer; }
+.cb-message { position: absolute; top: 0.6rem; left: 50%; transform: translateX(-50%); z-index: 2; width: max-content; max-width: min(34rem, 100% - 1.2rem); box-sizing: border-box; margin: 0; padding: 0.6rem 0.9rem;
+  font-size: 0.8rem; line-height: 1.55; color: var(--ink); background: var(--surface-primary, #fffdf8); border-left: 4px solid #6fb7e8; box-shadow: 0 4px 14px rgba(30, 20, 10, 0.25); pointer-events: none; }
+.cb-message[data-tone="good"] { border-left-color: #5fbf6b; }
+.cb-message[data-tone="warn"] { border-left-color: #f08a3c; }
+.cb-actions { position: absolute; left: 50%; bottom: 0.7rem; transform: translateX(-50%); z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.7rem; width: max-content; max-width: 100%; }
+.cb-actions button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
+#full { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; }
+#full svg { width: 1.4rem; height: 1.4rem; }
 
-@media (max-width: 900px) {
-  .cb { display: flex; flex-direction: column; height: auto; min-height: 0; }
-  .cb-stage { order: 1; }
-  .cb-stage canvas { height: 52vh; }
-  .cb-side h1 { display: none; }
-  .cb-actions { position: static; padding-top: 0.4rem; }
-  .cb-side { order: 2; align-self: stretch; }
-  .cb-help { order: 3; align-self: stretch; }
-  .cb-tray { grid-template-columns: repeat(5, 1fr); gap: 0.45rem; }
-  .cb-part { height: 3.6rem; }
-  .cb-part img { transform: scale(1.35); }
-  .cb-ohms { grid-template-columns: repeat(4, 1fr); }
-  .cb-paper.pp-receipt__paper { max-height: none; }
-}
+/* ── the rails ──────────────────────────────────────────────── */
+.cb-rail { position: absolute; top: 0; bottom: 0; z-index: 3; display: flex; align-items: center; pointer-events: none; transition: transform 0.25s ease; }
+.cb-rail > * { pointer-events: auto; }
+.cb-rail--left { left: 0; }
+.cb-rail--right { right: 0; }
+.cb-rail--left.is-shut { transform: translateX(calc(-100% + 1.3rem)); }
+.cb-rail--right.is-shut { transform: translateX(calc(100% - 1.3rem)); }
+.cb-rail.is-shut .pp-receipt { visibility: hidden; }
+.cb-rail__tab { flex: none; width: 1.3rem; height: 3.2rem; padding: 0; display: grid; place-items: center; border: 0; color: var(--ink); background: var(--surface-primary, #fffdf8); box-shadow: 0 2px 6px rgba(30, 20, 10, 0.3); }
+.cb-rail__tab svg { transition: transform 0.25s ease; }
+.cb-rail.is-shut .cb-rail__tab svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .cb-rail, .cb-rail__tab svg { transition: none; } }
+.cb-rail .cb-paper { max-height: calc(100vh - 1.5rem); max-height: calc(100dvh - 1.5rem); overflow-y: auto; scrollbar-width: thin; box-sizing: border-box; }
+.cb-rail--left .cb-paper { padding: 1rem 0.8rem; }
+.cb-rail--right .pp-receipt { width: 18rem; }
+.cb.is-coding .cb-rail--right .pp-receipt { width: min(30rem, 100vw - 14rem); }
+.cb-rail--right .cb-paper { padding: 1.1rem 1.1rem 1.3rem; }
 
-.cb-message, .cb-challenges li, .cb-ohms, .cb-ohms legend { font-family: var(--font-mono); }
+/* ── the parts: the models themselves, three to a row ───────── */
+.cb-tray { display: grid; grid-template-columns: repeat(3, 3.6rem); gap: 0.5rem 0.3rem; align-items: start; }
+.cb-slot { display: grid; justify-items: center; }
+.cb-part { width: 3.6rem; height: 3rem; padding: 0; border: 0; background: none; touch-action: none; }
+.cb-part:hover { background: rgba(42, 39, 35, 0.07); }
+.cb-part[aria-pressed="true"] { background: rgba(111, 183, 232, 0.35); }
+.cb-part img:not([src]) { visibility: hidden; }
+.cb-part img { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.cb-value { font: 700 0.66rem var(--font-mono); color: var(--text-secondary); }
+/* a part carried over the parts is on its way back */
+.cb-rail--left.is-home .cb-paper { outline: 3px dashed var(--ink); outline-offset: -8px; background: #fdebb4; }
+/* the part's picture, following the finger until it is over the board */
+.cb-ghost { position: fixed; z-index: 500; width: 5rem; transform: translate(-50%, -50%); pointer-events: none; }
+.cb-ghost[hidden] { display: none; }
+
+/* ── the challenges ─────────────────────────────────────────── */
+.cb-sub { margin: 0 0 0.4rem; font-family: var(--font-display, "Unbounded", sans-serif); font-size: 0.85rem; }
+.cb-challenges { list-style: none; margin: 0; padding: 0; }
+.cb-challenges li { position: relative; padding: 0.3rem 0 0.3rem 1.5rem; font-size: 0.8rem; line-height: 1.45; }
+.cb-challenges li::before { content: ""; position: absolute; left: 0; top: 0.5rem; width: 0.7rem; height: 0.7rem; border: 2px solid var(--ink); box-sizing: border-box; }
+.cb-challenges li.is-done::before { border-color: #5fbf6b; background: #5fbf6b; }
+.cb-message, .cb-challenges li { font-family: var(--font-mono); }
 
 /* ── the code ───────────────────────────────────────────────── */
-.cb.is-coding { grid-template-columns: 11rem minmax(0, 1fr) minmax(22rem, 30rem); }
-.cb.is-coding .cb-help { align-self: stretch; }
-.cb.is-coding .cb-help .cb-paper { height: 100%; display: flex; flex-direction: column; gap: 0.7rem; }
-.cb-code { flex: 1; min-height: 22rem; display: flex; flex-direction: column; gap: 0.8rem; }
+.cb-code { display: flex; flex-direction: column; gap: 0.8rem; height: min(30rem, 62vh); margin-bottom: 1rem; }
 .cb-code[hidden], .cb-blocks[hidden], .cb-arduino[hidden] { display: none; }
 .cb-blocks, .cb-arduino { flex: 1; min-height: 0; border: 1px solid rgba(42, 39, 35, 0.18); }
 .cb-arduino { margin: 0; padding: 0.8rem; overflow: auto; font: 600 0.78rem/1.6 var(--font-mono); background: var(--surface-secondary); }
-@media (max-width: 900px) {
-  .cb.is-coding .cb-help .cb-paper { height: auto; }
-  .cb-code { height: 30rem; flex: none; }
+
+/* ── a phone ────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  .cb-tray { grid-template-columns: repeat(3, 2.4rem); gap: 0.35rem 0.1rem; }
+  .cb-part { width: 2.4rem; height: 2.4rem; }
+  .cb-value { font-size: 0.58rem; }
+  .cb-rail--left .cb-paper { padding: 0.7rem 0.55rem; }
+  .cb-rail--right .pp-receipt, .cb.is-coding .cb-rail--right .pp-receipt { width: calc(100vw - 1.8rem); }
+  .cb-message { font-size: 0.72rem; }
+  .cb-actions { gap: 0.4rem; }
 }
