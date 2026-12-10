@@ -14,10 +14,12 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
   font-size: 0.8rem; line-height: 1.55; color: var(--ink); background: var(--surface-primary, #fffdf8); box-shadow: 0 4px 14px rgba(30, 20, 10, 0.25); pointer-events: none; }
 .cb-message[data-tone="good"] { background: #dcf3d8; color: #17301a; }
 .cb-message[data-tone="warn"] { background: #ffe6cc; color: #3a2008; }
-.cb-actions { position: absolute; left: 50%; bottom: 0.7rem; transform: translateX(-50%); z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.7rem; width: max-content; max-width: 100%; }
-.cb-actions button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
-.cb-key { display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; }
-.cb-key svg { width: 1.5rem; height: 1.5rem; }
+.cb-actions { position: absolute; left: 50%; bottom: 0.7rem; transform: translateX(-50%); z-index: 2; width: max-content; max-width: 100%; }
+.cb-keys { display: flex; align-items: center; gap: 0.25rem; padding: 0.55rem 1.2rem; }
+.cb-key { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border: 0; background: none; }
+.cb-key svg { width: 1.15rem; height: 1.15rem; }
+.cb-key:hover { background: rgba(42, 39, 35, 0.08); }
+.cb-key[aria-pressed="true"] { background: rgba(111, 183, 232, 0.4); }
 .cb-back { position: absolute; top: 0.6rem; left: 0.6rem; z-index: 4; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; background: var(--surface-primary, #fffdf8); box-shadow: 0 3px 10px rgba(30, 20, 10, 0.3); }
 
 /* ── the rails ──────────────────────────────────────────────── */
@@ -75,5 +77,4 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
   .cb-rail--left .cb-paper { padding: 0.7rem 0.55rem; }
   .cb-rail--right .pp-receipt, .cb.is-coding .cb-rail--right .pp-receipt { width: calc(100vw - 1.8rem); }
   .cb-message { font-size: 0.72rem; top: 3.5rem; }
-  .cb-actions { gap: 0.4rem; }
 }
