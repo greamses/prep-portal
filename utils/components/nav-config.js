@@ -215,6 +215,15 @@ const NAV_CONFIG = [
           { text: "The Human Heart", href: "/virtual-lab/biology/heart/", description: "A beating 3D heart: turn it, take it apart, cut it open" },
         ],
       },
+      /* Build-it-yourself benches. */
+      {
+        text: "Engineering",
+        icon: I.tools,
+        description: "Build it and test it",
+        children: [
+          { text: "Circuit Bench", href: "/engineering/circuit-bench/", description: "A 3D breadboard: wire it up and light an LED" },
+        ],
+      },
       /* The workbooks are books now: they are on the Editorials shelf (below). */
       {
         text: "Learning Tools",

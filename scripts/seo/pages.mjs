@@ -38,6 +38,7 @@ export const SECTIONS = {
   workbooks: { name: "Printable workbooks", hub: "editorials/index.html" },
   games: { name: "Learning games", hub: "home/games/index.html" },
   labs: { name: "Virtual labs", hub: "virtual-lab/index.html" },
+  engineering: { name: "Engineering", hub: "engineering/index.html" },
   studio: { name: "Writing and coding" },
   read: { name: "Reading" },
 };
@@ -856,6 +857,39 @@ export const PAGES = [
       "Tests for gases with a splint and litmus, and tests for ions",
       "Separating funnel, gas syringe, gas collection and an electrolysis cell",
       "Observations written down as you work, the way a practical paper wants them",
+    ],
+  },
+
+  {
+    file: "engineering/index.html",
+    access: "free",
+    section: "engineering",
+    name: "Engineering",
+    title: "Engineering for Kids: Build and Test Circuits Online",
+    desc: "Hands-on engineering in your browser. Put parts together, switch them on and see what happens, starting with a 3D breadboard for building real circuits.",
+    intro:
+      "Engineering is learnt by building something, seeing it fail and finding out why. These benches let a child do that with no kit to buy and nothing to break.",
+    points: [
+      "Build circuits on a 3D breadboard",
+      "See why a circuit works, or why it does not",
+      "Try the challenges, or make whatever you like",
+    ],
+  },
+
+  {
+    file: "engineering/circuit-bench/index.html",
+    access: "free",
+    section: "engineering",
+    name: "Circuit Bench",
+    title: "3D Breadboard Simulator for Kids: Build a Circuit",
+    desc: "A 3D breadboard with a battery, wires, an LED, resistors and a switch. Build a circuit, press Simulate and see the light come on, or learn why it did not.",
+    intro:
+      "A breadboard is where engineers try an idea before they solder it. Put wires, an LED, a resistor and a switch into this one, connect the 9 volt battery and press Simulate. If the light stays off, the bench tells you what to look at: a gap in the loop, an LED the wrong way round, a short circuit, or too much current.",
+    points: [
+      "Complete circuits, and which holes of a breadboard are joined",
+      "Why an LED needs a resistor, and which way round it goes",
+      "How a bigger resistance makes a dimmer light",
+      "Short circuits and why they are dangerous",
     ],
   },
 

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- seo:head -->
+    <!-- Written by scripts/seo.mjs from scripts/seo/pages.mjs. Edit the registry, not this block. -->
+    <title>Engineering for Kids: Build and Test Circuits Online | Prep Portal</title>
+    <meta name="description" content="Hands-on engineering in your browser. Put parts together, switch them on and see what happens, starting with a 3D breadboard for building real circuits." />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://www.prepportal.com.ng/engineering/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Prep Portal" />
+    <meta property="og:locale" content="en_NG" />
+    <meta property="og:url" content="https://www.prepportal.com.ng/engineering/" />
+    <meta property="og:title" content="Engineering for Kids: Build and Test Circuits Online" />
+    <meta property="og:description" content="Hands-on engineering in your browser. Put parts together, switch them on and see what happens, starting with a 3D breadboard for building real circuits." />
+    <meta property="og:image" content="https://www.prepportal.com.ng/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Engineering for Kids: Build and Test Circuits Online" />
+    <meta name="twitter:description" content="Hands-on engineering in your browser. Put parts together, switch them on and see what happens, starting with a 3D breadboard for building real circuits." />
+    <meta name="twitter:image" content="https://www.prepportal.com.ng/og-image.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/engineering/#page","url":"https://www.prepportal.com.ng/engineering/","name":"Engineering for Kids: Build and Test Circuits Online","description":"Hands-on engineering in your browser. Put parts together, switch them on and see what happens, starting with a 3D breadboard for building real circuits.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Engineering","teaches":["Build circuits on a 3D breadboard","See why a circuit works, or why it does not","Try the challenges, or make whatever you like"],"isAccessibleForFree":true,"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Engineering","item":"https://www.prepportal.com.ng/engineering/"}]}]}</script>
+    <link rel="stylesheet" href="/utils/components/about.css" />
+    <!-- /seo:head -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="/logo/logo-light.svg" />
+    <link rel="manifest" href="/manifest.json" />
+    <meta name="theme-color" content="#7cc47c" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;600;700&family=Shantell+Sans:wght@600;700&display=swap" rel="stylesheet" />
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js",
+          "firebase/storage": "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js"
+        }
+      }
+    </script>
+    <script src="/utils/components/loader.js"></script>
+    <link rel="stylesheet" href="/utils/components/nav.css" />
+    <link rel="stylesheet" href="/utils/components/components.css" />
+    <link rel="stylesheet" href="/utils/components/sticky-ui.css" />
+    <style>
+      body { margin: 0; background: var(--app-bg, #f0ece3); color: var(--ink); font-family: var(--font-mono); }
+      .eng-paint { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: 0.26; }
+      .eng-paint svg { width: 100%; height: 100%; display: block; }
+      [data-theme="dark"] .eng-paint { opacity: 0.15; }
+      .eng { position: relative; z-index: 1; max-width: 62rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+      .eng h1 { font-family: var(--font-display); font-size: var(--text-h1, 2rem); margin: 0 0 1.5rem; }
+      .eng-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.5rem; }
+      .eng-card { color: inherit; text-decoration: none; }
+      .eng-card img { display: block; width: 100%; height: auto; }
+      .eng-card h2 { font-family: var(--font-display); font-size: 1.1rem; margin: 0.9rem 0 0.4rem; }
+      .eng-card p { margin: 0; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.6; }
+    </style>
+  </head>
+  <body>
+    <nav class="site-nav" data-nav="main"></nav>
+    <div class="eng-paint" id="paint" aria-hidden="true"></div>
+    <main class="eng">
+      <h1>Engineering</h1>
+      <div class="eng-grid">
+        <a class="eng-card pp-receipt" href="circuit-bench/">
+          <div class="pp-receipt__paper">
+            <img src="circuit-bench/thumb.jpg" width="800" height="400" alt="A 3D breadboard with a battery, switch, resistor and a lit LED" />
+            <h2>Circuit Bench</h2>
+            <p>Wire up a breadboard, light an LED, and find out why a circuit does or does not work.</p>
+          </div>
+        </a>
+      </div>
+    </main>
+    <script type="module" src="/utils/components/nav-builder.js"></script>
+    <script type="module">
+      import { heroPaint } from "/utils/components/nav-icons.js";
+      document.getElementById("paint").innerHTML = heroPaint();
+    </script>
+    <!-- seo:about -->
+    <section id="pp-about" class="pp-about" data-access="free">
+      <nav class="pp-about-crumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Engineering</span>
+      </nav>
+      <h2 class="pp-about-title">Engineering for Kids: Build and Test Circuits Online</h2>
+      <p class="pp-about-intro">Engineering is learnt by building something, seeing it fail and finding out why. These benches let a child do that with no kit to buy and nothing to break.</p>
+      <ul class="pp-about-points">
+        <li>Build circuits on a 3D breadboard</li>
+        <li>See why a circuit works, or why it does not</li>
+        <li>Try the challenges, or make whatever you like</li>
+      </ul>
+      <h2 class="pp-about-more">More engineering</h2>
+      <ul class="pp-about-links">
+        <li><a href="/engineering/circuit-bench/">Circuit Bench</a></li>
+      </ul>
+    </section>
+    <!-- /seo:about -->
+  </body>
+</html>
