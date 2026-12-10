@@ -10,7 +10,7 @@ import { createBench, shift, offset } from "./bench.js";
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
 const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5 };
-const IDLE = "Drag a part onto the board. Drag one end to move just that end, or drag it back to the parts to put it away.";
+const IDLE = "Drag a part onto the board. For power, drop a wire on a battery stud, then drag its other end into a hole.";
 const TOOLS = {
   wire: "Drag the wire onto the board, or tap where it starts and where it ends.",
   resistor: "Drag it onto the board, or tap two holes for its legs.",
@@ -129,7 +129,14 @@ let down = null;
 
 /* where a held part would land if let go over `hole`: centred under the finger */
 function landing(type, hole) {
-  if (!hole || isPost(hole)) return null;
+  if (!hole) return null;
+  if (isPost(hole)) {
+    if (type !== "wire") return null;
+    // the other end waits in the nearest handy hole, to be dragged where it is wanted
+    const row = { "bat+": "tp", "bat-": "tn", u5v: "bp", ugnd: "bn" }[hole] || "a";
+    for (let c = 1; c <= 30; c++) if (!taken(row + c)) return [hole, row + c];
+    return null;
+  }
   const half = Math.floor(SPAN[type] / 2);
   const a = shift(hole, -half) || shift(hole, 1 - +hole.replace(/\D/g, ""));
   const b = a && shift(a, SPAN[type]);
@@ -309,7 +316,7 @@ $("run").addEventListener("click", () => {
   running = !running;
   if (running) startCode(); else stopCode();
   $("run").setAttribute("aria-pressed", String(running));
-  $("run").textContent = running ? "Stop" : "Simulate";
+  face("run", running ? UI.pause : UI.play, running ? "Stop" : "Simulate");
   update();
 });
 $("clear").addEventListener("click", () => {
@@ -344,7 +351,7 @@ function fitStage() {
   };
   bench?.frame({
     left: taken("parts"), right: taken("help"),
-    top: $("message").offsetHeight + 16, bottom: $("actions").offsetHeight + 16,
+    top: $("message").offsetTop + $("message").offsetHeight + 8, bottom: $("actions").offsetHeight + 16,
   });
 }
 
@@ -371,6 +378,17 @@ for (const id of ["parts", "help"]) {
   $(id).querySelector(".cb-rail__tab").addEventListener("click", () => slide(id, !$(id).classList.contains("is-shut")));
 }
 
+/* a key shows its picture only; the words are its tip */
+function face(id, icon, name) {
+  $(id).innerHTML = icon(24);
+  $(id).setAttribute("aria-label", name);
+  $(id).dataset.tip = name;
+}
+document.addEventListener("fullscreenchange", () => {
+  const on = !!document.fullscreenElement;
+  face("full", on ? UI.shrink : UI.expand, on ? "Leave full screen" : "Full screen");
+});
+
 $("full").addEventListener("click", () => {
   if (document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen?.().catch(() => say("This browser will not go full screen.", "warn"));
@@ -378,7 +396,12 @@ $("full").addEventListener("click", () => {
 
 $("challenges").innerHTML = CHALLENGES.map((c) => `<li data-challenge="${c.id}">${c.title}</li>`).join("");
 mountTooltips();
-$("full").innerHTML = UI.expand(22);
+face("run", UI.play, "Simulate");
+face("code", UI.puzzles, "Code the controller");
+face("view", UI.recentre, "Look at the whole bench again");
+face("clear", UI.trash, "Clear the board");
+face("full", UI.expand, "Full screen");
+document.querySelector(".cb-back").innerHTML = UI.arrowLeft(22);
 pick(null);
 {
   let was = {};

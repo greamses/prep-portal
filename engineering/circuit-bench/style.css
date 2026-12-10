@@ -10,14 +10,15 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
 .cb-loading { position: absolute; inset: 45% 0 auto; margin: 0; text-align: center; font: 700 0.9rem var(--font-mono); color: #fffdf8; }
 
 .cb button { cursor: pointer; }
-.cb-message { position: absolute; top: 0.6rem; left: 50%; transform: translateX(-50%); z-index: 2; width: max-content; max-width: min(34rem, 100% - 1.2rem); box-sizing: border-box; margin: 0; padding: 0.6rem 0.9rem;
-  font-size: 0.8rem; line-height: 1.55; color: var(--ink); background: var(--surface-primary, #fffdf8); border-left: 4px solid #6fb7e8; box-shadow: 0 4px 14px rgba(30, 20, 10, 0.25); pointer-events: none; }
-.cb-message[data-tone="good"] { border-left-color: #5fbf6b; }
-.cb-message[data-tone="warn"] { border-left-color: #f08a3c; }
+.cb-message { position: absolute; top: 0.6rem; left: 50%; transform: translateX(-50%); z-index: 2; width: max-content; max-width: min(34rem, 100% - 1.2rem); box-sizing: border-box; margin: 0; padding: 0.6rem 0.9rem; text-align: center;
+  font-size: 0.8rem; line-height: 1.55; color: var(--ink); background: var(--surface-primary, #fffdf8); box-shadow: 0 4px 14px rgba(30, 20, 10, 0.25); pointer-events: none; }
+.cb-message[data-tone="good"] { background: #dcf3d8; color: #17301a; }
+.cb-message[data-tone="warn"] { background: #ffe6cc; color: #3a2008; }
 .cb-actions { position: absolute; left: 50%; bottom: 0.7rem; transform: translateX(-50%); z-index: 2; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.7rem; width: max-content; max-width: 100%; }
 .cb-actions button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; }
-#full { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; }
-#full svg { width: 1.4rem; height: 1.4rem; }
+.cb-key { display: grid; place-items: center; width: 3rem; height: 3rem; padding: 0; }
+.cb-key svg { width: 1.5rem; height: 1.5rem; }
+.cb-back { position: absolute; top: 0.6rem; left: 0.6rem; z-index: 4; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; background: var(--surface-primary, #fffdf8); box-shadow: 0 3px 10px rgba(30, 20, 10, 0.3); }
 
 /* ── the rails ──────────────────────────────────────────────── */
 .cb-rail { position: absolute; top: 0; bottom: 0; z-index: 3; display: flex; align-items: center; pointer-events: none; transition: transform 0.25s ease; }
@@ -73,6 +74,6 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
   .cb-value { font-size: 0.58rem; }
   .cb-rail--left .cb-paper { padding: 0.7rem 0.55rem; }
   .cb-rail--right .pp-receipt, .cb.is-coding .cb-rail--right .pp-receipt { width: calc(100vw - 1.8rem); }
-  .cb-message { font-size: 0.72rem; }
+  .cb-message { font-size: 0.72rem; top: 3.5rem; }
   .cb-actions { gap: 0.4rem; }
 }
