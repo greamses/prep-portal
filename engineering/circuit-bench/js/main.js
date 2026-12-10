@@ -2,7 +2,9 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { heroPaint } from "/utils/components/nav-icons.js";
-import { simulate, explain, CHALLENGES } from "./circuit.js";
+import { simulate, explain, isPost, CHALLENGES } from "./circuit.js";
+import { run, toArduino } from "./program.js";
+import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset } from "./bench.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
@@ -24,6 +26,8 @@ const tray = $("tray");
 let parts = [], burnt = new Set(), done = new Set();
 let tool = "wire", first = null, running = false, nextId = 1;
 let bench = null;
+let program = [], blocks = null; // the code's steps, and the saved workspace
+let pins = {}, runner = null, timer = null, wasLit = false, blinks = 0;
 
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
@@ -32,12 +36,14 @@ try {
     burnt = new Set(saved.burnt);
     done = new Set(saved.done);
     nextId = saved.nextId;
+    program = saved.program || [];
+    blocks = saved.blocks || null;
   }
 } catch { /* a fresh bench */ }
 
 const keep = () => {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ parts, burnt: [...burnt], done: [...done], nextId }));
+    localStorage.setItem(KEY, JSON.stringify({ parts, burnt: [...burnt], done: [...done], nextId, program, blocks }));
   } catch { /* storage full or off */ }
 };
 
@@ -47,21 +53,25 @@ const say = (text, tone = "info") => {
 };
 
 /* a board hole takes one leg; a battery post takes any number of wires */
-const taken = (hole, except) => !hole.startsWith("bat")
+const taken = (hole, except) => !isPost(hole)
   && parts.some((p) => p.id !== except && (p.a === hole || p.b === hole));
 
 function update({ quiet = false } = {}) {
   const leds = new Map();
   let res = null;
   if (running) {
-    res = simulate(parts, burnt);
+    res = simulate(parts, burnt, pins);
     res.burntNow.forEach((id) => burnt.add(id));
     for (const [id, s] of res.leds) {
       const brightness = s.current > 0.0005 ? Math.min(1, 0.2 + 0.8 * Math.sqrt(s.current / 0.021)) : 0;
       leds.set(id, { brightness, burnt: burnt.has(id) });
     }
-    for (const c of CHALLENGES) if (!res.short && c.met(parts, res, burnt)) done.add(c.id);
-    const note = explain(parts, res, burnt);
+    for (const c of CHALLENGES) if (!res.short && c.met(parts, res, burnt, pins)) done.add(c.id);
+    // blinking: the light going out twice while the code is driving a pin
+    const isLit = [...leds.values()].some((l) => l.brightness);
+    if (wasLit && !isLit && Object.keys(pins).length && ++blinks >= 2) done.add("blink");
+    wasLit = isLit;
+    const note = explain(parts, res, burnt, pins);
     say(note.text, note.tone);
   } else {
     for (const id of burnt) leds.set(id, { brightness: 0, burnt: true });
@@ -71,7 +81,7 @@ function update({ quiet = false } = {}) {
     const li = document.querySelector(`[data-challenge="${c.id}"]`);
     li.classList.toggle("is-done", done.has(c.id));
   }
-  bench?.show(parts, { leds });
+  bench?.show(parts, { leds, pins });
   keep();
 }
 
@@ -87,7 +97,7 @@ function pick(name) {
 function place(type, a, b) {
   if (!a || !b || a === b) return say("A part needs two different holes.", "warn");
   if (taken(a) || taken(b)) return say("There is already a leg in that hole. Use another one in the same column: they are joined.", "warn");
-  if (type !== "wire" && (a.startsWith("bat") || b.startsWith("bat"))) return say("Only wires go to the battery. Run a wire from it to the board first.", "warn");
+  if (type !== "wire" && (isPost(a) || isPost(b))) return say("Only wires go to the battery and the controller. Run a wire to the board first.", "warn");
   const part = { id: `p${nextId++}`, type, a, b };
   if (type === "resistor") part.ohms = +document.querySelector("[name=ohms]:checked").value;
   if (type === "switch") part.on = false;
@@ -156,7 +166,7 @@ function pointerUp(e) {
 function drag(part, from, to) {
   const step = from && to && offset(from, to);
   if (!step) return;
-  const ends = ["a", "b"].map((k) => (part[k].startsWith("bat") ? part[k] : shift(part[k], ...step)));
+  const ends = ["a", "b"].map((k) => (isPost(part[k]) ? part[k] : shift(part[k], ...step)));
   if (ends.some((h) => !h || taken(h, part.id))) return say("It will not fit there.", "warn");
   [part.a, part.b] = ends;
   update();
@@ -186,8 +196,57 @@ document.addEventListener("pointerup", (e) => {
 /* a finger that began on the tray keeps its events there: let them go */
 tray.addEventListener("gotpointercapture", (e) => e.target.releasePointerCapture(e.pointerId));
 
+/* ── the code ────────────────────────────────────────────────── */
+function stopCode() {
+  clearTimeout(timer);
+  runner = null;
+  pins = {};
+  wasLit = false;
+  blinks = 0;
+}
+
+function startCode() {
+  stopCode();
+  if (!program.length) return;
+  const mine = (runner = run(program, pins, (pin) => simulate(parts, burnt, pins).high[pin]));
+  const next = () => {
+    if (runner !== mine) return;
+    const step = mine.next();
+    update();
+    if (!step.done) timer = setTimeout(next, Math.max(20, step.value * 1000));
+  };
+  next();
+}
+
+let editor = null;
+function openCode(open) {
+  document.querySelector(".cb").classList.toggle("is-coding", open);
+  $("code").setAttribute("aria-pressed", String(open));
+  $("codePane").hidden = !open;
+  if (!open || editor) return;
+  editor = createBlocks($("blocks"), blocks, (steps, state) => {
+    const changed = JSON.stringify(steps) !== JSON.stringify(program);
+    program = steps;
+    blocks = state;
+    $("arduino").textContent = toArduino(program);
+    keep();
+    if (changed && running) { startCode(); update(); }
+  }).catch(() => {
+    editor = null;
+    say("The blocks could not load. Check your connection and press Code again.", "warn");
+  });
+}
+$("code").addEventListener("click", () => openCode($("codePane").hidden));
+$("sketch").addEventListener("click", () => {
+  const show = $("arduino").hidden;
+  $("arduino").hidden = !show;
+  $("blocks").hidden = show;
+  $("sketch").textContent = show ? "Show blocks" : "Show Arduino code";
+});
+
 $("run").addEventListener("click", () => {
   running = !running;
+  if (running) startCode(); else stopCode();
   $("run").setAttribute("aria-pressed", String(running));
   $("run").textContent = running ? "Stop" : "Simulate";
   update();

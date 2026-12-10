@@ -1,7 +1,7 @@
 /* The 3D bench (Babylon): the breadboard, the battery, the parts on it, and
    finding what is under the finger. It draws what it is given and knows
    nothing about electricity. */
-import { COLS } from "./circuit.js";
+import { COLS, isPost } from "./circuit.js";
 
 /* where every hole is, in board units (one unit = one hole spacing) */
 const ROWS = {
@@ -11,7 +11,11 @@ const ROWS = {
 const ORDER = Object.keys(ROWS); // front to back
 const BOARD_W = COLS + 3, BOARD_D = 18.4, TOP = 0.8;
 const xOf = (col) => col - (COLS + 1) / 2;
-const POSTS = { "bat+": { x: -21, z: 1.2 }, "bat-": { x: -21, z: -1.2 } };
+const PINS = [["u5v", "5V"], ["u2", "2"], ["u3", "3"], ["u4", "4"], ["u5", "5"], ["ugnd", "GND"]];
+const POSTS = {
+  "bat+": { x: -21, z: 6.9 }, "bat-": { x: -21, z: 4.5 },
+  ...Object.fromEntries(PINS.map(([id], i) => [id, { x: -21, z: 1.4 - i * 1.8 }])),
+};
 
 export const HOLES = new Map();
 for (const row of ORDER) for (let c = 1; c <= COLS; c++) HOLES.set(row + c, { x: xOf(c), z: ROWS[row] });
@@ -117,24 +121,33 @@ export function createBench(canvas, B) {
   const tube = (path, radius, material, meta, parent) =>
     fit(B.MeshBuilder.CreateTube("tube", { path, radius, tessellation: 10, cap: B.Mesh.CAP_ALL }, scene), material, meta, parent);
 
-  /* flat writing that always faces the child */
+  /* flat writing that always faces the child; each one is made once */
+  const inks = new Map();
+  function labelMat(text, ink, paper) {
+    const key = `${text}|${ink}|${paper}`;
+    if (!inks.has(key)) {
+      const tex = new B.DynamicTexture("label", { width: 128, height: 128 }, scene, true);
+      tex.hasAlpha = true;
+      const g = tex.getContext();
+      g.fillStyle = paper;
+      g.fillRect(14, 14, 100, 100);
+      const px = text.length > 2 ? 54 : text.length > 1 ? 76 : 92;
+      tex.drawText(text, null, 64 + px * 0.36, `700 ${px}px 'JetBrains Mono', monospace`, ink, null);
+      const material = new B.StandardMaterial("labelMat", scene);
+      material.diffuseTexture = tex;
+      material.emissiveTexture = tex;
+      material.useAlphaFromDiffuseTexture = true;
+      material.disableLighting = true;
+      inks.set(key, material);
+    }
+    return inks.get(key);
+  }
   function label(text, at, size, parent, ink = "#2a2723", paper = "#ffffff") {
-    const tex = new B.DynamicTexture("label", { width: 128, height: 128 }, scene, true);
-    tex.hasAlpha = true;
-    const g = tex.getContext();
-    g.fillStyle = paper;
-    g.fillRect(14, 14, 100, 100);
-    tex.drawText(text, null, 98, "700 92px 'JetBrains Mono', monospace", ink, null);
     const m = B.MeshBuilder.CreatePlane("label", { size }, scene);
-    const material = new B.StandardMaterial("labelMat", scene);
-    material.diffuseTexture = tex;
-    material.emissiveTexture = tex;
-    material.useAlphaFromDiffuseTexture = true;
-    material.disableLighting = true;
     m.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
     m.position = at;
     m.isPickable = false;
-    return fit(m, material, null, parent);
+    return fit(m, labelMat(text, ink, paper), null, parent);
   }
 
   /* ── the board and the battery ─────────────────────────────── */
@@ -147,10 +160,21 @@ export function createBench(canvas, B) {
   faceMat.specularColor = B.Color3.Black();
   face.material = faceMat;
 
-  box("battery", 6, 3.4, 5.6, V(-23, 1.7, 0), mat("#34302b"));
-  box("batteryBand", 6.05, 0.7, 5.65, V(-23, 1.1, 0), mat("#f4c95d"));
-  label("9V", V(-24, 5, 0), 2.4);
-  for (const [id, p] of Object.entries(POSTS)) {
+  box("battery", 6, 3.4, 5.6, V(-23, 1.7, 5.7), mat("#34302b"));
+  box("batteryBand", 6.05, 0.7, 5.65, V(-23, 1.1, 5.7), mat("#f4c95d"));
+  label("9V", V(-24, 5, 5.7), 2.4);
+  box("controller", 6, 1, 11.4, V(-22.6, 0.5, -3.1), mat("#2f7d6d"));
+  box("chip", 2.4, 0.5, 2.4, V(-23.8, 1.25, -3.1), mat("#2a2723"));
+  box("usb", 1.8, 1, 2, V(-25.2, 1.4, 1), mat("#b9bcc2"));
+  for (const [id, text] of PINS) {
+    const p = POSTS[id];
+    const post = B.MeshBuilder.CreateCylinder(id, { diameter: 0.9, height: 0.9 }, scene);
+    post.position = V(p.x, 1.45, p.z);
+    fit(post, mat(id === "u5v" ? "#d9534f" : id === "ugnd" ? "#4a4640" : "#f4c95d"), { hole: id });
+    label(text, V(p.x - 1.4, 2.1, p.z), 1.2);
+  }
+  for (const id of ["bat+", "bat-"]) {
+    const p = POSTS[id];
     const plus = id === "bat+";
     const post = B.MeshBuilder.CreateCylinder(id, { diameter: 1, height: 0.9 }, scene);
     post.position = V(p.x, 3.7, p.z);
@@ -159,7 +183,7 @@ export function createBench(canvas, B) {
   }
   const holeTop = (id) => {
     const p = HOLES.get(id);
-    return id.startsWith("bat") ? V(p.x, 4.1, p.z) : V(p.x, TOP, p.z);
+    return V(p.x, id.startsWith("bat") ? 4.1 : isPost(id) ? 1.9 : TOP, p.z);
   };
 
   const marker = B.MeshBuilder.CreateTorus("marker", { diameter: 0.95, thickness: 0.18, tessellation: 24 }, scene);
@@ -172,8 +196,8 @@ export function createBench(canvas, B) {
   const BANDS = ["#1d1b18", "#7a4a21", "#d9534f", "#f0883e", "#f1d132", "#4faf5a", "#3d8bd9", "#9b6bd1", "#8a847a", "#ffffff"];
   const wireColour = (p, i) => {
     const ends = [p.a, p.b];
-    if (ends.some((h) => h === "bat+" || /^[tb]p/.test(h))) return "#d9534f";
-    if (ends.some((h) => h === "bat-" || /^[tb]n/.test(h))) return "#3a362f";
+    if (ends.some((h) => h === "bat+" || h === "u5v" || /^[tb]p/.test(h))) return "#d9534f";
+    if (ends.some((h) => h === "bat-" || h === "ugnd" || /^[tb]n/.test(h))) return "#3a362f";
     return WIRES[i % WIRES.length];
   };
   /* a leg goes up out of its hole and bends in to the body */
@@ -240,6 +264,10 @@ export function createBench(canvas, B) {
     drawn?.dispose(false, false);
     drawn = new B.TransformNode("parts", scene);
     parts.forEach((p, i) => draw(p, i, look, drawn));
+    // a pin the code has switched on glows
+    for (const [id, on] of Object.entries(look.pins || {})) {
+      if (on) box("live", 0.7, 0.25, 0.7, V(POSTS[id].x + 1, 1.15, POSTS[id].z), mat("#7dff9a", 0.9), null, drawn);
+    }
   }
 
   /** What is at (clientX, clientY): { hole, part } (either may be null). */
@@ -261,7 +289,7 @@ export function createBench(canvas, B) {
       const p = ray.origin.add(ray.direction.scale(t));
       let best = 0.75;
       for (const [id, h] of HOLES) {
-        if (id.startsWith("bat")) continue;
+        if (isPost(id)) continue;
         const d = Math.hypot(h.x - p.x, h.z - p.z);
         if (d < best) { best = d; hole = id; }
       }
@@ -289,7 +317,7 @@ export function createBench(canvas, B) {
   }
 
   engine.runRenderLoop(() => scene.render());
-  new ResizeObserver(() => engine.resize()).observe(canvas);
+  new ResizeObserver(() => { engine.resize(); frame(); }).observe(canvas); // the whole bench stays in view
   frame();
 
   return {

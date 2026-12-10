@@ -5,15 +5,19 @@
      "a5" … "j5"           the board: a–e of a column are joined, so are f–j
      "tp5" "tn5" "bp5" "bn5"  the long + and − strips, top and bottom
      "bat+" "bat-"         the battery's two posts
+     "u5v" "ugnd"          the controller board's 5 V and ground
+     "u2" … "u5"           its pins, driven or read by the code
    LED: a is the + leg (anode). Switch: on = pressed. Resistor: ohms. */
 
 export const COLS = 30;
 export const VOLTS = 9;
 const R_BATTERY = 1, R_WIRE = 0.01, LED_DROP = 2, R_LED = 10;
+const R_PIN = 25, PIN_VOLTS = 5, SIGNAL = ["u2", "u3", "u4", "u5"];
+export const isPost = (hole) => hole.startsWith("bat") || hole.startsWith("u");
 export const LED_MAX = 0.03; // amps; more than this and it burns out
 
 export function nodeOf(hole) {
-  if (hole === "bat+" || hole === "bat-") return hole;
+  if (isPost(hole)) return hole;
   const rail = /^([tb][pn])\d+$/.exec(hole);
   if (rail) return rail[1];
   const m = /^([a-j])(\d+)$/.exec(hole);
@@ -44,7 +48,7 @@ function gauss(G, i) {
   return v;
 }
 
-function voltages(parts, on) {
+function voltages(parts, on, pins) {
   const index = new Map();
   const at = (node) => {
     if (node === "bat-") return -1;
@@ -52,6 +56,9 @@ function voltages(parts, on) {
     return index.get(node);
   };
   at("bat+");
+  at("u5v");
+  at("ugnd");
+  SIGNAL.forEach(at);
   for (const p of parts) { at(nodeOf(p.a)); at(nodeOf(p.b)); }
   const n = index.size;
   const G = Array.from({ length: n }, () => new Array(n).fill(0));
@@ -66,6 +73,18 @@ function voltages(parts, on) {
 
   join(at("bat+"), -1, 1 / R_BATTERY);
   feed(at("bat+"), VOLTS / R_BATTERY);
+  // the controller: its 5 V, and each pin either driven by the code or listening
+  const gnd = at("ugnd");
+  const source = (x, volts, ohms) => {
+    join(x, gnd, 1 / ohms);
+    feed(x, volts / ohms);
+    feed(gnd, -volts / ohms);
+  };
+  source(at("u5v"), PIN_VOLTS, 1);
+  for (const pin of SIGNAL) {
+    if (pin in pins) source(at(pin), pins[pin] ? PIN_VOLTS : 0, R_PIN);
+    else join(at(pin), gnd, 1e-6);
+  }
   for (const p of parts) {
     const x = at(nodeOf(p.a)), y = at(nodeOf(p.b));
     if (p.type === "wire" || (p.type === "switch" && p.on)) join(x, y, 1 / R_WIRE);
@@ -81,12 +100,12 @@ function voltages(parts, on) {
 }
 
 /** One steady state. LEDs in `burnt` are broken (open). */
-function steady(parts, burnt) {
+function steady(parts, burnt, pins) {
   const leds = parts.filter((p) => p.type === "led" && !burnt.has(p.id));
   const on = new Set();
   let V;
   for (let pass = 0; pass < 24; pass++) {
-    V = voltages(parts, on);
+    V = voltages(parts, on, pins);
     let changed = false;
     // one change at a time, so two LEDs side by side cannot chase each other
     for (const p of leds) {
@@ -105,31 +124,39 @@ function steady(parts, burnt) {
     const current = on.has(p.id) ? (drop - LED_DROP) / R_LED : 0;
     state.set(p.id, { current, reversed: drop < -0.5, burnt: burnt.has(p.id) });
   }
-  return { leds: state, battery: (VOLTS - V("bat+")) / R_BATTERY };
+  const above = (post) => V(post) - V("ugnd");
+  const supply = PIN_VOLTS - above("u5v"); // amps, through its 1 ohm
+  const pinShort = SIGNAL.some((pin) => pins[pin] && (PIN_VOLTS - above(pin)) / R_PIN > 0.1);
+  return {
+    leds: state,
+    battery: (VOLTS - V("bat+")) / R_BATTERY,
+    supply, pinShort,
+    high: Object.fromEntries(SIGNAL.map((pin) => [pin, above(pin) > 2.5])),
+  };
 }
 
 /** Run the bench. Returns the state of every LED, the battery current, whether
  *  it is a short circuit, and the ids of LEDs that burnt out just now. */
-export function simulate(parts, burnt = new Set()) {
+export function simulate(parts, burnt = new Set(), pins = {}) {
   const broken = new Set(burnt);
   const fresh = [];
-  let res = steady(parts, broken);
+  let res = steady(parts, broken, pins);
   for (;;) {
     // the one carrying the most goes first
     const worst = [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
     if (!worst) break;
     broken.add(worst[0]);
     fresh.push(worst[0]);
-    res = steady(parts, broken);
+    res = steady(parts, broken, pins);
   }
-  return { ...res, burntNow: fresh, short: res.battery > 1 };
+  return { ...res, burntNow: fresh, short: res.battery > 1 || res.supply > 1 || res.pinShort };
 }
 
 const lit = (res) => [...res.leds.values()].filter((s) => s.current > 0.0005);
 const setSwitches = (parts, on) => parts.map((p) => (p.type === "switch" ? { ...p, on } : p));
 
 /** What to tell the child: { tone: "good" | "warn" | "info", text }. */
-export function explain(parts, res, burnt = new Set()) {
+export function explain(parts, res, burnt = new Set(), pins = {}) {
   const say = (tone, text) => ({ tone, text });
   if (res.short) return say("warn", "Short circuit! The current can go straight from + back to − with nothing in the way. Take that wire out: a real battery would get very hot.");
   if (res.burntNow.length || [...res.leds.keys()].some((id) => burnt.has(id))) {
@@ -138,16 +165,19 @@ export function explain(parts, res, burnt = new Set()) {
   const on = lit(res);
   if (on.length) {
     const ma = Math.max(...on.map((s) => s.current)) * 1000;
-    return say("good", `It lights! ${ma.toFixed(0)} mA is going through the LED. ${ma < 9 ? "A big resistor lets only a little through, so it is dim." : "A smaller resistance would make it brighter, a bigger one dimmer."}`);
+    return say("good", `It lights! ${ma.toFixed(0)} mA is going through the LED. ${ma < 7.5 ? "A big resistor lets only a little through, so it is dim." : "A smaller resistance would make it brighter, a bigger one dimmer."}`);
   }
   const wired = (post) => parts.some((p) => p.a === post || p.b === post);
-  if (!wired("bat+") || !wired("bat-")) return say("info", "Start at the battery: run one wire from + and one from − to the board.");
+  const battery = wired("bat+") && wired("bat-");
+  const board = wired("ugnd") && ["u5v", ...SIGNAL].some(wired);
+  if (!battery && !board) return say("info", "Start with power: wire + and − from the battery to the board, or a pin and GND from the controller.");
   if (!res.leds.size) return say("info", "Now add an LED so you can see the electricity.");
   if (parts.some((p) => p.type === "switch" && !p.on)) {
-    const closed = simulate(setSwitches(parts, true), burnt);
+    const closed = simulate(setSwitches(parts, true), burnt, pins);
     if (lit(closed).length || closed.burntNow.length) return say("info", "The switch is off. Choose Move, then tap the switch to press it.");
   }
   if ([...res.leds.values()].some((s) => s.reversed)) return say("warn", "The LED is the wrong way round. It only lets current in at its + leg and out at its − leg.");
+  if (!battery && !wired("u5v") && !Object.values(pins).some(Boolean)) return say("info", "Your pin is off. The light comes on when your code turns it on.");
   return say("info", "No light yet. Follow the path with your finger: from + through every part and back to −. Where is the gap? Holes a to e in one column are joined, and so are f to j.");
 }
 
@@ -155,9 +185,11 @@ export const CHALLENGES = [
   { id: "light", title: "Light the LED", met: (parts, res) => lit(res).length > 0 },
   {
     id: "switch", title: "Turn it on and off with a switch",
-    met: (parts, res, burnt) => parts.some((p) => p.type === "switch")
-      && lit(simulate(setSwitches(parts, true), burnt)).length > 0
-      && lit(simulate(setSwitches(parts, false), burnt)).length === 0,
+    met: (parts, res, burnt, pins) => parts.some((p) => p.type === "switch")
+      && lit(simulate(setSwitches(parts, true), burnt, pins)).length > 0
+      && lit(simulate(setSwitches(parts, false), burnt, pins)).length === 0,
   },
-  { id: "dim", title: "Make a dim light", met: (parts, res) => lit(res).length > 0 && lit(res).every((s) => s.current < 0.009) },
+  // met by watching it: main.js counts the light going off while code runs
+  { id: "blink", title: "Make it blink with code", met: () => false },
+  { id: "dim", title: "Make a dim light", met: (parts, res) => lit(res).length > 0 && lit(res).every((s) => s.current < 0.0075) },
 ];
