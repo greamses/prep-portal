@@ -326,7 +326,13 @@ function loopOnRule(loop, parent) {
 /* ── slotted masses ──────────────────────────────────────────── */
 const SLOT = 0.3; // the slot's width; it runs from the back edge to the middle
 const N = 1024, BAND = 200; // the mass's picture: the top face in a 768 square, the edge along the bottom
-const TONES = { 1: [228, 231, 235], 2: [236, 196, 112], 5: [222, 172, 98] }; // nickel plate, bright brass, old brass
+/* silver (nickel plate), gold (polished brass) and black (blackened steel, where
+   the engraving cuts through to bright steel) */
+const FINISH = {
+  1: { tone: [228, 231, 235], metal: 255, rough: 34, cut: "rgba(60,60,66,0.3)" },
+  2: { tone: [236, 196, 112], metal: 255, rough: 34, cut: "rgba(60,45,25,0.28)" },
+  5: { tone: [34, 34, 38], metal: 110, rough: 64, cut: "rgba(212,214,218,0.85)" },
+};
 const looks = new Map();
 
 /* the turned metal of a mass, with its value engraved on the top and on the edge:
@@ -339,10 +345,11 @@ function massLook(kg) {
   const sheet = () => Object.assign(document.createElement("canvas"), { width: N, height: N });
   const colour = sheet(), rough = sheet(), height = sheet();
   const gc = colour.getContext("2d"), gr = rough.getContext("2d"), gh = height.getContext("2d");
-  const [cr, cg, cb] = TONES[kg] || TONES[1];
+  const finish = FINISH[kg] || FINISH[1], [cr, cg, cb] = finish.tone;
+  const shine = () => `rgb(255,${Math.round(finish.rough + rnd() * 30)},${finish.metal})`;
   gc.fillStyle = `rgb(${cr},${cg},${cb})`;
   gc.fillRect(0, 0, N, N);
-  gr.fillStyle = "rgb(255,44,255)"; // red: no shade, green: roughness, blue: all metal
+  gr.fillStyle = `rgb(255,${finish.rough + 10},${finish.metal})`; // red: no shade, green: roughness, blue: how metal
   gr.fillRect(0, 0, N, N);
   gh.fillStyle = "#fff";
   gh.fillRect(0, 0, N, N);
@@ -355,7 +362,7 @@ function massLook(kg) {
     gc.strokeStyle = `rgba(${lift > 0 ? 255 : 0},${lift > 0 ? 255 : 0},${lift > 0 ? 255 : 0},${Math.abs(lift) / 260})`;
     gc.lineWidth = 2;
     gc.beginPath(); gc.arc(C, C, k, 0, Math.PI * 2); gc.stroke();
-    gr.strokeStyle = `rgb(255,${Math.round(34 + rnd() * 30)},255)`;
+    gr.strokeStyle = shine();
     gr.lineWidth = 2;
     gr.beginPath(); gr.arc(C, C, k, 0, Math.PI * 2); gr.stroke();
   }
@@ -363,13 +370,13 @@ function massLook(kg) {
     const lift = (rnd() - 0.5) * 18;
     gc.fillStyle = `rgba(${lift > 0 ? 255 : 0},${lift > 0 ? 255 : 0},${lift > 0 ? 255 : 0},${Math.abs(lift) / 400})`;
     gc.fillRect(0, y, N, 2);
-    gr.fillStyle = `rgb(255,${Math.round(34 + rnd() * 30)},255)`;
+    gr.fillStyle = shine();
     gr.fillRect(0, y, N, 2);
   }
   // the value, stamped: cut into the height, darker and duller where it is cut
   const words = `${kg} kg`;
   const stamp = (x, y, size, squash) => {
-    for (const [g, fill] of [[gh, "#000"], [gc, "rgba(60,45,25,0.28)"], [gr, "rgb(120,120,255)"]]) {
+    for (const [g, fill] of [[gh, "#000"], [gc, finish.cut], [gr, "rgb(120,90,255)"]]) {
       g.save();
       g.translate(x, y);
       g.scale(squash, 1);
