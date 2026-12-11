@@ -68,7 +68,7 @@ const loopAt = (mark) => state.loops.find((l) => l.at === mark);
 const pile = (plate) => massesOn(plate).reduce((n, m) => n + m.kg * DISC, 0);
 
 let stage = null, bits = null, res = null;
-let drawn = null, beam = null, standNode = null, scale = null, arrow = null;
+let drawn = null, beam = null, standNode = null, scale = null;
 const rigs = new Map(); // loop id → { node, plateNode, discs: Map, swing, speed, lastX, lastV }
 const loopMeshes = new Map(); // loop id → its loop drawn on the rule
 const adrift = new Set(); // nodes lifted off their parents while carried
@@ -642,18 +642,6 @@ function markAt(e) {
   return Math.abs(mark) <= END ? mark : null;
 }
 
-/* a see-through arrow over the mark a part would go to; made once, then moved */
-function pointer(mark) {
-  if (!arrow) {
-    arrow = bits.put(stage.B.MeshBuilder.CreateCylinder("arrow", { diameterTop: 1.1, diameterBottom: 0, height: 1.4 }, stage.scene),
-      stage.V(0, 0, 0), stage.models.mat("#2f9e6e", { glow: 0.6 }), null, null);
-    arrow.isPickable = false;
-  }
-  arrow.setEnabled(mark !== null);
-  if (mark !== null) arrow.position.set(xOf(mark), world(along(mark), top()).y + 1.3, 0);
-  stage.wake();
-}
-
 /* where a part let go over `mark` goes; returns why not, if it cannot */
 function put(type, mark, item) {
   if (mark === null) return "Let go of it over the rule.";
@@ -709,7 +697,7 @@ function remove(thing) {
 }
 
 const hooks = {
-  over(type, e) { pointer(markAt(e)); return false; },
+  over() { return false; },
   drop(type, e) {
     const why = put(type, markAt(e));
     if (why) { say(why, "warn"); return; }
@@ -743,7 +731,6 @@ const hooks = {
         // a thread slides along the rule; it only comes off over an end
         thing.slide = Math.max(-END, Math.min(END, f));
         held = thing;
-        pointer(nearestFree(thing.loop, thing.slide));
         stage.wake();
         return;
       }
@@ -761,13 +748,11 @@ const hooks = {
       }
     }
     held = thing; // the rule feels it lifted off straight away
-    pointer(home ? null : markAt(e));
     const lift = thing.scale ? SPRING.rest + 0.6 : thing.loop || thing.plate ? 0.4 : 0.2;
     thing.to = stage.V(p.x, thing.pivot ? 0 : p.y + lift, 0);
     stage.wake();
   },
   release(thing, e, { moved, home }) {
-    pointer(null);
     held = null;
     if (!moved) return;
     if (thing.pivot) {
