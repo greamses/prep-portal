@@ -11,6 +11,9 @@ import * as O from "./optics.js";
 
 export const S = 0.2; // scene units in a centimetre
 const BT = 0.32; // the board's top, above the table
+/* the light runs this high above the board (cm): through the middle of the blocks,
+   lenses and mirrors, out of the middle of the ray box's slits */
+export const RAYH = 1.3;
 const RAD = Math.PI / 180;
 
 /** A part's box in its own frame (u along x, v along y), in centimetres. */
@@ -50,20 +53,40 @@ export function createScene(stage) {
   /* ── materials ── */
   const mat = models.mat;
   const own = new Map();
-  function glass(key, hex, alpha) {
+  /* clear glass: almost no colour of its own, but the room shines off it, and
+     more so the more slantwise it is seen, as real glass does */
+  function glass(key, hex, alpha, ior = 1.5) {
     if (own.has(key)) return own.get(key);
-    const m = new B.PBRMetallicRoughnessMaterial(key, scene);
-    m.baseColor = B.Color3.FromHexString(hex);
+    const m = new B.PBRMaterial(key, scene);
+    m.albedoColor = B.Color3.FromHexString(hex);
     m.metallic = 0;
-    m.roughness = 0.04;
+    m.roughness = 0.03;
     m.alpha = alpha;
-    m.transparencyMode = 2;
-    m.doubleSided = true;
+    m.transparencyMode = B.PBRMaterial.PBRMATERIAL_ALPHABLEND;
+    m.useRadianceOverAlpha = true;
+    m.useSpecularOverAlpha = true;
+    m.indexOfRefraction = ior;
+    m.environmentIntensity = 1.6;
+    m.backFaceCulling = false;
+    m.twoSidedLighting = true;
+    m.separateCullingPass = true;
     own.set(key, m);
     return m;
   }
-  const GLASS = { water: ["#6fb6ff", 0.3], perspex: ["#e9f6ff", 0.22], glass: ["#b9e6d8", 0.3], diamond: ["#ffffff", 0.4] };
-  const glassOf = (name) => glass(`glass-${name}`, ...(GLASS[name] || GLASS.glass));
+  /* each kind: its tint, how see-through, its index, and the colour its polished edges show */
+  const GLASS = {
+    water: ["#8cc8ff", 0.26, 1.33, [0.55, 0.78, 1]], perspex: ["#eaf4ff", 0.24, 1.49, [0.85, 0.92, 1]],
+    glass: ["#bfe8d8", 0.28, 1.52, [0.5, 0.92, 0.74]], diamond: ["#ffffff", 0.34, 2.42, [1, 1, 1]],
+  };
+  const glassOf = (name) => glass(`glass-${name}`, ...(GLASS[name] || GLASS.glass).slice(0, 3));
+  /* the edges of a polished block catch the light: drawn as fine bright lines */
+  function edged(mesh, name) {
+    const [r, g, b] = (GLASS[name] || GLASS.perspex)[3];
+    mesh.enableEdgesRendering(0.97, true);
+    mesh.edgesWidth = 3.2;
+    mesh.edgesColor = new B.Color4(r, g, b, 0.85);
+    return mesh;
+  }
   const lit = (hex, k = 1) => mat(hex, { glow: k, rough: 0.4 });
 
   /* ── the board ── */
@@ -128,13 +151,28 @@ export function createScene(stage) {
       for (const [x, z] of outline) pos.push(x, y, z);
       for (let i = 0; i < n; i++) idx.push(c, c + 1 + i, c + 1 + ((i + 1) % n));
     }
+    // the sides: outward normals, shared across a gentle bend (a lens's curve) and not across a corner
+    let area = 0;
+    for (let i = 0; i < n; i++) { const [x1, z1] = outline[i], [x2, z2] = outline[(i + 1) % n]; area += x1 * z2 - x2 * z1; }
+    const side = outline.map(([x1, z1], i) => {
+      const [x2, z2] = outline[(i + 1) % n], l = Math.hypot(x2 - x1, z2 - z1) || 1;
+      return area > 0 ? [(z2 - z1) / l, -(x2 - x1) / l] : [-(z2 - z1) / l, (x2 - x1) / l];
+    });
+    const at = (i, e) => { // the normal at corner i, for the side e it belongs to
+      const a = side[(i - 1 + n) % n], b = side[i % n];
+      if (a[0] * b[0] + a[1] * b[1] < 0.9) return side[e];
+      const l = Math.hypot(a[0] + b[0], a[1] + b[1]);
+      return [(a[0] + b[0]) / l, (a[1] + b[1]) / l];
+    };
+    const normals = [];
+    for (let k = 0; k < 2 * (n + 1); k++) normals.push(0, k < n + 1 ? -1 : 1, 0);
     for (let i = 0; i < n; i++) {
       const [x1, z1] = outline[i], [x2, z2] = outline[(i + 1) % n], c = pos.length / 3;
       pos.push(x1, y0, z1, x2, y0, z2, x2, y1, z2, x1, y1, z1);
       idx.push(c, c + 1, c + 2, c, c + 2, c + 3);
+      const na = at(i, i), nb = at(i + 1, i);
+      normals.push(na[0], 0, na[1], nb[0], 0, nb[1], nb[0], 0, nb[1], na[0], 0, na[1]);
     }
-    const normals = [];
-    B.VertexData.ComputeNormals(pos, idx, normals);
     const mesh = new B.Mesh("shape", scene);
     Object.assign(new B.VertexData(), { positions: pos, indices: idx, normals }).applyToMesh(mesh);
     return put(mesh, V(0, 0, 0), material, meta, parent);
@@ -170,17 +208,17 @@ export function createScene(stage) {
         for (let k = 0; k < 4; k++) box(-2.6 + k * 1.1, -2.1 + k * 1.1, 3.2, 3.26, -1.6, 1.6, black(), meta, parent); // its vents
         const tint = O.COLOURS[p.colour] ? O.rgbOf(O.COLOURS[p.colour]) : [1, 0.95, 0.82];
         const shine = mat(B.Color3.FromArray(tint).toHexString(), { glow: 1.2, rough: 0.3 });
-        for (let k = 0; k < p.rays; k++) box(2.85, 2.95, 0.15, 1.35, (k - (p.rays - 1) / 2) * 1.3 - 0.12, (k - (p.rays - 1) / 2) * 1.3 + 0.12, shine, meta, parent);
+        for (let k = 0; k < p.rays; k++) box(2.85, 2.95, RAYH - 0.6, RAYH + 0.6, (k - (p.rays - 1) / 2) * 1.3 - 0.12, (k - (p.rays - 1) / 2) * 1.3 + 0.12, shine, meta, parent);
         const lead = B.MeshBuilder.CreateTube("lead", { path: [V(-3.2, 1, 0), V(-4.6, 0.9, 0.3), V(-6, 0.25, 1.4), V(-8, 0.2, 1.8)], radius: 0.22, tessellation: 10 }, scene);
         put(lead, V(0, 0, 0), black(), meta, parent);
         break;
       }
       case "laser": {
         box(-2.6, 1.6, 0, 0.55, -0.9, 0.9, black(), meta, parent);
-        cyl(1.6, 8, V(-0.2, 1.3, 0), dark(), meta, parent).rotation.z = Math.PI / 2;
-        cyl(1.7, 0.6, V(3.5, 1.3, 0), steel(), meta, parent).rotation.z = Math.PI / 2;
+        cyl(1.6, 8, V(-0.2, RAYH, 0), dark(), meta, parent).rotation.z = Math.PI / 2;
+        cyl(1.7, 0.6, V(3.5, RAYH, 0), steel(), meta, parent).rotation.z = Math.PI / 2;
         const c = O.rgbOf(p.nm);
-        cyl(0.5, 0.06, V(3.83, 1.3, 0), mat(B.Color3.FromArray(c).toHexString(), { glow: 1.5 }), meta, parent).rotation.z = Math.PI / 2;
+        cyl(0.5, 0.06, V(3.83, RAYH, 0), mat(B.Color3.FromArray(c).toHexString(), { glow: 1.5 }), meta, parent).rotation.z = Math.PI / 2;
         box(-1.2, -0.2, 2.05, 2.25, -0.25, 0.25, mat("#c62828", { rough: 0.35 }), meta, parent);
         break;
       }
@@ -202,9 +240,23 @@ export function createScene(stage) {
         break;
       }
       case "mirror": {
-        box(-0.08, 0, 0, 3.5, -p.len / 2, p.len / 2, chrome(), meta, parent);
-        box(-0.5, -0.08, 0, 3.5, -p.len / 2, p.len / 2, mat("#4b525c", { rough: 0.6 }), meta, parent);
-        for (const z of [-p.len * 0.35, p.len * 0.35]) box(-1.2, -0.5, 0, 0.6, z - 0.4, z + 0.4, dark(), meta, parent);
+        // the glass, edge on, with its silvering behind and a grey painted back
+        box(-0.22, 0, 0, 3.5, -p.len / 2, p.len / 2, glass("mirror-glass", "#cfe8de", 0.35), meta, parent);
+        box(-0.34, -0.22, 0, 3.5, -p.len / 2, p.len / 2, mat("#5b626c", { rough: 0.6 }), meta, parent);
+        // what it shows: the bench itself, turned about the mirror's face
+        const rt = new B.MirrorTexture("mirror", 512, scene, true);
+        rt.renderListPredicate = (m) => m.isEnabled() && m.isVisible && !m.isDescendantOf(parent);
+        rt.level = 0.95;
+        const face = new B.StandardMaterial("mirror-face", scene);
+        face.diffuseColor = new B.Color3(0.04, 0.05, 0.05);
+        face.specularColor = new B.Color3(0.7, 0.7, 0.7);
+        face.specularPower = 256;
+        face.reflectionTexture = rt;
+        const plane = B.MeshBuilder.CreatePlane("mirror", { width: p.len, height: 3.4 }, scene);
+        put(plane, V(0.004, 1.75, 0), face, meta, parent).rotation.y = -Math.PI / 2;
+        // two black plastic feet clip it upright
+        for (const z of [-p.len * 0.35, p.len * 0.35]) box(-1.3, 0.6, 0, 0.7, z - 0.45, z + 0.45, black(), meta, parent);
+        parent.metadata = { mirror: rt, face };
         break;
       }
       case "concave": case "convex": {
@@ -221,21 +273,21 @@ export function createScene(stage) {
         const outline = [];
         for (let k = 0; k <= 24; k++) { const s = -half + (2 * half * k) / 24; outline.push([edge + (mid - edge) * (1 - (s / half) ** 2), s]); }
         for (let k = 24; k >= 0; k--) { const s = -half + (2 * half * k) / 24; outline.push([-(edge + (mid - edge) * (1 - (s / half) ** 2)), s]); }
-        extrude(outline, 0, 2.6, glass("lens", "#dff2ff", 0.3), meta, parent);
+        edged(extrude(outline, 0, 2.6, glassOf("perspex"), meta, parent), "perspex");
         break;
       }
       case "block":
-        extrude([[-p.w / 2, -p.h / 2], [p.w / 2, -p.h / 2], [p.w / 2, p.h / 2], [-p.w / 2, p.h / 2]], 0, 2, glassOf(p.mat), meta, parent);
+        edged(extrude([[-p.w / 2, -p.h / 2], [p.w / 2, -p.h / 2], [p.w / 2, p.h / 2], [-p.w / 2, p.h / 2]], 0, 2, glassOf(p.mat), meta, parent), p.mat);
         break;
       case "semi": {
         const outline = [];
         for (let k = 0; k <= 32; k++) { const a = -Math.PI / 2 + (Math.PI * k) / 32; outline.push([Math.cos(a) * p.r, Math.sin(a) * p.r]); }
-        extrude(outline, 0, 2, glassOf(p.mat), meta, parent);
+        edged(extrude(outline, 0, 2, glassOf(p.mat), meta, parent), p.mat);
         break;
       }
       case "prism": {
         const h = p.s * Math.sqrt(3) / 2;
-        extrude([[0, (2 * h) / 3], [p.s / 2, -h / 3], [-p.s / 2, -h / 3]].map(([x, z]) => [z, x]).map(([z, x]) => [x, z]), 0, 2.4, glassOf(p.mat), meta, parent);
+        edged(extrude([[0, (2 * h) / 3], [p.s / 2, -h / 3], [-p.s / 2, -h / 3]], 0, 2.4, glassOf(p.mat), meta, parent), p.mat);
         break;
       }
       case "screen": {
@@ -279,7 +331,14 @@ export function createScene(stage) {
   function place(node, p) {
     node.position = toV(p);
     node.rotation.y = -p.a * RAD;
+    const rt = node.metadata?.mirror;
+    if (rt) rt.mirrorPlane = B.Plane.FromPositionAndNormal(toV(p), V(-Math.cos(p.a * RAD), 0, -Math.sin(p.a * RAD)));
   }
+  const drop = (node) => {
+    node.metadata?.mirror?.dispose();
+    node.metadata?.face?.dispose();
+    node.dispose(false, false);
+  };
   function sync(parts, sel) {
     const seen = new Set();
     outline.removeAllMeshes();
@@ -287,7 +346,7 @@ export function createScene(stage) {
       seen.add(p.id);
       let have = nodes.get(p.id);
       const look = lookOf(p);
-      if (have && have.look !== look) { have.node.dispose(false, false); have = null; }
+      if (have && have.look !== look) { drop(have.node); have = null; }
       if (!have) {
         const node = new B.TransformNode(`part-${p.id}`, scene);
         node.scaling = V(S, S, S);
@@ -299,7 +358,7 @@ export function createScene(stage) {
       place(have.node, p);
       if (p === sel) for (const m of have.node.getChildMeshes()) outline.addMesh(m, new B.Color3(1, 0.85, 0.3));
     }
-    for (const [id, have] of nodes) if (!seen.has(id)) { have.node.dispose(false, false); nodes.delete(id); }
+    for (const [id, have] of nodes) if (!seen.has(id)) { drop(have.node); nodes.delete(id); }
   }
 
   /* ── flat marks on the board: rays, dashes, arcs, dots, arrows ── */
@@ -332,6 +391,25 @@ export function createScene(stage) {
         const k = vert(...lift(c0, up), c);
         for (let i = 0; i <= 20; i++) { const t = (i / 20) * 2 * Math.PI; vert(...lift({ x: c0.x + Math.cos(t) * r, y: c0.y + Math.sin(t) * r }, up), c); }
         for (let i = 0; i < 20; i++) idx.push(k, k + 1 + i, k + 2 + i);
+      },
+      /* a bright thread of light `up` above the board, seen from above and from the side */
+      thread(pts, w, c, up) {
+        api.strip(pts, w, c, up);
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const a = lift(pts[i], up - w * S / 2), b = lift(pts[i + 1], up - w * S / 2);
+          const k = vert(...a, c);
+          vert(...b, c); vert(b[0], b[1] + w * S, b[2], c); vert(a[0], a[1] + w * S, a[2], c);
+          idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        }
+      },
+      /* the thin sheet of light a slit lets out, from the board up to the thread: faint, and fading upward */
+      wall(pts, up, low, high) {
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const a = lift(pts[i], 0.006), b = lift(pts[i + 1], 0.006);
+          const k = vert(...a, low);
+          vert(...b, low); vert(b[0], b[1] + up, b[2], high); vert(a[0], a[1] + up, a[2], high);
+          idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        }
       },
       tri(a, b, d, c, up = 0.014) {
         const k = vert(...lift(a, up), c);
@@ -381,7 +459,7 @@ export function createScene(stage) {
   function light(sim, parts, images) {
     rays.forEach((m) => m.dispose());
     rays = [];
-    const core = sheet(), haze = sheet();
+    const core = sheet(), haze = sheet(), air = sheet();
     const lamps = new Set(parts.filter((p) => p.type === "lamp").map((p) => p.id));
     const objects = new Set(parts.filter((p) => p.type === "candle").map((p) => p.id));
     for (const path of sim.paths) {
@@ -395,9 +473,13 @@ export function createScene(stage) {
       }
       const c = objects.has(path.src) ? WARM : O.rayColour(path.nm, path.white);
       const k = path.white ? 0.85 : 1;
+      const flat = objects.has(path.src); // the lit arrow's light is traced on the board only
       for (const s of segs) {
-        core.strip(s, 0.26, [c[0], c[1], c[2], 0.8 * I * k]);
-        haze.strip(s, 1.1, [c[0], c[1], c[2], 0.07 * I * k], 0.008);
+        core.strip(s, 0.22, [c[0], c[1], c[2], (flat ? 0.75 : 0.5) * I * k]);
+        haze.strip(s, 1.1, [c[0], c[1], c[2], 0.06 * I * k], 0.008);
+        if (flat) continue;
+        air.thread(s, 0.16, [c[0], c[1], c[2], 0.95 * I * k], RAYH * S);
+        air.wall(s, RAYH * S, [c[0], c[1], c[2], 0.16 * I * k], [c[0], c[1], c[2], 0.03 * I * k]);
       }
     }
     // a virtual image: the light only seems to come from it, so dashes run back to it
@@ -409,7 +491,7 @@ export function createScene(stage) {
         if (s) haze.dash(s[0], s[1], 0.25, [WARM[0], WARM[1], WARM[2], 0.5]);
       }
     }
-    rays = [core.mesh("rays"), haze.mesh("ray-haze")].filter(Boolean);
+    rays = [core.mesh("rays"), haze.mesh("ray-haze"), air.mesh("ray-air")].filter(Boolean);
     rays.forEach((m) => glow.addExcludedMesh(m));
   }
 
@@ -437,7 +519,7 @@ export function createScene(stage) {
   }
   function tag(text, pt, colour, list, size = 0.5) {
     const { m, ratio } = tagMat(text, colour);
-    size *= 1.45; // big enough to read from where you sit
+    size *= 1.05; // the camera sits close in on the parts now
     const plane = B.MeshBuilder.CreatePlane("tag", { width: size * ratio, height: size }, scene);
     plane.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
     plane.position = toV(pt, 0.9);

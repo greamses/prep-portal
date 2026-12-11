@@ -84,8 +84,13 @@ function angleEvents() {
     const key = `${Math.round(e.p.x * 10)},${Math.round(e.p.y * 10)}`;
     if (seen.has(key)) return false;
     seen.add(key);
+    // with nothing picked out, only where each ray FIRST meets a surface: more and the numbers cover the light
+    if (!sel || ["raybox", "laser"].includes(sel.type)) {
+      if (seen.has(e.src)) return false;
+      seen.add(e.src);
+    }
     return true;
-  }).slice(0, sel ? 4 : 6);
+  }).slice(0, sel ? 2 : 3);
 }
 
 function update() {
@@ -587,12 +592,27 @@ async function paintKeys() {
   shots.forEach((src, i) => { keys[i].querySelector("img").src = src; });
 }
 
+/* the stretch of board the parts stand on, with room round them for the light */
+function around() {
+  if (!parts.length) return { x: O.BOARD.w / 2, y: O.BOARD.h / 2, w: O.BOARD.w, h: O.BOARD.h };
+  const xs = parts.map((p) => p.x), ys = parts.map((p) => p.y);
+  let x0 = Math.min(...xs) - 14, x1 = Math.max(...xs) + 14, y0 = Math.min(...ys) - 12, y1 = Math.max(...ys) + 12;
+  const w = Math.min(O.BOARD.w, Math.max(70, x1 - x0)), h = Math.min(O.BOARD.h, Math.max(45, y1 - y0));
+  const cx = Math.min(O.BOARD.w - w / 2, Math.max(w / 2, (x0 + x1) / 2)), cy = Math.min(O.BOARD.h - h / 2, Math.max(h / 2, (y0 + y1) / 2));
+  return { x: cx, y: cy, w, h };
+}
+
 startShell(KEY, (B) => {
   stage = createStage(canvas, B, {
     // the whole board, seen from the front and above
-    view: (aspect) => (aspect < 0.85
-      ? { target: [0, 0, 0], alpha: Math.PI, beta: 0.55, across: O.BOARD.h * S / 2 + 1, deep: O.BOARD.w * S / 2 * 0.62 + 1 }
-      : { target: [0, 0, 0], alpha: -Math.PI / 2, beta: 0.66, across: O.BOARD.w * S / 2 * 0.86, deep: O.BOARD.h * S / 2 * 0.7 }),
+    // close in on the parts (never on less than 70 by 45 cm of board), so the glass and the light are big enough to read
+    view: (aspect) => {
+      const b = around();
+      const target = [(b.x - O.BOARD.w / 2) * S, 0, (b.y - O.BOARD.h / 2) * S];
+      return aspect < 0.85
+        ? { target, alpha: Math.PI, beta: 0.55, across: b.h * S / 2 + 1, deep: b.w * S / 2 * 0.62 + 1 }
+        : { target, alpha: -Math.PI / 2, beta: 0.7, across: b.w * S / 2 * 0.86, deep: b.h * S / 2 * 0.7 };
+    },
   });
   look = createScene(stage);
   return stage;

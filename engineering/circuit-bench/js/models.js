@@ -1354,5 +1354,5 @@ export function createModels(scene, B) {
     else if (p.type === "chip") chip(p, state, legs, parent);
   }
 
-  return { mat, box, table, board, battery, controller, part, lcd };
+  return { mat, box, table, board, battery, controller, part, lcd, painted, slab };
 }

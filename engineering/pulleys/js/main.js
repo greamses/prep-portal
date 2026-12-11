@@ -158,32 +158,108 @@ const pile = () => state.weights.reduce((n, w) => n + w.kg * DISC, 0);
 const bar = (w, h, d, at, material, meta, parent) => bits.put(
   stage.B.MeshBuilder.CreateBox("bar", { width: w, height: h, depth: d }, stage.scene), at, material, meta, parent);
 
-/* a grooved wheel facing the front, with a white spot to show it turning */
+/* a turned aluminium sheave facing the front: a deep V groove for the rope, a thinner web
+   with four lightening holes (they show it turning), and a bush on a steel axle */
 function wheel(x, y, parent, meta) {
   const { B, V, models } = stage;
   const hub = new B.TransformNode("wheel", stage.scene);
   hub.parent = parent;
   hub.position.set(x, y, 0);
-  const plastic = models.mat(meta?.wheel === "moving" ? "#2f9e44" : "#1c6fd1", { rough: 0.35 });
-  const face = (d, h, z, material) => {
-    bits.cyl(d, h, V(0, 0, z), material, meta, hub, 40).rotation.x = Math.PI / 2;
-  };
-  face(R * 1.7, 0.34, 0, plastic);
-  face(R * 2, 0.1, -0.2, plastic);
-  face(R * 2, 0.1, 0.2, plastic);
-  face(0.4, 0.9, 0, models.mat("#e0b550", { metal: 0.9, rough: 0.3 }));
-  bits.cyl(0.26, 0.04, V(R * 0.55, 0, -0.27), models.mat("#ffffff"), meta, hub).rotation.x = Math.PI / 2;
+  const alu = models.mat("#c3c8cf", { metal: 0.95, rough: 0.32 });
+  const rim = R + 0.12, root = R * 0.86, web = 0.09;
+  // the section, out from the axle: across the web, up the cheek, down into the groove and out again
+  const prof = [[0.2, -web], [R * 0.62, -web], [R * 0.7, -0.27], [rim, -0.27], [rim, -0.21], [root, -0.04], [root, 0.04], [rim, 0.21], [rim, 0.27], [R * 0.7, 0.27], [R * 0.62, web], [0.2, web], [0.2, -web]];
+  const sheave = B.MeshBuilder.CreateLathe("sheave", { shape: prof.map(([r, z]) => V(r, z, 0)), tessellation: 48, closed: true, sideOrientation: B.Mesh.DOUBLESIDE }, stage.scene);
+  bits.put(sheave, V(0, 0, 0), alu, meta, hub).rotation.x = Math.PI / 2;
+  const hole = models.mat("#1d2024", { rough: 0.7 });
+  for (let k = 0; k < 4; k++) {
+    const a = k * Math.PI / 2 + Math.PI / 4;
+    for (const z of [-web - 0.005, web + 0.005]) {
+      bits.cyl(R * 0.34, 0.01, V(Math.cos(a) * R * 0.4, Math.sin(a) * R * 0.4, z), hole, meta, hub).rotation.x = Math.PI / 2;
+    }
+  }
+  const bush = models.mat(meta?.wheel === "moving" ? "#d8b25a" : "#9aa1aa", { metal: 0.9, rough: 0.28 });
+  bits.cyl(0.55, 0.62, V(0, 0, 0), bush, meta, hub, 28).rotation.x = Math.PI / 2;
+  bits.cyl(0.24, 0.8, V(0, 0, 0), models.mat("#6d737b", { metal: 0.9, rough: 0.35 }), meta, hub, 20).rotation.x = Math.PI / 2;
   return hub;
 }
 
+/* varnished beech: a warm base, fine grain lines running the length of the timber
+   ("v": up the picture, for an upright post; "h": across it, for a beam or a foot),
+   and on an upright, a knot or two */
+function woodPaint(along, seed0) {
+  return (g, W, H) => {
+    let seed = seed0;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const base = g.createLinearGradient(0, 0, W, H);
+    base.addColorStop(0, "#d1a26a");
+    base.addColorStop(0.5, "#c4915a");
+    base.addColorStop(1, "#b98550");
+    g.fillStyle = base;
+    g.fillRect(0, 0, W, H);
+    const up = along === "v", across = up ? W : H, L = up ? H : W;
+    // broad bands of slightly darker and lighter wood first, then the fine lines
+    for (let i = 0; i < 14; i++) {
+      const at = rnd() * across, wide = 8 + rnd() * 40;
+      g.fillStyle = rnd() < 0.5 ? `rgba(120, 72, 32, ${0.04 + rnd() * 0.07})` : `rgba(255, 226, 180, ${0.04 + rnd() * 0.06})`;
+      if (up) g.fillRect(at, 0, wide, H); else g.fillRect(0, at, W, wide);
+    }
+    for (let i = 0; i < 150; i++) {
+      const at = rnd() * across, wave = 1 + rnd() * 6, phase = rnd() * 6, k = 1 + rnd() * 2;
+      g.strokeStyle = `rgba(104, 60, 26, ${0.05 + rnd() * 0.2})`;
+      g.lineWidth = 0.6 + rnd() * 1.8;
+      g.beginPath();
+      for (let t = 0; t <= L; t += 12) {
+        const off = Math.sin((t / L) * Math.PI * k + phase) * wave;
+        if (up) (t ? g.lineTo(at + off, t) : g.moveTo(at + off, t));
+        else (t ? g.lineTo(t, at + off) : g.moveTo(t, at + off));
+      }
+      g.stroke();
+    }
+    if (up) {
+      for (let n = 0; n < 2; n++) {
+        const x = rnd() * W, y = 0.2 * H + rnd() * 0.6 * H;
+        for (let r = 3; r < 30; r += 4) {
+          g.strokeStyle = `rgba(86, 46, 18, ${0.32 - r / 110})`;
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.ellipse(x, y, r * 0.7, r * 2.4, 0, 0, 7);
+          g.stroke();
+        }
+      }
+    }
+  };
+}
+
+/* The frame: two posts on feet, a cross-beam across their tops, braced at the
+   corners and screwed together, all in varnished beech. */
 function frameWork() {
-  const { V, models } = stage;
-  const wood = models.mat("#c58b4e", { rough: 0.55 });
-  const node = new stage.B.TransformNode("frame", stage.scene);
-  bar(17, 0.9, 0.9, V(0, BEAM, 1.3), wood, null, node);
-  for (const x of [-8, 8]) {
-    bar(0.8, BEAM, 0.8, V(x, BEAM / 2, 1.3), wood, null, node);
-    bar(1.2, 0.4, 3.4, V(x, 0.2, 1.3), wood, null, node);
+  const { B, V, models } = stage;
+  const node = new B.TransformNode("frame", stage.scene);
+  const opt = { rough: 0.42 };
+  const upright = models.painted("wood-v", 256, 1024, woodPaint("v", 7), opt);
+  const along = models.painted("wood-h", 1024, 256, woodPaint("h", 13), opt);
+  const plank = models.painted("wood-top", 1024, 256, woodPaint("h", 29), opt);
+  const own = (part) => { for (const m of [part.sides, part.cap]) { m.parent = node; m.receiveShadows = true; } return part; };
+  const Z = 1.3;
+  // the cross-beam: its underside is where the rope is tied
+  own(models.slab(18.6, 1.1, 1.0, 0.14, { side: along, top: plank, at: V(0, BEAM - 0.45, Z), bevel: 0.1 }));
+  for (const s of [-1, 1]) {
+    const x = s * 8;
+    own(models.slab(1.7, 5.2, 0.7, 0.25, { side: along, top: plank, at: V(x, 0, Z), bevel: 0.12 })); // the foot
+    own(models.slab(0.95, 0.95, BEAM - 0.45 - 0.7, 0.12, { side: upright, at: V(x, 0.7, Z), bevel: 0.04 })); // the post
+    // a brace across each top corner, and two more holding the post upright on its foot
+    const brace = bar(0.45, 3.4, 0.5, V(x - s * 1.2, BEAM - 1.65, Z), upright, null, node);
+    brace.rotation.z = s * Math.PI / 4;
+    for (const dz of [-1, 1]) {
+      const prop = bar(0.4, 2.4, 0.4, V(x, 1.45, Z + dz * 1.05), upright, null, node);
+      prop.rotation.x = -dz * Math.PI / 4;
+    }
+    // brass screw heads where the timbers meet
+    const brass = models.mat("#d8b25a", { metal: 0.9, rough: 0.3 });
+    for (const [sx, sy] of [[x, BEAM - 0.45 + 0.5], [x - s * 0.55, BEAM - 2.3], [x - s * 1.85, BEAM - 1.0]]) {
+      bits.cyl(0.28, 0.06, V(sx, sy, Z - 0.5), brass, null, node).rotation.x = Math.PI / 2;
+    }
   }
   stage.cast(node);
 }
@@ -352,7 +428,8 @@ let said = "";
 const ready = await startShell(KEY, (B) => {
   stage = createStage(canvas, B, {
     turn: false,
-    view: () => ({ target: [0, 12, 0], alpha: -Math.PI / 2, beta: 1.45, across: 9.5, deep: 13 }),
+    // close enough that the frame fills the screen, the table under it
+    view: () => ({ target: [0, 9.2, 0], alpha: -Math.PI / 2, beta: 1.4, across: 9.6, deep: 9.8 }),
   });
   bits = createBits(stage);
   ({ slotted } = createMasses(stage, bits));
