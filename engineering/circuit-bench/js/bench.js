@@ -11,7 +11,7 @@ function layHoles(fixtures) {
   HOLES.clear();
   for (const f of fixtures) {
     const put = (local, x, z, y) => HOLES.set(inFx(f.id, local), { x: x + f.dx, z: z + f.dz, y });
-    if (f.kind === "board") for (const row of ORDER) for (let c = 1; c <= COLS; c++) put(row + c, xOf(c), ROWS[row]);
+    if (familyOf(f.kind) === "board") for (const row of ORDER) for (let c = 1; c <= COLS; c++) put(row + c, xOf(c), ROWS[row]);
     else for (const [id, p] of Object.entries(FIXTURES[f.kind].posts)) put(id, p.x, p.z, p.y);
   }
 }
@@ -94,7 +94,7 @@ export function createBench(canvas, B) {
   const nodes = new Map(); // key → its model
   function buildFixture(kind, id) {
     const family = familyOf(kind);
-    const made = kind === "board" ? models.board() : family === "battery" ? models.battery(kind) : models.controller(kind);
+    const made = kind === "board" ? models.board() : family === "board" ? models.solderBoard(kind) : family === "battery" ? models.battery(kind) : models.controller(kind);
     const node = new B.TransformNode(`fx-${kind}-${id}`, scene);
     for (const m of made) {
       m.parent = node;
@@ -102,10 +102,21 @@ export function createBench(canvas, B) {
     }
     return node;
   }
+  /* a stripboard's cuts ride on its node; made again when they change */
+  const cutsDrawn = new Map(); // key → { said, meshes }
+  function cutMarks(f) {
+    const key = fxKey(f), said = (f.cuts || []).join(",");
+    const had = cutsDrawn.get(key);
+    if (had?.said === said) return;
+    had?.meshes.forEach((m) => m.dispose());
+    const meshes = (f.cuts || []).flatMap((c) => models.cutMark(c));
+    for (const m of meshes) { m.parent = nodes.get(key); m.isPickable = false; }
+    cutsDrawn.set(key, { said, meshes });
+  }
   function setFixtures(list) {
     fixtures = list.map((f) => ({ ...f }));
     const keys = new Set(fixtures.map(fxKey));
-    for (const [k, node] of nodes) if (!keys.has(k)) { node.dispose(false, false); nodes.delete(k); }
+    for (const [k, node] of nodes) if (!keys.has(k)) { node.dispose(false, false); nodes.delete(k); cutsDrawn.delete(k); }
     for (const f of fixtures) {
       if (!nodes.has(fxKey(f))) {
         const node = buildFixture(f.kind, f.id);
@@ -113,6 +124,7 @@ export function createBench(canvas, B) {
         nodes.set(fxKey(f), node);
       }
       nodes.get(fxKey(f)).position.set(f.dx, 0, f.dz);
+      cutMarks(f);
     }
     layHoles(fixtures);
     wake();
@@ -284,7 +296,7 @@ export function createBench(canvas, B) {
         node.position.z = 200;
         node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
         const F = FIXTURES[fixture];
-        const [up, radius] = { board: [0, 38], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
+        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
         lens.target = V(F.x, up, F.z + 200);
         lens.radius = radius;
         await scene.whenReadyAsync();

@@ -28,6 +28,8 @@ export const AA_Y = 2.75, COIN_Y = 1.45;
    it takes, which family it is in, and its posts (where the wires clip on) */
 export const FIXTURES = {
   board: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
+  strip: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
+  perf: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
   battery: { x: BAT.x, z: BAT.z, w: BAT.w + 0.2, d: BAT.d + 0.2, family: "battery",
     posts: { "bat+": { ...POSTS["bat+"], y: BAT_Y }, "bat-": { ...POSTS["bat-"], y: BAT_Y } } },
   aa3: { x: -0.9, z: 0, w: AA.w + 2.6, d: AA.d + 0.3, family: "battery",
@@ -275,6 +277,95 @@ export function createModels(scene, B) {
     const body = slab(BOARD_W, BOARD_D, TOP, 0.45, { side: mat("#ece7d9", { rough: 0.5 }), top: face });
     body.cap.receiveShadows = true;
     return [body.sides, body.cap];
+  }
+
+  /* ── stripboard and perfboard ─────────────────────────────────
+     Both are a thin sheet of board on four little feet, drilled with the same holes
+     as the breadboard. A stripboard is brown paper-phenolic with a copper strip down
+     each column (shown on top, so you can see what is joined); a perfboard is green
+     glass-fibre with a tinned pad round every hole and nothing joining them. */
+  const SHEET = 0.16;
+  function solderBoard(kind) {
+    const S = 44, strip = kind === "strip";
+    const face = kept(`face-${kind}`, () => painted(`face-${kind}`, Math.round(BOARD_W * S), Math.round(BOARD_D * S), (g, W, H) => {
+      const px = (x) => (x + BOARD_W / 2) * S;
+      const py = (z) => (BOARD_D / 2 - z) * S;
+      g.fillStyle = strip ? "#b9894f" : "#2f6b46";
+      g.fillRect(0, 0, W, H);
+      // the board's own grain: fine fibres in phenolic, a woven mat in glass-fibre
+      let seed = strip ? 3 : 11;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = strip ? `rgba(90, 52, 20, ${rnd() * 0.08})` : `rgba(200, 235, 190, ${rnd() * 0.05})`;
+        g.fillRect(rnd() * W, rnd() * H, 2 + rnd() * 30, 1 + rnd() * 2);
+      }
+      const z0 = ROWS.bn - 0.55, z1 = ROWS.tn + 0.55;
+      for (let c = 1; c <= COLS; c++) {
+        const x = px(xOf(c));
+        if (strip) {
+          // a copper strip the length of the column, brighter down its middle
+          const cu = g.createLinearGradient(x - 0.4 * S, 0, x + 0.4 * S, 0);
+          cu.addColorStop(0, "#b8673a");
+          cu.addColorStop(0.5, "#e7a26c");
+          cu.addColorStop(1, "#b8673a");
+          g.fillStyle = cu;
+          g.fillRect(x - 0.4 * S, py(z1), 0.8 * S, (z1 - z0) * S);
+        }
+        for (const row of ORDER) {
+          const y = py(ROWS[row]);
+          if (!strip) {
+            // a tinned pad
+            g.fillStyle = "#cfd3d6";
+            g.beginPath();
+            g.arc(x, y, 0.36 * S, 0, 7);
+            g.fill();
+            g.fillStyle = "rgba(255,255,255,0.45)";
+            g.beginPath();
+            g.arc(x - 0.08 * S, y - 0.08 * S, 0.2 * S, 0, 7);
+            g.fill();
+          }
+          g.fillStyle = "#1d1712";
+          g.beginPath();
+          g.arc(x, y, 0.15 * S, 0, 7);
+          g.fill();
+        }
+      }
+      g.fillStyle = strip ? "rgba(60, 34, 14, 0.75)" : "rgba(240, 248, 236, 0.85)";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `600 24px ${FONT}`;
+      for (const row of "abcdefghij") {
+        g.fillText(row, px(xOf(1) - 1), py(ROWS[row]));
+        g.fillText(row, px(xOf(COLS) + 1), py(ROWS[row]));
+      }
+      for (let c = 1; c <= COLS; c++) {
+        if (c !== 1 && c % 5) continue;
+        g.fillText(String(c), px(xOf(c)), py(ROWS.bn - 0.95));
+      }
+    }, { rough: strip ? 0.45 : 0.4, metal: strip ? 0.15 : 0.05 }));
+    const out = [];
+    const sheet = slab(BOARD_W, BOARD_D, SHEET, 0.12, { side: mat(strip ? "#9c7140" : "#2a5c3d", { rough: 0.6 }), top: face, at: V(0, TOP - SHEET, 0), bevel: 0.03 });
+    sheet.cap.receiveShadows = true;
+    out.push(sheet.sides, sheet.cap);
+    // four nylon stand-offs hold it up off the table, at the height a breadboard's holes are
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      out.push(cyl(0.7, TOP - SHEET, V(sx * (BOARD_W / 2 - 0.7), (TOP - SHEET) / 2, sz * (BOARD_D / 2 - 0.7)), mat("#ece8dc", { rough: 0.5 })));
+      out.push(cyl(0.5, 0.06, V(sx * (BOARD_W / 2 - 0.7), TOP + 0.03, sz * (BOARD_D / 2 - 0.7)), chrome()));
+    }
+    return out;
+  }
+  /* where a stripboard's strip has been cut: the copper drilled away round a hole
+     (or across the middle, under a chip), showing the bare board */
+  function cutMark(local) {
+    const m = /^([a-z]+)(\d+)$/.exec(local), x = xOf(+m[2]);
+    const z = m[1] === "m" ? 0 : ROWS[m[1]];
+    const pit = cyl(m[1] === "m" ? 0.95 : 0.78, 0.02, V(x, TOP + 0.006, z), mat("#8a5d2e", { rough: 0.8 }));
+    const ring = B.MeshBuilder.CreateTorus("cut", { diameter: m[1] === "m" ? 0.95 : 0.78, thickness: 0.06, tessellation: 24 }, scene);
+    ring.position = V(x, TOP + 0.012, z);
+    ring.material = mat("#f0b27a", { metal: 0.7, rough: 0.3 });
+    const out = [pit, ring];
+    if (m[1] !== "m") out.push(cyl(0.3, 0.025, V(x, TOP + 0.012, z), mat("#1d1712")));
+    return out;
   }
 
   /* ── the 4.5 V pack: three AA cells in a black holder ──────── */
@@ -1354,5 +1445,5 @@ export function createModels(scene, B) {
     else if (p.type === "chip") chip(p, state, legs, parent);
   }
 
-  return { mat, box, table, board, battery, controller, part, lcd, painted, slab };
+  return { mat, box, table, board, solderBoard, cutMark, battery, controller, part, lcd, painted, slab };
 }

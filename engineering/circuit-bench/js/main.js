@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut } from "./circuit.js";
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset, spot } from "./bench.js";
@@ -35,7 +35,10 @@ const TOOLS = {
   pot: "A potentiometer has three legs. The middle one, the wiper, slides along the track between the ends. Tap it to turn the knob.",
   fuse: "A fuse goes in the path of the current. If more than 1 amp goes through, its thin wire melts and the circuit opens.",
   dmm: "A digital multimeter. Tap it to turn its dial: V goes across a part, mA in the path of the current, Ω across a part with the power off. Red lead is +.",
-  board: "Another breadboard. Drag it onto the table, or tap it to put it in a space. Drag it by its edge to move it.",
+  board: "A breadboard: a–e of each column are joined underneath, so are f–j, and each long + and − rail. Tap it to swap your board for one, or drag it onto the table for another.",
+  strip: "A stripboard: a copper strip runs the whole length of each column, joining every hole in it. Cut a strip with the track cutter to break it. Tap it to swap your board for one, or drag it onto the table for another.",
+  perf: "A perfboard: every hole has its own copper pad and nothing joins them. Join holes with wires (on a real one, with solder). Tap it to swap your board for one, or drag it onto the table for another.",
+  cutter: "The track cutter: tap a hole on a stripboard to drill the copper away round it, so the strip stops there. Tap a cut again to mend it. Tap a chip's leg to cut the strip in the middle, under the chip.",
   battery: "Another 9 V battery. Drag it onto the table, or tap it to put it in a space. Two in a row (+ of one to − of the next) give 18 V.",
   uno: "Another controller board. Drag it onto the table, or tap it to put it in a space. Your code runs on every controller.",
   esp: "A 3.3 V controller board: its pins switch between 0 and 3.3 V, not 5 V. Drag it onto the table, or tap it to put it in a space. Your code runs on it too.",
@@ -267,9 +270,17 @@ function refusal(type, a, b, except, extra = variant) {
   const legs = legHoles({ type, a, b, ...defaults(type), ...extra });
   if (type === "chip" && !/^e\d+$/.test(localOf(a))) return "A chip sits across the gap down the middle of the board: one row of legs in row e, the other in row f.";
   if (RIGID.includes(type) && !legs.every(realHole)) return "It does not fit there: some of its legs would be off the board.";
-  if (legs.some((h) => taken(h, except))) return "There is already a leg in that hole. Use another one in the same column: they are joined.";
+  if (legs.some((h) => isCut(h))) return "That hole has been cut: the copper round it is drilled away, so nothing there would join anything. Use another hole, or tap the cut with the track cutter to mend it.";
+  if (legs.some((h) => taken(h, except))) return takenWords(legs.find((h) => taken(h, except)));
   if (type !== "wire" && (isPost(a) || isPost(b))) return "Only wires go to the battery and the controller. Run a wire to the board first.";
   return null;
+}
+
+function takenWords(hole) {
+  const kind = hole ? boardKind(hole) : "board";
+  return kind === "perf" ? "There is already a leg in that hole. On a perfboard each hole is on its own: use another one, and join them with a wire."
+    : kind === "strip" ? "There is already a leg in that hole. Any other hole along the same copper strip (the same column) is joined to it."
+    : "There is already a leg in that hole. Use another one in the same column: they are joined.";
 }
 
 function place(type, a, b) {
@@ -311,9 +322,57 @@ function addFixture(kind, dx, dz) {
   fixtures.push(f);
   bench.setFixtures(fixtures);
   update({ quiet: true });
-  say({ board: "Another breadboard is on the table. Its holes work just like the first one's.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
+  say({ board: "Another breadboard is on the table. Its holes work just like the first one's.",
+    strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own, so join them with wires.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
     esp: "A 3.3 V controller is on the table. Your code runs on it too: its pins switch to 3.3 V.", aa3: "A 4.5 V pack of AA cells is on the table. Wire its + and − to a board to use it.", coin: "A 3 V coin cell is on the table. Wire its + and − to a board to use it." }[kind]);
 }
+/* A tap on a board in the tray swaps the board on the table for that kind. The holes
+   are the same on every kind, so every part stays where it is; only what joins them changes. */
+const BOARD_NAMES = { board: "breadboard", strip: "stripboard", perf: "perfboard" };
+function swapBoard(kind) {
+  pick(null);
+  const boards = fixtures.filter((f) => familyOf(f.kind) === "board");
+  if (!boards.length) {
+    const f = bench && freeSpot(kind);
+    if (!f) return say("There is no room left on the table.", "warn");
+    return addFixture(kind, f.dx, f.dz);
+  }
+  const f = boards.find((b) => b.kind !== kind) || boards[0];
+  if (f.kind === kind) return say(`That is a ${BOARD_NAMES[kind]} already. ${TOOLS[kind]}`);
+  const was = f.kind;
+  f.kind = kind;
+  if (kind !== "strip") delete f.cuts;
+  bench.setFixtures(fixtures);
+  update({ quiet: true });
+  say(`The ${BOARD_NAMES[was]} is swapped for a ${BOARD_NAMES[kind]}, and every part is in the same holes. ${{
+    board: "Now a–e of each column are joined, so are f–j, and the long rails.",
+    strip: "Now every hole down a column is joined by its copper strip, right across the middle: cut strips with the track cutter where they must not join.",
+    perf: "Now no two holes are joined: run wires between the legs that must meet.",
+  }[kind]}`);
+}
+
+/* the track cutter on a stripboard hole: cut the copper there, or mend a cut */
+function cutAt(hole) {
+  const f = fixtures.find((x) => x.id === fxOf(hole) && familyOf(x.kind) === "board");
+  if (isPost(hole) || !f) return say("The track cutter works on a stripboard's holes.", "warn");
+  if (f.kind !== "strip") return say(`This is a ${BOARD_NAMES[f.kind]}: it has no copper strips to cut. Swap it for a stripboard first.`, "warn");
+  let at = localOf(hole);
+  // a leg in the hole: a chip's leg is cut under the chip, in the middle; anything else is in the way
+  if (taken(hole)) {
+    const m = /^[ef](\d+)$/.exec(at);
+    if (!m) return say("There is a leg in that hole. Cut a hole with nothing in it, or the middle under a chip.", "warn");
+    at = `m${m[1]}`;
+  }
+  const cuts = new Set(f.cuts || []);
+  const mend = cuts.has(at);
+  if (mend) cuts.delete(at); else cuts.add(at);
+  f.cuts = [...cuts];
+  bench.setFixtures(fixtures);
+  update({ quiet: true });
+  const where = at.startsWith("m") ? `the middle of column ${at.slice(1)}, under the chip` : `hole ${at}`;
+  say(mend ? `The strip at ${where} is mended: it is joined right through again.` : `The strip is cut at ${where}: the holes on either side are no longer joined.`);
+}
+
 /* off the table, and every part plugged into it with it */
 function dropFixture(key) {
   const f = fixtures.find((x) => fxKey(x) === key);
@@ -324,7 +383,7 @@ function dropFixture(key) {
   fixtures = fixtures.filter((x) => x !== f);
   bench.setFixtures(fixtures);
   update({ quiet: true });
-  say({ board: "The breadboard is off the table, with everything that was on it.", uno: "The controller is off the table." }[familyOf(f.kind)] || "The battery is off the table.");
+  say({ board: "The board is off the table, with everything that was on it.", uno: "The controller is off the table." }[familyOf(f.kind)] || "The battery is off the table.");
 }
 const snapHalf = (v) => Math.round(v * 2) / 2;
 
@@ -351,7 +410,7 @@ function landing(type, hole, extra = variant) {
     if (type !== "wire") return null;
     // the other end waits in a handy hole on the nearest board, to be dragged where it is wanted
     const here = spot(hole);
-    const board = fixtures.filter((f) => f.kind === "board")
+    const board = fixtures.filter((f) => familyOf(f.kind) === "board")
       .sort((f, g) => Math.hypot(f.dx - here.x, f.dz - here.z) - Math.hypot(g.dx - here.x, g.dz - here.z))[0];
     if (!board) return null;
     const row = { "bat+": "tp", "bat-": "tn", u5v: "bp", ugnd: "bn" }[localOf(hole)] || "a";
@@ -472,13 +531,14 @@ function pointerUp(e) {
     }
   }
   if (!tool || !hit.hole) return;
+  if (tool === "cutter") return cutAt(hit.hole);
   if (tool === "chip") {
     const ends = landing("chip", hit.hole);
     if (!ends) return say("A chip sits across the gap down the middle of the board: tap a hole near the middle.", "warn");
     return place("chip", ...ends);
   }
   if (!first) {
-    if (taken(hit.hole)) return say("There is already a leg in that hole. Use another one in the same column: they are joined.", "warn");
+    if (taken(hit.hole)) return say(takenWords(hit.hole), "warn");
     first = hit.hole;
     bench.mark(first);
     say(SIDED.includes(tool) ? "Now tap the hole for the − leg." : "Now tap the second hole.");
@@ -564,6 +624,7 @@ function keyClick(e) {
   shutFlies();
   setTimeout(() => toFront(key), 0);
   const type = key.dataset.tool;
+  if (FIXTURES[type] && familyOf(type) === "board") return swapBoard(type);
   if (FIXTURES[type]) {
     // a tap puts another one in the nearest free space, and shows the whole table
     pick(null);
@@ -751,13 +812,14 @@ $("view").addEventListener("click", () => fitStage());
 /* the tray shows the models themselves */
 const SAMPLES = () => allKeys().map((key, i) => {
   const type = key.dataset.tool;
+  if (type === "cutter") return null; // drawn, not made in 3D
   if (FIXTURES[type]) return { key: i, fixture: type };
   if (type === "chip") return { key: i, part: { ...newPart(type, "e12", `f${12 + chipSpan(key.dataset.chip) - 1}`, variantOf(key)), id: "sample" } };
   return { key: i, part: { ...newPart(type, "e12", `e${12 + (type === "wire" ? 3 : SPAN[type])}`, variantOf(key)), id: "sample" } };
 });
 async function paintTray() {
   const keys = allKeys();
-  await bench.pictures(SAMPLES(), (i, src) => { keys[i].querySelector("img").src = src; }); // each one as soon as it is ready
+  await bench.pictures(SAMPLES().filter(Boolean), (i, src) => { keys[i].querySelector("img").src = src; }); // each one as soon as it is ready
 }
 
 /* ── the side rails: slid away behind their tabs, and back ───── */

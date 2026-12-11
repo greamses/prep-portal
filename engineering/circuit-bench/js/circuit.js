@@ -24,7 +24,14 @@
    cell) and so do controllers (5 V and 3.3 V); setSupplies() is told which is which.
    Some parts have more than two legs: a transistor (C, B, E in a row, like the
    potentiometer) and chips, which sit across the gap down the middle of the board
-   with one row of legs in row e and the other in row f (legsOf says where). */
+   with one row of legs in row e and the other in row f (legsOf says where).
+
+   Boards come in three kinds, all with the same holes:
+     board   a breadboard: a–e of a column are joined, so are f–j, and each long rail
+     strip   a stripboard: a copper strip runs the whole length of each column, from
+             one edge to the other, until a cut (fixture.cuts) breaks it at a hole, or at
+             "m5", the middle of column 5, under a chip
+     perf    a perfboard: every hole is a pad of its own; only wires and legs join them */
 
 export const COLS = 30;
 export const VOLTS = 9;
@@ -37,14 +44,24 @@ export const CELLS = {
 };
 /* the controllers: the volts their pins switch to */
 export const LOGIC = { uno: 5, esp: 3.3 };
-const FAMILY = { board: "board", battery: "battery", aa3: "battery", coin: "battery", uno: "uno", esp: "uno" };
+const FAMILY = { board: "board", strip: "board", perf: "board", battery: "battery", aa3: "battery", coin: "battery", uno: "uno", esp: "uno" };
+/* a stripboard's column, front edge to back edge: one strip of copper through all of them
+   ("m" is no hole: it is the bare stretch across the middle, between e and f, where
+   the strips under a chip are cut) */
+export const STRIP_ROWS = ["bn", "bp", "a", "b", "c", "d", "e", "m", "f", "g", "h", "i", "j", "tp", "tn"];
 /** which family a kind of fixture belongs to: "board", "battery" or "uno" */
 export const familyOf = (kind) => FAMILY[kind] || kind;
 let SUPPLY = new Map(); // "battery:2" → "aa3"
-/** Which kind each battery and controller on the table is: [{ id, kind }]. */
+let CUTS = new Map(); // a stripboard's id → the holes where its strips are cut
+/** Which kind each board, battery and controller on the table is: [{ id, kind, cuts }]. */
 export function setSupplies(fixtures) {
   SUPPLY = new Map(fixtures.map((f) => [`${familyOf(f.kind)}:${f.id}`, f.kind]));
+  CUTS = new Map(fixtures.filter((f) => f.kind === "strip").map((f) => [f.id, new Set(f.cuts || [])]));
 }
+/** which kind of board a hole is on: "board", "strip" or "perf" */
+export const boardKind = (hole) => SUPPLY.get(`board:${fxOf(hole)}`) || "board";
+/** is this hole one where the strip has been cut away? */
+export const isCut = (hole) => !isPost(hole) && !!CUTS.get(fxOf(hole))?.has(localOf(hole));
 export const cellKind = (fx) => SUPPLY.get(`battery:${fx}`) || "battery";
 const cellOf = (fx) => CELLS[cellKind(fx)] || CELLS.battery;
 const logicOf = (fx) => LOGIC[SUPPLY.get(`uno:${fx}`)] || 5;
@@ -161,7 +178,17 @@ export const LED_MAX = 0.03; // amps; more than this and it burns out
 
 export function nodeOf(hole) {
   if (isPost(hole)) return hole;
-  const fx = fxOf(hole), h = localOf(hole);
+  const fx = fxOf(hole), h = localOf(hole), kind = boardKind(hole);
+  if (kind === "perf") return inFx(fx, `P${h}`);
+  if (kind === "strip") {
+    const m = /^([a-z]+)(\d+)$/.exec(h), cuts = CUTS.get(fx);
+    if (cuts?.has(h)) return inFx(fx, `X${h}`); // the copper round a cut hole is gone: it joins nothing
+    const at = STRIP_ROWS.indexOf(m[1]);
+    // which piece of the column's strip: how many cuts lie in front of it
+    let piece = 0;
+    for (let k = 0; k < at; k++) if (cuts?.has(STRIP_ROWS[k] + m[2])) piece++;
+    return inFx(fx, `S${m[2]}.${piece}`);
+  }
   const rail = /^([tb][pn])\d+$/.exec(h);
   if (rail) return inFx(fx, rail[1]);
   const m = /^([a-j])(\d+)$/.exec(h);
@@ -568,6 +595,11 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (res.short && parts.some((p) => p.type === "ammeter" && Math.abs(res.meters.get(p.id) || 0) > 1000)) {
     return say("warn", "Short circuit through the ammeter! An ammeter has almost no resistance, so it goes in the path of the current (in series), never straight across the battery or across a part. To measure volts across something, use the voltmeter.");
   }
+  const bridged = parts.find((p) => p.type === "chip" && boardKind(p.a) === "strip" && legsOf(p).some(({ hole }) => {
+    const m = /^e(\d+)$/.exec(localOf(hole));
+    return m && nodeOf(hole) === nodeOf(inFx(fxOf(hole), `f${m[1]}`));
+  }));
+  if (bridged) return say("warn", `The ${CHIPS[bridged.chip].name} is on a stripboard, and each copper strip runs under the chip from a leg on one side to the leg opposite: every pair of legs is joined. Pick the track cutter and tap each of the chip's legs: it cuts the strip in the middle, under the chip, so the two sides are kept apart.`);
   if (!res.settled && parts.some((p) => p.type === "chip")) return say("info", "The gates keep switching each other on and off: an output is fed back round to its own input, so it never settles. A real circuit like this flickers far too fast to see.");
   if (res.short) return say("warn", "Short circuit! The current can go straight from + back to − with nothing in the way. Take that wire out: a real battery would get very hot.");
   if (fuseGone) return say("warn", "The fuse blew! Far more current than 1 amp tried to go through it, so its thin wire melted and opened the circuit before anything else could get hot. Find the short, then tap the fuse to fit a new one.");
