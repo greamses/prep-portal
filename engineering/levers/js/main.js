@@ -21,8 +21,8 @@ const LONG = END * 2 * GAP + 1.4;
 const PIN = 10, DROP = 1.4; // hanging: the pin's height, and the rule's middle line below it
 const EDGE = 7.4; // knife edge: its height
 const THREAD = 1.0, STRINGS = 3.0; // the thread below its knot, the plate's strings below their ring
-const PLATE = 2.4, MASS = 1.2, DISC = 0.12; // the plate and a mass across; a mass's thickness a kilogram
-const HOLDS = 1.2; // how high masses can be piled on a plate
+const PLATE = 2.4, MASS = 1.2, DISC = 0.16; // the plate and a mass across; a mass's thickness a kilogram
+const HOLDS = 1.6; // how high masses can be piled on a plate
 const STOP = 0.2; // radians it can tip
 const G = 98; // gravity, in scene units (a unit is 10 cm) a second, a second
 
@@ -59,6 +59,8 @@ const keep = () => {
   try { localStorage.setItem(KEY, JSON.stringify({ state, nextId, done: [...done] })); } catch { /* not kept */ }
 };
 
+/* where a loop is now: where the finger is sliding it, or its mark */
+const markOf = (loop) => (held?.loop === loop.id && !held.off && held.slide !== undefined ? held.slide : loop.at);
 const loopOf = (plate) => state.loops.find((l) => l.id === plate.loop);
 const plateOn = (loop) => state.plates.find((p) => p.loop === loop.id);
 const massesOn = (plate) => state.masses.filter((m) => m.plate === plate.id);
@@ -69,6 +71,7 @@ let stage = null, bits = null, res = null;
 let drawn = null, beam = null, standNode = null, scale = null, arrow = null;
 const rigs = new Map(); // loop id → { node, plateNode, discs: Map, swing, speed, lastX, lastV }
 const loopMeshes = new Map(); // loop id → its loop drawn on the rule
+const adrift = new Set(); // nodes lifted off their parents while carried
 let angle = 0, turn = 0; // the rule: radians (+ lifts the right end), and how fast it turns
 let hand = null; // where the hand holds the balance
 let framed = null; // what the view was set for
@@ -80,13 +83,13 @@ function carried(mass) {
   if (held.mass) return mass.id === held.mass;
   const plate = state.plates.find((p) => p.id === mass.plate);
   if (held.plate) return plate?.id === held.plate;
-  if (held.loop) return plate?.loop === held.loop;
+  if (held.loop) return held.off && plate?.loop === held.loop;
   return false;
 }
 /* the masses that really hang from the rule: on a plate, on a thread, on a mark */
 const hanging = () => state.masses.filter((m) => !carried(m)).map((m) => {
   const plate = state.plates.find((p) => p.id === m.plate), loop = plate && loopOf(plate);
-  return loop ? { id: m.id, kg: m.kg, at: loop.at } : null;
+  return loop ? { id: m.id, kg: m.kg, at: markOf(loop) } : null;
 }).filter(Boolean);
 const forSums = () => ({ weights: hanging(), pivot: state.pivot, scale: state.scale });
 
@@ -178,6 +181,7 @@ const tube = (path, r, material, meta, parent) => {
 };
 const steel = () => stage.models.mat("#c9ced6", { metal: 0.9, rough: 0.28 });
 const cotton = () => stage.models.mat("#f2eee3", { rough: 0.9 });
+const cord = () => stage.models.mat("#b3261e", { rough: 0.75 }); // the hoop, red so it shows on the wood
 
 /* the printed scale of a metre rule: a tick at every mark, a short one half way,
    and the distance from the pivot under each */
@@ -312,21 +316,174 @@ function loopOnRule(loop, parent) {
   const { V } = stage;
   const x = along(loop.at), { deep } = S();
   const t = top() + 0.03, b = bottom() - 0.03, z = deep / 2 + 0.03;
-  const path = [V(x, b, -z), V(x, t, -z), V(x, t, z), V(x, b, z), V(x, knot(), 0), V(x, b, -z)];
-  loopMeshes.set(loop.id, tube(path, 0.035, cotton(), { loop: loop.id }, parent));
+  const path = [V(x, knot(), 0), V(x, b, -z), V(x, t, -z), V(x, t, z), V(x, b, z), V(x, knot(), 0)];
+  const hoop = tube(path, 0.06, cord(), { loop: loop.id }, parent);
+  const tie = stage.B.MeshBuilder.CreateSphere("knot", { diameter: 0.2, segments: 8 }, stage.scene);
+  bits.put(tie, V(x, knot(), 0), cord(), { loop: loop.id }, hoop);
+  loopMeshes.set(loop.id, hoop);
 }
 
-/* a slotted mass: a disc with its slot, its value stamped on its edge */
+/* ── slotted masses ──────────────────────────────────────────── */
+const SLOT = 0.3; // the slot's width; it runs from the back edge to the middle
+const N = 1024, BAND = 200; // the mass's picture: the top face in a 768 square, the edge along the bottom
+const TONES = { 1: [228, 231, 235], 2: [236, 196, 112], 5: [222, 172, 98] }; // nickel plate, bright brass, old brass
+const looks = new Map();
+
+/* the turned metal of a mass, with its value engraved on the top and on the edge:
+   a colour picture, a roughness picture, and a normal map cut from a height picture */
+function massLook(kg) {
+  if (looks.has(kg)) return looks.get(kg);
+  const { B } = stage;
+  const t = kg * DISC, r = MASS / 2;
+  const arc = r * (Math.PI + 2 * Math.acos(SLOT / 2 / r));
+  const sheet = () => Object.assign(document.createElement("canvas"), { width: N, height: N });
+  const colour = sheet(), rough = sheet(), height = sheet();
+  const gc = colour.getContext("2d"), gr = rough.getContext("2d"), gh = height.getContext("2d");
+  const [cr, cg, cb] = TONES[kg] || TONES[1];
+  gc.fillStyle = `rgb(${cr},${cg},${cb})`;
+  gc.fillRect(0, 0, N, N);
+  gr.fillStyle = "rgb(255,44,255)"; // red: no shade, green: roughness, blue: all metal
+  gr.fillRect(0, 0, N, N);
+  gh.fillStyle = "#fff";
+  gh.fillRect(0, 0, N, N);
+  let seed = kg * 7919;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // the lathe leaves fine rings on the top face, and fine lines round the edge
+  const C = 384;
+  for (let k = 4; k < C; k += 3) {
+    const lift = (rnd() - 0.5) * 18;
+    gc.strokeStyle = `rgba(${lift > 0 ? 255 : 0},${lift > 0 ? 255 : 0},${lift > 0 ? 255 : 0},${Math.abs(lift) / 260})`;
+    gc.lineWidth = 2;
+    gc.beginPath(); gc.arc(C, C, k, 0, Math.PI * 2); gc.stroke();
+    gr.strokeStyle = `rgb(255,${Math.round(34 + rnd() * 30)},255)`;
+    gr.lineWidth = 2;
+    gr.beginPath(); gr.arc(C, C, k, 0, Math.PI * 2); gr.stroke();
+  }
+  for (let y = N - BAND; y < N; y += 3) {
+    const lift = (rnd() - 0.5) * 18;
+    gc.fillStyle = `rgba(${lift > 0 ? 255 : 0},${lift > 0 ? 255 : 0},${lift > 0 ? 255 : 0},${Math.abs(lift) / 400})`;
+    gc.fillRect(0, y, N, 2);
+    gr.fillStyle = `rgb(255,${Math.round(34 + rnd() * 30)},255)`;
+    gr.fillRect(0, y, N, 2);
+  }
+  // the value, stamped: cut into the height, darker and duller where it is cut
+  const words = `${kg} kg`;
+  const stamp = (x, y, size, squash) => {
+    for (const [g, fill] of [[gh, "#000"], [gc, "rgba(60,45,25,0.28)"], [gr, "rgb(120,120,255)"]]) {
+      g.save();
+      g.translate(x, y);
+      g.scale(squash, 1);
+      g.font = `800 ${size}px Arial, Helvetica, sans-serif`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillStyle = fill;
+      g.fillText(words, 0, 0);
+      g.restore();
+    }
+  };
+  stamp(C, C + C * 0.5, 104, 1); // on the top, in front of the middle
+  stamp(N / 2, N - BAND / 2, Math.min(0.6 * t, 0.2) * BAND / t, (N / arc) / (BAND / t)); // round the front of the edge, a stamp's height
+  // soften the height so the cut has sloping walls, then turn it into a normal map
+  const soft = sheet(), gs = soft.getContext("2d");
+  gs.filter = "blur(2.5px)";
+  gs.drawImage(height, 0, 0);
+  const hd = gs.getImageData(0, 0, N, N).data;
+  const normal = sheet(), gn = normal.getContext("2d"), out = gn.createImageData(N, N);
+  const at = (x, y) => hd[(Math.min(N - 1, Math.max(0, y)) * N + Math.min(N - 1, Math.max(0, x))) * 4] / 255;
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const dx = (at(x + 1, y) - at(x - 1, y)) * 9, dy = (at(x, y + 1) - at(x, y - 1)) * 9;
+      const len = Math.hypot(dx, dy, 1), i = (y * N + x) * 4;
+      out.data[i] = (-dx / len * 0.5 + 0.5) * 255;
+      out.data[i + 1] = (dy / len * 0.5 + 0.5) * 255;
+      out.data[i + 2] = (1 / len * 0.5 + 0.5) * 255;
+      out.data[i + 3] = 255;
+    }
+  }
+  gn.putImageData(out, 0, 0);
+  const tex = (c, name) => {
+    const d = new B.DynamicTexture(name, c, stage.scene, true);
+    d.update();
+    d.anisotropicFilteringLevel = 8;
+    return d;
+  };
+  const m = new B.PBRMaterial(`mass${kg}`, stage.scene);
+  m.albedoTexture = tex(colour, "massColour");
+  m.metallic = 1;
+  m.roughness = 1;
+  m.metallicTexture = tex(rough, "massRough");
+  m.useRoughnessFromMetallicTextureAlpha = false; // Babylon reads alpha unless told not to
+  m.useRoughnessFromMetallicTextureGreen = true;
+  m.useMetallnessFromMetallicTextureBlue = true;
+  m.useAmbientOcclusionFromMetallicTextureRed = true;
+  m.bumpTexture = tex(normal, "massNormal");
+  m.environmentIntensity = 1.35; // polished metal shows the room in it
+  m.backFaceCulling = false;
+  looks.set(kg, m);
+  return m;
+}
+
+/* the shape of a slotted mass: a disc with a slot from its back edge to its middle */
+function massShape(t) {
+  const { B } = stage;
+  const R0 = MASS / 2, c = Math.min(0.035, t / 5), r = R0 - c; // r: the faces, inside the bevel
+  const w = SLOT / 2, top = Math.acos(w / r), seg = 72;
+  const pos = [], nor = [], uv = [], idx = [];
+  const capUV = (x, z) => [(x / (2 * R0) + 0.5) * 0.75, 0.25 + (z / (2 * R0) + 0.5) * 0.75];
+  const vert = (x, y, z, n, u) => { pos.push(x, y, z); nor.push(...n); uv.push(...u); return pos.length / 3 - 1; };
+  const fan = (cx, cz, from, to) => {
+    for (const y of [0, t]) {
+      const n = [0, y ? 1 : -1, 0];
+      const c = vert(cx, y, cz, n, capUV(cx, cz));
+      let last = null;
+      for (let k = 0; k <= seg / 4; k++) {
+        const a = from + (to - from) * k / (seg / 4), x = r * Math.cos(a), z = r * Math.sin(a);
+        const v = vert(x, y, z, n, capUV(x, z));
+        if (last !== null) idx.push(c, last, v);
+        last = v;
+      }
+    }
+  };
+  fan(0, 0, Math.PI, Math.PI * 2); // the front half
+  fan(w, 0, 0, top); // beside the slot, on the right
+  fan(-w, 0, Math.PI - top, Math.PI); // and on the left
+  // round the edge, from one side of the slot to the other the long way: a small
+  // bevel at the top and bottom, where turned metal catches the light
+  const from = Math.PI - top, span = Math.PI + 2 * top, h = Math.SQRT1_2;
+  const rows = [[r, 0, -1], [R0, c, -1], [R0, c, 0], [R0, t - c, 0], [R0, t - c, 1], [r, t, 1]];
+  for (let k = 0; k <= seg; k++) {
+    const a = from + span * k / seg, ca = Math.cos(a), sa = Math.sin(a), u = k / seg;
+    const first = pos.length / 3;
+    for (const [rad, y, tilt] of rows) {
+      const n = tilt ? [ca * h, tilt * h, sa * h] : [ca, 0, sa];
+      vert(rad * ca, y, rad * sa, n, [u, BAND / N * y / t]);
+    }
+    if (k) for (const j of [0, 2, 4]) {
+      const p0 = first - 6 + j, p1 = first + j;
+      idx.push(p0, p0 + 1, p1 + 1, p0, p1 + 1, p1);
+    }
+  }
+  // the slot's three walls, in a plain patch of the picture
+  const zt = Math.sqrt(r * r - w * w);
+  const wall = (a, b, n) => {
+    const p = [vert(a[0], 0, a[1], n, [0.8, 0.5]), vert(b[0], 0, b[1], n, [0.95, 0.5]), vert(b[0], t, b[1], n, [0.95, 0.6]), vert(a[0], t, a[1], n, [0.8, 0.6])];
+    idx.push(p[0], p[1], p[2], p[0], p[2], p[3]);
+  };
+  wall([w, 0], [w, zt], [-1, 0, 0]);
+  wall([-w, 0], [-w, zt], [1, 0, 0]);
+  wall([-w, 0], [w, 0], [0, 0, 1]);
+  const mesh = new B.Mesh("mass", stage.scene);
+  Object.assign(new B.VertexData(), { positions: pos, normals: nor, uvs: uv, indices: idx }).applyToMesh(mesh);
+  return mesh;
+}
+
+/* a slotted mass, its slot to the back and its value engraved where it can be read */
 function slotted(kg, y, parent, meta) {
-  const { V, models } = stage;
   const t = kg * DISC;
   const node = new stage.B.TransformNode("mass", stage.scene);
   node.parent = parent;
   node.position.y = y;
-  const metal = models.mat(kg === 5 ? "#9c7b3c" : kg === 2 ? "#cfa649" : "#b9bfc7", { metal: 0.85, rough: 0.32 });
-  bits.cyl(MASS, t - 0.01, V(0, t / 2, 0), metal, meta, node, 36);
-  box(MASS * 0.5, t + 0.004, 0.12, V(MASS * 0.26, t / 2, 0), models.mat("#3b3226", { rough: 0.8 }), meta, node);
-  bits.writing(`${kg}kg`, 0.62, Math.min(0.22, t * 0.8), V(-0.15, t / 2, -MASS / 2 - 0.005), node, kg === 1 ? "#e9edf1" : "#f3dd97", meta);
+  bits.put(massShape(t - 0.004), stage.V(0, 0, 0), massLook(kg), meta, node);
   return { node, t };
 }
 
@@ -354,7 +511,7 @@ function rig(loop, parent) {
   const node = new B.TransformNode("rig", stage.scene);
   node.parent = parent;
   const meta = { loop: loop.id };
-  tube([V(0, 0, 0), V(0, -THREAD, 0)], 0.03, cotton(), meta, node);
+  tube([V(0, 0, 0), V(0, -THREAD, 0)], 0.04, cord(), meta, node);
   const discs = new Map();
   let plateNode = null;
   const plate = plateOn(loop);
@@ -378,6 +535,8 @@ function build() {
   const { B } = stage;
   rigs.forEach((r) => r.node.dispose(false, false));
   rigs.clear();
+  adrift.forEach((n) => n.dispose(false, false)); // things carried off their thread
+  adrift.clear();
   loopMeshes.clear();
   drawn?.dispose(false, false);
   scale?.dispose();
@@ -394,6 +553,14 @@ function build() {
   }
   if (state.scale !== null) scale = bits.springBalance(drawn, { scale: true });
   stage.cast(drawn);
+  // a thread is thin: give each one an unseen, fatter handle to take hold of
+  for (const loop of state.loops) {
+    const meta = { loop: loop.id }, { tall, deep, mid } = S();
+    const grip = stage.B.MeshBuilder.CreateBox("grip", { width: 0.7, height: THREAD + 0.5, depth: 0.7 }, stage.scene);
+    bits.put(grip, stage.V(0, -THREAD / 2 + 0.1, 0), null, meta, rigs.get(loop.id).node).isVisible = false;
+    const ring = stage.B.MeshBuilder.CreateBox("grip", { width: 0.7, height: tall + 0.7, depth: deep + 0.5 }, stage.scene);
+    bits.put(ring, stage.V(along(loop.at), mid - 0.1, 0), null, meta, loopMeshes.get(loop.id)).isVisible = false;
+  }
   place(0);
 }
 
@@ -402,9 +569,11 @@ function place(dt) {
   if (!beam) return;
   beam.rotation.z = angle;
   for (const [id, r] of rigs) {
-    if (held?.loop === id) continue;
+    if (held?.loop === id && held.off) continue;
     const loop = state.loops.find((l) => l.id === id);
-    const at = world(along(loop.at), knot());
+    const at = world(along(markOf(loop)), knot());
+    const hoop = loopMeshes.get(id);
+    if (hoop) hoop.position.x = along(markOf(loop)) - along(loop.at);
     // it swings a little on its thread as the rule moves above it
     if (dt > 0 && r.lastX !== null) {
       const v = (at.x - r.lastX) / dt, a = (v - r.lastV) / dt;
@@ -424,7 +593,7 @@ function place(dt) {
   // whatever is being carried follows the finger
   if (held?.node && held.to) {
     const n = held.node;
-    if (n.parent) n.setParent(null);
+    if (n.parent) { n.setParent(null); adrift.add(n); }
     n.rotation.z *= 0.7;
     n.position.x += (held.to.x - n.position.x) * 0.35;
     n.position.y += (held.to.y - n.position.y) * 0.35;
@@ -514,6 +683,16 @@ function put(type, mark, item) {
   return null;
 }
 
+/* the free mark nearest a sliding thread */
+function nearestFree(id, f) {
+  let best = null;
+  for (let m = -END; m <= END; m++) {
+    if (state.loops.some((l) => l.id !== id && l.at === m)) continue;
+    if (best === null || Math.abs(m - f) < Math.abs(best - f)) best = m;
+  }
+  return best;
+}
+
 function remove(thing) {
   if (thing.loop) {
     const plate = state.plates.find((p) => p.loop === thing.loop);
@@ -538,7 +717,7 @@ const hooks = {
   },
   tap(type) {
     say({
-      loop: "Drag the thread loop onto a mark on the rule.",
+      loop: "Drag the thread loop onto a mark on the rule. Slide it along the rule to move it; pull it off over an end.",
       pan: "Drag the plate onto a thread hanging from the rule.",
       scale: "Drag the spring balance to a mark on the rule.",
     }[type] || "Drag the mass onto a plate hanging from the rule.");
@@ -558,6 +737,18 @@ const hooks = {
   drag(thing, e, home) {
     const p = onWall(e);
     if (!p) return;
+    if (thing.loop && !thing.off) {
+      const f = p.x / GAP;
+      if (Math.abs(f) <= END + 0.8) {
+        // a thread slides along the rule; it only comes off over an end
+        thing.slide = Math.max(-END, Math.min(END, f));
+        held = thing;
+        pointer(nearestFree(thing.loop, thing.slide));
+        stage.wake();
+        return;
+      }
+      thing.off = true;
+    }
     if (!thing.node && !thing.pivot && !thing.scale) {
       if (thing.loop) {
         thing.node = rigs.get(thing.loop)?.node;
@@ -582,6 +773,11 @@ const hooks = {
     if (thing.pivot) {
       const mark = markAt(e);
       if (mark !== null) state.pivot = Math.max(-END + 1, Math.min(END - 1, mark));
+      return update();
+    }
+    if (thing.loop && !thing.off) {
+      // let go of a sliding thread: it settles on the nearest free mark
+      state.loops.find((l) => l.id === thing.loop).at = nearestFree(thing.loop, thing.slide ?? 0);
       return update();
     }
     if (home) { remove(thing); return update(); }
