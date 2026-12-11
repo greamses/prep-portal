@@ -132,6 +132,9 @@ console.log(typeof age);`, file: "types.js", out: 1 }), css: WB_CSS };
   gears: async () => ({ img: "/engineering/gears/thumb.jpg", alt: "Meshing gears on the Gear Bench" }),
   levers: async () => ({ img: "/engineering/levers/thumb.jpg", alt: "A loaded beam on the Lever Lab" }),
   pulleys: async () => ({ img: "/engineering/pulleys/thumb.jpg", alt: "A block and tackle on the Pulley Lab" }),
+  maze: async () => ({ img: "/home/games/maze/thumb.jpg", alt: "A character in the 3D maze" }),
+  drone: async () => ({ img: "/home/games/drone/thumb.jpg", alt: "A delivery drone over the city" }),
+  cube: async () => ({ img: "/home/games/rubiks-cube/thumb.jpg", alt: "A 3D speed cube" }),
   hoop: async () => ({ img: "/home/games/free-throw/thumb.jpg", alt: "A first-person basketball free throw" }),
   exams: navScene("exams"),
   blogs: navScene("reading"),
@@ -154,10 +157,19 @@ export const BANDS = [
       { art: "board", title: "PrepBoard", tag: "Explainer", line: "Ask anything: PrepBot talks it through while it draws each step on the board.", href: "/prepbot-board/" },
       { art: "exams", title: "CBT papers", tag: "CBT", line: "Common Entrance, WASSCE, UTME, SAT and IGCSE style, on a clock.", href: "/exam-archive/national/exams/" },
       { art: "tubes", title: "Chemistry Bench", tag: "Reactions", line: "An open bench and a drawer of glassware: set up your own experiment.", href: "/virtual-lab/chemistry-2d/" },
-      { art: "map", title: "Map of Nigeria jigsaw", tag: "Jigsaw", line: "Drag all 37 states home before the clock runs out.", href: "/exam-archive/national/puzzles/" },
-      { art: "shop", title: "The Toy Shop", tag: "Money", line: "Fill a basket, then work the bill, the sale and the tax out yourself.", href: "/prep-math/activity/toy-shop/" },
-      { art: "balance", title: "Balance scales", tag: "Algebra", line: "Take the same off both pans and the bag gives itself up.", href: "/prep-math/activity/algebra-workbook/?only=bs-solve&open=1" },
+    ],
+  },
+  {
+    tag: "Games",
+    cards: [
       { art: "hoop", title: "Free Throw", tag: "3D game", line: "Aim, set the power and sink the shot, in first-person basketball.", href: "/home/games/free-throw/" },
+      { art: "maze", title: "3D Maze", tag: "3D game", line: "Find the way out while the hunters look for you.", href: "/home/games/maze/" },
+      { art: "drone", title: "Bearing Courier", tag: "3D game", line: "Fly a delivery drone by calling out three-figure bearings.", href: "/home/games/drone/" },
+      { art: "cube", title: "Speed Cube", tag: "3D game", line: "Twist a 3D cube and solve it against the clock.", href: "/home/games/rubiks-cube/" },
+      { art: "map", title: "Map of Nigeria jigsaw", tag: "Jigsaw", line: "Drag all 37 states home before the clock runs out.", href: "/exam-archive/national/puzzles/" },
+      { art: "scene", title: "Sliders, tangrams, shikaku", tag: "Sliders", line: "A fresh picture cut up every game, and no two rooms alike.", href: "/exam-archive/national/puzzles/" },
+      { art: "play", title: "Games that drill", tag: "Games", line: "Times tables against the clock, and 3D worlds to play in.", href: "/home/games/" },
+      { art: "words", title: "Word games", tag: "Words", line: "Hangman on science and maths words, and proof-reading races.", href: "/exam-archive/national/vocab/" },
     ],
   },
   {
@@ -170,22 +182,25 @@ export const BANDS = [
     ],
   },
   {
-    tag: "Exam practice",
+    tag: "Maths",
+    cards: [
+      { art: "shop", title: "The Toy Shop", tag: "Money", line: "Fill a basket, then work the bill, the sale and the tax out yourself.", href: "/prep-math/activity/toy-shop/" },
+      { art: "balance", title: "Balance scales", tag: "Algebra", line: "Take the same off both pans and the bag gives itself up.", href: "/prep-math/activity/algebra-workbook/?only=bs-solve&open=1" },
+      { art: "moves", title: "Algebra Moves", tag: "Algebra", line: "Type an equation, then name each move that solves it.", href: "/prep-math/activity/algebra-moves/" },
+      { art: "train", title: "Function machines", tag: "Functions", line: "Put a number on the card and ride it coach by coach.", href: "/prep-math/activity/algebra-workbook/?only=fn-machine&open=1" },
+      { art: "tiles", title: "Completing the square", tag: "Algebra", line: "Lay x² and its strips, then fill the corner that is missing.", href: "/prep-math/activity/algebra-workbook/?only=cs-tiles&open=1" },
+      { art: "graph", title: "Graphs of functions", tag: "Graphs", line: "Tap the points, rule the line, read the rule back off it.", href: "/prep-math/activity/cartesian-art/" },
+      { art: "blocks", title: "Manipulatives", tag: "Number", line: "Blocks, abacuses, tiles and charts on one endless table.", href: "/prep-math/activity/base-blocks/" },
+      { art: "pack", title: "Card Tricks", tag: "Number", line: "A real pack, and six tricks that turn out to be sums.", href: "/prep-math/activity/card-tricks/" },
+    ],
+  },
+  {
+    tag: "Writing & exams",
     cards: [
       { art: "writing", title: "Writing evaluator", tag: "Essays", line: "Six families of writing, planned in a mnemonic and marked paragraph by paragraph.", href: "/writing/" },
       { art: "theory", title: "Theory practice", tag: "Marked", line: "Write a full answer and have the marks explained, one by one.", href: "/theory-page/" },
       { art: "cards", title: "AI flashcards", tag: "Revision", line: "A deck made from whatever you are revising, and kept.", href: "/flashcards/library.html" },
-    ],
-  },
-  {
-    tag: "Maths",
-    cards: [
-      { art: "train", title: "Function machines", tag: "Functions", line: "Put a number on the card and ride it coach by coach.", href: "/prep-math/activity/algebra-workbook/?only=fn-machine&open=1" },
-      { art: "tiles", title: "Completing the square", tag: "Algebra", line: "Lay x² and its strips, then fill the corner that is missing.", href: "/prep-math/activity/algebra-workbook/?only=cs-tiles&open=1" },
-      { art: "moves", title: "Algebra Moves", tag: "Algebra", line: "Type an equation, then name each move that solves it.", href: "/prep-math/activity/algebra-moves/" },
-      { art: "graph", title: "Graphs of functions", tag: "Graphs", line: "Tap the points, rule the line, read the rule back off it.", href: "/prep-math/activity/cartesian-art/" },
-      { art: "blocks", title: "Manipulatives", tag: "Number", line: "Blocks, abacuses, tiles and charts on one endless table.", href: "/prep-math/activity/base-blocks/" },
-      { art: "pack", title: "Card Tricks", tag: "Number", line: "A real pack, and six tricks that turn out to be sums.", href: "/prep-math/activity/card-tricks/" },
+      { art: "studio", title: "Sentence Studio", tag: "Blocks", line: "Snap words into sentences, sentences into a whole composition.", href: "/writing/blocks/" },
     ],
   },
   {
@@ -198,24 +213,10 @@ export const BANDS = [
     ],
   },
   {
-    tag: "Code",
+    tag: "Code & reading",
     cards: [
       { art: "gamestudio", title: "Game Studio", tag: "Blocks", line: "Build a page and a game out of blocks, and watch it run.", href: "/code/studio/" },
       { art: "codebox", title: "JavaScript Workbook", tag: "Code", line: "Learn to code: an editor and a console on every page.", href: "/prep-math/activity/js-workbook/" },
-    ],
-  },
-  {
-    tag: "Games & puzzles",
-    cards: [
-      { art: "scene", title: "Sliders, tangrams, shikaku", tag: "Sliders", line: "A fresh picture cut up every game, and no two rooms alike.", href: "/exam-archive/national/puzzles/" },
-      { art: "play", title: "Games that drill", tag: "Games", line: "Times tables against the clock, and 3D worlds to play in.", href: "/home/games/" },
-      { art: "words", title: "Word games", tag: "Words", line: "Hangman on science and maths words, and proof-reading races.", href: "/exam-archive/national/vocab/" },
-    ],
-  },
-  {
-    tag: "Writing & reading",
-    cards: [
-      { art: "studio", title: "Sentence Studio", tag: "Blocks", line: "Snap words into sentences, sentences into a whole composition.", href: "/writing/blocks/" },
       { art: "blogs", title: "Science & study blogs", tag: "Reading", line: "Animals, plants, the human body, and how to revise them.", href: "/blogs/" },
     ],
   },
