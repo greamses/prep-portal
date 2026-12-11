@@ -1,7 +1,7 @@
 /* What everything on the bench looks like: the table, the breadboard, the PP3
    battery, the controller board and the parts. One board unit is one hole
    spacing (2.54 mm on the real thing). */
-import { COLS, METERS, CHIPS, NPN } from "./circuit.js";
+import { COLS, METERS, CHIPS, NPN, PSU, BREAKER } from "./circuit.js";
 
 /* where every hole is */
 export const ROWS = {
@@ -32,6 +32,9 @@ const TRAINER_POSTS = Object.fromEntries([
   ...TRAINER_SWITCH_X.map((x, k) => [`ls${k + 1}`, { x, z: PANEL.z + 1.9, y: PANEL.post }]),
   ...TRAINER_LAMP_X.map((x, k) => [`ll${k + 1}`, { x, z: PANEL.z + 1.9, y: PANEL.post }]),
 ]);
+/* the bench power supply: a case, its front (−z) toward you, two binding posts low on it */
+export const PSU_BOX = { w: 12, d: 8.4, h: 5.6 };
+const PSU_POSTS = { "bat+": { x: 2.6, z: -PSU_BOX.d / 2 - 0.95, y: 1.45 }, "bat-": { x: 4.9, z: -PSU_BOX.d / 2 - 0.95, y: 1.45 } };
 /* what can be put on the table more than once: where the first one sits, the room
    it takes, which family it is in, and its posts (where the wires clip on) */
 export const FIXTURES = {
@@ -42,6 +45,7 @@ export const FIXTURES = {
   snap: { x: 0, z: 0, w: BOARD_W + 0.6, d: BOARD_D + 0.6, family: "board", posts: {} },
   spring: { x: 0, z: 0, w: BOARD_W + 1.2, d: BOARD_D + 1.2, family: "board", posts: {} },
   logic: { x: 0, z: -4.2, w: BOARD_W + 1.6, d: BOARD_D + 9.6, family: "board", posts: TRAINER_POSTS },
+  psu: { x: 0, z: -1.1, w: PSU_BOX.w + 0.4, d: PSU_BOX.d + 2.2, family: "battery", posts: PSU_POSTS },
   cells: { x: -0.9, z: 0, w: AA.w + 2.6, d: 4 * 3.25 + 0.9, family: "battery",
     posts: { "bat+": { x: -7.1, z: -2.2, y: AA_Y }, "bat-": { x: -7.1, z: 2.2, y: AA_Y } } },
   battery: { x: BAT.x, z: BAT.z, w: BAT.w + 0.2, d: BAT.d + 0.2, family: "battery",
@@ -667,7 +671,79 @@ export function createModels(scene, B) {
   }
 
   /* ── the 9 V battery ───────────────────────────────────────── */
+  /* ── the bench power supply ─────────────────────────────────
+     A grey steel case with a darker front: a two-line display (volts above, amps
+     below, drawn by the bench), the VOLTAGE knob, a CV and a CC lamp, and the red
+     + and black − binding posts. */
+  function powerSupply(f = {}) {
+    const { w, d, h } = PSU_BOX, out = [];
+    const volts = f.volts ?? 5;
+    const shell = slab(w, d, h, 0.35, { side: mat("#c8ccd1", { metal: 0.4, rough: 0.45 }), top: mat("#c8ccd1", { metal: 0.4, rough: 0.45 }), bevel: 0.12 });
+    out.push(shell.sides, shell.cap);
+    const front = kept("psu-front", () => painted("psu-front", 1200, 560, (g, W, H) => {
+      g.fillStyle = "#2b2f36";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#111317";
+      g.fillRect(40, 50, 520, 330); // the display's window
+      g.fillStyle = "#e6e9ee";
+      g.font = `700 40px ${FONT}`;
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      g.fillText("PREP  DC POWER SUPPLY", 40, 470);
+      g.font = `600 28px ${FONT}`;
+      g.fillText(`0–${PSU.steps[PSU.steps.length - 1]} V   ${PSU.limit} A`, 40, 515);
+      g.textAlign = "center";
+      g.fillText("VOLTAGE", 830, 50);
+      g.fillText("CV", 1080, 100);
+      g.fillText("CC", 1080, 200);
+      g.fillText("+", 735, 430);
+      g.fillText("−", 965, 430);
+      // the knob's scale
+      g.strokeStyle = "#e6e9ee";
+      g.lineWidth = 4;
+      for (let k = 0; k <= 12; k++) {
+        const a = Math.PI * 0.75 + (k / 12) * Math.PI * 1.5;
+        g.beginPath();
+        g.moveTo(830 + Math.cos(a) * 120, 210 + Math.sin(a) * 120);
+        g.lineTo(830 + Math.cos(a) * (k % 3 ? 138 : 150), 210 + Math.sin(a) * (k % 3 ? 138 : 150));
+        g.stroke();
+      }
+    }, { rough: 0.5 }));
+    const panel = B.MeshBuilder.CreatePlane("psu-front", { width: w - 0.4, height: h - 0.5 }, scene);
+    panel.position = V(0, h / 2, -d / 2 - 0.012);
+    out.push(fit(panel, front));
+    // the knob, turned to the volts it is set to
+    const turn = (PSU.steps.indexOf(volts) < 0 ? 0 : PSU.steps.indexOf(volts)) / (PSU.steps.length - 1);
+    const knob = B.MeshBuilder.CreateCylinder("knob", { diameterTop: 1.6, diameterBottom: 1.8, height: 0.9, tessellation: 32 }, scene);
+    knob.rotation.x = Math.PI / 2;
+    knob.position = V(w / 2 - 0.4 - (1200 - 830) / 1200 * (w - 0.4), h / 2 + (0.5 - 210 / 560) * (h - 0.5), -d / 2 - 0.45);
+    out.push(fit(knob, mat("#1b1c20", { rough: 0.4 })));
+    const pointer = box(0.14, 0.7, 0.06, V(0, 0, 0), mat("#f4f1ea"));
+    const angle = Math.PI * 0.75 + turn * Math.PI * 1.5; // on the picture, clockwise from the left
+    pointer.position = knob.position.add(V(Math.cos(angle) * 0.45, -Math.sin(angle) * 0.45, -0.46));
+    pointer.rotation.z = -angle - Math.PI / 2;
+    out.push(pointer);
+    // the binding posts, standing out of the front
+    for (const [id, at] of Object.entries(PSU_POSTS)) {
+      const plus = id === "bat+";
+      for (const [len, dia, z, m] of [[0.5, 1.2, -d / 2 - 0.25, plus ? mat("#c92a2a", { rough: 0.35 }) : black()], [0.6, 0.5, -d / 2 - 0.75, chrome()], [0.3, 1.0, -d / 2 - 1.0, plus ? mat("#c92a2a", { rough: 0.35 }) : black()]]) {
+        const c = cyl(dia, len, V(at.x, at.y, z), m, { hole: id });
+        c.rotation.x = Math.PI / 2;
+        out.push(c);
+      }
+    }
+    // rubber feet
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(box(1, 0.2, 1, V(sx * (w / 2 - 1), -0.08, sz * (d / 2 - 1)), black()));
+    return out;
+  }
+  /* where the supply's display and lamps sit, for the bench to draw on */
+  const psuScreen = () => {
+    const { w, d, h } = PSU_BOX, x = (px) => -w / 2 + 0.2 + (px / 1200) * (w - 0.4), y = (py) => h - 0.25 - (py / 560) * (h - 0.5);
+    return { volts: V(x(300), y(135), -d / 2 - 0.03), amps: V(x(300), y(295), -d / 2 - 0.03), cv: V(x(1140), y(100), -d / 2 - 0.05), cc: V(x(1140), y(200), -d / 2 - 0.05), width: (500 / 1200) * (w - 0.4) };
+  };
+
   function battery(kind = "battery", f = {}) {
+    if (kind === "psu") return powerSupply(f);
     if (kind === "aa3") return aaPack();
     if (kind === "cells") return aaPack(4, f.cells ?? 4);
     if (kind === "coin") return coinCell();
@@ -1137,6 +1213,99 @@ export function createModels(scene, B) {
     const tip = B.MeshBuilder.CreateSphere("tip", { diameter: 0.44 }, scene);
     tip.position = V(0, 1.27, 0);
     fit(tip, chrome(), meta, lever);
+  }
+
+  /* a miniature toggle with three pins in a row (A, COM, B): the lever leans toward
+     the side that is NOT joined, as on a real one */
+  function spdtToggle(p, legs, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const [A, M, Bp] = legs.map((l) => l.at);
+    const y = TOP + 0.55;
+    for (const [end, at] of [["a", A], [null, M], ["b", Bp]]) tube([at, V(at.x, y, at.z)], 0.1, chrome(), end ? { ...meta, end } : meta, parent);
+    const base = group(V(M.x, y, M.z), parent);
+    base.rotation.y = yaw;
+    const shell = slab(2.6, 1.3, 0.95, 0.15, { side: mat("#202024", { rough: 0.35 }), bevel: 0.06 });
+    for (const m of [shell.sides, shell.cap]) { m.parent = base; m.metadata = meta; }
+    box(2.4, 0.1, 1.1, V(0, 1, 0), chrome(), meta, base);
+    cyl(0.95, 0.24, V(0, 1.16, 0), chrome(), meta, base, 6);
+    cyl(0.6, 0.45, V(0, 1.4, 0), chrome(), meta, base);
+    const lever = group(V(0, 1.5, 0), base);
+    lever.rotation.z = p.on ? 0.5 : -0.5;
+    const stem = B.MeshBuilder.CreateCylinder("stem", { diameterBottom: 0.26, diameterTop: 0.38, height: 1.25 }, scene);
+    stem.position = V(0, 0.62, 0);
+    fit(stem, chrome(), meta, lever);
+    const tip = B.MeshBuilder.CreateSphere("tip", { diameter: 0.44 }, scene);
+    tip.position = V(0, 1.27, 0);
+    fit(tip, chrome(), meta, lever);
+    legs.forEach((l) => label(l.pin === "COM" ? "C" : l.pin, V(l.at.x, TOP + 0.3, l.at.z - 0.85), 0.5, parent, "#3a3d44"));
+  }
+  /* a slide switch: a black body in a steel frame, its little knob pushed to one end */
+  function slideSwitch(p, legs, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const [A, M, Bp] = legs.map((l) => l.at);
+    const y = TOP + 0.35;
+    for (const [end, at] of [["a", A], [null, M], ["b", Bp]]) tube([at, V(at.x, y + 0.1, at.z)], 0.07, chrome(), end ? { ...meta, end } : meta, parent);
+    const base = group(V(M.x, y, M.z), parent);
+    base.rotation.y = yaw;
+    box(2.7, 0.75, 1.0, V(0, 0.38, 0), mat("#1d1c21", { rough: 0.5 }), meta, base);
+    box(2.8, 0.08, 1.1, V(0, 0.79, 0), chrome(), meta, base);
+    box(1.6, 0.02, 0.4, V(0, 0.84, 0), mat("#0e0d10"), meta, base); // the slot
+    const knob = box(0.55, 0.55, 0.36, V(p.on ? 0.48 : -0.48, 1.08, 0), mat("#2a292f", { rough: 0.45 }), meta, base);
+    for (let k = -1; k <= 1; k++) box(0.04, 0.05, 0.38, V(knob.position.x + k * 0.14, 1.37, 0), mat("#3d3c44"), meta, base); // its ridges
+  }
+  /* a DPDT toggle across the gap: one pole's three pins in row e, the other's in row f */
+  function dpdtToggle(p, legs, parent) {
+    const meta = { part: p.id };
+    const front = legs.slice(0, 3).map((l) => l.at), back = legs.slice(3).map((l) => l.at);
+    const mid = front[1].add(back[1]).scale(0.5), y = TOP + 0.6;
+    legs.forEach((l, i) => tube([l.at, V(l.at.x, y, l.at.z)], 0.09, chrome(), i === 0 ? { ...meta, end: "a" } : meta, parent));
+    const base = group(V(mid.x, y, mid.z), parent);
+    const shell = slab(3.0, 2.6, 1.3, 0.2, { side: mat("#202024", { rough: 0.35 }), bevel: 0.08 });
+    for (const m of [shell.sides, shell.cap]) { m.parent = base; m.metadata = meta; }
+    box(2.8, 0.1, 2.4, V(0, 1.35, 0), chrome(), meta, base);
+    cyl(1.1, 0.26, V(0, 1.52, 0), chrome(), meta, base, 6);
+    cyl(0.7, 0.5, V(0, 1.78, 0), chrome(), meta, base);
+    const lever = group(V(0, 1.9, 0), base);
+    lever.rotation.z = p.on ? 0.5 : -0.5;
+    const stem = B.MeshBuilder.CreateCylinder("stem", { diameterBottom: 0.3, diameterTop: 0.44, height: 1.4 }, scene);
+    stem.position = V(0, 0.7, 0);
+    fit(stem, chrome(), meta, lever);
+    const tip = B.MeshBuilder.CreateSphere("tip", { diameter: 0.5 }, scene);
+    tip.position = V(0, 1.42, 0);
+    fit(tip, chrome(), meta, lever);
+  }
+  /* a push-to-reset thermal circuit breaker: a black body with its rating, and a white
+     button that pops up, showing a red band, when it trips */
+  function breaker(p, state, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const y = TOP + 0.5;
+    for (const [end, at, s] of [["a", A, -1], ["b", Z, 1]]) {
+      const x = mid.x + flat.x * 0.7 * s, z = mid.z + flat.z * 0.7 * s;
+      tube([at, V(at.x, TOP + 0.3, at.z), V(x, y, z)], 0.09, chrome(), { ...meta, end }, parent);
+    }
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    // the print wraps round all four sides: written once on each
+    const print = kept("breaker", () => painted("breaker", 1024, 256, (g, W, H) => {
+      g.fillStyle = "#1c1b20";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#e6e4ea";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      for (const u of [0.125, 0.375, 0.625, 0.875]) {
+        g.font = `700 50px ${FONT}`;
+        g.fillText(BREAKER.name, W * u, H * 0.4);
+        g.font = `600 30px ${FONT}`;
+        g.fillText("RESET", W * u, H * 0.72);
+      }
+    }));
+    const shell = slab(2.0, 1.5, 1.5, 0.18, { side: print, top: black(), bevel: 0.08 });
+    for (const m of [shell.sides, shell.cap]) { m.parent = body; m.metadata = meta; }
+    cyl(1.1, 0.35, V(0, 1.62, 0), chrome(), meta, body, 6); // the threaded neck and its nut
+    const up = state.burnt ? 0.55 : 0;
+    if (state.burnt) cyl(0.72, 0.3, V(0, 1.95, 0), mat("#d62828", { rough: 0.4 }), meta, body); // the red band, showing it has tripped
+    cyl(0.7, 0.5, V(0, 2.0 + up, 0), mat("#f1efe9", { rough: 0.35 }), meta, body);
   }
 
   /* ── meters ─────────────────────────────────────────────────── */
@@ -1654,6 +1823,10 @@ export function createModels(scene, B) {
     else if (p.type === "fuse") fuse(p, state, A, Z, flat, yaw, parent);
     else if (p.type === "dmm") dmm(p, A, Z, flat, yaw, parent);
     else if (p.type === "npn") transistor(p, state, legs, flat, yaw, parent);
+    else if (p.type === "spdt") spdtToggle(p, legs, flat, yaw, parent);
+    else if (p.type === "slide") slideSwitch(p, legs, flat, yaw, parent);
+    else if (p.type === "dpdt") dpdtToggle(p, legs, parent);
+    else if (p.type === "breaker") breaker(p, state, A, Z, flat, yaw, parent);
     else if (p.type === "chip") chip(p, state, legs, parent);
   }
 
@@ -1663,5 +1836,5 @@ export function createModels(scene, B) {
       : kind === "logic" ? trainer(f) : solderBoard(kind);
   }
 
-  return { mat, box, table, board, anyBoard, solderBoard, cutMark, battery, controller, part, lcd, painted, slab };
+  return { psuScreen, mat, box, table, board, anyBoard, solderBoard, cutMark, battery, controller, part, lcd, painted, slab };
 }

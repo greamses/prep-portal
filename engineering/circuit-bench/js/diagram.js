@@ -8,7 +8,7 @@
 import { nodeOf, wiper, isPost, kindOfHole, fxOf, inFx, legHoles, legsOf, familyOf, CELLS, CHIPS, cellOf } from "./circuit.js";
 import { PINS } from "./models.js";
 
-const SIZE = { npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
+const SIZE = { spdt: 1.6, slide: 1.6, breaker: 1.6, npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
 const LED_FILL = { red: "#e03131", yellow: "#f2b705", green: "#2f9e44", blue: "#1c7ed6" };
 const PAPER = "var(--surface-primary, #fffdf8)";
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -78,7 +78,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const grow = (x, y, m = 0) => { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); y0 = Math.min(y0, y - m); y1 = Math.max(y1, y + m); };
 
-  for (const p of parts) for (const h of (p.type === "chip" ? legHoles(p) : [p.a, p.b])) touch(nodeOf(h), at(h));
+  for (const p of parts) for (const h of (p.type === "chip" || p.type === "dpdt" ? legHoles(p) : [p.a, p.b])) touch(nodeOf(h), at(h));
 
   /* the batteries and controllers that something is wired to */
   for (const f of fixtures) {
@@ -111,7 +111,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   /* a potentiometer's wiper comes off the side of its track, toward the rest of its column */
   const wipers = new Map();
   for (const p of parts) {
-    if (p.type !== "pot" && p.type !== "npn") continue;
+    if (!["pot", "npn", "spdt", "slide"].includes(p.type)) continue;
     const A = at(p.a), Z = at(p.b), len = Math.hypot(Z[0] - A[0], Z[1] - A[1]) || 1;
     const n = [-(Z[1] - A[1]) / len, (Z[0] - A[0]) / len];
     const mid = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2];
@@ -140,6 +140,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   /* the parts */
   for (const p of parts) {
     if (p.type === "chip") { chipBox(p, at, out, grow, burnt.has(p.id)); continue; }
+    if (p.type === "dpdt") { dpdtSymbol(p, at, out, grow); continue; }
     const A = at(p.a), Z = at(p.b);
     const len = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
     const s = p.type === "wire" ? 0 : Math.min(SIZE[p.type] || 1.4, Math.max(len - 0.25, 0.8));
@@ -150,7 +151,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
     const across = Math.abs(Z[0] - A[0]) >= Math.abs(Z[1] - A[1]);
     // values above, readings under, and a wiper's side kept clear
     const side = wipers.has(p.id) && across ? -wipers.get(p.id).side : words.has(p.id) ? 1 : -1;
-    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : p.type === "npn" ? "NPN" : words.get(p.id) || "";
+    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : p.type === "breaker" ? "0.5 A" : p.type === "npn" ? "NPN" : words.get(p.id) || "";
     const body = ["resistor", "knob", "pot", "fuse"].includes(p.type) ? s * 0.18 : ["led", "diode", "switch", "button", "buzzer"].includes(p.type) ? s * 0.35 : s / 2;
     if (note) out.text.push(across ? label(mid[0], mid[1] + side * (body + 0.18) + (side > 0 ? 0.42 : 0), note) : label(mid[0] + body + 0.3, mid[1] + 0.2, note, "start"));
     grow(mid[0], mid[1], s / 2 + 1);
@@ -164,6 +165,26 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   const pad = 1.2;
   svg.setAttribute("viewBox", `${r2(x0 - pad)} ${r2(y0 - pad)} ${r2(x1 - x0 + 2 * pad)} ${r2(y1 - y0 + 2 * pad)}`);
   svg.innerHTML = [...out.wires, ...out.parts, ...out.dots, ...out.text].join("");
+}
+
+/* a DPDT switch: two changeover switches, each pole's blade from its common leg to A or
+   B, the two blades tied by a dashed line (they move together) */
+function dpdtSymbol(p, at, out, grow) {
+  const legs = legsOf(p).map((l) => ({ ...l, pt: at(l.hole) })), pt = (pin) => legs.find((l) => l.pin === pin).pt;
+  const mids = [];
+  for (const pole of ["1", "2"]) {
+    const A = pt(`${pole}A`), C = pt(`${pole}COM`), Bp = pt(`${pole}B`), other = pt(`${pole === "1" ? "2" : "1"}COM`);
+    const toward = Math.sign(other[1] - C[1]) || 1, piv = [C[0], C[1] + toward * 0.7];
+    const T = p.on ? Bp : A, tip = [T[0] + (piv[0] - T[0]) * 0.12, T[1] + toward * 0.6];
+    out.parts.push(line(C, piv), line(piv, tip));
+    for (const q of [A, Bp]) out.parts.push(line(q, [q[0], q[1] + toward * 0.6]), `<circle cx="${r2(q[0])}" cy="${r2(q[1] + toward * 0.6)}" r="0.13" fill="${PAPER}" stroke="currentColor" stroke-width="0.09"/>`);
+    out.parts.push(`<circle cx="${r2(piv[0])}" cy="${r2(piv[1])}" r="0.13" fill="${PAPER}" stroke="currentColor" stroke-width="0.09"/>`);
+    mids.push([(piv[0] + tip[0]) / 2, (piv[1] + tip[1]) / 2]);
+    legs.forEach((l) => grow(l.pt[0], l.pt[1], 0.6));
+  }
+  out.parts.push(`<line x1="${r2(mids[0][0])}" y1="${r2(mids[0][1])}" x2="${r2(mids[1][0])}" y2="${r2(mids[1][1])}" stroke="currentColor" stroke-width="0.07" stroke-dasharray="0.18 0.14"/>`);
+  out.text.push(label(Math.max(...legs.map((l) => l.pt[0])) + 0.9, (mids[0][1] + mids[1][1]) / 2 + 0.2, "DPDT", "start"));
+  grow(Math.max(...legs.map((l) => l.pt[0])) + 4, (mids[0][1] + mids[1][1]) / 2);
 }
 
 /* a chip: a box between its two rows of legs, each leg's name inside by it, its notch at the left */
@@ -262,6 +283,19 @@ function symbol(p, len, s, look, broken, wipe) {
         g += `<path d="M${r2(-h * 0.6)} 0L${r2(-h * 0.25)} ${r2(bar)}"/>` + arrow(h * 0.25, bar, h * 0.6, 0);
         if (broken) g += `<path d="M${r2(-h * 0.7)} ${r2(-h * 0.7)}L${r2(h * 0.7)} ${r2(h * 0.7)}M${r2(-h * 0.7)} ${r2(h * 0.7)}L${r2(h * 0.7)} ${r2(-h * 0.7)}" stroke="#c92a2a"/>`;
         return g;
+      }
+      case "spdt": case "slide": {
+        // the common leg comes in from the side to a pivot; its blade rests on A or on B
+        const d = wipe ? wipe.side : -1, piv = [0, d * 0.45 * h];
+        const to = p.on ? h : -h;
+        return leads(len, h) + `<path d="M0 ${r2(d * 1.1)}V${r2(piv[1])}L${r2(to * 0.92)} ${r2(-d * 0.12)}"/>`
+          + `<circle cx="${r2(-h)}" r="0.13" fill="${PAPER}"/><circle cx="${r2(h)}" r="0.13" fill="${PAPER}"/><circle cy="${r2(piv[1])}" r="0.13" fill="${PAPER}"/>`;
+      }
+      case "breaker": {
+        // a switch that opens itself: a blade with a little hump (the thermal trip)
+        const tip = broken ? `${r2(h * 0.75)} ${r2(-h * 0.7)}` : `${r2(h)} 0`;
+        return leads(len, h) + `<path d="M${r2(-h)} 0L${tip}"/><path d="M${r2(-h * 0.2)} ${r2(broken ? -h * 0.6 : -h * 0.25)}q0.2 -0.5 0.4 0"/>`
+          + `<circle cx="${r2(-h)}" r="0.13" fill="${PAPER}"/><circle cx="${r2(h)}" r="0.13" fill="${PAPER}"/>`;
       }
       case "fuse": {
         const g = leads(len, h) + `<rect x="${r2(-h)}" y="${r2(-s * 0.15)}" width="${r2(s)}" height="${r2(s * 0.3)}" fill="${PAPER}"/>`;

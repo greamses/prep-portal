@@ -93,7 +93,7 @@ export function createBench(canvas, B) {
   const fxKey = (f) => `${f.kind}:${f.id}`;
   const nodes = new Map(); // key → its model
   /* what a fixture looks like beyond its kind: the cells in a holder, a trainer's switches */
-  const lookOf = (f) => JSON.stringify([f.cells, f.inputs]);
+  const lookOf = (f) => JSON.stringify([f.cells, f.inputs, f.volts]);
   function buildFixture(kind, id, f = {}) {
     const family = familyOf(kind);
     const made = family === "board" ? models.anyBoard(kind, f) : family === "battery" ? models.battery(kind, f) : models.controller(kind);
@@ -208,6 +208,27 @@ export function createBench(canvas, B) {
     sun.intensity = 1.5 - dim;
     sky.intensity = 0.55 - 0.3 * dim;
     scene.environmentIntensity = 0.75 - 0.45 * dim;
+    // each power supply's display: the volts across its posts and the amps it gives; its CV or CC lamp
+    for (const f of fixtures) {
+      if (f.kind !== "psu") continue;
+      const now = look.psus?.get(f.id) || { volts: f.volts ?? 5, amps: 0, cc: false };
+      const at = models.psuScreen(), shift = V(f.dx, 0, f.dz);
+      for (const [where, digits, unit] of [[at.volts, Math.max(0, now.volts).toFixed(2).padStart(5, " "), "V"], [at.amps, Math.max(0, now.amps).toFixed(3), "A"]]) {
+        const plane = B.MeshBuilder.CreatePlane("psu-lcd", { width: at.width, height: at.width * 0.36 }, scene);
+        plane.position = where.add(shift);
+        plane.rotation.y = 0;
+        plane.material = models.lcd(digits, unit);
+        plane.parent = drawn;
+        plane.isPickable = false;
+      }
+      for (const [where, lit, colour] of [[at.cv, !now.cc, "#33ff77"], [at.cc, now.cc, "#ff3b2f"]]) {
+        const dot = B.MeshBuilder.CreateSphere("psu-lamp", { diameter: 0.4, segments: 10 }, scene);
+        dot.position = where.add(shift);
+        dot.material = models.mat(lit ? colour : "#3a3d42", lit ? { glow: 1.2 } : { rough: 0.5 });
+        dot.parent = drawn;
+        dot.isPickable = false;
+      }
+    }
     // a logic trainer's lamp glows when its post is high
     for (const f of fixtures) {
       if (f.kind !== "logic") continue;
@@ -314,7 +335,7 @@ export function createBench(canvas, B) {
         node.position.z = 200;
         node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
         const F = FIXTURES[fixture];
-        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
+        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
         lens.target = V(F.x, up, F.z + 200);
         lens.radius = radius;
         await scene.whenReadyAsync();
@@ -332,7 +353,7 @@ export function createBench(canvas, B) {
         wire: [1.8, 6.6], resistor: [0.7, 4.8], led: [1.45, 4.4], switch: [1.6, 5], lamp: [2.1, 5.8], buzzer: [0.9, 4.6],
         motor: [1.8, 7], button: [0.9, 4.4], diode: [0.7, 4.8], knob: [1.4, 5], ldr: [1.2, 3.8],
         voltmeter: [1.4, 7.4], ammeter: [1.4, 7.4], galvanometer: [1.4, 7.4], pot: [1.3, 5.2], fuse: [0.8, 5.4], dmm: [2.4, 9.6],
-        npn: [1.6, 5], chip: part.chip === "nano" ? [1.2, 10] : [0.8, part.chip === "mcu" ? 6.4 : 9],
+        npn: [1.6, 5], spdt: [1.4, 5.4], slide: [0.8, 5], dpdt: [1.6, 6.4], breaker: [1.2, 5.2], chip: part.chip === "nano" ? [1.2, 10] : [0.8, part.chip === "mcu" ? 6.4 : 9],
       }[part.type];
       lens.target = V((A.x + Z.x) / 2, TOP + up, (A.z + Z.z) / 2 + 200);
       lens.radius = radius;

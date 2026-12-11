@@ -71,7 +71,7 @@ symbol, no tray key or no words is not done.
 
 ## Requested list (2026-12-11) and progress
 Batch 1 boards ✔ (2026-12-11): strip, perf, PCB (VCC/GND planes), peg board, logic trainer (ls/ll posts), spring board, 4xAA holder (tap: 1–4 cells)
-Batch 2: SPDT, DPDT, slide switch, resettable breaker, variable DC supply
+Batch 2 ✔: SPDT, DPDT (straddles e/f like a chip), slide switch, resettable breaker (0.5 A, tap resets), bench PSU (0–12 V knob by tap, 1 A CC limit, LCD drawn in bench.show)
 Batch 3: function generator (AC), solar cell, thermistor NTC/PTC, rain sensor (LDR exists)
 Batch 4: bi-colour LED, RGB LED (common cathode / anode), 7-segment, dot-matrix
 Batch 5: servo, piezo speaker, solenoid, relay SPDT, optocoupler (DC motor exists)
