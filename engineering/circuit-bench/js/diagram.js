@@ -8,7 +8,7 @@
 import { nodeOf, wiper, isPost, kindOfHole, fxOf, inFx, legHoles, legsOf, familyOf, CELLS, CHIPS, cellOf } from "./circuit.js";
 import { PINS } from "./models.js";
 
-const SIZE = { spdt: 1.6, slide: 1.6, breaker: 1.6, npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
+const SIZE = { solar: 1.6, ntc: 1.9, ptc: 1.9, rain: 1.8, spdt: 1.6, slide: 1.6, breaker: 1.6, npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
 const LED_FILL = { red: "#e03131", yellow: "#f2b705", green: "#2f9e44", blue: "#1c7ed6" };
 const PAPER = "var(--surface-primary, #fffdf8)";
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -87,7 +87,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
       const A = at(inFx(f.id, "bat+")), Z = at(inFx(f.id, "bat-"));
       touch(inFx(f.id, "bat+"), A);
       touch(inFx(f.id, "bat-"), Z);
-      out.parts.push(group(A, Z, cell(Math.hypot(Z[0] - A[0], Z[1] - A[1]))));
+      out.parts.push(group(A, Z, cellOf(f.id).fgen ? acSource(Math.hypot(Z[0] - A[0], Z[1] - A[1])) : cell(Math.hypot(Z[0] - A[0], Z[1] - A[1]))));
       const mid = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2];
       out.text.push(label(mid[0], mid[1] - 1.05, cellOf(f.id).name));
       out.text.push(label(A[0] + 0.15, A[1] - 0.55, "+", "start"));
@@ -151,7 +151,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
     const across = Math.abs(Z[0] - A[0]) >= Math.abs(Z[1] - A[1]);
     // values above, readings under, and a wiper's side kept clear
     const side = wipers.has(p.id) && across ? -wipers.get(p.id).side : words.has(p.id) ? 1 : -1;
-    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : p.type === "breaker" ? "0.5 A" : p.type === "npn" ? "NPN" : words.get(p.id) || "";
+    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : p.type === "breaker" ? "0.5 A" : p.type === "ntc" ? "NTC" : p.type === "ptc" ? "PTC" : p.type === "rain" ? "rain" : p.type === "npn" ? "NPN" : words.get(p.id) || "";
     const body = ["resistor", "knob", "pot", "fuse"].includes(p.type) ? s * 0.18 : ["led", "diode", "switch", "button", "buzzer"].includes(p.type) ? s * 0.35 : s / 2;
     if (note) out.text.push(across ? label(mid[0], mid[1] + side * (body + 0.18) + (side > 0 ? 0.42 : 0), note) : label(mid[0] + body + 0.3, mid[1] + 0.2, note, "start"));
     grow(mid[0], mid[1], s / 2 + 1);
@@ -227,6 +227,9 @@ const arrow = (x0, y0, x1, y1) => {
   return `<path d="M${r2(x0)} ${r2(y0)}L${r2(x1)} ${r2(y1)}M${r2(x1 - k * Math.cos(a - 0.5))} ${r2(y1 - k * Math.sin(a - 0.5))}L${r2(x1)} ${r2(y1)}L${r2(x1 - k * Math.cos(a + 0.5))} ${r2(y1 - k * Math.sin(a + 0.5))}"/>`;
 };
 
+/* an AC source: a circle with one swing of a sine wave in it */
+const acSource = (len) => () => leads(len, 0.6) + `<circle r="0.6" fill="${PAPER}"/><path d="M-0.38 0C-0.25 -0.45 -0.08 -0.45 0 0S0.25 0.45 0.38 0"/>`;
+
 /* a battery of two cells: the long thin plate is +, the short thick one − */
 const cell = (len) => () => {
   const plates = [[-0.45, 0.62, 0.09], [-0.18, 0.32, 0.2], [0.18, 0.62, 0.09], [0.45, 0.32, 0.2]];
@@ -283,6 +286,24 @@ function symbol(p, len, s, look, broken, wipe) {
         g += `<path d="M${r2(-h * 0.6)} 0L${r2(-h * 0.25)} ${r2(bar)}"/>` + arrow(h * 0.25, bar, h * 0.6, 0);
         if (broken) g += `<path d="M${r2(-h * 0.7)} ${r2(-h * 0.7)}L${r2(h * 0.7)} ${r2(h * 0.7)}M${r2(-h * 0.7)} ${r2(h * 0.7)}L${r2(h * 0.7)} ${r2(-h * 0.7)}" stroke="#c92a2a"/>`;
         return g;
+      }
+      case "solar": {
+        // a cell (long plate +, short −) in a circle, with the light coming in
+        return leads(len, h * 0.7) + `<circle r="${r2(h * 0.7)}" fill="${PAPER}"/><path d="M${r2(-h * 0.12)} ${r2(-h * 0.42)}V${r2(h * 0.42)}"/><path d="M${r2(h * 0.12)} ${r2(-h * 0.22)}V${r2(h * 0.22)}" stroke-width="0.18"/>`
+          + arrow(-h * 1.2, -h * 1.3, -h * 0.5, -h * 0.65) + arrow(-h * 0.55, -h * 1.5, h * 0.12, -h * 0.85);
+      }
+      case "ntc": case "ptc": {
+        // a resistor with the slanted line and its hockey-stick foot: the value moves with temperature
+        const w = h * 0.55;
+        return leads(len, w) + `<rect x="${r2(-w)}" y="${r2(-h * 0.2)}" width="${r2(2 * w)}" height="${r2(h * 0.4)}" fill="${PAPER}"/>`
+          + `<path d="M${r2(-w * 1.25)} ${r2(h * 0.5)}H${r2(-w * 0.8)}L${r2(w * 1.05)} ${r2(-h * 0.5)}"/>`;
+      }
+      case "rain": {
+        // two combs facing each other, fingers laced, not touching
+        const w = h * 0.5, f = [-0.3, 0, 0.3].map((k) => k * h);
+        return leads(len, w) + `<path d="M${r2(-w)} ${r2(-h * 0.45)}V${r2(h * 0.45)}M${r2(w)} ${r2(-h * 0.45)}V${r2(h * 0.45)}"/>`
+          + f.map((y, i) => (i % 2 ? `<path d="M${r2(w)} ${r2(y)}H${r2(-w * 0.55)}"/>` : `<path d="M${r2(-w)} ${r2(y)}H${r2(w * 0.55)}"/>`)).join("")
+          + (p.wet ? `<path d="M0 ${r2(-h * 0.95)}q-0.18 0.3 0 0.36q0.18 -0.06 0 -0.36Z" fill="currentColor"/>` : "");
       }
       case "spdt": case "slide": {
         // the common leg comes in from the side to a pivot; its blade rests on A or on B

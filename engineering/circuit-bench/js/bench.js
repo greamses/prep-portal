@@ -93,7 +93,7 @@ export function createBench(canvas, B) {
   const fxKey = (f) => `${f.kind}:${f.id}`;
   const nodes = new Map(); // key → its model
   /* what a fixture looks like beyond its kind: the cells in a holder, a trainer's switches */
-  const lookOf = (f) => JSON.stringify([f.cells, f.inputs, f.volts]);
+  const lookOf = (f) => JSON.stringify([f.cells, f.inputs, f.volts, f.mode]);
   function buildFixture(kind, id, f = {}) {
     const family = familyOf(kind);
     const made = family === "board" ? models.anyBoard(kind, f) : family === "battery" ? models.battery(kind, f) : models.controller(kind);
@@ -183,18 +183,16 @@ export function createBench(canvas, B) {
   // how fast each motor turns, and how far it has gone, kept across redraws
   const speeds = new Map(), angles = new Map();
   /** parts: the bench; look.leds: id → { brightness, burnt, spin }. */
-  function show(parts, look) {
-    drawn?.dispose(false, false);
-    drawn = new B.TransformNode("parts", scene);
-    parts.forEach((p, i) => draw(p, i, look, drawn));
-    const made = drawn.getDescendants();
-    spinners = made.filter((n) => n.metadata?.rotor);
-    for (const n of spinners) n.rotation.x = angles.get(n.metadata.rotor) || 0;
-    dials = made.filter((n) => n.metadata?.needle);
-    dials.forEach(turnNeedle);
-    screens = made.filter((n) => n.metadata?.lcd);
-    screens.forEach(showDisplay);
-    // light thrown by the two brightest, and the room dimmed so that it shows
+  /* each part in a holder of its own, so one can be redrawn without the rest */
+  const holders = new Map();
+  function drawOne(p, i, look) {
+    const holder = new B.TransformNode(`part-${p.id}`, scene);
+    holder.parent = drawn;
+    holders.set(p.id, holder);
+    draw(p, i, look, holder);
+  }
+  /* light thrown by the two brightest, and the room dimmed so that it shows */
+  function lightRoom(made) {
     const shining = made.filter((n) => n.metadata?.shine).sort((x, y) => y.metadata.shine.power - x.metadata.shine.power);
     lamps.forEach((light, i) => {
       const from = shining[i];
@@ -208,6 +206,34 @@ export function createBench(canvas, B) {
     sun.intensity = 1.5 - dim;
     sky.intensity = 0.55 - 0.3 * dim;
     scene.environmentIntensity = 0.75 - 0.45 * dim;
+  }
+  /** Redraw only these parts (LEDs following an AC wave): new see-through meshes take
+   *  a frame or two to show, so redrawing everything made labels and water blink. */
+  function relight(parts, look, ids) {
+    if (!drawn) return show(parts, look);
+    for (const id of ids) {
+      const i = parts.findIndex((p) => p.id === id);
+      if (i < 0) continue;
+      holders.get(id)?.dispose(false, false);
+      drawOne(parts[i], i, look);
+      holders.get(id).getChildMeshes().forEach(cast);
+    }
+    lightRoom(drawn.getDescendants());
+    wake();
+  }
+  function show(parts, look) {
+    drawn?.dispose(false, false);
+    drawn = new B.TransformNode("parts", scene);
+    holders.clear();
+    parts.forEach((p, i) => drawOne(p, i, look));
+    const made = drawn.getDescendants();
+    spinners = made.filter((n) => n.metadata?.rotor);
+    for (const n of spinners) n.rotation.x = angles.get(n.metadata.rotor) || 0;
+    dials = made.filter((n) => n.metadata?.needle);
+    dials.forEach(turnNeedle);
+    screens = made.filter((n) => n.metadata?.lcd);
+    screens.forEach(showDisplay);
+    lightRoom(made);
     // each power supply's display: the volts across its posts and the amps it gives; its CV or CC lamp
     for (const f of fixtures) {
       if (f.kind !== "psu") continue;
@@ -335,7 +361,7 @@ export function createBench(canvas, B) {
         node.position.z = 200;
         node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
         const F = FIXTURES[fixture];
-        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
+        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], fgen: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
         lens.target = V(F.x, up, F.z + 200);
         lens.radius = radius;
         await scene.whenReadyAsync();
@@ -353,7 +379,7 @@ export function createBench(canvas, B) {
         wire: [1.8, 6.6], resistor: [0.7, 4.8], led: [1.45, 4.4], switch: [1.6, 5], lamp: [2.1, 5.8], buzzer: [0.9, 4.6],
         motor: [1.8, 7], button: [0.9, 4.4], diode: [0.7, 4.8], knob: [1.4, 5], ldr: [1.2, 3.8],
         voltmeter: [1.4, 7.4], ammeter: [1.4, 7.4], galvanometer: [1.4, 7.4], pot: [1.3, 5.2], fuse: [0.8, 5.4], dmm: [2.4, 9.6],
-        npn: [1.6, 5], spdt: [1.4, 5.4], slide: [0.8, 5], dpdt: [1.6, 6.4], breaker: [1.2, 5.2], chip: part.chip === "nano" ? [1.2, 10] : [0.8, part.chip === "mcu" ? 6.4 : 9],
+        npn: [1.6, 5], spdt: [1.4, 5.4], slide: [0.8, 5], dpdt: [1.6, 6.4], breaker: [1.2, 5.2], solar: [2.4, 8], ntc: [1.8, 4.2], ptc: [2, 4.2], rain: [1.6, 6.4], chip: part.chip === "nano" ? [1.2, 10] : [0.8, part.chip === "mcu" ? 6.4 : 9],
       }[part.type];
       lens.target = V((A.x + Z.x) / 2, TOP + up, (A.z + Z.z) / 2 + 200);
       lens.radius = radius;
@@ -449,7 +475,7 @@ export function createBench(canvas, B) {
   frame();
 
   return {
-    show, at, mark, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
+    show, relight, at, mark, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
     /** id → { digits, unit }: what each multimeter's window shows, without redrawing the bench */
     display: (next) => {
       let changed = false;

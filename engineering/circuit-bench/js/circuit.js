@@ -60,9 +60,33 @@ export const CELLS = {
 /* the controllers: the volts their pins switch to */
 export const LOGIC = { uno: 5, esp: 3.3 };
 const FAMILY = { board: "board", strip: "board", perf: "board", pcb: "board", snap: "board", spring: "board", logic: "board",
-  battery: "battery", aa3: "battery", coin: "battery", cells: "battery", psu: "battery", uno: "uno", esp: "uno" };
+  battery: "battery", aa3: "battery", coin: "battery", cells: "battery", psu: "battery", fgen: "battery", uno: "uno", esp: "uno" };
 /* the bench power supply: the volts its knob steps through, and its current limit */
 export const PSU = { steps: [0, 1.5, 3, 4.5, 5, 6, 9, 12], limit: 1, ohms: 0.02 };
+/* The function generator: an AC output, +5 V to −5 V, behind 50 ohms as a real one has.
+   Slow on purpose (half a swing to two a second) so the eye can follow it; a real one
+   goes up to millions a second. Its MODES are what a tap steps through. */
+export const FGEN = { amp: 5, ohms: 50, modes: [["sine", 1], ["square", 1], ["triangle", 1], ["sine", 0.5], ["square", 2]] };
+/** where a wave is, from −1 to 1, at time t */
+export const waveAt = (wave, hz, t) => {
+  const ph = (((t * hz) % 1) + 1) % 1;
+  return wave === "square" ? (ph < 0.5 ? 1 : -1) : wave === "triangle" ? (ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph) : Math.sin(2 * Math.PI * ph);
+};
+let CLOCK = 0; // seconds since the bench started running: the generator's waves follow it
+/** set the time the generators' waves are read at */
+export const setClock = (t) => { CLOCK = t; };
+/* A small solar panel: about 5.5 V in full sun, and the current it can give falls with
+   the light (80 ohms inside in sun: about 70 mA into a short). */
+export const SOLAR = { volts: 5.5, ohms: 80, levels: [1, 0.35, 0], words: ["in full sun", "under cloud", "covered"] };
+/* Thermistors: their resistance moves with temperature. NTC 10 kΩ at 25 °C, B = 3950
+   (warmer → less); PTC 1 kΩ that climbs steeply past about 60 °C (warmer → more). */
+export const THERMO = { temps: [0, 25, 37, 80], words: ["ice cold, 0 °C", "room warm, 25 °C", "hand warm, 37 °C", "hot, 80 °C"] };
+const ohms = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
+export const thermOhms = (type, c) => (type === "ntc" ? 10000 * Math.exp(3950 * (1 / (c + 273.15) - 1 / 298.15))
+  : c < 60 ? 1000 * (1 + 0.005 * (c - 25)) : 1175 * Math.exp((c - 60) * 0.2));
+/* A rain sensor's plate: two combs of copper, not touching. Dry, nothing joins them;
+   water lets a little current across, more the wetter it is. */
+export const RAIN = { ohms: [1e7, 20000, 2000], words: ["dry", "wet with a few drops", "soaked"] };
 export const BREAKER = { ohms: 0.05, trips: 0.5, name: "0.5 A" };
 const SPDT = new Set(["spdt", "slide"]);
 /* boards whose holes take more than one leg, all joined there */
@@ -79,6 +103,7 @@ let SUPPLY = new Map(); // "battery:2" → "aa3"
 let CUTS = new Map(); // a stripboard's id → the holes where its strips are cut
 let COUNT = new Map(); // a multicell holder's id → how many cells are in it
 let PSU_V = new Map(); // a power supply's id → the volts it is set to
+let FGEN_M = new Map(); // a function generator's id → which of FGEN.modes it is on
 let INPUTS = new Map(); // a logic trainer's id → its four switches, on or off
 /** Which kind each board, battery and controller on the table is: [{ id, kind, cuts }]. */
 export function setSupplies(fixtures) {
@@ -86,6 +111,7 @@ export function setSupplies(fixtures) {
   CUTS = new Map(fixtures.filter((f) => f.kind === "strip").map((f) => [f.id, new Set(f.cuts || [])]));
   COUNT = new Map(fixtures.filter((f) => f.kind === "cells").map((f) => [f.id, f.cells ?? 4]));
   PSU_V = new Map(fixtures.filter((f) => f.kind === "psu").map((f) => [f.id, f.volts ?? 5]));
+  FGEN_M = new Map(fixtures.filter((f) => f.kind === "fgen").map((f) => [f.id, f.mode ?? 0]));
   INPUTS = new Map(fixtures.filter((f) => f.kind === "logic").map((f) => [f.id, f.inputs || [false, false, false, false]]));
   TRAINERS = fixtures.filter((f) => f.kind === "logic").map((f) => f.id);
 }
@@ -97,6 +123,10 @@ let TRAINERS = [];
 export const cellKind = (fx) => SUPPLY.get(`battery:${fx}`) || "battery";
 /** a battery's volts, the resistance of its insides and its name */
 export const cellOf = (fx) => {
+  if (cellKind(fx) === "fgen") {
+    const [wave, hz] = FGEN.modes[FGEN_M.get(fx) ?? 0] || FGEN.modes[0];
+    return { volts: FGEN.amp * waveAt(wave, hz, CLOCK), ohms: FGEN.ohms, name: `${hz} Hz ${wave}`, fgen: true, wave, hz };
+  }
   if (cellKind(fx) === "psu") { const v = PSU_V.get(fx) ?? 5; return { volts: v, ohms: PSU.ohms, name: `${v} V`, psu: true }; }
   if (cellKind(fx) !== "cells") return CELLS[cellKind(fx)] || CELLS.battery;
   const n = COUNT.get(fx) ?? 4;
@@ -172,8 +202,12 @@ const lampOhms = (heat) => LAMP.cold + (LAMP.hot - LAMP.cold) * heat;
 export const MOTOR = { ohms: 60, emf: 8, push: 10.2, drag: 0.333, start: 0.012, rub: 0.06 };
 const ohmsOf = (p, dyn) => (meterOhms(p) ?? (p.type === "dmm" ? DMM.ohms[p.mode || "V"] : p.type === "resistor" || p.type === "knob" ? p.ohms
   : p.type === "lamp" ? lampOhms(dyn.temps.get(p.id) ?? 1) : p.type === "motor" ? MOTOR.ohms
-    : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light) : null));
+    : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light)
+      : p.type === "solar" ? (SOLAR.levels[p.light ?? 0] ? SOLAR.ohms / SOLAR.levels[p.light ?? 0] : 1e7)
+        : p.type === "ntc" || p.type === "ptc" ? thermOhms(p.type, THERMO.temps[p.temp ?? 1])
+          : p.type === "rain" ? RAIN.ohms[p.wet ?? 0] : null));
 const emfOf = (p, dyn) => (p.type === "motor" ? MOTOR.emf * (dyn.spins.get(p.id) || 0)
+  : p.type === "solar" ? (SOLAR.levels[p.light ?? 0] ? SOLAR.volts * (0.85 + 0.15 * SOLAR.levels[p.light ?? 0]) : 0)
   : p.type === "dmm" && p.mode === "ohm" ? DMM.test : 0);
 /* A digital multimeter. On volts it barely takes any current (10 megohms); on mA
    the current goes through a 1 ohm shunt; on ohms its own 3 V pushes a current
@@ -562,7 +596,7 @@ function steady(all, burnt, pins, dyn) {
     leds: state,
     loads, meters, fuses, dmms,
     battery: Math.max(...drawn.map((d) => d.amps)),
-    cellShort: drawn.some((d) => !cellOf(d.fx).psu && d.amps > Math.min(1, 0.8 * cellOf(d.fx).volts / cellOf(d.fx).ohms)),
+    cellShort: drawn.some((d) => !cellOf(d.fx).psu && !cellOf(d.fx).fgen && d.amps > Math.min(1, 0.8 * cellOf(d.fx).volts / cellOf(d.fx).ohms)),
     // each power supply: the volts and amps on its meters, and whether it is holding its current limit
     psus: new Map(psus.map((fx) => [fx, { volts: V(inFx(fx, "bat+")) - V(inFx(fx, "bat-")), amps: drawn.find((d) => d.fx === fx).amps, cc: st.cc.has(fx) }])),
     supply: Math.max(...supplies), pinShort, high, settled,
@@ -705,12 +739,19 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (limited) return say("warn", `The power supply is on its current limit: the load wants more than ${PSU.limit} A, so it holds the current at ${PSU.limit} A and lets the volts fall to ${limited[1].volts.toFixed(2)} V (its CC lamp is on). A real bench supply does this to protect a short circuit. Look for the short, or turn the volts down.`);
   if (fuseGone) return say("warn", "The fuse blew! Far more current than 1 amp tried to go through it, so its thin wire melted and opened the circuit before anything else could get hot. Find the short, then tap the fuse to fit a new one.");
   const gone = parts.find((p) => (p.type === "chip" || p.type === "npn") && (burnt.has(p.id) || res.burntNow.includes(p.id)));
+  const gen = [...new Set(parts.flatMap((p) => legsOf(p).map(({ hole }) => hole)).filter((h) => isPost(h) && kindOfHole(h) === "battery" && cellOf(fxOf(h)).fgen).map(fxOf))].map(cellOf)[0];
   if (gone?.type === "npn") return say("warn", "The transistor burnt out: far too much current went through it. Always put a resistor (1 kΩ or so) in the wire to its base, and never join its legs straight across the battery. Tap it to fit a new one.");
   if (gone) return say("warn", `The ${CHIPS[gone.chip].name} chip burnt out. Chips like it work on 2 to 6 volts between VCC and GND: a 9 V battery is too much, and + and − must not be swapped. Power it from the controller's 5 V or the 4.5 V battery pack, then tap the chip to fit a new one.`);
   if (res.burntNow.length || [...res.leds.keys()].some((id) => burnt.has(id))) {
     return say("warn", "The LED burnt out: far too much current went through it. Remove it, put in a new one, and give the current a resistor to pass through.");
   }
   const on = lit(res);
+  if (gen && !res.burntNow.length) {
+    const swing = `The function generator's ${gen.wave} wave swings from +${FGEN.amp} V to −${FGEN.amp} V and back ${gen.hz === 1 ? "once" : gen.hz === 2 ? "twice" : `${gen.hz} times`} a second: that is AC, alternating current, the current going one way then the other.`;
+    const how = gen.wave === "square" ? "A square wave jumps straight from + to −." : gen.wave === "triangle" ? "A triangle wave climbs and falls at a steady rate." : "A sine wave rises and falls smoothly, like the mains.";
+    if (res.leds.size) return say("good", `${swing} An LED only lets current through one way, so it lights on one half of each swing and is dark on the other: it flashes. ${how} Put a second LED beside it the other way round and the two take turns.`);
+    return say("info", `${swing} ${how}`);
+  }
   if (on.length) {
     const ma = Math.max(...on.map((s) => s.current)) * 1000;
     return say("good", `It lights! ${ma.toFixed(0)} mA is going through the LED. ${ma < 7.5 ? "A big resistor lets only a little through, so it is dim." : "A smaller resistance would make it brighter, a bigger one dimmer."}`);
@@ -724,7 +765,9 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   const battery = wired("bat+") && wired("bat-");
   const board = wired("ugnd") && ["u5v", ...SIGNAL].some(wired);
   const trainer = TRAINERS.length && parts.some((p) => legsOf(p).some(({ hole }) => boardKind(hole) === "logic" && !isPost(hole) && /^[tb][pn]/.test(localOf(hole)) || /^l[sl]\d/.test(localOf(hole))));
-  if (!battery && !board && !trainer && !parts.some((p) => p.chip === "nano")) return say("info", "Start with power: wire + and − from the battery to the board, or a pin and GND from the controller.");
+  const sun = parts.find((p) => p.type === "solar");
+  if (sun && !battery && !board && (SOLAR.levels[sun.light ?? 0] ?? 0) === 0) return say("info", "The solar panel is covered, so it makes nothing. Tap it to let the sun shine on it.");
+  if (!battery && !board && !trainer && !sun && !parts.some((p) => p.chip === "nano")) return say("info", "Start with power: wire + and − from the battery to the board, or a pin and GND from the controller.");
   const glowing = [...(res.trainer || [])].filter(([, on]) => on).map(([pin]) => +localOf(pin).slice(2));
   if (glowing.length && !res.leds.size && ![...res.loads.values()].some((l) => l.type !== "diode")) {
     return say("good", `The trainer's lamp${glowing.length > 1 ? "s" : ""} ${glowing.join(" and ")} ${glowing.length > 1 ? "are" : "is"} lit: ${glowing.length > 1 ? "those inputs are" : "that input is"} high (above 2.5 V). A lamp that is dark reads low (0).`);
@@ -742,6 +785,12 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if ([...res.loads.values()].some((l) => l.type === "buzzer" && l.reversed)) return say("warn", "The buzzer is the wrong way round. Its + leg goes toward the battery's +.");
   if ([...res.leds.values()].some((s) => s.reversed)) return say("warn", "The LED is the wrong way round. It only lets current in at its + leg and out at its − leg.");
   if (!battery && !wired("u5v") && !Object.values(pins).some(Boolean)) return say("info", "Your pin is off. The light comes on when your code turns it on.");
+  // a sensor holding the current back: say which, and how to change what it senses
+  const trickle = [...res.leds.values()].some((l) => l.current > 2e-5);
+  const therm = parts.find((p) => (p.type === "ntc" || p.type === "ptc") && thermOhms(p.type, THERMO.temps[p.temp ?? 1]) > 5000);
+  if (therm && trickle) return say("info", `A little current goes round, too little to light the LED: the ${therm.type.toUpperCase()} thermistor is ${THERMO.words[therm.temp ?? 1]}, and at that it has ${ohms(thermOhms(therm.type, THERMO.temps[therm.temp ?? 1]))}. ${therm.type === "ntc" ? "An NTC's resistance falls as it warms" : "A PTC's resistance shoots up once it gets hot"}: tap it to change its temperature.`);
+  const dry = parts.find((p) => p.type === "rain" && (p.wet ?? 0) < 2);
+  if (dry) return say("info", `The rain sensor is ${RAIN.words[dry.wet ?? 0]}: ${dry.wet ? "the water lets only a tiny current across its copper combs" : "nothing joins its two combs of copper"}. Tap it to put more water on it.`);
   const kinds = new Set(parts.flatMap((p) => legsOf(p).map(({ hole }) => hole)).filter((h) => !isPost(h)).map(boardKind));
   const how = kinds.size !== 1 ? "Holes a to e in one column are joined, and so are f to j." : {
     board: "Holes a to e in one column are joined, and so are f to j.",
@@ -807,6 +856,25 @@ export const CHALLENGES = [
       const pushes = (on) => [...simulate(parts.map((p) => (p === sw ? { ...p, on } : p)), burnt, pins).loads.values()].filter((l) => l.type === "motor").map((l) => l.current);
       const a = pushes(false), b = pushes(true);
       return a.some((x, i) => Math.abs(x) > MOTOR.start && Math.abs(b[i]) > MOTOR.start && Math.sign(x) !== Math.sign(b[i]));
+    }),
+  },
+  {
+    id: "ac", title: "AC: two LEDs, opposite ways round, that take turns on the function generator",
+    met: (parts, res, burnt, pins) => {
+      const fx = [...new Set(parts.flatMap((p) => [p.a, p.b]).filter((h) => isPost(h) && kindOfHole(h) === "battery" && cellOf(fxOf(h)).fgen).map(fxOf))][0];
+      if (fx == null) return false;
+      const { hz } = cellOf(fx), was = CLOCK, at = (t) => { CLOCK = t; return new Set([...simulate(parts, burnt, pins).leds].filter(([, l]) => l.current > 0.0005).map(([id]) => id)); };
+      const up = at(0.2 / hz), down = at(0.7 / hz);
+      CLOCK = was;
+      return up.size > 0 && down.size > 0 && [...up].every((id) => !down.has(id));
+    },
+  },
+  { id: "sun", title: "Light an LED with nothing but a solar panel", met: (parts, res) => lit(res).length > 0 && parts.some((p) => p.type === "solar") && !parts.some((p) => [p.a, p.b].some(isPost)) },
+  {
+    id: "rain", title: "A rain alarm: an LED or buzzer that comes on only when the rain sensor is wet",
+    met: (parts, res, burnt, pins) => parts.filter((p) => p.type === "rain").some((r) => {
+      const on = (wet) => { const x = simulate(parts.map((p) => (p === r ? { ...p, wet } : p)), burnt, pins); return lit(x).length + working(x, "buzzer").length > 0; };
+      return on(2) && !on(0);
     }),
   },
   { id: "breaker", title: "Trip the circuit breaker with too much current, then reset it", met: (parts, res, burnt) => parts.some((p) => p.type === "breaker" && (burnt.has(p.id) || res.burntNow.includes(p.id))) },

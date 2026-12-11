@@ -2,7 +2,8 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, PSU } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
+const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset, spot } from "./bench.js";
@@ -11,7 +12,7 @@ import { drawDiagram } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { spdt: 2, slide: 2, breaker: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
+const SPAN = { spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
 /* the parts whose legs are fixed in a row: they move whole */
 const RIGID = ["pot", "npn", "chip", "spdt", "slide", "dpdt"];
 /* parts that sit across the middle gap (legs in rows e and f), and how many columns long */
@@ -59,6 +60,11 @@ const TOOLS = {
   dpdt: "A DPDT switch (double pole, double throw): two SPDT switches worked by one lever, one in row e and one in row f across the middle gap. It can swap the + and − to a motor to turn it the other way. Tap it to flip it.",
   breaker: `A resettable circuit breaker: like a fuse it opens when too much current goes through (more than ${0.5} A), but it is not spoilt: tap its button to reset it.`,
   psu: "A bench power supply: tap it to turn its VOLTAGE knob (0 to 12 V). Its display shows the volts and the amps it gives. Asked for more than 1 A it holds the current at 1 A (CC lamp) instead of burning things.",
+  fgen: "A function generator: it makes AC, a voltage that swings from + to − and back. Its screen draws the wave. Tap it to change the wave (sine, square, triangle) and how fast it swings. Its output has 50 Ω inside, as a real one has.",
+  solar: "A solar panel: light makes electricity in its blue cells, about 5.5 V in full sun (its red lead is +). Tap it to put it under cloud or cover it.",
+  ntc: "An NTC thermistor: a resistor that changes with temperature. 10 kΩ at room temperature; warmer, its resistance FALLS. Tap it to cool it or warm it.",
+  ptc: "A PTC thermistor: a resistor that changes with temperature. 1 kΩ at room temperature; once it gets hot its resistance shoots UP. Tap it to cool it or warm it.",
+  rain: "A rain sensor: two combs of copper laced together but not touching. Dry, nothing joins them; water lets current across. Tap it to put water on it.",
   npn: "An NPN transistor: a switch worked by current. A small current into its base (B, the middle leg) lets a much bigger one in at the collector (C) and out at the emitter (E). Always put a resistor in the base wire.",
 };
 /* what each chip is, said when it is picked up */
@@ -157,11 +163,35 @@ function lampsLook() {
   // redrawn only when a bulb has visibly changed
   glowing = parts.filter((p) => p.type === "lamp").map((p) => Math.round(leds.get(p.id).brightness * 12)).join();
 }
+let clock = 0, redrawWait = 0;
+const ledsDrawn = new Map(); // an LED → how bright it was last drawn, in steps
+/* the LEDs' look from a result */
+function ledsFrom(res) {
+  for (const [id, s] of res.leds) {
+    const brightness = s.current > 0.0005 ? Math.min(1, 0.2 + 0.8 * Math.sqrt(s.current / 0.021)) : 0;
+    leds.set(id, { brightness, burnt: burnt.has(id) });
+  }
+}
 function live(dt) {
   if (!bench) return false;
+  const waving = running && fixtures.some((f) => f.kind === "fgen");
+  if (waving) setClock(clock += dt);
   for (const p of parts) if (p.type === "lamp" && !dyn.temps.has(p.id)) dyn.temps.set(p.id, 0); // a new bulb starts cold
   const now = running ? simulate(parts, burnt, pins, dyn) : null;
   const next = step(parts, now, dyn, dt);
+  if (waving && now && !now.short) {
+    // the generator has moved on: the LEDs follow its wave
+    ledsFrom(now);
+    // only the LEDs that have visibly changed are redrawn, at most about seven times a second
+    if ((redrawWait -= dt) <= 0) {
+      const changed = [...now.leds].filter(([id, l]) => ledsDrawn.get(id) !== Math.round(Math.min(1, l.current / 0.021) * 4)).map(([id]) => id);
+      if (changed.length) {
+        redrawWait = 0.14;
+        for (const [id, l] of now.leds) ledsDrawn.set(id, Math.round(Math.min(1, l.current / 0.021) * 4));
+        bench.relight(parts, { leds, pins, trainer: trainerNow, psus: psusNow }, changed);
+      }
+    }
+  }
   dyn = next.dyn;
   bench.spin(new Map(parts.filter((p) => p.type === "motor").map((p) => [p.id, dyn.spins.get(p.id) || 0])));
   const was = glowing;
@@ -173,7 +203,7 @@ function live(dt) {
   metersLook();
   lampsLook();
   if (glowing !== was) bench.show(parts, { leds, pins, trainer: trainerNow, psus: psusNow });
-  return next.moving;
+  return next.moving || waving;
 }
 
 /* what the meters say, in words */
@@ -227,10 +257,7 @@ function update({ quiet = false } = {}) {
     trainerNow = res.short ? new Map() : res.trainer;
     psusNow = res.psus;
     res.burntNow.forEach((id) => burnt.add(id));
-    for (const [id, s] of res.leds) {
-      const brightness = s.current > 0.0005 ? Math.min(1, 0.2 + 0.8 * Math.sqrt(s.current / 0.021)) : 0;
-      leds.set(id, { brightness, burnt: burnt.has(id) });
-    }
+    ledsFrom(res);
     reading.clear();
     for (const [id, v] of res.meters) reading.set(id, v);
     dmmNow.clear();
@@ -279,7 +306,7 @@ function pick(name, value = {}) {
 
 const defaults = (type) => ({
   resistor: { ohms: 330 }, led: { colour: "red" }, switch: { on: false }, button: { on: false },
-  knob: { ohms: TURNS[0] }, ldr: { dark: false }, pot: { turn: 0.5 }, dmm: { mode: "V" }, chip: { chip: "and" },
+  knob: { ohms: TURNS[0] }, ldr: { dark: false }, solar: { light: 0 }, ntc: { temp: 1 }, ptc: { temp: 1 }, rain: { wet: 0 }, pot: { turn: 0.5 }, dmm: { mode: "V" }, chip: { chip: "and" },
 }[type] || {});
 const newPart = (type, a, b, extra = variant) => ({ id: `p${nextId}`, type, a, b, ...defaults(type), ...extra });
 
@@ -346,7 +373,7 @@ function addFixture(kind, dx, dz) {
   say({ board: "Another breadboard is on the table. Its holes work just like the first one's.",
     strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own, so join them with wires.",
     pcb: "A printed circuit board is on the table: its + rails are VCC, its − rails GND.", snap: "A peg board is on the table.", spring: "A spring-terminal board is on the table.",
-    logic: "A logic trainer is on the table: 5 V on its rails, four switches and four lamps.", psu: "A bench power supply is on the table, set to 5 V. Tap it to turn the knob; wire its red + and black − posts to a board.", cells: "A holder of four AA cells (6 V) is on the table. Tap it to take cells out.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
+    logic: "A logic trainer is on the table: 5 V on its rails, four switches and four lamps.", fgen: "A function generator is on the table, making a 1 Hz sine wave. Wire its + and − posts to a board, with a resistor and an LED. Tap it to change the wave.", psu: "A bench power supply is on the table, set to 5 V. Tap it to turn the knob; wire its red + and black − posts to a board.", cells: "A holder of four AA cells (6 V) is on the table. Tap it to take cells out.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
     esp: "A 3.3 V controller is on the table. Your code runs on it too: its pins switch to 3.3 V.", aa3: "A 4.5 V pack of AA cells is on the table. Wire its + and − to a board to use it.", coin: "A 3 V coin cell is on the table. Wire its + and − to a board to use it." }[kind]);
 }
 /* A tap on a board in the tray swaps the board on the table for that kind. The holes
@@ -522,6 +549,14 @@ function pointerUp(e) {
   $("parts").classList.remove("is-home");
   if (carried) {
     const f = fixtures.find((x) => fxKey(x) === carried.key);
+    if (!dragged && f?.kind === "fgen") {
+      f.mode = ((f.mode ?? 0) + 1) % FGEN.modes.length;
+      bench.setFixtures(fixtures);
+      update({ quiet: true });
+      const [wave, hz] = FGEN.modes[f.mode];
+      if (!running) say(`The function generator makes a ${wave} wave now, ${hz === 1 ? "once" : hz === 2 ? "twice" : hz} a second. Tap it again for another.`);
+      return;
+    }
     if (!dragged && f?.kind === "psu") {
       const steps = PSU.steps, at = steps.indexOf(f.volts ?? 5);
       f.volts = steps[(at + 1) % steps.length];
@@ -560,11 +595,14 @@ function pointerUp(e) {
   if (dragged) return; // they were turning the bench
   if (part && !first) {
     // a tap works the part: switch it, turn it, cover it
-    const worked = ["switch", "button", "knob", "ldr", "pot", "dmm", "spdt", "slide", "dpdt"].includes(part.type) || (RENEW.includes(part.type) && burnt.has(part.id));
+    const worked = ["switch", "button", "knob", "ldr", "pot", "dmm", "spdt", "slide", "dpdt", "solar", "ntc", "ptc", "rain"].includes(part.type) || (RENEW.includes(part.type) && burnt.has(part.id));
     if (["switch", "spdt", "slide", "dpdt"].includes(part.type)) part.on = !part.on;
     else if (part.type === "button") part.on = false;
     else if (part.type === "knob") part.ohms = TURNS[(TURNS.indexOf(part.ohms) + 1) % TURNS.length];
     else if (part.type === "ldr") part.dark = !part.dark;
+    else if (part.type === "solar") part.light = ((part.light ?? 0) + 1) % SOLAR.levels.length;
+    else if (part.type === "ntc" || part.type === "ptc") part.temp = ((part.temp ?? 1) + 1) % THERMO.temps.length;
+    else if (part.type === "rain") part.wet = ((part.wet ?? 0) + 1) % RAIN.ohms.length;
     else if (part.type === "pot") part.turn = Math.round(((part.turn ?? 0.5) + 0.1) * 10) % 11 / 10;
     else if (RENEW.includes(part.type)) burnt.delete(part.id); // a new one in its place (a breaker: reset)
     else if (part.type === "dmm") part.mode = DMM.modes[(DMM.modes.indexOf(part.mode || "V") + 1) % DMM.modes.length];
@@ -574,6 +612,9 @@ function pointerUp(e) {
       if (part.type === "pot" && !running) say(`The wiper is ${Math.round(part.turn * 100)}% of the way along the track: ${Math.round(part.turn * 10000)} ohms from its first leg, ${Math.round((1 - part.turn) * 10000)} from its last.`);
       if (part.type === "fuse" && !running) say("A new fuse is in the clips.");
       if (part.type === "chip" && !running) say("A new chip is in its place.");
+      if (part.type === "solar" && !running) say(`The solar panel is ${SOLAR.words[part.light ?? 0]}.`);
+      if ((part.type === "ntc" || part.type === "ptc") && !running) say(`The thermistor is ${THERMO.words[part.temp ?? 1]}: it has ${ohmsText(thermOhms(part.type, THERMO.temps[part.temp ?? 1]))} now.`);
+      if (part.type === "rain" && !running) say(`The rain sensor is ${RAIN.words[part.wet ?? 0]}.`);
       if (part.type === "breaker" && !running) say("The breaker is reset: its button is pushed back in and the circuit is closed again.");
       if (["spdt", "slide"].includes(part.type) && !running) say(`The middle leg is joined to ${part.on ? "B" : "A"} now.`);
       if (part.type === "dpdt" && !running) say(`Both middle legs are joined to their ${part.on ? "B" : "A"} legs now.`);

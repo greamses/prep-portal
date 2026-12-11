@@ -64,6 +64,12 @@ symbol, no tray key or no words is not done.
   LOOK at it, crop and zoom the new part. Check the tray icon painted.
 - Regressions: LED+330 Ω = 21 mA; LED with no resistor on 9 V burns; shorts caught.
 
+## 7b. Things that change every frame (AC)
+- Never call `bench.show` every frame: new see-through meshes (labels, glow patches,
+  water) are not drawn for a frame or two after they are made, so they blink. Use
+  `bench.relight(parts, look, ids)`, which redraws only the parts named (each part has
+  its own holder node), and throttle it (~7 a second).
+
 ## 8. Ship
 - Commit per batch of five, push `grammar-cups-editing`. Deploy with
   `npm run deploy` if allowed (it has been blocked by the permission classifier:
@@ -72,7 +78,7 @@ symbol, no tray key or no words is not done.
 ## Requested list (2026-12-11) and progress
 Batch 1 boards ✔ (2026-12-11): strip, perf, PCB (VCC/GND planes), peg board, logic trainer (ls/ll posts), spring board, 4xAA holder (tap: 1–4 cells)
 Batch 2 ✔: SPDT, DPDT (straddles e/f like a chip), slide switch, resettable breaker (0.5 A, tap resets), bench PSU (0–12 V knob by tap, 1 A CC limit, LCD drawn in bench.show)
-Batch 3: function generator (AC), solar cell, thermistor NTC/PTC, rain sensor (LDR exists)
+Batch 3 ✔: function generator (fixture "fgen", ±5 V behind 50 Ω, tap cycles FGEN.modes; time = setClock() from main live()), solar panel (emf+ohms by light, tap), NTC/PTC (thermOhms, tap temp), rain plate (RAIN.ohms, tap wet)
 Batch 4: bi-colour LED, RGB LED (common cathode / anode), 7-segment, dot-matrix
 Batch 5: servo, piezo speaker, solenoid, relay SPDT, optocoupler (DC motor exists)
 Batch 6: ceramic + electrolytic capacitor, inductor, transformer up/down, zener (rectifier diode exists)

@@ -1,7 +1,7 @@
 /* What everything on the bench looks like: the table, the breadboard, the PP3
    battery, the controller board and the parts. One board unit is one hole
    spacing (2.54 mm on the real thing). */
-import { COLS, METERS, CHIPS, NPN, PSU, BREAKER } from "./circuit.js";
+import { COLS, METERS, CHIPS, NPN, PSU, BREAKER, FGEN, waveAt, THERMO, SOLAR } from "./circuit.js";
 
 /* where every hole is */
 export const ROWS = {
@@ -46,6 +46,7 @@ export const FIXTURES = {
   spring: { x: 0, z: 0, w: BOARD_W + 1.2, d: BOARD_D + 1.2, family: "board", posts: {} },
   logic: { x: 0, z: -4.2, w: BOARD_W + 1.6, d: BOARD_D + 9.6, family: "board", posts: TRAINER_POSTS },
   psu: { x: 0, z: -1.1, w: PSU_BOX.w + 0.4, d: PSU_BOX.d + 2.2, family: "battery", posts: PSU_POSTS },
+  fgen: { x: 0, z: -1.1, w: PSU_BOX.w + 0.4, d: PSU_BOX.d + 2.2, family: "battery", posts: PSU_POSTS },
   cells: { x: -0.9, z: 0, w: AA.w + 2.6, d: 4 * 3.25 + 0.9, family: "battery",
     posts: { "bat+": { x: -7.1, z: -2.2, y: AA_Y }, "bat-": { x: -7.1, z: 2.2, y: AA_Y } } },
   battery: { x: BAT.x, z: BAT.z, w: BAT.w + 0.2, d: BAT.d + 0.2, family: "battery",
@@ -188,24 +189,28 @@ export function createModels(scene, B) {
 
   /* flat writing that always faces the child (the LED's + and −) */
   const inks = new Map();
-  function label(text, at, size, parent, ink) {
-    if (!inks.has(text + ink)) {
-      const tex = new B.DynamicTexture("label", { width: 128, height: 128 }, scene, true);
+  function label(text, at, size, parent, ink, wide = 1) {
+    const key = `${text}|${ink}|${wide}`;
+    if (!inks.has(key)) {
+      const tex = new B.DynamicTexture("label", { width: 128 * wide, height: 128 }, scene, true);
       tex.hasAlpha = true;
-      tex.drawText(text, null, 100, `700 110px ${FONT}`, ink, "transparent");
-      const m = new B.StandardMaterial("labelMat", scene);
-      m.diffuseTexture = tex;
-      m.emissiveTexture = tex;
-      m.useAlphaFromDiffuseTexture = true;
-      m.disableLighting = true;
-      inks.set(text + ink, m);
+      tex.drawText(text, null, 100, `700 ${wide > 1 ? 96 : 110}px ${FONT}`, ink, "transparent");
+      // unlit PBR like everything else on the bench: a StandardMaterial here made each
+      // new label wait a frame or two to be drawn, so labels blinked while the bench changed
+      const m = new B.PBRMaterial("labelMat", scene);
+      m.unlit = true;
+      m.albedoTexture = tex;
+      m.useAlphaFromAlbedoTexture = true;
+      m.transparencyMode = 2;
+      inks.set(key, m);
     }
-    const plane = B.MeshBuilder.CreatePlane("label", { size }, scene);
+    const plane = B.MeshBuilder.CreatePlane("label", { width: size * wide, height: size }, scene);
     plane.billboardMode = B.Mesh.BILLBOARDMODE_ALL;
     plane.position = at;
     plane.isPickable = false;
-    return fit(plane, inks.get(text + ink), null, parent);
+    return fit(plane, inks.get(key), null, parent);
   }
+
 
   /* ── the table ─────────────────────────────────────────────── */
   function table() {
@@ -736,6 +741,93 @@ export function createModels(scene, B) {
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(box(1, 0.2, 1, V(sx * (w / 2 - 1), -0.08, sz * (d / 2 - 1)), black()));
     return out;
   }
+  /* the function generator: the same size case as the supply, its screen drawing the
+     wave it is making, three keys to choose the wave (the chosen one lit), its output
+     posts. The front is painted for each setting, so a tap repaints it. */
+  function funcGen(f = {}) {
+    const { w, d, h } = PSU_BOX, out = [];
+    const mode = f.mode ?? 0, [wave, hz] = FGEN.modes[mode] || FGEN.modes[0];
+    const shell = slab(w, d, h, 0.35, { side: mat("#3b4250", { metal: 0.3, rough: 0.5 }), top: mat("#3b4250", { metal: 0.3, rough: 0.5 }), bevel: 0.12 });
+    out.push(shell.sides, shell.cap);
+    const icon = (g, kind, x, y, sw, sh) => {
+      g.beginPath();
+      for (let k = 0; k <= 60; k++) {
+        const u = k / 60, v = waveAt(kind, 1, u);
+        const px = x + u * sw, py = y - v * sh / 2;
+        k ? g.lineTo(px, py) : g.moveTo(px, py);
+      }
+      g.stroke();
+    };
+    const front = kept(`fgen-front-${mode}`, () => painted(`fgen-front-${mode}`, 1200, 560, (g, W, H) => {
+      g.fillStyle = "#23272f";
+      g.fillRect(0, 0, W, H);
+      // the screen: a grid, the wave across it, what it is set to
+      g.fillStyle = "#0b1a12";
+      g.fillRect(40, 50, 520, 330);
+      g.strokeStyle = "rgba(90, 200, 140, 0.18)";
+      g.lineWidth = 2;
+      for (let k = 1; k < 8; k++) { g.beginPath(); g.moveTo(40 + k * 65, 60); g.lineTo(40 + k * 65, 300); g.stroke(); }
+      for (let k = 1; k < 4; k++) { g.beginPath(); g.moveTo(50, 60 + k * 60); g.lineTo(550, 60 + k * 60); g.stroke(); }
+      g.strokeStyle = "#5dff9c";
+      g.lineWidth = 5;
+      g.beginPath();
+      for (let k = 0; k <= 200; k++) {
+        const u = k / 200, v = waveAt(wave, 1, u * hz * 2);
+        const px = 50 + u * 500, py = 180 - v * 105;
+        k ? g.lineTo(px, py) : g.moveTo(px, py);
+      }
+      g.stroke();
+      g.fillStyle = "#5dff9c";
+      g.font = `700 40px ${FONT}`;
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      g.fillText(`${hz.toFixed(2)} Hz`, 60, 340);
+      g.textAlign = "right";
+      g.fillText(`${FGEN.amp} Vp`, 545, 340);
+      // the name and the wave keys
+      g.fillStyle = "#e6e9ee";
+      g.textAlign = "left";
+      g.font = `700 36px ${FONT}`;
+      g.fillText("PREP  FUNCTION GENERATOR", 40, 470);
+      g.font = `600 26px ${FONT}`;
+      g.fillText(`0.5–2 Hz   ±${FGEN.amp} V   ${FGEN.ohms} Ω`, 40, 515);
+      g.textAlign = "center";
+      g.fillText("WAVE", 830, 50);
+      ["sine", "square", "triangle"].forEach((kind, i) => {
+        const x = 640 + i * 130, on = kind === wave;
+        g.fillStyle = on ? "#f2c14e" : "#3a404b";
+        g.fillRect(x, 85, 110, 90);
+        g.strokeStyle = on ? "#2a2105" : "#c9ced6";
+        g.lineWidth = 6;
+        icon(g, kind, x + 14, 130, 82, 52);
+      });
+      g.fillStyle = "#e6e9ee";
+      g.fillText("OUTPUT", 850, 330);
+      g.fillText("+", 735, 430);
+      g.fillText("−", 965, 430);
+    }, { rough: 0.5 }));
+    const panel = B.MeshBuilder.CreatePlane("fgen-front", { width: w - 0.4, height: h - 0.5 }, scene);
+    panel.position = V(0, h / 2, -d / 2 - 0.012);
+    out.push(fit(panel, front));
+    // the keys stand out of the panel a little
+    const x = (px) => -w / 2 + 0.2 + (px / 1200) * (w - 0.4), y = (py) => h - 0.25 - (py / 560) * (h - 0.5);
+    ["sine", "square", "triangle"].forEach((kind, i) => {
+      const k = box(110 / 1200 * (w - 0.4), 90 / 560 * (h - 0.5), 0.2, V(x(695 + i * 130), y(130), -d / 2 - 0.1), mat(kind === wave ? "#f2c14e" : "#3a404b", kind === wave ? { glow: 0.25 } : { rough: 0.5 }));
+      k.visibility = 0.35;
+      out.push(k);
+    });
+    for (const [id, at] of Object.entries(PSU_POSTS)) {
+      const plus = id === "bat+";
+      for (const [len, dia, z, m] of [[0.5, 1.2, -d / 2 - 0.25, plus ? mat("#c92a2a", { rough: 0.35 }) : black()], [0.6, 0.5, -d / 2 - 0.75, chrome()], [0.3, 1.0, -d / 2 - 1.0, plus ? mat("#c92a2a", { rough: 0.35 }) : black()]]) {
+        const c = cyl(dia, len, V(at.x, at.y, z), m, { hole: id });
+        c.rotation.x = Math.PI / 2;
+        out.push(c);
+      }
+    }
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) out.push(box(1, 0.2, 1, V(sx * (w / 2 - 1), -0.08, sz * (d / 2 - 1)), black()));
+    return out;
+  }
+
   /* where the supply's display and lamps sit, for the bench to draw on */
   const psuScreen = () => {
     const { w, d, h } = PSU_BOX, x = (px) => -w / 2 + 0.2 + (px / 1200) * (w - 0.4), y = (py) => h - 0.25 - (py / 560) * (h - 0.5);
@@ -744,6 +836,7 @@ export function createModels(scene, B) {
 
   function battery(kind = "battery", f = {}) {
     if (kind === "psu") return powerSupply(f);
+    if (kind === "fgen") return funcGen(f);
     if (kind === "aa3") return aaPack();
     if (kind === "cells") return aaPack(4, f.cells ?? 4);
     if (kind === "coin") return coinCell();
@@ -1308,6 +1401,124 @@ export function createModels(scene, B) {
     cyl(0.7, 0.5, V(0, 2.0 + up, 0), mat("#f1efe9", { rough: 0.35 }), meta, body);
   }
 
+  /* a small solar panel up on its two leads, tilted to the sky: blue cells with silver
+     fingers and bus bars in an aluminium frame; a card over it when covered, a grey
+     shade when under cloud */
+  function solarPanel(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const y = TOP + 2.2;
+    for (const [end, at, s] of [["a", A, -1], ["b", Z, 1]]) {
+      const x = mid.x + flat.x * 1.6 * s, z = mid.z + flat.z * 1.6 * s;
+      tube([at, V(at.x, TOP + 0.4, at.z), V(x, y - 0.2, z)], 0.1, s < 0 ? mat("#c92a2a") : black(), { ...meta, end }, parent);
+    }
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    body.rotation.z = 0;
+    const tilt = group(V(0, 0, 0), body);
+    tilt.rotation.x = -0.28;
+    const cells = kept("solar", () => painted("solar", 768, 512, (g, W, H) => {
+      g.fillStyle = "#e9ecef";
+      g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
+        const x = 24 + i * 184, yy = 24 + j * 236, cw = 172, ch = 224;
+        const grad = g.createLinearGradient(x, yy, x + cw, yy + ch);
+        grad.addColorStop(0, "#1d3a7a");
+        grad.addColorStop(1, "#14275a");
+        g.fillStyle = grad;
+        g.fillRect(x, yy, cw, ch);
+        g.strokeStyle = "rgba(205, 214, 230, 0.55)";
+        g.lineWidth = 1.5;
+        for (let k = 1; k < 22; k++) { g.beginPath(); g.moveTo(x, yy + k * ch / 22); g.lineTo(x + cw, yy + k * ch / 22); g.stroke(); }
+        g.strokeStyle = "#d9dee8";
+        g.lineWidth = 6;
+        for (const u of [0.33, 0.67]) { g.beginPath(); g.moveTo(x + cw * u, yy); g.lineTo(x + cw * u, yy + ch); g.stroke(); }
+      }
+    }, { rough: 0.18, metal: 0.2 }));
+    const W = 6, D = 4;
+    const face = box(W, 0.18, D, V(0, 0, 0), mat("#c8ccd2", { metal: 0.7, rough: 0.35 }), meta, tilt);
+    const top = B.MeshBuilder.CreatePlane("solar-face", { width: W - 0.25, height: D - 0.25 }, scene);
+    top.rotation.x = Math.PI / 2;
+    top.position = V(0, 0.1, 0);
+    fit(top, cells, meta, tilt);
+    // a clear glass sheet over the cells
+    box(W - 0.2, 0.04, D - 0.2, V(0, 0.13, 0), mat("#dfe9f5", { rough: 0.05, alpha: 0.18 }), meta, tilt);
+    box(W * 0.3, 0.3, D * 0.25, V(0, -0.24, D * 0.2), black(), meta, tilt); // the junction box under it
+    const level = p.light ?? 0;
+    if (level === 2) box(W + 0.4, 0.08, D + 0.4, V(0, 0.42, 0), mat("#2b2a30", { rough: 0.8 }), meta, tilt);
+    if (level === 1) box(W + 0.2, 0.04, D + 0.2, V(0, 0.9, 0), mat("#8c96a3", { rough: 0.9, alpha: 0.45 }), null, tilt);
+  }
+
+  /* a thermistor: an NTC as a black epoxy bead, a PTC as an orange ceramic disc; its
+     temperature written over it, blue when cold, red when hot */
+  function thermistor(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const ntc = p.type === "ntc";
+    const y = TOP + (ntc ? 1.6 : 1.9);
+    stems(p, A, Z, flat, ntc ? 0.18 : 0.35, y, parent);
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    if (ntc) {
+      // the bead, its two fine leads running up into it, and a band of clear lacquer
+      lathe([[0, -0.05], [0.3, 0.02], [0.42, 0.3], [0.42, 0.55], [0.3, 0.82], [0, 0.9]], mat("#1a1a1e", { rough: 0.18 }), meta, body);
+      cyl(0.5, 0.25, V(0, -0.1, 0), mat("#d8c9a0", { rough: 0.2, alpha: 0.7 }), meta, body);
+    } else {
+      const disc = cyl(1.5, 0.38, V(0, 0.75, 0), mat("#d9822b", { rough: 0.45 }), meta, body);
+      disc.rotation.x = Math.PI / 2;
+      
+    }
+    const c = THERMO.temps[p.temp ?? 1];
+    const ink = c <= 0 ? "#1c6dd0" : c < 30 ? "#3d3a35" : c < 50 ? "#c46a12" : "#c92a2a";
+    label(`${c} °C`, V(mid.x, y + 2.2, mid.z), 0.8, parent, ink, 3.2);
+  }
+
+  /* a rain sensor's plate: two copper combs (nickel plated) laced together on a
+     board, up on its leads; drops of water on it when wet */
+  function rainPlate(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const y = TOP + 1.6;
+    for (const [end, at, s] of [["a", A, -1], ["b", Z, 1]]) {
+      const x = mid.x + flat.x * 1.0 * s, z = mid.z + flat.z * 1.0 * s;
+      tube([at, V(at.x, TOP + 0.3, at.z), V(x, y - 0.15, z)], 0.09, chrome(), { ...meta, end }, parent);
+    }
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    const combs = kept("rain", () => painted("rain", 640, 512, (g, W, H) => {
+      g.fillStyle = "#1b2a6b";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#cfd4da";
+      // two combs: the spines left and right, the fingers interlaced
+      g.fillRect(24, 24, 22, H - 48);
+      g.fillRect(W - 46, 24, 22, H - 48);
+      for (let k = 0; k < 11; k++) {
+        const yy = 40 + k * 40;
+        if (k % 2) g.fillRect(24, yy, W - 100, 14);
+        else g.fillRect(76, yy, W - 100, 14);
+      }
+    }, { rough: 0.3, metal: 0.5 }));
+    const W = 5, D = 4;
+    box(W, 0.16, D, V(0, 0, 0), mat("#1b2a6b", { rough: 0.5 }), meta, body);
+    const top = B.MeshBuilder.CreatePlane("rain-face", { width: W - 0.1, height: D - 0.1 }, scene);
+    top.rotation.x = Math.PI / 2;
+    top.position = V(0, 0.09, 0);
+    fit(top, combs, meta, body);
+    const wet = p.wet ?? 0;
+    if (wet) {
+      const water = mat("#cfe8ff", { rough: 0.02, alpha: 0.55 });
+      const n = wet === 1 ? 6 : 18;
+      for (let k = 0; k < n; k++) {
+        const u = ((k * 0.618) % 1) - 0.5, v = ((k * 0.371 + 0.2) % 1) - 0.5;
+        const drop = B.MeshBuilder.CreateSphere("drop", { diameter: 0.4 + ((k * 7) % 5) * 0.09, segments: 10 }, scene);
+        drop.scaling = V(1, 0.45, 1);
+        drop.position = V(u * (W - 0.8), 0.15, v * (D - 0.8));
+        fit(drop, water, meta, body);
+      }
+      if (wet === 2) box(W - 0.6, 0.03, D - 0.6, V(0, 0.11, 0), mat("#cfe8ff", { rough: 0.02, alpha: 0.3 }), null, body);
+    }
+  }
+
   /* ── meters ─────────────────────────────────────────────────── */
   const SWING = 0.85; // radians each side of the middle of the scale
   const FACE = { w: 3.1, h: 1.7 }; // the printed scale, on the sloping front
@@ -1828,6 +2039,9 @@ export function createModels(scene, B) {
     else if (p.type === "dpdt") dpdtToggle(p, legs, parent);
     else if (p.type === "breaker") breaker(p, state, A, Z, flat, yaw, parent);
     else if (p.type === "chip") chip(p, state, legs, parent);
+    else if (p.type === "solar") solarPanel(p, A, Z, flat, yaw, parent);
+    else if (p.type === "ntc" || p.type === "ptc") thermistor(p, A, Z, flat, yaw, parent);
+    else if (p.type === "rain") rainPlate(p, A, Z, flat, yaw, parent);
   }
 
   /* every kind of board, by its kind */
