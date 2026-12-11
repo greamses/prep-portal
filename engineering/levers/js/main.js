@@ -159,8 +159,38 @@ function moments(list) {
   return { moment, stiff };
 }
 
+/* ── the table under the plates ──────────────────────────────
+   A plate cannot go through the table. When one lands, the thread above it
+   would go slack if the rule tipped any further, so the rule stops there: the
+   table is a stop for the side that plate hangs on, as the wooden rest is. */
+const BELOW = THREAD + STRINGS + 0.08; // from the knot to the underside of the plate
+const plateLow = (bx, a) => S().at + bx * Math.sin(a) + knot() * Math.cos(a) - BELOW;
+function plated() {
+  return state.loops.filter((l) => plateOn(l) && !(held?.loop === l.id && held.off) && held?.plate !== plateOn(l).id);
+}
+/* how far the rule may tip each way before a plate meets the table */
+function reach() {
+  let lo = -STOP, hi = STOP;
+  for (const loop of plated()) {
+    const bx = along(markOf(loop));
+    if (Math.abs(bx) < 1e-6) continue;
+    const down = -Math.sign(bx) * STOP; // the way that lowers this side
+    if (plateLow(bx, down) >= 0 || plateLow(bx, 0) <= 0) continue;
+    let ok = 0, bad = down; // the plate is clear at `ok` and through the table at `bad`
+    for (let k = 0; k < 30; k++) {
+      const m = (ok + bad) / 2;
+      if (plateLow(bx, m) >= 0) ok = m; else bad = m;
+    }
+    if (bx > 0) lo = Math.max(lo, ok); else hi = Math.min(hi, ok);
+  }
+  return { lo, hi };
+}
+/* is this loop's plate sitting on the table? */
+const landed = (loop) => plated().includes(loop) && plateLow(along(markOf(loop)), angle) < 0.01;
+
 function physics(dt) {
   const list = loads();
+  const { lo, hi } = reach();
   const inertia = list.reduce((n, l) => n + l.kg * (l.bx * l.bx + l.by * l.by + (l.own || 0)), 0);
   const total = list.reduce((n, l) => n + l.kg, 0);
   // the pivot rubs: enough that the rule settles in a swing or two, as a real one does
@@ -175,13 +205,14 @@ function physics(dt) {
     const ring = stiff ? 2 * 0.14 * Math.sqrt(G * stiff / inertia) : 0;
     turn += h * (G * moment / inertia - (rub + ring) * turn);
     angle += h * turn;
-    if (Math.abs(angle) > STOP) {
-      angle = Math.sign(angle) * STOP;
-      turn = Math.abs(turn) > 0.3 ? -turn * 0.3 : 0; // it knocks against its stop
+    if (angle < lo || angle > hi) {
+      angle = Math.min(hi, Math.max(lo, angle));
+      turn = Math.abs(turn) > 0.3 ? -turn * 0.3 : 0; // it knocks against its stop, or a plate lands
     }
   }
   const { moment } = moments(list);
-  const resting = (Math.abs(angle) >= STOP - 1e-6 && Math.sign(moment) === Math.sign(angle)) || Math.abs(moment) < grip;
+  const stopped = (angle <= lo + 1e-6 && moment < 0) || (angle >= hi - 1e-6 && moment > 0);
+  const resting = stopped || Math.abs(moment) < grip;
   return Math.abs(turn) > 0.001 || !resting;
 }
 
@@ -637,6 +668,8 @@ function place(dt) {
       r.swing += dt * r.speed;
     }
     r.lastX = at.x;
+    // a plate standing on the table does not swing
+    if (loop && landed(loop)) r.swing = r.speed = 0;
     r.node.position.set(at.x, at.y, 0);
     r.node.rotation.z = r.swing;
   }
@@ -710,7 +743,11 @@ function tell() {
   } else if (!sums.weights.length) {
     say(loose ? "Now drag a plate onto the thread to hang it." : bare ? "Now put masses on the plate." : sum);
   } else if (!res.tilt) say(`${sum} They are equal, so the rule ${state.mode === "hang" ? "settles" : "rests"} level.`, "good");
-  else say(`${sum} The ${res.tilt > 0 ? "right" : "left"} side's moment is bigger, so that side goes down.`);
+  else {
+    const { lo, hi } = reach(); // the right goes down as the angle goes negative
+    const down = res.tilt > 0 ? lo > -STOP + 1e-6 : hi < STOP - 1e-6;
+    say(`${sum} The ${res.tilt > 0 ? "right" : "left"} side's moment is bigger, so that side goes down${down ? " until its plate lands on the table" : ""}.`);
+  }
 }
 
 function update() {
