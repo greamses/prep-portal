@@ -1,6 +1,4 @@
 /* Light Bench: the parts are the circuit bench's (style.css); this is the board's own. */
-.lb .cb-stage { background: #141a22; }
-.lb .cb-loading { color: #e9eef5; }
 
 /* the settings of the part picked out, bottom right above the keys */
 .lb-inspect.pp-receipt { position: absolute; right: 0.8rem; bottom: 5.4rem; z-index: 3; width: 17.5rem; max-width: calc(100% - 1.6rem); }

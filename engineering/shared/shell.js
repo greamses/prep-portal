@@ -18,8 +18,8 @@ export function face(id, icon, name) {
   $(id).dataset.tip = name;
 }
 
-/** Start the page: `build(B)` makes the stage and returns it. A flat bench (flat: true) needs no 3D. */
-export async function startShell(key, build, { flat = false } = {}) {
+/** Start the page: `build(B)` makes the stage and returns it. */
+export async function startShell(key, build) {
   let stage = null;
   const RAILS = `${key}:rails`;
   const narrow = () => window.innerWidth < 760;
@@ -79,13 +79,6 @@ export async function startShell(key, build, { flat = false } = {}) {
   slide("parts", !narrow() && !!was.parts);
   slide("help", narrow() || !!was.help);
 
-  if (flat) {
-    await document.fonts.ready;
-    stage = build(null);
-    $("loading").hidden = true;
-    fit();
-    return stage;
-  }
   try {
     await new Promise((ok, fail) => {
       const s = document.createElement("script");

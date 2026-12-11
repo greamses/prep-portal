@@ -1,17 +1,20 @@
-/* Light Bench: an optics board, seen from above, and loose parts to put on it.
+/* Light Bench: an optics board on the table, and loose parts to put on it.
 
-   Nothing is laid out: the child puts a ray box, a lamp or a candle down, and
-   mirrors, lenses, glass and screens in its light. Drag a part to move it, drag
-   its yellow handle to turn it, tap it for its settings, drag it back onto the
-   rail to put it away. The light is traced the moment anything moves. */
+   Nothing is laid out: the child puts a ray box, a laser, a lamp or a lit arrow
+   down, and mirrors, lenses, glass and screens in its light. Drag a part to move
+   it, drag its yellow knob to turn it, tap it for its settings, drag it back
+   onto the rail to put it away. The light is traced the moment anything moves,
+   and runs across the board as bright streaks, the way a ray box's light runs
+   along the paper. */
 import { UI } from "/utils/components/ui-icons.js";
+import { createStage } from "../../shared/stage.js";
 import { $, say, face, startShell, drawChallenges } from "../../shared/shell.js";
 import * as O from "./optics.js";
-import * as D from "./draw.js";
+import { createScene, S } from "./scene.js";
 
 const KEY = "light-bench";
 const canvas = $("bench");
-const ctx = canvas.getContext("2d");
+let stage = null, look = null;
 
 /* ── the state ───────────────────────────────────────────────── */
 let parts = [], nextId = 1, done = new Set();
@@ -28,27 +31,7 @@ let sim = null, images = new Map(), glows = new Map();
 
 /* which way a part faces when it is put down */
 const FACING = { mirror: 180, concave: 180, convex: 180, screen: 180, semi: 180 };
-
-/* ── the view: board centimetres to the screen ───────────────── */
-const view = { k: 5, ox: 0, oy: 0, dpr: 1 };
-let cover = { left: 0, right: 0, top: 0, bottom: 0 }, zoom = 1, pan = { x: 0, y: 0 };
-function fitView() {
-  const W = canvas.clientWidth, H = canvas.clientHeight;
-  view.dpr = Math.min(2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(W * view.dpr);
-  canvas.height = Math.round(H * view.dpr);
-  const w = Math.max(120, W - cover.left - cover.right), h = Math.max(120, H - cover.top - cover.bottom);
-  const k0 = Math.min(w / (O.BOARD.w + 6), h / (O.BOARD.h + 6));
-  view.k = k0 * zoom;
-  view.ox = cover.left + w / 2 - (O.BOARD.w / 2) * view.k + pan.x;
-  view.oy = cover.top + h / 2 + (O.BOARD.h / 2) * view.k + pan.y;
-  draw();
-}
-const toBoard = (e) => {
-  const r = canvas.getBoundingClientRect();
-  return { x: (e.clientX - r.left - view.ox) / view.k, y: (view.oy - (e.clientY - r.top)) / view.k };
-};
-const onBoard = (p) => p.x > 0 && p.y > 0 && p.x < O.BOARD.w && p.y < O.BOARD.h;
+const onBoard = (p) => !!p && p.x > 0 && p.y > 0 && p.x < O.BOARD.w && p.y < O.BOARD.h;
 
 /* ── working out the light ───────────────────────────────────── */
 let quick = false; // while something is being dragged: fewer rays for the images
@@ -74,20 +57,17 @@ function screenRow(s) {
 /* ── drawing ─────────────────────────────────────────────────── */
 let pending = false;
 function draw() {
-  if (pending) return;
+  if (pending || !look) return;
   pending = true;
   requestAnimationFrame(() => {
     pending = false;
-    const W = canvas.clientWidth, H = canvas.clientHeight;
     if (!sim) work();
-    D.board(ctx, view, W, H);
-    D.marks(ctx, view, parts, sel);
-    D.light(ctx, view, sim, parts, images);
-    for (const p of parts) D.part(ctx, view, p, { selected: p === sel });
-    for (const s of parts.filter((p) => p.type === "screen")) D.screenGlow(ctx, view, s, glows.get(s.id) || []);
-    for (const c of parts.filter((p) => p.type === "candle")) (images.get(c.id) || []).forEach((img, i) => D.image(ctx, view, c, img, i === 0));
-    if (showAngles) D.angles(ctx, view, angleEvents());
-    if (sel) D.handle(ctx, view, sel);
+    look.sync(parts, sel);
+    look.light(sim, parts, images);
+    look.marks(parts, sel, showAngles ? angleEvents() : [], images);
+    look.screens(parts, glows);
+    look.turner(sel);
+    stage.wake();
     if (!$("view-screen").hidden) screenView();
   });
 }
@@ -134,38 +114,26 @@ function freeSpot() {
   }
   return { x: O.BOARD.w / 2, y: O.BOARD.h / 2 };
 }
-/* the part under a point, if any (the picked-out one first) */
-function partAt(q) {
-  const order = sel ? [sel, ...parts.filter((p) => p !== sel).reverse()] : [...parts].reverse();
-  for (const p of order) {
-    const { u, v } = O.axes(p), w = { x: q.x - p.x, y: q.y - p.y };
-    const lx = w.x * u.x + w.y * u.y, ly = w.x * v.x + w.y * v.y, e = D.extent(p);
-    const pad = Math.max(0.8, 10 / view.k);
-    if (lx >= e.x0 - pad && lx <= e.x1 + pad && ly >= e.y0 - pad && ly <= e.y1 + pad) return p;
-  }
-  return null;
-}
-const nearHandle = (q) => sel && Math.hypot(q.x - D.handleAt(sel).x, q.y - D.handleAt(sel).y) < 16 / view.k;
-
-let grip = null; // { part, dx, dy, turn, moved, x, y } or { pan }
+/* ── the finger on the bench ─────────────────────────────────── */
+const byId = (id) => parts.find((p) => p.id === id);
+let grip = null; // { part, dx, dy, turn, moved, x, y } or { empty }
 canvas.addEventListener("pointerdown", (e) => {
-  if (e.button > 0) return;
-  canvas.setPointerCapture(e.pointerId);
-  const q = toBoard(e);
-  if (nearHandle(q)) { grip = { part: sel, turn: true, x: e.clientX, y: e.clientY, moved: false }; return; }
-  const p = partAt(q);
-  if (p) grip = { part: p, dx: q.x - p.x, dy: q.y - p.y, x: e.clientX, y: e.clientY, moved: false };
-  else grip = { pan: true, x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
+  if (e.button > 0 || !look) return;
+  const m = stage.under(e), q = look.pointAt(e);
+  if (m?.turn && byId(m.turn)) grip = { part: byId(m.turn), turn: true, x: e.clientX, y: e.clientY, moved: false };
+  else if (m?.part && byId(m.part) && q) { const p = byId(m.part); grip = { part: p, dx: q.x - p.x, dy: q.y - p.y, x: e.clientX, y: e.clientY, moved: false }; }
+  else { grip = { empty: true, x: e.clientX, y: e.clientY }; return; }
+  stage.hold(true); // the bench does not turn while a part is carried
 });
-canvas.addEventListener("pointermove", (e) => {
-  if (!grip) { canvas.style.cursor = nearHandle(toBoard(e)) ? "grab" : partAt(toBoard(e)) ? "move" : "default"; return; }
+window.addEventListener("pointermove", (e) => {
+  if (!grip || grip.empty) return;
   if (!grip.moved && Math.hypot(e.clientX - grip.x, e.clientY - grip.y) < 6) return;
   grip.moved = true;
-  if (grip.pan) { pan.x = grip.px + e.clientX - grip.x; pan.y = grip.py + e.clientY - grip.y; fitView(); return; }
-  const q = toBoard(e), p = grip.part;
+  const q = look.pointAt(e), p = grip.part;
+  if (!q) return;
   quick = true;
   if (grip.turn) {
-    // the handle sits off the part's top: the part faces a right angle round from it
+    // the knob sits off the part's top end: the part faces a right angle round from it
     let a = Math.atan2(q.y - p.y, q.x - p.x) * 180 / Math.PI - 90;
     if (!e.shiftKey) {
       a = Math.round(a);
@@ -187,28 +155,23 @@ function letGo(e) {
   if (!grip) return;
   const g = grip;
   grip = null;
+  if (g.empty) {
+    if (Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6 && e.target === canvas && sel) { sel = null; inspect(); draw(); }
+    return;
+  }
+  stage.hold(false);
   quick = false;
   $("parts").classList.remove("is-home");
-  if (g.pan) { if (!g.moved) { sel = null; inspect(); draw(); } return; }
   if (g.moved && !g.turn && overRail(e)) { remove(g.part); return; }
   if (!g.moved) { sel = g.part; inspect(); }
+  if (g.turn) inspect();
   update();
 }
-canvas.addEventListener("pointerup", letGo);
-canvas.addEventListener("pointercancel", letGo);
-canvas.addEventListener("wheel", (e) => {
-  e.preventDefault();
-  const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
-  const before = { x: (mx - view.ox) / view.k, y: (view.oy - my) / view.k };
-  zoom = Math.min(6, Math.max(0.6, zoom * Math.exp(-e.deltaY * 0.0015)));
-  fitView();
-  // keep the point under the pointer where it was
-  pan.x += mx - (view.ox + before.x * view.k);
-  pan.y += my - (view.oy - before.y * view.k);
-  fitView();
-}, { passive: false });
+window.addEventListener("pointerup", letGo);
+window.addEventListener("pointercancel", letGo);
 
 function remove(p) {
+
   parts = parts.filter((q) => q !== p);
   if (sel === p) sel = null;
   inspect();
@@ -248,8 +211,8 @@ window.addEventListener("pointerup", (e) => {
   if (!c?.ghost) return;
   c.ghost.remove();
   c.dropped = true;
-  if (document.elementFromPoint(e.clientX, e.clientY) !== canvas) return;
-  const q = toBoard(e);
+  if (document.elementFromPoint(e.clientX, e.clientY) !== canvas || !look) return;
+  const q = look.pointAt(e);
   if (onBoard(q)) { toFront(c.key); add(c.type, q); }
 });
 function keyClick(e) {
@@ -320,11 +283,10 @@ for (const root of [tray, ...[...flies.values()].map((f) => f.firstElementChild)
   root.addEventListener("click", (e) => { if (!e.target.closest(".cb-more")) keyClick(e); });
   root.addEventListener("gotpointercapture", (e) => e.target.releasePointerCapture(e.pointerId));
 }
-for (const key of document.querySelectorAll(".cb [data-tool]")) key.querySelector("img").src = D.icon(key.dataset.tool);
 
 /* ── the settings of the picked-out part ─────────────────────── */
 const NICE = {
-  raybox: "Ray box", laser: "Laser", lamp: "Lamp", candle: "Candle (the object)", mirror: "Plane mirror", concave: "Concave mirror",
+  raybox: "Ray box", laser: "Laser", lamp: "Lamp", candle: "Lit arrow (the object)", mirror: "Plane mirror", concave: "Concave mirror",
   convex: "Convex mirror", converging: "Converging lens", diverging: "Diverging lens", block: "Glass block", semi: "Semicircular block",
   prism: "Triangular prism", screen: "Screen", card: "Card", pinhole: "Card with a pinhole", filter: "Colour filter", slits: "Slits",
 };
@@ -395,7 +357,7 @@ $("inspect").addEventListener("click", (e) => {
 /* ── the close look at a screen ──────────────────────────────── */
 const sv = $("screen-view").getContext("2d");
 function screenView() {
-  const cv = $("screen-view"), W = cv.clientWidth, H = cv.clientHeight, dpr = view.dpr;
+  const cv = $("screen-view"), W = cv.clientWidth, H = cv.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr;
   sv.setTransform(dpr, 0, 0, dpr, 0, 0);
   sv.fillStyle = "#0d1015"; sv.fillRect(0, 0, W, H);
@@ -424,7 +386,7 @@ function screenView() {
     const glow = glows.get(s.id) || [];
     const n = glow.length || 1;
     glow.forEach((c, i) => { sv.fillStyle = `rgb(${c.map((v) => Math.round(255 * Math.min(1, v))).join(",")})`; sv.fillRect(i * W / n, top, W / n + 1, h); });
-    // a candle's own picture, when its light reaches the screen
+    // the lit arrow's own picture, when its light reaches the screen
     for (const c of parts.filter((p) => p.type === "candle")) {
       const hits = O.candleOnScreen(c, parts, s, 12, quick ? 120 : 360);
       for (const hit of hits) {
@@ -450,8 +412,8 @@ function screenView() {
 function screenWords(s) {
   const c = parts.find((p) => p.type === "candle");
   const img = c && images.get(c.id)?.[0];
-  if (img && img.real && !img.infinite && onScreen(s, img.foot)) return "A sharp, real image of the candle: the light from each point of it meets again on the screen.";
-  if (c && parts.some((p) => p.type === "pinhole")) return "Light from the top of the candle lands low, from the bottom lands high: the pinhole image is upside down.";
+  if (img && img.real && !img.infinite && onScreen(s, img.foot)) return "A sharp, real image of the arrow: the light from each point of it meets again on the screen.";
+  if (c && parts.some((p) => p.type === "pinhole")) return "Light from the tip of the arrow lands on one side, from its foot on the other: the pinhole image is upside down.";
   if (parts.some((p) => p.type === "lamp")) return "Where none of the lamp can be seen it is dark (the umbra); where part of it can, it is half lit (the penumbra).";
   return "What lands on the screen, along its length in cm.";
 }
@@ -478,18 +440,18 @@ function message(F) {
   return first;
 }
 function say1(F, focus) {
-  if (!parts.length) return ["Drag a ray box onto the board, then put a mirror, a lens or a glass block in its light. Drag the yellow handle to turn a part; tap a part to change it."];
-  // a candle: what its image is
+  if (!parts.length) return ["Drag a ray box onto the board, then put a mirror, a lens or a glass block in its light. Drag the yellow knob to turn a part; tap a part to change it."];
+  // the lit arrow: what its image is
   const cand = focus.type === "candle" ? focus : parts.find((p) => p.type === "candle" && images.get(p.id)?.length);
   if (cand && (focus === cand || ["concave", "convex", "converging", "diverging", "mirror"].includes(focus.type) && images.get(cand.id)?.length)) {
     const list = images.get(cand.id) || [];
-    if (!list.length) return ["Put a lens or a mirror in front of the candle (the way its flame leans) to see its image."];
+    if (!list.length) return ["Put a lens or a mirror in front of the lit arrow, on the side its light goes, to see its image."];
     const m = O.measure(cand, list[0], parts);
-    if (m.infinite) return [`The candle is at the focus: the light leaves parallel and never meets, so the image is at infinity.`];
+    if (m.infinite) return [`The arrow is at the focus: the light leaves parallel and never meets, so the image is at infinity.`];
     if (focus.type === "mirror" || m.el?.type === "mirror") {
       const n = O.planeImages(list);
       if (n > 1) return [`${n} images. Two mirrors at θ make 360 ÷ θ − 1 of them.`, "good"];
-      return [`The image is as far behind the mirror (${fig(-m.v)} cm) as the candle is in front (${fig(m.u)} cm), the same size and upright. It is virtual: the light only seems to come from there.`];
+      return [`The image is as far behind the mirror (${fig(-m.v)} cm) as the arrow is in front (${fig(m.u)} cm), the same size and upright. It is virtual: the light only seems to come from there.`];
     }
     const kind = `${m.real ? "real" : "virtual"}, ${m.upright ? "upright" : "upside down"}, ${fig(Math.abs(m.m))} times as big`;
     if (m.f) {
@@ -528,10 +490,10 @@ function say1(F, focus) {
   if (focus.type === "concave" || focus.type === "converging") return [`Parallel light is brought to a point at F, ${focus.f} cm away: the principal focus. Put a screen there to see it.`];
   if (focus.type === "convex" || focus.type === "diverging") return [`Parallel light spreads out as if it came from F, ${focus.f} cm away on the other side: a virtual focus.`];
   if (focus.type === "lamp") return ["A lamp sends light out in straight lines every way. Put a card and a screen in front of it to see a shadow."];
-  if (focus.type === "pinhole") return ["Put a candle in front of the pinhole and a screen behind it: light travels in straight lines, so the image comes out upside down."];
+  if (focus.type === "pinhole") return ["Put the lit arrow in front of the pinhole and a screen behind it: light travels in straight lines, so the image comes out upside down."];
   if (focus.type === "screen") return Object.assign([screenWords(focus)], { plain: true });
   if (focus.type === "laser") return Object.assign([`A ${O.NAMES(focus.nm)} laser, ${focus.nm} nm: light of one colour, in one narrow ray.`], { plain: true });
-  return Object.assign(["Put mirrors, lenses or glass in its light. Drag the yellow handle to turn it."], { plain: true });
+  return Object.assign(["Put mirrors, lenses or glass in its light. Drag the yellow knob to turn it."], { plain: true });
 }
 
 /* ── the challenges ──────────────────────────────────────────── */
@@ -559,7 +521,7 @@ function focusOn(F, type) {
 }
 const CHALLENGES = [
   { id: "shadow", title: "Make a shadow with a dark middle and a fuzzy edge (umbra and penumbra)", met: () => byType("lamp").some((l) => l.size === "large" && byType("screen").some((s) => { const r = O.shadowOf(s, l, parts, 80); return r.filter((v) => v === 0).length >= 3 && r.filter((v) => v > 0.05 && v < 0.95).length >= 3 && r.some((v) => v > 0.95); })) },
-  { id: "pinhole", title: "Pinhole camera: an upside-down candle on a screen", met: () => byType("candle").some((c) => byType("pinhole").length && byType("screen").some((s) => {
+  { id: "pinhole", title: "Pinhole camera: an upside-down arrow on a screen", met: () => byType("candle").some((c) => byType("pinhole").length && byType("screen").some((s) => {
     const hits = O.candleOnScreen(c, parts, s, 2, 240);
     const top = hits.filter((h) => h.k === 1), foot = hits.filter((h) => h.k === 0);
     if (!top.length || !foot.length) return false;
@@ -569,7 +531,7 @@ const CHALLENGES = [
   { id: "law", title: "Shine a ray at a plane mirror, 30° from the normal", met: (F) => F.events.some((e) => e.kind === "reflect" && e.part.type === "mirror" && F.single.has(e.src) && Math.abs(e.i - 30) <= 0.5) },
   { id: "right", title: "Turn a ray through a right angle with one mirror", met: (F) => rays(F).some((p) => p.seq.length === 1 && byType("mirror").some((m) => m.id === p.seq[0]) && Math.abs(angleOf(firstDir(p), lastDir(p)) - 90) < 0.6) },
   { id: "periscope", title: "Periscope: two mirrors send a ray on parallel to how it set off", met: (F) => rays(F).some((p) => p.seq.length === 2 && p.seq.every((id) => byType("mirror").some((m) => m.id === id)) && angleOf(firstDir(p), lastDir(p)) < 0.6) },
-  { id: "kaleido", title: "Two mirrors at 60°: count five images of the candle", met: () => byType("candle").some((c) => O.planeImages(images.get(c.id) || []) === 5) },
+  { id: "kaleido", title: "Two mirrors at 60°: count five images of the arrow", met: () => byType("candle").some((c) => O.planeImages(images.get(c.id) || []) === 5) },
   { id: "cavefocus", title: "Bring a beam of rays to one point on a screen with a concave mirror", met: (F) => focusOn(F, "concave") },
   { id: "snell", title: "Bend a ray into glass and find n = sin i / sin r", met: (F) => F.events.some((e) => e.kind === "refract" && e.entering && e.part.mat === "glass" && F.single.has(e.src) && e.i >= 20 && e.i <= 75) },
   { id: "shift", title: "A ray comes out of a glass block parallel to how it went in, but moved along", met: (F) => rays(F).some((p) => byType("block").some((b) => p.seq.filter((id) => id === b.id).length === 2) && angleOf(firstDir(p), lastDir(p)) < 0.3 && (() => {
@@ -581,10 +543,10 @@ const CHALLENGES = [
   { id: "spectrum", title: "Split white light into a spectrum on a screen with a prism", met: (F) => byType("screen").some((s) => { const d = F.deposits.filter((x) => x.screen === s.id && x.white && F.events.some((e) => e.src === x.src && e.part.type === "prism")); return new Set(d.map((x) => x.nm)).size >= 6 && Math.max(...d.map((x) => x.s)) - Math.min(...d.map((x) => x.s)) > 0.4; }) },
   { id: "filter", title: "Shine white light through a red filter: only red gets through", met: (F) => F.events.some((e) => e.kind === "filter" && e.part.colour === "red" && e.nm >= 600) && F.events.some((e) => e.kind === "stop" && e.part.type === "filter" && e.nm && e.nm < 590) },
   { id: "lensfocus", title: "Find the focal length of a converging lens: a beam meets at a point on a screen", met: (F) => focusOn(F, "converging") },
-  { id: "real", title: "A converging lens throws a sharp image of the candle on a screen", met: () => { const r = imageM(); return !!r && r.i.real && r.m.el?.type === "converging" && byType("screen").some((s) => onScreen(s, r.i.foot, 1)); } },
-  { id: "same", title: "Make a real image exactly as big as the candle (u = 2f)", met: () => { const r = imageM(); return !!r && r.i.real && Math.abs(Math.abs(r.m.m) - 1) <= 0.03; } },
+  { id: "real", title: "A converging lens throws a sharp image of the arrow on a screen", met: () => { const r = imageM(); return !!r && r.i.real && r.m.el?.type === "converging" && byType("screen").some((s) => onScreen(s, r.i.foot, 1)); } },
+  { id: "same", title: "Make a real image exactly as big as the arrow (u = 2f)", met: () => { const r = imageM(); return !!r && r.i.real && Math.abs(Math.abs(r.m.m) - 1) <= 0.03; } },
   { id: "magnify", title: "Use a converging lens as a magnifying glass: an upright image, bigger", met: () => { const r = imageM(); return !!r && !r.i.real && r.m.el?.type === "converging" && r.m.m > 1.2; } },
-  { id: "diverge", title: "A diverging lens: its image is upright and smaller, wherever the candle is", met: () => { const r = imageM(); return !!r && !r.i.real && r.m.el?.type === "diverging" && r.m.m > 0 && r.m.m < 1; } },
+  { id: "diverge", title: "A diverging lens: its image is upright and smaller, wherever the arrow is", met: () => { const r = imageM(); return !!r && !r.i.real && r.m.el?.type === "diverging" && r.m.m > 0 && r.m.m < 1; } },
   { id: "convex", title: "A convex mirror, like a car's wing mirror: a small upright image", met: () => { const r = imageM(); return !!r && !r.i.real && r.m.el?.type === "convex" && r.m.m > 0 && r.m.m < 1; } },
   { id: "fringes", title: "Double slit: bright and dark fringes on a screen", met: (F) => byType("screen").some((s) => { const c = O.patternCentre(s, F.patterns); return c && c.pat.part.kind === "double"; }) },
   { id: "grating", title: "A diffraction grating sends a laser out in several orders", met: (F) => F.events.some((e) => e.kind === "diffract" && e.part.kind === "grating") && F.paths.filter((p) => p.seq.some((id) => byType("slits").some((s) => s.id === id && s.kind === "grating"))).length >= 3 },
@@ -606,7 +568,6 @@ function keys() {
     $("screen").setAttribute("aria-pressed", String(!box.hidden));
     draw();
   });
-  $("view").addEventListener("click", () => { zoom = 1; pan = { x: 0, y: 0 }; fitView(); });
   $("clear").addEventListener("click", () => {
     parts = [];
     sel = null;
@@ -615,10 +576,30 @@ function keys() {
   });
 }
 
-startShell(KEY, () => ({ frame(c) { cover = c; fitView(); }, hold() {} }), { flat: true }).then((stage) => {
-  if (!stage) return;
+/* small samples of each part, for the keys on the rail */
+const ICON = { mirror: { len: 10 }, screen: { len: 12 }, card: { len: 5 }, pinhole: { len: 10, hole: 1 }, concave: { f: 9 }, convex: { f: 9 }, converging: { f: 9 }, diverging: { f: 9 }, semi: { r: 5 }, prism: { s: 9 }, block: { w: 10, h: 6 } };
+async function paintKeys() {
+  const keys = [...document.querySelectorAll(".cb [data-tool]")];
+  const shots = await stage.pictures(keys.map((key) => {
+    const type = key.dataset.tool, p = { id: "icon", type, x: 0, y: 0, a: type === "screen" || type === "card" || type === "pinhole" || type === "slits" || type === "filter" ? 90 : 0, ...O.TYPES[type], ...(ICON[type] || {}) };
+    return { up: 0.35, beta: 0.85, radius: 4.2, build: (node) => look.sample(p, node) };
+  }));
+  shots.forEach((src, i) => { keys[i].querySelector("img").src = src; });
+}
+
+startShell(KEY, (B) => {
+  stage = createStage(canvas, B, {
+    // the whole board, seen from the front and above
+    view: (aspect) => (aspect < 0.85
+      ? { target: [0, 0, 0], alpha: Math.PI, beta: 0.55, across: O.BOARD.h * S / 2 + 1, deep: O.BOARD.w * S / 2 * 0.62 + 1 }
+      : { target: [0, 0, 0], alpha: -Math.PI / 2, beta: 0.66, across: O.BOARD.w * S / 2 * 0.86, deep: O.BOARD.h * S / 2 * 0.7 }),
+  });
+  look = createScene(stage);
+  return stage;
+}).then(async (ready) => {
+  if (!ready) return;
   keys();
-  window.addEventListener("resize", fitView);
   inspect();
   update();
+  await paintKeys();
 });
