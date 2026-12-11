@@ -112,4 +112,7 @@ export const CHALLENGES = [
   { id: "same", title: "Make a gear turn the same way as the motor", met: (gears, res, m) => turning(gears, res, m).some((t) => t.v > 0 && !t.axle) },
   { id: "six", title: "Make a gear spin 6 times as fast", met: (gears, res, m) => turning(gears, res, m).some((t) => Math.abs(t.v) >= 5.99) },
   { id: "jam", title: "Jam the machine", met: (gears, res) => res.jammed },
+  // w: the winch, if there is one: { top: the hanger is wound right up, kg: the masses on it }
+  { id: "lift", title: "Put the drum on a gear and wind a mass up to the pulley", met: (gears, res, m, w) => !!w?.top && w.kg > 0 },
+  { id: "heavy", title: "Wind up 5 kg: too heavy for the motor on its own axle", met: (gears, res, m, w) => !!w?.top && w.kg >= 5 },
 ];
