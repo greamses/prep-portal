@@ -48,12 +48,13 @@
     <main class="cb is-long">
       <section class="cb-stage">
         <h1 class="cb-sr">Lever Lab</h1>
-        <canvas id="bench" aria-label="3D beam on a movable pivot with weights and a spring balance"></canvas>
+        <canvas id="bench" aria-label="3D metre rule on a pivot, with threads, plates, slotted masses and a spring balance"></canvas>
         <a class="cb-back" href="/engineering/" aria-label="Back to Engineering" data-tip="Back to Engineering"></a>
         <p class="cb-loading" id="loading">Setting up the bench...</p>
         <p class="cb-message" id="message" role="status"></p>
         <div class="cb-actions pp-receipt" id="actions">
           <div class="pp-receipt__paper cb-keys">
+            <button type="button" class="pp-plain cb-key" id="mode" aria-label="Switch to the knife edge" data-tip="Switch to the knife edge"></button>
             <button type="button" class="pp-plain cb-key" id="view" aria-label="Look at the whole bench again" data-tip="Look at the whole bench again"></button>
             <button type="button" class="pp-plain cb-key" id="clear" aria-label="Clear the bench" data-tip="Clear the bench"></button>
             <button type="button" class="pp-plain cb-key" id="full" aria-label="Full screen" data-tip="Full screen"></button>
@@ -65,10 +66,12 @@
         <div class="pp-receipt">
           <div class="pp-receipt__paper cb-paper">
             <div class="cb-tray" id="tray" role="toolbar" aria-label="Parts">
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="1" aria-label="1 kg weight" data-tip="1 kg weight"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">1 kg</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="2" aria-label="2 kg weight" data-tip="2 kg weight"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">2 kg</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="5" aria-label="5 kg weight" data-tip="5 kg weight"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">5 kg</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="scale" aria-label="Spring balance" data-tip="Spring balance"><img alt="" draggable="false" /></button></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="loop" aria-label="Thread loop: hang it on the rule" data-tip="Thread loop: hang it on the rule"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">thread</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="pan" aria-label="Plate: hang it on a thread" data-tip="Plate: hang it on a thread"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">plate</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="scale" aria-label="Spring balance" data-tip="Spring balance"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">balance</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="1" aria-label="1 kg mass" data-tip="1 kg mass"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">1 kg</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="2" aria-label="2 kg mass" data-tip="2 kg mass"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">2 kg</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="5" aria-label="5 kg mass" data-tip="5 kg mass"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">5 kg</span></div>
             </div>
           </div>
         </div>

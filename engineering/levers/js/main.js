@@ -1,117 +1,166 @@
-/* Lever Lab, set up as it is in a school lab: a metre rule hangs in a clamp from a
-   pin on a retort stand, slotted masses sit on hangers that hang from loops on the
-   rule, and a pointer on the stand shows how far it tips.
+/* Lever Lab: two school set-ups for the principle of moments.
 
-   The pin is above the rule, so the rule's weight and the hangers hang below the
-   pivot: when the moments are equal it swings back to level and settles there,
-   and when they are not it tips until the pointer meets a stop. */
+   Hanging pivot: a metre rule stood on its edge hangs in a clamp from a pin on a
+   retort stand. Its weight is below the pin, so it swings back to level when the
+   moments are equal, and a pointer shows the tilt.
+
+   Knife edge: a metre rule lies flat on a steel knife edge on a block; with equal
+   moments it rests level, with unequal ones it tips down onto a wooden rest.
+
+   The child hangs everything themselves: a thread loop over the rule, a plate on
+   the thread, masses on the plate. The spring balance pulls the rule up. */
+import { UI } from "/utils/components/ui-icons.js";
 import { createStage } from "../../shared/stage.js";
-import { $, say, startShell, mountCarry, paintTray, drawChallenges } from "../../shared/shell.js";
+import { $, say, face, startShell, mountCarry, paintTray, drawChallenges } from "../../shared/shell.js";
 import { createBits, SPRING } from "../../shared/bits.js";
 import { solve, kind, END, BEAM, CHALLENGES } from "./levers.js";
 
 const KEY = "lever-lab";
 const GAP = 1.4; // between two marks
-const PIN = 10; // the pivot pin's height above the table
-const DROP = 1.4; // the rule's middle line, below the pin
-const TALL = 0.9, DEEP = 0.3, LONG = END * 2 * GAP + 1.4; // the rule, stood on its edge
-const HOOK = DROP + TALL / 2 + 0.35; // a hanger's hook, below the pin
-const STEM = 4.2; // how much a hanger's stem holds
-const DISC = 0.26; // a slotted mass's thickness for each kilogram
-const STOP = 0.2; // radians: the stops either side of the pointer
+const LONG = END * 2 * GAP + 1.4;
+const PIN = 10, DROP = 1.4; // hanging: the pin's height, and the rule's middle line below it
+const EDGE = 7.4; // knife edge: its height
+const THREAD = 1.0, STRINGS = 3.0; // the thread below its knot, the plate's strings below their ring
+const PLATE = 2.4, MASS = 1.2, DISC = 0.12; // the plate and a mass across; a mass's thickness a kilogram
+const HOLDS = 1.2; // how high masses can be piled on a plate
+const STOP = 0.2; // radians it can tip
 const G = 98; // gravity, in scene units (a unit is 10 cm) a second, a second
-const IDLE = "Drag slotted masses onto the rule: each mark has a hanger. Drag the stand to move the pivot. A spring balance pulls the rule up.";
 
-let state = { weights: [], pivot: 0, scale: null }, nextId = 1, done = new Set();
+/* the shape of each set-up, measured from its pivot */
+const SETUPS = {
+  hang: { tall: 0.9, deep: 0.3, mid: -DROP, rub: 0.01, at: PIN },
+  knife: { tall: 0.18, deep: 1.0, mid: 0.09, rub: 0.03, at: EDGE },
+};
+const S = () => SETUPS[state.mode];
+const top = () => S().mid + S().tall / 2;
+const bottom = () => S().mid - S().tall / 2;
+const knot = () => bottom() - 0.25;
+
+/* ── the state ───────────────────────────────────────────────── */
+let state = { mode: "hang", pivot: 0, scale: null, loops: [], plates: [], masses: [] }, nextId = 1, done = new Set();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved) ({ state, nextId } = saved, done = new Set(saved.done));
+  if (saved?.state?.loops) ({ state, nextId } = saved);
+  else if (saved?.state) {
+    // an older bench: masses stood straight on marks; give each mark a thread and a plate
+    const old = saved.state;
+    state = { mode: "hang", pivot: old.pivot || 0, scale: old.scale ?? null, loops: [], plates: [], masses: [] };
+    nextId = (saved.nextId || 1) + 100;
+    for (const mark of new Set((old.weights || []).map((w) => w.at))) {
+      const loop = { id: `l${nextId++}`, at: mark }, plate = { id: `p${nextId++}`, loop: loop.id };
+      state.loops.push(loop);
+      state.plates.push(plate);
+      for (const w of old.weights.filter((o) => o.at === mark)) state.masses.push({ id: w.id, kg: w.kg, plate: plate.id });
+    }
+  }
+  if (saved?.done) done = new Set(saved.done);
 } catch { /* a fresh rule */ }
 const keep = () => {
   try { localStorage.setItem(KEY, JSON.stringify({ state, nextId, done: [...done] })); } catch { /* not kept */ }
 };
 
-let stage = null, bits = null, res = solve(state);
+const loopOf = (plate) => state.loops.find((l) => l.id === plate.loop);
+const plateOn = (loop) => state.plates.find((p) => p.loop === loop.id);
+const massesOn = (plate) => state.masses.filter((m) => m.plate === plate.id);
+const loopAt = (mark) => state.loops.find((l) => l.at === mark);
+const pile = (plate) => massesOn(plate).reduce((n, m) => n + m.kg * DISC, 0);
+
+let stage = null, bits = null, res = null;
 let drawn = null, beam = null, standNode = null, scale = null, arrow = null;
-const hangers = new Map(); // mark → { node, swing, speed, lastX, lastV, discs: Map(id → node) }
+const rigs = new Map(); // loop id → { node, plateNode, discs: Map, swing, speed, lastX, lastV }
+const loopMeshes = new Map(); // loop id → its loop drawn on the rule
 let angle = 0, turn = 0; // the rule: radians (+ lifts the right end), and how fast it turns
 let hand = null; // where the hand holds the balance
-let framedBare = true; // whether the view was set for a rule with no balance over it
-let held = null; // what the finger is carrying: { id | pivot | scale, to }
+let framed = null; // what the view was set for
+let held = null; // what the finger is carrying: { loop | plate | mass | pivot | scale, to, node }
+
+/* what is lifted off the rule while something is being carried */
+function carried(mass) {
+  if (!held) return false;
+  if (held.mass) return mass.id === held.mass;
+  const plate = state.plates.find((p) => p.id === mass.plate);
+  if (held.plate) return plate?.id === held.plate;
+  if (held.loop) return plate?.loop === held.loop;
+  return false;
+}
+/* the masses that really hang from the rule: on a plate, on a thread, on a mark */
+const hanging = () => state.masses.filter((m) => !carried(m)).map((m) => {
+  const plate = state.plates.find((p) => p.id === m.plate), loop = plate && loopOf(plate);
+  return loop ? { id: m.id, kg: m.kg, at: loop.at } : null;
+}).filter(Boolean);
+const forSums = () => ({ weights: hanging(), pivot: state.pivot, scale: state.scale });
 
 const xOf = (mark) => mark * GAP;
 const figure = (n) => +n.toFixed(2);
-const onMark = (mark) => state.weights.filter((w) => w.at === mark && w.id !== held?.id);
 
 /* ── the physics ─────────────────────────────────────────────── */
-/* where a point of the rule is, given in the rule's own frame (from the pin) */
+/* where a point of the rule is, given in the rule's own frame (from the pivot) */
 const world = (bx, by, a = angle) => ({
   x: xOf(state.pivot) + bx * Math.cos(a) - by * Math.sin(a),
-  y: PIN + bx * Math.sin(a) + by * Math.cos(a),
+  y: S().at + bx * Math.sin(a) + by * Math.cos(a),
 });
 const along = (mark) => xOf(mark - state.pivot);
 
-/* the masses on the rule: each hangs from its hook; the rule's own weight at its middle */
 function loads() {
-  const list = state.weights.filter((w) => w.id !== held?.id).map((w) => ({ kg: w.kg, bx: along(w.at), by: -HOOK }));
-  list.push({ kg: BEAM, bx: -xOf(state.pivot), by: -DROP, own: (LONG * LONG + TALL * TALL) / 12 });
+  const list = hanging().map((m) => ({ kg: m.kg, bx: along(m.at), by: knot() }));
+  list.push({ kg: BEAM, bx: -xOf(state.pivot), by: S().mid, own: (LONG * LONG + S().tall * S().tall) / 12 });
   return list;
 }
 
-/* the spring: its stretch, its pull in kg and which way, from the loop on top of the rule */
 function spring() {
   if (!hand || state.scale === null || held?.scale) return null;
-  const bx = along(state.scale), by = -DROP + TALL / 2 + 0.12;
-  const hook = world(bx, by);
+  const bx = along(state.scale);
+  const hook = world(bx, top() + 0.12);
   const dx = hand.x - hook.x, dy = hand.y - hook.y, len = Math.hypot(dx, dy);
   const stretch = len - SPRING.rest;
   return { hook, stretch, pull: Math.max(0, stretch) * SPRING.stiff, ux: dx / len, uy: dy / len, bx };
 }
 
-function moments(list, inertia) {
-  // each weight turns the rule by its pull times how far it is, sideways, from the pin
+function moments(list) {
+  // each weight turns the rule by its pull times how far it is, sideways, from the pivot
   let moment = -list.reduce((n, l) => n + l.kg * (l.bx * Math.cos(angle) - l.by * Math.sin(angle)), 0);
   const s = spring();
   let stiff = 0;
   if (s && s.pull > 0) {
-    const rx = s.hook.x - xOf(state.pivot), ry = s.hook.y - PIN;
+    const rx = s.hook.x - xOf(state.pivot), ry = s.hook.y - S().at;
     moment += rx * s.pull * s.uy - ry * s.pull * s.ux;
     stiff = SPRING.stiff * s.bx * s.bx;
   }
-  return { push: G * moment / inertia, stiff };
+  return { moment, stiff };
 }
 
 function physics(dt) {
   const list = loads();
   const inertia = list.reduce((n, l) => n + l.kg * (l.bx * l.bx + l.by * l.by + (l.own || 0)), 0);
-  // the clamp's knife edge rubs: enough that the rule settles in a swing or two,
-  // as a real one does, rather than rocking on and on
-  const low = list.reduce((n, l) => n + l.kg * -l.by, 0);
+  const total = list.reduce((n, l) => n + l.kg, 0);
+  // the pivot rubs: enough that the rule settles in a swing or two, as a real one does
+  const low = Math.max(0.2, list.reduce((n, l) => n + l.kg * Math.abs(l.by), 0));
   const rub = Math.max(0.7, 2 * 0.6 * Math.sqrt(G * low / inertia));
+  const grip = S().rub * total; // the moment the pivot can hold still against
   const steps = Math.ceil(dt / 0.002);
   for (let k = 0; k < steps; k++) {
     const h = dt / steps;
-    const { push, stiff } = moments(list, inertia);
-    // the pin rubs a little, and a stretched spring rings down
+    const { moment, stiff } = moments(list);
+    if (Math.abs(turn) < 0.004 && Math.abs(moment) < grip) { turn = 0; continue; }
     const ring = stiff ? 2 * 0.14 * Math.sqrt(G * stiff / inertia) : 0;
-    turn += h * (push - (rub + ring) * turn);
+    turn += h * (G * moment / inertia - (rub + ring) * turn);
     angle += h * turn;
     if (Math.abs(angle) > STOP) {
       angle = Math.sign(angle) * STOP;
-      turn = Math.abs(turn) > 0.3 ? -turn * 0.3 : 0; // the pointer knocks against its stop
+      turn = Math.abs(turn) > 0.3 ? -turn * 0.3 : 0; // it knocks against its stop
     }
   }
-  const { push } = moments(list, inertia);
-  const resting = Math.abs(angle) >= STOP - 1e-6 && Math.sign(push) === Math.sign(angle);
-  return Math.abs(turn) > 0.001 || (!resting && Math.abs(push) > 0.002);
+  const { moment } = moments(list);
+  const resting = (Math.abs(angle) >= STOP - 1e-6 && Math.sign(moment) === Math.sign(angle)) || Math.abs(moment) < grip;
+  return Math.abs(turn) > 0.001 || !resting;
 }
 
 /* the hand holds the balance where it keeps the rule level */
 function holdLevel() {
   if (state.scale === null) { hand = null; return; }
-  const top = world(along(state.scale), -DROP + TALL / 2 + 0.12, 0);
+  const at = world(along(state.scale), top() + 0.12, 0);
   const need = res.need !== null && res.need > 0 ? res.need : 0;
-  hand = { x: top.x, y: top.y + SPRING.rest + need / SPRING.stiff };
+  hand = { x: at.x, y: at.y + SPRING.rest + need / SPRING.stiff };
 }
 
 /* ── the models ──────────────────────────────────────────────── */
@@ -123,19 +172,23 @@ const rod = (d, h, at, material, meta, parent, lying) => {
   if (lying === "z") m.rotation.x = Math.PI / 2;
   return m;
 };
+const tube = (path, r, material, meta, parent) => {
+  const m = stage.B.MeshBuilder.CreateTube("thread", { path, radius: r, tessellation: 8 }, stage.scene);
+  return bits.put(m, stage.V(0, 0, 0), material, meta, parent);
+};
 const steel = () => stage.models.mat("#c9ced6", { metal: 0.9, rough: 0.28 });
+const cotton = () => stage.models.mat("#f2eee3", { rough: 0.9 });
 
-/* the printed face of a metre rule: a tick at every mark, a short one half way,
+/* the printed scale of a metre rule: a tick at every mark, a short one half way,
    and the distance from the pivot under each */
-function ruleFace(parent) {
-  const { B, V } = stage;
-  const w = 4096, h = Math.round(4096 * TALL / LONG);
+function ruleFace(width, height) {
+  const { B } = stage;
+  const w = 4096, h = Math.max(64, Math.round(4096 * height / width));
   const tex = new B.DynamicTexture("rule", { width: w, height: h }, stage.scene, true);
   const g = tex.getContext();
   g.fillStyle = "#efdca8";
   g.fillRect(0, 0, w, h);
-  // a little grain in the wood
-  for (let k = 0; k < 90; k++) {
+  for (let k = 0; k < 90; k++) { // a little grain in the wood
     g.strokeStyle = `rgba(150,105,45,${0.05 + (k % 5) * 0.015})`;
     g.lineWidth = 1 + (k % 3);
     g.beginPath();
@@ -145,42 +198,35 @@ function ruleFace(parent) {
     g.stroke();
   }
   const px = (x) => (x + LONG / 2) / LONG * w;
-  g.fillStyle = "#17161a";
   g.textAlign = "center";
-  g.font = `700 ${Math.round(h * 0.34)}px 'JetBrains Mono', monospace`;
+  const size = Math.round(Math.min(h * 0.34, 64));
+  g.font = `700 ${size}px 'JetBrains Mono', monospace`;
   for (let m = -END; m <= END; m++) {
     const x = px(xOf(m));
-    g.fillRect(x - 2, 0, 4, h * 0.4);
+    g.fillStyle = "#17161a";
+    g.fillRect(x - 2, 0, 4, h * 0.38);
     if (m < END) g.fillRect(px(xOf(m + 0.5)) - 1.5, 0, 3, h * 0.2);
     g.fillStyle = m === state.pivot ? "#c62828" : "#17161a";
-    g.fillText(String(Math.abs(m - state.pivot)), x, h * 0.86);
-    g.fillStyle = "#17161a";
+    g.fillText(String(Math.abs(m - state.pivot)), x, h * 0.38 + size * 1.05);
   }
-  g.fillRect(0, h - 3, w, 3);
   tex.update();
   const m = new B.StandardMaterial("ruleFace", stage.scene);
   m.diffuseTexture = tex;
-  m.specularColor = new B.Color3(0.15, 0.15, 0.15);
-  const face = B.MeshBuilder.CreatePlane("ruleFace", { width: LONG, height: TALL }, stage.scene);
-  return bits.put(face, V(-xOf(state.pivot), -DROP, -DEEP / 2 - 0.002), m, { beam: true }, parent);
+  m.specularColor = new B.Color3(0.12, 0.12, 0.12);
+  return m;
 }
 
-/* the retort stand: a cast-iron foot, a steel rod behind the rule, a boss and an arm
-   carrying the pin; on the stand, the tilt scale with its two stops */
-function stand(parent) {
+/* hanging pivot: a retort stand with a boss and an arm carrying the pin, and on the
+   stand the tilt scale with a stop at each end */
+function retortStand(node) {
   const { B, V, models } = stage;
-  const node = new B.TransformNode("stand", stage.scene);
-  node.parent = parent;
-  node.position.x = xOf(state.pivot);
   const meta = { pivot: true };
   const iron = models.mat("#2f3a35", { metal: 0.5, rough: 0.55 });
   box(4.6, 0.45, 3.2, V(0, 0.225, 1.3), iron, meta, node);
   box(4.2, 0.1, 2.8, V(0, 0.5, 1.3), iron, meta, node);
   rod(0.32, PIN + 3.4, V(0, (PIN + 3.4) / 2, 1.4), steel(), meta, node);
-  // the boss on the rod and the arm out to the pin
   box(0.7, 0.6, 0.7, V(0, PIN, 1.4), models.mat("#3a3d44", { metal: 0.7, rough: 0.4 }), meta, node);
   rod(0.22, 1.9, V(0, PIN, 0.5), steel(), meta, node, "z");
-  // the tilt scale: a white arc with a mark every 5 degrees, and a red stop at each end
   const size = 512, tex = new B.DynamicTexture("tilt", { width: size, height: size }, stage.scene, true);
   tex.hasAlpha = true;
   const g = tex.getContext();
@@ -206,103 +252,147 @@ function stand(parent) {
   face.diffuseTexture = tex;
   face.useAlphaFromDiffuseTexture = true;
   face.specularColor = new B.Color3(0, 0, 0);
-  const plate = B.MeshBuilder.CreatePlane("tilt", { width: 3.2, height: 3.2 }, stage.scene);
-  bits.put(plate, V(0, PIN + 3.2 * (0.5 - 0.14), 1.05), face, null, node);
+  const plate = bits.put(B.MeshBuilder.CreatePlane("tilt", { width: 3.2, height: 3.2 }, stage.scene), V(0, PIN + 3.2 * 0.36, 1.05), face, null, node);
   plate.isPickable = false;
   for (const s of [-1, 1]) {
-    const a = s * STOP;
-    rod(0.16, 0.3, V(Math.sin(a) * 2.35, PIN + Math.cos(a) * 2.35, 0.9), models.mat("#c62828", { rough: 0.5 }), null, node, "z");
+    rod(0.16, 0.3, V(Math.sin(s * STOP) * 2.35, PIN + Math.cos(s * STOP) * 2.35, 0.9), models.mat("#c62828", { rough: 0.5 }), null, node, "z");
   }
-  return node;
 }
 
-/* the rule in its clamp, the pin through the clamp, and the pointer, all turning together */
+/* knife edge: a hardwood block with a steel wedge on top, its edge running front
+   to back, and a cheek either side that stops the rule tipping too far */
+function knifeStand(node) {
+  const { B, V, models } = stage;
+  const meta = { pivot: true };
+  const wood = models.mat("#8a5a32", { rough: 0.6 });
+  box(3.4, 0.4, 3.0, V(0, 0.2, 0), wood, meta, node);
+  box(1.6, EDGE - 1.3, 1.6, V(0, 0.4 + (EDGE - 1.3) / 2, 0), wood, meta, node);
+  const prism = B.MeshBuilder.CreateCylinder("knife", { diameter: 1.6, height: 1.8, tessellation: 3 }, stage.scene);
+  prism.rotation.y = -Math.PI / 2;
+  prism.bakeCurrentTransformIntoVertices();
+  prism.rotation.x = -Math.PI / 2;
+  bits.put(prism, V(0, EDGE - 0.4, 0), models.mat("#9aa1aa", { metal: 0.9, rough: 0.25 }), meta, node);
+  // two cheeks either side of the edge: the rule tips down onto one when its side wins
+  for (const side of [-1, 1]) {
+    const high = EDGE - Math.sin(STOP) - 0.03 - 0.4; // its top just under the tipped rule
+    box(0.4, high, 1.6, V(side * 1.0, 0.4 + high / 2, 0), wood, meta, node);
+  }
+}
+
+/* the rule; on the hanging pivot also its clamp, pin and pointer */
 function rule(parent) {
   const { B, V, models } = stage;
   const node = new B.TransformNode("rule", stage.scene);
   node.parent = parent;
-  node.position.set(xOf(state.pivot), PIN, 0);
+  node.position.set(xOf(state.pivot), S().at, 0);
+  const { tall, deep, mid } = S();
   const meta = { beam: true };
-  box(LONG, TALL, DEEP, V(-xOf(state.pivot), -DROP, 0), models.mat("#e3c98f", { rough: 0.6 }), meta, node);
-  ruleFace(node);
-  // the knife-edge clamp: two plates either side of the rule, a screw, and the pin
-  const plate = models.mat("#8d939b", { metal: 0.85, rough: 0.35 });
-  for (const z of [-DEEP / 2 - 0.06, DEEP / 2 + 0.06]) box(0.7, DROP + TALL / 2 + 0.45, 0.08, V(0, -(DROP + TALL / 2) / 2 + 0.1, z), plate, { pivot: true }, node);
-  box(0.7, 0.1, DEEP + 0.28, V(0, -DROP - TALL / 2 - 0.05, 0), plate, { pivot: true }, node);
-  rod(0.3, 0.25, V(0, -DROP + 0.1, -DEEP / 2 - 0.2), models.mat("#e0b550", { metal: 0.9, rough: 0.3 }), { pivot: true }, node, "z");
-  rod(0.18, 1.2, V(0, 0, 0.3), steel(), null, node, "z");
-  // the pointer, up from the pin in front of the tilt scale
-  box(0.06, 2.3, 0.04, V(0, 1.15, 0.92), models.mat("#17161a"), null, node);
-  box(0.16, 0.16, 0.05, V(0, 2.3, 0.92), models.mat("#c62828"), null, node);
+  box(LONG, tall, deep, V(-xOf(state.pivot), mid, 0), models.mat("#e3c98f", { rough: 0.6 }), meta, node);
+  if (state.mode === "hang") {
+    bits.put(B.MeshBuilder.CreatePlane("ruleFace", { width: LONG, height: tall }, stage.scene),
+      V(-xOf(state.pivot), mid, -deep / 2 - 0.002), ruleFace(LONG, tall), meta, node);
+    const plate = models.mat("#8d939b", { metal: 0.85, rough: 0.35 });
+    for (const z of [-deep / 2 - 0.06, deep / 2 + 0.06]) box(0.7, DROP + tall / 2 + 0.45, 0.08, V(0, -(DROP + tall / 2) / 2 + 0.1, z), plate, { pivot: true }, node);
+    box(0.7, 0.1, deep + 0.28, V(0, bottom() - 0.05, 0), plate, { pivot: true }, node);
+    rod(0.3, 0.25, V(0, mid + 0.1, -deep / 2 - 0.2), models.mat("#e0b550", { metal: 0.9, rough: 0.3 }), { pivot: true }, node, "z");
+    rod(0.18, 1.2, V(0, 0, 0.3), steel(), null, node, "z");
+    box(0.06, 2.3, 0.04, V(0, 1.15, 0.92), models.mat("#17161a"), null, node);
+    box(0.16, 0.16, 0.05, V(0, 2.3, 0.92), models.mat("#c62828"), null, node);
+  } else {
+    // lying flat, its scale printed on the top face
+    const faceUp = bits.put(B.MeshBuilder.CreatePlane("ruleFace", { width: LONG, height: deep }, stage.scene),
+      V(-xOf(state.pivot), top() + 0.003, 0), ruleFace(LONG, deep), meta, node);
+    faceUp.rotation.x = Math.PI / 2;
+  }
   return node;
 }
 
-/* a mass hanger: a wire loop over the rule (it turns with the rule), and below it
-   a hook, a stem and a base that always hang straight down */
-function loopOn(mark, parent) {
-  const { V, models } = stage;
-  const wire = models.mat("#b8bec6", { metal: 0.9, rough: 0.3 });
-  const x = along(mark);
-  const top = -DROP + TALL / 2 + 0.04, low = -HOOK + 0.12;
-  box(0.07, 0.07, DEEP + 0.2, V(x, top, 0), wire, { beam: true }, parent);
-  for (const z of [-DEEP / 2 - 0.08, DEEP / 2 + 0.08]) box(0.06, top - low, 0.06, V(x, (top + low) / 2, z), wire, { beam: true }, parent);
-  box(0.07, 0.07, DEEP + 0.2, V(x, low, 0), wire, { beam: true }, parent);
+/* a thread looped over the rule, tied below it */
+function loopOnRule(loop, parent) {
+  const { V } = stage;
+  const x = along(loop.at), { deep } = S();
+  const t = top() + 0.03, b = bottom() - 0.03, z = deep / 2 + 0.03;
+  const path = [V(x, b, -z), V(x, t, -z), V(x, t, z), V(x, b, z), V(x, knot(), 0), V(x, b, -z)];
+  loopMeshes.set(loop.id, tube(path, 0.035, cotton(), { loop: loop.id }, parent));
 }
 
+/* a slotted mass: a disc with its slot, its value stamped on its edge */
 function slotted(kg, y, parent, meta) {
-  const { B, V, models } = stage;
+  const { V, models } = stage;
   const t = kg * DISC;
-  const node = new B.TransformNode("mass", stage.scene);
+  const node = new stage.B.TransformNode("mass", stage.scene);
   node.parent = parent;
   node.position.y = y;
   const metal = models.mat(kg === 5 ? "#9c7b3c" : kg === 2 ? "#cfa649" : "#b9bfc7", { metal: 0.85, rough: 0.32 });
-  bits.cyl(1.8, t - 0.02, V(0, t / 2, 0), metal, meta, node, 40);
-  // the slot it slid on through, open to the right, and its bevelled edges
-  box(0.92, t + 0.004, 0.16, V(0.47, t / 2, 0), models.mat("#3b3226", { rough: 0.8 }), meta, node);
-  bits.cyl(1.7, 0.02, V(0, t - 0.005, 0), models.mat("#e7d9a4", { metal: 0.8, rough: 0.3 }), meta, node, 40);
-  bits.writing(`${kg} kg`, 0.8, Math.min(0.26, t * 0.75), V(-0.3, t / 2, -0.905), node, kg === 1 ? "#e9edf1" : "#f3dd97", meta);
+  bits.cyl(MASS, t - 0.01, V(0, t / 2, 0), metal, meta, node, 36);
+  box(MASS * 0.5, t + 0.004, 0.12, V(MASS * 0.26, t / 2, 0), models.mat("#3b3226", { rough: 0.8 }), meta, node);
+  bits.writing(`${kg}kg`, 0.62, Math.min(0.22, t * 0.8), V(-0.15, t / 2, -MASS / 2 - 0.005), node, kg === 1 ? "#e9edf1" : "#f3dd97", meta);
   return { node, t };
 }
 
-function hanger(mark, parent) {
+/* a plate on three strings, as it hangs from its ring */
+function plateModel(parent, meta) {
   const { B, V, models } = stage;
-  const node = new B.TransformNode("hanger", stage.scene);
+  const node = new B.TransformNode("plate", stage.scene);
   node.parent = parent;
-  const wire = models.mat("#b8bec6", { metal: 0.9, rough: 0.3 });
-  const meta = { mark };
-  const hook = B.MeshBuilder.CreateTorus("hook", { diameter: 0.34, thickness: 0.06, tessellation: 20 }, stage.scene);
-  bits.put(hook, V(0, -0.12, 0), wire, meta, node).rotation.y = Math.PI / 2;
-  rod(0.1, STEM + 0.3, V(0, -0.3 - (STEM + 0.3) / 2, 0), wire, meta, node);
-  const base = -0.3 - STEM - 0.3;
-  bits.cyl(1.8, 0.1, V(0, base + 0.05, 0), models.mat("#7d838c", { metal: 0.8, rough: 0.35 }), meta, node, 40);
-  const discs = new Map();
-  let y = base + 0.1;
-  for (const w of onMark(mark)) {
-    const { node: disc, t } = slotted(w.kg, y, node, { id: w.id });
-    discs.set(w.id, disc);
-    y += t;
+  const ring = B.MeshBuilder.CreateTorus("ring", { diameter: 0.3, thickness: 0.05, tessellation: 18 }, stage.scene);
+  bits.put(ring, V(0, 0, 0), steel(), meta, node).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 3; k++) {
+    const a = k * Math.PI * 2 / 3 + Math.PI / 2;
+    tube([V(0, -0.1, 0), V(Math.cos(a) * PLATE * 0.46, -STRINGS, Math.sin(a) * PLATE * 0.46)], 0.025, cotton(), meta, node);
   }
-  return { node, discs, swing: 0, speed: 0, lastX: null, lastV: 0 };
+  const pan = models.mat("#b7bcc3", { metal: 0.9, rough: 0.3 });
+  bits.cyl(PLATE, 0.08, V(0, -STRINGS - 0.04, 0), pan, meta, node, 40);
+  const rim = B.MeshBuilder.CreateTorus("rim", { diameter: PLATE, thickness: 0.08, tessellation: 40 }, stage.scene);
+  bits.put(rim, V(0, -STRINGS + 0.02, 0), pan, meta, node);
+  return node;
+}
+
+/* what hangs from a loop: the thread down to its ring, the plate, the masses */
+function rig(loop, parent) {
+  const { B, V } = stage;
+  const node = new B.TransformNode("rig", stage.scene);
+  node.parent = parent;
+  const meta = { loop: loop.id };
+  tube([V(0, 0, 0), V(0, -THREAD, 0)], 0.03, cotton(), meta, node);
+  const discs = new Map();
+  let plateNode = null;
+  const plate = plateOn(loop);
+  if (plate) {
+    plateNode = plateModel(node, { plate: plate.id });
+    plateNode.position.y = -THREAD;
+    let y = -STRINGS;
+    for (const m of massesOn(plate)) {
+      const { node: disc, t } = slotted(m.kg, y, plateNode, { mass: m.id });
+      discs.set(m.id, disc);
+      y += t;
+    }
+  } else {
+    const hook = B.MeshBuilder.CreateTorus("hook", { diameter: 0.3, thickness: 0.05, tessellation: 18 }, stage.scene);
+    bits.put(hook, V(0, -THREAD, 0), steel(), meta, node).rotation.x = Math.PI / 2;
+  }
+  return { node, plateNode, discs, swing: 0, speed: 0, lastX: null, lastV: 0 };
 }
 
 function build() {
   const { B } = stage;
-  hangers.forEach((h) => h.node.dispose(false, false));
-  hangers.clear();
+  rigs.forEach((r) => r.node.dispose(false, false));
+  rigs.clear();
+  loopMeshes.clear();
   drawn?.dispose(false, false);
   scale?.dispose();
   scale = null;
   drawn = new B.TransformNode("lever", stage.scene);
-  standNode = stand(drawn);
+  standNode = new B.TransformNode("stand", stage.scene);
+  standNode.parent = drawn;
+  standNode.position.x = xOf(state.pivot);
+  if (state.mode === "hang") retortStand(standNode); else knifeStand(standNode);
   beam = rule(drawn);
-  for (const mark of new Set(state.weights.map((w) => w.at))) {
-    loopOn(mark, beam);
-    hangers.set(mark, hanger(mark, drawn));
+  for (const loop of state.loops) {
+    loopOnRule(loop, beam);
+    rigs.set(loop.id, rig(loop, drawn));
   }
-  if (state.scale !== null) {
-    loopOn(state.scale, beam);
-    scale = bits.springBalance(drawn, { scale: true });
-  }
+  if (state.scale !== null) scale = bits.springBalance(drawn, { scale: true });
   stage.cast(drawn);
   place(0);
 }
@@ -311,55 +401,65 @@ function build() {
 function place(dt) {
   if (!beam) return;
   beam.rotation.z = angle;
-  for (const [mark, h] of hangers) {
-    const at = world(along(mark), -HOOK);
-    // the hanger swings a little on its hook as the rule moves under it
-    if (dt > 0 && h.lastX !== null) {
-      const v = (at.x - h.lastX) / dt, a = (v - h.lastV) / dt;
-      h.lastV = v;
-      h.speed += dt * (-(G / 4.5) * Math.sin(h.swing) - 1.6 * h.speed - Math.max(-60, Math.min(60, a)) / 4.5 * Math.cos(h.swing));
-      h.swing += dt * h.speed;
+  for (const [id, r] of rigs) {
+    if (held?.loop === id) continue;
+    const loop = state.loops.find((l) => l.id === id);
+    const at = world(along(loop.at), knot());
+    // it swings a little on its thread as the rule moves above it
+    if (dt > 0 && r.lastX !== null) {
+      const v = (at.x - r.lastX) / dt, a = (v - r.lastV) / dt;
+      r.lastV = v;
+      const len = THREAD + STRINGS;
+      r.speed += dt * (-(G / len) * Math.sin(r.swing) - 1.6 * r.speed - Math.max(-60, Math.min(60, a)) / len * Math.cos(r.swing));
+      r.swing += dt * r.speed;
     }
-    h.lastX = at.x;
-    h.node.position.set(at.x, at.y, 0);
-    h.node.rotation.z = h.swing;
+    r.lastX = at.x;
+    r.node.position.set(at.x, at.y, 0);
+    r.node.rotation.z = r.swing;
   }
   if (scale) {
     const s = spring();
-    if (held?.scale) {
-      if (held.to) scale.set(held.to, 0, 0, -1);
-    } else scale.set(stage.V(hand.x, hand.y, 0), s ? s.stretch : 0, s ? s.pull : 0, -1);
+    if (held?.scale) { if (held.to) scale.set(held.to, 0, 0, -1); } else scale.set(stage.V(hand.x, hand.y, 0), s ? s.stretch : 0, s ? s.pull : 0, -1);
   }
-  if (held?.disc && held.to) {
-    const n = held.disc;
+  // whatever is being carried follows the finger
+  if (held?.node && held.to) {
+    const n = held.node;
     if (n.parent) n.setParent(null);
     n.rotation.z *= 0.7;
     n.position.x += (held.to.x - n.position.x) * 0.35;
     n.position.y += (held.to.y - n.position.y) * 0.35;
+    n.position.z += (0 - n.position.z) * 0.35;
   }
   if (held?.pivot && held.to) standNode.position.x += (held.to.x - standNode.position.x) * 0.35;
 }
 
-const swaying = () => [...hangers.values()].some((h) => Math.abs(h.swing) > 2e-4 || Math.abs(h.speed) > 2e-3);
+const swaying = () => [...rigs.values()].some((r) => Math.abs(r.swing) > 2e-4 || Math.abs(r.speed) > 2e-3);
 
 /* ── what the bench says ─────────────────────────────────────── */
 function update() {
-  res = solve(state);
+  const sums = forSums();
+  res = solve(sums);
   holdLevel();
-  for (const c of CHALLENGES) if (c.met(state, res)) done.add(c.id);
+  for (const c of CHALLENGES) if (c.met(sums, res)) done.add(c.id);
   drawChallenges(CHALLENGES, done);
   const own = state.pivot ? ` The rule's own ${BEAM} kg pulls down at its middle, ${Math.abs(state.pivot)} marks from the pivot.` : "";
   const sum = `Moments: left ${figure(res.left)}, right ${figure(res.right)} (kg × marks from the pivot).${own}`;
-  if (!state.weights.length && state.pivot === 0 && state.scale === null) say(IDLE);
-  else if (state.scale !== null && res.holds) {
-    const load = state.weights.reduce((n, w) => n + w.kg, 0);
-    const k = kind(state);
+  const bare = state.plates.find((p) => !massesOn(p).length);
+  const loose = state.loops.find((l) => !plateOn(l));
+  if (!state.loops.length && state.scale === null && !state.pivot) {
+    say("Drag a thread loop onto the rule, hang a plate on the thread, then put masses on the plate. A spring balance pulls the rule up.");
+  } else if (!sums.weights.length && state.scale === null) {
+    say(loose ? "Now drag a plate onto the thread to hang it." : bare ? "Now put masses on the plate." : sum);
+  } else if (state.scale !== null && res.holds) {
+    const load = sums.weights.reduce((n, w) => n + w.kg, 0);
+    const k = kind(sums);
     say(`Level. The spring stretches until it pulls ${figure(res.pull)} kg, holding ${load} kg.${k ? ` This is a class ${k} lever.` : ""}${own}`, "good");
   } else if (state.scale !== null) say(`${sum} The balance can only pull up: put it where pulling would help.`, "warn");
-  else if (!res.tilt) say(`${sum} They are equal, so the rule settles level.`, "good");
+  else if (!res.tilt) say(`${sum} They are equal, so the rule ${state.mode === "hang" ? "settles" : "rests"} level.`, "good");
   else say(`${sum} The ${res.tilt > 0 ? "right" : "left"} side's moment is bigger, so that side goes down.`);
   build();
-  if ((state.scale === null) !== framedBare) { framedBare = state.scale === null; stage.frame(); }
+  const view = `${state.mode}|${state.scale === null}`;
+  if (view !== framed) { framed = view; stage.frame(); }
   stage.wake();
   keep();
 }
@@ -381,82 +481,146 @@ function pointer(mark) {
     arrow.isPickable = false;
   }
   arrow.setEnabled(mark !== null);
-  if (mark !== null) arrow.position.set(xOf(mark), world(along(mark), 0).y + 1.2, 0);
+  if (mark !== null) arrow.position.set(xOf(mark), world(along(mark), top()).y + 1.3, 0);
   stage.wake();
 }
 
-const load = (mark) => state.weights.filter((w) => w.at === mark).reduce((n, w) => n + w.kg * DISC, 0);
-function add(type, mark) {
-  if (mark === null) return;
-  if (type === "scale") state.scale = mark;
-  else {
-    if (load(mark) + +type * DISC > STEM) return say("That hanger is full. Use another mark.", "warn");
-    state.weights.push({ id: `w${nextId++}`, kg: +type, at: mark });
+/* where a part let go over `mark` goes; returns why not, if it cannot */
+function put(type, mark, item) {
+  if (mark === null) return "Let go of it over the rule.";
+  if (type === "loop") {
+    const there = loopAt(mark);
+    if (there && there.id !== item?.id) return "There is already a thread on that mark.";
+    if (item) item.at = mark; else state.loops.push({ id: `l${nextId++}`, at: mark });
+  } else if (type === "pan") {
+    const loop = loopAt(mark);
+    if (!loop) return "Hang a thread loop on that mark first, then hang the plate on it.";
+    const there = plateOn(loop);
+    if (there && there.id !== item?.id) return "That thread already has a plate.";
+    if (item) item.loop = loop.id; else state.plates.push({ id: `p${nextId++}`, loop: loop.id });
+  } else if (type === "scale") {
+    state.scale = mark;
+  } else {
+    const loop = loopAt(mark), plate = loop && plateOn(loop);
+    if (!plate) return loop ? "Hang a plate on that thread first: the masses go on the plate." : "Masses go on a plate: hang a thread loop and a plate there first.";
+    const kg = item ? item.kg : +type;
+    if (pile(plate) - (item?.plate === plate.id ? kg * DISC : 0) + kg * DISC > HOLDS + 1e-9) return "That plate is full. Use another one.";
+    if (item) {
+      state.masses = state.masses.filter((m) => m !== item);
+      item.plate = plate.id;
+      state.masses.push(item); // on top of the pile
+    } else state.masses.push({ id: `m${nextId++}`, kg, plate: plate.id });
   }
-  update();
+  return null;
+}
+
+function remove(thing) {
+  if (thing.loop) {
+    const plate = state.plates.find((p) => p.loop === thing.loop);
+    state.loops = state.loops.filter((l) => l.id !== thing.loop);
+    if (plate) {
+      state.plates = state.plates.filter((p) => p !== plate);
+      state.masses = state.masses.filter((m) => m.plate !== plate.id);
+    }
+  } else if (thing.plate) {
+    state.plates = state.plates.filter((p) => p.id !== thing.plate);
+    state.masses = state.masses.filter((m) => m.plate !== thing.plate);
+  } else if (thing.mass) state.masses = state.masses.filter((m) => m.id !== thing.mass);
+  else if (thing.scale) state.scale = null;
 }
 
 const hooks = {
   over(type, e) { pointer(markAt(e)); return false; },
-  drop(type, e) { add(type, markAt(e)); },
-  tap(type) { say(type === "scale" ? "Drag the spring balance to a mark on the rule." : "Drag the mass onto a mark on the rule: it goes on that mark's hanger."); },
+  drop(type, e) {
+    const why = put(type, markAt(e));
+    if (why) { say(why, "warn"); return; }
+    update();
+  },
+  tap(type) {
+    say({
+      loop: "Drag the thread loop onto a mark on the rule.",
+      pan: "Drag the plate onto a thread hanging from the rule.",
+      scale: "Drag the spring balance to a mark on the rule.",
+    }[type] || "Drag the mass onto a plate hanging from the rule.");
+  },
   grab(e) {
     const m = stage.under(e);
     if (!m) return null;
-    if (m.scale || m.pivot) return { ...m, to: null };
-    // a hanger gives up its top mass, the last one put on
-    const mark = m.mark ?? state.weights.find((w) => w.id === m.id)?.at;
-    if (mark === undefined) return null;
-    const top = state.weights.filter((w) => w.at === mark).at(-1);
-    return top ? { id: top.id, mark, to: null } : null;
+    if (m.scale || m.pivot || m.loop || m.plate) return { ...m, to: null };
+    if (m.mass) {
+      // a plate gives up its top mass, the last one put on
+      const mass = state.masses.find((o) => o.id === m.mass);
+      const plate = state.plates.find((p) => p.id === mass.plate);
+      return { mass: massesOn(plate).at(-1).id, to: null };
+    }
+    return null;
   },
   drag(thing, e, home) {
     const p = onWall(e);
     if (!p) return;
-    if (thing.id && !thing.disc) thing.disc = hangers.get(thing.mark)?.discs.get(thing.id);
-    held = thing; // the rule feels a mass lifted off it straight away
+    if (!thing.node && !thing.pivot && !thing.scale) {
+      if (thing.loop) {
+        thing.node = rigs.get(thing.loop)?.node;
+        loopMeshes.get(thing.loop)?.setEnabled(false);
+      } else if (thing.plate) {
+        const plate = state.plates.find((pl) => pl.id === thing.plate);
+        thing.node = rigs.get(plate.loop)?.plateNode;
+      } else if (thing.mass) {
+        thing.node = [...rigs.values()].find((r) => r.discs.has(thing.mass))?.discs.get(thing.mass);
+      }
+    }
+    held = thing; // the rule feels it lifted off straight away
     pointer(home ? null : markAt(e));
-    thing.to = stage.V(p.x, thing.pivot ? 0 : p.y + (thing.scale ? SPRING.rest + 0.6 : 0.2), 0);
+    const lift = thing.scale ? SPRING.rest + 0.6 : thing.loop || thing.plate ? 0.4 : 0.2;
+    thing.to = stage.V(p.x, thing.pivot ? 0 : p.y + lift, 0);
     stage.wake();
   },
   release(thing, e, { moved, home }) {
     pointer(null);
     held = null;
     if (!moved) return;
-    thing.disc?.dispose(false, false);
-    const mark = markAt(e);
     if (thing.pivot) {
+      const mark = markAt(e);
       if (mark !== null) state.pivot = Math.max(-END + 1, Math.min(END - 1, mark));
-    } else if (thing.scale) {
-      if (home) state.scale = null; else if (mark !== null) state.scale = mark;
-    } else {
-      const w = state.weights.find((o) => o.id === thing.id);
-      if (home) state.weights = state.weights.filter((o) => o !== w);
-      else if (mark !== null && (mark === w.at || load(mark) + w.kg * DISC <= STEM)) {
-        state.weights = [...state.weights.filter((o) => o !== w), { ...w, at: mark }]; // on top of that hanger
-      }
+      return update();
     }
+    if (home) { remove(thing); return update(); }
+    const type = thing.loop ? "loop" : thing.plate ? "pan" : thing.mass ? "mass" : "scale";
+    const item = thing.loop ? state.loops.find((l) => l.id === thing.loop)
+      : thing.plate ? state.plates.find((pl) => pl.id === thing.plate)
+        : thing.mass ? state.masses.find((m) => m.id === thing.mass) : null;
+    const why = put(type, markAt(e), item);
     update();
+    if (why) say(why, "warn");
   },
 };
 
 /* ── the page ────────────────────────────────────────────────── */
+function setMode(mode) {
+  state.mode = mode;
+  angle = 0;
+  turn = 0;
+  face("mode", UI.swap, mode === "hang" ? "Switch to the knife edge" : "Switch to the hanging pivot");
+}
+$("mode").addEventListener("click", () => { setMode(state.mode === "hang" ? "knife" : "hang"); update(); });
 $("clear").addEventListener("click", () => {
-  if ((state.weights.length || state.scale !== null) && !confirm("Take everything off the rule?")) return;
-  state = { weights: [], pivot: 0, scale: null };
+  if ((state.loops.length || state.scale !== null) && !confirm("Take everything off the rule?")) return;
+  state = { mode: state.mode, pivot: 0, scale: null, loops: [], plates: [], masses: [] };
   update();
 });
+setMode(state.mode);
 drawChallenges(CHALLENGES, done);
-say(IDLE);
 
 const canvas = $("bench");
 const ready = await startShell(KEY, (B) => {
   stage = createStage(canvas, B, {
-    turn: false,
-    // a little higher when a spring balance stands over the rule
-    view: () => (state.scale === null
-      ? { target: [0, 6.6, 0], alpha: -Math.PI / 2, beta: 1.38, across: END * GAP + 0.3, deep: 6.6 }
-      : { target: [0, 9.2, 0], alpha: -Math.PI / 2, beta: 1.38, across: END * GAP + 0.3, deep: 9.2 }),
+    // turn, zoom and slide it like the circuit bench; the view key brings it home
+    view: () => {
+      const balance = state.scale === null ? 0 : 2.6;
+      return state.mode === "hang"
+        ? { target: [0, 6.6 + balance, 0], alpha: -Math.PI / 2, beta: 1.36, across: END * GAP + 0.3, deep: 6.6 + balance }
+        : { target: [0, 4.4 + balance, 0], alpha: -Math.PI / 2, beta: 1.05, across: END * GAP + 0.3, deep: 5.2 + balance };
+    },
   });
   bits = createBits(stage);
   stage.onTick((dt) => {
@@ -471,10 +635,12 @@ if (ready) {
   update();
   // let it settle before it is first seen
   for (let k = 0; k < 600; k++) physics(1 / 60);
-  hangers.forEach((h) => { h.lastX = null; });
+  rigs.forEach((r) => { r.lastX = null; });
   place(0);
   const { V } = stage;
-  await paintTray(stage, (type) => (type === "scale"
-    ? { up: -2.7, beta: 1.45, radius: 6.2, build: (node) => bits.springBalance(node, null).set(V(0, 0, 0), 0, 0, -1) }
-    : { up: +type * DISC / 2, beta: 1.05, radius: 3.1, build: (node) => slotted(+type, 0, node, null) }));
+  await paintTray(stage, (type) => ({
+    loop: { up: -0.3, beta: 1.2, radius: 2.6, build: (node) => tube([V(-0.3, 0.4, 0), V(0, 0.65, 0), V(0.3, 0.4, 0), V(0, -0.2, 0), V(-0.3, 0.4, 0), V(0, -0.2, 0), V(0, -1.2, 0)], 0.05, cotton(), null, node) },
+    pan: { up: -1.7, beta: 1.15, radius: 5.2, build: (node) => plateModel(node, null) },
+    scale: { up: -2.7, beta: 1.45, radius: 6.2, build: (node) => bits.springBalance(node, null).set(V(0, 0, 0), 0, 0, -1) },
+  }[type] || { up: +type * DISC / 2, beta: 1.0, radius: 2.0, build: (node) => slotted(+type, 0, node, null) }));
 }
