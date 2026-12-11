@@ -1,7 +1,7 @@
 /* The 3D bench (Babylon): the camera, the light, what is on the table and what
    is under the finger. models.js says what things look like; nothing here knows
    anything about electricity. */
-import { COLS, isPost, fxOf, localOf, inFx, kindOfHole } from "./circuit.js";
+import { COLS, isPost, fxOf, localOf, inFx, legsOf, familyOf } from "./circuit.js";
 import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf } from "./models.js";
 
 /* every hole on the table: the boards', the batteries' posts, the controllers' pins.
@@ -10,9 +10,9 @@ export const HOLES = new Map();
 function layHoles(fixtures) {
   HOLES.clear();
   for (const f of fixtures) {
-    const put = (local, x, z) => HOLES.set(inFx(f.id, local), { x: x + f.dx, z: z + f.dz });
+    const put = (local, x, z, y) => HOLES.set(inFx(f.id, local), { x: x + f.dx, z: z + f.dz, y });
     if (f.kind === "board") for (const row of ORDER) for (let c = 1; c <= COLS; c++) put(row + c, xOf(c), ROWS[row]);
-    else for (const [id, p] of Object.entries(POSTS)) if (kindOfHole(id) === f.kind) put(id, p.x, p.z);
+    else for (const [id, p] of Object.entries(FIXTURES[f.kind].posts)) put(id, p.x, p.z, p.y);
   }
 }
 /** where a hole is on the table (one on no board, as in a tray picture, is where it would be on the first) */
@@ -93,7 +93,8 @@ export function createBench(canvas, B) {
   const fxKey = (f) => `${f.kind}:${f.id}`;
   const nodes = new Map(); // key → its model
   function buildFixture(kind, id) {
-    const made = kind === "board" ? models.board() : kind === "battery" ? models.battery() : models.controller();
+    const family = familyOf(kind);
+    const made = kind === "board" ? models.board() : family === "battery" ? models.battery(kind) : models.controller(kind);
     const node = new B.TransformNode(`fx-${kind}-${id}`, scene);
     for (const m of made) {
       m.parent = node;
@@ -141,7 +142,7 @@ export function createBench(canvas, B) {
 
   const holeTop = (id) => {
     const p = spot(id);
-    return V(p.x, localOf(id).startsWith("bat") ? BAT_Y : isPost(id) ? PIN_Y : TOP, p.z);
+    return V(p.x, p.y ?? (localOf(id).startsWith("bat") ? BAT_Y : isPost(id) ? PIN_Y : TOP), p.z);
   };
 
   const marker = B.MeshBuilder.CreateTorus("marker", { diameter: 0.95, thickness: 0.18, tessellation: 24 }, scene);
@@ -151,7 +152,8 @@ export function createBench(canvas, B) {
 
   /* ── parts ─────────────────────────────────────────────────── */
   const draw = (p, i, look, parent) =>
-    models.part(p, i, look.leds.get(p.id) || { brightness: 0 }, holeTop(p.a), holeTop(p.b), parent);
+    models.part(p, i, look.leds.get(p.id) || { brightness: 0 }, holeTop(p.a), holeTop(p.b), parent,
+      legsOf(p).map((l) => ({ pin: l.pin, at: holeTop(l.hole) })));
 
   let drawn = null, spinners = [], dials = [], screens = [];
   /* what each multimeter's window shows: id → { digits, unit } */
@@ -191,7 +193,7 @@ export function createBench(canvas, B) {
     scene.environmentIntensity = 0.75 - 0.45 * dim;
     // a pin the code has switched on glows, on every controller
     for (const f of fixtures) {
-      if (f.kind !== "uno") continue;
+      if (familyOf(f.kind) !== "uno") continue;
       for (const [id, on] of Object.entries(look.pins || {})) {
         if (!on) continue;
         const lamp = models.box(0.4, 0.2, 0.7, V(POSTS[id].x - 0.75 + f.dx, 0.62, POSTS[id].z + f.dz), models.mat("#4dff88", { glow: 1 }), null, drawn);
@@ -231,7 +233,15 @@ export function createBench(canvas, B) {
     // a battery or a controller is picked up by its body (its posts and pins are meshes of their own); a board where no hole is near
     if (meta.fixture && !meta.fixture.startsWith("board:")) return { hole: null, part: null, end: null, fixture: meta.fixture };
     // a post counts even when a wire's pin is sitting on top of it
-    const post = snap(PIN_Y, true, 0.9) || snap(BAT_Y, true, 1.1);
+    // each post is looked for at its own height: a battery's studs stand higher than a controller's pins
+    let post = null, best = 1;
+    for (const [id, h] of HOLES) {
+      if (!isPost(id) || h.y == null) continue;
+      const t = (h.y - ray.origin.y) / ray.direction.y;
+      if (t <= 0) continue;
+      const q = ray.origin.add(ray.direction.scale(t)), d = Math.hypot(h.x - q.x, h.z - q.z);
+      if (d < best) { best = d; post = id; }
+    }
     const hole = post || snap(TOP, false, 0.75);
     return { hole, part: meta.part ?? null, end: meta.end ?? null, fixture: !hole && !meta.part ? meta.fixture ?? null : null };
   }
@@ -249,7 +259,7 @@ export function createBench(canvas, B) {
   let held = null, heldKey = "";
   function preview(part) {
     // only remade when it would land somewhere else, not on every move of the finger
-    const key = part ? JSON.stringify([part.type, part.a, part.b, part.ohms, part.colour, part.turn, part.mode]) : "";
+    const key = part ? JSON.stringify([part.type, part.a, part.b, part.ohms, part.colour, part.turn, part.mode, part.chip]) : "";
     if (key === heldKey) return;
     heldKey = key;
     held?.dispose(false, false);
@@ -261,8 +271,9 @@ export function createBench(canvas, B) {
     held.getChildMeshes().forEach((m) => { m.isPickable = false; m.visibility = 0.65; });
   }
 
-  /** A picture of each model, for the tray. samples: [{ key, part }] → { key: dataUrl } */
-  async function pictures(samples) {
+  /** A picture of each model, for the tray. samples: [{ key, part }] → { key: dataUrl };
+   *  each(key, dataUrl) is told of each one as soon as it is taken */
+  async function pictures(samples, each) {
     const LAYER = 0x10000000;
     const lens = new B.ArcRotateCamera("lens", -Math.PI / 2, 0.8, 8, V(0, 0, 0), scene);
     lens.layerMask = LAYER;
@@ -273,11 +284,12 @@ export function createBench(canvas, B) {
         node.position.z = 200;
         node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
         const F = FIXTURES[fixture];
-        const [up, radius] = { board: [0, 38], battery: [3.6, 15], uno: [0.6, 16] }[fixture];
+        const [up, radius] = { board: [0, 38], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
         lens.target = V(F.x, up, F.z + 200);
         lens.radius = radius;
         await scene.whenReadyAsync();
         out[key] = await B.Tools.CreateScreenshotUsingRenderTargetAsync(engine, lens, { width: 240, height: 200 });
+        each?.(key, out[key]);
         node.dispose(false, false);
         continue;
       }
@@ -290,11 +302,13 @@ export function createBench(canvas, B) {
         wire: [1.8, 6.6], resistor: [0.7, 4.8], led: [1.45, 4.4], switch: [1.6, 5], lamp: [2.1, 5.8], buzzer: [0.9, 4.6],
         motor: [1.8, 7], button: [0.9, 4.4], diode: [0.7, 4.8], knob: [1.4, 5], ldr: [1.2, 3.8],
         voltmeter: [1.4, 7.4], ammeter: [1.4, 7.4], galvanometer: [1.4, 7.4], pot: [1.3, 5.2], fuse: [0.8, 5.4], dmm: [2.4, 9.6],
+        npn: [1.6, 5], chip: part.chip === "nano" ? [1.2, 10] : [0.8, part.chip === "mcu" ? 6.4 : 9],
       }[part.type];
       lens.target = V((A.x + Z.x) / 2, TOP + up, (A.z + Z.z) / 2 + 200);
       lens.radius = radius;
       await scene.whenReadyAsync();
       out[key] = await B.Tools.CreateScreenshotUsingRenderTargetAsync(engine, lens, { width: 240, height: 200 });
+      each?.(key, out[key]);
       node.dispose(false, false);
     }
     lens.dispose();

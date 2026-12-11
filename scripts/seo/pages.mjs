@@ -883,7 +883,7 @@ export const PAGES = [
     section: "engineering",
     name: "Circuit Bench",
     title: "3D Breadboard Simulator for Kids: Build a Circuit",
-    desc: "A 3D breadboard with wires, an LED, resistors, a switch and a controller you code with blocks. Build a circuit, press Simulate and see what happens.",
+    desc: "A 3D breadboard with LEDs, resistors, transistors, logic gate chips, batteries and controller boards you code with blocks. Build a circuit, press Simulate and see what happens.",
     intro:
       "A breadboard is where engineers try an idea before they solder it. Put wires, an LED, a resistor and a switch into this one, connect the 9 volt battery and press Simulate. If the light stays off, the bench tells you what to look at: a gap in the loop, an LED the wrong way round, a short circuit, or too much current.",
     points: [
@@ -892,6 +892,8 @@ export const PAGES = [
       "How a bigger resistance makes a dimmer light",
       "Short circuits and why they are dangerous",
       "Code the controller with blocks, and read the same program in Arduino",
+      "Switch a bulb or a motor with a transistor, and build AND, OR, NAND and NOT logic with real gate chips",
+      "Run your code on a microcontroller chip or a Nano board pushed into the breadboard",
     ],
   },
 

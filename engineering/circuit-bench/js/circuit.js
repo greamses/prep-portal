@@ -18,11 +18,81 @@
 
    A bench may have more than one board, battery and controller. The first of each
    names its holes as above; any other one puts its own name in front: "2/a5",
-   "3/bat+", "4/u2". The code drives the same pins on every controller. */
+   "3/bat+", "4/u2". The code drives the same pins on every controller.
+
+   Batteries come in kinds (a 9 V PP3, a 4.5 V pack of three AA cells, a 3 V coin
+   cell) and so do controllers (5 V and 3.3 V); setSupplies() is told which is which.
+   Some parts have more than two legs: a transistor (C, B, E in a row, like the
+   potentiometer) and chips, which sit across the gap down the middle of the board
+   with one row of legs in row e and the other in row f (legsOf says where). */
 
 export const COLS = 30;
 export const VOLTS = 9;
-const R_BATTERY = 1, R_WIRE = 0.01;
+const R_WIRE = 0.01;
+/* the batteries: their volts, and the resistance of their insides */
+export const CELLS = {
+  battery: { volts: 9, ohms: 1, name: "9 V" },
+  aa3: { volts: 4.5, ohms: 0.6, name: "4.5 V" },
+  coin: { volts: 3, ohms: 30, name: "3 V" },
+};
+/* the controllers: the volts their pins switch to */
+export const LOGIC = { uno: 5, esp: 3.3 };
+const FAMILY = { board: "board", battery: "battery", aa3: "battery", coin: "battery", uno: "uno", esp: "uno" };
+/** which family a kind of fixture belongs to: "board", "battery" or "uno" */
+export const familyOf = (kind) => FAMILY[kind] || kind;
+let SUPPLY = new Map(); // "battery:2" → "aa3"
+/** Which kind each battery and controller on the table is: [{ id, kind }]. */
+export function setSupplies(fixtures) {
+  SUPPLY = new Map(fixtures.map((f) => [`${familyOf(f.kind)}:${f.id}`, f.kind]));
+}
+export const cellKind = (fx) => SUPPLY.get(`battery:${fx}`) || "battery";
+const cellOf = (fx) => CELLS[cellKind(fx)] || CELLS.battery;
+const logicOf = (fx) => LOGIC[SUPPLY.get(`uno:${fx}`)] || 5;
+
+/* An NPN transistor: once its base is 0.7 V above its emitter, current flows in
+   at the base, and beta times as much may flow in at the collector, both leaving
+   by the emitter. When the collector cannot take that much (the load in its way
+   is too big), it is "saturated": fully on, with only 0.1 V left across it. */
+export const NPN = { vbe: 0.7, rbe: 50, beta: 100, vsat: 0.1, rsat: 1, maxC: 1, maxB: 0.1, name: "BC337" };
+
+/* Chips. front: the legs along row e, left to right (pin 1 is at the left, by
+   the notch); back: the legs along row f, left to right. A logic chip works on
+   2 to 6 volts between VCC and GND; its outputs switch to one or the other. */
+const QUAD_FRONT = ["1A", "1B", "1Y", "2A", "2B", "2Y", "GND"], QUAD_BACK = ["VCC", "4B", "4A", "4Y", "3B", "3A", "3Y"];
+export const CHIPS = {
+  and: { name: "74HC08", title: "AND gate chip", gate: "and", front: QUAD_FRONT, back: QUAD_BACK },
+  or: { name: "74HC32", title: "OR gate chip", gate: "or", front: QUAD_FRONT, back: QUAD_BACK },
+  nand: { name: "74HC00", title: "NAND gate chip", gate: "nand", front: QUAD_FRONT, back: QUAD_BACK },
+  not: { name: "74HC04", title: "NOT gate chip", gate: "not", front: ["1A", "1Y", "2A", "2Y", "3A", "3Y", "GND"], back: ["VCC", "6A", "6Y", "5A", "5Y", "4A", "4Y"] },
+  mcu: { name: "PREP-8", title: "Microcontroller chip", front: ["2", "3", "4", "GND"], back: ["VCC", "NC", "NC", "5"] },
+  nano: { name: "PREP NANO", title: "Nano board", front: ["2", "3", "4", "5", "NC", "GND"], back: ["5V", "NC", "NC", "NC", "NC", "GND"] },
+};
+export const CHIP_VOLTS = { min: 1.8, max: 6.5 };
+const R_OUT = 25; // a chip's output, switched to VCC or to GND
+const GATES = { and: (a, b) => a && b, or: (a, b) => a || b, nand: (a, b) => !(a && b), not: (a) => !a };
+const GATE_WORDS = { and: "AND", or: "OR", nand: "NAND", not: "NOT" };
+/** a chip's gates: [output pin, its input pins…] */
+export const gatesOf = (spec) => {
+  const all = [...spec.front, ...spec.back];
+  return spec.gate ? all.filter((n) => n.endsWith("Y")).sort().map((y) => [y, ...all.filter((n) => n[0] === y[0] && n !== y).sort()]) : [];
+};
+export const chipSpan = (chip) => (CHIPS[chip] || CHIPS.and).front.length;
+const holeAt = (h) => /^([a-z]+)(\d+)$/.exec(localOf(h || ""));
+/** every leg of a part: [{ hole, pin }] (pin: its name on a chip; C, B, E on a transistor) */
+export function legsOf(p) {
+  if (p.type === "chip") {
+    const spec = CHIPS[p.chip] || CHIPS.and, m = holeAt(p.a), fx = fxOf(p.a);
+    if (!m) return [];
+    const c = +m[2], back = String.fromCharCode(m[1].charCodeAt(0) + 1);
+    return [...spec.front.map((pin, i) => ({ hole: inFx(fx, m[1] + (c + i)), pin })),
+      ...spec.back.map((pin, i) => ({ hole: inFx(fx, back + (c + i)), pin }))];
+  }
+  if (p.type === "npn") return [{ hole: p.a, pin: "C" }, { hole: wiper(p), pin: "B" }, { hole: p.b, pin: "E" }];
+  if (p.type === "pot") return [{ hole: p.a }, { hole: p.b }, { hole: wiper(p) }];
+  return [{ hole: p.a }, { hole: p.b }];
+}
+/** the holes a part's legs are in */
+export const legHoles = (p) => legsOf(p).map((l) => l.hole);
 /* the one-way parts: the volts they use up before they let current by, then their resistance */
 const LED_DROPS = { red: 2, yellow: 2.1, green: 2.2, blue: 3 };
 const oneWay = (p) => (p.type === "led" ? [LED_DROPS[p.colour] || 2, 10]
@@ -78,6 +148,8 @@ export function wiper(p) {
 }
 const closes = (p) => p.type === "wire" || ((p.type === "switch" || p.type === "button") && p.on);
 const R_PIN = 25, PIN_VOLTS = 5, SIGNAL = ["u2", "u3", "u4", "u5"];
+/* the parts that burn out and are left open: LEDs are handled on their own */
+const BREAKS = new Set(["fuse", "chip", "npn"]);
 /* which board, battery or controller a hole is on ("" for the first), and its name there */
 export const fxOf = (hole) => { const i = hole.indexOf("/"); return i < 0 ? "" : hole.slice(0, i); };
 export const localOf = (hole) => hole.slice(hole.indexOf("/") + 1);
@@ -127,7 +199,7 @@ function gauss(G, i) {
   return v;
 }
 
-function voltages(parts, on, pins, dyn) {
+function voltages(parts, on, pins, dyn, st = { npn: new Map(), outs: new Map() }) {
   const index = new Map();
   const at = (node) => {
     if (node === "bat-") return -1;
@@ -137,7 +209,7 @@ function voltages(parts, on, pins, dyn) {
   const { cells, unos } = sources(parts);
   for (const fx of cells) { at(inFx(fx, "bat+")); at(inFx(fx, "bat-")); }
   for (const fx of unos) for (const pin of ["u5v", "ugnd", ...SIGNAL]) at(inFx(fx, pin));
-  for (const p of parts) { at(nodeOf(p.a)); at(nodeOf(p.b)); if (p.type === "pot") at(nodeOf(wiper(p))); }
+  for (const p of parts) for (const l of legsOf(p)) at(nodeOf(l.hole));
   const n = index.size;
   const G = Array.from({ length: n }, () => new Array(n).fill(0));
   const I = new Array(n).fill(0);
@@ -154,18 +226,65 @@ function voltages(parts, on, pins, dyn) {
     feed(x, volts / ohms);
     feed(gnd, -volts / ohms);
   };
-  // each battery: 9 V behind its own 1 ohm (the first one's − is the 0 V everything is measured from)
-  for (const fx of cells) source(at(inFx(fx, "bat+")), at(inFx(fx, "bat-")), VOLTS, R_BATTERY);
-  // each controller: its 5 V, and each pin either driven by the code or listening
+  // each battery: its volts behind the resistance of its insides (the first one's − is the 0 V everything is measured from)
+  for (const fx of cells) source(at(inFx(fx, "bat+")), at(inFx(fx, "bat-")), cellOf(fx).volts, cellOf(fx).ohms);
+  // each controller: its 5 V (or 3.3 V), and each pin either driven by the code or listening
   for (const fx of unos) {
-    const gnd = at(inFx(fx, "ugnd"));
-    source(at(inFx(fx, "u5v")), gnd, PIN_VOLTS, 1);
+    const gnd = at(inFx(fx, "ugnd")), volts = logicOf(fx);
+    source(at(inFx(fx, "u5v")), gnd, volts, 1);
     for (const pin of SIGNAL) {
-      if (pin in pins) source(at(inFx(fx, pin)), gnd, pins[pin] ? PIN_VOLTS : 0, R_PIN);
+      if (pin in pins) source(at(inFx(fx, pin)), gnd, pins[pin] ? volts : 0, R_PIN);
       else join(at(inFx(fx, pin)), gnd, 1e-6);
     }
   }
+  const add = (r, c, g) => { if (r >= 0 && c >= 0) G[r][c] += g; };
   for (const p of parts) {
+    if (p.type === "npn") {
+      const c = at(nodeOf(p.a)), b = at(nodeOf(wiper(p))), e = at(nodeOf(p.b)), mode = st.npn.get(p.id) || "off";
+      if (mode === "off") continue;
+      // the base to the emitter: a one-way gate, like a diode
+      join(b, e, 1 / NPN.rbe);
+      feed(b, NPN.vbe / NPN.rbe);
+      feed(e, -NPN.vbe / NPN.rbe);
+      if (mode === "active") {
+        // the collector current is beta times the base current: k (Vb − Ve − 0.7), from C to E
+        const k = NPN.beta / NPN.rbe;
+        add(c, b, k); add(c, e, -k); add(e, b, -k); add(e, e, k);
+        feed(c, k * NPN.vbe);
+        feed(e, -k * NPN.vbe);
+      } else {
+        join(c, e, 1 / NPN.rsat);
+        feed(c, NPN.vsat / NPN.rsat);
+        feed(e, -NPN.vsat / NPN.rsat);
+      }
+      continue;
+    }
+    if (p.type === "chip") {
+      const legs = legsOf(p), node = (name) => legs.filter((l) => l.pin === name).map((l) => at(nodeOf(l.hole)));
+      // legs with the same name are joined inside it
+      for (const name of new Set(legs.map((l) => l.pin))) {
+        if (name === "NC") continue;
+        const [n0, ...more] = node(name);
+        more.forEach((n) => join(n0, n, 1 / R_WIRE));
+      }
+      const gnd = node("GND")[0];
+      if (p.chip === "nano") {
+        // powered by its USB lead: 5 V out of its 5V leg, and the code on its pins
+        source(node("5V")[0], gnd, PIN_VOLTS, 1);
+        for (const pin of SIGNAL) {
+          const n = node(pin.slice(1))[0];
+          if (pin in pins) source(n, gnd, pins[pin] ? PIN_VOLTS : 0, R_PIN);
+          else join(n, gnd, 1e-6);
+        }
+        continue;
+      }
+      const vcc = node("VCC")[0], outs = st.outs.get(p.id);
+      join(vcc, gnd, 1e-5); // what it takes to run, a tiny current
+      // an input left joined to nothing reads as off (a real one would wander)
+      for (const l of legs) if (l.pin !== "VCC" && l.pin !== "GND" && l.pin !== "NC" && !outs?.has(l.pin)) join(at(nodeOf(l.hole)), gnd, 1e-7);
+      if (outs) for (const [pin, high] of outs) join(node(pin)[0], high ? vcc : gnd, 1 / R_OUT);
+      continue;
+    }
     const x = at(nodeOf(p.a)), y = at(nodeOf(p.b));
     if (p.type === "pot") {
       // the track from end to end, cut in two where the wiper touches it
@@ -195,13 +314,45 @@ function voltages(parts, on, pins, dyn) {
 }
 
 /** One steady state. LEDs in `burnt` are broken (open). */
+/* what a transistor does next: "off", "active" or "sat" */
+function npnMode(p, V, mode) {
+  const vb = V(nodeOf(wiper(p))), vc = V(nodeOf(p.a)), ve = V(nodeOf(p.b));
+  if (mode === "off") return vb - ve > NPN.vbe + 1e-6 ? "active" : "off";
+  const ib = (vb - ve - NPN.vbe) / NPN.rbe;
+  if (ib < -1e-9) return "off";
+  if (mode === "active") return vc - ve < NPN.vsat - 1e-6 ? "sat" : "active";
+  return (vc - ve - NPN.vsat) / NPN.rsat > NPN.beta * ib * 1.0001 + 1e-9 ? "active" : "sat";
+}
+/* a chip's volts, and what its outputs would be: null when it has no power */
+function chipState(p, V, pins) {
+  const legs = legsOf(p), v = (name) => V(nodeOf(legs.find((l) => l.pin === name).hole));
+  const spec = CHIPS[p.chip] || CHIPS.and;
+  if (p.chip === "nano") return { supply: v("5V") - v("GND"), outs: null, gates: [] };
+  const supply = v("VCC") - v("GND");
+  if (supply < CHIP_VOLTS.min) return { supply, outs: null, gates: [] };
+  const high = (name) => v(name) - v("GND") > supply / 2;
+  const outs = new Map(), gates = [];
+  if (p.chip === "mcu") {
+    for (const pin of SIGNAL) if (pin in pins) outs.set(pin.slice(1), !!pins[pin]);
+  } else {
+    for (const [y, ...ins] of gatesOf(spec)) {
+      const bits = ins.map(high), out = !!GATES[spec.gate](...bits);
+      outs.set(y, out);
+      gates.push({ y, ins, bits, out });
+    }
+  }
+  return { supply, outs, gates };
+}
+const sameOuts = (a, b) => (!a || !b ? !a === !b : a.size === b.size && [...a].every(([k, v]) => b.get(k) === v));
+
 function steady(all, burnt, pins, dyn) {
-  const parts = all.filter((p) => !(p.type === "fuse" && burnt.has(p.id))); // a blown fuse is a gap
+  const parts = all.filter((p) => !(BREAKS.has(p.type) && burnt.has(p.id))); // a blown fuse, a burnt chip: a gap
   const valves = parts.filter((p) => oneWay(p) && !burnt.has(p.id));
-  const on = new Set();
-  let V;
-  for (let pass = 0; pass < 32; pass++) {
-    V = voltages(parts, on, pins, dyn);
+  const npns = parts.filter((p) => p.type === "npn"), chips = parts.filter((p) => p.type === "chip" && p.chip !== "nano");
+  const on = new Set(), st = { npn: new Map(), outs: new Map() };
+  let V, settled = false;
+  for (let pass = 0; pass < 80; pass++) {
+    V = voltages(parts, on, pins, dyn, st);
     let changed = false;
     // one change at a time, so two LEDs side by side cannot chase each other
     for (const p of valves) {
@@ -213,8 +364,27 @@ function steady(all, burnt, pins, dyn) {
       changed = true;
       break;
     }
-    if (!changed) break;
+    if (!changed) {
+      for (const p of npns) {
+        const was = st.npn.get(p.id) || "off", next = npnMode(p, V, was);
+        if (next === was) continue;
+        st.npn.set(p.id, next);
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) {
+      for (const p of chips) {
+        const next = chipState(p, V, pins).outs;
+        if (sameOuts(st.outs.get(p.id), next)) continue;
+        if (next) st.outs.set(p.id, next); else st.outs.delete(p.id);
+        changed = true;
+      }
+    }
+    if (!changed) { settled = true; break; }
   }
+  if (!settled) V = voltages(parts, on, pins, dyn, st); // the volts as the parts were left
+  const stamped = st.outs;
   const state = new Map(), loads = new Map(), meters = new Map(), fuses = new Map(), dmms = new Map();
   for (const p of parts) {
     const across = V(nodeOf(p.a)) - V(nodeOf(p.b));
@@ -234,15 +404,48 @@ function steady(all, burnt, pins, dyn) {
     }
   }
   const above = (fx, pin) => V(inFx(fx, pin)) - V(inFx(fx, "ugnd"));
-  const supply = Math.max(...V.unos.map((fx) => PIN_VOLTS - above(fx, "u5v"))); // amps, through its 1 ohm
-  const pinShort = V.unos.some((fx) => SIGNAL.some((pin) => pins[pin] && (PIN_VOLTS - above(fx, pin)) / R_PIN > 0.1));
+  const supplies = V.unos.map((fx) => logicOf(fx) - above(fx, "u5v")); // amps, through its 1 ohm
+  let pinShort = V.unos.some((fx) => SIGNAL.some((pin) => pins[pin] && (logicOf(fx) - above(fx, pin)) / R_PIN > 0.1));
+  const high = Object.fromEntries(SIGNAL.map((pin) => [pin, V.unos.some((fx) => above(fx, pin) > logicOf(fx) / 2)]));
+  // the transistors: how much goes in at the base and at the collector
+  const npnsNow = new Map();
+  for (const p of npns) {
+    const mode = st.npn.get(p.id) || "off", vb = V(nodeOf(wiper(p))), vc = V(nodeOf(p.a)), ve = V(nodeOf(p.b));
+    const ib = mode === "off" ? 0 : Math.max(0, (vb - ve - NPN.vbe) / NPN.rbe);
+    const ic = mode === "off" ? 0 : mode === "active" ? NPN.beta * ib : (vc - ve - NPN.vsat) / NPN.rsat;
+    npnsNow.set(p.id, { mode, ib, ic, vbe: vb - ve, vce: vc - ve });
+  }
+  // the chips: their volts, their gates, and the code on their pins
+  const chipsNow = new Map();
+  for (const p of parts.filter((q) => q.type === "chip")) {
+    const now = chipState(p, V, pins), legs = legsOf(p), v = (name) => V(nodeOf(legs.find((l) => l.pin === name).hole));
+    chipsNow.set(p.id, now);
+    if (p.chip === "nano") {
+      supplies.push(PIN_VOLTS - now.supply);
+      for (const pin of SIGNAL) {
+        const up = v(pin.slice(1)) - v("GND");
+        if (up > PIN_VOLTS / 2) high[pin] = true;
+        if (pins[pin] && (PIN_VOLTS - up) / R_PIN > 0.1) pinShort = true;
+      }
+      continue;
+    }
+    const outs = stamped.get(p.id); // what its outputs are really doing
+    if (!outs) continue;
+    for (const [pin, on] of outs) {
+      const out = v(pin) - v("GND");
+      if ((on ? now.supply - out : out) / R_OUT > 0.1) pinShort = true; // an output joined straight to + or −
+    }
+    if (p.chip === "mcu") for (const pin of SIGNAL) if (v(pin.slice(1)) - v("GND") > now.supply / 2) high[pin] = true;
+  }
+  // the hardest-worked battery, and whether that is as hard as it can be worked
+  const drawn = V.cells.map((fx) => ({ fx, amps: (cellOf(fx).volts - (V(inFx(fx, "bat+")) - V(inFx(fx, "bat-")))) / cellOf(fx).ohms }));
   return {
     leds: state,
     loads, meters, fuses, dmms,
-    // the hardest-worked battery
-    battery: Math.max(...V.cells.map((fx) => (VOLTS - (V(inFx(fx, "bat+")) - V(inFx(fx, "bat-")))) / R_BATTERY)),
-    supply, pinShort,
-    high: Object.fromEntries(SIGNAL.map((pin) => [pin, V.unos.some((fx) => above(fx, pin) > 2.5)])),
+    battery: Math.max(...drawn.map((d) => d.amps)),
+    cellShort: drawn.some((d) => d.amps > Math.min(1, 0.8 * cellOf(d.fx).volts / cellOf(d.fx).ohms)),
+    supply: Math.max(...supplies), pinShort, high, settled,
+    npns: npnsNow, chips: chipsNow,
   };
 }
 
@@ -310,13 +513,16 @@ export function simulate(parts, burnt = new Set(), pins = {}, dyn = null) {
     // the one carrying the most goes first
     // a fuse melts before anything else can come to harm
     const fuse = [...res.fuses].filter(([, a]) => Math.abs(a) > FUSE.blows).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
-    const worst = fuse || [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
+    // a chip with too many volts, or + and − the wrong way round; a transistor with too much current
+    const chip = [...res.chips].find(([id, c]) => (parts.find((p) => p.id === id)?.chip !== "nano") && (c.supply > CHIP_VOLTS.max || c.supply < -0.5));
+    const npn = [...res.npns].find(([, t]) => t.ic > NPN.maxC || t.ib > NPN.maxB);
+    const worst = fuse || chip || npn || [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
     if (!worst) break;
     broken.add(worst[0]);
     fresh.push(worst[0]);
     res = steady(parts, broken, pins, dyn);
   }
-  return { ...res, burntNow: fresh, short: res.battery > 1 || res.supply > 1 || res.pinShort };
+  return { ...res, burntNow: fresh, short: res.cellShort || res.supply > 1 || res.pinShort };
 }
 
 const lit = (res) => [...res.leds.values()].filter((s) => s.current > 0.0005);
@@ -327,8 +533,34 @@ export const working = (res, type) => [...res.loads.values()]
   .filter((l) => l.type === type && (type === "motor" ? Math.abs(l.spin) > 0.1 : type === "lamp" ? l.heat > 0.4 : Math.abs(l.current) > 0.004));
 
 /** What to tell the child: { tone: "good" | "warn" | "info", text }. */
+/* what the gates and transistors are doing, in words */
+function chipWords(parts, res) {
+  const out = [], used = new Map();
+  for (const p of parts) for (const h of legHoles(p)) { const n = nodeOf(h); used.set(n, (used.get(n) || 0) + 1); }
+  for (const p of parts) {
+    const now = res.chips?.get(p.id), spec = CHIPS[p.chip];
+    if (p.type === "chip" && now?.gates.length) {
+      const legs = legsOf(p), wired = (pin) => used.get(nodeOf(legs.find((l) => l.pin === pin).hole)) > 1;
+      for (const g of now.gates) {
+        if (![g.y, ...g.ins].some(wired)) continue;
+        const bits = g.bits.map(Number);
+        const sum = spec.gate === "not" ? `${bits[0]} in gives ${+g.out}` : `${bits.join(spec.gate === "or" ? " or " : " and ")} gives ${+g.out}`;
+        out.push(`${GATE_WORDS[spec.gate]} gate ${g.y[0]}: ${sum}.`);
+      }
+    }
+    const t = res.npns?.get(p.id);
+    if (t && t.mode !== "off" && t.ic > 1e-4) {
+      out.push(`The transistor is on: ${(t.ib * 1000).toFixed(2)} mA into its base lets ${(t.ic * 1000).toFixed(0)} mA in at its collector${t.mode === "sat" ? " (all the load lets through: it is fully on)" : `, ${Math.round(t.ic / Math.max(t.ib, 1e-9))} times as much`}.`);
+    } else if (t && legHoles(p).every((h) => used.get(nodeOf(h)) > 1)) {
+      out.push("The transistor is off: its base (B, the middle leg) needs about 0.7 V more than its emitter (E) before current can go from C to E.");
+    }
+  }
+  return out.length ? ` ${out.join(" ")}` : "";
+}
+
 export function explain(parts, res, burnt = new Set(), pins = {}) {
-  const say = (tone, text) => ({ tone, text });
+  const extra = res.settled === false ? "" : chipWords(parts, res);
+  const say = (tone, text) => ({ tone, text: tone === "warn" ? text : text + extra });
   const fuseGone = parts.some((p) => p.type === "fuse" && (burnt.has(p.id) || res.burntNow.includes(p.id)));
   if (res.short && parts.some((p) => p.type === "dmm" && p.mode === "mA" && Math.abs(res.dmms.get(p.id) || 0) > 1000)) {
     return say("warn", "Short circuit through the multimeter! On mA it has almost no resistance, so it must go in the path of the current (in series). To measure volts, turn its dial to V first.");
@@ -336,8 +568,12 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (res.short && parts.some((p) => p.type === "ammeter" && Math.abs(res.meters.get(p.id) || 0) > 1000)) {
     return say("warn", "Short circuit through the ammeter! An ammeter has almost no resistance, so it goes in the path of the current (in series), never straight across the battery or across a part. To measure volts across something, use the voltmeter.");
   }
+  if (!res.settled && parts.some((p) => p.type === "chip")) return say("info", "The gates keep switching each other on and off: an output is fed back round to its own input, so it never settles. A real circuit like this flickers far too fast to see.");
   if (res.short) return say("warn", "Short circuit! The current can go straight from + back to − with nothing in the way. Take that wire out: a real battery would get very hot.");
   if (fuseGone) return say("warn", "The fuse blew! Far more current than 1 amp tried to go through it, so its thin wire melted and opened the circuit before anything else could get hot. Find the short, then tap the fuse to fit a new one.");
+  const gone = parts.find((p) => (p.type === "chip" || p.type === "npn") && (burnt.has(p.id) || res.burntNow.includes(p.id)));
+  if (gone?.type === "npn") return say("warn", "The transistor burnt out: far too much current went through it. Always put a resistor (1 kΩ or so) in the wire to its base, and never join its legs straight across the battery. Tap it to fit a new one.");
+  if (gone) return say("warn", `The ${CHIPS[gone.chip].name} chip burnt out. Chips like it work on 2 to 6 volts between VCC and GND: a 9 V battery is too much, and + and − must not be swapped. Power it from the controller's 5 V or the 4.5 V battery pack, then tap the chip to fit a new one.`);
   if (res.burntNow.length || [...res.leds.keys()].some((id) => burnt.has(id))) {
     return say("warn", "The LED burnt out: far too much current went through it. Remove it, put in a new one, and give the current a resistor to pass through.");
   }
@@ -350,9 +586,11 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
     .filter(([type]) => working(res, type).length).map(([, text]) => text);
   if (doing.length) return say("good", `${doing.join(". ")}! The current has a whole loop to go round.`);
   const wired = (post) => parts.some((p) => localOf(p.a) === post || localOf(p.b) === post);
+  const dead = parts.find((p) => p.type === "chip" && p.chip !== "nano" && (res.chips?.get(p.id)?.supply ?? 0) < CHIP_VOLTS.min);
+  if (dead) return say("info", `The ${CHIPS[dead.chip].name} has no power yet. A chip needs its own: wire its VCC leg (at the back, on the left) to + and its GND leg (at the front, on the right) to −.`);
   const battery = wired("bat+") && wired("bat-");
   const board = wired("ugnd") && ["u5v", ...SIGNAL].some(wired);
-  if (!battery && !board) return say("info", "Start with power: wire + and − from the battery to the board, or a pin and GND from the controller.");
+  if (!battery && !board && !parts.some((p) => p.chip === "nano")) return say("info", "Start with power: wire + and − from the battery to the board, or a pin and GND from the controller.");
   if (!res.leds.size && ![...res.loads.values()].some((l) => l.type !== "diode")) return say("info", "Now add something that uses the electricity: an LED, a bulb, a buzzer or a motor.");
   if (parts.some((p) => isSwitch(p) && !p.on)) {
     const closed = simulate(setSwitches(parts, true), burnt, pins);
@@ -388,4 +626,29 @@ export const CHALLENGES = [
   { id: "amps", title: "Measure the current with an ammeter in series", met: (parts, res) => !res.short && [...res.meters].some(([id, v]) => parts.find((p) => p.id === id)?.type === "ammeter" && v > 1) },
   { id: "ohms", title: "Measure a resistor's resistance with the multimeter on Ω", met: (parts, res) => [...res.dmms].some(([id, v]) => parts.find((p) => p.id === id)?.mode === "ohm" && Number.isFinite(v) && v > 50) },
   { id: "half", title: "Turn a potentiometer until the voltmeter reads half the battery", met: (parts, res) => parts.some((p) => p.type === "pot") && [...res.meters].some(([id, v]) => parts.find((p) => p.id === id)?.type === "voltmeter" && v > 4 && v < 5) },
+  { id: "transistor", title: "Switch a bulb or a motor on with a transistor", met: (parts, res) => [...res.npns.values()].some((t) => t.ic > 0.03 && t.ib < t.ic / 10) && working(res, "lamp").length + working(res, "motor").length > 0 },
+  { id: "gate", title: "Light an LED from the output of a logic gate chip", met: (parts, res, burnt, pins) => byChip(parts, res, burnt, pins, (c) => !!CHIPS[c].gate) },
+  {
+    id: "and", title: "AND gate: an LED that lights only when two buttons are both pressed",
+    met: (parts, res, burnt, pins) => {
+      const keys = parts.filter(isSwitch);
+      if (keys.length < 2 || !parts.some((p) => p.type === "chip" && p.chip === "and")) return false;
+      const with_ = (ids) => lit(simulate(parts.map((p) => (isSwitch(p) ? { ...p, on: ids.has(p.id) } : p)), burnt, pins)).length > 0;
+      const all = new Set(keys.map((k) => k.id));
+      return with_(all) && keys.every((k) => !with_(new Set([...all].filter((id) => id !== k.id)))) && !with_(new Set());
+    },
+  },
+  { id: "mcu", title: "Run your code on the microcontroller chip, on the breadboard", met: (parts, res, burnt, pins) => Object.keys(pins).length > 0 && byChip(parts, res, burnt, pins, (c) => c === "mcu") },
+  {
+    id: "coin", title: "Light an LED straight from a coin cell, with no resistor",
+    met: (parts, res) => lit(res).length > 0 && !parts.some((p) => ["resistor", "knob", "pot", "chip", "npn"].includes(p.type))
+      && parts.some((p) => [p.a, p.b].some((h) => localOf(h).startsWith("bat") && cellKind(fxOf(h)) === "coin")),
+  },
 ];
+
+/* an LED is lit because of a chip of this kind: take the chip away and it goes out */
+function byChip(parts, res, burnt, pins, kind) {
+  const lights = lit(res).length;
+  return lights > 0 && parts.some((p) => p.type === "chip" && kind(p.chip) && res.chips.get(p.id)?.outs
+    && lit(simulate(parts.filter((q) => q !== p), burnt, pins)).length < lights);
+}

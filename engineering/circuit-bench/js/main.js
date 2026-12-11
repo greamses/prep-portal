@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf } from "./circuit.js";
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset, spot } from "./bench.js";
@@ -11,7 +11,9 @@ import { drawDiagram } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4 };
+const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
+/* the parts whose legs are fixed in a row: they move whole */
+const RIGID = ["pot", "npn", "chip"];
 const TURNS = [100, 1000, 4700, 10000]; // what the dimmer knob clicks through
 const SIDED = ["led", "buzzer", "diode"];
 const IDLE = "Drag a part onto the board. For power, drop a wire on a battery stud, then drag its other end into a hole.";
@@ -36,7 +38,21 @@ const TOOLS = {
   board: "Another breadboard. Drag it onto the table, or tap it to put it in a space. Drag it by its edge to move it.",
   battery: "Another 9 V battery. Drag it onto the table, or tap it to put it in a space. Two in a row (+ of one to − of the next) give 18 V.",
   uno: "Another controller board. Drag it onto the table, or tap it to put it in a space. Your code runs on every controller.",
+  esp: "A 3.3 V controller board: its pins switch between 0 and 3.3 V, not 5 V. Drag it onto the table, or tap it to put it in a space. Your code runs on it too.",
+  aa3: "A pack of three AA cells: 1.5 V each, 4.5 V together. Just right for chips, which take 2 to 6 volts.",
+  coin: "A 3 V coin cell. Its insides have about 30 ohms, so it cannot push much current: it can light an LED with no resistor.",
+  npn: "An NPN transistor: a switch worked by current. A small current into its base (B, the middle leg) lets a much bigger one in at the collector (C) and out at the emitter (E). Always put a resistor in the base wire.",
 };
+/* what each chip is, said when it is picked up */
+const CHIP_TOOLS = {
+  and: "An AND gate chip (74HC08): four gates, each with inputs A and B and an output Y. Y is on only when A AND B are both on. It sits across the gap down the middle of the board. Wire VCC to + and GND to −: 2 to 6 volts.",
+  or: "An OR gate chip (74HC32): Y is on when A OR B (or both) is on. It sits across the middle gap. Wire VCC to + and GND to −: 2 to 6 volts.",
+  nand: "A NAND gate chip (74HC00): Y is off only when A and B are both on. Every other gate can be made from NANDs. Wire VCC to + and GND to −: 2 to 6 volts.",
+  not: "A NOT gate chip (74HC04): six gates, each turning its input A the other way round at Y. Wire VCC to + and GND to −: 2 to 6 volts.",
+  mcu: "A microcontroller chip: a tiny computer. Give it power (VCC to +, GND to −, 3 to 5.5 volts) and the code you make with blocks runs on its pins 2, 3, 4 and 5.",
+  nano: "A Nano board, pushed into the breadboard. Its USB lead powers it: it gives 5 V from its 5V leg, and your code runs on its pins 2, 3, 4 and 5.",
+};
+const toolText = (name, value = {}) => (name === "chip" ? CHIP_TOOLS[value.chip] : TOOLS[name]) || IDLE;
 const DMM_WORDS = { V: "volts (V): put its leads across a part", mA: "milliamps (mA): put it in the path of the current", ohm: "ohms (Ω): put its leads across a part with the power off" };
 
 const $ = (id) => document.getElementById(id);
@@ -93,7 +109,7 @@ const say = (text, tone = "info") => {
 };
 
 /* the holes a part's legs are in: a potentiometer has a third, its wiper */
-const legsOf = (p) => (p.type === "pot" ? [p.a, p.b, wiper(p)] : [p.a, p.b]);
+const legsOf = legHoles;
 /* a board hole takes one leg; a battery post takes any number of wires */
 const taken = (hole, except) => !isPost(hole)
   && parts.some((p) => p.id !== except && legsOf(p).includes(hole));
@@ -183,6 +199,7 @@ function metersLook() {
 }
 
 function update({ quiet = false } = {}) {
+  setSupplies(fixtures);
   leds = new Map();
   let res = null;
   if (running) {
@@ -207,14 +224,14 @@ function update({ quiet = false } = {}) {
     reading.clear();
     dmmNow.clear();
     for (const id of burnt) leds.set(id, { brightness: 0, burnt: true });
-    if (!quiet) say(TOOLS[tool] || IDLE);
+    if (!quiet) say(toolText(tool, variant));
   }
   for (const c of CHALLENGES) {
     const li = document.querySelector(`[data-challenge="${c.id}"]`);
     li.classList.toggle("is-done", done.has(c.id));
   }
   buzz(!!res && working(res, "buzzer").length > 0);
-  for (const p of parts) if (p.type === "fuse") leds.set(p.id, { burnt: burnt.has(p.id) });
+  for (const p of parts) if (["fuse", "chip", "npn"].includes(p.type)) leds.set(p.id, { burnt: burnt.has(p.id) });
   metersLook();
   lampsLook();
   bench?.show(parts, { leds, pins });
@@ -224,7 +241,7 @@ function update({ quiet = false } = {}) {
 }
 
 /* a tray key is armed for tapping two holes; tapping it again puts it down */
-const variantOf = (key) => (key.dataset.ohms ? { ohms: +key.dataset.ohms } : key.dataset.colour ? { colour: key.dataset.colour } : {});
+const variantOf = (key) => (key.dataset.ohms ? { ohms: +key.dataset.ohms } : key.dataset.colour ? { colour: key.dataset.colour } : key.dataset.chip ? { chip: key.dataset.chip } : {});
 function pick(name, value = {}) {
   tool = name;
   variant = value;
@@ -233,25 +250,30 @@ function pick(name, value = {}) {
   bench?.preview(null);
   allKeys().forEach((b) => b.setAttribute("aria-pressed",
     String(b.dataset.tool === name && Object.entries(variantOf(b)).every(([k, v]) => value[k] === v))));
-  say(TOOLS[name] || IDLE);
+  say(toolText(name, value));
 }
 
 const defaults = (type) => ({
   resistor: { ohms: 330 }, led: { colour: "red" }, switch: { on: false }, button: { on: false },
-  knob: { ohms: TURNS[0] }, ldr: { dark: false }, pot: { turn: 0.5 }, dmm: { mode: "V" },
+  knob: { ohms: TURNS[0] }, ldr: { dark: false }, pot: { turn: 0.5 }, dmm: { mode: "V" }, chip: { chip: "and" },
 }[type] || {});
 const newPart = (type, a, b, extra = variant) => ({ id: `p${nextId}`, type, a, b, ...defaults(type), ...extra });
 
+/* a hole that is really on a board (not off its end) */
+const realHole = (h) => { const m = /^([a-j]|[tb][pn])(\d+)$/.exec(localOf(h || "")); return !!m && +m[2] >= 1 && +m[2] <= COLS; };
 /* why a part cannot sit with its legs in a and b, or null if it can */
-function refusal(type, a, b, except) {
+function refusal(type, a, b, except, extra = variant) {
   if (!a || !b || a === b) return "A part needs two different holes.";
-  if (taken(a, except) || taken(b, except) || (type === "pot" && taken(wiper({ a, b }), except))) return "There is already a leg in that hole. Use another one in the same column: they are joined.";
+  const legs = legHoles({ type, a, b, ...defaults(type), ...extra });
+  if (type === "chip" && !/^e\d+$/.test(localOf(a))) return "A chip sits across the gap down the middle of the board: one row of legs in row e, the other in row f.";
+  if (RIGID.includes(type) && !legs.every(realHole)) return "It does not fit there: some of its legs would be off the board.";
+  if (legs.some((h) => taken(h, except))) return "There is already a leg in that hole. Use another one in the same column: they are joined.";
   if (type !== "wire" && (isPost(a) || isPost(b))) return "Only wires go to the battery and the controller. Run a wire to the board first.";
   return null;
 }
 
 function place(type, a, b) {
-  const no = refusal(type, a, b);
+  const no = refusal(type, a, b, undefined, variant);
   if (no) return say(no, "warn");
   parts.push(newPart(type, a, b));
   nextId++;
@@ -289,19 +311,20 @@ function addFixture(kind, dx, dz) {
   fixtures.push(f);
   bench.setFixtures(fixtures);
   update({ quiet: true });
-  say({ board: "Another breadboard is on the table. Its holes work just like the first one's.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too." }[kind]);
+  say({ board: "Another breadboard is on the table. Its holes work just like the first one's.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
+    esp: "A 3.3 V controller is on the table. Your code runs on it too: its pins switch to 3.3 V.", aa3: "A 4.5 V pack of AA cells is on the table. Wire its + and − to a board to use it.", coin: "A 3 V coin cell is on the table. Wire its + and − to a board to use it." }[kind]);
 }
 /* off the table, and every part plugged into it with it */
 function dropFixture(key) {
   const f = fixtures.find((x) => fxKey(x) === key);
   if (!f) return;
-  const on = (h) => fxOf(h) === f.id && kindOfHole(h) === f.kind;
+  const on = (h) => fxOf(h) === f.id && kindOfHole(h) === familyOf(f.kind);
   for (const p of parts) if (legsOf(p).some(on)) burnt.delete(p.id);
   parts = parts.filter((p) => !legsOf(p).some(on));
   fixtures = fixtures.filter((x) => x !== f);
   bench.setFixtures(fixtures);
   update({ quiet: true });
-  say({ board: "The breadboard is off the table, with everything that was on it.", battery: "The battery is off the table.", uno: "The controller is off the table." }[f.kind]);
+  say({ board: "The breadboard is off the table, with everything that was on it.", uno: "The controller is off the table." }[familyOf(f.kind)] || "The battery is off the table.");
 }
 const snapHalf = (v) => Math.round(v * 2) / 2;
 
@@ -315,8 +338,15 @@ function remove(id) {
 let down = null;
 
 /* where a held part would land if let go over `hole`: centred under the finger */
-function landing(type, hole) {
+function landing(type, hole, extra = variant) {
   if (!hole) return null;
+  if (type === "chip") {
+    // across the middle gap, centred on the column under the finger
+    const n = chipSpan(extra.chip), m = /^([a-z]+)(\d+)$/.exec(localOf(hole));
+    if (isPost(hole) || !m || /^[tb]/.test(m[1])) return null;
+    const c = Math.max(1, Math.min(COLS - n + 1, +m[2] - Math.floor((n - 1) / 2)));
+    return [inFx(fxOf(hole), `e${c}`), inFx(fxOf(hole), `f${c + n - 1}`)];
+  }
   if (isPost(hole)) {
     if (type !== "wire") return null;
     // the other end waits in a handy hole on the nearest board, to be dragged where it is wanted
@@ -337,10 +367,11 @@ function landing(type, hole) {
 /* where the part being carried would end up: one end, or the whole of it */
 function moved(part, from, end, to) {
   if (!to) return null;
-  if (end && part.type === "pot") { from = part[end]; end = null; } // its legs are fixed in a row: it moves whole
+  if (end && RIGID.includes(part.type)) { from = part[end]; end = null; } // its legs are fixed in a row: it moves whole
   if (end) return { ...part, [end]: to };
   const step = from && offset(from, to);
   if (!step) return null;
+  if (part.type === "chip") step[1] = 0; // a chip stays across the gap: it slides along it
   // carried from one board to another, the legs on the first go to the same holes of the second
   const go = (h) => (isPost(h) ? h : shift(fxOf(h) === fxOf(from) ? inFx(fxOf(to), localOf(h)) : h, ...step));
   const [a, b] = [go(part.a), go(part.b)];
@@ -385,7 +416,7 @@ function pointerMove(e) {
   const part = parts.find((p) => p.id === hit.part);
   if (part?.type === "button" && part.on) { part.on = false; update(); }
   const next = part && moved(part, hit.hole, hit.end, bench.at(e.clientX, e.clientY).hole);
-  bench.preview(next && !refusal(next.type, next.a, next.b, next.id) ? next : null);
+  bench.preview(next && !refusal(next.type, next.a, next.b, next.id, next) ? next : null);
 }
 
 function pointerUp(e) {
@@ -412,7 +443,7 @@ function pointerUp(e) {
     if (over(e, ".cb-rail--left")) return remove(part.id); // dragged back to the parts
     const next = moved(part, hit.hole, hit.end, bench.at(e.clientX, e.clientY).hole);
     if (!next) return;
-    const no = refusal(next.type, next.a, next.b, next.id);
+    const no = refusal(next.type, next.a, next.b, next.id, next);
     if (no) return say(no, "warn");
     Object.assign(part, { a: next.a, b: next.b });
     update();
@@ -421,24 +452,31 @@ function pointerUp(e) {
   if (dragged) return; // they were turning the bench
   if (part && !first) {
     // a tap works the part: switch it, turn it, cover it
-    const worked = ["switch", "button", "knob", "ldr", "pot", "dmm"].includes(part.type) || (part.type === "fuse" && burnt.has(part.id));
+    const worked = ["switch", "button", "knob", "ldr", "pot", "dmm"].includes(part.type) || (["fuse", "chip", "npn"].includes(part.type) && burnt.has(part.id));
     if (part.type === "switch") part.on = !part.on;
     else if (part.type === "button") part.on = false;
     else if (part.type === "knob") part.ohms = TURNS[(TURNS.indexOf(part.ohms) + 1) % TURNS.length];
     else if (part.type === "ldr") part.dark = !part.dark;
     else if (part.type === "pot") part.turn = Math.round(((part.turn ?? 0.5) + 0.1) * 10) % 11 / 10;
-    else if (part.type === "fuse") burnt.delete(part.id); // a new fuse in the clips
+    else if (["fuse", "chip", "npn"].includes(part.type)) burnt.delete(part.id); // a new one in its place
     else if (part.type === "dmm") part.mode = DMM.modes[(DMM.modes.indexOf(part.mode || "V") + 1) % DMM.modes.length];
     if (worked) {
       update();
       if (part.type === "knob" && !running) say(`The knob is at ${part.ohms} ohms.`);
       if (part.type === "pot" && !running) say(`The wiper is ${Math.round(part.turn * 100)}% of the way along the track: ${Math.round(part.turn * 10000)} ohms from its first leg, ${Math.round((1 - part.turn) * 10000)} from its last.`);
       if (part.type === "fuse" && !running) say("A new fuse is in the clips.");
+      if (part.type === "chip" && !running) say("A new chip is in its place.");
+      if (part.type === "npn" && !running) say("A new transistor is in its place.");
       if (part.type === "dmm" && !running) say(`The multimeter is on ${DMM_WORDS[part.mode]}. Press Simulate to switch it on.`);
       return;
     }
   }
   if (!tool || !hit.hole) return;
+  if (tool === "chip") {
+    const ends = landing("chip", hit.hole);
+    if (!ends) return say("A chip sits across the gap down the middle of the board: tap a hole near the middle.", "warn");
+    return place("chip", ...ends);
+  }
   if (!first) {
     if (taken(hit.hole)) return say("There is already a leg in that hole. Use another one in the same column: they are joined.", "warn");
     first = hit.hole;
@@ -450,7 +488,7 @@ function pointerUp(e) {
   first = null;
   bench.mark(null);
   if (a !== hit.hole) place(tool, a, hit.hole);
-  else say(TOOLS[tool]);
+  else say(toolText(tool, variant));
 }
 
 /* ── out of the tray and onto the board ──────────────────────── */
@@ -459,7 +497,7 @@ let carry = null; // { type, x, y, out, ghost }
 function keyDown(e) {
   const key = e.target.closest("[data-tool]");
   const type = key?.dataset.tool;
-  if (!key || !(SPAN[type] || FIXTURES[type]) || !bench || e.button > 0) return;
+  if (!key || !(SPAN[type] || FIXTURES[type] || type === "chip") || !bench || e.button > 0) return;
   carry = { type, fixture: !!FIXTURES[type], variant: variantOf(key), key, x: e.clientX, y: e.clientY, out: false, ghost: null };
 }
 /* where a board, battery or controller being carried out of the tray would go */
@@ -490,10 +528,10 @@ document.addEventListener("pointermove", (e) => {
     carry.ghost.style.top = `${e.clientY}px`;
     return;
   }
-  const ends = onBoard && landing(carry.type, bench.at(e.clientX, e.clientY).hole);
-  const fits = ends && !refusal(carry.type, ...ends);
+  const ends = onBoard && landing(carry.type, bench.at(e.clientX, e.clientY).hole, carry.variant);
+  const fits = ends && !refusal(carry.type, ...ends, undefined, carry.variant);
   // over the board it is the model itself, snapped to the holes; elsewhere, its picture
-  bench.preview(fits ? newPart(carry.type, ...ends) : null);
+  bench.preview(fits ? newPart(carry.type, ...ends, carry.variant) : null);
   carry.ghost.hidden = !!fits;
   carry.ghost.style.left = `${e.clientX}px`;
   carry.ghost.style.top = `${e.clientY}px`;
@@ -515,8 +553,8 @@ function letGo(e) {
     else say("There is something there already. Put it in an empty space on the table.", "warn");
     return;
   }
-  const ends = landing(c.type, bench.at(e.clientX, e.clientY).hole);
-  if (ends) place(c.type, ...ends);
+  const ends = landing(c.type, bench.at(e.clientX, e.clientY).hole, c.variant);
+  if (ends) { variant = c.variant; place(c.type, ...ends); }
 }
 document.addEventListener("pointerup", letGo);
 document.addEventListener("pointercancel", letGo);
@@ -714,11 +752,12 @@ $("view").addEventListener("click", () => fitStage());
 const SAMPLES = () => allKeys().map((key, i) => {
   const type = key.dataset.tool;
   if (FIXTURES[type]) return { key: i, fixture: type };
+  if (type === "chip") return { key: i, part: { ...newPart(type, "e12", `f${12 + chipSpan(key.dataset.chip) - 1}`, variantOf(key)), id: "sample" } };
   return { key: i, part: { ...newPart(type, "e12", `e${12 + (type === "wire" ? 3 : SPAN[type])}`, variantOf(key)), id: "sample" } };
 });
 async function paintTray() {
   const keys = allKeys();
-  for (const [i, src] of Object.entries(await bench.pictures(SAMPLES()))) keys[i].querySelector("img").src = src;
+  await bench.pictures(SAMPLES(), (i, src) => { keys[i].querySelector("img").src = src; }); // each one as soon as it is ready
 }
 
 /* ── the side rails: slid away behind their tabs, and back ───── */

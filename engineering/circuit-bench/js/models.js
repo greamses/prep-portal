@@ -1,7 +1,7 @@
 /* What everything on the bench looks like: the table, the breadboard, the PP3
    battery, the controller board and the parts. One board unit is one hole
    spacing (2.54 mm on the real thing). */
-import { COLS, METERS } from "./circuit.js";
+import { COLS, METERS, CHIPS, NPN } from "./circuit.js";
 
 /* where every hole is */
 export const ROWS = {
@@ -16,15 +16,26 @@ export const PINS = [["u5v", "5V"], ["u2", "2"], ["u3", "3"], ["u4", "4"], ["u5"
 const BAT = { x: -23, z: 6.6, w: 5.8, d: 3.8, h: 7.4 };
 const PCB = { x: -22.7, z: -3.1, w: 7.6, d: 11.6, h: 0.5 };
 export const BAT_Y = BAT.h + 0.9, PIN_Y = 1.7;
-/* what can be put on the table more than once: where the first one sits, and the room it takes */
-export const FIXTURES = {
-  board: { x: 0, z: 0, w: BOARD_W, d: BOARD_D },
-  battery: { x: BAT.x, z: BAT.z, w: BAT.w + 0.2, d: BAT.d + 0.2 },
-  uno: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d },
-};
 export const POSTS = {
   "bat+": { x: BAT.x - 1.4, z: BAT.z }, "bat-": { x: BAT.x + 1.4, z: BAT.z },
   ...Object.fromEntries(PINS.map(([id], i) => [id, { x: -21.2, z: 1.4 - i * 1.8 }])),
+};
+const unoPosts = Object.fromEntries(PINS.map(([id]) => [id, { ...POSTS[id], y: PIN_Y }]));
+/* the 4.5 V pack of three AA cells, and the 3 V coin cell, built round the middle of the table */
+const AA = { w: 11.8, d: 10.6, h: 2.2, cell: 3.0, len: 10.2 };
+export const AA_Y = 2.75, COIN_Y = 1.45;
+/* what can be put on the table more than once: where the first one sits, the room
+   it takes, which family it is in, and its posts (where the wires clip on) */
+export const FIXTURES = {
+  board: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
+  battery: { x: BAT.x, z: BAT.z, w: BAT.w + 0.2, d: BAT.d + 0.2, family: "battery",
+    posts: { "bat+": { ...POSTS["bat+"], y: BAT_Y }, "bat-": { ...POSTS["bat-"], y: BAT_Y } } },
+  aa3: { x: -0.9, z: 0, w: AA.w + 2.6, d: AA.d + 0.3, family: "battery",
+    posts: { "bat+": { x: -7.1, z: -2.2, y: AA_Y }, "bat-": { x: -7.1, z: 2.2, y: AA_Y } } },
+  coin: { x: 0.3, z: 0, w: 7.6, d: 5.2, family: "battery",
+    posts: { "bat+": { x: 2.6, z: -1.3, y: COIN_Y }, "bat-": { x: 2.6, z: 1.3, y: COIN_Y } } },
+  uno: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
+  esp: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
 };
 
 const WIRES = ["#2f9e44", "#1c6fd1", "#f08c00", "#f2c200", "#7b4fc4"];
@@ -266,8 +277,97 @@ export function createModels(scene, B) {
     return [body.sides, body.cap];
   }
 
+  /* ── the 4.5 V pack: three AA cells in a black holder ──────── */
+  function terminal(at, plus, out) {
+    // a stud to clip a wire on: a coloured collar and a bright screw top
+    out.push(
+      cyl(1.2, 0.2, V(at.x, at.y - 0.95, at.z), plus ? mat("#c92a2a", { rough: 0.4 }) : black(), { hole: plus ? "bat+" : "bat-" }),
+      cyl(0.62, 0.8, V(at.x, at.y - 0.45, at.z), chrome(), { hole: plus ? "bat+" : "bat-" }),
+      cyl(0.95, 0.16, V(at.x, at.y - 0.06, at.z), chrome(), { hole: plus ? "bat+" : "bat-" }),
+    );
+  }
+  function aaPack() {
+    const out = [], { w, d, h, cell, len } = AA;
+    const plastic = mat("#1c1b20", { rough: 0.55 });
+    out.push(box(w, 0.5, d, V(0, 0.25, 0), plastic));
+    for (const z of [-d / 2 + 0.2, d / 2 - 0.2]) out.push(box(w, h, 0.4, V(0, h / 2, z), plastic));
+    for (const x of [-w / 2 + 0.2, w / 2 - 0.2]) out.push(box(0.4, h, d, V(x, h / 2, 0), plastic));
+    // round the cell goes across the picture, along it goes down: a gold band at the + end, the writing along its length
+    const wrap = kept("aa", () => painted("aa", 512, 512, (g, W, H) => {
+      g.fillStyle = "#1f5f3a";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#e0b550";
+      g.fillRect(0, 0, W, H * 0.14);
+      g.fillStyle = "#f4f1ea";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `700 52px ${FONT}`;
+      for (const u of [0.25, 0.75]) {
+        g.save();
+        g.translate(W * u, H * 0.58);
+        g.rotate(Math.PI / 2);
+        g.fillText("AA 1.5V", 0, 0);
+        g.restore();
+      }
+    }, { rough: 0.3, metal: 0.2 }));
+    [-1, 0, 1].forEach((k) => {
+      const zc = k * (cell + 0.25), flip = k === 0 ? -1 : 1; // the middle cell lies the other way round
+      const c = cyl(cell, len, V(0, 0.5 + cell / 2, zc), wrap, null, null, 36);
+      c.rotation.z = flip * Math.PI / 2;
+      out.push(c);
+      const nub = cyl(cell * 0.38, 0.35, V(flip * (len / 2 + 0.15), 0.5 + cell / 2, zc), chrome());
+      nub.rotation.z = Math.PI / 2;
+      out.push(nub);
+      // the spring at the − end of each cell
+      const coil = [];
+      for (let t = 0; t <= 60; t++) coil.push(V(-flip * (len / 2 + 0.15 + t * 0.006), 0.5 + cell / 2 + Math.sin(t * 0.6) * cell * 0.3, zc + Math.cos(t * 0.6) * cell * 0.3));
+      out.push(tube(coil, 0.05, chrome()));
+    });
+    // the end where the leads come out to two clip-on studs
+    out.push(box(2.2, 1.7, 7.4, V(-w / 2 - 1.1, 0.85, 0), plastic));
+    for (const [at, plus] of [[FIXTURES.aa3.posts["bat+"], true], [FIXTURES.aa3.posts["bat-"], false]]) terminal(at, plus, out);
+    out.push(label("+", V(-w / 2 - 1.1, AA_Y + 0.5, -3.7), 0.9, null, "#b71c1c"));
+    out.push(label("−", V(-w / 2 - 1.1, AA_Y + 0.5, 3.7), 0.9, null, "#17161a"));
+    return out;
+  }
+
+  /* ── the 3 V coin cell, in a holder on a little board ───────── */
+  function coinCell() {
+    const out = [];
+    const base = slab(7.2, 4.8, 0.35, 0.3, { side: mat("#1f6a3a"), at: V(0.3, 0, 0), bevel: 0.04 });
+    out.push(base.sides, base.cap);
+    out.push(cyl(4.4, 0.6, V(-1.1, 0.65, 0), black(), null, null, 40));
+    const face = kept("coin", () => painted("coin", 256, 256, (g, W, H) => {
+      const r = g.createRadialGradient(W * 0.4, H * 0.4, 10, W / 2, H / 2, W / 2);
+      r.addColorStop(0, "#f4f5f7");
+      r.addColorStop(1, "#a8adb5");
+      g.fillStyle = r;
+      g.fillRect(0, 0, W, H);
+      g.translate(W, H);
+      g.rotate(Math.PI); // the disc lies face up: its writing turned to read from the front
+      g.fillStyle = "#2b2d33";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `700 70px ${FONT}`;
+      g.fillText("+", W / 2, H * 0.27);
+      g.font = `700 38px ${FONT}`;
+      g.fillText("CR2032", W / 2, H * 0.55);
+      g.fillText("3V", W / 2, H * 0.74);
+    }, { metal: 0.85, rough: 0.25 }));
+    out.push(cyl(3.9, 0.45, V(-1.1, 1.15, 0), chrome(), null, null, 40));
+    const top = B.MeshBuilder.CreateDisc("coinTop", { radius: 1.93, tessellation: 40 }, scene);
+    top.rotation.x = Math.PI / 2;
+    top.position = V(-1.1, 1.38, 0);
+    out.push(fit(top, face));
+    out.push(box(3.2, 0.12, 1, V(-0.4, 1.42, 0), chrome())); // the spring clip over the + side
+    for (const [at, plus] of [[FIXTURES.coin.posts["bat+"], true], [FIXTURES.coin.posts["bat-"], false]]) terminal(at, plus, out);
+    return out;
+  }
+
   /* ── the 9 V battery ───────────────────────────────────────── */
-  function battery() {
+  function battery(kind = "battery") {
+    if (kind === "aa3") return aaPack();
+    if (kind === "coin") return coinCell();
     const { x, z, w, d, h } = BAT;
     const out = [];
     const probe = slab(w, d, h, 0.55, { side: black() });
@@ -336,18 +436,19 @@ export function createModels(scene, B) {
   }
 
   /* ── the controller board ──────────────────────────────────── */
-  function controller() {
+  function controller(kind = "uno") {
     const { x, z, w, d, h } = PCB;
+    const esp = kind === "esp";
     const out = [];
     const S = 100;
-    const silk = kept("pcb", () => painted("pcb", Math.round(w * S), Math.round(d * S), (g, W, H) => {
+    const silk = kept(`pcb-${kind}`, () => painted(`pcb-${kind}`, Math.round(w * S), Math.round(d * S), (g, W, H) => {
       const px = (wx) => (wx - x + w / 2) * S;
       const py = (wz) => (z + d / 2 - wz) * S;
-      g.fillStyle = "#0b6b78";
+      g.fillStyle = esp ? "#1b1d22" : "#0b6b78";
       g.fillRect(0, 0, W, H);
       let seed = 11;
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-      g.strokeStyle = "rgba(120, 205, 205, 0.28)";
+      g.strokeStyle = esp ? "rgba(214, 178, 92, 0.22)" : "rgba(120, 205, 205, 0.28)";
       g.lineWidth = 5;
       for (let i = 0; i < 46; i++) {
         let tx = rnd() * W, ty = rnd() * H;
@@ -372,17 +473,19 @@ export function createModels(scene, B) {
       g.textBaseline = "middle";
       // printed on the breadboard side of the header, where the header does not hide them
       g.textAlign = "left";
-      for (const [id, text] of PINS) {
+      for (const [id, name] of PINS) {
+        const text = esp && id === "u5v" ? "3V3" : name;
         g.font = `700 ${text.length > 2 ? 62 : 100}px ${FONT}`;
         g.fillText(text, px(POSTS[id].x + 0.65), py(POSTS[id].z));
       }
       g.textAlign = "center";
       g.font = `700 62px ${FONT}`;
-      g.fillText("PREP UNO", px(-23.6), py(-8.1));
+      g.fillText(esp ? "PREP 32" : "PREP UNO", px(-23.6), py(-8.1));
+      if (esp) { g.font = `600 34px ${FONT}`; g.fillText("3.3 V LOGIC", px(-23.6), py(1.6)); }
       g.font = `600 34px ${FONT}`;
       g.fillText("RESET", px(-25.1), py(-6.6));
     }, { rough: 0.4 }));
-    const pcb = slab(w, d, h, 0.35, { side: mat("#09525c"), top: silk, at: V(x, 0, z), bevel: 0.04 });
+    const pcb = slab(w, d, h, 0.35, { side: mat(esp ? "#111317" : "#09525c"), top: silk, at: V(x, 0, z), bevel: 0.04 });
     pcb.cap.receiveShadows = true;
     out.push(pcb.sides, pcb.cap);
 
@@ -395,10 +498,17 @@ export function createModels(scene, B) {
       cyl(1.1, 0.14, V(-26.72, h + 0.85, -7), mat("#3a3d44", { metal: 0.8 })),
     );
     out[out.length - 1].rotation.z = Math.PI / 2;
-    // the microcontroller and its legs
-    out.push(box(1.35, 0.55, 4.6, V(-23.3, h + 0.42, -3), black()), cyl(0.4, 0.02, V(-23.3, h + 0.71, -1), mat("#4a4850")));
-    for (let i = 0; i < 12; i++) for (const side of [-1, 1]) {
-      out.push(box(0.35, 0.1, 0.14, V(-23.3 + side * 0.82, h + 0.22, -1 - i * 0.37), chrome()));
+    if (esp) {
+      // a radio module under its metal can, with its antenna track beyond
+      out.push(box(3.4, 0.16, 5.4, on(-23.5, -3.6, 0.16), mat("#2a2d33", { rough: 0.5 })));
+      out.push(box(3, 0.5, 3.8, on(-23.5, -3, 0.66), mat("#c9ccd2", { metal: 0.85, rough: 0.3 })));
+      for (let k = 0; k < 4; k++) out.push(box(0.12, 0.02, 1.1, V(-24.6 + k * 0.7, h + 0.33, -5.6), brass()));
+    } else {
+      // the microcontroller and its legs
+      out.push(box(1.35, 0.55, 4.6, V(-23.3, h + 0.42, -3), black()), cyl(0.4, 0.02, V(-23.3, h + 0.71, -1), mat("#4a4850")));
+      for (let i = 0; i < 12; i++) for (const side of [-1, 1]) {
+        out.push(box(0.35, 0.1, 0.14, V(-23.3 + side * 0.82, h + 0.22, -1 - i * 0.37), chrome()));
+      }
     }
     // crystal, capacitors, reset button
     out.push(box(0.7, 0.45, 1.5, on(-24.8, -2.4, 0.45), chrome()));
@@ -1108,8 +1218,120 @@ export function createModels(scene, B) {
     }
   }
 
-  /** One part, with its legs at A and Z (the tops of the two holes). */
-  function part(p, i, state, A, Z, parent) {
+  /* an NPN transistor: a black half-round TO-92 body on three legs, C B E */
+  function transistor(p, state, legs, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const [C, Bm, E] = legs.map((l) => l.at);
+    const y0 = TOP + 1.25;
+    for (const [end, at] of [["a", C], [null, Bm], ["b", E]]) {
+      const top = V(Bm.x + (at.x - Bm.x) * 0.38, y0, Bm.z + (at.z - Bm.z) * 0.38);
+      tube([at, V(at.x, TOP + 0.45, at.z), top], 0.08, chrome(), end ? { ...meta, end } : meta, parent);
+    }
+    const body = group(V(Bm.x, y0, Bm.z), parent);
+    body.rotation.y = yaw;
+    const can = B.MeshBuilder.CreateCylinder("to92", { diameter: 1.9, height: 1.9, tessellation: 36, arc: 0.5, enclose: true }, scene);
+    can.position = V(0, 0.95, 0);
+    can.rotation.y = Math.PI; // the flat face, with its writing, toward the front
+    fit(can, state.burnt ? mat("#4a3328", { rough: 0.8 }) : mat("#1d1c21", { rough: 0.45 }), meta, body);
+    const print = kept("to92", () => painted("to92", 256, 128, (g, W, H) => {
+      g.fillStyle = "#1d1c21";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#cfcdd6";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `700 44px ${FONT}`;
+      g.fillText(NPN.name, W / 2, H * 0.36);
+      g.font = `600 30px ${FONT}`;
+      g.fillText("NPN", W / 2, H * 0.74);
+    }));
+    const face = B.MeshBuilder.CreatePlane("to92face", { width: 1.7, height: 0.85 }, scene);
+    face.position = V(0, 1.15, -0.012);
+    fit(face, print, meta, body);
+    legs.forEach((l) => label(l.pin, V(l.at.x, TOP + 0.35, l.at.z - 0.85), 0.55, parent, "#3a3d44"));
+  }
+
+  /* the top of a chip: its number in the middle, the notch and the dot at pin 1, and
+     each leg's name beside it (front legs along the bottom edge, back ones the top) */
+  const chipFace = (spec, n, burnt) => kept(`chip-${spec.name}-${burnt ? 1 : 0}`, () => painted(`chip-${spec.name}`, n * 110, 200, (g, W, H) => {
+    g.fillStyle = "#222127";
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = "#121115";
+    g.beginPath();
+    g.arc(0, H / 2, 26, -Math.PI / 2, Math.PI / 2);
+    g.fill();
+    g.beginPath();
+    g.arc(34, H - 52, 10, 0, 7);
+    g.fill();
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = "#dcdae3";
+    g.font = `700 ${spec.name.length > 7 ? 40 : 46}px ${FONT}`;
+    g.fillText(spec.name, W / 2, H / 2);
+    g.font = `700 26px ${FONT}`;
+    g.fillStyle = "#b8b5c2";
+    spec.front.forEach((pin, i) => g.fillText(pin, (i + 0.5) * W / n, H - 18));
+    spec.back.forEach((pin, i) => g.fillText(pin, (i + 0.5) * W / n, 20));
+    if (burnt) {
+      const scorch = g.createRadialGradient(W * 0.55, H / 2, 4, W * 0.55, H / 2, H * 0.6);
+      scorch.addColorStop(0, "rgba(70, 40, 20, 0.95)");
+      scorch.addColorStop(1, "rgba(70, 40, 20, 0)");
+      g.fillStyle = scorch;
+      g.fillRect(0, 0, W, H);
+    }
+  }, { rough: 0.6 }));
+
+  /* a chip in its black plastic case, straddling the gap, its legs bent down into the holes */
+  function chip(p, state, legs, parent) {
+    const meta = { part: p.id };
+    const spec = CHIPS[p.chip] || CHIPS.and, n = spec.front.length;
+    if (p.chip === "nano") return nano(p, spec, legs, parent);
+    const cx = legs.reduce((t, l) => t + l.at.x, 0) / legs.length, cz = legs.reduce((t, l) => t + l.at.z, 0) / legs.length;
+    const h = 0.7, y0 = TOP + 0.45, depth = 1.3;
+    const body = slab(n - 0.12, depth, h, 0.06, { side: mat("#1b1a1f", { rough: 0.6 }), top: chipFace(spec, n, state.burnt), at: V(cx, y0, cz), bevel: 0.05 });
+    for (const m of [body.sides, body.cap]) fit(m, m.material, meta, parent);
+    for (const l of legs) {
+      const s = Math.sign(l.at.z - cz) || 1, edge = cz + s * depth / 2;
+      box(0.32, 0.07, Math.abs(l.at.z - edge) + 0.05, V(l.at.x, y0 + 0.28, (edge + l.at.z) / 2), chrome(), meta, parent);
+      box(0.22, 0.62, 0.07, V(l.at.x, y0 - 0.04, l.at.z), chrome(), meta, parent);
+    }
+  }
+
+  /* a Nano board on its two rows of header pins */
+  function nano(p, spec, legs, parent) {
+    const meta = { part: p.id };
+    const n = spec.front.length;
+    const cx = legs.reduce((t, l) => t + l.at.x, 0) / legs.length, cz = legs.reduce((t, l) => t + l.at.z, 0) / legs.length;
+    const front = legs[0].at.z, back = legs[legs.length - 1].at.z;
+    for (const z of [front, back]) box(n - 0.1, 0.8, 0.8, V(cx, TOP + 0.4, z), black(), meta, parent);
+    for (const l of legs) box(0.2, 0.4, 0.2, V(l.at.x, TOP + 1.05, l.at.z), brass(), meta, parent);
+    const S = 110, w = n + 1.4, d = Math.abs(back - front) + 1.6;
+    const silk = kept("nano", () => painted("nano", Math.round(w * S), Math.round(d * S), (g, W, H) => {
+      g.fillStyle = "#1f5fa8";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#f4f8f8";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `700 30px ${FONT}`;
+      spec.front.forEach((pin, i) => g.fillText(pin, (i + 1.2) * S, H - 26));
+      spec.back.forEach((pin, i) => g.fillText(pin, (i + 1.2) * S, 26));
+      g.font = `700 40px ${FONT}`;
+      g.fillText("PREP NANO", W * 0.62, H / 2);
+    }, { rough: 0.4 }));
+    const pcb = slab(w, d, 0.18, 0.15, { side: mat("#174a85"), top: silk, at: V(cx + 0.2, TOP + 1.1, cz), bevel: 0.02 });
+    for (const m of [pcb.sides, pcb.cap]) fit(m, m.material, meta, parent);
+    const top = TOP + 1.28;
+    box(1.6, 0.6, 1.5, V(cx - w / 2 + 0.6, top + 0.3, cz), chrome(), meta, parent); // its USB socket
+    const ic = box(1.25, 0.2, 1.25, V(cx + 0.6, top + 0.1, cz), black(), meta, parent);
+    ic.rotation.y = Math.PI / 4;
+    box(0.6, 0.3, 0.3, V(cx - 0.9, top + 0.15, cz + 0.35), chrome(), meta, parent);
+    box(0.4, 0.25, 0.4, V(cx + 2.1, top + 0.12, cz - 0.45), mat("#d9dce1"), meta, parent);
+    // the power light is on whenever its USB lead is in
+    const led = box(0.3, 0.14, 0.2, V(cx + 2.1, top + 0.07, cz + 0.45), mat("#4dff88", { glow: 1 }), null, parent);
+    led.metadata = { part: p.id, lit: true };
+  }
+
+  /** One part, with its legs at A and Z (the tops of the two holes); legs: every leg, { pin, at }. */
+  function part(p, i, state, A, Z, parent, legs = []) {
     const along = Z.subtract(A);
     const flat = V(along.x, 0, along.z).normalize();
     const yaw = Math.atan2(-flat.z, flat.x);
@@ -1128,6 +1350,8 @@ export function createModels(scene, B) {
     else if (p.type === "pot") pot(p, A, Z, flat, yaw, parent);
     else if (p.type === "fuse") fuse(p, state, A, Z, flat, yaw, parent);
     else if (p.type === "dmm") dmm(p, A, Z, flat, yaw, parent);
+    else if (p.type === "npn") transistor(p, state, legs, flat, yaw, parent);
+    else if (p.type === "chip") chip(p, state, legs, parent);
   }
 
   return { mat, box, table, board, battery, controller, part, lcd };

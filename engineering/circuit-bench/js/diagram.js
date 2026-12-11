@@ -5,10 +5,10 @@
    the board (a–e of a column, f–j, a long rail) are drawn as the conductor they
    really are: a line through the legs in them. A dot marks where three or more
    conductors meet. Readings and values are written beside their symbols. */
-import { nodeOf, wiper, isPost, kindOfHole, fxOf, inFx } from "./circuit.js";
+import { nodeOf, wiper, isPost, kindOfHole, fxOf, inFx, legHoles, legsOf, familyOf, CELLS, CHIPS } from "./circuit.js";
 import { PINS } from "./models.js";
 
-const SIZE = { resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
+const SIZE = { npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
 const LED_FILL = { red: "#e03131", yellow: "#f2b705", green: "#2f9e44", blue: "#1c7ed6" };
 const PAPER = "var(--surface-primary, #fffdf8)";
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -25,11 +25,12 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
      a symbol each), a wide gap no more than GAP. Things in a line stay in a line,
      so the board's joined holes are still straight conductors. */
   const used = new Set(parts.flatMap((p) => [p.a, p.b]).filter(isPost).map((h) => `${kindOfHole(h)}:${fxOf(h)}`));
-  const holes = parts.flatMap((p) => (p.type === "pot" ? [p.a, p.b, wiper(p)] : [p.a, p.b]));
+  const holes = parts.flatMap(legHoles);
+  const fam = (f) => familyOf(f.kind);
   for (const f of fixtures) {
-    if (!used.has(`${f.kind}:${f.id}`)) continue;
-    if (f.kind === "battery") holes.push(inFx(f.id, "bat+"), inFx(f.id, "bat-"));
-    if (f.kind === "uno") PINS.forEach(([id]) => holes.push(inFx(f.id, id)));
+    if (!used.has(`${fam(f)}:${f.id}`)) continue;
+    if (fam(f) === "battery") holes.push(inFx(f.id, "bat+"), inFx(f.id, "bat-"));
+    if (fam(f) === "uno") PINS.forEach(([id]) => holes.push(inFx(f.id, id)));
   }
   const GAP = 3.2;
   const squeeze = (values) => {
@@ -46,10 +47,10 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   const boss = new Map();
   const find = (n) => { while (boss.has(n) && boss.get(n) !== n) n = boss.get(n); return n; };
   const join = (a, b) => { const x = find(a), y = find(b); if (x !== y) boss.set(x, y); };
-  for (const p of parts) { const [first, ...rest] = (p.type === "pot" ? [p.a, p.b, wiper(p)] : [p.a, p.b]).map(nodeOf); rest.forEach((n) => join(first, n)); }
+  for (const p of parts) { const [first, ...rest] = legHoles(p).map(nodeOf); rest.forEach((n) => join(first, n)); }
   for (const f of fixtures) {
-    if (f.kind === "battery") join(inFx(f.id, "bat+"), inFx(f.id, "bat-"));
-    if (f.kind === "uno") PINS.forEach(([id]) => join(inFx(f.id, "ugnd"), inFx(f.id, id)));
+    if (fam(f) === "battery") join(inFx(f.id, "bat+"), inFx(f.id, "bat-"));
+    if (fam(f) === "uno") PINS.forEach(([id]) => join(inFx(f.id, "ugnd"), inFx(f.id, id)));
   }
   const boxes = new Map();
   for (const h of holes) {
@@ -77,22 +78,22 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const grow = (x, y, m = 0) => { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); y0 = Math.min(y0, y - m); y1 = Math.max(y1, y + m); };
 
-  for (const p of parts) for (const h of [p.a, p.b]) touch(nodeOf(h), at(h));
+  for (const p of parts) for (const h of (p.type === "chip" ? legHoles(p) : [p.a, p.b])) touch(nodeOf(h), at(h));
 
   /* the batteries and controllers that something is wired to */
   for (const f of fixtures) {
-    if (!used.has(`${f.kind}:${f.id}`)) continue;
-    if (f.kind === "battery") {
+    if (!used.has(`${fam(f)}:${f.id}`)) continue;
+    if (fam(f) === "battery") {
       const A = at(inFx(f.id, "bat+")), Z = at(inFx(f.id, "bat-"));
       touch(inFx(f.id, "bat+"), A);
       touch(inFx(f.id, "bat-"), Z);
       out.parts.push(group(A, Z, cell(Math.hypot(Z[0] - A[0], Z[1] - A[1]))));
       const mid = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2];
-      out.text.push(label(mid[0], mid[1] - 1.05, "9 V"));
+      out.text.push(label(mid[0], mid[1] - 1.05, (CELLS[f.kind] || CELLS.battery).name));
       out.text.push(label(A[0] + 0.15, A[1] - 0.55, "+", "start"));
       grow(mid[0], mid[1], 1.6);
-    } else if (f.kind === "uno") {
-      const pins = PINS.map(([id, name]) => ({ id: inFx(f.id, id), name, pt: at(inFx(f.id, id)) }));
+    } else if (fam(f) === "uno") {
+      const pins = PINS.map(([id, name]) => ({ id: inFx(f.id, id), name: f.kind === "esp" && id === "u5v" ? "3V3" : name, pt: at(inFx(f.id, id)) }));
       const top = Math.min(...pins.map((q) => q.pt[1])) - 1.1, bottom = Math.max(...pins.map((q) => q.pt[1])) + 0.9;
       const right = pins[0].pt[0] - 0.7, left = right - 3.4;
       out.parts.push(`<rect x="${r2(left)}" y="${r2(top)}" width="3.4" height="${r2(bottom - top)}" fill="${PAPER}" stroke="currentColor" stroke-width="0.09"/>`);
@@ -110,7 +111,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   /* a potentiometer's wiper comes off the side of its track, toward the rest of its column */
   const wipers = new Map();
   for (const p of parts) {
-    if (p.type !== "pot") continue;
+    if (p.type !== "pot" && p.type !== "npn") continue;
     const A = at(p.a), Z = at(p.b), len = Math.hypot(Z[0] - A[0], Z[1] - A[1]) || 1;
     const n = [-(Z[1] - A[1]) / len, (Z[0] - A[0]) / len];
     const mid = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2];
@@ -138,6 +139,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
 
   /* the parts */
   for (const p of parts) {
+    if (p.type === "chip") { chipBox(p, at, out, grow, burnt.has(p.id)); continue; }
     const A = at(p.a), Z = at(p.b);
     const len = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
     const s = p.type === "wire" ? 0 : Math.min(SIZE[p.type] || 1.4, Math.max(len - 0.25, 0.8));
@@ -148,7 +150,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
     const across = Math.abs(Z[0] - A[0]) >= Math.abs(Z[1] - A[1]);
     // values above, readings under, and a wiper's side kept clear
     const side = wipers.has(p.id) && across ? -wipers.get(p.id).side : words.has(p.id) ? 1 : -1;
-    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : words.get(p.id) || "";
+    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : p.type === "npn" ? "NPN" : words.get(p.id) || "";
     const body = ["resistor", "knob", "pot", "fuse"].includes(p.type) ? s * 0.18 : ["led", "diode", "switch", "button", "buzzer"].includes(p.type) ? s * 0.35 : s / 2;
     if (note) out.text.push(across ? label(mid[0], mid[1] + side * (body + 0.18) + (side > 0 ? 0.42 : 0), note) : label(mid[0] + body + 0.3, mid[1] + 0.2, note, "start"));
     grow(mid[0], mid[1], s / 2 + 1);
@@ -162,6 +164,26 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   const pad = 1.2;
   svg.setAttribute("viewBox", `${r2(x0 - pad)} ${r2(y0 - pad)} ${r2(x1 - x0 + 2 * pad)} ${r2(y1 - y0 + 2 * pad)}`);
   svg.innerHTML = [...out.wires, ...out.parts, ...out.dots, ...out.text].join("");
+}
+
+/* a chip: a box between its two rows of legs, each leg's name inside by it, its notch at the left */
+function chipBox(p, at, out, grow, broken) {
+  const spec = CHIPS[p.chip] || CHIPS.and;
+  const legs = legsOf(p).map((l) => ({ ...l, pt: at(l.hole) }));
+  const xs = legs.map((l) => l.pt[0]), ys = legs.map((l) => l.pt[1]);
+  const front = Math.max(...ys), back = Math.min(...ys);
+  const x0 = Math.min(...xs) - 0.7, x1 = Math.max(...xs) + 0.7, top = back + 0.55, bottom = front - 0.55;
+  out.parts.push(`<rect x="${r2(x0)}" y="${r2(top)}" width="${r2(x1 - x0)}" height="${r2(bottom - top)}" fill="${PAPER}" stroke="currentColor" stroke-width="0.09"/>`
+    + `<path d="M${r2(x0)} ${r2((top + bottom) / 2 - 0.3)}A0.3 0.3 0 0 1 ${r2(x0)} ${r2((top + bottom) / 2 + 0.3)}" fill="none" stroke="currentColor" stroke-width="0.09"/>`);
+  for (const l of legs) {
+    const edge = l.pt[1] > (top + bottom) / 2 ? bottom : top;
+    out.parts.push(line(l.pt, [l.pt[0], edge]));
+    const y = edge === bottom ? bottom - 0.2 : top + 0.5;
+    out.text.push(`<text x="${r2(l.pt[0])}" y="${r2(y)}" text-anchor="middle" font-size="0.4" font-weight="700" fill="currentColor" font-family="var(--font-mono, monospace)">${l.pin}</text>`);
+  }
+  out.text.push(`<text x="${r2((x0 + x1) / 2)}" y="${r2((top + bottom) / 2 + 0.2)}" text-anchor="middle" font-size="0.55" font-weight="800" fill="${broken ? "#c92a2a" : "currentColor"}" font-family="var(--font-mono, monospace)">${spec.name}</text>`);
+  grow(x0, top, 0.5);
+  grow(x1, bottom, 0.5);
 }
 
 const line = (A, Z) => `<line x1="${r2(A[0])}" y1="${r2(A[1])}" x2="${r2(Z[0])}" y2="${r2(Z[1])}" stroke="currentColor" stroke-width="0.09" stroke-linecap="round"/>`;
@@ -230,6 +252,16 @@ function symbol(p, len, s, look, broken, wipe) {
       case "voltmeter": case "ammeter": case "galvanometer": case "dmm": {
         const mark = p.type === "dmm" ? { V: "V", mA: "A", ohm: "Ω" }[p.mode || "V"] : { voltmeter: "V", ammeter: "A", galvanometer: "G" }[p.type];
         return leads(len, h) + `<circle r="${r2(h)}" fill="${PAPER}"/>` + letter(mark, deg, h * 1.05);
+      }
+      case "npn": {
+        // the bar is the base, fed from its own hole off to the side; the collector (a)
+        // comes in at one end, the emitter (b) goes out at the other with its arrow
+        const d = wipe ? wipe.side : -1, bar = d * h * 0.35;
+        let g = leads(len, h * 0.6) + `<circle r="${r2(h)}" fill="${PAPER}"/>`;
+        g += `<path d="M${r2(-h * 0.5)} ${r2(bar)}H${r2(h * 0.5)}M0 ${r2(d * 1.1)}V${r2(bar)}"/>`;
+        g += `<path d="M${r2(-h * 0.6)} 0L${r2(-h * 0.25)} ${r2(bar)}"/>` + arrow(h * 0.25, bar, h * 0.6, 0);
+        if (broken) g += `<path d="M${r2(-h * 0.7)} ${r2(-h * 0.7)}L${r2(h * 0.7)} ${r2(h * 0.7)}M${r2(-h * 0.7)} ${r2(h * 0.7)}L${r2(h * 0.7)} ${r2(-h * 0.7)}" stroke="#c92a2a"/>`;
+        return g;
       }
       case "fuse": {
         const g = leads(len, h) + `<rect x="${r2(-h)}" y="${r2(-s * 0.15)}" width="${r2(s)}" height="${r2(s * 0.3)}" fill="${PAPER}"/>`;
