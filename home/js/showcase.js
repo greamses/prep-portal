@@ -126,8 +126,13 @@ console.log(typeof age);`, file: "types.js", out: 1 }), css: WB_CSS };
     const { sceneSvg } = await import("/exam-archive/national/puzzles/js/art.js");
     return { svg: sceneSvg("front-page") };
   },
-  studio: iconShot(I.editorial),
-  gamestudio: iconShot(I.games),   /* its own name: "blocks" is the Manipulatives picture above */
+  studio: async () => ({ img: "/writing/blocks/thumb.jpg", alt: "Word blocks snapped into a sentence" }),
+  gamestudio: async () => ({ img: "/code/studio/thumb.jpg", alt: "Blocks building a web page in Game Studio" }),   /* its own name: "blocks" is the Manipulatives picture above */
+  circuit: async () => ({ img: "/engineering/circuit-bench/thumb.jpg", alt: "A circuit wired on a 3D breadboard" }),
+  gears: async () => ({ img: "/engineering/gears/thumb.jpg", alt: "Meshing gears on the Gear Bench" }),
+  levers: async () => ({ img: "/engineering/levers/thumb.jpg", alt: "A loaded beam on the Lever Lab" }),
+  pulleys: async () => ({ img: "/engineering/pulleys/thumb.jpg", alt: "A block and tackle on the Pulley Lab" }),
+  hoop: async () => ({ img: "/home/games/free-throw/thumb.jpg", alt: "A first-person basketball free throw" }),
   exams: navScene("exams"),
   blogs: navScene("reading"),
   play: navScene("play"),
@@ -152,7 +157,16 @@ export const BANDS = [
       { art: "map", title: "Map of Nigeria jigsaw", tag: "Jigsaw", line: "Drag all 37 states home before the clock runs out.", href: "/exam-archive/national/puzzles/" },
       { art: "shop", title: "The Toy Shop", tag: "Money", line: "Fill a basket, then work the bill, the sale and the tax out yourself.", href: "/prep-math/activity/toy-shop/" },
       { art: "balance", title: "Balance scales", tag: "Algebra", line: "Take the same off both pans and the bag gives itself up.", href: "/prep-math/activity/algebra-workbook/?only=bs-solve&open=1" },
-      { art: "moves", title: "Algebra Moves", tag: "Algebra", line: "Type an equation, then name each move that solves it.", href: "/prep-math/activity/algebra-moves/" },
+      { art: "hoop", title: "Free Throw", tag: "3D game", line: "Aim, set the power and sink the shot, in first-person basketball.", href: "/home/games/free-throw/" },
+    ],
+  },
+  {
+    tag: "Engineering",
+    cards: [
+      { art: "circuit", title: "Circuit Bench", tag: "Electricity", line: "Wire batteries, lamps and meters on a breadboard, then switch on.", href: "/engineering/circuit-bench/" },
+      { art: "gears", title: "Gear Bench", tag: "Gears", line: "Mesh the wheels, turn the handle and read the speed.", href: "/engineering/gears/" },
+      { art: "levers", title: "Lever Lab", tag: "Levers", line: "Move the pivot and the loads until the beam balances.", href: "/engineering/levers/" },
+      { art: "pulleys", title: "Pulley Lab", tag: "Pulleys", line: "Rope up the blocks and feel the load get lighter.", href: "/engineering/pulleys/" },
     ],
   },
   {
@@ -168,6 +182,7 @@ export const BANDS = [
     cards: [
       { art: "train", title: "Function machines", tag: "Functions", line: "Put a number on the card and ride it coach by coach.", href: "/prep-math/activity/algebra-workbook/?only=fn-machine&open=1" },
       { art: "tiles", title: "Completing the square", tag: "Algebra", line: "Lay x² and its strips, then fill the corner that is missing.", href: "/prep-math/activity/algebra-workbook/?only=cs-tiles&open=1" },
+      { art: "moves", title: "Algebra Moves", tag: "Algebra", line: "Type an equation, then name each move that solves it.", href: "/prep-math/activity/algebra-moves/" },
       { art: "graph", title: "Graphs of functions", tag: "Graphs", line: "Tap the points, rule the line, read the rule back off it.", href: "/prep-math/activity/cartesian-art/" },
       { art: "blocks", title: "Manipulatives", tag: "Number", line: "Blocks, abacuses, tiles and charts on one endless table.", href: "/prep-math/activity/base-blocks/" },
       { art: "pack", title: "Card Tricks", tag: "Number", line: "A real pack, and six tricks that turn out to be sums.", href: "/prep-math/activity/card-tricks/" },
