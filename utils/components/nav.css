@@ -1160,8 +1160,8 @@ body {
 
 /* ── the bar never crowds ─────────────────────────────────────────────────
    Five notes, the lamp, the bell and a name do not fit every window, so the
-   extras go first as it narrows: the name (it is in the profile menu), then
-   the icons on the notes. The notes never run into the logo. */
+   name goes first (it is in the profile menu), then the notes and their icons
+   get smaller. The icons stay, and the notes never run into the logo. */
 .site-nav { column-gap: 0.9rem; }
 .site-nav .user-name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (min-width: 769px) and (max-width: 1439px) {
@@ -1169,13 +1169,14 @@ body {
 }
 @media (min-width: 769px) and (max-width: 1180px) {
   .site-nav .nav-links { gap: 0.35rem; }
-  .site-nav .nav-main-label { padding: 0.4rem 0.6rem 0.45rem; font-size: 0.76rem; }
-  .site-nav .nav-main-label .nav-icon { display: none; }
+  .site-nav .nav-main-label { padding: 0.4rem 0.55rem 0.45rem; font-size: 0.76rem; gap: 0.3rem; }
+  .site-nav .nav-main-label .nav-icon { --icon-size: 22px; }
   .site-nav .nav-main-label::before { width: 28px; }
 }
 @media (min-width: 769px) and (max-width: 900px) {
   .site-nav { padding: 0 0.7rem; column-gap: 0.5rem; }
   .site-nav .nav-right-wrap { gap: 0.4rem; }
   .site-nav .nav-links { gap: 0.2rem; }
-  .site-nav .nav-main-label { padding: 0.35rem 0.4rem 0.4rem; font-size: 0.7rem; }
+  .site-nav .nav-main-label { padding: 0.35rem 0.35rem 0.4rem; font-size: 0.68rem; gap: 0.2rem; }
+  .site-nav .nav-main-label .nav-icon { --icon-size: 17px; }
 }
