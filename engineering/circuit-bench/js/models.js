@@ -1230,6 +1230,154 @@ export function createModels(scene, B) {
     if (most) shine(LEDS.red[1], most * 0.7, V(cx, y0 + h + 0.6, cz), parent);
   }
 
+  /* a 9 g hobby servo standing on its three-pin lead: the blue case, the mounting tabs,
+     the white arm (horn) on its splined shaft turned to the angle it was last sent */
+  function servoModel(p, state, legs, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const [A, M, Bp] = legs.map((l) => l.at);
+    const y = TOP + 1.6;
+    // the brown, red and orange wires of its lead, out of the case's foot
+    [["#5a3a22", A, "a"], ["#c92a2a", M, undefined], ["#f08a1c", Bp, "b"]].forEach(([colour, at, end], i) => {
+      tube([at, V(at.x, TOP + 0.5, at.z), V(M.x + flat.x * (i - 1) * 0.22, y, M.z + flat.z * (i - 1) * 0.22)], 0.12, mat(colour, { rough: 0.5 }), { ...meta, end }, parent);
+    });
+    const body = group(V(M.x, y, M.z), parent);
+    body.rotation.y = yaw;
+    const blue = mat("#2c5fbe", { rough: 0.35, alpha: 0.92 });
+    const print = kept("servo", () => painted("servo", 1024, 256, (g, W, H) => {
+      g.fillStyle = "#2c5fbe";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#e9eef8";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      for (const u of [0.125, 0.625]) {
+        g.font = `700 52px ${FONT}`;
+        g.fillText("PREP SERVO", W * u, H * 0.42);
+        g.font = `600 30px ${FONT}`;
+        g.fillText("9 g   4.8–6 V", W * u, H * 0.72);
+      }
+    }, { rough: 0.35 }));
+    const shell = slab(4.6, 2.4, 4.2, 0.15, { side: print, top: blue, bevel: 0.06 });
+    for (const m of [shell.sides, shell.cap]) { m.parent = body; m.metadata = meta; }
+    box(6.4, 0.25, 2.4, V(0, 3.0, 0), blue, meta, body); // the mounting tabs
+    cyl(1.9, 0.6, V(-1.15, 4.5, 0), blue, meta, body); // the raised boss over the gears
+    cyl(0.5, 0.5, V(-1.15, 5.0, 0), mat("#f2f0ea", { rough: 0.4 }), meta, body); // the splined shaft
+    // the arm: a long single horn from the shaft, turned to its angle
+    const horn = group(V(-1.15, 5.3, 0), body);
+    horn.rotation.y = ((p.angle ?? 90) - 90) * Math.PI / 180;
+    const white = mat("#f4f2ec", { rough: 0.4 });
+    cyl(0.95, 0.22, V(0, 0, 0), white, meta, horn);
+    box(0.6, 0.2, 3.0, V(0, 0, 1.4), white, meta, horn);
+    for (let k = 0; k < 4; k++) cyl(0.12, 0.24, V(0, 0.02, 0.9 + k * 0.6), mat("#c9c6bd"), meta, horn);
+    if (state.burnt) label("burnt", V(M.x, y + 6.2, M.z), 0.6, parent, "#c92a2a", 3);
+  }
+
+  /* a piezo speaker: a brass disc with its white crystal and silver face, standing on
+     its red and black leads */
+  function piezoDisc(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const y = TOP + 2.3;
+    for (const [end, at, s, colour] of [["a", A, -1, "#c92a2a"], ["b", Z, 1, "#17161a"]]) {
+      const x = mid.x + flat.x * 0.5 * s, z = mid.z + flat.z * 0.5 * s;
+      tube([at, V(at.x, TOP + 0.4, at.z), V(x, y - 1.4, z)], 0.09, mat(colour, { rough: 0.5 }), { ...meta, end }, parent);
+    }
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    const disc = group(V(0, 0, 0), body);
+    disc.rotation.x = -Math.PI / 2 + 0.35; // up on edge, leaning back a little
+    cyl(3.4, 0.08, V(0, 0, 0), mat("#d8a84a", { metal: 0.85, rough: 0.3 }), meta, disc);
+    // the crystal and its silvered face, toward you (local +y faces the front)
+    cyl(2.4, 0.08, V(0, 0.06, 0), mat("#efece4", { rough: 0.6 }), meta, disc);
+    cyl(2.1, 0.06, V(0, 0.11, 0), mat("#cfd3d8", { metal: 0.8, rough: 0.35 }), meta, disc);
+    // the solder blobs where its leads are soldered on
+    box(0.3, 0.2, 0.3, V(0, 0.16, -0.5), mat("#b9bcc2", { metal: 0.8, rough: 0.3 }), meta, disc);
+    box(0.3, 0.2, 0.3, V(0, 0.08, -1.4), mat("#b9bcc2", { metal: 0.8, rough: 0.3 }), meta, disc);
+  }
+
+  /* an open-frame solenoid lying on its two leads: the steel frame, the coil wound in
+     copper and wrapped in tape, the plunger with its spring, in when pulled */
+  function solenoidModel(p, state, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const y = TOP + 1.2;
+    for (const [end, at, s] of [["a", A, -1], ["b", Z, 1]]) {
+      const x = mid.x + flat.x * 0.5 * s, z = mid.z + flat.z * 0.5 * s;
+      tube([at, V(at.x, TOP + 0.35, at.z), V(x, y, z)], 0.08, mat(s < 0 ? "#c92a2a" : "#17161a", { rough: 0.5 }), { ...meta, end }, parent);
+    }
+    const body = group(V(mid.x, y + 1.0, mid.z), parent);
+    body.rotation.y = yaw;
+    const steel = mat("#b5b9bf", { metal: 0.85, rough: 0.35 });
+    box(3.0, 0.18, 2.0, V(0, -0.95, 0), steel, meta, body); // the frame's base
+    for (const sx of [-1, 1]) box(0.18, 2.0, 2.0, V(sx * 1.45, 0, 0), steel, meta, body); // its ends
+    const coil = cyl(1.7, 2.6, V(0, 0, 0), mat("#b4612c", { metal: 0.6, rough: 0.35 }), meta, body);
+    coil.rotation.z = Math.PI / 2;
+    const tape = cyl(1.74, 1.6, V(0, 0, 0), mat("#e8c547", { rough: 0.6 }), meta, body);
+    tape.rotation.z = Math.PI / 2;
+    // the plunger: in when the coil pulls, out (its spring pushes it) when not
+    const out = state.pulled ? 0 : 0.9;
+    const rod = cyl(0.62, 2.6, V(0.6 + out, 0, 0), steel, meta, body);
+    rod.rotation.z = Math.PI / 2;
+    const head = cyl(1.0, 0.25, V(1.95 + out, 0, 0), steel, meta, body);
+    head.rotation.z = Math.PI / 2;
+    const spring = [];
+    for (let k = 0; k <= 48; k++) {
+      const t = k / 48, a = t * Math.PI * 12;
+      spring.push(V(1.55 + t * (0.3 + out), Math.cos(a) * 0.42, Math.sin(a) * 0.42));
+    }
+    tube(spring, 0.04, steel, meta, body);
+  }
+
+  /* a 5 V relay across the gap: a blue sealed cube with its maker's print */
+  function relayModel(p, state, legs, parent) {
+    const meta = { part: p.id };
+    const cx = legs.reduce((t, l) => t + l.at.x, 0) / legs.length, cz = legs.reduce((t, l) => t + l.at.z, 0) / legs.length;
+    const y0 = TOP + 0.3;
+    const side = kept("relay-side", () => painted("relay-side", 1024, 256, (g, W, H) => {
+      g.fillStyle = "#1d4fb0";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#eef2fb";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      for (const u of [0.125, 0.625]) {
+        g.font = `700 25px ${FONT}`;
+        g.fillText("SRD-05VDC-SL-C", W * u, H * 0.32);
+        g.font = `600 24px ${FONT}`;
+        g.fillText("10A 250VAC", W * u, H * 0.58);
+        g.fillText("10A 30VDC", W * u, H * 0.8);
+      }
+    }, { rough: 0.4 }));
+    const shell = slab(3.8, 3.9, 3.0, 0.12, { side, top: mat("#1d4fb0", { rough: 0.4 }), at: V(cx, y0, cz), bevel: 0.05 });
+    for (const m of [shell.sides, shell.cap]) fit(m, m.material, meta, parent);
+    for (const l of legs) box(0.22, 0.5, 0.1, V(l.at.x, y0 - 0.05, l.at.z), chrome(), meta, parent);
+    label(state.on ? "NO" : "NC", V(cx, y0 + 3.9, cz), 0.6, parent, state.on ? "#2b8a3e" : "#3d3a35", 2);
+  }
+
+  /* an optocoupler: a four-legged white DIP with its type printed on and a dot by leg 1 */
+  function optoModel(p, legs, parent) {
+    const meta = { part: p.id };
+    const cx = legs.reduce((t, l) => t + l.at.x, 0) / legs.length, cz = legs.reduce((t, l) => t + l.at.z, 0) / legs.length;
+    const h = 0.7, y0 = TOP + 0.45, depth = 1.3;
+    const face = kept("opto", () => painted("opto", 256, 192, (g, W, H) => {
+      g.fillStyle = "#eeece6";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#2a2a2e";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `700 54px ${FONT}`;
+      g.fillText("PC817", W / 2, H * 0.45);
+      g.beginPath();
+      g.arc(28, H - 28, 12, 0, Math.PI * 2);
+      g.fill();
+    }, { rough: 0.5 }));
+    const body = slab(1.9, depth, h, 0.06, { side: mat("#eeece6", { rough: 0.55 }), top: face, at: V(cx, y0, cz), bevel: 0.05 });
+    for (const m of [body.sides, body.cap]) fit(m, m.material, meta, parent);
+    for (const l of legs) {
+      const s = Math.sign(l.at.z - cz) || 1, edge = cz + s * depth / 2;
+      box(0.32, 0.07, Math.abs(l.at.z - edge) + 0.05, V(l.at.x, y0 + 0.28, (edge + l.at.z) / 2), chrome(), meta, parent);
+      box(0.22, 0.62, 0.07, V(l.at.x, y0 - 0.04, l.at.z), chrome(), meta, parent);
+    }
+  }
+
   /* a filament bulb: glass over a coiled wire, on a screw base */
   function lamp(p, state, A, Z, flat, parent) {
     const meta = { part: p.id };
@@ -2125,6 +2273,11 @@ export function createModels(scene, B) {
     else if (p.type === "chip") chip(p, state, legs, parent);
     else if (p.type === "solar") solarPanel(p, A, Z, flat, yaw, parent);
     else if (p.type === "bicolor") bicolorLed(p, state, A, Z, flat, parent);
+    else if (p.type === "servo") servoModel(p, state, legs, flat, yaw, parent);
+    else if (p.type === "piezo") piezoDisc(p, A, Z, flat, yaw, parent);
+    else if (p.type === "solenoid") solenoidModel(p, state, A, Z, flat, yaw, parent);
+    else if (p.type === "relay") relayModel(p, state, legs, parent);
+    else if (p.type === "opto") optoModel(p, legs, parent);
     else if (p.type === "rgbcc" || p.type === "rgbca") rgbLed(p, state, legs, flat, parent);
     else if (p.type === "seg7") sevenSeg(p, state, legs, parent);
     else if (p.type === "matrix") dotMatrix(p, state, legs, parent);

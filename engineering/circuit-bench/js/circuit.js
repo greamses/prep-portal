@@ -87,6 +87,20 @@ export const thermOhms = (type, c) => (type === "ntc" ? 10000 * Math.exp(3950 * 
 /* A rain sensor's plate: two combs of copper, not touching. Dry, nothing joins them;
    water lets a little current across, more the wetter it is. */
 export const RAIN = { ohms: [1e7, 20000, 2000], words: ["dry", "wet with a few drops", "soaked"] };
+/* A hobby servo (SG90 size): it takes 4 to 7 V between + and −, and turns its arm to the
+   angle the pulses on its signal wire ask for (the controller's servo block sends them). */
+export const SERVO = { ohms: 500, min: 4, max: 7.5, signal: 1e5 };
+/* A small push-pull solenoid: a 30 ohm coil; past about 0.12 A it pulls its plunger in. */
+export const SOLENOID = { ohms: 30, pulls: 0.12 };
+/* A 5 V relay: a 70 ohm coil that pulls its switch over past 3.75 V and lets it go
+   below 1.5 V; the common contact joins NC (normally closed) or NO (normally open). */
+export const RELAY = { ohms: 70, pull: 3.75, drop: 1.5 };
+/* An optocoupler (PC817): an infrared LED shining on a phototransistor in one sealed
+   package. Past about 1 mA through the LED, the transistor side conducts. */
+export const OPTO = { on: 0.0008, off: 0.0005, ohms: 100 };
+let SERVO_CMD = {}; // a controller pin → the angle the code's servo block last asked for
+/** what the code has asked the servos for: { u3: 90 } */
+export const setServos = (cmd) => { SERVO_CMD = { ...cmd }; };
 export const BREAKER = { ohms: 0.05, trips: 0.5, name: "0.5 A" };
 const SPDT = new Set(["spdt", "slide"]);
 /* boards whose holes take more than one leg, all joined there */
@@ -184,6 +198,14 @@ export function legsOf(p) {
       .concat(["2A", "2COM", "2B"].map((pin, i) => ({ hole: inFx(fx, back + (c + i)), pin })));
   }
   if (p.type === "pot") return [{ hole: p.a }, { hole: p.b }, { hole: wiper(p) }];
+  if (p.type === "servo") return [{ hole: p.a, pin: "−" }, { hole: wiper(p), pin: "+" }, { hole: p.b, pin: "S" }];
+  if (p.type === "relay" || p.type === "opto") {
+    const m = holeAt(p.a), fx = fxOf(p.a);
+    if (!m) return [];
+    const c = +m[2], back = String.fromCharCode(m[1].charCodeAt(0) + 1);
+    const [front, rear] = p.type === "relay" ? [["L1", "COM", "L2"], ["NC", null, "NO"]] : [["A", "K"], ["C", "E"]];
+    return [...front.map((pin, i) => ({ hole: inFx(fx, m[1] + (c + i)), pin })), ...rear.map((pin, i) => ({ hole: inFx(fx, back + (c + i)), pin }))].filter((l) => l.pin);
+  }
   if (RGB.has(p.type)) {
     // four legs in a row: R, the common (the longest leg), G, B
     const m = holeAt(p.a), fx = fxOf(p.a);
@@ -223,6 +245,17 @@ export function inner(p) {
     return [...["a", "b", "c", "d", "e", "f", "g", "dp"].map((k) => led(k, at(k), coms[0].hole, "red")),
       { id: `${p.id}:com`, type: "wire", a: coms[0].hole, b: coms[1].hole, of: p.id }];
   }
+  if (p.type === "servo") {
+    // inside, its motor and driver between + and −; its signal input barely takes any current
+    const legs = legsOf(p);
+    return [{ id: `${p.id}:m`, type: "resistor", a: legs[1].hole, b: legs[0].hole, ohms: SERVO.ohms, of: p.id },
+      { id: `${p.id}:s`, type: "resistor", a: legs[2].hole, b: legs[0].hole, ohms: SERVO.signal, of: p.id }];
+  }
+  if (p.type === "opto") {
+    // the infrared LED, and the phototransistor it shines on (kept under the part's own id)
+    const legs = legsOf(p), at = (pin) => legs.find((l) => l.pin === pin).hole;
+    return [led("ir", at("A"), at("K"), "ir"), p];
+  }
   if (p.type === "matrix") {
     const legs = legsOf(p), at = (pin) => legs.find((l) => l.pin === pin)?.hole, out = [];
     for (let r = 1; r <= 7; r++) for (let c = 1; c <= 5; c++) out.push(led(`${r},${c}`, at(`R${r}`), at(`C${c}`), "red"));
@@ -235,7 +268,7 @@ const opened = (parts) => parts.flatMap((p) => inner(p) || [p]);
 /** the holes a part's legs are in */
 export const legHoles = (p) => legsOf(p).map((l) => l.hole);
 /* the one-way parts: the volts they use up before they let current by, then their resistance */
-const LED_DROPS = { red: 2, yellow: 2.1, green: 2.2, blue: 3 };
+const LED_DROPS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, ir: 1.2 };
 const oneWay = (p) => (p.type === "led" ? [LED_DROPS[p.colour] || 2, 10]
   : p.type === "diode" ? [0.7, 1] : p.type === "buzzer" ? [1.5, 200] : null);
 export const LDR = { light: 300, dark: 50000 };
@@ -248,7 +281,7 @@ const lampOhms = (heat) => LAMP.cold + (LAMP.hot - LAMP.cold) * heat;
 export const MOTOR = { ohms: 60, emf: 8, push: 10.2, drag: 0.333, start: 0.012, rub: 0.06 };
 const ohmsOf = (p, dyn) => (meterOhms(p) ?? (p.type === "dmm" ? DMM.ohms[p.mode || "V"] : p.type === "resistor" || p.type === "knob" ? p.ohms
   : p.type === "lamp" ? lampOhms(dyn.temps.get(p.id) ?? 1) : p.type === "motor" ? MOTOR.ohms
-    : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light)
+    : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light) : p.type === "solenoid" ? SOLENOID.ohms : p.type === "piezo" ? 1e6
       : p.type === "solar" ? (SOLAR.levels[p.light ?? 0] ? SOLAR.ohms / SOLAR.levels[p.light ?? 0] : 1e7)
         : p.type === "ntc" || p.type === "ptc" ? thermOhms(p.type, THERMO.temps[p.temp ?? 1])
           : p.type === "rain" ? RAIN.ohms[p.wet ?? 0] : null));
@@ -294,7 +327,7 @@ export function wiper(p) {
 const closes = (p) => p.type === "wire" || ((p.type === "switch" || p.type === "button") && p.on);
 const R_PIN = 25, PIN_VOLTS = 5, SIGNAL = ["u2", "u3", "u4", "u5"];
 /* the parts that burn out and are left open: LEDs are handled on their own */
-const BREAKS = new Set(["fuse", "chip", "npn", "breaker"]);
+const BREAKS = new Set(["fuse", "chip", "npn", "breaker", "servo"]);
 /* which board, battery or controller a hole is on ("" for the first), and its name there */
 export const fxOf = (hole) => { const i = hole.indexOf("/"); return i < 0 ? "" : hole.slice(0, i); };
 export const localOf = (hole) => hole.slice(hole.indexOf("/") + 1);
@@ -466,6 +499,14 @@ function voltages(parts, on, pins, dyn, st = { npn: new Map(), outs: new Map() }
       if (outs) for (const [pin, high] of outs) join(node(pin)[0], high ? vcc : gnd, 1 / R_OUT);
       continue;
     }
+    if (p.type === "relay" || p.type === "opto") {
+      const legs = legsOf(p), node = (pin) => at(nodeOf(legs.find((l) => l.pin === pin).hole));
+      if (p.type === "relay") {
+        join(node("L1"), node("L2"), 1 / RELAY.ohms); // the coil
+        join(node("COM"), node(st.relay?.has(p.id) ? "NO" : "NC"), 1 / R_WIRE);
+      } else join(node("C"), node("E"), st.opto?.has(p.id) ? 1 / OPTO.ohms : 1e-9);
+      continue;
+    }
     if (SPDT.has(p.type) || p.type === "dpdt") {
       // the common leg of each pole joined to A when off, to B when on
       const legs = legsOf(p), node = (pin) => at(nodeOf(legs.find((l) => l.pin === pin).hole));
@@ -536,7 +577,8 @@ function steady(all, burnt, pins, dyn) {
   const parts = opened(all.filter((p) => !(BREAKS.has(p.type) && burnt.has(p.id)))); // a blown fuse, a burnt chip: a gap
   const valves = parts.filter((p) => oneWay(p) && !burnt.has(p.id));
   const npns = parts.filter((p) => p.type === "npn"), chips = parts.filter((p) => p.type === "chip" && p.chip !== "nano");
-  const on = new Set(), st = { npn: new Map(), outs: new Map(), cc: new Set() };
+  const on = new Set(), st = { npn: new Map(), outs: new Map(), cc: new Set(), relay: new Set(), opto: new Set() };
+  const relays = parts.filter((p) => p.type === "relay"), optos = parts.filter((p) => p.type === "opto");
   const psus = sources(parts).cells.filter((fx) => cellOf(fx).psu);
   let V, settled = false;
   for (let pass = 0; pass < 80 + 2 * valves.length; pass++) {
@@ -570,6 +612,30 @@ function steady(all, burnt, pins, dyn) {
       }
     }
     if (!changed) {
+      // a relay pulls in past its pull-in volts and lets go below its drop-out volts
+      for (const p of relays) {
+        const legs = legsOf(p), v = (pin) => V(nodeOf(legs.find((l) => l.pin === pin).hole));
+        const across = Math.abs(v("L1") - v("L2")), was = st.relay.has(p.id);
+        const next = was ? across > RELAY.drop : across > RELAY.pull;
+        if (next === was) continue;
+        if (next) st.relay.add(p.id); else st.relay.delete(p.id);
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) {
+      // an optocoupler's transistor conducts while its LED shines
+      for (const p of optos) {
+        const legs = legsOf(p), v = (pin) => V(nodeOf(legs.find((l) => l.pin === pin).hole));
+        const ir = on.has(`${p.id}:ir`) ? (v("A") - v("K") - LED_DROPS.ir) / 10 : 0, was = st.opto.has(p.id);
+        const next = was ? ir > OPTO.off : ir > OPTO.on;
+        if (next === was) continue;
+        if (next) st.opto.add(p.id); else st.opto.delete(p.id);
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) {
       // a supply asked for more than its limit holds its current; one whose load lets go goes back to its set volts
       for (const fx of psus) {
         const across = V(inFx(fx, "bat+")) - V(inFx(fx, "bat-")), c = cellOf(fx);
@@ -584,7 +650,18 @@ function steady(all, burnt, pins, dyn) {
   }
   if (!settled) V = voltages(parts, on, pins, dyn, st); // the volts as the parts were left
   const stamped = st.outs;
-  const state = new Map(), loads = new Map(), meters = new Map(), fuses = new Map(), dmms = new Map();
+  const state = new Map(), loads = new Map(), meters = new Map(), fuses = new Map(), dmms = new Map(), piezos = new Map();
+  // which nodes are joined by wires (and closed switches): one piece of metal
+  const root = new Map(), find = (n) => { while (root.has(n) && root.get(n) !== n) n = root.get(n); return n; };
+  for (const p of parts) if (closes(p)) root.set(find(nodeOf(p.a)), find(nodeOf(p.b)));
+  const same = (x, y) => find(x) === find(y);
+  // each servo: the volts it is given, and the angle its signal asks for (null: no pulses)
+  const servos = new Map(all.filter((p) => p.type === "servo" && !burnt.has(p.id)).map((p) => {
+    const legs = legsOf(p), node = (i) => nodeOf(legs[i].hole);
+    const volts = V(node(1)) - V(node(0));
+    const pin = Object.keys(SERVO_CMD).find((k) => sources(parts).unos.some((fx) => same(nodeOf(inFx(fx, k)), node(2))));
+    return [p.id, { volts, angle: pin ? SERVO_CMD[pin] : null }];
+  }));
   for (const p of parts) {
     const across = V(nodeOf(p.a)) - V(nodeOf(p.b));
     const valve = oneWay(p);
@@ -597,8 +674,9 @@ function steady(all, burnt, pins, dyn) {
       dmms.set(p.id, mode === "V" ? across : mode === "mA" ? current * 1000
         : across >= DMM.test * 0.99999 ? Infinity : (across * DMM.ohms.ohm) / (DMM.test - across));
     }
-    if (p.type === "led") state.set(p.id, { current, reversed: across < -0.5, burnt: burnt.has(p.id), of: p.of });
-    else if (["lamp", "motor", "buzzer", "diode"].includes(p.type)) {
+    if (p.type === "led") state.set(p.id, { current, reversed: across < -0.5, burnt: burnt.has(p.id), of: p.of, ir: p.colour === "ir" });
+    if (p.type === "piezo") piezos.set(p.id, across);
+    else if (["lamp", "motor", "buzzer", "diode", "solenoid"].includes(p.type)) {
       loads.set(p.id, { type: p.type, current, reversed: across < -0.5, heat: dyn.temps.get(p.id) ?? 0, spin: dyn.spins.get(p.id) || 0 });
     }
   }
@@ -640,7 +718,8 @@ function steady(all, burnt, pins, dyn) {
   const drawn = V.cells.map((fx) => ({ fx, amps: st.cc.has(fx) ? PSU.limit : (cellOf(fx).volts - (V(inFx(fx, "bat+")) - V(inFx(fx, "bat-")))) / cellOf(fx).ohms }));
   return {
     leds: state,
-    loads, meters, fuses, dmms,
+    loads, meters, fuses, dmms, piezos, servos, relays: st.relay, optos: st.opto,
+    coils: new Map(relays.map((p) => { const legs = legsOf(p), v = (pin) => V(nodeOf(legs.find((l) => l.pin === pin).hole)); return [p.id, Math.abs(v("L1") - v("L2"))]; })),
     battery: Math.max(...drawn.map((d) => d.amps)),
     cellShort: drawn.some((d) => !cellOf(d.fx).psu && !cellOf(d.fx).fgen && d.amps > Math.min(1, 0.8 * cellOf(d.fx).volts / cellOf(d.fx).ohms)),
     // each power supply: the volts and amps on its meters, and whether it is holding its current limit
@@ -720,7 +799,8 @@ export function simulate(parts, burnt = new Set(), pins = {}, dyn = null) {
     // a chip with too many volts, or + and − the wrong way round; a transistor with too much current
     const chip = [...res.chips].find(([id, c]) => (parts.find((p) => p.id === id)?.chip !== "nano") && (c.supply > CHIP_VOLTS.max || c.supply < -0.5));
     const npn = [...res.npns].find(([, t]) => t.ic > NPN.maxC || t.ib > NPN.maxB);
-    const worst = fuse || chip || npn || [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
+    const servo = [...res.servos].find(([, v]) => v.volts > SERVO.max || v.volts < -0.5);
+    const worst = fuse || chip || npn || servo || [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
     if (!worst) break;
     broken.add(worst[0]);
     fresh.push(worst[0]);
@@ -729,12 +809,12 @@ export function simulate(parts, burnt = new Set(), pins = {}, dyn = null) {
   return { ...res, burntNow: fresh, short: res.cellShort || res.supply > 1 || res.pinShort || res.trainerShort };
 }
 
-const lit = (res) => [...res.leds.values()].filter((s) => s.current > 0.0005);
+const lit = (res) => [...res.leds.values()].filter((s) => s.current > 0.0005 && !s.ir); // infrared: nobody sees it
 const isSwitch = (p) => p.type === "switch" || p.type === "button";
 const setSwitches = (parts, on) => parts.map((p) => (isSwitch(p) ? { ...p, on } : p));
 /** The loads of one kind that have enough current to do their job. */
 export const working = (res, type) => [...res.loads.values()]
-  .filter((l) => l.type === type && (type === "motor" ? Math.abs(l.spin) > 0.1 : type === "lamp" ? l.heat > 0.4 : Math.abs(l.current) > 0.004));
+  .filter((l) => l.type === type && (type === "motor" ? Math.abs(l.spin) > 0.1 : type === "lamp" ? l.heat > 0.4 : type === "solenoid" ? Math.abs(l.current) > SOLENOID.pulls : Math.abs(l.current) > 0.004));
 
 /** What to tell the child: { tone: "good" | "warn" | "info", text }. */
 /* what the gates and transistors are doing, in words */
@@ -758,13 +838,28 @@ function chipWords(parts, res) {
     } else if (t && legHoles(p).every((h) => used.get(nodeOf(h)) > 1)) {
       out.push("The transistor is off: its base (B, the middle leg) needs about 0.7 V more than its emitter (E) before current can go from C to E.");
     }
+    if (p.type === "relay" && res.relays) {
+      const coil = res.coils?.get(p.id) || 0;
+      out.push(res.relays.has(p.id) ? "The relay has clicked over: current in its coil makes a magnet that pulls the switch, so COM is joined to NO now."
+        : coil > 1 ? `The relay is resting: its coil gets only ${coil.toFixed(1)} V, and it needs 3.75 V to pull in. A controller pin cannot give the 70 mA a relay coil takes: let the pin switch a transistor, and the transistor switch the coil (with a diode across the coil, pointing to +, for the kick it gives when it lets go).`
+          : "The relay is resting: no current in its coil, so COM is joined to NC.");
+    }
+    if (p.type === "opto" && res.optos) {
+      out.push(res.optos.has(p.id) ? "Inside the optocoupler its infrared LED shines on the transistor, so C and E conduct; yet the two sides share no wire at all, only light." : "The optocoupler's transistor is off: its LED (A to K) has no current, so it is dark inside.");
+    }
+    const sv = res.servos?.get(p.id);
+    if (sv) {
+      out.push(sv.volts < SERVO.min ? `The servo has only ${Math.max(0, sv.volts).toFixed(1)} V: it needs 4 to 7 V between + and − (the 5 V pin is right).`
+        : sv.angle == null ? "The servo has power but no pulses on its signal wire (S), so it holds still. Wire S to a controller pin and use the turn servo block in Code."
+          : `The servo turns its arm to ${sv.angle}°: the controller sends a pulse 50 times a second, and how long each pulse lasts (1 to 2 thousandths of a second) is the angle.`);
+    }
   }
   return out.length ? ` ${out.join(" ")}` : "";
 }
 
 export function explain(parts, res, burnt = new Set(), pins = {}) {
   const extra = res.settled === false ? "" : chipWords(parts, res);
-  const say = (tone, text) => ({ tone, text: tone === "warn" ? text : text + extra });
+  const say = (tone, text) => ({ tone, text: tone === "warn" ? text : (text + extra).trim() });
   const fuseGone = parts.some((p) => p.type === "fuse" && (burnt.has(p.id) || res.burntNow.includes(p.id)));
   const tripped = parts.some((p) => p.type === "breaker" && (burnt.has(p.id) || res.burntNow.includes(p.id)));
   const limited = [...(res.psus || [])].find(([, s]) => s.cc);
@@ -786,6 +881,8 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (fuseGone) return say("warn", "The fuse blew! Far more current than 1 amp tried to go through it, so its thin wire melted and opened the circuit before anything else could get hot. Find the short, then tap the fuse to fit a new one.");
   const gone = parts.find((p) => (p.type === "chip" || p.type === "npn") && (burnt.has(p.id) || res.burntNow.includes(p.id)));
   const gen = [...new Set(parts.flatMap((p) => legsOf(p).map(({ hole }) => hole)).filter((h) => isPost(h) && kindOfHole(h) === "battery" && cellOf(fxOf(h)).fgen).map(fxOf))].map(cellOf)[0];
+  const servoGone = parts.find((p) => p.type === "servo" && (burnt.has(p.id) || res.burntNow.includes(p.id)));
+  if (servoGone) return say("warn", "The servo burnt out: it takes 4 to 7 V, and that was too much (or + and − were swapped). Power it from the controller's 5 V pin, then tap it to fit a new one.");
   if (gone?.type === "npn") return say("warn", "The transistor burnt out: far too much current went through it. Always put a resistor (1 kΩ or so) in the wire to its base, and never join its legs straight across the battery. Tap it to fit a new one.");
   if (gone) return say("warn", `The ${CHIPS[gone.chip].name} chip burnt out. Chips like it work on 2 to 6 volts between VCC and GND: a 9 V battery is too much, and + and − must not be swapped. Power it from the controller's 5 V or the 4.5 V battery pack, then tap the chip to fit a new one.`);
   if (res.burntNow.length || [...res.leds.keys()].some((id) => burnt.has(id))) {
@@ -802,7 +899,7 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
     const ma = Math.max(...on.map((s) => s.current)) * 1000;
     return say("good", `It lights! ${ma.toFixed(0)} mA is going through the LED. ${ma < 7.5 ? "A big resistor lets only a little through, so it is dim." : "A smaller resistance would make it brighter, a bigger one dimmer."}`);
   }
-  const doing = [["lamp", "The bulb glows"], ["motor", "The motor spins"], ["buzzer", "The buzzer sounds"]]
+  const doing = [["lamp", "The bulb glows"], ["motor", "The motor spins"], ["buzzer", "The buzzer sounds"], ["solenoid", "The solenoid snaps its plunger in"]]
     .filter(([type]) => working(res, type).length).map(([, text]) => text);
   if (doing.length) return say("good", `${doing.join(". ")}! The current has a whole loop to go round.`);
   const wired = (post) => parts.some((p) => localOf(p.a) === post || localOf(p.b) === post);
@@ -818,6 +915,9 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (glowing.length && !res.leds.size && ![...res.loads.values()].some((l) => l.type !== "diode")) {
     return say("good", `The trainer's lamp${glowing.length > 1 ? "s" : ""} ${glowing.join(" and ")} ${glowing.length > 1 ? "are" : "is"} lit: ${glowing.length > 1 ? "those inputs are" : "that input is"} high (above 2.5 V). A lamp that is dark reads low (0).`);
   }
+  const piezo = parts.find((p) => p.type === "piezo");
+  if (piezo && !res.leds.size) return say("info", `The piezo speaker has ${Math.abs(res.piezos.get(piezo.id) || 0).toFixed(1)} V across it, but a piezo only clicks when the volts CHANGE: a steady voltage just bends its disc once and holds it. Feed it from the function generator, or switch a pin on and off with code, and it clicks with every change.`);
+  if (parts.some((p) => ["servo", "relay", "opto"].includes(p.type)) && !res.leds.size && ![...res.loads.values()].some((l) => l.type !== "diode")) return say("info", extra ? "" : "Wire it up to power.");
   if (!res.leds.size && ![...res.loads.values()].some((l) => l.type !== "diode")) return say("info", "Now add something that uses the electricity: an LED, a bulb, a buzzer or a motor.");
   if (parts.some((p) => isSwitch(p) && !p.on)) {
     const closed = simulate(setSwitches(parts, true), burnt, pins);
@@ -827,6 +927,7 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   }
   const weak = (type) => [...res.loads.values()].some((l) => l.type === type && Math.abs(l.current) > 0.004);
   if (weak("lamp")) return say("info", "Current is going round, but too little to heat the filament until it glows. A bulb needs far more current than an LED: try a smaller resistor, or none.");
+  if (weak("solenoid")) return say("info", "Current goes through the solenoid's coil, but too little to pull the plunger in: it needs about 0.12 A. Try more volts, or no resistor.");
   if (weak("motor")) return say("info", "Current is going round, but too little to start the motor turning: it only hums. Try a smaller resistor, or none.");
   if ([...res.loads.values()].some((l) => l.type === "buzzer" && l.reversed)) return say("warn", "The buzzer is the wrong way round. Its + leg goes toward the battery's +.");
   const backwards = (p) => [...res.leds].some(([id, s]) => s.of === p.id && s.reversed) && ![...res.leds].some(([id, s]) => s.of === p.id && s.current > 0.0005);
@@ -934,6 +1035,12 @@ export const CHALLENGES = [
     id: "seven", title: "Show the number 7 on the 7-segment display",
     met: (parts, res) => parts.some((p) => p.type === "seg7" && ["a", "b", "c", "d", "e", "f", "g"].every((k) => ((res.leds.get(`${p.id}:${k}`)?.current || 0) > 0.0005) === ["a", "b", "c"].includes(k))),
   },
+  { id: "servo", title: "Turn a servo to 90 degrees with code", met: (parts, res) => [...(res.servos || new Map()).values()].some((v) => v.angle === 90 && v.volts >= SERVO.min) },
+  {
+    id: "relay", title: "Switch a bulb or motor on with a relay, from a controller pin",
+    met: (parts, res, burnt, pins) => Object.keys(pins).length > 0 && (res.relays?.size || 0) > 0 && working(res, "lamp").length + working(res, "motor").length > 0,
+  },
+  { id: "opto", title: "Light an LED through an optocoupler: two circuits joined only by light", met: (parts, res) => (res.optos?.size || 0) > 0 && lit(res).length > 0 },
   { id: "breaker", title: "Trip the circuit breaker with too much current, then reset it", met: (parts, res, burnt) => parts.some((p) => p.type === "breaker" && (burnt.has(p.id) || res.burntNow.includes(p.id))) },
 ];
 

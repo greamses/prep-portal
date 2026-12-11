@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
@@ -12,14 +12,14 @@ import { drawDiagram } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { bicolor: 1, rgbcc: 3, rgbca: 3, spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
+const SPAN = { servo: 2, piezo: 2, solenoid: 3, bicolor: 1, rgbcc: 3, rgbca: 3, spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
 /* the parts whose legs are fixed in a row: they move whole */
-const RIGID = ["pot", "npn", "chip", "spdt", "slide", "dpdt", "rgbcc", "rgbca", "seg7", "matrix"];
+const RIGID = ["pot", "npn", "chip", "spdt", "slide", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto"];
 /* parts that sit across the middle gap (legs in rows e and f), and how many columns long */
-const STRADDLE = { chip: (v) => chipSpan(v.chip), dpdt: () => 3, seg7: () => 5, matrix: () => 7 };
+const STRADDLE = { chip: (v) => chipSpan(v.chip), dpdt: () => 3, seg7: () => 5, matrix: () => 7, relay: () => 3, opto: () => 2 };
 const straddles = (type) => type in STRADDLE;
 /* parts a tap fits new once they have burnt out or tripped */
-const RENEW = ["fuse", "chip", "npn", "breaker"];
+const RENEW = ["fuse", "chip", "npn", "breaker", "servo"];
 const TURNS = [100, 1000, 4700, 10000]; // what the dimmer knob clicks through
 const SIDED = ["led", "buzzer", "diode"];
 const IDLE = "Drag a part onto the board. For power, drop a wire on a battery stud, then drag its other end into a hole.";
@@ -70,6 +70,11 @@ const TOOLS = {
   rgbca: "An RGB LED, common anode: red, green and blue LEDs in one dome. Legs: R, the long common one (+), G, B. Join each colour's leg to − through its own resistor; mix them to make other colours (all three: white).",
   seg7: "A 7-segment display, common cathode: seven LED bars a to g (and a decimal point) make any figure. It sits across the middle gap. Its middle legs (−) go to −; light a segment by feeding its leg from + through a resistor.",
   matrix: "A 5×7 dot matrix: 35 LEDs in rows and columns. It sits across the middle gap. The front legs are the 7 rows (+), the back legs the 5 columns (−): feed a row through a resistor and join a column to −, and that dot lights.",
+  servo: "A servo: a motor with a gearbox and a sensor that turns its arm to an angle (0 to 180°) and holds it there. Legs: − (brown), + (red, 4 to 7 V: the 5 V pin), S (the signal). The angle comes from pulses on S: use the turn servo block in Code.",
+  piezo: "A piezo speaker: a brass disc with a crystal layer that bends when volts are put across it. A steady voltage only bends it once; it clicks each time the volts change, so it needs AC, or a pin switched on and off.",
+  solenoid: "A solenoid: a coil of wire round a steel plunger. Enough current (about 0.12 A) makes the coil a magnet that snaps the plunger in; a spring pushes it out again. Door locks and pinball flippers work like this.",
+  relay: "A relay: a switch worked by a magnet. It sits across the middle gap. Its coil legs are the two outer front legs; current there (3.75 V or more) pulls the switch from NC over to NO, with a click. COM is the middle front leg; NC and NO are at the back.",
+  opto: "An optocoupler (PC817): an infrared LED (A +, K −, front legs) shining on a phototransistor (C, E, back legs), sealed in one package. One circuit switches another with no wire between them, only light.",
   npn: "An NPN transistor: a switch worked by current. A small current into its base (B, the middle leg) lets a much bigger one in at the collector (C) and out at the emitter (E). Always put a resistor in the base wire.",
 };
 /* what each chip is, said when it is picked up */
@@ -98,7 +103,7 @@ let bench = null;
 let program = [], blocks = null; // the code's steps, and the saved workspace
 let trainerNow = new Map(); // a logic trainer's lamp post → lit
 let psusNow = new Map(); // a power supply → { volts, amps, cc }
-let pins = {}, runner = null, timer = null, wasLit = false, blinks = 0;
+let pins = {}, servos = {}, runner = null, timer = null, wasLit = false, blinks = 0;
 
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
@@ -126,6 +131,29 @@ function buzz(on) {
   soft.gain.value = 0.04;
   tone.connect(soft).connect(audio.destination);
   tone.start();
+}
+
+/* a short click: a piezo bending as its volts change, or a relay's contacts slamming over */
+function click(kind) {
+  if (!audio) return;
+  const now = audio.currentTime, osc = audio.createOscillator(), soft = audio.createGain();
+  osc.type = kind === "relay" ? "triangle" : "square";
+  osc.frequency.value = kind === "relay" ? 700 : 3200;
+  soft.gain.setValueAtTime(kind === "relay" ? 0.12 : 0.05, now);
+  soft.gain.exponentialRampToValueAtTime(0.0001, now + (kind === "relay" ? 0.03 : 0.012));
+  osc.connect(soft).connect(audio.destination);
+  osc.start(now);
+  osc.stop(now + 0.04);
+}
+const heard = { piezo: new Map(), relays: new Set() };
+function listen(res) {
+  for (const [id, v] of res.piezos || []) {
+    if (Math.abs(v - (heard.piezo.get(id) ?? 0)) > 1) click("piezo");
+    heard.piezo.set(id, v);
+  }
+  const now = res.relays || new Set();
+  if ([...now].some((id) => !heard.relays.has(id)) || [...heard.relays].some((id) => !now.has(id))) click("relay");
+  heard.relays = new Set(now);
 }
 
 const keep = () => {
@@ -201,6 +229,7 @@ function live(dt) {
   for (const p of parts) if (p.type === "lamp" && !dyn.temps.has(p.id)) dyn.temps.set(p.id, 0); // a new bulb starts cold
   const now = running ? simulate(parts, burnt, pins, dyn) : null;
   const next = step(parts, now, dyn, dt);
+  if (waving && now && !now.short) listen(now);
   if (waving && now && !now.short) {
     // the generator has moved on: the LEDs follow its wave
     ledsFrom(now);
@@ -272,14 +301,23 @@ function metersLook() {
 
 function update({ quiet = false } = {}) {
   setSupplies(fixtures);
+  setServos(servos);
   leds = new Map();
   let res = null;
   if (running) {
     res = simulate(parts, burnt, pins);
     trainerNow = res.short ? new Map() : res.trainer;
     psusNow = res.psus;
+    listen(res);
+    // a servo turns to the angle its pulses ask for, and stays there
+    for (const p of parts) {
+      const sv = res.servos.get(p.id);
+      if (sv && sv.angle != null && sv.volts >= SERVO.min) p.angle = sv.angle;
+    }
     res.burntNow.forEach((id) => burnt.add(id));
     ledsFrom(res);
+    for (const p of parts) if (p.type === "solenoid") leds.set(p.id, { pulled: working(res, "solenoid").some((l) => res.loads.get(p.id) === l) });
+    for (const p of parts) if (p.type === "relay") leds.set(p.id, { on: res.relays.has(p.id) });
     reading.clear();
     for (const [id, v] of res.meters) reading.set(id, v);
     dmmNow.clear();
@@ -293,6 +331,8 @@ function update({ quiet = false } = {}) {
     say(note.text + (res.short ? "" : meterWords(res)), note.tone);
   } else {
     trainerNow = new Map();
+    heard.piezo.clear();
+    heard.relays = new Set();
     psusNow = new Map(fixtures.filter((f) => f.kind === "psu").map((f) => [f.id, { volts: f.volts ?? 5, amps: 0, cc: false }]));
     reading.clear();
     dmmNow.clear();
@@ -329,7 +369,7 @@ function pick(name, value = {}) {
 
 const defaults = (type) => ({
   resistor: { ohms: 330 }, led: { colour: "red" }, switch: { on: false }, button: { on: false },
-  knob: { ohms: TURNS[0] }, ldr: { dark: false }, solar: { light: 0 }, ntc: { temp: 1 }, ptc: { temp: 1 }, rain: { wet: 0 }, pot: { turn: 0.5 }, dmm: { mode: "V" }, chip: { chip: "and" },
+  knob: { ohms: TURNS[0] }, ldr: { dark: false }, servo: { angle: 90 }, solar: { light: 0 }, ntc: { temp: 1 }, ptc: { temp: 1 }, rain: { wet: 0 }, pot: { turn: 0.5 }, dmm: { mode: "V" }, chip: { chip: "and" },
 }[type] || {});
 const newPart = (type, a, b, extra = variant) => ({ id: `p${nextId}`, type, a, b, ...defaults(type), ...extra });
 
@@ -642,6 +682,7 @@ function pointerUp(e) {
       if (["spdt", "slide"].includes(part.type) && !running) say(`The middle leg is joined to ${part.on ? "B" : "A"} now.`);
       if (part.type === "dpdt" && !running) say(`Both middle legs are joined to their ${part.on ? "B" : "A"} legs now.`);
       if (part.type === "npn" && !running) say("A new transistor is in its place.");
+      if (part.type === "servo" && !running) say("A new servo is in its place.");
       if (part.type === "dmm" && !running) say(`The multimeter is on ${DMM_WORDS[part.mode]}. Press Simulate to switch it on.`);
       return;
     }
@@ -873,6 +914,7 @@ function stopCode() {
   clearTimeout(timer);
   runner = null;
   pins = {};
+  servos = {};
   wasLit = false;
   blinks = 0;
 }
@@ -880,7 +922,7 @@ function stopCode() {
 function startCode() {
   stopCode();
   if (!program.length) return;
-  const mine = (runner = run(program, pins, (pin) => simulate(parts, burnt, pins).high[pin]));
+  const mine = (runner = run(program, pins, (pin) => simulate(parts, burnt, pins).high[pin], servos));
   const next = () => {
     if (runner !== mine) return;
     const step = mine.next();

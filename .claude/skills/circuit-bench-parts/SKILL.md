@@ -83,7 +83,7 @@ Batch 1 boards ✔ (2026-12-11): strip, perf, PCB (VCC/GND planes), peg board, l
 Batch 2 ✔: SPDT, DPDT (straddles e/f like a chip), slide switch, resettable breaker (0.5 A, tap resets), bench PSU (0–12 V knob by tap, 1 A CC limit, LCD drawn in bench.show)
 Batch 3 ✔: function generator (fixture "fgen", ±5 V behind 50 Ω, tap cycles FGEN.modes; time = setClock() from main live()), solar panel (emf+ohms by light, tap), NTC/PTC (thermOhms, tap temp), rain plate (RAIN.ohms, tap wet)
 Batch 4 ✔: bi-colour LED, RGB LED (rgbcc / rgbca, 4 legs in a row), 7-segment (seg7, CC, straddles 5), 5×7 dot matrix (straddles 7). Many-LED parts open up via `inner(p)` into LEDs "id:key"; main `gather()` folds them back into `look.inner`
-Batch 5: servo, piezo speaker, solenoid, relay SPDT, optocoupler (DC motor exists)
+Batch 5 ✔: servo (3 legs −,+,S; code block cb_servo → servos map → setServos; angle kept on p.angle), piezo (clicks on change, listen()), solenoid (load, pulls >0.12 A), relay (straddles 3, st.relay pass, click), optocoupler (straddles 2, inner IR LED + st.opto pass)
 Batch 6: ceramic + electrolytic capacitor, inductor, transformer up/down, zener (rectifier diode exists)
 Batch 7: PNP, N-MOSFET, 555 timer, more 7400 gates, op-amp LM741/LM358, BCD→7-seg decoder
 Batch 8: mini oscilloscope / logic analyser, logic probe

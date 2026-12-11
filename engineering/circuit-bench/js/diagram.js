@@ -8,7 +8,7 @@
 import { nodeOf, wiper, isPost, kindOfHole, fxOf, inFx, legHoles, legsOf, familyOf, CELLS, CHIPS, cellOf } from "./circuit.js";
 import { PINS } from "./models.js";
 
-const SIZE = { bicolor: 1.5, solar: 1.6, ntc: 1.9, ptc: 1.9, rain: 1.8, spdt: 1.6, slide: 1.6, breaker: 1.6, npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
+const SIZE = { piezo: 1.4, solenoid: 1.9, bicolor: 1.5, solar: 1.6, ntc: 1.9, ptc: 1.9, rain: 1.8, spdt: 1.6, slide: 1.6, breaker: 1.6, npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
 const LED_FILL = { red: "#e03131", yellow: "#f2b705", green: "#2f9e44", blue: "#1c7ed6" };
 const PAPER = "var(--surface-primary, #fffdf8)";
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -78,7 +78,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const grow = (x, y, m = 0) => { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); y0 = Math.min(y0, y - m); y1 = Math.max(y1, y + m); };
 
-  const MANY = ["chip", "dpdt", "rgbcc", "rgbca", "seg7", "matrix"];
+  const MANY = ["chip", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto"];
   for (const p of parts) for (const h of (MANY.includes(p.type) ? legHoles(p) : [p.a, p.b])) touch(nodeOf(h), at(h));
 
   /* the batteries and controllers that something is wired to */
@@ -142,7 +142,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   for (const p of parts) {
     if (p.type === "chip") { chipBox(p, at, out, grow, burnt.has(p.id)); continue; }
     if (p.type === "dpdt") { dpdtSymbol(p, at, out, grow); continue; }
-    if (["rgbcc", "rgbca", "seg7", "matrix"].includes(p.type)) { pinBox(p, at, out, grow, { rgbcc: "RGB (CC)", rgbca: "RGB (CA)", seg7: "7-SEG", matrix: "5×7 DOTS" }[p.type]); continue; }
+    if (["rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto"].includes(p.type)) { pinBox(p, at, out, grow, { rgbcc: "RGB (CC)", rgbca: "RGB (CA)", seg7: "7-SEG", matrix: "5×7 DOTS", servo: "SERVO", relay: "RELAY", opto: "OPTO" }[p.type]); continue; }
     const A = at(p.a), Z = at(p.b);
     const len = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
     const s = p.type === "wire" ? 0 : Math.min(SIZE[p.type] || 1.4, Math.max(len - 0.25, 0.8));
@@ -309,6 +309,18 @@ function symbol(p, len, s, look, broken, wipe) {
         g += `<path d="M${r2(-h * 0.6)} 0L${r2(-h * 0.25)} ${r2(bar)}"/>` + arrow(h * 0.25, bar, h * 0.6, 0);
         if (broken) g += `<path d="M${r2(-h * 0.7)} ${r2(-h * 0.7)}L${r2(h * 0.7)} ${r2(h * 0.7)}M${r2(-h * 0.7)} ${r2(h * 0.7)}L${r2(h * 0.7)} ${r2(-h * 0.7)}" stroke="#c92a2a"/>`;
         return g;
+      }
+      case "piezo": {
+        // the crystal between its two plates
+        const w = h * 0.25;
+        return leads(len, h * 0.5) + `<path d="M${r2(-h * 0.5)} ${r2(-h * 0.55)}V${r2(h * 0.55)}M${r2(h * 0.5)} ${r2(-h * 0.55)}V${r2(h * 0.55)}"/><rect x="${r2(-w)}" y="${r2(-h * 0.4)}" width="${r2(2 * w)}" height="${r2(h * 0.8)}" fill="${PAPER}"/>`;
+      }
+      case "solenoid": {
+        // a coil (a row of loops) with the plunger's bar along it
+        const n = 4, w = h * 0.8, r = w / n / 2;
+        let d = `M${r2(-w)} 0`;
+        for (let k = 0; k < n; k++) d += `A${r2(r)} ${r2(r)} 0 0 1 ${r2(-w + (2 * k + 2) * r)} 0`;
+        return leads(len, w) + `<path d="${d}"/><path d="M${r2(-w)} ${r2(r + 0.18)}H${r2(w * 1.2)}" stroke-width="0.14"/>`;
       }
       case "bicolor": {
         // two LEDs side by side, facing opposite ways
