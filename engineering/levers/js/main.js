@@ -35,9 +35,11 @@ const S = () => SETUPS[state.mode];
 const top = () => S().mid + S().tall / 2;
 const bottom = () => S().mid - S().tall / 2;
 const knot = () => bottom() - 0.25;
+const EYE = 0.42; // the hook's eye, above the top of the rule
 
 /* ── the state ───────────────────────────────────────────────── */
-let state = { mode: "hang", pivot: 0, scale: null, loops: [], plates: [], masses: [] }, nextId = 1, done = new Set();
+const fresh = (mode = "hang") => ({ mode, pivot: 0, rider: null, balance: false, lift: 0, loops: [], plates: [], masses: [] });
+let state = fresh(), nextId = 1, done = new Set();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
   if (saved?.state?.loops) ({ state, nextId } = saved);
@@ -54,13 +56,24 @@ try {
     }
   }
   if (saved?.done) done = new Set(saved.done);
-} catch { /* a fresh rule */ }
+  if (state.rider === undefined) {
+    // an older bench put the balance straight on a mark: give it a hook there
+    state.rider = state.scale ?? null;
+    state.balance = state.rider !== null;
+    state.lift = null; // held where it keeps the rule level, worked out once
+  }
+  delete state.scale;
+} catch { state = fresh(); }
 const keep = () => {
   try { localStorage.setItem(KEY, JSON.stringify({ state, nextId, done: [...done] })); } catch { /* not kept */ }
 };
 
 /* where a loop is now: where the finger is sliding it, or its mark */
 const markOf = (loop) => (held?.loop === loop.id && !held.off && held.slide !== undefined ? held.slide : loop.at);
+/* where the hook is now: where the finger is sliding it, or its mark */
+const riderAt = () => (held?.rider && !held.off && held.slide !== undefined ? held.slide : state.rider);
+/* where the balance pulls, if it hangs on the hook */
+const scaleMark = () => (state.balance && state.rider !== null && !(held?.rider && held.off) && !(held?.scale && held.away) ? riderAt() : null);
 const loopOf = (plate) => state.loops.find((l) => l.id === plate.loop);
 const plateOn = (loop) => state.plates.find((p) => p.loop === loop.id);
 const massesOn = (plate) => state.masses.filter((m) => m.plate === plate.id);
@@ -68,12 +81,11 @@ const loopAt = (mark) => state.loops.find((l) => l.at === mark);
 const pile = (plate) => massesOn(plate).reduce((n, m) => n + m.kg * DISC, 0);
 
 let stage = null, bits = null, res = null;
-let drawn = null, beam = null, standNode = null, scale = null;
+let drawn = null, beam = null, standNode = null, scale = null, riderNode = null;
 const rigs = new Map(); // loop id → { node, plateNode, discs: Map, swing, speed, lastX, lastV }
 const loopMeshes = new Map(); // loop id → its loop drawn on the rule
 const adrift = new Set(); // nodes lifted off their parents while carried
 let angle = 0, turn = 0; // the rule: radians (+ lifts the right end), and how fast it turns
-let hand = null; // where the hand holds the balance
 let framed = null; // what the view was set for
 let held = null; // what the finger is carrying: { loop | plate | mass | pivot | scale, to, node }
 
@@ -91,7 +103,7 @@ const hanging = () => state.masses.filter((m) => !carried(m)).map((m) => {
   const plate = state.plates.find((p) => p.id === m.plate), loop = plate && loopOf(plate);
   return loop ? { id: m.id, kg: m.kg, at: markOf(loop) } : null;
 }).filter(Boolean);
-const forSums = () => ({ weights: hanging(), pivot: state.pivot, scale: state.scale });
+const forSums = () => ({ weights: hanging(), pivot: state.pivot, scale: scaleMark() });
 
 const xOf = (mark) => mark * GAP;
 const figure = (n) => +n.toFixed(2);
@@ -110,11 +122,20 @@ function loads() {
   return list;
 }
 
+/* where the hand holds the ring: straight above the hook, as high as it was lifted */
+function hand() {
+  const m = scaleMark();
+  if (m === null) return null;
+  const at = world(along(m), top() + EYE, 0);
+  return { x: at.x, y: at.y + SPRING.rest + state.lift };
+}
+
 function spring() {
-  if (!hand || state.scale === null || held?.scale) return null;
-  const bx = along(state.scale);
-  const hook = world(bx, top() + 0.12);
-  const dx = hand.x - hook.x, dy = hand.y - hook.y, len = Math.hypot(dx, dy);
+  const h = hand();
+  if (!h) return null;
+  const bx = along(scaleMark()), hand_ = h;
+  const hook = world(bx, top() + EYE);
+  const dx = hand_.x - hook.x, dy = hand_.y - hook.y, len = Math.hypot(dx, dy);
   const stretch = len - SPRING.rest;
   return { hook, stretch, pull: Math.max(0, stretch) * SPRING.stiff, ux: dx / len, uy: dy / len, bx };
 }
@@ -158,13 +179,10 @@ function physics(dt) {
   return Math.abs(turn) > 0.001 || !resting;
 }
 
-/* the hand holds the balance where it keeps the rule level */
-function holdLevel() {
-  if (state.scale === null) { hand = null; return; }
-  const at = world(along(state.scale), top() + 0.12, 0);
-  const need = res.need !== null && res.need > 0 ? res.need : 0;
-  hand = { x: at.x, y: at.y + SPRING.rest + need / SPRING.stiff };
-}
+/* the pull, read off the balance, if the rule were level */
+const levelPull = () => Math.max(0, state.lift) * SPRING.stiff;
+/* the balance is lifted to just the height that holds the rule level */
+const atLevel = () => res && res.need !== null && res.need >= 0 && Math.abs(levelPull() - res.need) < 1e-6;
 
 /* ── the models ──────────────────────────────────────────────── */
 const box = (w, h, d, at, material, meta, parent) => bits.put(
@@ -321,6 +339,23 @@ function loopOnRule(loop, parent) {
   const tie = stage.B.MeshBuilder.CreateSphere("knot", { diameter: 0.2, segments: 8 }, stage.scene);
   bits.put(tie, V(x, knot(), 0), cord(), { loop: loop.id }, hoop);
   loopMeshes.set(loop.id, hoop);
+}
+
+/* a steel hook that clips over the rule and slides along it, an eye on top */
+function riderModel(parent, meta) {
+  const { B, V } = stage;
+  const node = new B.TransformNode("rider", stage.scene);
+  node.parent = parent;
+  const { tall, deep, mid } = S();
+  const metal = stage.models.mat("#aeb4bc", { metal: 0.9, rough: 0.3 });
+  const wrap = Math.min(tall * 0.7, 0.5);
+  for (const z of [-deep / 2 - 0.04, deep / 2 + 0.04]) box(0.34, wrap, 0.05, V(0, top() - wrap / 2 + 0.02, z), metal, meta, node);
+  box(0.34, 0.06, deep + 0.13, V(0, top() + 0.03, 0), metal, meta, node);
+  rod(0.12, 0.12, V(0, top() - wrap / 2, -deep / 2 - 0.1), stage.models.mat("#e0b550", { metal: 0.9, rough: 0.3 }), meta, node, "z"); // its thumb screw
+  rod(0.07, EYE - 0.2, V(0, top() + 0.06 + (EYE - 0.2) / 2, 0), metal, meta, node);
+  const eye = B.MeshBuilder.CreateTorus("eye", { diameter: 0.28, thickness: 0.06, tessellation: 20 }, stage.scene);
+  bits.put(eye, V(0, top() + EYE - 0.08, 0), metal, meta, node).rotation.x = Math.PI / 2;
+  return node;
 }
 
 /* ── slotted masses ──────────────────────────────────────────── */
@@ -558,7 +593,9 @@ function build() {
     loopOnRule(loop, beam);
     rigs.set(loop.id, rig(loop, drawn));
   }
-  if (state.scale !== null) scale = bits.springBalance(drawn, { scale: true });
+  riderNode = null;
+  if (state.rider !== null) riderNode = riderModel(beam, { rider: true });
+  if (state.balance && state.rider !== null) scale = bits.springBalance(drawn, { scale: true });
   stage.cast(drawn);
   // a thread is thin: give each one an unseen, fatter handle to take hold of
   for (const loop of state.loops) {
@@ -567,6 +604,10 @@ function build() {
     bits.put(grip, stage.V(0, -THREAD / 2 + 0.1, 0), null, meta, rigs.get(loop.id).node).isVisible = false;
     const ring = stage.B.MeshBuilder.CreateBox("grip", { width: 0.7, height: tall + 0.7, depth: deep + 0.5 }, stage.scene);
     bits.put(ring, stage.V(along(loop.at), mid - 0.1, 0), null, meta, loopMeshes.get(loop.id)).isVisible = false;
+  }
+  if (riderNode) {
+    const grip = stage.B.MeshBuilder.CreateBox("grip", { width: 0.8, height: S().tall + EYE + 0.6, depth: S().deep + 0.6 }, stage.scene);
+    bits.put(grip, stage.V(0, top() + EYE / 2 - S().tall / 2, 0), null, { rider: true }, riderNode).isVisible = false;
   }
   place(0);
 }
@@ -593,9 +634,11 @@ function place(dt) {
     r.node.position.set(at.x, at.y, 0);
     r.node.rotation.z = r.swing;
   }
+  if (riderNode && !(held?.rider && held.off)) riderNode.position.x = along(riderAt());
   if (scale) {
-    const s = spring();
-    if (held?.scale) { if (held.to) scale.set(held.to, 0, 0, -1); } else scale.set(stage.V(hand.x, hand.y, 0), s ? s.stretch : 0, s ? s.pull : 0, -1);
+    const s = spring(), h = hand();
+    if (h) scale.set(stage.V(h.x, h.y, 0), s ? s.stretch : 0, s ? s.pull : 0, -1);
+    else if (held?.to) scale.set(stage.V(held.to.x, held.to.y + (held.rider ? SPRING.rest + EYE : 0.4), 0), 0, 0, -1); // carried with its hook, or away
   }
   // whatever is being carried follows the finger
   if (held?.node && held.to) {
@@ -612,29 +655,49 @@ function place(dt) {
 const swaying = () => [...rigs.values()].some((r) => Math.abs(r.swing) > 2e-4 || Math.abs(r.speed) > 2e-3);
 
 /* ── what the bench says ─────────────────────────────────────── */
-function update() {
+function tell() {
   const sums = forSums();
   res = solve(sums);
-  holdLevel();
+  if (state.lift === null) state.lift = res.need > 0 ? res.need / SPRING.stiff : 0; // an older bench
+  const pulling = sums.scale !== null;
+  if (pulling) {
+    // what the balance does is up to the hand: it holds the rule level only when lifted just enough
+    const level = atLevel();
+    res.holds = level;
+    res.pull = level ? res.need : 0;
+  }
   for (const c of CHALLENGES) if (c.met(sums, res)) done.add(c.id);
   drawChallenges(CHALLENGES, done);
   const own = state.pivot ? ` The rule's own ${BEAM} kg pulls down at its middle, ${Math.abs(state.pivot)} marks from the pivot.` : "";
   const sum = `Moments: left ${figure(res.left)}, right ${figure(res.right)} (kg × marks from the pivot).${own}`;
   const bare = state.plates.find((p) => !massesOn(p).length);
   const loose = state.loops.find((l) => !plateOn(l));
-  if (!state.loops.length && state.scale === null && !state.pivot) {
-    say("Drag a thread loop onto the rule, hang a plate on the thread, then put masses on the plate. A spring balance pulls the rule up.");
-  } else if (!sums.weights.length && state.scale === null) {
+  const away = pulling ? Math.abs(sums.scale - state.pivot) : 0;
+  if (!state.loops.length && state.rider === null && !state.pivot) {
+    say("Drag a thread loop onto the rule, hang a plate on the thread, then put masses on the plate. To pull the rule up, slide a hook onto it and hang the spring balance on the hook.");
+  } else if (state.rider !== null && !state.balance) {
+    say("Now hang the spring balance on the hook: drag it from the parts onto the rule. Slide the hook along the rule to move it.");
+  } else if (pulling && res.need === null) {
+    say("The hook is right over the pivot, so pulling there turns nothing. Slide the hook along the rule, away from the pivot.", "warn");
+  } else if (pulling && res.need < 0) {
+    say(`${sum} Pulling up here would only lift the side that is already up. Slide the hook to the other side of the pivot.`, "warn");
+  } else if (pulling && res.holds) {
+    const k = kind(sums), load = sums.weights.reduce((n, w) => n + w.kg, 0);
+    say(`Level. The balance reads ${figure(res.need)} kg, ${away} marks from the pivot: ${figure(res.need)} × ${away} = ${figure(res.need * away)}, the same turning the masses${state.pivot ? " and the rule" : ""} give the other way.${load ? ` It holds up ${load} kg.` : ""}${k ? ` This is a class ${k} lever.` : ""}`, "good");
+  } else if (pulling) {
+    say(levelPull() < res.need
+      ? "Pull the spring balance: drag it up, a little at a time, until the rule is level. Then read the balance."
+      : "You are pulling too hard: the rule tips the other way. Let the balance down a little.");
+  } else if (!sums.weights.length) {
     say(loose ? "Now drag a plate onto the thread to hang it." : bare ? "Now put masses on the plate." : sum);
-  } else if (state.scale !== null && res.holds) {
-    const load = sums.weights.reduce((n, w) => n + w.kg, 0);
-    const k = kind(sums);
-    say(`Level. The spring stretches until it pulls ${figure(res.pull)} kg, holding ${load} kg.${k ? ` This is a class ${k} lever.` : ""}${own}`, "good");
-  } else if (state.scale !== null) say(`${sum} The balance can only pull up: put it where pulling would help.`, "warn");
-  else if (!res.tilt) say(`${sum} They are equal, so the rule ${state.mode === "hang" ? "settles" : "rests"} level.`, "good");
+  } else if (!res.tilt) say(`${sum} They are equal, so the rule ${state.mode === "hang" ? "settles" : "rests"} level.`, "good");
   else say(`${sum} The ${res.tilt > 0 ? "right" : "left"} side's moment is bigger, so that side goes down.`);
+}
+
+function update() {
+  tell();
   build();
-  const view = `${state.mode}|${state.scale === null}`;
+  const view = `${state.mode}|${state.balance}`;
   if (view !== framed) { framed = view; stage.frame(); }
   stage.wake();
   keep();
@@ -662,8 +725,16 @@ function put(type, mark, item) {
     const there = plateOn(loop);
     if (there && there.id !== item?.id) return "That thread already has a plate.";
     if (item) item.loop = loop.id; else state.plates.push({ id: `p${nextId++}`, loop: loop.id });
+  } else if (type === "rider") {
+    state.rider = mark;
   } else if (type === "scale") {
-    state.scale = mark;
+    if (state.rider === null) return "Slide a hook onto the rule first, then hang the spring balance on the hook.";
+    if (!state.balance) {
+      // it hangs slack from the hook as the rule rests now, reading nothing until it is pulled
+      const eye = along(state.rider);
+      state.lift = world(eye, top() + EYE).y - world(eye, top() + EYE, 0).y;
+    }
+    state.balance = true;
   } else {
     const loop = loopAt(mark), plate = loop && plateOn(loop);
     if (!plate) return loop ? "Hang a plate on that thread first: the masses go on the plate." : "Masses go on a plate: hang a thread loop and a plate there first.";
@@ -700,7 +771,8 @@ function remove(thing) {
     state.plates = state.plates.filter((p) => p.id !== thing.plate);
     state.masses = state.masses.filter((m) => m.plate !== thing.plate);
   } else if (thing.mass) state.masses = state.masses.filter((m) => m.id !== thing.mass);
-  else if (thing.scale) state.scale = null;
+  else if (thing.scale) { state.balance = false; state.lift = 0; }
+  else if (thing.rider) { state.rider = null; state.balance = false; state.lift = 0; }
 }
 
 const hooks = {
@@ -714,13 +786,14 @@ const hooks = {
     say({
       loop: "Drag the thread loop onto a mark on the rule. Slide it along the rule to move it; pull it off over an end.",
       pan: "Drag the plate onto a thread hanging from the rule.",
-      scale: "Drag the spring balance to a mark on the rule.",
+      rider: "Drag the hook onto the rule. It slides along the rule; the spring balance hangs on it.",
+      scale: "Hang the spring balance on the hook, then drag the balance up to pull the rule. Read it when the rule is level.",
     }[type] || "Drag the mass onto a plate hanging from the rule.");
   },
   grab(e) {
     const m = stage.under(e);
     if (!m) return null;
-    if (m.scale || m.pivot || m.loop || m.plate) return { ...m, to: null };
+    if (m.scale || m.pivot || m.loop || m.plate || m.rider) return { ...m, to: null };
     if (m.mass) {
       // a plate gives up its top mass, the last one put on
       const mass = state.masses.find((o) => o.id === m.mass);
@@ -732,6 +805,35 @@ const hooks = {
   drag(thing, e, home) {
     const p = onWall(e);
     if (!p) return;
+    if (thing.scale) {
+      // drag the balance up and down to pull; over the parts it comes off
+      thing.away = home;
+      held = thing;
+      if (home) {
+        thing.to = stage.V(p.x, p.y, 0);
+      } else {
+        // geared down, so the reading can be set finely
+        if (thing.y0 === undefined) { thing.y0 = p.y; thing.lift0 = state.lift; }
+        let lift = Math.max(-(LONG / 2 * Math.sin(STOP) + 0.5), Math.min(SPRING.most, thing.lift0 + (p.y - thing.y0) * 0.4));
+        if (res?.need > 0 && Math.abs(lift * SPRING.stiff - res.need) < 0.5) lift = res.need / SPRING.stiff; // it settles at level
+        state.lift = lift;
+        tell();
+      }
+      stage.wake();
+      return;
+    }
+    if (thing.rider && !thing.off) {
+      const f = p.x / GAP;
+      if (Math.abs(f) <= END + 0.8) {
+        // the hook slides along the rule, and the balance with it; it comes off over an end
+        thing.slide = Math.max(-END, Math.min(END, f));
+        held = thing;
+        stage.wake();
+        return;
+      }
+      thing.off = true;
+      thing.node = riderNode;
+    }
     if (thing.loop && !thing.off) {
       const f = p.x / GAP;
       if (Math.abs(f) <= END + 0.8) {
@@ -755,7 +857,7 @@ const hooks = {
       }
     }
     held = thing; // the rule feels it lifted off straight away
-    const lift = thing.scale ? SPRING.rest + 0.6 : thing.loop || thing.plate ? 0.4 : 0.2;
+    const lift = thing.rider ? 0.2 : thing.loop || thing.plate ? 0.4 : 0.2;
     thing.to = stage.V(p.x, thing.pivot ? 0 : p.y + lift, 0);
     stage.wake();
   },
@@ -765,6 +867,19 @@ const hooks = {
     if (thing.pivot) {
       const mark = markAt(e);
       if (mark !== null) state.pivot = Math.max(-END + 1, Math.min(END - 1, mark));
+      return update();
+    }
+    if (thing.scale) {
+      if (home) remove(thing);
+      return update();
+    }
+    if (thing.rider && !thing.off) {
+      state.rider = Math.max(-END, Math.min(END, Math.round(thing.slide ?? state.rider)));
+      return update();
+    }
+    if (thing.rider) {
+      const mark = markAt(e);
+      if (home) remove(thing); else if (mark !== null) state.rider = mark;
       return update();
     }
     if (thing.loop && !thing.off) {
@@ -792,8 +907,8 @@ function setMode(mode) {
 }
 $("mode").addEventListener("click", () => { setMode(state.mode === "hang" ? "knife" : "hang"); update(); });
 $("clear").addEventListener("click", () => {
-  if ((state.loops.length || state.scale !== null) && !confirm("Take everything off the rule?")) return;
-  state = { mode: state.mode, pivot: 0, scale: null, loops: [], plates: [], masses: [] };
+  if ((state.loops.length || state.rider !== null) && !confirm("Take everything off the rule?")) return;
+  state = fresh(state.mode);
   update();
 });
 setMode(state.mode);
@@ -804,7 +919,7 @@ const ready = await startShell(KEY, (B) => {
   stage = createStage(canvas, B, {
     // turn, zoom and slide it like the circuit bench; the view key brings it home
     view: () => {
-      const balance = state.scale === null ? 0 : 2.6;
+      const balance = state.balance ? 2.6 : 0;
       return state.mode === "hang"
         ? { target: [0, 6.6 + balance, 0], alpha: -Math.PI / 2, beta: 1.36, across: END * GAP + 0.3, deep: 6.6 + balance }
         : { target: [0, 4.4 + balance, 0], alpha: -Math.PI / 2, beta: 1.05, across: END * GAP + 0.3, deep: 5.2 + balance };
@@ -829,6 +944,7 @@ if (ready) {
   await paintTray(stage, (type) => ({
     loop: { up: -0.3, beta: 1.2, radius: 2.6, build: (node) => tube([V(-0.3, 0.4, 0), V(0, 0.65, 0), V(0.3, 0.4, 0), V(0, -0.2, 0), V(-0.3, 0.4, 0), V(0, -0.2, 0), V(0, -1.2, 0)], 0.05, cotton(), null, node) },
     pan: { up: -1.7, beta: 1.15, radius: 5.2, build: (node) => plateModel(node, null) },
+    rider: { up: 0.1, beta: 1.2, radius: 2.4, build: (node) => riderModel(node, null) },
     scale: { up: -2.7, beta: 1.45, radius: 6.2, build: (node) => bits.springBalance(node, null).set(V(0, 0, 0), 0, 0, -1) },
   }[type] || { up: +type * DISC / 2, beta: 1.0, radius: 2.0, build: (node) => slotted(+type, 0, node, null) }));
 }
