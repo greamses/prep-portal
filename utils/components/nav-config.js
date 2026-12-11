@@ -88,26 +88,26 @@ const NAV_CONFIG = [
     text: "Exams", icon: I.exams, image: SCENES.exams,
     children: [
       {
-        text: "Past-style papers", icon: I.national,
+        text: "Exam papers", icon: I.national,
         children: [
-          { text: "Nigerian exams", href: "/exam-archive/national/exams/" },
-          { text: "International exams", href: "/exam-archive/national/exams/?cat=international" },
-          { text: "Mixed practice", href: "/exam-archive/national/exams/?cat=practice" },
+          { text: "Nigerian", href: "/exam-archive/national/exams/" },
+          { text: "International", href: "/exam-archive/national/exams/?cat=international" },
+          { text: "Mixed", href: "/exam-archive/national/exams/?cat=practice" },
         ],
       },
       {
-        text: "Quick practice", icon: I.tools,
+        text: "Practice", icon: I.tools,
         children: [
-          { text: "Beat-the-clock drills", href: "/exam-archive/national/drills/" },
-          { text: "Mental maths tricks", href: "/prep-math/mental-math/" },
+          { text: "Drills", href: "/exam-archive/national/drills/" },
+          { text: "Quick sums", href: "/prep-math/mental-math/" },
           { text: "Flashcards", href: "/flashcards/library.html" },
-          { text: "Written answers, marked", href: "/theory-page/" },
+          { text: "Theory", href: "/theory-page/" },
         ],
       },
       {
-        text: "For teachers", icon: I.international,
+        text: "Teachers", icon: I.international,
         children: [
-          { text: "Make a test paper", href: "/prep-math/activity/exam-maker/" },
+          { text: "Test maker", href: "/prep-math/activity/exam-maker/" },
         ],
       },
     ],
@@ -122,27 +122,27 @@ const NAV_CONFIG = [
           {
             text: "Algebra",
             children: [
-              { text: "Solve equations step by step", href: "/prep-math/activity/algebra-moves/" },
-              { text: "Draw with graphs", href: "/prep-math/activity/cartesian-art/" },
+              { text: "Equations", href: "/prep-math/activity/algebra-moves/" },
+              { text: "Graphs", href: "/prep-math/activity/cartesian-art/" },
             ],
           },
-          { text: "Blocks and abacus", href: "/prep-math/activity/base-blocks/" },
+          { text: "Blocks", href: "/prep-math/activity/base-blocks/" },
           { text: "Fractions", href: "/prep-math/activity/equivalent-fractions/" },
-          { text: "Shapes and angles", href: "/prep-math/activity/polygon-angles/" },
+          { text: "Shapes", href: "/prep-math/activity/polygon-angles/" },
         ],
       },
       {
         text: "Science", icon: I.science,
         children: [
-          { text: "Chemistry lab in 3D", href: "/virtual-lab/chemistry/" },
-          { text: "Mix your own experiment", href: "/virtual-lab/chemistry-2d/" },
-          { text: "The beating heart", href: "/virtual-lab/biology/heart/" },
+          { text: "3D lab", href: "/virtual-lab/chemistry/" },
+          { text: "Experiments", href: "/virtual-lab/chemistry-2d/" },
+          { text: "Heart", href: "/virtual-lab/biology/heart/" },
         ],
       },
       {
-        text: "Build things", icon: I.tools,
+        text: "Build", icon: I.tools,
         children: [
-          { text: "Wire a circuit", href: "/engineering/circuit-bench/" },
+          { text: "Circuits", href: "/engineering/circuit-bench/" },
           {
             text: "Machines",
             children: [
@@ -154,11 +154,11 @@ const NAV_CONFIG = [
         ],
       },
       {
-        text: "Write and code", icon: I.editorial,
+        text: "Create", icon: I.editorial,
         children: [
-          { text: "Check my essay", href: "/writing/" },
-          { text: "Build sentences", href: "/writing/blocks/" },
-          { text: "Make your own game", href: "/code/studio/" },
+          { text: "Essay check", href: "/writing/" },
+          { text: "Sentences", href: "/writing/blocks/" },
+          { text: "Game maker", href: "/code/studio/" },
         ],
       },
     ],
@@ -193,20 +193,20 @@ const NAV_CONFIG = [
         ],
       },
       { text: "Coding", icon: I.tools, href: "/prep-math/activity/js-workbook/" },
-      { text: "See them all", icon: I.editorial, href: "/editorials/" },
+      { text: "All books", icon: I.editorial, href: "/editorials/" },
     ],
   },
   {
     text: "Play", icon: I.games, image: SCENES.play,
     children: [
       {
-        text: "Race a friend", icon: I.games,
+        text: "Races", icon: I.games,
         children: [
           { text: "Drills", href: "/exam-archive/national/drills/" },
           { text: "Puzzles", href: "/exam-archive/national/puzzles/" },
-          { text: "Guess the word", href: "/exam-archive/national/vocab/" },
-          { text: "Spot the mistake", href: "/exam-archive/national/grammar/" },
-          { text: "Plan the day", href: "/exam-archive/national/planner/" },
+          { text: "Word guess", href: "/exam-archive/national/vocab/" },
+          { text: "Proofread", href: "/exam-archive/national/grammar/" },
+          { text: "Planner", href: "/exam-archive/national/planner/" },
         ],
       },
       {
@@ -231,7 +231,7 @@ const NAV_CONFIG = [
     text: "Watch & Read", icon: I.blogs, image: SCENES.reading,
     children: [
       {
-        text: "Video lessons", icon: I.math,
+        text: "Videos", icon: I.math,
         children: [
           { text: "All videos", href: "/media/videos/" },
           {
@@ -247,7 +247,7 @@ const NAV_CONFIG = [
         ],
       },
       {
-        text: "Science stories", icon: I.science,
+        text: "Science", icon: I.science,
         children: [
           { text: "Animals", href: "/blogs/?s=animal" },
           { text: "Plants", href: "/blogs/?s=plants" },
@@ -255,12 +255,12 @@ const NAV_CONFIG = [
         ],
       },
       {
-        text: "How things work", icon: I.tools,
+        text: "How it works", icon: I.tools,
         children: [
           { text: "Inventions", href: "/blogs/?s=engineering&f=inventions" },
-          { text: "Inside everyday things", href: "/blogs/?s=engineering&f=howitworks" },
-          { text: "Giant builds", href: "/blogs/?s=engineering&f=amazing" },
-          { text: "Cool machines", href: "/blogs/?s=engineering&f=machines" },
+          { text: "Inside things", href: "/blogs/?s=engineering&f=howitworks" },
+          { text: "Big builds", href: "/blogs/?s=engineering&f=amazing" },
+          { text: "Machines", href: "/blogs/?s=engineering&f=machines" },
         ],
       },
     ],

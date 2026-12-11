@@ -553,10 +553,15 @@ body {
 .nav-leaf--more.active { background: color-mix(in srgb, var(--tile) 18%, var(--surface-primary)); }
 .nav-fly.pp-receipt { position: absolute; z-index: 5; width: 14rem; }
 .nav-fly[hidden] { display: none; }
-.nav-fly__paper { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.8rem 0.9rem; background: var(--surface-primary); }
+.nav-fly__paper { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.8rem 0.9rem; --pp-paper: color-mix(in srgb, var(--fly) 38%, var(--surface-primary)); }
+.nav-fly[data-tone="0"] { --fly: #ffd84d; }
+.nav-fly[data-tone="1"] { --fly: #7cc4f5; }
+.nav-fly[data-tone="2"] { --fly: #8ed67e; }
+.nav-fly[data-tone="3"] { --fly: #cf9bff; }
+.nav-fly[data-tone="4"] { --fly: #ffad4d; }
 @media (max-width: 768px) {
   .nav-fly.pp-receipt { position: static; width: 100%; filter: none; }
-  .nav-fly .nav-fly__paper { -webkit-mask: none; mask: none; background: transparent; padding: 0.1rem 0 0.1rem 0.9rem; }
+  .nav-fly .nav-fly__paper { -webkit-mask: none; mask: none; padding: 0.1rem 0 0.1rem 0.9rem; }
   .nav-fly .nav-fly__paper::before,
   .nav-fly .nav-fly__paper::after { display: none; }
   .nav-leaf--more[aria-expanded="true"] .nav-leaf-more svg { transform: rotate(90deg); }
@@ -1152,3 +1157,25 @@ body {
    items centred in a 76px bar, which leaves the tape its 10px. The version of
    this block in sticky-ui.css carried a `.nav-links { padding-top: 10px }`
    that never won that cascade either. */
+
+/* ── the bar never crowds ─────────────────────────────────────────────────
+   Five notes, the lamp, the bell and a name do not fit every window, so the
+   extras go first as it narrows: the name (it is in the profile menu), then
+   the icons on the notes. The notes never run into the logo. */
+.site-nav { column-gap: 0.9rem; }
+.site-nav .user-name { max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 769px) and (max-width: 1439px) {
+  .site-nav .user-name { display: none; }
+}
+@media (min-width: 769px) and (max-width: 1180px) {
+  .site-nav .nav-links { gap: 0.35rem; }
+  .site-nav .nav-main-label { padding: 0.4rem 0.6rem 0.45rem; font-size: 0.76rem; }
+  .site-nav .nav-main-label .nav-icon { display: none; }
+  .site-nav .nav-main-label::before { width: 28px; }
+}
+@media (min-width: 769px) and (max-width: 900px) {
+  .site-nav { padding: 0 0.7rem; column-gap: 0.5rem; }
+  .site-nav .nav-right-wrap { gap: 0.4rem; }
+  .site-nav .nav-links { gap: 0.2rem; }
+  .site-nav .nav-main-label { padding: 0.35rem 0.4rem 0.4rem; font-size: 0.7rem; }
+}

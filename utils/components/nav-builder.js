@@ -291,7 +291,7 @@ function buildLeaf(item) {
 let flyId = 0;
 function buildFlyRow(item) {
   const row = document.createElement("div");
-  row.className = "nav-leaf nav-leaf--more";
+  row.className = "nav-leaf nav-leaf--more pp-plain";
   row.tabIndex = 0;
   row.setAttribute("role", "button");
   row.setAttribute("aria-expanded", "false");
@@ -301,6 +301,7 @@ function buildFlyRow(item) {
   const fly = document.createElement("div");
   fly.className = "nav-fly pp-receipt";
   fly.id = `nav-fly-${++flyId}`;
+  fly.dataset.tone = flyId % 5; // each flyout is its own colour of paper
   fly.hidden = true;
   const paper = document.createElement("div");
   paper.className = "nav-fly__paper pp-receipt__paper";
