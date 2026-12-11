@@ -2,14 +2,16 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, working, wiper, needleAt, METERS, CHALLENGES } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES } from "./circuit.js";
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
-import { createBench, shift, offset } from "./bench.js";
+import { createBench, shift, offset, spot } from "./bench.js";
+import { FIXTURES } from "./models.js";
+import { drawDiagram } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3 };
+const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4 };
 const TURNS = [100, 1000, 4700, 10000]; // what the dimmer knob clicks through
 const SIDED = ["led", "buzzer", "diode"];
 const IDLE = "Drag a part onto the board. For power, drop a wire on a battery stud, then drag its other end into a hole.";
@@ -30,13 +32,22 @@ const TOOLS = {
   galvanometer: "A galvanometer shows tiny currents, and which way they go: its zero is in the middle. Put it in the path of the current.",
   pot: "A potentiometer has three legs. The middle one, the wiper, slides along the track between the ends. Tap it to turn the knob.",
   fuse: "A fuse goes in the path of the current. If more than 1 amp goes through, its thin wire melts and the circuit opens.",
+  dmm: "A digital multimeter. Tap it to turn its dial: V goes across a part, mA in the path of the current, Ω across a part with the power off. Red lead is +.",
+  board: "Another breadboard. Drag it onto the table, or tap it to put it in a space. Drag it by its edge to move it.",
+  battery: "Another 9 V battery. Drag it onto the table, or tap it to put it in a space. Two in a row (+ of one to − of the next) give 18 V.",
+  uno: "Another controller board. Drag it onto the table, or tap it to put it in a space. Your code runs on every controller.",
 };
+const DMM_WORDS = { V: "volts (V): put its leads across a part", mA: "milliamps (mA): put it in the path of the current", ohm: "ohms (Ω): put its leads across a part with the power off" };
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("bench");
 const tray = $("tray");
 
 let parts = [], burnt = new Set(), done = new Set();
+/* the boards, batteries and controllers on the table: the first of each has no name ("") */
+const HOME = () => ["board", "battery", "uno"].map((kind) => ({ id: "", kind, dx: 0, dz: 0 }));
+let fixtures = HOME(), nextFx = 2;
+const fxKey = (f) => `${f.kind}:${f.id}`;
 let tool = null, variant = {}, first = null, running = false, nextId = 1;
 let bench = null;
 let program = [], blocks = null; // the code's steps, and the saved workspace
@@ -51,6 +62,8 @@ try {
     nextId = saved.nextId;
     program = saved.program || [];
     blocks = saved.blocks || null;
+    if (saved.fixtures) fixtures = saved.fixtures;
+    nextFx = saved.nextFx || 2;
   }
 } catch { /* a fresh bench */ }
 
@@ -70,7 +83,7 @@ function buzz(on) {
 
 const keep = () => {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ parts, burnt: [...burnt], done: [...done], nextId, program, blocks }));
+    localStorage.setItem(KEY, JSON.stringify({ parts, burnt: [...burnt], done: [...done], nextId, program, blocks, fixtures, nextFx }));
   } catch { /* storage full or off */ }
 };
 
@@ -85,6 +98,18 @@ const legsOf = (p) => (p.type === "pot" ? [p.a, p.b, wiper(p)] : [p.a, p.b]);
 const taken = (hole, except) => !isPost(hole)
   && parts.some((p) => p.id !== except && legsOf(p).includes(hole));
 const reading = new Map(); // meter id → what it reads now
+const dmmNow = new Map(); // multimeter id → what it measures now (V, mA or ohms)
+let dmmClock = 0;
+/* A multimeter's window is refreshed a few times a second, and its last figure
+   flickers by a count or so, as a real one's does. Off while nothing is running. */
+function dmmShow() {
+  bench?.display(new Map(parts.filter((p) => p.type === "dmm").map((p) => {
+    if (!running || !dmmNow.has(p.id)) return [p.id, { digits: "", unit: "" }];
+    let v = dmmNow.get(p.id);
+    if (Number.isFinite(v) && Math.abs(v) > 1e-4) v *= 1 + (Math.random() - 0.5) * 0.0008;
+    return [p.id, dmmText(p.mode || "V", v)];
+  })));
+}
 const fmt = (type, v) => `${Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)} ${METERS[type].unit}`;
 
 /* Bulbs take a moment to warm up and to cool, motors to get up to speed and to
@@ -104,7 +129,11 @@ function live(dt) {
   dyn = next.dyn;
   bench.spin(new Map(parts.filter((p) => p.type === "motor").map((p) => [p.id, dyn.spins.get(p.id) || 0])));
   const was = glowing;
-  if (now) { reading.clear(); for (const [id, v] of now.meters) reading.set(id, v); }
+  if (now) {
+    reading.clear(); for (const [id, v] of now.meters) reading.set(id, v);
+    dmmNow.clear(); for (const [id, v] of now.dmms) dmmNow.set(id, v);
+  }
+  if ((dmmClock += dt) > 0.33) { dmmClock = 0; dmmShow(); }
   metersLook();
   lampsLook();
   if (glowing !== was) bench.show(parts, { leds, pins });
@@ -112,9 +141,17 @@ function live(dt) {
 }
 
 /* what the meters say, in words */
-function meterWords() {
+function meterWords(res) {
   const out = [];
   for (const p of parts) {
+    if (p.type === "dmm" && dmmNow.has(p.id)) {
+      const mode = p.mode || "V", t = dmmText(mode, dmmNow.get(p.id));
+      if (t.digits === "OL") out.push(mode === "ohm" ? "The multimeter shows OL: nothing joins its leads, or the resistance is too big for it." : "The multimeter shows OL: that is more than it can measure.");
+      else out.push(`The multimeter reads ${t.digits} ${t.unit}.`);
+      if (mode === "ohm" && powered(p)) out.push("(Measure ohms with the power off: the battery's current spoils the reading. Take a battery wire out.)");
+      if (mode === "mA" && Math.abs(dmmNow.get(p.id)) < 0.001 && parts.some((q) => q.type !== "dmm" && q.type !== "wire")) out.push("(On mA it has to be IN the loop: the current must go through the meter.)");
+      continue;
+    }
     if (!(p.type in METERS) || !reading.has(p.id)) continue;
     const v = reading.get(p.id);
     const name = { voltmeter: "voltmeter", ammeter: "ammeter", galvanometer: "galvanometer" }[p.type];
@@ -123,6 +160,21 @@ function meterWords() {
     else out.push(`The ${name} reads ${fmt(p.type, v)}${v > METERS[p.type].full ? " (off its scale: the needle is hard against the stop)" : ""}.`);
   }
   return out.length ? ` ${out.join(" ")}` : "";
+}
+/* is a battery or a controller joined, through anything at all, to this part's leads? */
+function powered(part) {
+  const links = new Map();
+  const link = (x, y) => { for (const [m, n] of [[x, y], [y, x]]) (links.get(m) || links.set(m, []).get(m)).push(n); };
+  for (const q of parts) if (q !== part) { const [first, ...rest] = legsOf(q).map(nodeOf); rest.forEach((n) => link(first, n)); }
+  const seen = new Set(), todo = [nodeOf(part.a), nodeOf(part.b)];
+  while (todo.length) {
+    const n = todo.pop();
+    if (seen.has(n)) continue;
+    seen.add(n);
+    if (isPost(n)) return true;
+    todo.push(...(links.get(n) || []));
+  }
+  return false;
 }
 /* where the current through each meter's coil pushes its needle */
 function metersLook() {
@@ -142,15 +194,18 @@ function update({ quiet = false } = {}) {
     }
     reading.clear();
     for (const [id, v] of res.meters) reading.set(id, v);
+    dmmNow.clear();
+    for (const [id, v] of res.dmms) dmmNow.set(id, v);
     for (const c of CHALLENGES) if (!res.short && c.met(parts, res, burnt, pins)) done.add(c.id);
     // blinking: the light going out twice while the code is driving a pin
     const isLit = [...leds.values()].some((l) => l.brightness);
     if (wasLit && !isLit && Object.keys(pins).length && ++blinks >= 2) done.add("blink");
     wasLit = isLit;
     const note = explain(parts, res, burnt, pins);
-    say(note.text + (res.short ? "" : meterWords()), note.tone);
+    say(note.text + (res.short ? "" : meterWords(res)), note.tone);
   } else {
     reading.clear();
+    dmmNow.clear();
     for (const id of burnt) leds.set(id, { brightness: 0, burnt: true });
     if (!quiet) say(TOOLS[tool] || IDLE);
   }
@@ -163,6 +218,8 @@ function update({ quiet = false } = {}) {
   metersLook();
   lampsLook();
   bench?.show(parts, { leds, pins });
+  dmmShow();
+  sketch();
   keep();
 }
 
@@ -174,14 +231,14 @@ function pick(name, value = {}) {
   first = null;
   bench?.mark(null);
   bench?.preview(null);
-  tray.querySelectorAll("[data-tool]").forEach((b) => b.setAttribute("aria-pressed",
+  allKeys().forEach((b) => b.setAttribute("aria-pressed",
     String(b.dataset.tool === name && Object.entries(variantOf(b)).every(([k, v]) => value[k] === v))));
   say(TOOLS[name] || IDLE);
 }
 
 const defaults = (type) => ({
   resistor: { ohms: 330 }, led: { colour: "red" }, switch: { on: false }, button: { on: false },
-  knob: { ohms: TURNS[0] }, ldr: { dark: false }, pot: { turn: 0.5 },
+  knob: { ohms: TURNS[0] }, ldr: { dark: false }, pot: { turn: 0.5 }, dmm: { mode: "V" },
 }[type] || {});
 const newPart = (type, a, b, extra = variant) => ({ id: `p${nextId}`, type, a, b, ...defaults(type), ...extra });
 
@@ -201,6 +258,53 @@ function place(type, a, b) {
   update();
 }
 
+/* ── boards, batteries and controllers ───────────────────────── */
+const room = (f) => {
+  const F = FIXTURES[f.kind];
+  return { x0: F.x + f.dx - F.w / 2, x1: F.x + f.dx + F.w / 2, z0: F.z + f.dz - F.d / 2, z1: F.z + f.dz + F.d / 2 };
+};
+/* would it sit on top of another one? */
+const clash = (f) => fixtures.some((o) => fxKey(o) !== fxKey(f) && (() => {
+  const a = room(f), b = room(o), gap = 0.4;
+  return a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.z0 < b.z1 + gap && b.z0 < a.z1 + gap;
+})());
+/* the free place nearest the middle of what is already on the table */
+function freeSpot(kind) {
+  const F = FIXTURES[kind], all = fixtures.map(room);
+  const cx = all.length ? (Math.min(...all.map((r) => r.x0)) + Math.max(...all.map((r) => r.x1))) / 2 : 0;
+  const cz = all.length ? (Math.min(...all.map((r) => r.z0)) + Math.max(...all.map((r) => r.z1))) / 2 : 0;
+  const tries = [];
+  for (let x = -90; x <= 90; x += 1) for (let z = -70; z <= 70; z += 1) tries.push([x, z]);
+  tries.sort((p, q) => Math.hypot(p[0] - cx, (p[1] - cz) * 1.4) - Math.hypot(q[0] - cx, (q[1] - cz) * 1.4));
+  for (const [x, z] of tries) {
+    const f = { id: "?", kind, dx: x - F.x, dz: z - F.z };
+    if (!clash(f)) return f;
+  }
+  return null;
+}
+function addFixture(kind, dx, dz) {
+  const f = { id: String(nextFx), kind, dx, dz };
+  if (clash(f)) return say("There is something there already. Put it in an empty space on the table.", "warn");
+  nextFx++;
+  fixtures.push(f);
+  bench.setFixtures(fixtures);
+  update({ quiet: true });
+  say({ board: "Another breadboard is on the table. Its holes work just like the first one's.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too." }[kind]);
+}
+/* off the table, and every part plugged into it with it */
+function dropFixture(key) {
+  const f = fixtures.find((x) => fxKey(x) === key);
+  if (!f) return;
+  const on = (h) => fxOf(h) === f.id && kindOfHole(h) === f.kind;
+  for (const p of parts) if (legsOf(p).some(on)) burnt.delete(p.id);
+  parts = parts.filter((p) => !legsOf(p).some(on));
+  fixtures = fixtures.filter((x) => x !== f);
+  bench.setFixtures(fixtures);
+  update({ quiet: true });
+  say({ board: "The breadboard is off the table, with everything that was on it.", battery: "The battery is off the table.", uno: "The controller is off the table." }[f.kind]);
+}
+const snapHalf = (v) => Math.round(v * 2) / 2;
+
 function remove(id) {
   parts = parts.filter((p) => p.id !== id);
   burnt.delete(id);
@@ -215,9 +319,13 @@ function landing(type, hole) {
   if (!hole) return null;
   if (isPost(hole)) {
     if (type !== "wire") return null;
-    // the other end waits in the nearest handy hole, to be dragged where it is wanted
-    const row = { "bat+": "tp", "bat-": "tn", u5v: "bp", ugnd: "bn" }[hole] || "a";
-    for (let c = 1; c <= 30; c++) if (!taken(row + c)) return [hole, row + c];
+    // the other end waits in a handy hole on the nearest board, to be dragged where it is wanted
+    const here = spot(hole);
+    const board = fixtures.filter((f) => f.kind === "board")
+      .sort((f, g) => Math.hypot(f.dx - here.x, f.dz - here.z) - Math.hypot(g.dx - here.x, g.dz - here.z))[0];
+    if (!board) return null;
+    const row = { "bat+": "tp", "bat-": "tn", u5v: "bp", ugnd: "bn" }[localOf(hole)] || "a";
+    for (let c = 1; c <= 30; c++) if (!taken(inFx(board.id, row + c))) return [hole, inFx(board.id, row + c)];
     return null;
   }
   const half = Math.floor(SPAN[type] / 2);
@@ -233,7 +341,9 @@ function moved(part, from, end, to) {
   if (end) return { ...part, [end]: to };
   const step = from && offset(from, to);
   if (!step) return null;
-  const [a, b] = ["a", "b"].map((k) => (isPost(part[k]) ? part[k] : shift(part[k], ...step)));
+  // carried from one board to another, the legs on the first go to the same holes of the second
+  const go = (h) => (isPost(h) ? h : shift(fxOf(h) === fxOf(from) ? inFx(fxOf(to), localOf(h)) : h, ...step));
+  const [a, b] = [go(part.a), go(part.b)];
   return a && b ? { ...part, a, b } : null;
 }
 
@@ -243,6 +353,12 @@ function pointerDown(e) {
   if (!bench || e.button > 0) return;
   const hit = bench.at(e.clientX, e.clientY);
   down = { x: e.clientX, y: e.clientY, hit, moved: false };
+  if (!hit.part && hit.fixture) {
+    // a board, battery or controller is picked up to be moved
+    const f = fixtures.find((x) => fxKey(x) === hit.fixture), g = bench.ground(e.clientX, e.clientY);
+    if (f && g) { down.fixture = { key: hit.fixture, from: g, dx: f.dx, dz: f.dz }; bench.hold(true); }
+    return;
+  }
   if (!hit.part) return;
   bench.hold(true); // do not turn the bench while carrying
   const part = parts.find((p) => p.id === hit.part);
@@ -252,6 +368,16 @@ function pointerDown(e) {
 function pointerMove(e) {
   if (!down) return;
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
+  if (down.fixture && down.moved) {
+    const F = down.fixture, f = fixtures.find((x) => fxKey(x) === F.key), g = bench.ground(e.clientX, e.clientY);
+    if (!f || !g) return;
+    f.dx = snapHalf(F.dx + g.x - F.from.x);
+    f.dz = snapHalf(F.dz + g.z - F.from.z);
+    bench.moveFixture(F.key, f.dx, f.dz);
+    $("parts").classList.toggle("is-home", !!over(e, ".cb-rail--left"));
+    redrawSoon();
+    return;
+  }
   const { hit } = down;
   if (!down.moved || !hit.part) return;
   const home = !!over(e, ".cb-rail--left");
@@ -264,11 +390,23 @@ function pointerMove(e) {
 
 function pointerUp(e) {
   if (!down) return;
-  const { hit, moved: dragged } = down;
+  const { hit, moved: dragged, fixture: carried } = down;
   down = null;
   bench.hold(false);
   bench.preview(null);
   $("parts").classList.remove("is-home");
+  if (carried) {
+    const f = fixtures.find((x) => fxKey(x) === carried.key);
+    if (!dragged || !f) return dragged ? null : say("Drag it to move it, or drag it onto the parts to take it off the table.");
+    if (over(e, ".cb-rail--left")) return dropFixture(carried.key);
+    if (clash(f)) {
+      Object.assign(f, { dx: carried.dx, dz: carried.dz });
+      bench.moveFixture(carried.key, f.dx, f.dz);
+      say("It would sit on top of something else. Put it in an empty space.", "warn");
+    }
+    update({ quiet: true });
+    return;
+  }
   const part = parts.find((p) => p.id === hit.part);
   if (part && dragged) {
     if (over(e, ".cb-rail--left")) return remove(part.id); // dragged back to the parts
@@ -283,18 +421,20 @@ function pointerUp(e) {
   if (dragged) return; // they were turning the bench
   if (part && !first) {
     // a tap works the part: switch it, turn it, cover it
-    const worked = ["switch", "button", "knob", "ldr", "pot"].includes(part.type) || (part.type === "fuse" && burnt.has(part.id));
+    const worked = ["switch", "button", "knob", "ldr", "pot", "dmm"].includes(part.type) || (part.type === "fuse" && burnt.has(part.id));
     if (part.type === "switch") part.on = !part.on;
     else if (part.type === "button") part.on = false;
     else if (part.type === "knob") part.ohms = TURNS[(TURNS.indexOf(part.ohms) + 1) % TURNS.length];
     else if (part.type === "ldr") part.dark = !part.dark;
     else if (part.type === "pot") part.turn = Math.round(((part.turn ?? 0.5) + 0.1) * 10) % 11 / 10;
     else if (part.type === "fuse") burnt.delete(part.id); // a new fuse in the clips
+    else if (part.type === "dmm") part.mode = DMM.modes[(DMM.modes.indexOf(part.mode || "V") + 1) % DMM.modes.length];
     if (worked) {
       update();
       if (part.type === "knob" && !running) say(`The knob is at ${part.ohms} ohms.`);
       if (part.type === "pot" && !running) say(`The wiper is ${Math.round(part.turn * 100)}% of the way along the track: ${Math.round(part.turn * 10000)} ohms from its first leg, ${Math.round((1 - part.turn) * 10000)} from its last.`);
       if (part.type === "fuse" && !running) say("A new fuse is in the clips.");
+      if (part.type === "dmm" && !running) say(`The multimeter is on ${DMM_WORDS[part.mode]}. Press Simulate to switch it on.`);
       return;
     }
   }
@@ -316,23 +456,40 @@ function pointerUp(e) {
 /* ── out of the tray and onto the board ──────────────────────── */
 let carry = null; // { type, x, y, out, ghost }
 
-tray.addEventListener("pointerdown", (e) => {
+function keyDown(e) {
   const key = e.target.closest("[data-tool]");
-  if (!key || !SPAN[key.dataset.tool] || !bench || e.button > 0) return;
-  carry = { type: key.dataset.tool, variant: variantOf(key), key, x: e.clientX, y: e.clientY, out: false, ghost: null };
-});
+  const type = key?.dataset.tool;
+  if (!key || !(SPAN[type] || FIXTURES[type]) || !bench || e.button > 0) return;
+  carry = { type, fixture: !!FIXTURES[type], variant: variantOf(key), key, x: e.clientX, y: e.clientY, out: false, ghost: null };
+}
+/* where a board, battery or controller being carried out of the tray would go */
+function fixtureAt(type, e) {
+  const g = bench.ground(e.clientX, e.clientY);
+  if (!g) return null;
+  const F = FIXTURES[type], f = { id: "?", kind: type, dx: snapHalf(g.x - F.x), dz: snapHalf(g.z - F.z) };
+  return clash(f) ? null : f;
+}
 
 document.addEventListener("pointermove", (e) => {
   if (!carry) return;
   if (!carry.out) {
     if (Math.hypot(e.clientX - carry.x, e.clientY - carry.y) < 10) return;
     carry.out = true;
+    shutFlies();
     pick(null, carry.variant);
     carry.ghost = carry.key.querySelector("img").cloneNode();
     carry.ghost.className = "cb-ghost";
     document.body.appendChild(carry.ghost);
   }
   const onBoard = e.target === canvas || document.elementFromPoint(e.clientX, e.clientY) === canvas;
+  if (carry.fixture) {
+    const f = onBoard && fixtureAt(carry.type, e);
+    bench.ghostFixture(carry.type, f ? f.dx : null, f ? f.dz : null);
+    carry.ghost.hidden = !!f;
+    carry.ghost.style.left = `${e.clientX}px`;
+    carry.ghost.style.top = `${e.clientY}px`;
+    return;
+  }
   const ends = onBoard && landing(carry.type, bench.at(e.clientX, e.clientY).hole);
   const fits = ends && !refusal(carry.type, ...ends);
   // over the board it is the model itself, snapped to the holes; elsewhere, its picture
@@ -348,20 +505,142 @@ function letGo(e) {
   if (!c?.out) return;
   c.ghost.remove();
   bench.preview(null);
+  bench.ghostFixture(null);
   c.swallow = true;
+  toFront(c.key);
   if (e.type !== "pointerup" || document.elementFromPoint(e.clientX, e.clientY) !== canvas) return;
+  if (c.fixture) {
+    const f = fixtureAt(c.type, e);
+    if (f) addFixture(c.type, f.dx, f.dz);
+    else say("There is something there already. Put it in an empty space on the table.", "warn");
+    return;
+  }
   const ends = landing(c.type, bench.at(e.clientX, e.clientY).hole);
   if (ends) place(c.type, ...ends);
 }
 document.addEventListener("pointerup", letGo);
 document.addEventListener("pointercancel", letGo);
-/* a finger that began on the tray keeps its events there: let them go */
-tray.addEventListener("gotpointercapture", (e) => e.target.releasePointerCapture(e.pointerId));
-
-tray.addEventListener("click", (e) => {
+function keyClick(e) {
   const key = e.target.closest("[data-tool]");
-  if (key) pick(key.getAttribute("aria-pressed") === "true" ? null : key.dataset.tool, variantOf(key));
+  if (!key) return;
+  shutFlies();
+  setTimeout(() => toFront(key), 0);
+  const type = key.dataset.tool;
+  if (FIXTURES[type]) {
+    // a tap puts another one in the nearest free space, and shows the whole table
+    pick(null);
+    const f = bench && freeSpot(type);
+    if (!f) return say(bench ? "There is no room left on the table." : "The bench is still setting up.", "warn");
+    addFixture(type, f.dx, f.dz);
+    fitStage();
+    return;
+  }
+  pick(key.getAttribute("aria-pressed") === "true" ? null : type, variantOf(key));
+}
+
+/* ── the tray's families: one key showing, the rest in a flyout ─
+   Like the workbook's rail: each family shows the part last reached for, and the
+   corner arrow opens the others beside the rail. The flyouts hang off the page,
+   not the rail, because the rail scrolls and would cut them away. */
+const ARROW = '<svg viewBox="0 0 8 8" width="7" height="7" aria-hidden="true"><path d="M8 8H2.6L8 2.6Z" fill="currentColor"/></svg>';
+const flies = new Map(); // family → its flyout
+for (const fam of tray.querySelectorAll(".cb-fam")) {
+  const slots = [...fam.querySelectorAll(":scope > .cb-slot")];
+  if (slots.length < 2) continue;
+  const name = fam.dataset.name;
+  const fly = document.createElement("div");
+  fly.className = "cb-fly pp-receipt";
+  fly.hidden = true;
+  fly.innerHTML = `<div class="pp-receipt__paper cb-flypaper" role="toolbar" aria-label="${name}"></div>`;
+  fly.firstElementChild.append(...slots.slice(1));
+  document.querySelector(".cb").append(fly);
+  const more = document.createElement("button");
+  more.type = "button";
+  more.className = "pp-plain cb-more";
+  more.setAttribute("aria-expanded", "false");
+  more.setAttribute("aria-label", `More: ${name.toLowerCase()}`);
+  more.dataset.tip = `More: ${name.toLowerCase()}`;
+  more.innerHTML = ARROW;
+  fam.append(more);
+  flies.set(fam, fly);
+}
+function allKeys() { return [tray, ...flies.values()].flatMap((root) => [...root.querySelectorAll(".cb-part[data-tool]")]); }
+function shutFlies() {
+  flies.forEach((fly, fam) => { fly.hidden = true; fam.querySelector(".cb-more").setAttribute("aria-expanded", "false"); });
+}
+/* the one picked out of a flyout comes to the front of its family */
+function toFront(key) {
+  const slot = key?.closest(".cb-slot"), fly = slot?.closest(".cb-fly");
+  if (!fly) return;
+  const fam = [...flies].find(([, f]) => f === fly)?.[0];
+  const face = fam?.querySelector(":scope > .cb-slot");
+  if (!face) return;
+  const mark = document.createComment("");
+  slot.replaceWith(mark);
+  mark.replaceWith(face);
+  fam.prepend(slot);
+}
+tray.addEventListener("click", (e) => {
+  const more = e.target.closest(".cb-more");
+  if (!more) return;
+  e.stopPropagation();
+  const fam = more.closest(".cb-fam"), fly = flies.get(fam);
+  const opening = fly.hidden;
+  shutFlies();
+  if (!opening) return;
+  // beside the rail, level with its family, and never off the bottom of the window
+  const rail = $("parts").querySelector(".pp-receipt").getBoundingClientRect(), row = fam.getBoundingClientRect();
+  fly.hidden = false;
+  fly.style.left = `${Math.round(rail.right + 8)}px`;
+  fly.style.top = `${Math.round(row.top)}px`;
+  const past = fly.getBoundingClientRect().bottom - (window.innerHeight - 8);
+  if (past > 0) fly.style.top = `${Math.round(Math.max(8, row.top - past))}px`;
+  more.setAttribute("aria-expanded", "true");
 });
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".cb-fam, .cb-fly")) shutFlies(); });
+for (const root of [tray, ...[...flies.values()].map((f) => f.firstElementChild)]) {
+  root.addEventListener("pointerdown", keyDown);
+  root.addEventListener("click", keyClick);
+  /* a finger that began on a key keeps its events there: let them go */
+  root.addEventListener("gotpointercapture", (e) => e.target.releasePointerCapture(e.pointerId));
+}
+
+/* bits of the bench redrawn while something is being carried, once a frame at most */
+let soon = false;
+function redrawSoon() {
+  if (soon) return;
+  soon = true;
+  requestAnimationFrame(() => { soon = false; bench.show(parts, { leds, pins }); sketch(); });
+}
+
+/* ── the circuit diagram ─────────────────────────────────────── */
+function sketch() {
+  if ($("diagram").hidden) return;
+  const words = new Map();
+  for (const p of parts) {
+    if (p.type in METERS && reading.has(p.id)) words.set(p.id, fmt(p.type, reading.get(p.id)));
+    if (p.type === "dmm" && dmmNow.has(p.id)) { const t = dmmText(p.mode || "V", dmmNow.get(p.id)); words.set(p.id, `${t.digits} ${t.unit}`); }
+  }
+  const svg = $("schematic");
+  drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words });
+  // as big as fits: about 18 pixels to a hole's spacing, less if the window is small
+  const [, , w, h] = svg.getAttribute("viewBox").split(" ").map(Number);
+  const room = Math.min(window.innerWidth - 60, 46 * 16), tall = window.innerHeight * (narrow() ? 0.3 : 0.4);
+  const scale = Math.min(18, room / w, tall / h);
+  svg.style.width = `${Math.round(w * scale)}px`;
+  svg.style.height = `${Math.round(h * scale)}px`;
+  svg.style.fontSize = `${Math.max(0.55, Math.min(1, 11 / scale))}px`; // the writing stays readable when the drawing is small
+}
+function openDiagram(open) {
+  $("diagram").hidden = !open;
+  const name = open ? "Hide the circuit diagram" : "Show the circuit diagram";
+  $("drawing").setAttribute("aria-pressed", String(open));
+  $("drawing").setAttribute("aria-label", name);
+  $("drawing").dataset.tip = name;
+  sketch();
+  fitStage();
+}
+$("drawing").addEventListener("click", () => openDiagram($("diagram").hidden));
 
 /* ── the code ────────────────────────────────────────────────── */
 function stopCode() {
@@ -432,12 +711,13 @@ $("clear").addEventListener("click", () => {
 $("view").addEventListener("click", () => fitStage());
 
 /* the tray shows the models themselves */
-const SAMPLES = () => [...tray.querySelectorAll("[data-tool]")].map((key, i) => {
+const SAMPLES = () => allKeys().map((key, i) => {
   const type = key.dataset.tool;
+  if (FIXTURES[type]) return { key: i, fixture: type };
   return { key: i, part: { ...newPart(type, "e12", `e${12 + (type === "wire" ? 3 : SPAN[type])}`, variantOf(key)), id: "sample" } };
 });
 async function paintTray() {
-  const keys = tray.querySelectorAll("[data-tool]");
+  const keys = allKeys();
   for (const [i, src] of Object.entries(await bench.pictures(SAMPLES()))) keys[i].querySelector("img").src = src;
 }
 
@@ -452,7 +732,8 @@ function fitStage() {
   };
   bench?.frame({
     left: taken("parts"), right: taken("help"),
-    top: $("message").offsetTop + $("message").offsetHeight + 8, bottom: $("actions").offsetHeight + 16,
+    top: $("message").offsetTop + $("message").offsetHeight + 8,
+    bottom: $("actions").offsetHeight + 16 + ($("diagram").hidden ? 0 : $("diagram").offsetHeight + 8),
   });
 }
 
@@ -499,6 +780,7 @@ $("challenges").innerHTML = CHALLENGES.map((c) => `<li data-challenge="${c.id}">
 mountTooltips();
 face("run", UI.play, "Simulate");
 face("code", UI.puzzles, "Code the controller");
+face("drawing", UI.circuit, "Show the circuit diagram");
 face("view", UI.recentre, "Look at the whole bench again");
 face("clear", UI.trash, "Clear the board");
 face("full", UI.expand, "Full screen");
@@ -517,11 +799,16 @@ script.src = BABYLON_URL;
 script.onload = async () => {
   await document.fonts.ready; // the letters on the board are drawn once
   bench = createBench(canvas, window.BABYLON);
+  bench.setFixtures(fixtures);
   bench.onTick(live);
   canvas.addEventListener("pointerdown", pointerDown);
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);
-  window.addEventListener("pointercancel", () => { down = null; bench.hold(false); bench.preview(null); $("parts").classList.remove("is-home"); });
+  window.addEventListener("pointercancel", () => {
+    const wasFixture = down?.fixture;
+    down = null; bench.hold(false); bench.preview(null); $("parts").classList.remove("is-home");
+    if (wasFixture) update({ quiet: true });
+  });
   $("loading").hidden = true;
   update({ quiet: true });
   fitStage();

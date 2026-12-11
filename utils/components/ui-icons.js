@@ -267,6 +267,12 @@ Object.assign(UI, {
       r(9, 16.6, 6, 1.6, "#fff", 0.8) + r(10.9, 3.4, 2.2, 5.2, QUIET, 1.1) + dot(12, 3, 1.8, LOUD)
   ),
   gear: svg(spokes(PAPER) + dot(12, 12, 6.6, PAPER) + dot(12, 12, 3.4, "#fff") + dot(12, 12, 1.7, LOUD)),
+  /* a circuit diagram: the loop, a battery on the left, a resistor on top, a lamp on the right */
+  circuit: svg(
+    r(4, 4.6, 16, 2, QUIET, 1) + r(4, 17.4, 16, 2, QUIET, 1) + r(4, 4.6, 2, 5.2, QUIET, 1) + r(4, 14.4, 2, 5, QUIET, 1) +
+      r(18, 4.6, 2, 14.8, QUIET, 1) + r(1.4, 9.8, 7.2, 1.8, PAPER, 0.9) + r(2.8, 12.6, 4.4, 2.6, LOUD, 0.9) +
+      r(8.2, 2.6, 7.6, 6, GOLD, 1.2) + `<circle cx="19" cy="12" r="3.6" fill="${LEAF}"/>`
+  ),
   bolt: svg(tri("M13.6 1.8 4.2 13.8h6.4l-1.2 8.4 10.4-12.4h-6.4z", GOLD)),
   play: svg(tri("M6.6 3.8 20.4 12 6.6 20.2z", LEAF)),
   pause: svg(r(5.6, 4, 4.6, 16, PAPER, 1.4) + r(13.8, 4, 4.6, 16, PAPER, 1.4)),

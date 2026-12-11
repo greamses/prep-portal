@@ -54,10 +54,16 @@
         <a class="cb-back" href="/engineering/" aria-label="Back to Engineering" data-tip="Back to Engineering"></a>
         <p class="cb-loading" id="loading">Setting up the bench...</p>
         <p class="cb-message" id="message" role="status"></p>
+        <div class="cb-diagram pp-receipt" id="diagram" hidden>
+          <div class="pp-receipt__paper cb-diagram__paper">
+            <svg id="schematic" role="img" aria-label="Circuit diagram of the bench" xmlns="http://www.w3.org/2000/svg"></svg>
+          </div>
+        </div>
         <div class="cb-actions pp-receipt" id="actions">
           <div class="pp-receipt__paper cb-keys">
             <button type="button" class="pp-plain cb-key" id="run" aria-pressed="false" aria-label="Simulate" data-tip="Simulate"></button>
             <button type="button" class="pp-plain cb-key" id="code" aria-pressed="false" aria-label="Code the controller" data-tip="Code the controller"></button>
+            <button type="button" class="pp-plain cb-key" id="drawing" aria-pressed="false" aria-label="Show the circuit diagram" data-tip="Show the circuit diagram"></button>
             <button type="button" class="pp-plain cb-key" id="view" aria-label="Look at the whole bench again" data-tip="Look at the whole bench again"></button>
             <button type="button" class="pp-plain cb-key" id="clear" aria-label="Clear the board" data-tip="Clear the board"></button>
             <button type="button" class="pp-plain cb-key" id="full" aria-label="Full screen" data-tip="Full screen"></button>
@@ -68,29 +74,47 @@
       <aside class="cb-rail cb-rail--left" id="parts" aria-label="Parts">
         <div class="pp-receipt">
           <div class="pp-receipt__paper cb-paper">
-            <div class="cb-tray" id="tray" role="toolbar" aria-label="Parts">
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="wire" aria-pressed="false" aria-label="Wire" data-tip="Wire"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="switch" aria-pressed="false" aria-label="Switch" data-tip="Switch"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="button" aria-pressed="false" aria-label="Push button" data-tip="Push button"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="led" data-colour="red" aria-pressed="false" aria-label="Red LED" data-tip="Red LED"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="led" data-colour="yellow" aria-pressed="false" aria-label="Yellow LED" data-tip="Yellow LED"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="led" data-colour="green" aria-pressed="false" aria-label="Green LED" data-tip="Green LED"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="led" data-colour="blue" aria-pressed="false" aria-label="Blue LED" data-tip="Blue LED"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="lamp" aria-pressed="false" aria-label="Bulb" data-tip="Bulb"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="buzzer" aria-pressed="false" aria-label="Buzzer" data-tip="Buzzer"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="motor" aria-pressed="false" aria-label="Motor and fan" data-tip="Motor and fan"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="diode" aria-pressed="false" aria-label="Diode" data-tip="Diode"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="ldr" aria-pressed="false" aria-label="Light sensor" data-tip="Light sensor"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="knob" aria-pressed="false" aria-label="Dimmer knob" data-tip="Dimmer knob"><img alt="" draggable="false" /></button></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="pot" aria-pressed="false" aria-label="Potentiometer" data-tip="Potentiometer"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">pot</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="voltmeter" aria-pressed="false" aria-label="Voltmeter" data-tip="Voltmeter"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">V</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="ammeter" aria-pressed="false" aria-label="Ammeter" data-tip="Ammeter"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">mA</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="galvanometer" aria-pressed="false" aria-label="Galvanometer" data-tip="Galvanometer"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">G</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="fuse" aria-pressed="false" aria-label="Fuse, 1 amp" data-tip="Fuse, 1 amp"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">1 A</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="resistor" data-ohms="100" aria-pressed="false" aria-label="100 ohm resistor" data-tip="100 ohm resistor"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">100 &#8486;</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="resistor" data-ohms="330" aria-pressed="false" aria-label="330 ohm resistor" data-tip="330 ohm resistor"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">330 &#8486;</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="resistor" data-ohms="1000" aria-pressed="false" aria-label="1000 ohm resistor" data-tip="1000 ohm resistor"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">1k &#8486;</span></div>
-              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="resistor" data-ohms="10000" aria-pressed="false" aria-label="10000 ohm resistor" data-tip="10000 ohm resistor"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">10k &#8486;</span></div>
+            <div class="cb-tray cb-tray--fams" id="tray" role="toolbar" aria-label="Parts">
+              <div class="cb-fam" data-fam="power" data-name="Power and boards">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="battery" aria-pressed="false" aria-label="9 volt battery" data-tip="9 volt battery"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">9 V</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="board" aria-pressed="false" aria-label="Breadboard" data-tip="Breadboard"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">board</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="uno" aria-pressed="false" aria-label="Controller board" data-tip="Controller board"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">UNO</span></div>
+              </div>
+              <div class="cb-fam" data-fam="wires" data-name="Wires and switches">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="wire" aria-pressed="false" aria-label="Wire" data-tip="Wire"><img alt="" draggable="false" /></button></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="switch" aria-pressed="false" aria-label="Switch" data-tip="Switch"><img alt="" draggable="false" /></button></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="button" aria-pressed="false" aria-label="Push button" data-tip="Push button"><img alt="" draggable="false" /></button></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="fuse" aria-pressed="false" aria-label="Fuse, 1 amp" data-tip="Fuse, 1 amp"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">1 A</span></div>
+              </div>
+              <div class="cb-fam" data-fam="lights" data-name="Lights">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="led" data-colour="red" aria-pressed="false" aria-label="Red LED" data-tip="Red LED"><img alt="" draggable="false" /></button></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="led" data-colour="yellow" aria-pressed="false" aria-label="Yellow LED" data-tip="Yellow LED"><img alt="" draggable="false" /></button></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="led" data-colour="green" aria-pressed="false" aria-label="Green LED" data-tip="Green LED"><img alt="" draggable="false" /></button></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="led" data-colour="blue" aria-pressed="false" aria-label="Blue LED" data-tip="Blue LED"><img alt="" draggable="false" /></button></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="lamp" aria-pressed="false" aria-label="Bulb" data-tip="Bulb"><img alt="" draggable="false" /></button></div>
+              </div>
+              <div class="cb-fam" data-fam="movers" data-name="Buzzer and motor">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="buzzer" aria-pressed="false" aria-label="Buzzer" data-tip="Buzzer"><img alt="" draggable="false" /></button></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="motor" aria-pressed="false" aria-label="Motor and fan" data-tip="Motor and fan"><img alt="" draggable="false" /></button></div>
+              </div>
+              <div class="cb-fam" data-fam="oneway" data-name="Diode and light sensor">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="diode" aria-pressed="false" aria-label="Diode" data-tip="Diode"><img alt="" draggable="false" /></button></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="ldr" aria-pressed="false" aria-label="Light sensor" data-tip="Light sensor"><img alt="" draggable="false" /></button></div>
+              </div>
+              <div class="cb-fam" data-fam="resist" data-name="Resistors">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="resistor" data-ohms="330" aria-pressed="false" aria-label="330 ohm resistor" data-tip="330 ohm resistor"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">330 &#8486;</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="resistor" data-ohms="100" aria-pressed="false" aria-label="100 ohm resistor" data-tip="100 ohm resistor"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">100 &#8486;</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="resistor" data-ohms="1000" aria-pressed="false" aria-label="1000 ohm resistor" data-tip="1000 ohm resistor"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">1k &#8486;</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="resistor" data-ohms="10000" aria-pressed="false" aria-label="10000 ohm resistor" data-tip="10000 ohm resistor"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">10k &#8486;</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="knob" aria-pressed="false" aria-label="Dimmer knob" data-tip="Dimmer knob"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">knob</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="pot" aria-pressed="false" aria-label="Potentiometer" data-tip="Potentiometer"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">pot</span></div>
+              </div>
+              <div class="cb-fam" data-fam="meters" data-name="Meters">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="dmm" aria-pressed="false" aria-label="Digital multimeter" data-tip="Digital multimeter"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">DMM</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="voltmeter" aria-pressed="false" aria-label="Voltmeter" data-tip="Voltmeter"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">V</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="ammeter" aria-pressed="false" aria-label="Ammeter" data-tip="Ammeter"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">mA</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="galvanometer" aria-pressed="false" aria-label="Galvanometer" data-tip="Galvanometer"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">G</span></div>
+              </div>
             </div>
           </div>
         </div>

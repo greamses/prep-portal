@@ -1,24 +1,42 @@
 /* The 3D bench (Babylon): the camera, the light, what is on the table and what
    is under the finger. models.js says what things look like; nothing here knows
    anything about electricity. */
-import { COLS, isPost } from "./circuit.js";
-import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, xOf } from "./models.js";
+import { COLS, isPost, fxOf, localOf, inFx, kindOfHole } from "./circuit.js";
+import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf } from "./models.js";
 
+/* every hole on the table: the boards', the batteries' posts, the controllers' pins.
+   fixtures: { id, kind, dx, dz }, each moved dx, dz from where the first of its kind sits */
 export const HOLES = new Map();
-for (const row of ORDER) for (let c = 1; c <= COLS; c++) HOLES.set(row + c, { x: xOf(c), z: ROWS[row] });
-for (const [id, p] of Object.entries(POSTS)) HOLES.set(id, p);
-
-/** The hole `dc` columns and `dr` rows from this one, or null off the board. */
-export function shift(hole, dc, dr = 0) {
-  const m = /^([a-z]+)(\d+)$/.exec(hole);
-  if (!m) return null;
-  const row = ORDER[ORDER.indexOf(m[1]) + dr], col = +m[2] + dc;
-  return row && col >= 1 && col <= COLS ? row + col : null;
+function layHoles(fixtures) {
+  HOLES.clear();
+  for (const f of fixtures) {
+    const put = (local, x, z) => HOLES.set(inFx(f.id, local), { x: x + f.dx, z: z + f.dz });
+    if (f.kind === "board") for (const row of ORDER) for (let c = 1; c <= COLS; c++) put(row + c, xOf(c), ROWS[row]);
+    else for (const [id, p] of Object.entries(POSTS)) if (kindOfHole(id) === f.kind) put(id, p.x, p.z);
+  }
+}
+/** where a hole is on the table (one on no board, as in a tray picture, is where it would be on the first) */
+export function spot(hole) {
+  if (HOLES.has(hole)) return HOLES.get(hole);
+  const loc = localOf(hole), m = /^([a-z]+)(\d+)$/.exec(loc);
+  if (POSTS[loc]) return POSTS[loc];
+  return m && ROWS[m[1]] != null ? { x: xOf(+m[2]), z: ROWS[m[1]] } : { x: 0, z: 0 };
 }
 
-/** [columns, rows] from one board hole to another. */
+/** The hole `dc` columns and `dr` rows from this one on the same board, or null off it. */
+export function shift(hole, dc, dr = 0) {
+  if (isPost(hole)) return null;
+  const m = /^([a-z]+)(\d+)$/.exec(localOf(hole));
+  if (!m) return null;
+  const i = ORDER.indexOf(m[1]);
+  const row = i < 0 ? null : ORDER[i + dr], col = +m[2] + dc;
+  return row && col >= 1 && col <= COLS ? inFx(fxOf(hole), row + col) : null;
+}
+
+/** [columns, rows] from one board hole to another (on the same board or another one). */
 export function offset(from, to) {
-  const p = /^([a-z]+)(\d+)$/.exec(from), q = /^([a-z]+)(\d+)$/.exec(to);
+  if (isPost(from) || isPost(to)) return null;
+  const p = /^([a-z]+)(\d+)$/.exec(localOf(from)), q = /^([a-z]+)(\d+)$/.exec(localOf(to));
   return p && q ? [q[2] - p[2], ORDER.indexOf(q[1]) - ORDER.indexOf(p[1])] : null;
 }
 
@@ -69,11 +87,61 @@ export function createBench(canvas, B) {
   const V = (x, y, z) => new B.Vector3(x, y, z);
   const models = createModels(scene, B);
   models.table();
-  [...models.board(), ...models.battery(), ...models.controller()].forEach(cast);
+
+  /* ── the boards, batteries and controllers on the table ────── */
+  let fixtures = [];
+  const fxKey = (f) => `${f.kind}:${f.id}`;
+  const nodes = new Map(); // key → its model
+  function buildFixture(kind, id) {
+    const made = kind === "board" ? models.board() : kind === "battery" ? models.battery() : models.controller();
+    const node = new B.TransformNode(`fx-${kind}-${id}`, scene);
+    for (const m of made) {
+      m.parent = node;
+      m.metadata = m.metadata?.hole ? { hole: inFx(id, m.metadata.hole) } : { fixture: `${kind}:${id}` };
+    }
+    return node;
+  }
+  function setFixtures(list) {
+    fixtures = list.map((f) => ({ ...f }));
+    const keys = new Set(fixtures.map(fxKey));
+    for (const [k, node] of nodes) if (!keys.has(k)) { node.dispose(false, false); nodes.delete(k); }
+    for (const f of fixtures) {
+      if (!nodes.has(fxKey(f))) {
+        const node = buildFixture(f.kind, f.id);
+        node.getChildMeshes().forEach(cast);
+        nodes.set(fxKey(f), node);
+      }
+      nodes.get(fxKey(f)).position.set(f.dx, 0, f.dz);
+    }
+    layHoles(fixtures);
+    wake();
+  }
+  /* one being carried: it and its holes go with the finger */
+  function moveFixture(key, dx, dz) {
+    const f = fixtures.find((x) => fxKey(x) === key);
+    if (!f) return;
+    Object.assign(f, { dx, dz });
+    nodes.get(key)?.position.set(dx, 0, dz);
+    layHoles(fixtures);
+    wake();
+  }
+  /* one on its way out of the tray: the model itself, see-through */
+  const ghosts = new Map();
+  function ghostFixture(kind, dx, dz) {
+    for (const [k, g] of ghosts) g.setEnabled(k === kind && dx != null);
+    if (!kind || dx == null) return wake();
+    if (!ghosts.has(kind)) {
+      const g = buildFixture(kind, "ghost");
+      g.getChildMeshes().forEach((m) => { m.isPickable = false; m.visibility = 0.55; });
+      ghosts.set(kind, g);
+    }
+    ghosts.get(kind).position.set(dx, 0, dz);
+    wake();
+  }
 
   const holeTop = (id) => {
-    const p = HOLES.get(id);
-    return V(p.x, id.startsWith("bat") ? BAT_Y : isPost(id) ? PIN_Y : TOP, p.z);
+    const p = spot(id);
+    return V(p.x, localOf(id).startsWith("bat") ? BAT_Y : isPost(id) ? PIN_Y : TOP, p.z);
   };
 
   const marker = B.MeshBuilder.CreateTorus("marker", { diameter: 0.95, thickness: 0.18, tessellation: 24 }, scene);
@@ -85,7 +153,10 @@ export function createBench(canvas, B) {
   const draw = (p, i, look, parent) =>
     models.part(p, i, look.leds.get(p.id) || { brightness: 0 }, holeTop(p.a), holeTop(p.b), parent);
 
-  let drawn = null, spinners = [], dials = [];
+  let drawn = null, spinners = [], dials = [], screens = [];
+  /* what each multimeter's window shows: id → { digits, unit } */
+  const displays = new Map();
+  const showDisplay = (n) => { const d = displays.get(n.metadata.lcd) || { digits: "", unit: "" }; n.material = models.lcd(d.digits, d.unit); };
   /* each meter's needle: where it is and how fast it moves (0 is the left end of the
      scale, 1 the right), and where the current through the coil is pushing it */
   const needles = new Map(), aims = new Map();
@@ -102,6 +173,8 @@ export function createBench(canvas, B) {
     for (const n of spinners) n.rotation.x = angles.get(n.metadata.rotor) || 0;
     dials = made.filter((n) => n.metadata?.needle);
     dials.forEach(turnNeedle);
+    screens = made.filter((n) => n.metadata?.lcd);
+    screens.forEach(showDisplay);
     // light thrown by the two brightest, and the room dimmed so that it shows
     const shining = made.filter((n) => n.metadata?.shine).sort((x, y) => y.metadata.shine.power - x.metadata.shine.power);
     lamps.forEach((light, i) => {
@@ -116,17 +189,21 @@ export function createBench(canvas, B) {
     sun.intensity = 1.5 - dim;
     sky.intensity = 0.55 - 0.3 * dim;
     scene.environmentIntensity = 0.75 - 0.45 * dim;
-    // a pin the code has switched on glows
-    for (const [id, on] of Object.entries(look.pins || {})) {
-      if (!on) continue;
-      const lamp = models.box(0.4, 0.2, 0.7, V(POSTS[id].x - 0.75, 0.62, POSTS[id].z), models.mat("#4dff88", { glow: 1 }), null, drawn);
-      lamp.metadata = { lit: true };
+    // a pin the code has switched on glows, on every controller
+    for (const f of fixtures) {
+      if (f.kind !== "uno") continue;
+      for (const [id, on] of Object.entries(look.pins || {})) {
+        if (!on) continue;
+        const lamp = models.box(0.4, 0.2, 0.7, V(POSTS[id].x - 0.75 + f.dx, 0.62, POSTS[id].z + f.dz), models.mat("#4dff88", { glow: 1 }), null, drawn);
+        lamp.metadata = { lit: true };
+      }
     }
     drawn.getChildMeshes().forEach(cast);
     wake();
   }
 
-  /** What is at (clientX, clientY): { hole, part, end }, each or null. */
+  /** What is at (clientX, clientY): { hole, part, end, fixture }, each or null.
+   *  fixture: a board, battery or controller grabbed where there is no hole. */
   function at(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left, y = clientY - rect.top;
@@ -137,7 +214,7 @@ export function createBench(canvas, B) {
       if (hit?.hit) break;
     }
     const meta = hit?.pickedMesh?.metadata || {};
-    if (meta.hole) return { hole: meta.hole, part: null, end: null };
+    if (meta.hole) return { hole: meta.hole, part: null, end: null, fixture: null };
     const ray = scene.createPickingRay(x, y, B.Matrix.Identity(), camera);
     const snap = (height, posts, reach) => {
       const t = (height - ray.origin.y) / ray.direction.y;
@@ -151,16 +228,28 @@ export function createBench(canvas, B) {
       }
       return found;
     };
+    // a battery or a controller is picked up by its body (its posts and pins are meshes of their own); a board where no hole is near
+    if (meta.fixture && !meta.fixture.startsWith("board:")) return { hole: null, part: null, end: null, fixture: meta.fixture };
     // a post counts even when a wire's pin is sitting on top of it
-    const hole = snap(PIN_Y, true, 0.9) || snap(BAT_Y, true, 1.1) || snap(TOP, false, 0.75);
-    return { hole, part: meta.part ?? null, end: meta.end ?? null };
+    const post = snap(PIN_Y, true, 0.9) || snap(BAT_Y, true, 1.1);
+    const hole = post || snap(TOP, false, 0.75);
+    return { hole, part: meta.part ?? null, end: meta.end ?? null, fixture: !hole && !meta.part ? meta.fixture ?? null : null };
+  }
+
+  /** where on the table (y = 0) a point of the screen is */
+  function ground(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const ray = scene.createPickingRay(clientX - rect.left, clientY - rect.top, B.Matrix.Identity(), camera);
+    if (ray.direction.y >= -1e-4) return null;
+    const p = ray.origin.add(ray.direction.scale(-ray.origin.y / ray.direction.y));
+    return { x: p.x, z: p.z };
   }
 
   /* the part in the hand: the same model, see-through, not yet on the board */
   let held = null, heldKey = "";
   function preview(part) {
     // only remade when it would land somewhere else, not on every move of the finger
-    const key = part ? JSON.stringify([part.type, part.a, part.b, part.ohms, part.colour, part.turn]) : "";
+    const key = part ? JSON.stringify([part.type, part.a, part.b, part.ohms, part.colour, part.turn, part.mode]) : "";
     if (key === heldKey) return;
     heldKey = key;
     held?.dispose(false, false);
@@ -178,7 +267,20 @@ export function createBench(canvas, B) {
     const lens = new B.ArcRotateCamera("lens", -Math.PI / 2, 0.8, 8, V(0, 0, 0), scene);
     lens.layerMask = LAYER;
     const out = {};
-    for (const { key, part } of samples) {
+    for (const { key, part, fixture } of samples) {
+      if (fixture) {
+        const node = buildFixture(fixture, "sample");
+        node.position.z = 200;
+        node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
+        const F = FIXTURES[fixture];
+        const [up, radius] = { board: [0, 38], battery: [3.6, 15], uno: [0.6, 16] }[fixture];
+        lens.target = V(F.x, up, F.z + 200);
+        lens.radius = radius;
+        await scene.whenReadyAsync();
+        out[key] = await B.Tools.CreateScreenshotUsingRenderTargetAsync(engine, lens, { width: 240, height: 200 });
+        node.dispose(false, false);
+        continue;
+      }
       const node = new B.TransformNode("sample", scene);
       draw(part, 0, { leds: new Map() }, node);
       node.position.z = 200; // well away from the bench
@@ -187,7 +289,7 @@ export function createBench(canvas, B) {
       const [up, radius] = {
         wire: [1.8, 6.6], resistor: [0.7, 4.8], led: [1.45, 4.4], switch: [1.6, 5], lamp: [2.1, 5.8], buzzer: [0.9, 4.6],
         motor: [1.8, 7], button: [0.9, 4.4], diode: [0.7, 4.8], knob: [1.4, 5], ldr: [1.2, 3.8],
-        voltmeter: [1.4, 7.4], ammeter: [1.4, 7.4], galvanometer: [1.4, 7.4], pot: [1.3, 5.2], fuse: [0.8, 5.4],
+        voltmeter: [1.4, 7.4], ammeter: [1.4, 7.4], galvanometer: [1.4, 7.4], pot: [1.3, 5.2], fuse: [0.8, 5.4], dmm: [2.4, 9.6],
       }[part.type];
       lens.target = V((A.x + Z.x) / 2, TOP + up, (A.z + Z.z) / 2 + 200);
       lens.radius = radius;
@@ -217,10 +319,19 @@ export function createBench(canvas, B) {
     const w = Math.max(120, W - cover.left - cover.right), h = Math.max(120, H - cover.top - cover.bottom);
     const half = Math.tan(camera.fov / 2);
     const upright = w / h < 0.85;
-    camera.target = V(upright ? -5 : -5.2, 0, 0);
+    // everything on the table, with a margin
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const f of fixtures) {
+      const F = FIXTURES[f.kind];
+      x0 = Math.min(x0, F.x + f.dx - F.w / 2); x1 = Math.max(x1, F.x + f.dx + F.w / 2);
+      z0 = Math.min(z0, F.z + f.dz - F.d / 2); z1 = Math.max(z1, F.z + f.dz + F.d / 2);
+    }
+    if (!fixtures.length) [x0, x1, z0, z1] = [-16.5, 16.5, -9.2, 9.2];
+    const hw = (x1 - x0) / 2 + 1.8, hd = (z1 - z0) / 2 + 1.8;
+    camera.target = V((x0 + x1) / 2, 0, (z0 + z1) / 2);
     camera.alpha = upright ? Math.PI : -Math.PI / 2;
     camera.beta = upright ? 0.5 : 0.66;
-    const [across, deep] = upright ? [11, 22] : [23.5, 11];
+    const [across, deep] = upright ? [hd, hw] : [hw, hd];
     camera.radius = Math.max(across * H / (half * w), deep * H / (half * h)) + 6;
     // slide the picture into the middle of the free space
     const unit = 2 * half * camera.radius / H;
@@ -273,7 +384,20 @@ export function createBench(canvas, B) {
   frame();
 
   return {
-    show, at, mark, frame, preview, pictures,
+    show, at, mark, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
+    /** id → { digits, unit }: what each multimeter's window shows, without redrawing the bench */
+    display: (next) => {
+      let changed = false;
+      for (const [id, d] of next) {
+        const was = displays.get(id);
+        if (was?.digits === d.digits && was?.unit === d.unit) continue;
+        displays.set(id, d);
+        changed = true;
+      }
+      if (!changed) return;
+      screens.forEach(showDisplay);
+      wake();
+    },
     /** id → turns: motors speed up and slow down without the bench being redrawn */
     /** id → { at, rest }: where each needle is pushed (rest: where a new one starts) */
     aim: (next) => {

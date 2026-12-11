@@ -16,6 +16,12 @@ export const PINS = [["u5v", "5V"], ["u2", "2"], ["u3", "3"], ["u4", "4"], ["u5"
 const BAT = { x: -23, z: 6.6, w: 5.8, d: 3.8, h: 7.4 };
 const PCB = { x: -22.7, z: -3.1, w: 7.6, d: 11.6, h: 0.5 };
 export const BAT_Y = BAT.h + 0.9, PIN_Y = 1.7;
+/* what can be put on the table more than once: where the first one sits, and the room it takes */
+export const FIXTURES = {
+  board: { x: 0, z: 0, w: BOARD_W, d: BOARD_D },
+  battery: { x: BAT.x, z: BAT.z, w: BAT.w + 0.2, d: BAT.d + 0.2 },
+  uno: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d },
+};
 export const POSTS = {
   "bat+": { x: BAT.x - 1.4, z: BAT.z }, "bat-": { x: BAT.x + 1.4, z: BAT.z },
   ...Object.fromEntries(PINS.map(([id], i) => [id, { x: -21.2, z: 1.4 - i * 1.8 }])),
@@ -145,6 +151,10 @@ export function createModels(scene, B) {
     return { sides, cap, mids };
   }
 
+  /* a surface made once and shared by every copy (a second board, battery, controller) */
+  const keptMats = new Map();
+  const kept = (name, make) => keptMats.get(name) || keptMats.set(name, make()).get(name);
+
   /* flat writing that always faces the child (the LED's + and −) */
   const inks = new Map();
   function label(text, at, size, parent, ink) {
@@ -200,7 +210,7 @@ export function createModels(scene, B) {
   /* ── the breadboard ────────────────────────────────────────── */
   function board() {
     const S = 44;
-    const face = painted("face", Math.round(BOARD_W * S), Math.round(BOARD_D * S), (g, W, H) => {
+    const face = kept("face", () => painted("face", Math.round(BOARD_W * S), Math.round(BOARD_D * S), (g, W, H) => {
       const px = (x) => (x + BOARD_W / 2) * S;
       const py = (z) => (BOARD_D / 2 - z) * S;
       g.fillStyle = "#f3efe4";
@@ -250,7 +260,7 @@ export function createModels(scene, B) {
         g.fillText(String(c), px(xOf(c)), py(5.8));
         g.fillText(String(c), px(xOf(c)), py(-5.8));
       }
-    });
+    }));
     const body = slab(BOARD_W, BOARD_D, TOP, 0.45, { side: mat("#ece7d9", { rough: 0.5 }), top: face });
     body.cap.receiveShadows = true;
     return [body.sides, body.cap];
@@ -264,7 +274,7 @@ export function createModels(scene, B) {
     const mids = probe.mids;
     probe.sides.dispose();
     probe.cap.dispose();
-    const wrap = painted("wrap", 1536, 640, (g, W, H) => {
+    const wrap = kept("wrap", () => painted("wrap", 1536, 640, (g, W, H) => {
       g.fillStyle = "#1b1a1f";
       g.fillRect(0, 0, W, H);
       const copper = g.createLinearGradient(0, 0, 0, H * 0.34);
@@ -289,8 +299,8 @@ export function createModels(scene, B) {
         g.font = `600 ${wide ? 48 : 36}px ${FONT}`;
         g.fillText(wide ? "PREP POWER" : "6LR61", cx, H * 0.86);
       });
-    }, { rough: 0.32, metal: 0.15 });
-    const plate = painted("plate", 580, 380, (g, W, H) => {
+    }, { rough: 0.32, metal: 0.15 }));
+    const plate = kept("plate", () => painted("plate", 580, 380, (g, W, H) => {
       g.fillStyle = "#c8ccd2";
       g.fillRect(0, 0, W, H);
       for (let y = 0; y < H; y += 3) {
@@ -303,7 +313,7 @@ export function createModels(scene, B) {
       g.font = `700 110px ${FONT}`;
       g.fillText("+", W / 2 - 140, H - 62);
       g.fillText("−", W / 2 + 140, H - 62);
-    }, { metal: 0.55, rough: 0.35 });
+    }, { metal: 0.55, rough: 0.35 }));
     const body = slab(w, d, h, 0.55, { side: wrap, top: plate, at: V(x, 0, z), bevel: 0.06 });
     out.push(body.sides, body.cap);
     // the crimped steel rims the wrapper is rolled under
@@ -330,7 +340,7 @@ export function createModels(scene, B) {
     const { x, z, w, d, h } = PCB;
     const out = [];
     const S = 100;
-    const silk = painted("pcb", Math.round(w * S), Math.round(d * S), (g, W, H) => {
+    const silk = kept("pcb", () => painted("pcb", Math.round(w * S), Math.round(d * S), (g, W, H) => {
       const px = (wx) => (wx - x + w / 2) * S;
       const py = (wz) => (z + d / 2 - wz) * S;
       g.fillStyle = "#0b6b78";
@@ -371,7 +381,7 @@ export function createModels(scene, B) {
       g.fillText("PREP UNO", px(-23.6), py(-8.1));
       g.font = `600 34px ${FONT}`;
       g.fillText("RESET", px(-25.1), py(-6.6));
-    }, { rough: 0.4 });
+    }, { rough: 0.4 }));
     const pcb = slab(w, d, h, 0.35, { side: mat("#09525c"), top: silk, at: V(x, 0, z), bevel: 0.04 });
     pcb.cap.receiveShadows = true;
     out.push(pcb.sides, pcb.cap);
@@ -876,6 +886,171 @@ export function createModels(scene, B) {
     }
   }
 
+  /* ── the digital multimeter ─────────────────────────────────── */
+  const DMM_BODY = { w: 3.3, len: 5.9, thick: 0.95, lean: 0.55 }; // lean: how far back from upright it rests, radians
+  const DIAL = { V: -0.8, mA: 0, ohm: 0.8 }; // where the selector points for each mode, clockwise from straight up
+  const DIAL_AT = 0.6, LCD_AT = 0.185, SOCK_AT = 0.885; // down the face, as parts of its length
+
+  /* seven-segment figures, the way an LCD makes them */
+  const SEGS = { 0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc", 5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg", "-": "g", O: "abcdef", L: "def" };
+  function figure(g, x, y, W, H, lit, dot) {
+    const T = W * 0.19, mid = y + H / 2;
+    const bar = (x0, y0, x1, y1) => {
+      const flat = y0 === y1, h = T / 2;
+      g.beginPath();
+      if (flat) { g.moveTo(x0 + 2, y0); g.lineTo(x0 + h + 2, y0 - h); g.lineTo(x1 - h - 2, y0 - h); g.lineTo(x1 - 2, y0); g.lineTo(x1 - h - 2, y0 + h); g.lineTo(x0 + h + 2, y0 + h); }
+      else { g.moveTo(x0, y0 + 2); g.lineTo(x0 + h, y0 + h + 2); g.lineTo(x0 + h, y1 - h - 2); g.lineTo(x0, y1 - 2); g.lineTo(x0 - h, y1 - h - 2); g.lineTo(x0 - h, y0 + h + 2); }
+      g.closePath();
+      g.fill();
+    };
+    const where = { a: [x, y, x + W, y], b: [x + W, y, x + W, mid], c: [x + W, mid, x + W, y + H], d: [x, y + H, x + W, y + H], e: [x, mid, x, y + H], f: [x, y, x, mid], g: [x, mid, x + W, mid] };
+    for (const [k, at] of Object.entries(where)) {
+      g.fillStyle = lit.includes(k) ? "#151a12" : "rgba(30, 40, 20, 0.07)";
+      bar(...at);
+    }
+    g.fillStyle = dot ? "#151a12" : "rgba(30, 40, 20, 0.07)";
+    g.fillRect(x + W + T * 0.55, y + H - T * 0.45, T, T);
+  }
+  /* the window: four figures, the unit, and DC and AUTO lit while it is on */
+  const lcds = new Map();
+  function lcd(digits, unit) {
+    const key = `${digits}|${unit}`;
+    if (lcds.has(key)) return lcds.get(key);
+    const m = painted(`lcd-${key}`, 512, 200, (g, w, h) => {
+      const glass = g.createLinearGradient(0, 0, 0, h);
+      glass.addColorStop(0, "#c9d3ba");
+      glass.addColorStop(1, "#aebb9d");
+      g.fillStyle = glass;
+      g.fillRect(0, 0, w, h);
+      // the figures: right to left, a point belongs to the figure before it
+      const cells = [];
+      for (const ch of digits) {
+        if (ch === "." && cells.length) cells[cells.length - 1].dot = true;
+        else cells.push({ ch, dot: false });
+      }
+      const sign = cells[0]?.ch === "-" ? cells.shift() : null;
+      while (cells.length < 4) digits === "OL" ? (cells.length % 2 ? cells.push({ ch: " " }) : cells.unshift({ ch: " " })) : cells.unshift({ ch: " " });
+      g.save();
+      g.transform(1, 0, -0.1, 1, 12, 0); // the slight lean LCD figures have
+      cells.slice(-4).forEach((c, i) => figure(g, 92 + i * 76, 44, 50, 112, SEGS[c.ch] || "", c.dot && i < 3));
+      g.fillStyle = sign ? "#151a12" : "rgba(30, 40, 20, 0.07)";
+      g.fillRect(40, 96, 34, 11);
+      g.restore();
+      g.fillStyle = digits ? "#151a12" : "rgba(30, 40, 20, 0.07)";
+      g.font = `700 22px Arial, Helvetica, sans-serif`;
+      g.fillText("DC", 22, 34);
+      g.fillText("AUTO", 70, 34);
+      g.font = `700 44px Arial, Helvetica, sans-serif`;
+      g.textAlign = "right";
+      g.fillText(unit, w - 22, 150);
+    }, { rough: 0.25 });
+    m.emissiveColor = new B.Color3(0.05, 0.06, 0.04);
+    lcds.set(key, m);
+    return m;
+  }
+
+  /* the front of the meter, printed: the yellow rubber holster round a dark case,
+     the window's bezel, the name, the selector's ring and what each position
+     measures, and the sockets for the leads */
+  const dmmFace = () => kept("dmm-face", () => painted("dmm-face", 512, Math.round(512 * DMM_BODY.len / DMM_BODY.w), (g, w, h) => {
+    g.fillStyle = "#f0b40c";
+    g.fillRect(0, 0, w, h);
+    const panel = g.createLinearGradient(0, 0, 0, h);
+    panel.addColorStop(0, "#34363b");
+    panel.addColorStop(1, "#26282c");
+    g.fillStyle = panel;
+    g.fillRect(w * 0.08, h * 0.035, w * 0.84, h * 0.93);
+    g.fillStyle = "#141518";
+    g.fillRect(w * 0.12, h * (LCD_AT - 0.105), w * 0.76, h * 0.21);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.fillStyle = "#f0b40c";
+    g.font = `800 ${Math.round(h * 0.034)}px Arial, Helvetica, sans-serif`;
+    g.fillText("PREP", w * 0.36, h * 0.335);
+    g.fillStyle = "#e8e6e1";
+    g.font = `600 ${Math.round(h * 0.022)}px Arial, Helvetica, sans-serif`;
+    g.fillText("DMM 6000", w * 0.64, h * 0.335);
+    // the selector's ring, and what each position measures
+    const cx = w / 2, cy = h * DIAL_AT, r = w * 0.21;
+    g.fillStyle = "#1b1c1f";
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = "#e8e6e1";
+    g.lineWidth = 4;
+    const at = (a, k) => [cx + Math.sin(a) * r * k, cy - Math.cos(a) * r * k];
+    for (const a of Object.values(DIAL)) {
+      g.beginPath();
+      g.moveTo(...at(a, 1.08));
+      g.lineTo(...at(a, 1.22));
+      g.stroke();
+    }
+    g.fillStyle = "#e8e6e1";
+    g.font = `800 ${Math.round(h * 0.036)}px Arial, Helvetica, sans-serif`;
+    const [vx, vy] = at(DIAL.V, 1.55);
+    g.fillText("V", vx - 10, vy);
+    g.fillRect(vx + 6, vy - 9, 22, 4); // the DC sign: a line over dashes
+    for (let k = 0; k < 3; k++) g.fillRect(vx + 6 + k * 8, vy - 1, 5, 3);
+    g.fillText("mA", ...at(DIAL.mA, 1.5));
+    g.fillText("Ω", ...at(DIAL.ohm, 1.5));
+    // the sockets' names, and the small print
+    g.font = `700 ${Math.round(h * 0.02)}px Arial, Helvetica, sans-serif`;
+    g.fillText("COM", w * 0.7, h * (SOCK_AT - 0.055));
+    g.fillStyle = "#ff6b5e";
+    g.fillText("VΩmA", w * 0.3, h * (SOCK_AT - 0.055));
+    g.fillStyle = "#9a9892";
+    g.font = `600 ${Math.round(h * 0.016)}px Arial, Helvetica, sans-serif`;
+    g.fillText("CAT II 600V", w * 0.5, h * 0.94);
+  }, { rough: 0.62 }));
+
+  /* A digital multimeter leaning back on its stand behind the two holes, its
+     leads plugged into COM and VΩmA and down into the board. Tapping it turns the
+     selector; the bench writes the figures in its window. */
+  function dmm(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const { w, len, thick, lean } = DMM_BODY;
+    const mid = A.add(Z).scale(0.5);
+    const at0 = V(mid.x, TOP + 0.1, mid.z), back = 0.55;
+    const body = group(at0, parent);
+    body.rotation.y = yaw;
+    const tilt = group(V(0, 0, back), body);
+    tilt.rotation.x = -(Math.PI / 2 - lean);
+    const face = slab(w, len, thick, 0.45, { side: mat("#e8a90a", { rough: 0.75 }), top: dmmFace(), at: V(0, 0, len / 2), bevel: 0.14 });
+    fit(face.sides, face.sides.material, meta, tilt);
+    fit(face.cap, face.cap.material, meta, tilt);
+    const onFace = (u, v, up = 0) => V((u - 0.5) * w, thick + up, (1 - v) * len);
+    // the window
+    const win = B.MeshBuilder.CreatePlane("lcd", { width: w * 0.68, height: len * 0.17 }, scene);
+    win.rotation.x = Math.PI / 2;
+    win.position = onFace(0.5, LCD_AT, 0.012);
+    fit(win, lcd("", ""), { ...meta, lcd: p.id }, tilt);
+    // the selector: a ribbed knob with a white line, turned to the mode
+    const knob = group(onFace(0.5, DIAL_AT, 0.02), tilt);
+    knob.rotation.y = DIAL[p.mode || "V"];
+    cyl(w * 0.36, 0.26, V(0, 0.13, 0), mat("#202125", { rough: 0.5 }), meta, knob, 20);
+    box(0.24, 0.2, w * 0.38, V(0, 0.34, 0), mat("#2c2d32", { rough: 0.45 }), meta, knob);
+    box(0.07, 0.03, 0.4, V(0, 0.45, w * 0.13), mat("#f4f2ec"), meta, knob);
+    // the sockets, and the leads' plugs in them
+    const M = B.Matrix.RotationX(tilt.rotation.x).multiply(B.Matrix.Translation(0, 0, back))
+      .multiply(B.Matrix.RotationY(yaw)).multiply(B.Matrix.Translation(at0.x, at0.y, at0.z));
+    for (const [end, u, colour] of [["b", 0.7, "#202024"], ["a", 0.3, "#c62828"]]) { // red on the + leg's side, so the leads do not cross
+      cyl(0.5, 0.1, onFace(u, SOCK_AT, 0.05), mat(colour, { rough: 0.35 }), meta, tilt);
+      cyl(0.32, 0.55, onFace(u, SOCK_AT, 0.3), mat(colour, { rough: 0.3 }), meta, tilt);
+      const top = B.Vector3.TransformCoordinates(onFace(u, SOCK_AT, 0.55), M);
+      const out = B.Vector3.TransformCoordinates(onFace(u, SOCK_AT + 0.08, 1.3), M);
+      const hole = end === "a" ? A : Z;
+      const path = B.Curve3.CreateCatmullRomSpline([top, out, V((out.x + hole.x) / 2, TOP + 1.3, (out.z + hole.z) / 2), V(hole.x, TOP + 0.9, hole.z), V(hole.x, TOP + 0.3, hole.z)], 10, false).getPoints();
+      tube(path, 0.075, mat(colour, { rough: 0.35 }), { ...meta, end }, parent);
+      cyl(0.22, 0.5, V(hole.x, TOP + 0.3, hole.z), mat(colour, { rough: 0.3 }), { ...meta, end }, parent);
+      box(0.1, 0.4, 0.1, V(hole.x, TOP - 0.05, hole.z), chrome(), { ...meta, end }, parent);
+    }
+    // the bail it leans on: a bent wire from behind the top down to the board
+    const rise = len * 0.72;
+    for (const x of [-w * 0.36, w * 0.36]) {
+      tube([V(x, Math.cos(lean) * rise - 0.15, back + Math.sin(lean) * rise + 0.25), V(x, -0.08, back + Math.sin(lean) * rise + 1.5)], 0.06, chrome(), meta, body);
+    }
+  }
+
   /* a potentiometer: three legs in a row, the middle one the wiper, and a knob
      whose pointer shows how far round the wiper is */
   function pot(p, A, Z, flat, yaw, parent) {
@@ -952,7 +1127,8 @@ export function createModels(scene, B) {
     else if (p.type in METERS) meter(p, A, Z, flat, yaw, parent);
     else if (p.type === "pot") pot(p, A, Z, flat, yaw, parent);
     else if (p.type === "fuse") fuse(p, state, A, Z, flat, yaw, parent);
+    else if (p.type === "dmm") dmm(p, A, Z, flat, yaw, parent);
   }
 
-  return { mat, box, table, board, battery, controller, part };
+  return { mat, box, table, board, battery, controller, part, lcd };
 }
