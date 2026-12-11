@@ -31,7 +31,15 @@
      strip   a stripboard: a copper strip runs the whole length of each column, from
              one edge to the other, until a cut (fixture.cuts) breaks it at a hole, or at
              "m5", the middle of column 5, under a chip
-     perf    a perfboard: every hole is a pad of its own; only wires and legs join them */
+     perf    a perfboard: every hole is a pad of its own; only wires and legs join them
+     pcb     a printed circuit board: the + rails (tp, bp) are one inner copper layer, the
+             − rails (tn, bn) another; every other hole is a pad of its own
+     snap    a peg board, and
+     spring  a spring-terminal board: every peg or spring is its own join, and it takes
+             as many legs as are pushed into it (they are all joined there)
+     logic   a logic trainer: a breadboard with its own 5 V on its rails, four input
+             switches (posts "ls1".."ls4") and four indicator lamps ("ll1".."ll4")
+   The multicell holder ("cells") takes 1 to 4 AA cells (fixture.cells). */
 
 export const COLS = 30;
 export const VOLTS = 9;
@@ -41,10 +49,16 @@ export const CELLS = {
   battery: { volts: 9, ohms: 1, name: "9 V" },
   aa3: { volts: 4.5, ohms: 0.6, name: "4.5 V" },
   coin: { volts: 3, ohms: 30, name: "3 V" },
+  cells: { volts: 6, ohms: 0.8, name: "6 V" },
 };
 /* the controllers: the volts their pins switch to */
 export const LOGIC = { uno: 5, esp: 3.3 };
-const FAMILY = { board: "board", strip: "board", perf: "board", battery: "battery", aa3: "battery", coin: "battery", uno: "uno", esp: "uno" };
+const FAMILY = { board: "board", strip: "board", perf: "board", pcb: "board", snap: "board", spring: "board", logic: "board",
+  battery: "battery", aa3: "battery", coin: "battery", cells: "battery", uno: "uno", esp: "uno" };
+/* boards whose holes take more than one leg, all joined there */
+export const STACKS = new Set(["snap", "spring"]);
+/* the logic trainer: its supply, and its input switches and indicator lamps */
+export const TRAINER = { volts: 5, ohms: 0.5, inputs: ["ls1", "ls2", "ls3", "ls4"], lamps: ["ll1", "ll2", "ll3", "ll4"], lampOhms: 100e3 };
 /* a stripboard's column, front edge to back edge: one strip of copper through all of them
    ("m" is no hole: it is the bare stretch across the middle, between e and f, where
    the strips under a chip are cut) */
@@ -53,17 +67,30 @@ export const STRIP_ROWS = ["bn", "bp", "a", "b", "c", "d", "e", "m", "f", "g", "
 export const familyOf = (kind) => FAMILY[kind] || kind;
 let SUPPLY = new Map(); // "battery:2" → "aa3"
 let CUTS = new Map(); // a stripboard's id → the holes where its strips are cut
+let COUNT = new Map(); // a multicell holder's id → how many cells are in it
+let INPUTS = new Map(); // a logic trainer's id → its four switches, on or off
 /** Which kind each board, battery and controller on the table is: [{ id, kind, cuts }]. */
 export function setSupplies(fixtures) {
   SUPPLY = new Map(fixtures.map((f) => [`${familyOf(f.kind)}:${f.id}`, f.kind]));
   CUTS = new Map(fixtures.filter((f) => f.kind === "strip").map((f) => [f.id, new Set(f.cuts || [])]));
+  COUNT = new Map(fixtures.filter((f) => f.kind === "cells").map((f) => [f.id, f.cells ?? 4]));
+  INPUTS = new Map(fixtures.filter((f) => f.kind === "logic").map((f) => [f.id, f.inputs || [false, false, false, false]]));
+  TRAINERS = fixtures.filter((f) => f.kind === "logic").map((f) => f.id);
 }
 /** which kind of board a hole is on: "board", "strip" or "perf" */
 export const boardKind = (hole) => SUPPLY.get(`board:${fxOf(hole)}`) || "board";
 /** is this hole one where the strip has been cut away? */
 export const isCut = (hole) => !isPost(hole) && !!CUTS.get(fxOf(hole))?.has(localOf(hole));
+let TRAINERS = [];
 export const cellKind = (fx) => SUPPLY.get(`battery:${fx}`) || "battery";
-const cellOf = (fx) => CELLS[cellKind(fx)] || CELLS.battery;
+/** a battery's volts, the resistance of its insides and its name */
+export const cellOf = (fx) => {
+  if (cellKind(fx) !== "cells") return CELLS[cellKind(fx)] || CELLS.battery;
+  const n = COUNT.get(fx) ?? 4;
+  return { volts: 1.5 * n, ohms: Math.max(0.05, 0.2 * n), name: `${+(1.5 * n).toFixed(1)} V` };
+};
+/** may this hole take another leg? (a peg or spring takes several) */
+export const stacks = (hole) => !isPost(hole) && STACKS.has(boardKind(hole));
 const logicOf = (fx) => LOGIC[SUPPLY.get(`uno:${fx}`)] || 5;
 
 /* An NPN transistor: once its base is 0.7 V above its emitter, current flows in
@@ -171,15 +198,24 @@ const BREAKS = new Set(["fuse", "chip", "npn"]);
 export const fxOf = (hole) => { const i = hole.indexOf("/"); return i < 0 ? "" : hole.slice(0, i); };
 export const localOf = (hole) => hole.slice(hole.indexOf("/") + 1);
 export const inFx = (fx, local) => (fx ? `${fx}/${local}` : local);
-export const isPost = (hole) => /^(bat|u)/.test(localOf(hole));
-/** what a hole belongs to: "battery", "uno" or "board" */
-export const kindOfHole = (hole) => (localOf(hole).startsWith("bat") ? "battery" : isPost(hole) ? "uno" : "board");
+export const isPost = (hole) => /^(bat|u|l[sl]\d)/.test(localOf(hole));
+/** what a hole belongs to: "battery", "uno" or "board" (a logic trainer's posts are on its board) */
+export const kindOfHole = (hole) => (localOf(hole).startsWith("bat") ? "battery" : /^l[sl]\d/.test(localOf(hole)) || !isPost(hole) ? "board" : "uno");
 export const LED_MAX = 0.03; // amps; more than this and it burns out
 
 export function nodeOf(hole) {
   if (isPost(hole)) return hole;
   const fx = fxOf(hole), h = localOf(hole), kind = boardKind(hole);
-  if (kind === "perf") return inFx(fx, `P${h}`);
+  if (kind === "perf" || kind === "snap" || kind === "spring") return inFx(fx, `P${h}`);
+  if (kind === "pcb") {
+    const plane = /^([tb])([pn])\d+$/.exec(h);
+    return plane ? inFx(fx, plane[2] === "p" ? "VCC" : "GND") : inFx(fx, `P${h}`);
+  }
+  if (kind === "logic") {
+    // the trainer's two rails of each sign are joined to its supply
+    const rail = /^[tb]([pn])\d+$/.exec(h);
+    if (rail) return inFx(fx, rail[1] === "p" ? "L+" : "L-");
+  }
   if (kind === "strip") {
     const m = /^([a-z]+)(\d+)$/.exec(h), cuts = CUTS.get(fx);
     if (cuts?.has(h)) return inFx(fx, `X${h}`); // the copper round a cut hole is gone: it joins nothing
@@ -198,7 +234,7 @@ export function nodeOf(hole) {
 /* the batteries and controllers the parts are wired to; the first of each is always there */
 function sources(parts) {
   const cells = new Set([""]), unos = new Set([""]);
-  for (const p of parts) for (const h of [p.a, p.b]) if (isPost(h)) (kindOfHole(h) === "battery" ? cells : unos).add(fxOf(h));
+  for (const p of parts) for (const h of [p.a, p.b]) if (isPost(h) && kindOfHole(h) !== "board") (kindOfHole(h) === "battery" ? cells : unos).add(fxOf(h));
   return { cells: [...cells], unos: [...unos] };
 }
 
@@ -236,6 +272,7 @@ function voltages(parts, on, pins, dyn, st = { npn: new Map(), outs: new Map() }
   const { cells, unos } = sources(parts);
   for (const fx of cells) { at(inFx(fx, "bat+")); at(inFx(fx, "bat-")); }
   for (const fx of unos) for (const pin of ["u5v", "ugnd", ...SIGNAL]) at(inFx(fx, pin));
+  for (const fx of TRAINERS) for (const pin of ["L+", "L-", ...TRAINER.inputs, ...TRAINER.lamps]) at(inFx(fx, pin));
   for (const p of parts) for (const l of legsOf(p)) at(nodeOf(l.hole));
   const n = index.size;
   const G = Array.from({ length: n }, () => new Array(n).fill(0));
@@ -263,6 +300,14 @@ function voltages(parts, on, pins, dyn, st = { npn: new Map(), outs: new Map() }
       if (pin in pins) source(at(inFx(fx, pin)), gnd, pins[pin] ? volts : 0, R_PIN);
       else join(at(inFx(fx, pin)), gnd, 1e-6);
     }
+  }
+  // each logic trainer: 5 V on its rails, its switches driving their posts, its lamps listening
+  for (const fx of TRAINERS) {
+    const plus = at(inFx(fx, "L+")), gnd = at(inFx(fx, "L-"));
+    source(plus, gnd, TRAINER.volts, TRAINER.ohms);
+    const ins = INPUTS.get(fx) || [];
+    TRAINER.inputs.forEach((pin, k) => source(at(inFx(fx, pin)), gnd, ins[k] ? TRAINER.volts : 0, R_PIN));
+    for (const pin of TRAINER.lamps) join(at(inFx(fx, pin)), gnd, 1 / TRAINER.lampOhms);
   }
   const add = (r, c, g) => { if (r >= 0 && c >= 0) G[r][c] += g; };
   for (const p of parts) {
@@ -473,6 +518,9 @@ function steady(all, burnt, pins, dyn) {
     cellShort: drawn.some((d) => d.amps > Math.min(1, 0.8 * cellOf(d.fx).volts / cellOf(d.fx).ohms)),
     supply: Math.max(...supplies), pinShort, high, settled,
     npns: npnsNow, chips: chipsNow,
+    // a trainer's lamp lights when its post is above half its 5 V
+    trainer: new Map(TRAINERS.flatMap((fx) => TRAINER.lamps.map((pin) => [inFx(fx, pin), V(inFx(fx, pin)) - V(inFx(fx, "L-")) > TRAINER.volts / 2]))),
+    trainerShort: TRAINERS.some((fx) => (TRAINER.volts - (V(inFx(fx, "L+")) - V(inFx(fx, "L-")))) / TRAINER.ohms > 1.5),
   };
 }
 
@@ -549,7 +597,7 @@ export function simulate(parts, burnt = new Set(), pins = {}, dyn = null) {
     fresh.push(worst[0]);
     res = steady(parts, broken, pins, dyn);
   }
-  return { ...res, burntNow: fresh, short: res.cellShort || res.supply > 1 || res.pinShort };
+  return { ...res, burntNow: fresh, short: res.cellShort || res.supply > 1 || res.pinShort || res.trainerShort };
 }
 
 const lit = (res) => [...res.leds.values()].filter((s) => s.current > 0.0005);
@@ -622,7 +670,12 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (dead) return say("info", `The ${CHIPS[dead.chip].name} has no power yet. A chip needs its own: wire its VCC leg (at the back, on the left) to + and its GND leg (at the front, on the right) to −.`);
   const battery = wired("bat+") && wired("bat-");
   const board = wired("ugnd") && ["u5v", ...SIGNAL].some(wired);
-  if (!battery && !board && !parts.some((p) => p.chip === "nano")) return say("info", "Start with power: wire + and − from the battery to the board, or a pin and GND from the controller.");
+  const trainer = TRAINERS.length && parts.some((p) => legsOf(p).some(({ hole }) => boardKind(hole) === "logic" && !isPost(hole) && /^[tb][pn]/.test(localOf(hole)) || /^l[sl]\d/.test(localOf(hole))));
+  if (!battery && !board && !trainer && !parts.some((p) => p.chip === "nano")) return say("info", "Start with power: wire + and − from the battery to the board, or a pin and GND from the controller.");
+  const glowing = [...(res.trainer || [])].filter(([, on]) => on).map(([pin]) => +localOf(pin).slice(2));
+  if (glowing.length && !res.leds.size && ![...res.loads.values()].some((l) => l.type !== "diode")) {
+    return say("good", `The trainer's lamp${glowing.length > 1 ? "s" : ""} ${glowing.join(" and ")} ${glowing.length > 1 ? "are" : "is"} lit: ${glowing.length > 1 ? "those inputs are" : "that input is"} high (above 2.5 V). A lamp that is dark reads low (0).`);
+  }
   if (!res.leds.size && ![...res.loads.values()].some((l) => l.type !== "diode")) return say("info", "Now add something that uses the electricity: an LED, a bulb, a buzzer or a motor.");
   if (parts.some((p) => isSwitch(p) && !p.on)) {
     const closed = simulate(setSwitches(parts, true), burnt, pins);
@@ -636,7 +689,17 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if ([...res.loads.values()].some((l) => l.type === "buzzer" && l.reversed)) return say("warn", "The buzzer is the wrong way round. Its + leg goes toward the battery's +.");
   if ([...res.leds.values()].some((s) => s.reversed)) return say("warn", "The LED is the wrong way round. It only lets current in at its + leg and out at its − leg.");
   if (!battery && !wired("u5v") && !Object.values(pins).some(Boolean)) return say("info", "Your pin is off. The light comes on when your code turns it on.");
-  return say("info", "No light yet. Follow the path with your finger: from + through every part and back to −. Where is the gap? Holes a to e in one column are joined, and so are f to j.");
+  const kinds = new Set(parts.flatMap((p) => legsOf(p).map(({ hole }) => hole)).filter((h) => !isPost(h)).map(boardKind));
+  const how = kinds.size !== 1 ? "Holes a to e in one column are joined, and so are f to j." : {
+    board: "Holes a to e in one column are joined, and so are f to j.",
+    strip: "On a stripboard every hole down a column is joined by its copper strip, unless it has been cut.",
+    perf: "On a perfboard no two holes are joined: a wire must join every pair of legs that should meet.",
+    pcb: "On this PCB only the rails are joined (VCC, GND); every other pad needs a wire.",
+    snap: "On a peg board, leads are joined only when they clip onto the same peg.",
+    spring: "On a spring board, leads are joined only when they are pushed into the same spring.",
+    logic: "Holes a to e in one column are joined, and so are f to j; the rails carry the trainer's 5 V.",
+  }[[...kinds][0]];
+  return say("info", `No light yet. Follow the path with your finger: from + through every part and back to −. Where is the gap? ${how}`);
 }
 
 export const CHALLENGES = [

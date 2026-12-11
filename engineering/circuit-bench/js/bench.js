@@ -2,7 +2,7 @@
    is under the finger. models.js says what things look like; nothing here knows
    anything about electricity. */
 import { COLS, isPost, fxOf, localOf, inFx, legsOf, familyOf } from "./circuit.js";
-import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf } from "./models.js";
+import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf, PANEL, TRAINER_LAMP_X } from "./models.js";
 
 /* every hole on the table: the boards', the batteries' posts, the controllers' pins.
    fixtures: { id, kind, dx, dz }, each moved dx, dz from where the first of its kind sits */
@@ -12,7 +12,7 @@ function layHoles(fixtures) {
   for (const f of fixtures) {
     const put = (local, x, z, y) => HOLES.set(inFx(f.id, local), { x: x + f.dx, z: z + f.dz, y });
     if (familyOf(f.kind) === "board") for (const row of ORDER) for (let c = 1; c <= COLS; c++) put(row + c, xOf(c), ROWS[row]);
-    else for (const [id, p] of Object.entries(FIXTURES[f.kind].posts)) put(id, p.x, p.z, p.y);
+    for (const [id, p] of Object.entries(FIXTURES[f.kind].posts)) put(id, p.x, p.z, p.y);
   }
 }
 /** where a hole is on the table (one on no board, as in a tray picture, is where it would be on the first) */
@@ -92,12 +92,14 @@ export function createBench(canvas, B) {
   let fixtures = [];
   const fxKey = (f) => `${f.kind}:${f.id}`;
   const nodes = new Map(); // key → its model
-  function buildFixture(kind, id) {
+  /* what a fixture looks like beyond its kind: the cells in a holder, a trainer's switches */
+  const lookOf = (f) => JSON.stringify([f.cells, f.inputs]);
+  function buildFixture(kind, id, f = {}) {
     const family = familyOf(kind);
-    const made = kind === "board" ? models.board() : family === "board" ? models.solderBoard(kind) : family === "battery" ? models.battery(kind) : models.controller(kind);
+    const made = family === "board" ? models.anyBoard(kind, f) : family === "battery" ? models.battery(kind, f) : models.controller(kind);
     const node = new B.TransformNode(`fx-${kind}-${id}`, scene);
     for (const m of made) {
-      m.parent = node;
+      if (!m.parent) m.parent = node; // a lever keeps its hinge
       m.metadata = m.metadata?.hole ? { hole: inFx(id, m.metadata.hole) } : { fixture: `${kind}:${id}` };
     }
     return node;
@@ -118,8 +120,11 @@ export function createBench(canvas, B) {
     const keys = new Set(fixtures.map(fxKey));
     for (const [k, node] of nodes) if (!keys.has(k)) { node.dispose(false, false); nodes.delete(k); cutsDrawn.delete(k); }
     for (const f of fixtures) {
+      const was = nodes.get(fxKey(f));
+      if (was && was.metadata?.look !== lookOf(f)) { was.dispose(false, false); nodes.delete(fxKey(f)); cutsDrawn.delete(fxKey(f)); }
       if (!nodes.has(fxKey(f))) {
-        const node = buildFixture(f.kind, f.id);
+        const node = buildFixture(f.kind, f.id, f);
+        node.metadata = { look: lookOf(f) };
         node.getChildMeshes().forEach(cast);
         nodes.set(fxKey(f), node);
       }
@@ -203,6 +208,19 @@ export function createBench(canvas, B) {
     sun.intensity = 1.5 - dim;
     sky.intensity = 0.55 - 0.3 * dim;
     scene.environmentIntensity = 0.75 - 0.45 * dim;
+    // a logic trainer's lamp glows when its post is high
+    for (const f of fixtures) {
+      if (f.kind !== "logic") continue;
+      TRAINER_LAMP_X.forEach((x, k) => {
+        if (!look.trainer?.get(inFx(f.id, `ll${k + 1}`))) return;
+        const dome = B.MeshBuilder.CreateSphere("lit", { diameter: 0.9, slice: 0.5, segments: 16 }, scene);
+        dome.position = V(x + f.dx, PANEL.top + 0.2, PANEL.z + f.dz);
+        dome.material = models.mat("#ff3b2f", { glow: 1.2 });
+        dome.parent = drawn;
+        dome.isPickable = false;
+        dome.metadata = { lit: true };
+      });
+    }
     // a pin the code has switched on glows, on every controller
     for (const f of fixtures) {
       if (familyOf(f.kind) !== "uno") continue;
@@ -296,7 +314,7 @@ export function createBench(canvas, B) {
         node.position.z = 200;
         node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
         const F = FIXTURES[fixture];
-        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
+        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
         lens.target = V(F.x, up, F.z + 200);
         lens.radius = radius;
         await scene.whenReadyAsync();

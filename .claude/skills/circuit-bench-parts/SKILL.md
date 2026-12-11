@@ -1,0 +1,81 @@
+---
+name: circuit-bench-parts
+description: How to add a part, a board or a supply to the Circuit Bench (engineering/circuit-bench) so it simulates, looks real, sits in the tray and is drawn in the diagram. Use whenever adding or changing a Circuit Bench component, board kind or fixture, and to see which of the requested components are done.
+---
+
+# Adding to the Circuit Bench
+
+The bench is `engineering/circuit-bench/`. Every new thing touches the same places.
+Do them ALL, in this order, then test. A part that simulates but has no diagram
+symbol, no tray key or no words is not done.
+
+## 1. circuit.js (the physics, node-testable, no DOM)
+- A part is `{ id, type, a, b, ...settings }`; a and b are hole ids ("e12", "2/a5",
+  "bat+", "u5v"). Extra legs come from `legsOf(p)` → `[{ hole, pin }]`.
+  Three legs in a row use the pot/npn layout (a, middle = `wiper(p)`, b, span 2).
+  Chips straddle rows e/f: `p.a = e{c}`, legs from `CHIPS[p.chip].front/back`.
+- Stamp it in `voltages()`: `join(x, y, g)` a conductance, `feed(x, amps)` a current
+  into a node, `source(x, gnd, volts, ohms)` a supply with its insides.
+  Nonlinear (on/off) parts iterate in `steady()` ONE change per pass.
+- Things that change with time (capacitor charge, coil current, a generator's
+  wave, a timer's state) live in `dyn` and move in `step(parts, res, dyn, dt)`;
+  `settle()` fast-forwards when nothing is running. Use backward-Euler companions
+  (capacitor: g = C/dt with feed g·Vprev; coil: g = dt/L with feed −Iprev) so a
+  tiny R never goes unstable.
+- Report what it does in the result (`loads`, `meters`, a new map) and in
+  `explain()` words; add a CHALLENGE when it teaches something.
+- Breakable parts go in `BREAKS` + the burn checks in `simulate()`.
+- Test it with a node script first (scratchpad `cbt.mjs` / `sbt.mjs` pattern:
+  `setSupplies(fixtures)`, `simulate(parts)`, `explain(parts, res)`).
+
+## 2. models.js (what it looks like)
+- Real proportions and real markings (part numbers, polarity stripes, colour
+  codes). Study a photo in your head first: body, legs, print, colours.
+- Add a function, then a line in `part()`'s dispatch. Legs: `leg()`, `stems()`,
+  `tube()`; print: `painted()` + `kept()` so textures are made once.
+- Boards/fixtures: `FIXTURES[kind]` with `family` and `posts` (with y);
+  board kinds share the breadboard's holes.
+
+## 3. bench.js
+- Picture radii table in `pictures()` for tray icons; `layHoles` per family.
+
+## 4. main.js
+- `SPAN[type]` (columns between a and b), `RIGID` if its legs are fixed,
+  `TOOLS[type]` words (what it is, how to use it), `defaults(type)`,
+  tap behaviour in `pointerUp` (switch it, turn it, reset it),
+  messages for adding fixtures.
+
+## 5. diagram.js
+- `SIZE[type]` and a `case` in the symbol switch with the textbook symbol.
+
+## 6. index.html
+- A `.cb-slot` key in the right `.cb-fam`; icon-only button, words in
+  `aria-label` + `data-tip`, short `.cb-value` under it. No emojis.
+
+## 6b. Tray icons are saved files
+- `img/tray/<tool>[-chip|-colour|-ohms].png`; a key with no file is rendered live
+  (slow, ~3 s each). After adding keys, run scratchpad `icons.js` (opens
+  `?fresh`, waits for `body[data-tray-painted]`, saves every icon) and commit them.
+
+## 7. Test (silent, light)
+- Node test of the physics; then Playwright with `--mute-audio`, launched
+  BelowNormal through PowerShell `Start-Process`, `python -m http.server 8877`.
+  Seed `localStorage['circuit-bench']` with `{ parts, fixtures, ... }`, screenshot,
+  LOOK at it, crop and zoom the new part. Check the tray icon painted.
+- Regressions: LED+330 Ω = 21 mA; LED with no resistor on 9 V burns; shorts caught.
+
+## 8. Ship
+- Commit per batch of five, push `grammar-cups-editing`. Deploy with
+  `npm run deploy` if allowed (it has been blocked by the permission classifier:
+  then say so and leave it to the user).
+
+## Requested list (2026-12-11) and progress
+Batch 1 boards ✔ (2026-12-11): strip, perf, PCB (VCC/GND planes), peg board, logic trainer (ls/ll posts), spring board, 4xAA holder (tap: 1–4 cells)
+Batch 2: SPDT, DPDT, slide switch, resettable breaker, variable DC supply
+Batch 3: function generator (AC), solar cell, thermistor NTC/PTC, rain sensor (LDR exists)
+Batch 4: bi-colour LED, RGB LED (common cathode / anode), 7-segment, dot-matrix
+Batch 5: servo, piezo speaker, solenoid, relay SPDT, optocoupler (DC motor exists)
+Batch 6: ceramic + electrolytic capacitor, inductor, transformer up/down, zener (rectifier diode exists)
+Batch 7: PNP, N-MOSFET, 555 timer, more 7400 gates, op-amp LM741/LM358, BCD→7-seg decoder
+Batch 8: mini oscilloscope / logic analyser, logic probe
+Update this list as batches land.

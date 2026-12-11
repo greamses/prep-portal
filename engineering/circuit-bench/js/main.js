@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf } from "./circuit.js";
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset, spot } from "./bench.js";
@@ -38,6 +38,11 @@ const TOOLS = {
   board: "A breadboard: a–e of each column are joined underneath, so are f–j, and each long + and − rail. Tap it to swap your board for one, or drag it onto the table for another.",
   strip: "A stripboard: a copper strip runs the whole length of each column, joining every hole in it. Cut a strip with the track cutter to break it. Tap it to swap your board for one, or drag it onto the table for another.",
   perf: "A perfboard: every hole has its own copper pad and nothing joins them. Join holes with wires (on a real one, with solder). Tap it to swap your board for one, or drag it onto the table for another.",
+  pcb: "A printed circuit board: gold pads under a green mask. Its + rails are joined by one copper layer inside the board (VCC) and its − rails by another (GND); every other pad is on its own, so join them with wires. Tap it to swap your board for one.",
+  snap: "A peg board: every peg is a join of its own, and many leads may clip onto one peg: they are all joined there. Tap it to swap your board for one.",
+  spring: "A spring-terminal board: push leads between a spring's coils. Every lead in one spring is joined; springs are joined only by wires. Tap it to swap your board for one.",
+  logic: "A logic trainer: a breadboard with its own 5 V on the rails, four switches (IN 1–4) that make a post high (5 V, 1) or low (0 V, 0), and four lamps (OUT 1–4) that light when their post is high. Tap a switch to flip it. Tap it to swap your board for one.",
+  cells: "A holder for four AA cells in a row: 1.5 V each, so 6 V with all four. Tap it on the table to take a cell out or put one back (1 to 4 cells: 1.5 to 6 V).",
   cutter: "The track cutter: tap a hole on a stripboard to drill the copper away round it, so the strip stops there. Tap a cut again to mend it. Tap a chip's leg to cut the strip in the middle, under the chip.",
   battery: "Another 9 V battery. Drag it onto the table, or tap it to put it in a space. Two in a row (+ of one to − of the next) give 18 V.",
   uno: "Another controller board. Drag it onto the table, or tap it to put it in a space. Your code runs on every controller.",
@@ -70,6 +75,7 @@ const fxKey = (f) => `${f.kind}:${f.id}`;
 let tool = null, variant = {}, first = null, running = false, nextId = 1;
 let bench = null;
 let program = [], blocks = null; // the code's steps, and the saved workspace
+let trainerNow = new Map(); // a logic trainer's lamp post → lit
 let pins = {}, runner = null, timer = null, wasLit = false, blinks = 0;
 
 try {
@@ -114,7 +120,7 @@ const say = (text, tone = "info") => {
 /* the holes a part's legs are in: a potentiometer has a third, its wiper */
 const legsOf = legHoles;
 /* a board hole takes one leg; a battery post takes any number of wires */
-const taken = (hole, except) => !isPost(hole)
+const taken = (hole, except) => !isPost(hole) && !stacks(hole)
   && parts.some((p) => p.id !== except && legsOf(p).includes(hole));
 const reading = new Map(); // meter id → what it reads now
 const dmmNow = new Map(); // multimeter id → what it measures now (V, mA or ohms)
@@ -155,7 +161,7 @@ function live(dt) {
   if ((dmmClock += dt) > 0.33) { dmmClock = 0; dmmShow(); }
   metersLook();
   lampsLook();
-  if (glowing !== was) bench.show(parts, { leds, pins });
+  if (glowing !== was) bench.show(parts, { leds, pins, trainer: trainerNow });
   return next.moving;
 }
 
@@ -207,6 +213,7 @@ function update({ quiet = false } = {}) {
   let res = null;
   if (running) {
     res = simulate(parts, burnt, pins);
+    trainerNow = res.short ? new Map() : res.trainer;
     res.burntNow.forEach((id) => burnt.add(id));
     for (const [id, s] of res.leds) {
       const brightness = s.current > 0.0005 ? Math.min(1, 0.2 + 0.8 * Math.sqrt(s.current / 0.021)) : 0;
@@ -224,6 +231,7 @@ function update({ quiet = false } = {}) {
     const note = explain(parts, res, burnt, pins);
     say(note.text + (res.short ? "" : meterWords(res)), note.tone);
   } else {
+    trainerNow = new Map();
     reading.clear();
     dmmNow.clear();
     for (const id of burnt) leds.set(id, { brightness: 0, burnt: true });
@@ -237,7 +245,7 @@ function update({ quiet = false } = {}) {
   for (const p of parts) if (["fuse", "chip", "npn"].includes(p.type)) leds.set(p.id, { burnt: burnt.has(p.id) });
   metersLook();
   lampsLook();
-  bench?.show(parts, { leds, pins });
+  bench?.show(parts, { leds, pins, trainer: trainerNow });
   dmmShow();
   sketch();
   keep();
@@ -323,12 +331,15 @@ function addFixture(kind, dx, dz) {
   bench.setFixtures(fixtures);
   update({ quiet: true });
   say({ board: "Another breadboard is on the table. Its holes work just like the first one's.",
-    strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own, so join them with wires.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
+    strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own, so join them with wires.",
+    pcb: "A printed circuit board is on the table: its + rails are VCC, its − rails GND.", snap: "A peg board is on the table.", spring: "A spring-terminal board is on the table.",
+    logic: "A logic trainer is on the table: 5 V on its rails, four switches and four lamps.", cells: "A holder of four AA cells (6 V) is on the table. Tap it to take cells out.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
     esp: "A 3.3 V controller is on the table. Your code runs on it too: its pins switch to 3.3 V.", aa3: "A 4.5 V pack of AA cells is on the table. Wire its + and − to a board to use it.", coin: "A 3 V coin cell is on the table. Wire its + and − to a board to use it." }[kind]);
 }
 /* A tap on a board in the tray swaps the board on the table for that kind. The holes
    are the same on every kind, so every part stays where it is; only what joins them changes. */
-const BOARD_NAMES = { board: "breadboard", strip: "stripboard", perf: "perfboard" };
+const BOARD_NAMES = { board: "breadboard", strip: "stripboard", perf: "perfboard", pcb: "printed circuit board", snap: "peg board", spring: "spring-terminal board", logic: "logic trainer" };
+const STACKED = new Set(["snap", "spring"]);
 function swapBoard(kind) {
   pick(null);
   const boards = fixtures.filter((f) => familyOf(f.kind) === "board");
@@ -339,15 +350,26 @@ function swapBoard(kind) {
   }
   const f = boards.find((b) => b.kind !== kind) || boards[0];
   if (f.kind === kind) return say(`That is a ${BOARD_NAMES[kind]} already. ${TOOLS[kind]}`);
-  const was = f.kind;
+  const was = f.kind, keep = { ...f };
   f.kind = kind;
+  if (clash(f)) { Object.assign(f, keep); return say(`The ${BOARD_NAMES[kind]} is bigger and would sit on top of something else. Move things apart, or drag it onto an empty space.`, "warn"); }
   if (kind !== "strip") delete f.cuts;
+  if (kind !== "logic") delete f.inputs;
+  // a leg left in a stacked board's peg with another leg is fine there, but not on other boards
+  if (STACKED.has(was) && !STACKED.has(kind)) {
+    const seen = new Set(), clashes = parts.some((p) => legsOf(p).some((h) => fxOf(h) === f.id && !isPost(h) && (seen.has(h) || !seen.add(h))));
+    if (clashes) { Object.assign(f, keep); return say("Some holes have two legs in them: that is fine on a peg or spring board, but not on this one. Move them apart first.", "warn"); }
+  }
   bench.setFixtures(fixtures);
   update({ quiet: true });
   say(`The ${BOARD_NAMES[was]} is swapped for a ${BOARD_NAMES[kind]}, and every part is in the same holes. ${{
     board: "Now a–e of each column are joined, so are f–j, and the long rails.",
     strip: "Now every hole down a column is joined by its copper strip, right across the middle: cut strips with the track cutter where they must not join.",
     perf: "Now no two holes are joined: run wires between the legs that must meet.",
+    pcb: "Now the + rails are all one (VCC) and the − rails all one (GND); every other pad is on its own.",
+    snap: "Now every peg is its own join, and leads clipped on the same peg are joined.",
+    spring: "Now every spring is its own join, and leads pushed into the same spring are joined.",
+    logic: "It has its own 5 V on the rails, four input switches and four lamps.",
   }[kind]}`);
 }
 
@@ -487,6 +509,12 @@ function pointerUp(e) {
   $("parts").classList.remove("is-home");
   if (carried) {
     const f = fixtures.find((x) => fxKey(x) === carried.key);
+    if (!dragged && f?.kind === "cells") {
+      f.cells = ((f.cells ?? 4) % 4) + 1;
+      bench.setFixtures(fixtures);
+      update({ quiet: true });
+      return say(`The holder has ${f.cells} cell${f.cells > 1 ? "s" : ""} in a row now: ${f.cells} × 1.5 V = ${cellOf(f.id).name}. Cells in a row (in series) add their volts.`);
+    }
     if (!dragged || !f) return dragged ? null : say("Drag it to move it, or drag it onto the parts to take it off the table.");
     if (over(e, ".cb-rail--left")) return dropFixture(carried.key);
     if (clash(f)) {
@@ -527,6 +555,17 @@ function pointerUp(e) {
       if (part.type === "chip" && !running) say("A new chip is in its place.");
       if (part.type === "npn" && !running) say("A new transistor is in its place.");
       if (part.type === "dmm" && !running) say(`The multimeter is on ${DMM_WORDS[part.mode]}. Press Simulate to switch it on.`);
+      return;
+    }
+  }
+  if (!tool && !first && /^ls\d$/.test(localOf(hit.hole || ""))) {
+    const f = fixtures.find((x) => x.kind === "logic" && x.id === fxOf(hit.hole)), k = +localOf(hit.hole).slice(2) - 1;
+    if (f) {
+      f.inputs = [...(f.inputs || [false, false, false, false])];
+      f.inputs[k] = !f.inputs[k];
+      bench.setFixtures(fixtures);
+      update({ quiet: true });
+      if (!running) say(`Input ${k + 1} is ${f.inputs[k] ? "high: 1, 5 V" : "low: 0, 0 V"}. Press Simulate to see what the circuit does with it.`);
       return;
     }
   }
@@ -709,7 +748,7 @@ let soon = false;
 function redrawSoon() {
   if (soon) return;
   soon = true;
-  requestAnimationFrame(() => { soon = false; bench.show(parts, { leds, pins }); sketch(); });
+  requestAnimationFrame(() => { soon = false; bench.show(parts, { leds, pins, trainer: trainerNow }); sketch(); });
 }
 
 /* ── the circuit diagram ─────────────────────────────────────── */
@@ -817,9 +856,24 @@ const SAMPLES = () => allKeys().map((key, i) => {
   if (type === "chip") return { key: i, part: { ...newPart(type, "e12", `f${12 + chipSpan(key.dataset.chip) - 1}`, variantOf(key)), id: "sample" } };
   return { key: i, part: { ...newPart(type, "e12", `e${12 + (type === "wire" ? 3 : SPAN[type])}`, variantOf(key)), id: "sample" } };
 });
+/* Each key's picture is a saved file (img/tray/<name>.png, made by rendering the part
+   once); one with no file yet is rendered here, as soon as the bench is up.
+   ?fresh renders them all (to make the files again). */
+const iconName = (key) => [key.dataset.tool, key.dataset.chip, key.dataset.colour, key.dataset.ohms].filter(Boolean).join("-");
 async function paintTray() {
-  const keys = allKeys();
-  await bench.pictures(SAMPLES().filter(Boolean), (i, src) => { keys[i].querySelector("img").src = src; }); // each one as soon as it is ready
+  const keys = allKeys(), fresh = new URLSearchParams(location.search).has("fresh");
+  const missing = new Set();
+  await Promise.all(keys.map((key, i) => new Promise((done) => {
+    const img = key.querySelector("img");
+    if (key.dataset.tool === "cutter") return done();
+    if (fresh) { missing.add(i); return done(); }
+    img.onload = () => done();
+    img.onerror = () => { missing.add(i); done(); };
+    img.src = `img/tray/${iconName(key)}.png`;
+  })));
+  const todo = SAMPLES().filter((s) => s && missing.has(s.key));
+  if (todo.length) await bench.pictures(todo, (i, src) => { keys[i].querySelector("img").src = src; }); // each one as soon as it is ready
+  document.body.dataset.trayPainted = "1";
 }
 
 /* ── the side rails: slid away behind their tabs, and back ───── */

@@ -5,7 +5,7 @@
    the board (a–e of a column, f–j, a long rail) are drawn as the conductor they
    really are: a line through the legs in them. A dot marks where three or more
    conductors meet. Readings and values are written beside their symbols. */
-import { nodeOf, wiper, isPost, kindOfHole, fxOf, inFx, legHoles, legsOf, familyOf, CELLS, CHIPS } from "./circuit.js";
+import { nodeOf, wiper, isPost, kindOfHole, fxOf, inFx, legHoles, legsOf, familyOf, CELLS, CHIPS, cellOf } from "./circuit.js";
 import { PINS } from "./models.js";
 
 const SIZE = { npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
@@ -89,7 +89,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
       touch(inFx(f.id, "bat-"), Z);
       out.parts.push(group(A, Z, cell(Math.hypot(Z[0] - A[0], Z[1] - A[1]))));
       const mid = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2];
-      out.text.push(label(mid[0], mid[1] - 1.05, (CELLS[f.kind] || CELLS.battery).name));
+      out.text.push(label(mid[0], mid[1] - 1.05, cellOf(f.id).name));
       out.text.push(label(A[0] + 0.15, A[1] - 0.55, "+", "start"));
       grow(mid[0], mid[1], 1.6);
     } else if (fam(f) === "uno") {

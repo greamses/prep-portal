@@ -24,12 +24,26 @@ const unoPosts = Object.fromEntries(PINS.map(([id]) => [id, { ...POSTS[id], y: P
 /* the 4.5 V pack of three AA cells, and the 3 V coin cell, built round the middle of the table */
 const AA = { w: 11.8, d: 10.6, h: 2.2, cell: 3.0, len: 10.2 };
 export const AA_Y = 2.75, COIN_Y = 1.45;
+/* the logic trainer's panel, in front of its breadboard: four input switches with a
+   post each, and four indicator lamps with a post each (the posts take wires) */
+export const PANEL = { z: -13.4, top: 0.9, post: 1.95 };
+export const TRAINER_SWITCH_X = [-13.2, -9.9, -6.6, -3.3], TRAINER_LAMP_X = [3.3, 6.6, 9.9, 13.2];
+const TRAINER_POSTS = Object.fromEntries([
+  ...TRAINER_SWITCH_X.map((x, k) => [`ls${k + 1}`, { x, z: PANEL.z + 1.9, y: PANEL.post }]),
+  ...TRAINER_LAMP_X.map((x, k) => [`ll${k + 1}`, { x, z: PANEL.z + 1.9, y: PANEL.post }]),
+]);
 /* what can be put on the table more than once: where the first one sits, the room
    it takes, which family it is in, and its posts (where the wires clip on) */
 export const FIXTURES = {
   board: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
   strip: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
   perf: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
+  pcb: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
+  snap: { x: 0, z: 0, w: BOARD_W + 0.6, d: BOARD_D + 0.6, family: "board", posts: {} },
+  spring: { x: 0, z: 0, w: BOARD_W + 1.2, d: BOARD_D + 1.2, family: "board", posts: {} },
+  logic: { x: 0, z: -4.2, w: BOARD_W + 1.6, d: BOARD_D + 9.6, family: "board", posts: TRAINER_POSTS },
+  cells: { x: -0.9, z: 0, w: AA.w + 2.6, d: 4 * 3.25 + 0.9, family: "battery",
+    posts: { "bat+": { x: -7.1, z: -2.2, y: AA_Y }, "bat-": { x: -7.1, z: 2.2, y: AA_Y } } },
   battery: { x: BAT.x, z: BAT.z, w: BAT.w + 0.2, d: BAT.d + 0.2, family: "battery",
     posts: { "bat+": { ...POSTS["bat+"], y: BAT_Y }, "bat-": { ...POSTS["bat-"], y: BAT_Y } } },
   aa3: { x: -0.9, z: 0, w: AA.w + 2.6, d: AA.d + 0.3, family: "battery",
@@ -354,6 +368,190 @@ export function createModels(scene, B) {
     }
     return out;
   }
+  /* ── the PCB, the peg board, the spring board and the logic trainer ── */
+  /* A printed circuit board: green solder mask over glass-fibre, gold pads, white
+     printing. Under the mask lie two inner copper layers: the + rails are one, the
+     − rails the other, and the printing says so. */
+  function pcbBoard() {
+    const S = 44;
+    const face = kept("face-pcb", () => painted("face-pcb", Math.round(BOARD_W * S), Math.round(BOARD_D * S), (g, W, H) => {
+      const px = (x) => (x + BOARD_W / 2) * S;
+      const py = (z) => (BOARD_D / 2 - z) * S;
+      g.fillStyle = "#1d6b3c";
+      g.fillRect(0, 0, W, H);
+      // the planes show faintly through the mask, as a lighter green
+      for (const [z0, z1] of [[ROWS.bp - 0.5, ROWS.bp + 0.5], [ROWS.tp - 0.5, ROWS.tp + 0.5], [ROWS.bn - 0.5, ROWS.bn + 0.5], [ROWS.tn - 0.5, ROWS.tn + 0.5]]) {
+        g.fillStyle = "#2a8a50";
+        g.fillRect(px(xOf(1) - 0.6), py(z1), (COLS + 0.2) * S, (z1 - z0) * S);
+      }
+      // a few vias and a fine trace pattern near the edges, as boards have
+      g.fillStyle = "#e9e5d6";
+      g.font = `700 26px ${FONT}`;
+      g.textAlign = "left";
+      g.textBaseline = "middle";
+      g.fillText("PREP PCB  2-LAYER + 2 PLANES  REV 1.0", px(xOf(1) - 0.6), py(BOARD_D / 2 - 0.45));
+      g.textAlign = "center";
+      for (const [z, word] of [[ROWS.tp, "VCC"], [ROWS.tn, "GND"], [ROWS.bp, "VCC"], [ROWS.bn, "GND"]]) {
+        g.fillText(word, px(xOf(1) - 1.15), py(z));
+        g.fillText(word, px(xOf(COLS) + 1.15), py(z));
+      }
+      for (let c = 1; c <= COLS; c++) for (const row of ORDER) {
+        const x = px(xOf(c)), y = py(ROWS[row]);
+        const gold = g.createRadialGradient(x - 5, y - 5, 2, x, y, 0.36 * S);
+        gold.addColorStop(0, "#f7e3a0");
+        gold.addColorStop(1, "#c99a3a");
+        g.fillStyle = gold;
+        if (/^[tb][pn]$/.test(row)) g.fillRect(x - 0.34 * S, y - 0.34 * S, 0.68 * S, 0.68 * S); // square pads on the planes
+        else { g.beginPath(); g.arc(x, y, 0.34 * S, 0, 7); g.fill(); }
+        g.fillStyle = "#14110c";
+        g.beginPath();
+        g.arc(x, y, 0.14 * S, 0, 7);
+        g.fill();
+      }
+      g.strokeStyle = "#e9e5d6";
+      g.lineWidth = 3;
+      g.strokeRect(px(xOf(1) - 0.7), py(ROWS.tp + 0.75), (COLS + 0.4) * S, (ROWS.tp - ROWS.bp + 1.5) * S);
+      g.fillStyle = "#e9e5d6";
+      g.font = `600 22px ${FONT}`;
+      for (const row of "abcdefghij") g.fillText(row, px(xOf(COLS) + 1.05), py(ROWS[row]));
+      for (let c = 1; c <= COLS; c++) if (c === 1 || !(c % 5)) g.fillText(String(c), px(xOf(c)), py(0));
+    }, { rough: 0.35, metal: 0.1 }));
+    const out = [];
+    const sheet = slab(BOARD_W, BOARD_D, SHEET, 0.3, { side: mat("#16542f", { rough: 0.5 }), top: face, at: V(0, TOP - SHEET, 0), bevel: 0.03 });
+    sheet.cap.receiveShadows = true;
+    out.push(sheet.sides, sheet.cap);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const at = V(sx * (BOARD_W / 2 - 0.7), 0, sz * (BOARD_D / 2 - 0.7));
+      out.push(cyl(0.6, TOP - SHEET, V(at.x, (TOP - SHEET) / 2, at.z), mat("#d9b45a", { metal: 0.9, rough: 0.3 }), null, null, 6)); // brass hex stand-offs
+      out.push(cyl(0.55, 0.12, V(at.x, TOP + 0.06, at.z), chrome()));
+    }
+    return out;
+  }
+
+  /* A peg board: a moulded plastic base with a round peg at every place a lead can
+     clip on. A spring board: hardboard with a coiled brass spring at every place;
+     a lead is pushed between the coils, and every lead in one spring is joined. */
+  function pegBoard(kind) {
+    const spring = kind === "spring", out = [];
+    const W = FIXTURES[kind].w, D = FIXTURES[kind].d, base = spring ? TOP - 0.55 : TOP - 0.22;
+    const S = 40;
+    const face = kept(`face-${kind}`, () => painted(`face-${kind}`, Math.round(W * S), Math.round(D * S), (g, w, h) => {
+      g.fillStyle = spring ? "#8a5a33" : "#8f9aa6";
+      g.fillRect(0, 0, w, h);
+      let seed = spring ? 5 : 9;
+      const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 1400; i++) {
+        g.fillStyle = spring ? `rgba(50, 28, 12, ${rnd() * 0.12})` : `rgba(40, 50, 60, ${rnd() * 0.06})`;
+        g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 3, 1 + rnd() * 3);
+      }
+      if (!spring) {
+        // the base's moulded grid of squares
+        g.strokeStyle = "rgba(60, 70, 82, 0.35)";
+        g.lineWidth = 2;
+        for (let c = 0; c <= COLS; c++) { const x = (xOf(c) + 0.5 + W / 2) * S; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+      }
+      g.fillStyle = spring ? "rgba(255, 236, 200, 0.75)" : "rgba(235, 240, 245, 0.85)";
+      g.font = `700 26px ${FONT}`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(spring ? "SPRING TERMINAL KIT BOARD" : "PREP PEG BASE", w / 2, h - 0.32 * S);
+    }, { rough: spring ? 0.75 : 0.45 }));
+    const body = slab(W, D, base, spring ? 0.15 : 0.5, { side: mat(spring ? "#6e4526" : "#7b8692", { rough: 0.6 }), top: face, bevel: spring ? 0.04 : 0.1 });
+    body.cap.receiveShadows = true;
+    out.push(body.sides, body.cap);
+    // one peg or one spring, copied to every place
+    let one;
+    if (spring) {
+      const coil = [];
+      for (let t = 0; t <= 140; t++) { const a = t * 0.42; coil.push(V(Math.cos(a) * 0.24, t * (0.6 / 140), Math.sin(a) * 0.24)); }
+      one = tube(coil, 0.045, mat("#d6b25c", { metal: 0.9, rough: 0.3 }));
+    } else {
+      one = B.MeshBuilder.CreateCylinder("peg", { diameterTop: 0.4, diameterBottom: 0.52, height: 0.22, tessellation: 16 }, scene);
+      fit(one, mat("#d7dde3", { rough: 0.3 }), null, null);
+    }
+    one.position = V(xOf(1), base + (spring ? 0 : 0.11), ROWS[ORDER[0]]);
+    out.push(one);
+    for (const row of ORDER) for (let c = 1; c <= COLS; c++) {
+      if (c === 1 && row === ORDER[0]) continue;
+      const copy = one.createInstance(`${kind}-${row}${c}`);
+      copy.position = V(xOf(c), one.position.y, ROWS[row]);
+      out.push(copy);
+    }
+    return out;
+  }
+
+  /* A logic trainer: a breadboard set in a blue metal case, with its own 5 V on the
+     breadboard's rails, and a panel in front: four toggle switches that set inputs
+     high or low, and four lamps that show whether a wire is high or low. */
+  function trainer(f = {}) {
+    const out = [...board()];
+    const ins = f.inputs || [false, false, false, false];
+    const F = FIXTURES.logic, steel = mat("#2c4f7c", { metal: 0.55, rough: 0.4 });
+    // the case: a tray the breadboard sits in, and the sloping panel in front
+    out.push(box(F.w, 0.3, F.d, V(0, 0.15, F.z), steel));
+    for (const sx of [-1, 1]) out.push(box(0.5, TOP + 0.2, BOARD_D + 0.6, V(sx * (F.w / 2 - 0.25), (TOP + 0.2) / 2, 0), steel));
+    out.push(box(F.w, TOP + 0.2, 0.5, V(0, (TOP + 0.2) / 2, BOARD_D / 2 + 0.3), steel));
+    const panelD = F.d - BOARD_D - 0.6, pz = -BOARD_D / 2 - panelD / 2 - 0.3;
+    const plate = kept("trainer-panel", () => painted("trainer-panel", 1600, Math.round(1600 * panelD / F.w), (g, W, H) => {
+      g.fillStyle = "#d8dde3";
+      g.fillRect(0, 0, W, H);
+      const px = (x) => (x / F.w + 0.5) * W, py = (z) => (0.5 - (z - pz) / panelD) * H;
+      g.fillStyle = "#24303c";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `700 40px ${FONT}`;
+      g.fillText("LOGIC TRAINER   +5V", px(0), py(pz - panelD / 2 + 0.75));
+      g.font = `700 30px ${FONT}`;
+      TRAINER_SWITCH_X.forEach((x, k) => {
+        g.fillText(`IN ${k + 1}`, px(x), py(PANEL.z - 1.45));
+        g.font = `600 22px ${FONT}`;
+        g.fillText("1", px(x + 1.05), py(PANEL.z + 0.55));
+        g.fillText("0", px(x + 1.05), py(PANEL.z - 0.55));
+        g.font = `700 30px ${FONT}`;
+      });
+      TRAINER_LAMP_X.forEach((x, k) => g.fillText(`OUT ${k + 1}`, px(x), py(PANEL.z - 1.45)));
+      g.strokeStyle = "#24303c";
+      g.lineWidth = 3;
+      g.strokeRect(px(TRAINER_SWITCH_X[0] - 1.6), py(PANEL.z + 2.9), px(TRAINER_SWITCH_X[3] + 1.6) - px(TRAINER_SWITCH_X[0] - 1.6), py(PANEL.z - 2.1) - py(PANEL.z + 2.9));
+      g.strokeRect(px(TRAINER_LAMP_X[0] - 1.6), py(PANEL.z + 2.9), px(TRAINER_LAMP_X[3] + 1.6) - px(TRAINER_LAMP_X[0] - 1.6), py(PANEL.z - 2.1) - py(PANEL.z + 2.9));
+    }, { metal: 0.3, rough: 0.45 }));
+    out.push(box(F.w, PANEL.top - 0.3, panelD, V(0, 0.3 + (PANEL.top - 0.3) / 2, pz), steel));
+    const top = B.MeshBuilder.CreateGround("panel", { width: F.w - 0.2, height: panelD - 0.2 }, scene);
+    top.position = V(0, PANEL.top + 0.005, pz);
+    out.push(fit(top, plate));
+    // the switches: a lever up for 1, down for 0
+    TRAINER_SWITCH_X.forEach((x, k) => {
+      out.push(cyl(0.95, 0.2, V(x, PANEL.top + 0.1, PANEL.z), chrome(), null, null, 6));
+      const lever = group(V(x, PANEL.top + 0.2, PANEL.z), null);
+      lever.rotation.x = ins[k] ? 0.55 : -0.55;
+      out.push(lever);
+      const stem = B.MeshBuilder.CreateCylinder("stem", { diameterBottom: 0.24, diameterTop: 0.34, height: 1.2 }, scene);
+      stem.position = V(0, 0.6, 0);
+      stem.parent = lever;
+      stem.material = chrome();
+      stem.metadata = { hole: `ls${k + 1}` }; // a tap on the lever is a tap on its post: it flips
+      out.push(stem);
+    });
+    // the lamps: red domes, lit by the bench when their post is high
+    TRAINER_LAMP_X.forEach((x) => {
+      out.push(cyl(0.95, 0.2, V(x, PANEL.top + 0.1, PANEL.z), black()));
+      const dome = B.MeshBuilder.CreateSphere("lamp", { diameter: 0.85, slice: 0.5, segments: 16 }, scene);
+      dome.position = V(x, PANEL.top + 0.2, PANEL.z);
+      out.push(fit(dome, mat("#7a1414", { rough: 0.25, alpha: 0.92 })));
+    });
+    // a green power lamp, always on
+    const power = B.MeshBuilder.CreateSphere("power", { diameter: 0.5, slice: 0.5, segments: 12 }, scene);
+    power.position = V(0, PANEL.top + 0.05, PANEL.z);
+    out.push(fit(power, mat("#33ff77", { glow: 1 })));
+    // the posts the wires clip on, red for inputs, yellow for the lamps
+    for (const [id, at] of Object.entries(TRAINER_POSTS)) {
+      out.push(cyl(0.95, 0.35, V(at.x, PANEL.top + 0.17, at.z), mat(id.startsWith("ls") ? "#c92a2a" : "#e0b100", { rough: 0.4 }), { hole: id }));
+      out.push(cyl(0.55, at.y - PANEL.top - 0.3, V(at.x, (at.y + PANEL.top + 0.3) / 2, at.z), chrome(), { hole: id }));
+      out.push(cyl(0.8, 0.14, V(at.x, at.y - 0.05, at.z), chrome(), { hole: id }));
+    }
+    return out;
+  }
+
   /* where a stripboard's strip has been cut: the copper drilled away round a hole
      (or across the middle, under a chip), showing the bare board */
   function cutMark(local) {
@@ -377,8 +575,8 @@ export function createModels(scene, B) {
       cyl(0.95, 0.16, V(at.x, at.y - 0.06, at.z), chrome(), { hole: plus ? "bat+" : "bat-" }),
     );
   }
-  function aaPack() {
-    const out = [], { w, d, h, cell, len } = AA;
+  function aaPack(slots = 3, n = 3) {
+    const out = [], { w, h, cell, len } = AA, d = slots === 3 ? AA.d : slots * (cell + 0.25) + 0.9;
     const plastic = mat("#1c1b20", { rough: 0.55 });
     out.push(box(w, 0.5, d, V(0, 0.25, 0), plastic));
     for (const z of [-d / 2 + 0.2, d / 2 - 0.2]) out.push(box(w, h, 0.4, V(0, h / 2, z), plastic));
@@ -401,8 +599,17 @@ export function createModels(scene, B) {
         g.restore();
       }
     }, { rough: 0.3, metal: 0.2 }));
-    [-1, 0, 1].forEach((k) => {
-      const zc = k * (cell + 0.25), flip = k === 0 ? -1 : 1; // the middle cell lies the other way round
+    Array.from({ length: slots }, (_, i) => i - (slots - 1) / 2).forEach((k, i) => {
+      const zc = k * (cell + 0.25), flip = i % 2 ? -1 : 1; // every other cell lies the other way round
+      if (i >= n) {
+        // an empty slot: its spring at one end and its contact at the other
+        const coil = [];
+        for (let t = 0; t <= 60; t++) coil.push(V(-flip * (len / 2 - 0.4 + t * 0.008), 0.5 + cell / 2 + Math.sin(t * 0.6) * cell * 0.3, zc + Math.cos(t * 0.6) * cell * 0.3));
+        out.push(tube(coil, 0.05, chrome()));
+        out.push(box(0.1, cell * 0.8, cell * 0.7, V(flip * (len / 2 + 0.2), 0.5 + cell / 2, zc), chrome()));
+        out.push(box(len - 0.4, 0.04, 0.12, V(0, 0.53, zc), mat("#2a292e"))); // the moulded rib along the slot
+        return;
+      }
       const c = cyl(cell, len, V(0, 0.5 + cell / 2, zc), wrap, null, null, 36);
       c.rotation.z = flip * Math.PI / 2;
       out.push(c);
@@ -417,6 +624,10 @@ export function createModels(scene, B) {
     // the end where the leads come out to two clip-on studs
     out.push(box(2.2, 1.7, 7.4, V(-w / 2 - 1.1, 0.85, 0), plastic));
     for (const [at, plus] of [[FIXTURES.aa3.posts["bat+"], true], [FIXTURES.aa3.posts["bat-"], false]]) terminal(at, plus, out);
+    if (slots !== 3) {
+      // the holder's own label: how many cells, and so how many volts
+      out.push(label(`${n}×1.5V = ${+(1.5 * n).toFixed(1)}V`.replace("×", "x"), V(0, h + 0.05, d / 2 + 0.05), 1.1, null, "#f4f1ea"));
+    }
     out.push(label("+", V(-w / 2 - 1.1, AA_Y + 0.5, -3.7), 0.9, null, "#b71c1c"));
     out.push(label("−", V(-w / 2 - 1.1, AA_Y + 0.5, 3.7), 0.9, null, "#17161a"));
     return out;
@@ -456,8 +667,9 @@ export function createModels(scene, B) {
   }
 
   /* ── the 9 V battery ───────────────────────────────────────── */
-  function battery(kind = "battery") {
+  function battery(kind = "battery", f = {}) {
     if (kind === "aa3") return aaPack();
+    if (kind === "cells") return aaPack(4, f.cells ?? 4);
     if (kind === "coin") return coinCell();
     const { x, z, w, d, h } = BAT;
     const out = [];
@@ -1445,5 +1657,11 @@ export function createModels(scene, B) {
     else if (p.type === "chip") chip(p, state, legs, parent);
   }
 
-  return { mat, box, table, board, solderBoard, cutMark, battery, controller, part, lcd, painted, slab };
+  /* every kind of board, by its kind */
+  function anyBoard(kind, f) {
+    return kind === "board" ? board() : kind === "pcb" ? pcbBoard() : kind === "snap" || kind === "spring" ? pegBoard(kind)
+      : kind === "logic" ? trainer(f) : solderBoard(kind);
+  }
+
+  return { mat, box, table, board, anyBoard, solderBoard, cutMark, battery, controller, part, lcd, painted, slab };
 }
