@@ -184,8 +184,54 @@ export function legsOf(p) {
       .concat(["2A", "2COM", "2B"].map((pin, i) => ({ hole: inFx(fx, back + (c + i)), pin })));
   }
   if (p.type === "pot") return [{ hole: p.a }, { hole: p.b }, { hole: wiper(p) }];
+  if (RGB.has(p.type)) {
+    // four legs in a row: R, the common (the longest leg), G, B
+    const m = holeAt(p.a), fx = fxOf(p.a);
+    if (!m) return [];
+    return ["R", p.type === "rgbca" ? "+" : "−", "G", "B"].map((pin, i) => ({ hole: inFx(fx, m[1] + (+m[2] + i)), pin }));
+  }
+  if (p.type in DISPLAYS) {
+    const m = holeAt(p.a), fx = fxOf(p.a);
+    if (!m) return [];
+    const c = +m[2], back = String.fromCharCode(m[1].charCodeAt(0) + 1), d = DISPLAYS[p.type];
+    return [...d.front.map((pin, i) => ({ hole: inFx(fx, m[1] + (c + i)), pin })),
+      ...d.back.map((pin, i) => ({ hole: inFx(fx, back + (c + i)), pin }))].filter((l) => l.pin !== "NC");
+  }
   return [{ hole: p.a }, { hole: p.b }];
 }
+const RGB = new Set(["rgbcc", "rgbca"]);
+/* Displays that sit across the middle gap like a chip: which leg is which, front row
+   (row e) then back row (row f). A 7-segment display, common cathode: each segment an
+   LED from its leg to the common (−). The dot matrix, 5 columns × 7 rows: each dot an LED
+   from its row's leg (+, R1–R7 along the front) to its column's leg (−, C1–C5 at the back). */
+export const DISPLAYS = {
+  seg7: { front: ["e", "d", "−", "c", "dp"], back: ["g", "f", "−", "a", "b"], name: "7-SEG" },
+  matrix: { front: ["R1", "R2", "R3", "R4", "R5", "R6", "R7"], back: ["NC", "C1", "C2", "C3", "C4", "C5", "NC"], name: "5×7" },
+};
+/** The LEDs inside a part that has more than one (bi-colour, RGB, displays), each as an
+ *  LED of its own with an id "part:key"; a display's two common legs are joined inside. */
+export function inner(p) {
+  const led = (key, a, b, colour) => ({ id: `${p.id}:${key}`, type: "led", a, b, colour, of: p.id, key });
+  if (p.type === "bicolor") return [led("r", p.a, p.b, "red"), led("g", p.b, p.a, "green")];
+  if (RGB.has(p.type)) {
+    const legs = legsOf(p), com = legs[1].hole;
+    return [["r", 0, "red"], ["g", 2, "green"], ["b", 3, "blue"]].map(([key, i, colour]) =>
+      (p.type === "rgbcc" ? led(key, legs[i].hole, com, colour) : led(key, com, legs[i].hole, colour)));
+  }
+  if (p.type === "seg7") {
+    const legs = legsOf(p), at = (pin) => legs.find((l) => l.pin === pin)?.hole, coms = legs.filter((l) => l.pin === "−");
+    return [...["a", "b", "c", "d", "e", "f", "g", "dp"].map((k) => led(k, at(k), coms[0].hole, "red")),
+      { id: `${p.id}:com`, type: "wire", a: coms[0].hole, b: coms[1].hole, of: p.id }];
+  }
+  if (p.type === "matrix") {
+    const legs = legsOf(p), at = (pin) => legs.find((l) => l.pin === pin)?.hole, out = [];
+    for (let r = 1; r <= 7; r++) for (let c = 1; c <= 5; c++) out.push(led(`${r},${c}`, at(`R${r}`), at(`C${c}`), "red"));
+    return out;
+  }
+  return null;
+}
+/** the bench with every many-LED part opened up into its LEDs */
+const opened = (parts) => parts.flatMap((p) => inner(p) || [p]);
 /** the holes a part's legs are in */
 export const legHoles = (p) => legsOf(p).map((l) => l.hole);
 /* the one-way parts: the volts they use up before they let current by, then their resistance */
@@ -487,13 +533,13 @@ function chipState(p, V, pins) {
 const sameOuts = (a, b) => (!a || !b ? !a === !b : a.size === b.size && [...a].every(([k, v]) => b.get(k) === v));
 
 function steady(all, burnt, pins, dyn) {
-  const parts = all.filter((p) => !(BREAKS.has(p.type) && burnt.has(p.id))); // a blown fuse, a burnt chip: a gap
+  const parts = opened(all.filter((p) => !(BREAKS.has(p.type) && burnt.has(p.id)))); // a blown fuse, a burnt chip: a gap
   const valves = parts.filter((p) => oneWay(p) && !burnt.has(p.id));
   const npns = parts.filter((p) => p.type === "npn"), chips = parts.filter((p) => p.type === "chip" && p.chip !== "nano");
   const on = new Set(), st = { npn: new Map(), outs: new Map(), cc: new Set() };
   const psus = sources(parts).cells.filter((fx) => cellOf(fx).psu);
   let V, settled = false;
-  for (let pass = 0; pass < 80; pass++) {
+  for (let pass = 0; pass < 80 + 2 * valves.length; pass++) {
     V = voltages(parts, on, pins, dyn, st);
     let changed = false;
     // one change at a time, so two LEDs side by side cannot chase each other
@@ -551,7 +597,7 @@ function steady(all, burnt, pins, dyn) {
       dmms.set(p.id, mode === "V" ? across : mode === "mA" ? current * 1000
         : across >= DMM.test * 0.99999 ? Infinity : (across * DMM.ohms.ohm) / (DMM.test - across));
     }
-    if (p.type === "led") state.set(p.id, { current, reversed: across < -0.5, burnt: burnt.has(p.id) });
+    if (p.type === "led") state.set(p.id, { current, reversed: across < -0.5, burnt: burnt.has(p.id), of: p.of });
     else if (["lamp", "motor", "buzzer", "diode"].includes(p.type)) {
       loads.set(p.id, { type: p.type, current, reversed: across < -0.5, heat: dyn.temps.get(p.id) ?? 0, spin: dyn.spins.get(p.id) || 0 });
     }
@@ -783,7 +829,13 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (weak("lamp")) return say("info", "Current is going round, but too little to heat the filament until it glows. A bulb needs far more current than an LED: try a smaller resistor, or none.");
   if (weak("motor")) return say("info", "Current is going round, but too little to start the motor turning: it only hums. Try a smaller resistor, or none.");
   if ([...res.loads.values()].some((l) => l.type === "buzzer" && l.reversed)) return say("warn", "The buzzer is the wrong way round. Its + leg goes toward the battery's +.");
-  if ([...res.leds.values()].some((s) => s.reversed)) return say("warn", "The LED is the wrong way round. It only lets current in at its + leg and out at its − leg.");
+  const backwards = (p) => [...res.leds].some(([id, s]) => s.of === p.id && s.reversed) && ![...res.leds].some(([id, s]) => s.of === p.id && s.current > 0.0005);
+  const many = parts.find((p) => (RGB.has(p.type) || p.type in DISPLAYS) && backwards(p));
+  if (many) return say("warn", RGB.has(many.type)
+    ? `This RGB LED is common ${many.type === "rgbcc" ? "cathode: its long leg (the second, −) goes to −, and each colour's leg to + through its own resistor" : "anode: its long leg (the second, +) goes to +, and each colour's leg to − through its own resistor"}. Red, green and blue are three LEDs in one, sharing that long leg.`
+    : many.type === "seg7" ? "This 7-segment display is common cathode: its two middle legs (−) go to −, and each segment's leg to + through its own resistor. Each segment is an LED; light a, b and c and it shows 7."
+      : "On the dot matrix each dot is an LED from its row to its column: the front legs (R1 to R7, the rows) are +, the back legs (C1 to C5, the columns) are −. Feed a row through a resistor and join a column to −, and the dot where they cross lights.");
+  if ([...res.leds.values()].some((s) => s.reversed && !s.of)) return say("warn", "The LED is the wrong way round. It only lets current in at its + leg and out at its − leg.");
   if (!battery && !wired("u5v") && !Object.values(pins).some(Boolean)) return say("info", "Your pin is off. The light comes on when your code turns it on.");
   // a sensor holding the current back: say which, and how to change what it senses
   const trickle = [...res.leds.values()].some((l) => l.current > 2e-5);
@@ -876,6 +928,11 @@ export const CHALLENGES = [
       const on = (wet) => { const x = simulate(parts.map((p) => (p === r ? { ...p, wet } : p)), burnt, pins); return lit(x).length + working(x, "buzzer").length > 0; };
       return on(2) && !on(0);
     }),
+  },
+  { id: "white", title: "Mix red, green and blue light: make an RGB LED glow white", met: (parts, res) => parts.some((p) => RGB.has(p.type) && ["r", "g", "b"].every((k) => (res.leds.get(`${p.id}:${k}`)?.current || 0) > 0.002)) },
+  {
+    id: "seven", title: "Show the number 7 on the 7-segment display",
+    met: (parts, res) => parts.some((p) => p.type === "seg7" && ["a", "b", "c", "d", "e", "f", "g"].every((k) => ((res.leds.get(`${p.id}:${k}`)?.current || 0) > 0.0005) === ["a", "b", "c"].includes(k))),
   },
   { id: "breaker", title: "Trip the circuit breaker with too much current, then reset it", met: (parts, res, burnt) => parts.some((p) => p.type === "breaker" && (burnt.has(p.id) || res.burntNow.includes(p.id))) },
 ];

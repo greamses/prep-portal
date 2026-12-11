@@ -28,6 +28,9 @@ symbol, no tray key or no words is not done.
 - Test it with a node script first (scratchpad `cbt.mjs` / `sbt.mjs` pattern:
   `setSupplies(fixtures)`, `simulate(parts)`, `explain(parts, res)`).
 
+- A part made of several LEDs (or other simple parts): return them from `inner(p)`;
+  `steady()` solves the opened-up bench, results come back under "id:key" with `of`.
+
 ## 2. models.js (what it looks like)
 - Real proportions and real markings (part numbers, polarity stripes, colour
   codes). Study a photo in your head first: body, legs, print, colours.
@@ -79,7 +82,7 @@ symbol, no tray key or no words is not done.
 Batch 1 boards ✔ (2026-12-11): strip, perf, PCB (VCC/GND planes), peg board, logic trainer (ls/ll posts), spring board, 4xAA holder (tap: 1–4 cells)
 Batch 2 ✔: SPDT, DPDT (straddles e/f like a chip), slide switch, resettable breaker (0.5 A, tap resets), bench PSU (0–12 V knob by tap, 1 A CC limit, LCD drawn in bench.show)
 Batch 3 ✔: function generator (fixture "fgen", ±5 V behind 50 Ω, tap cycles FGEN.modes; time = setClock() from main live()), solar panel (emf+ohms by light, tap), NTC/PTC (thermOhms, tap temp), rain plate (RAIN.ohms, tap wet)
-Batch 4: bi-colour LED, RGB LED (common cathode / anode), 7-segment, dot-matrix
+Batch 4 ✔: bi-colour LED, RGB LED (rgbcc / rgbca, 4 legs in a row), 7-segment (seg7, CC, straddles 5), 5×7 dot matrix (straddles 7). Many-LED parts open up via `inner(p)` into LEDs "id:key"; main `gather()` folds them back into `look.inner`
 Batch 5: servo, piezo speaker, solenoid, relay SPDT, optocoupler (DC motor exists)
 Batch 6: ceramic + electrolytic capacitor, inductor, transformer up/down, zener (rectifier diode exists)
 Batch 7: PNP, N-MOSFET, 555 timer, more 7400 gates, op-amp LM741/LM358, BCD→7-seg decoder

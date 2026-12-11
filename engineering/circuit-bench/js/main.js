@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
@@ -12,11 +12,11 @@ import { drawDiagram } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
+const SPAN = { bicolor: 1, rgbcc: 3, rgbca: 3, spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
 /* the parts whose legs are fixed in a row: they move whole */
-const RIGID = ["pot", "npn", "chip", "spdt", "slide", "dpdt"];
+const RIGID = ["pot", "npn", "chip", "spdt", "slide", "dpdt", "rgbcc", "rgbca", "seg7", "matrix"];
 /* parts that sit across the middle gap (legs in rows e and f), and how many columns long */
-const STRADDLE = { chip: (v) => chipSpan(v.chip), dpdt: () => 3 };
+const STRADDLE = { chip: (v) => chipSpan(v.chip), dpdt: () => 3, seg7: () => 5, matrix: () => 7 };
 const straddles = (type) => type in STRADDLE;
 /* parts a tap fits new once they have burnt out or tripped */
 const RENEW = ["fuse", "chip", "npn", "breaker"];
@@ -65,6 +65,11 @@ const TOOLS = {
   ntc: "An NTC thermistor: a resistor that changes with temperature. 10 kΩ at room temperature; warmer, its resistance FALLS. Tap it to cool it or warm it.",
   ptc: "A PTC thermistor: a resistor that changes with temperature. 1 kΩ at room temperature; once it gets hot its resistance shoots UP. Tap it to cool it or warm it.",
   rain: "A rain sensor: two combs of copper laced together but not touching. Dry, nothing joins them; water lets current across. Tap it to put water on it.",
+  bicolor: "A bi-colour LED: a red LED and a green one in one dome, facing opposite ways. Current one way lights it red, the other way green. On AC it flickers between the two.",
+  rgbcc: "An RGB LED, common cathode: red, green and blue LEDs in one dome. Legs: R, the long common one (−), G, B. Feed each colour from + through its own resistor; mix them to make other colours (all three: white).",
+  rgbca: "An RGB LED, common anode: red, green and blue LEDs in one dome. Legs: R, the long common one (+), G, B. Join each colour's leg to − through its own resistor; mix them to make other colours (all three: white).",
+  seg7: "A 7-segment display, common cathode: seven LED bars a to g (and a decimal point) make any figure. It sits across the middle gap. Its middle legs (−) go to −; light a segment by feeding its leg from + through a resistor.",
+  matrix: "A 5×7 dot matrix: 35 LEDs in rows and columns. It sits across the middle gap. The front legs are the 7 rows (+), the back legs the 5 columns (−): feed a row through a resistor and join a column to −, and that dot lights.",
   npn: "An NPN transistor: a switch worked by current. A small current into its base (B, the middle leg) lets a much bigger one in at the collector (C) and out at the emitter (E). Always put a resistor in the base wire.",
 };
 /* what each chip is, said when it is picked up */
@@ -171,6 +176,23 @@ function ledsFrom(res) {
     const brightness = s.current > 0.0005 ? Math.min(1, 0.2 + 0.8 * Math.sqrt(s.current / 0.021)) : 0;
     leds.set(id, { brightness, burnt: burnt.has(id) });
   }
+  gather();
+}
+/* a part with many LEDs inside (bi-colour, RGB, displays): one look, with each inner LED's brightness */
+function gather() {
+  for (const p of parts) {
+    const inside = inner(p);
+    if (!inside) continue;
+    const look = { brightness: 0, burnt: false, inner: {} };
+    for (const q of inside) {
+      if (q.type !== "led") continue;
+      const l = leds.get(q.id) || { brightness: 0, burnt: burnt.has(q.id) };
+      look.inner[q.key] = l.brightness || 0;
+      look.brightness = Math.max(look.brightness, l.brightness || 0);
+      look.burnt ||= !!l.burnt;
+    }
+    leds.set(p.id, look);
+  }
 }
 function live(dt) {
   if (!bench) return false;
@@ -184,7 +206,7 @@ function live(dt) {
     ledsFrom(now);
     // only the LEDs that have visibly changed are redrawn, at most about seven times a second
     if ((redrawWait -= dt) <= 0) {
-      const changed = [...now.leds].filter(([id, l]) => ledsDrawn.get(id) !== Math.round(Math.min(1, l.current / 0.021) * 4)).map(([id]) => id);
+      const changed = [...new Set([...now.leds].filter(([id, l]) => ledsDrawn.get(id) !== Math.round(Math.min(1, l.current / 0.021) * 4)).map(([id, l]) => l.of || id))];
       if (changed.length) {
         redrawWait = 0.14;
         for (const [id, l] of now.leds) ledsDrawn.set(id, Math.round(Math.min(1, l.current / 0.021) * 4));
@@ -275,6 +297,7 @@ function update({ quiet = false } = {}) {
     reading.clear();
     dmmNow.clear();
     for (const id of burnt) leds.set(id, { brightness: 0, burnt: true });
+    gather();
     if (!quiet) say(toolText(tool, variant));
   }
   for (const c of CHALLENGES) {

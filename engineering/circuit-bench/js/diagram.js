@@ -8,7 +8,7 @@
 import { nodeOf, wiper, isPost, kindOfHole, fxOf, inFx, legHoles, legsOf, familyOf, CELLS, CHIPS, cellOf } from "./circuit.js";
 import { PINS } from "./models.js";
 
-const SIZE = { solar: 1.6, ntc: 1.9, ptc: 1.9, rain: 1.8, spdt: 1.6, slide: 1.6, breaker: 1.6, npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
+const SIZE = { bicolor: 1.5, solar: 1.6, ntc: 1.9, ptc: 1.9, rain: 1.8, spdt: 1.6, slide: 1.6, breaker: 1.6, npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
 const LED_FILL = { red: "#e03131", yellow: "#f2b705", green: "#2f9e44", blue: "#1c7ed6" };
 const PAPER = "var(--surface-primary, #fffdf8)";
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -78,7 +78,8 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const grow = (x, y, m = 0) => { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); y0 = Math.min(y0, y - m); y1 = Math.max(y1, y + m); };
 
-  for (const p of parts) for (const h of (p.type === "chip" || p.type === "dpdt" ? legHoles(p) : [p.a, p.b])) touch(nodeOf(h), at(h));
+  const MANY = ["chip", "dpdt", "rgbcc", "rgbca", "seg7", "matrix"];
+  for (const p of parts) for (const h of (MANY.includes(p.type) ? legHoles(p) : [p.a, p.b])) touch(nodeOf(h), at(h));
 
   /* the batteries and controllers that something is wired to */
   for (const f of fixtures) {
@@ -141,6 +142,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   for (const p of parts) {
     if (p.type === "chip") { chipBox(p, at, out, grow, burnt.has(p.id)); continue; }
     if (p.type === "dpdt") { dpdtSymbol(p, at, out, grow); continue; }
+    if (["rgbcc", "rgbca", "seg7", "matrix"].includes(p.type)) { pinBox(p, at, out, grow, { rgbcc: "RGB (CC)", rgbca: "RGB (CA)", seg7: "7-SEG", matrix: "5×7 DOTS" }[p.type]); continue; }
     const A = at(p.a), Z = at(p.b);
     const len = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
     const s = p.type === "wire" ? 0 : Math.min(SIZE[p.type] || 1.4, Math.max(len - 0.25, 0.8));
@@ -185,6 +187,27 @@ function dpdtSymbol(p, at, out, grow) {
   out.parts.push(`<line x1="${r2(mids[0][0])}" y1="${r2(mids[0][1])}" x2="${r2(mids[1][0])}" y2="${r2(mids[1][1])}" stroke="currentColor" stroke-width="0.07" stroke-dasharray="0.18 0.14"/>`);
   out.text.push(label(Math.max(...legs.map((l) => l.pt[0])) + 0.9, (mids[0][1] + mids[1][1]) / 2 + 0.2, "DPDT", "start"));
   grow(Math.max(...legs.map((l) => l.pt[0])) + 4, (mids[0][1] + mids[1][1]) / 2);
+}
+
+/* a part with many LEDs inside (RGB LED, displays): a box with its legs named, the
+   legs off its bottom edge (one row) or top and bottom (across the gap) */
+function pinBox(p, at, out, grow, name) {
+  const legs = legsOf(p).map((l) => ({ ...l, pt: at(l.hole) }));
+  const xs = legs.map((l) => l.pt[0]), ys = legs.map((l) => l.pt[1]);
+  const lo = Math.min(...ys), hi = Math.max(...ys), oneRow = hi - lo < 0.01;
+  const x0 = Math.min(...xs) - 0.7, x1 = Math.max(...xs) + 0.7;
+  const top = oneRow ? lo - 2.2 : lo + 0.55, bottom = oneRow ? lo - 0.6 : hi - 0.55;
+  out.parts.push(`<rect x="${r2(x0)}" y="${r2(top)}" width="${r2(x1 - x0)}" height="${r2(bottom - top)}" fill="${PAPER}" stroke="currentColor" stroke-width="0.09"/>`);
+  for (const l of legs) {
+    const edge = oneRow || l.pt[1] > (top + bottom) / 2 ? bottom : top;
+    out.parts.push(line(l.pt, [l.pt[0], edge]));
+    // in one row the names fit inside; across the gap the box is thin, so they go outside, by the leg
+    const y = oneRow ? bottom - 0.2 : edge === bottom ? l.pt[1] + 0.62 : l.pt[1] - 0.3;
+    out.text.push(`<text x="${r2(l.pt[0] + (oneRow ? 0 : 0.28))}" y="${r2(y)}" text-anchor="${oneRow ? "middle" : "start"}" font-size="0.4" font-weight="700" fill="currentColor" font-family="var(--font-mono, monospace)">${l.pin}</text>`);
+  }
+  out.text.push(`<text x="${r2((x0 + x1) / 2)}" y="${r2((top + bottom) / 2 + (oneRow ? -0.1 : 0.16))}" text-anchor="middle" font-size="${oneRow ? 0.5 : 0.42}" font-weight="800" fill="currentColor" font-family="var(--font-mono, monospace)">${name}</text>`);
+  grow(x0, Math.min(top, ...ys) - 0.6, 0.5);
+  grow(x1, Math.max(bottom, ...ys) + 0.8, 0.5);
 }
 
 /* a chip: a box between its two rows of legs, each leg's name inside by it, its notch at the left */
@@ -286,6 +309,13 @@ function symbol(p, len, s, look, broken, wipe) {
         g += `<path d="M${r2(-h * 0.6)} 0L${r2(-h * 0.25)} ${r2(bar)}"/>` + arrow(h * 0.25, bar, h * 0.6, 0);
         if (broken) g += `<path d="M${r2(-h * 0.7)} ${r2(-h * 0.7)}L${r2(h * 0.7)} ${r2(h * 0.7)}M${r2(-h * 0.7)} ${r2(h * 0.7)}L${r2(h * 0.7)} ${r2(-h * 0.7)}" stroke="#c92a2a"/>`;
         return g;
+      }
+      case "bicolor": {
+        // two LEDs side by side, facing opposite ways
+        const w = h * 0.4, o = h * 0.42;
+        const one = (dir, y) => `<path d="M${r2(-w * dir)} ${r2(y - w)}L${r2(w * dir)} ${r2(y)}L${r2(-w * dir)} ${r2(y + w)}Z" fill="${PAPER}"/><path d="M${r2(w * dir)} ${r2(y - w)}V${r2(y + w)}"/>`;
+        return leads(len, h * 0.6) + `<path d="M${r2(-h * 0.6)} 0V${r2(-o)}H${r2(h * 0.6)}V0M${r2(-h * 0.6)} 0V${r2(o)}H${r2(h * 0.6)}V0"/>` + one(1, -o) + one(-1, o)
+          + arrow(h * 0.1, -o - h * 0.55, h * 0.55, -o - h * 1.0);
       }
       case "solar": {
         // a cell (long plate +, short −) in a circle, with the light coming in

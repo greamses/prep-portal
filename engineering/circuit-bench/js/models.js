@@ -1146,6 +1146,90 @@ export function createModels(scene, B) {
     marks(A, Z, flat, parent);
   }
 
+  /* a 5 mm LED with a milky (diffused) dome, lit in whatever colour it is given:
+     a bi-colour LED (red one way, green the other), an RGB LED (its three mixed) */
+  function milkyDome(meta, mid, foot, onHex, power, burnt, parent, strength = 1) {
+    const epoxy = burnt ? mat("#4b3a38", { rough: 0.2, alpha: 0.9 })
+      : power ? mat(onHex, { rough: 0.3, glow: +((0.4 + power * 1.1) * strength).toFixed(1), alpha: 0.92 })
+        : mat("#ece7de", { rough: 0.35, alpha: 0.88 });
+    const dome = [];
+    for (let k = 0; k <= 8; k++) dome.push([Math.cos(k * Math.PI / 16) * 0.56, 1 + Math.sin(k * Math.PI / 16) * 0.56]);
+    const body = group(V(mid.x, foot, mid.z), parent);
+    lathe([[0, 0], [0.68, 0], [0.68, 0.2], [0.56, 0.2], ...dome], epoxy, { ...meta, lit: power > 0 }, body);
+    if (power) shine(onHex, power * strength, V(mid.x, foot + 0.85, mid.z), parent);
+    return body;
+  }
+  const hexOf = (r, g, b) => `#${[r, g, b].map((x) => Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, "0")).join("")}`;
+
+  function bicolorLed(p, state, A, Z, flat, parent) {
+    const mid = A.add(Z).scale(0.5), foot = TOP + 1.45;
+    stems(p, A, Z, flat, 0.26, foot + 0.35, parent);
+    const r = state.inner?.r || 0, g = state.inner?.g || 0;
+    milkyDome({ part: p.id }, mid, foot, r >= g ? LEDS.red[1] : LEDS.green[1], Math.max(r, g), state.burnt, parent);
+  }
+
+  /* an RGB LED: four legs in a row, the common one longest, under one milky dome */
+  function rgbLed(p, state, legs, flat, parent) {
+    const meta = { part: p.id };
+    const mid = legs[1].at.add(legs[2].at).scale(0.5), foot = TOP + 1.75;
+    legs.forEach((l, i) => {
+      const x = mid.x + flat.x * (i - 1.5) * 0.22, z = mid.z + flat.z * (i - 1.5) * 0.22;
+      tube([l.at, V(l.at.x, TOP + 0.35, l.at.z), V(x, foot - 0.25, z), V(x, foot + 0.3, z)], 0.08, chrome(), { ...meta, end: i === 0 ? "a" : i === 3 ? "b" : undefined }, parent);
+    });
+    const { r = 0, g = 0, b = 0 } = state.inner || {}, top = Math.max(r, g, b);
+    // mixed light is paler the more colours are in it: kept softer so the dome still shows
+    const mixed = [r, g, b].filter((x) => x > 0).length;
+    milkyDome(meta, mid, foot, top ? hexOf(r / top, g / top * 0.9, b / top) : "#ffffff", top, state.burnt, parent, mixed > 1 ? 0.45 : 0.8);
+    label(p.type === "rgbca" ? "CA" : "CC", V(mid.x, foot + 1.95, mid.z), 0.45, parent, "#3d3a35", 2);
+  }
+
+  /* a 7-segment display across the gap: a grey face with the figure 8 in segments,
+     each lit red when current goes through it, and its decimal point */
+  function sevenSeg(p, state, legs, parent) {
+    const meta = { part: p.id };
+    const cx = legs.reduce((t, l) => t + l.at.x, 0) / legs.length, cz = legs.reduce((t, l) => t + l.at.z, 0) / legs.length;
+    const w = 4.9, d = 7.2, h = 1.0, y0 = TOP + 0.45;
+    const shell = slab(w, d, h, 0.05, { side: mat("#e9e8e4", { rough: 0.5 }), top: mat("#232226", { rough: 0.9 }), at: V(cx, y0, cz), bevel: 0.04 });
+    for (const m of [shell.sides, shell.cap]) fit(m, m.material, meta, parent);
+    for (const l of legs) box(0.22, 0.62, 0.07, V(l.at.x, y0 - 0.04, l.at.z), chrome(), meta, parent);
+    const W = 2.3, H = 4.2, t = 0.42, y = y0 + h + 0.02, slant = 0.18;
+    const seg = (key, x, z, len, across) => {
+      const on = state.inner?.[key] || 0;
+      const m = box(across ? len : t, 0.05, across ? t : len, V(cx + x + slant * z / (H / 2), y, cz + z), on ? mat("#ff2a10", { glow: +(0.5 + on).toFixed(1) }) : mat("#5b4f4f", { rough: 0.7 }), { ...meta, lit: on > 0 }, parent);
+      return m;
+    };
+    seg("a", 0, H / 2, W - t, true);
+    seg("g", 0, 0, W - t, true);
+    seg("d", 0, -H / 2, W - t, true);
+    seg("f", -W / 2, H / 4, H / 2 - t, false);
+    seg("b", W / 2, H / 4, H / 2 - t, false);
+    seg("e", -W / 2, -H / 4, H / 2 - t, false);
+    seg("c", W / 2, -H / 4, H / 2 - t, false);
+    const dp = state.inner?.dp || 0;
+    cyl(0.45, 0.05, V(cx + W / 2 + 0.7, y, cz - H / 2), dp ? mat("#ff2a10", { glow: +(0.5 + dp).toFixed(1) }) : mat("#5b4f4f", { rough: 0.7 }), { ...meta, lit: dp > 0 }, parent);
+    const lit = Object.values(state.inner || {}).reduce((m, x) => Math.max(m, x), 0);
+    if (lit) shine(LEDS.red[1], lit * 0.7, V(cx, y + 0.6, cz), parent);
+  }
+
+  /* a 5×7 dot matrix across the gap: 35 round LEDs on a black face, rows R1 (back) to
+     R7 (front), columns C1 (left) to C5 (right) */
+  function dotMatrix(p, state, legs, parent) {
+    const meta = { part: p.id };
+    const cx = legs.reduce((t, l) => t + l.at.x, 0) / legs.length, cz = legs.reduce((t, l) => t + l.at.z, 0) / legs.length;
+    const w = 6.9, d = 9.4, h = 1.1, y0 = TOP + 0.45;
+    const shell = slab(w, d, h, 0.05, { side: mat("#e9e8e4", { rough: 0.5 }), top: mat("#151417", { rough: 0.9 }), at: V(cx, y0, cz), bevel: 0.04 });
+    for (const m of [shell.sides, shell.cap]) fit(m, m.material, meta, parent);
+    for (const l of legs) box(0.22, 0.62, 0.07, V(l.at.x, y0 - 0.04, l.at.z), chrome(), meta, parent);
+    const off = mat("#5b4f4f", { rough: 0.7 });
+    let most = 0;
+    for (let r = 1; r <= 7; r++) for (let c = 1; c <= 5; c++) {
+      const on = state.inner?.[`${r},${c}`] || 0;
+      most = Math.max(most, on);
+      cyl(0.82, 0.06, V(cx + (c - 3) * 1.25, y0 + h + 0.02, cz + (4 - r) * 1.2), on ? mat("#ff2a10", { glow: +(0.5 + on).toFixed(1) }) : off, { ...meta, lit: on > 0 }, parent, 16);
+    }
+    if (most) shine(LEDS.red[1], most * 0.7, V(cx, y0 + h + 0.6, cz), parent);
+  }
+
   /* a filament bulb: glass over a coiled wire, on a screw base */
   function lamp(p, state, A, Z, flat, parent) {
     const meta = { part: p.id };
@@ -2040,6 +2124,10 @@ export function createModels(scene, B) {
     else if (p.type === "breaker") breaker(p, state, A, Z, flat, yaw, parent);
     else if (p.type === "chip") chip(p, state, legs, parent);
     else if (p.type === "solar") solarPanel(p, A, Z, flat, yaw, parent);
+    else if (p.type === "bicolor") bicolorLed(p, state, A, Z, flat, parent);
+    else if (p.type === "rgbcc" || p.type === "rgbca") rgbLed(p, state, legs, flat, parent);
+    else if (p.type === "seg7") sevenSeg(p, state, legs, parent);
+    else if (p.type === "matrix") dotMatrix(p, state, legs, parent);
     else if (p.type === "ntc" || p.type === "ptc") thermistor(p, A, Z, flat, yaw, parent);
     else if (p.type === "rain") rainPlate(p, A, Z, flat, yaw, parent);
   }
