@@ -137,6 +137,7 @@ const NAV_CONFIG = [
           { text: "3D lab", href: "/virtual-lab/chemistry/" },
           { text: "Experiments", href: "/virtual-lab/chemistry-2d/" },
           { text: "Heart", href: "/virtual-lab/biology/heart/" },
+          { text: "Light", href: "/engineering/light/" },
         ],
       },
       {

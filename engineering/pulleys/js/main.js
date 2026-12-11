@@ -1,10 +1,13 @@
 /* Pulley Lab: thread a rope through fixed and moving pulleys and haul a load up.
-   The load is a real mass on the rope: the spring balance stretches as you pull,
-   the load lifts only once the pull is enough, the wheels lose a little to
-   friction, and if you let go it drops back to the table. */
+   The load is a real mass on the rope: slotted masses on a plate that hangs from
+   the hook by three strings and stands on the table. The spring balance stretches
+   as you pull, the load lifts only once the pull is enough, the wheels lose a
+   little to friction and grip enough to hold a load still between, and if you
+   let go the spring springs back and the plate drops back onto the table. */
 import { createStage } from "../../shared/stage.js";
 import { $, say, startShell, mountCarry, paintTray, drawChallenges } from "../../shared/shell.js";
-import { createBits, SIZE, SPRING, stackOf } from "../../shared/bits.js";
+import { createBits, SPRING } from "../../shared/bits.js";
+import { createMasses, DISC } from "../../shared/masses.js";
 import { solve, fits, HEAVIEST, TRAVEL, SHEAVE, CHALLENGES } from "./pulleys.js";
 
 const KEY = "pulley-lab";
@@ -12,13 +15,19 @@ const R = 0.9; // of a wheel
 const BEAM = 17, FIXED = 15; // heights: the cross-beam, the fixed axles
 const G = 98; // gravity, scene units (10 cm) a second, a second
 const BALANCE_KG = 0.3; // the balance's own weight, hanging on a rope nobody holds
-const IDLE = "Drag pulleys and weights onto the frame, then drag the spring balance to haul the load.";
+const STRINGS = 3.0, PLATE = 2.4, RING = 0.62; // the plate's strings, its width, and its ring below the hook bar
+const HANG = 1.3 + RING + STRINGS + 0.08; // from the moving axles down to the underside of the plate
+const HOLDS = 1.6; // how high masses can be piled on the plate
+const IDLE = "Drag pulleys and masses onto the frame, then drag the spring balance to haul the load.";
 
 let state = { fixed: 1, moving: 0, weights: [] }, nextId = 1, done = new Set();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
   if (saved && fits(saved.state.fixed, saved.state.moving)) {
     ({ state, nextId } = saved);
+    // an older frame may hold more masses than the plate does
+    let h = 0;
+    state.weights = state.weights.filter((w) => (h += w.kg * DISC) <= HOLDS + 1e-9);
     done = new Set(saved.done);
   }
 } catch { /* a bare frame */ }
@@ -26,17 +35,19 @@ const keep = () => {
   try { localStorage.setItem(KEY, JSON.stringify({ state: { ...state, pulled: undefined }, nextId, done: [...done] })); } catch { /* not kept */ }
 };
 
-let stage = null, bits = null, res = solve(state);
+let stage = null, bits = null, slotted = null, res = solve(state);
 let drawn = null, block = null, rope = null, scale = null, spinners = [];
 let rise = 0, speed = 0; // the load: how far up it is, how fast it moves
 let haul = 0; // how far the hand has pulled from where it started
+let recoil = 0, recoilSpeed = 0; // the spring shortening again after it is let go
+let stuck = false; // the wheels' friction is holding the load still in the air
+let letGo = false, thud = false; // the balance was just let go; the plate has just landed
 let held = null, geo = null;
 
 /* ── where everything is ─────────────────────────────────────── */
 function geometry() {
   const { wheels, up, strands } = res;
-  const stack = state.weights.reduce((n, w) => n + stackOf(w.kg), 0);
-  const rest = Math.max(stack + 1.9, 2.3); // the moving axles with the load sitting on the table
+  const rest = HANG; // the moving axles with the plate standing on the table
   const top = state.moving ? FIXED - 2 * R - 0.4 : FIXED - R + 0.7;
   const most = Math.max(0, Math.min(top - rest, TRAVEL / strands));
   const x0 = -R * wheels.length;
@@ -44,7 +55,7 @@ function geometry() {
   const end0 = up ? rest + 0.6 : FIXED - 2.2; // where the rope's free end starts
   const dir = up ? 1 : -1;
   const handRest = end0 + dir * SPRING.rest;
-  return { stack, rest, most, x0, handX, end0, dir, handRest, centre: (i) => x0 + R * (2 * i + 1) };
+  return { rest, most, x0, handX, end0, dir, handRest, centre: (i) => x0 + R * (2 * i + 1) };
 }
 
 /* the rope, from its fast end through every wheel to the balance's hook */
@@ -77,33 +88,73 @@ function physics(dt) {
   const { strands, lifted } = res;
   const loss = SHEAVE ** res.wheels.length;
   const steps = Math.ceil(dt * 1500);
-  const was = rise;
+  const was = rise, wasStuck = stuck;
   for (let k = 0; k < steps; k++) {
     const h = dt / steps;
     const [lo, hi] = handLimits();
     if (held) haul = Math.max(lo, Math.min(hi, held.want));
     else haul = lo; // let go: the rope runs back as the load drops
     const e = stretchNow();
-    const pull = held ? Math.max(0, e) * SPRING.stiff : geo.dir < 0 ? BALANCE_KG : 0;
-    // friction works against the way the rope runs
-    const rising = speed > 0 || (speed === 0 && strands * pull > lifted);
-    const up = strands * pull * (rising ? loss : 1 / loss);
+    const drive = strands * (held ? Math.max(0, e) * SPRING.stiff : geo.dir < 0 ? BALANCE_KG : 0);
+    // friction in the wheels works against the way the rope runs, and when it is
+    // still it grips: any pull between the two is held without the load moving
+    const lifting = drive * loss, holding = drive / loss;
+    if (Math.abs(speed) < 0.05 && (rise <= 0 ? lifting <= lifted : lifting <= lifted && holding >= lifted)) {
+      speed = 0;
+      stuck = rise > 0;
+      continue;
+    }
+    stuck = false;
+    const up = speed > 0 || (speed === 0 && lifting > lifted) ? lifting : holding;
     const ring = e > 0 && held ? 2 * 0.25 * Math.sqrt(G * SPRING.stiff * strands * strands / lifted) : 0;
     speed += h * (G * (up - lifted) / lifted - ring * speed);
     rise += h * speed;
     if (rise <= 0) {
+      if (speed < -1.2) thud = true; // the plate lands on the table
       rise = 0;
-      speed = speed < -1.2 ? -speed * 0.18 : Math.max(0, speed); // a little thud on the table
+      speed = speed < -1.2 ? -speed * 0.18 : Math.max(0, speed); // and bounces a little
     }
     if (rise >= geo.most) {
       rise = geo.most;
       speed = Math.min(0, speed); // the block has come up against the pulleys
     }
   }
-  return Math.abs(rise - was) > 1e-5 || Math.abs(speed) > 1e-3;
+  // a balance let go springs back to its own length, ringing as it goes
+  if (recoil || recoilSpeed) {
+    for (let k = 0; k < 4; k++) {
+      recoilSpeed += dt / 4 * (-900 * recoil - 14 * recoilSpeed);
+      recoil += dt / 4 * recoilSpeed;
+    }
+    if (Math.abs(recoil) < 1e-3 && Math.abs(recoilSpeed) < 1e-2) recoil = recoilSpeed = 0;
+  }
+  return Math.abs(rise - was) > 1e-5 || Math.abs(speed) > 1e-3 || !!(recoil || recoilSpeed) || stuck !== wasStuck;
 }
 
 /* ── the models ──────────────────────────────────────────────── */
+const cotton = () => stage.models.mat("#f2eee3", { rough: 0.9 });
+
+/* the plate the masses sit on, on three strings from its ring (the lever's plate) */
+function plateModel(parent, meta) {
+  const { B, V, models } = stage;
+  const node = new B.TransformNode("plate", stage.scene);
+  node.parent = parent;
+  const steel = models.mat("#c9ced6", { metal: 0.9, rough: 0.28 });
+  const ring = B.MeshBuilder.CreateTorus("ring", { diameter: 0.3, thickness: 0.05, tessellation: 18 }, stage.scene);
+  bits.put(ring, V(0, 0, 0), steel, meta, node).rotation.x = Math.PI / 2;
+  for (let k = 0; k < 3; k++) {
+    const a = k * Math.PI * 2 / 3 + Math.PI / 2;
+    const path = [V(0, -0.1, 0), V(Math.cos(a) * PLATE * 0.46, -STRINGS, Math.sin(a) * PLATE * 0.46)];
+    const s = B.MeshBuilder.CreateTube("string", { path, radius: 0.025, tessellation: 6 }, stage.scene);
+    bits.put(s, V(0, 0, 0), cotton(), meta, node);
+  }
+  const pan = models.mat("#b7bcc3", { metal: 0.9, rough: 0.3 });
+  bits.cyl(PLATE, 0.08, V(0, -STRINGS - 0.04, 0), pan, meta, node, 40);
+  const rim = B.MeshBuilder.CreateTorus("rim", { diameter: PLATE, thickness: 0.08, tessellation: 40 }, stage.scene);
+  bits.put(rim, V(0, -STRINGS + 0.02, 0), pan, meta, node);
+  return node;
+}
+const pile = () => state.weights.reduce((n, w) => n + w.kg * DISC, 0);
+
 const bar = (w, h, d, at, material, meta, parent) => bits.put(
   stage.B.MeshBuilder.CreateBox("bar", { width: w, height: h, depth: d }, stage.scene), at, material, meta, parent);
 
@@ -170,10 +221,13 @@ function build() {
   const ring = bits.put(B.MeshBuilder.CreateTorus("hook", { diameter: 0.6, thickness: 0.13, tessellation: 24 }, stage.scene),
     V(hookX, under - 0.3, 0), steel, null, block);
   ring.rotation.x = Math.PI / 2;
-  let top = under - 0.6;
+  // the plate hangs from the hook and the masses sit on it, the first at the bottom
+  const plate = plateModel(block, null);
+  plate.position.set(hookX, under - RING, 0);
+  let y = -STRINGS;
   for (const w of state.weights) {
-    top -= stackOf(w.kg);
-    bits.weight(w.kg, V(hookX, top, 0), block, { id: w.id });
+    const { t } = slotted(w.kg, y, plate, { id: w.id });
+    y += t;
   }
   rope = B.MeshBuilder.CreateTube("rope", { path: ropePath(), radius: 0.09, tessellation: 10, updatable: true }, stage.scene);
   rope.material = models.mat("#b5482b", { rough: 0.8 });
@@ -192,7 +246,7 @@ function place() {
   for (const { hub, sign } of spinners) hub.rotation.z = sign * rise / R;
   stage.B.MeshBuilder.CreateTube("rope", { path: ropePath(), instance: rope });
   const end = geo.end0 + geo.dir * res.strands * rise;
-  const e = Math.max(0, stretchNow());
+  const e = held ? Math.max(0, stretchNow()) : Math.max(0, recoil);
   const kg = held ? e * SPRING.stiff : 0;
   scale.set(stage.V(geo.handX, end + geo.dir * (SPRING.rest + e), 0), e, kg, geo.dir < 0 ? 1 : -1);
 }
@@ -203,9 +257,11 @@ function explain() {
   if (!res.kg) return say(IDLE);
   const share = res.strands === 1 ? "1 length of rope holds" : `${res.strands} lengths of rope share`;
   const lifted = +res.lifted.toFixed(2);
-  const sum = `${share} ${lifted} kg (the weights, the hook${state.moving ? " and the moving pulleys" : ""}), so a steady pull takes about ${res.effort.toFixed(1)} kg ${res.up ? "upwards" : "downwards"}${res.wheels.length ? ": a little more than " + res.ideal.toFixed(1) + " kg, for friction in the wheels" : ""}.`;
-  if (rise > 0.02) say(`${sum} The load is up ${cm(rise)} cm and you have hauled ${cm(res.strands * rise)} cm of rope.`, "good");
+  const sum = `${share} ${lifted} kg (the masses, the plate, the hook${state.moving ? " and the moving pulleys" : ""}), so a steady pull takes about ${res.effort.toFixed(1)} kg ${res.up ? "upwards" : "downwards"}${res.wheels.length ? ": a little more than " + res.ideal.toFixed(1) + " kg, for friction in the wheels" : ""}.`;
+  if (stuck && held) say(`${sum} The load is up ${cm(rise)} cm and stays there: the wheels grip the rope, so a pull a little less than it takes to lift it still holds it still. Pull harder to lift it, or ease off to let it down.`, "good");
+  else if (rise > 0.02) say(`${sum} The load is up ${cm(rise)} cm and you have hauled ${cm(res.strands * rise)} cm of rope.`, "good");
   else if (held) say(`${sum} Keep pulling: the spring stretches until the pull is enough.`);
+  else if (letGo || thud) say(`You let go, so the spring sprang back to its own length and pulls nothing: that is elasticity. The load ${thud ? "dropped back and its plate landed on the table" : "stays on the table"}. Drag the spring balance ${res.up ? "up" : "down"} again.`);
   else say(`${sum} Drag the spring balance ${res.up ? "up" : "down"}.`);
 }
 
@@ -214,6 +270,8 @@ function update() {
   rise = 0;
   speed = 0;
   haul = 0;
+  recoil = recoilSpeed = 0;
+  stuck = letGo = thud = false;
   drawChallenges(CHALLENGES, done);
   explain();
   build();
@@ -233,7 +291,7 @@ function add(type) {
     }
     state = next;
   } else {
-    if (state.weights.length >= HEAVIEST) return say("The hook is full. Drag a weight back to the parts.", "warn");
+    if (state.weights.length >= HEAVIEST || pile() + +type * DISC > HOLDS + 1e-9) return say("The plate is full. Drag a mass back to the parts.", "warn");
     state.weights.push({ id: `w${nextId++}`, kg: +type });
   }
   update();
@@ -264,12 +322,13 @@ const hooks = {
     if (!thing.pull) return;
     const y = heightAt(e);
     if (y === undefined) return;
-    if (!held) held = { want: haul };
+    if (!held) { held = { want: haul }; recoil = recoilSpeed = 0; letGo = thud = false; }
     held.want = thing.from + geo.dir * (y - thing.y);
     stage.wake();
   },
   release(thing, e, { moved, home }) {
     if (thing.pull) {
+      if (held) { recoil = Math.max(0, stretchNow()); recoilSpeed = 0; letGo = recoil > 0.02 || rise > 0.02; }
       held = null;
       if (!moved) say(`Hold the spring balance and drag it ${res.up ? "up" : "down"}.`);
       stage.wake();
@@ -296,13 +355,14 @@ const ready = await startShell(KEY, (B) => {
     view: () => ({ target: [0, 12, 0], alpha: -Math.PI / 2, beta: 1.45, across: 9.5, deep: 13 }),
   });
   bits = createBits(stage);
+  ({ slotted } = createMasses(stage, bits));
   frameWork();
   stage.onTick((dt) => {
     if (!geo) return false;
     const moving = physics(dt);
     place();
     // the words and the ticks follow the load, but only when they would change
-    const now = `${cm(rise)}|${!!held}`;
+    const now = `${cm(rise)}|${!!held}|${stuck}|${thud}`;
     if (now !== said) {
       said = now;
       explain();
@@ -320,5 +380,5 @@ if (ready) {
   const { V } = stage;
   await paintTray(stage, (type) => (type === "fixed" || type === "moving"
     ? { up: 0, beta: 1.4, radius: 3.4, build: (node) => wheel(0, 0, node, { wheel: type }) }
-    : { up: SIZE[type][1] / 2 + 0.2, beta: 1.2, radius: SIZE[type][1] * 0.9 + 1.7, build: (node) => bits.weight(+type, V(0, 0, 0), node, null) }));
+    : { up: +type * DISC / 2, beta: 1.0, radius: 2.0, build: (node) => slotted(+type, 0, node, null) }));
 }

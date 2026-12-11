@@ -28,6 +28,7 @@ export function rig(fixed, moving) {
 
 export const TRAVEL = 5; // the most rope that can be hauled, in tens of cm
 export const BLOCK = 0.25; // kg: each moving pulley and its strap; the hook bar weighs 0.1
+export const PLATE_KG = 0.2; // the plate the masses sit on, with its strings
 export const SHEAVE = 0.95; // each wheel loses a little to friction as the rope runs over it
 
 export const load = (weights) => weights.reduce((n, w) => n + w.kg, 0);
@@ -37,7 +38,7 @@ export const load = (weights) => weights.reduce((n, w) => n + w.kg, 0);
 export function solve({ fixed, moving, weights }) {
   const r = rig(fixed, moving);
   const kg = load(weights);
-  const lifted = kg + moving * BLOCK + 0.1;
+  const lifted = kg + moving * BLOCK + 0.1 + PLATE_KG;
   const ideal = lifted / r.strands;
   const effort = ideal / SHEAVE ** r.wheels.length;
   return { ...r, kg, lifted, ideal, effort };

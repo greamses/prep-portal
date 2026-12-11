@@ -929,6 +929,23 @@ export const PAGES = [
   },
 
   {
+    file: "engineering/light/index.html",
+    access: "free",
+    section: "engineering",
+    name: "Light Bench",
+    title: "Light and Optics Simulator: Mirrors, Lenses, Prisms and Slits",
+    desc: "Shine ray boxes and lasers at mirrors, lenses, glass blocks and prisms. Measure angles, find images, split white light and see fringes from a double slit.",
+    intro:
+      "Light travels in straight lines until something turns it. Put ray boxes, lamps and a candle on the optics board, then mirrors, lenses, glass and screens in their light: the normals and angles appear where each ray meets a surface, and the images are found by tracing the rays.",
+    points: [
+      "Shadows, the pinhole camera, and the laws of reflection",
+      "Curved mirrors and lenses: real and virtual images, 1/u + 1/v = 1/f",
+      "Refraction, Snell's law, the critical angle and total internal reflection",
+      "Dispersion, colour filters, and interference from slits and a grating",
+    ],
+  },
+
+  {
     file: "engineering/pulleys/index.html",
     access: "free",
     section: "engineering",

@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- seo:head -->
+    <!-- Written by scripts/seo.mjs from scripts/seo/pages.mjs. Edit the registry, not this block. -->
+    <title>Light and Optics Simulator: Mirrors, Lenses, Prisms and Slits | Prep Portal</title>
+    <meta name="description" content="Shine ray boxes and lasers at mirrors, lenses, glass blocks and prisms. Measure angles, find images, split white light and see fringes from a double slit." />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <link rel="canonical" href="https://www.prepportal.com.ng/engineering/light/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Prep Portal" />
+    <meta property="og:locale" content="en_NG" />
+    <meta property="og:url" content="https://www.prepportal.com.ng/engineering/light/" />
+    <meta property="og:title" content="Light and Optics Simulator: Mirrors, Lenses, Prisms and Slits" />
+    <meta property="og:description" content="Shine ray boxes and lasers at mirrors, lenses, glass blocks and prisms. Measure angles, find images, split white light and see fringes from a double slit." />
+    <meta property="og:image" content="https://www.prepportal.com.ng/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Light and Optics Simulator: Mirrors, Lenses, Prisms and Slits" />
+    <meta name="twitter:description" content="Shine ray boxes and lasers at mirrors, lenses, glass blocks and prisms. Measure angles, find images, split white light and see fringes from a double slit." />
+    <meta name="twitter:image" content="https://www.prepportal.com.ng/og-image.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/engineering/light/#page","url":"https://www.prepportal.com.ng/engineering/light/","name":"Light and Optics Simulator: Mirrors, Lenses, Prisms and Slits","description":"Shine ray boxes and lasers at mirrors, lenses, glass blocks and prisms. Measure angles, find images, split white light and see fringes from a double slit.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Engineering","teaches":["Shadows, the pinhole camera, and the laws of reflection","Curved mirrors and lenses: real and virtual images, 1/u + 1/v = 1/f","Refraction, Snell's law, the critical angle and total internal reflection","Dispersion, colour filters, and interference from slits and a grating"],"isAccessibleForFree":true,"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Engineering","item":"https://www.prepportal.com.ng/engineering/"},{"@type":"ListItem","position":3,"name":"Light Bench","item":"https://www.prepportal.com.ng/engineering/light/"}]}]}</script>
+    <link rel="stylesheet" href="/utils/components/about.css" />
+    <!-- /seo:head -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;600;700&family=Shantell+Sans:wght@600;700&display=swap" rel="stylesheet" />
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js",
+          "firebase/storage": "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js"
+        }
+      }
+    </script>
+    <script src="/utils/components/loader.js"></script>
+    <link rel="stylesheet" href="/utils/components/nav.css" />
+    <link rel="stylesheet" href="/utils/components/components.css" />
+    <link rel="stylesheet" href="../circuit-bench/style.css" />
+    <link rel="stylesheet" href="./light.css" />
+  </head>
+  <body>
+    <nav class="site-nav" data-nav="main"></nav>
+
+    <main class="cb lb">
+      <section class="cb-stage">
+        <h1 class="cb-sr">Light Bench</h1>
+        <canvas id="bench" aria-label="An optics board seen from above, with ray boxes, mirrors, lenses, glass blocks and screens"></canvas>
+        <a class="cb-back" href="/engineering/" aria-label="Back to Engineering" data-tip="Back to Engineering"></a>
+        <p class="cb-loading" id="loading">Setting up the bench...</p>
+        <p class="cb-message" id="message" role="status"></p>
+        <div class="lb-inspect pp-receipt" id="inspect" hidden><div class="pp-receipt__paper"></div></div>
+        <div class="lb-screen pp-receipt" id="view-screen" hidden>
+          <div class="pp-receipt__paper">
+            <h2 class="cb-sub">On the screen</h2>
+            <canvas id="screen-view" aria-label="A close look at the light on the screen"></canvas>
+            <p class="lb-words" id="screen-words"></p>
+          </div>
+        </div>
+        <div class="cb-actions pp-receipt" id="actions">
+          <div class="pp-receipt__paper cb-keys">
+            <button type="button" class="pp-plain cb-key" id="angles" aria-pressed="true"></button>
+            <button type="button" class="pp-plain cb-key" id="screen" aria-pressed="false"></button>
+            <button type="button" class="pp-plain cb-key" id="view" aria-label="Look at the whole board again" data-tip="Look at the whole board again"></button>
+            <button type="button" class="pp-plain cb-key" id="clear" aria-label="Clear the board" data-tip="Clear the board"></button>
+            <button type="button" class="pp-plain cb-key" id="full" aria-label="Full screen" data-tip="Full screen"></button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="cb-rail cb-rail--left" id="parts" aria-label="Parts">
+        <div class="pp-receipt">
+          <div class="pp-receipt__paper cb-paper">
+            <div class="cb-tray cb-tray--fams" id="tray" role="toolbar" aria-label="Parts">
+              <div class="cb-fam" data-fam="sources" data-name="Light sources">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="raybox" aria-label="Ray box" data-tip="Ray box"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">ray box</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="laser" aria-label="Laser" data-tip="Laser"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">laser</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="lamp" aria-label="Lamp" data-tip="Lamp"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">lamp</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="candle" aria-label="Candle: the object for images" data-tip="Candle: the object for images"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">candle</span></div>
+              </div>
+              <div class="cb-fam" data-fam="mirrors" data-name="Mirrors">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="mirror" aria-label="Plane mirror" data-tip="Plane mirror"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">mirror</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="concave" aria-label="Concave mirror" data-tip="Concave mirror"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">concave</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="convex" aria-label="Convex mirror" data-tip="Convex mirror"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">convex</span></div>
+              </div>
+              <div class="cb-fam" data-fam="lenses" data-name="Lenses">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="converging" aria-label="Converging lens" data-tip="Converging lens"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">lens</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="diverging" aria-label="Diverging lens" data-tip="Diverging lens"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">spreads</span></div>
+              </div>
+              <div class="cb-fam" data-fam="glass" data-name="Glass">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="block" aria-label="Rectangular glass block" data-tip="Rectangular glass block"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">block</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="semi" aria-label="Semicircular glass block" data-tip="Semicircular glass block"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">semicircle</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="prism" aria-label="Triangular prism" data-tip="Triangular prism"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">prism</span></div>
+              </div>
+              <div class="cb-fam" data-fam="screens" data-name="Screens and cards">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="screen" aria-label="Screen" data-tip="Screen"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">screen</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="card" aria-label="Card" data-tip="Card"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">card</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="pinhole" aria-label="Card with a pinhole" data-tip="Card with a pinhole"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">pinhole</span></div>
+              </div>
+              <div class="cb-fam" data-fam="waves" data-name="Colour and waves">
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="slits" aria-label="Slits and grating" data-tip="Slits and grating"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">slits</span></div>
+                <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="filter" aria-label="Colour filter" data-tip="Colour filter"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">filter</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </aside>
+
+      <aside class="cb-rail cb-rail--right" id="help" aria-label="Challenges">
+        <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="pp-receipt">
+          <div class="pp-receipt__paper cb-paper">
+            <h2 class="cb-sub">Challenges</h2>
+            <ol class="cb-challenges" id="challenges"></ol>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <script type="module" src="/utils/components/nav-builder.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <!-- seo:about -->
+    <section id="pp-about" class="pp-about" data-access="free">
+      <nav class="pp-about-crumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/engineering/">Engineering</a> <span aria-hidden="true">/</span> <span aria-current="page">Light Bench</span>
+      </nav>
+      <h2 class="pp-about-title">Light and Optics Simulator: Mirrors, Lenses, Prisms and Slits</h2>
+      <p class="pp-about-intro">Light travels in straight lines until something turns it. Put ray boxes, lamps and a candle on the optics board, then mirrors, lenses, glass and screens in their light: the normals and angles appear where each ray meets a surface, and the images are found by tracing the rays.</p>
+      <ul class="pp-about-points">
+        <li>Shadows, the pinhole camera, and the laws of reflection</li>
+        <li>Curved mirrors and lenses: real and virtual images, 1/u + 1/v = 1/f</li>
+        <li>Refraction, Snell's law, the critical angle and total internal reflection</li>
+        <li>Dispersion, colour filters, and interference from slits and a grating</li>
+      </ul>
+      <h2 class="pp-about-more">More engineering</h2>
+      <ul class="pp-about-links">
+        <li><a href="/engineering/">Engineering</a></li>
+        <li><a href="/engineering/circuit-bench/">Circuit Bench</a></li>
+        <li><a href="/engineering/gears/">Gear Bench</a></li>
+        <li><a href="/engineering/levers/">Lever Lab</a></li>
+        <li><a href="/engineering/pulleys/">Pulley Lab</a></li>
+      </ul>
+    </section>
+    <!-- /seo:about -->
+  </body>
+</html>

@@ -131,6 +131,7 @@ console.log(typeof age);`, file: "types.js", out: 1 }), css: WB_CSS };
   circuit: async () => ({ img: "/engineering/circuit-bench/thumb.jpg", alt: "A circuit wired on a 3D breadboard" }),
   gears: async () => ({ img: "/engineering/gears/thumb.jpg", alt: "Meshing gears on the Gear Bench" }),
   levers: async () => ({ img: "/engineering/levers/thumb.jpg", alt: "A loaded beam on the Lever Lab" }),
+  light: async () => ({ img: "/engineering/light/thumb.jpg", alt: "White light split into a spectrum by a prism" }),
   pulleys: async () => ({ img: "/engineering/pulleys/thumb.jpg", alt: "A block and tackle on the Pulley Lab" }),
   maze: async () => ({ img: "/home/games/maze/thumb.jpg", alt: "A character in the 3D maze" }),
   drone: async () => ({ img: "/home/games/drone/thumb.jpg", alt: "A delivery drone over the city" }),
@@ -175,6 +176,7 @@ export const BANDS = [
   {
     tag: "Engineering",
     cards: [
+      { art: "light", title: "Light Bench", tag: "Light", line: "Mirrors, lenses and prisms: bend light and split it into colours.", href: "/engineering/light/" },
       { art: "circuit", title: "Circuit Bench", tag: "Electricity", line: "Wire batteries, lamps and meters on a breadboard, then switch on.", href: "/engineering/circuit-bench/" },
       { art: "gears", title: "Gear Bench", tag: "Gears", line: "Mesh the wheels, turn the handle and read the speed.", href: "/engineering/gears/" },
       { art: "levers", title: "Lever Lab", tag: "Levers", line: "Move the pivot and the loads until the beam balances.", href: "/engineering/levers/" },
