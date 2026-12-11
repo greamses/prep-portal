@@ -28,12 +28,12 @@
    front page still loads as a front page and not as six activities at once.
    ========================================================================== */
 
-import NAV_CONFIG from "/utils/components/nav-config.js";
+import { SCENES } from "/utils/components/nav-config.js";
 import UI from "/utils/components/ui-icons.js";
 import { NAV_ICONS as I } from "/utils/components/nav-icons.js";
 
-/* the big section illustration the nav already draws for a whole section */
-const navScene = (text) => () => ({ svg: NAV_CONFIG.find((s) => s.text === text)?.image || "" });
+/* a section drawing kept with the menu's data */
+const navScene = (name) => () => ({ svg: SCENES[name] });
 /* One of our own icons, shown large, for a thing that has no drawing yet.
    A ui-icon is a function of its size (nav icons are plain strings), so both
    kinds are asked for the same way. */
@@ -128,9 +128,9 @@ console.log(typeof age);`, file: "types.js", out: 1 }), css: WB_CSS };
   },
   studio: iconShot(I.editorial),
   gamestudio: iconShot(I.games),   /* its own name: "blocks" is the Manipulatives picture above */
-  exams: navScene("Exams"),
-  blogs: navScene("Blogs"),
-  play: navScene("Activities"),
+  exams: navScene("exams"),
+  blogs: navScene("reading"),
+  play: navScene("play"),
   writing: iconShot(UI.edit),
   theory: iconShot(I.tools),
   cards: iconShot(UI.cards),
@@ -139,18 +139,37 @@ console.log(typeof age);`, file: "types.js", out: 1 }), css: WB_CSS };
 
 /* ── the wall, in bands ──────────────────────────────────────────────────── */
 
+/* The order is the shop window: what stops a visitor comes first, then what a
+   parent pays for, then the rest. */
 export const BANDS = [
+  {
+    tag: "Start here",
+    cards: [
+      { art: "lab", title: "Virtual Chemistry Lab", tag: "Chemistry", line: "Mix reagents, run a titration, watch it react on a real bench.", href: "/virtual-lab/chemistry/" },
+      { art: "board", title: "PrepBoard", tag: "Explainer", line: "Ask anything: PrepBot talks it through while it draws each step on the board.", href: "/prepbot-board/" },
+      { art: "exams", title: "CBT papers", tag: "CBT", line: "Common Entrance, WASSCE, UTME, SAT and IGCSE style, on a clock.", href: "/exam-archive/national/exams/" },
+      { art: "tubes", title: "Chemistry Bench", tag: "Reactions", line: "An open bench and a drawer of glassware: set up your own experiment.", href: "/virtual-lab/chemistry-2d/" },
+      { art: "map", title: "Map of Nigeria jigsaw", tag: "Jigsaw", line: "Drag all 37 states home before the clock runs out.", href: "/exam-archive/national/puzzles/" },
+      { art: "shop", title: "The Toy Shop", tag: "Money", line: "Fill a basket, then work the bill, the sale and the tax out yourself.", href: "/prep-math/activity/toy-shop/" },
+      { art: "balance", title: "Balance scales", tag: "Algebra", line: "Take the same off both pans and the bag gives itself up.", href: "/prep-math/activity/algebra-workbook/?only=bs-solve&open=1" },
+      { art: "moves", title: "Algebra Moves", tag: "Algebra", line: "Type an equation, then name each move that solves it.", href: "/prep-math/activity/algebra-moves/" },
+    ],
+  },
+  {
+    tag: "Exam practice",
+    cards: [
+      { art: "writing", title: "Writing evaluator", tag: "Essays", line: "Six families of writing, planned in a mnemonic and marked paragraph by paragraph.", href: "/writing/" },
+      { art: "theory", title: "Theory practice", tag: "Marked", line: "Write a full answer and have the marks explained, one by one.", href: "/theory-page/" },
+      { art: "cards", title: "AI flashcards", tag: "Revision", line: "A deck made from whatever you are revising, and kept.", href: "/flashcards/library.html" },
+    ],
+  },
   {
     tag: "Maths",
     cards: [
-      { art: "board", title: "PrepBoard", tag: "Explainer", line: "Ask anything: PrepBot talks it through while it draws each step on the board.", href: "/prepbot-board/" },
-      { art: "balance", title: "Balance scales", tag: "Algebra", line: "Take the same off both pans and the bag gives itself up.", href: "/prep-math/activity/algebra-workbook/?only=bs-solve&open=1" },
       { art: "train", title: "Function machines", tag: "Functions", line: "Put a number on the card and ride it coach by coach.", href: "/prep-math/activity/algebra-workbook/?only=fn-machine&open=1" },
       { art: "tiles", title: "Completing the square", tag: "Algebra", line: "Lay x² and its strips, then fill the corner that is missing.", href: "/prep-math/activity/algebra-workbook/?only=cs-tiles&open=1" },
       { art: "graph", title: "Graphs of functions", tag: "Graphs", line: "Tap the points, rule the line, read the rule back off it.", href: "/prep-math/activity/cartesian-art/" },
       { art: "blocks", title: "Manipulatives", tag: "Number", line: "Blocks, abacuses, tiles and charts on one endless table.", href: "/prep-math/activity/base-blocks/" },
-      { art: "moves", title: "Algebra Moves", tag: "Algebra", line: "Type an equation, then name each move that solves it.", href: "/prep-math/activity/algebra-moves/" },
-      { art: "shop", title: "The Toy Shop", tag: "Money", line: "Fill a basket, then work the bill, the sale and the tax out yourself.", href: "/prep-math/activity/toy-shop/" },
       { art: "pack", title: "Card Tricks", tag: "Number", line: "A real pack, and six tricks that turn out to be sums.", href: "/prep-math/activity/card-tricks/" },
     ],
   },
@@ -158,48 +177,31 @@ export const BANDS = [
     tag: "Workbooks",
     cards: [
       { art: "clock", title: "Maths Workbook", tag: "Number", line: "Place value, sums, remainders, fractions, time, multiplying.", href: "/prep-math/activity/maths-workbook/" },
-      { art: "solid", title: "Geometry Workbook", tag: "Geometry", line: "Angles, polygons, Pythagoras, circles, solids and area.", href: "/prep-math/activity/geometry-workbook/" },
       { art: "pattern", title: "Algebra Workbook", tag: "Algebra", line: "Bar models, balance scales, sequences, completing the square.", href: "/prep-math/activity/algebra-workbook/" },
+      { art: "solid", title: "Geometry Workbook", tag: "Geometry", line: "Angles, polygons, Pythagoras, circles, solids and area.", href: "/prep-math/activity/geometry-workbook/" },
       { art: "pie", title: "Statistics Workbook", tag: "Statistics", line: "Pictograms, bar charts, line graphs, pie charts, scatter.", href: "/prep-math/activity/statistics-workbook/" },
-    ],
-  },
-  {
-    tag: "Science",
-    cards: [
-      { art: "lab", title: "Virtual Chemistry Lab", tag: "Chemistry", line: "Mix reagents, run a titration, watch it react on a real bench.", href: "/virtual-lab/chemistry/" },
-      { art: "tubes", title: "Chemistry Bench", tag: "Reactions", line: "An open bench and a drawer of glassware: set up your own experiment.", href: "/virtual-lab/chemistry-2d/" },
-      { art: "blogs", title: "Science & study blogs", tag: "Reading", line: "Animals, plants, the human body, and how to revise them.", href: "/blogs/" },
     ],
   },
   {
     tag: "Code",
     cards: [
-      { art: "codebox", title: "JavaScript Workbook", tag: "Code", line: "Learn to code: an editor and a console on every page.", href: "/prep-math/activity/js-workbook/" },
       { art: "gamestudio", title: "Game Studio", tag: "Blocks", line: "Build a page and a game out of blocks, and watch it run.", href: "/code/studio/" },
+      { art: "codebox", title: "JavaScript Workbook", tag: "Code", line: "Learn to code: an editor and a console on every page.", href: "/prep-math/activity/js-workbook/" },
     ],
   },
   {
-    tag: "Writing",
+    tag: "Games & puzzles",
     cards: [
-      { art: "writing", title: "Writing evaluator", tag: "Essays", line: "Six families of writing, planned in a mnemonic and marked paragraph by paragraph.", href: "/writing/" },
-      { art: "words", title: "Word games", tag: "Words", line: "Hangman on science and maths words, and proof-reading races.", href: "/exam-archive/national/vocab/" },
-      { art: "theory", title: "Theory practice", tag: "Marked", line: "Write a full answer and have the marks explained, one by one.", href: "/theory-page/" },
-      { art: "studio", title: "Sentence Studio", tag: "Blocks", line: "Snap words into sentences, sentences into a whole composition.", href: "/writing/blocks/" },
-    ],
-  },
-  {
-    tag: "Puzzles",
-    cards: [
-      { art: "map", title: "Map of Nigeria jigsaw", tag: "Jigsaw", line: "Drag all 37 states home before the clock runs out.", href: "/exam-archive/national/puzzles/" },
       { art: "scene", title: "Sliders, tangrams, shikaku", tag: "Sliders", line: "A fresh picture cut up every game, and no two rooms alike.", href: "/exam-archive/national/puzzles/" },
       { art: "play", title: "Games that drill", tag: "Games", line: "Times tables against the clock, and 3D worlds to play in.", href: "/home/games/" },
+      { art: "words", title: "Word games", tag: "Words", line: "Hangman on science and maths words, and proof-reading races.", href: "/exam-archive/national/vocab/" },
     ],
   },
   {
-    tag: "Exams",
+    tag: "Writing & reading",
     cards: [
-      { art: "exams", title: "CBT papers", tag: "CBT", line: "Common Entrance, WASSCE, UTME, SAT and IGCSE style, on a clock.", href: "/exam-archive/national/exams/" },
-      { art: "cards", title: "AI flashcards", tag: "Revision", line: "A deck made from whatever you are revising, and kept.", href: "/flashcards/library.html" },
+      { art: "studio", title: "Sentence Studio", tag: "Blocks", line: "Snap words into sentences, sentences into a whole composition.", href: "/writing/blocks/" },
+      { art: "blogs", title: "Science & study blogs", tag: "Reading", line: "Animals, plants, the human body, and how to revise them.", href: "/blogs/" },
     ],
   },
 ];

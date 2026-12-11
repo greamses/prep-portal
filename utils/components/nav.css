@@ -544,6 +544,24 @@ body {
 }
 
 /* Active leaf */
+/* a row with more behind it, and the flyout it opens */
+.nav-leaf--more { cursor: pointer; user-select: none; }
+.nav-leaf-more { display: grid; place-items: center; margin-left: auto; opacity: 0.5; }
+.nav-leaf--more:hover .nav-leaf-more,
+.nav-leaf--more[aria-expanded="true"] .nav-leaf-more { opacity: 1; }
+.nav-leaf--more[aria-expanded="true"],
+.nav-leaf--more.active { background: color-mix(in srgb, var(--tile) 18%, var(--surface-primary)); }
+.nav-fly.pp-receipt { position: absolute; z-index: 5; width: 14rem; }
+.nav-fly[hidden] { display: none; }
+.nav-fly__paper { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.8rem 0.9rem; background: var(--surface-primary); }
+@media (max-width: 768px) {
+  .nav-fly.pp-receipt { position: static; width: 100%; filter: none; }
+  .nav-fly .nav-fly__paper { -webkit-mask: none; mask: none; background: transparent; padding: 0.1rem 0 0.1rem 0.9rem; }
+  .nav-fly .nav-fly__paper::before,
+  .nav-fly .nav-fly__paper::after { display: none; }
+  .nav-leaf--more[aria-expanded="true"] .nav-leaf-more svg { transform: rotate(90deg); }
+}
+
 .nav-leaf.active {
   background: color-mix(in srgb, var(--tile) 20%, var(--surface-primary));
 }

@@ -282,6 +282,104 @@ function buildLeaf(item) {
 }
 
 /* =============================================
+   FLYOUTS (a row with more behind it)
+   ---------------------------------------------
+   A small receipt of rows beside the one that opens it. It cannot sit inside
+   the panel's paper (the torn edge masks whatever sticks out), so on a wide
+   screen it hangs off the panel's wrapper; on a phone it unfolds under its row.
+============================================= */
+let flyId = 0;
+function buildFlyRow(item) {
+  const row = document.createElement("div");
+  row.className = "nav-leaf nav-leaf--more";
+  row.tabIndex = 0;
+  row.setAttribute("role", "button");
+  row.setAttribute("aria-expanded", "false");
+  row.innerHTML = `<div class="nav-leaf-text"><div class="nav-leaf-title-row"><span class="nav-leaf-title">${item.text}</span></div></div>`
+    + `<span class="nav-leaf-more"><svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+
+  const fly = document.createElement("div");
+  fly.className = "nav-fly pp-receipt";
+  fly.id = `nav-fly-${++flyId}`;
+  fly.hidden = true;
+  const paper = document.createElement("div");
+  paper.className = "nav-fly__paper pp-receipt__paper";
+  item.children.forEach((child) => paper.appendChild(child.children ? buildFlyRow(child) : buildLeaf(child)));
+  fly.appendChild(paper);
+  fly.ownerRow = row;
+  row.fly = fly;
+  row.setAttribute("aria-controls", fly.id);
+  return row;
+}
+
+/* shut the flyouts opened from anywhere in `root`, other than the chain that holds `keep` */
+function shutFlies(root, keep = null) {
+  root.querySelectorAll(".nav-leaf--more[aria-expanded='true']").forEach((row) => {
+    if (keep && (row === keep || row.fly.contains(keep))) return;
+    row.fly.hidden = true;
+    row.setAttribute("aria-expanded", "false");
+  });
+}
+
+function openFly(row) {
+  const panel = row.closest(".mega-panel"), fly = row.fly;
+  shutFlies(panel, row);
+  if (row.getAttribute("aria-expanded") === "true") return;
+  row.setAttribute("aria-expanded", "true");
+  fly.hidden = false;
+  fly.style.top = fly.style.left = "";
+  if (!isDesktop()) { row.after(fly); return; }
+  panel.appendChild(fly);
+  // beside its row; to the row's left if there is no room, and never off the bottom
+  const home = panel.getBoundingClientRect(), at = row.getBoundingClientRect(), box = fly.getBoundingClientRect();
+  let left = at.right + 4;
+  if (left + box.width > window.innerWidth - 8) left = at.left - box.width - 4;
+  const top = Math.min(at.top - 10, window.innerHeight - box.height - 8);
+  fly.style.left = `${Math.round(left - home.left)}px`;
+  fly.style.top = `${Math.round(top - home.top)}px`;
+}
+
+function wireFlies(panel) {
+  let wait = null;
+  panel.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse" || !isDesktop()) return;
+    const row = e.target.closest(".nav-leaf, .nav-fly, .mega-branch__head");
+    if (!row) return;
+    clearTimeout(wait);
+    if (row.classList.contains("nav-fly")) return;
+    // a moment's grace, so crossing other rows on the way to a flyout does not shut it
+    const busy = panel.querySelector(".nav-leaf--more[aria-expanded='true']");
+    wait = setTimeout(() => (row.fly ? openFly(row) : shutFlies(panel, row)), busy ? 220 : 40);
+  });
+  panel.addEventListener("click", (e) => {
+    const row = e.target.closest(".nav-leaf--more");
+    if (!row) return;
+    clearTimeout(wait);
+    if (!isDesktop() && row.getAttribute("aria-expanded") === "true") {
+      shutFlies(row.fly);
+      row.fly.hidden = true;
+      row.setAttribute("aria-expanded", "false");
+    } else openFly(row);
+  });
+  panel.addEventListener("keydown", (e) => {
+    const row = e.target.closest(".nav-leaf--more");
+    if (row && ["ArrowRight", "Enter", " "].includes(e.key)) {
+      e.preventDefault();
+      openFly(row);
+      row.fly.querySelector(".nav-leaf").focus();
+      return;
+    }
+    const fly = e.target.closest(".nav-fly");
+    if (fly && (e.key === "ArrowLeft" || e.key === "Escape")) {
+      e.preventDefault();
+      e.stopPropagation();
+      shutFlies(panel);
+      fly.ownerRow.focus();
+    }
+  });
+}
+
+/* =============================================
    BRANCHES (columns of sub-groups → sublinks)
    ---------------------------------------------
    Each second-level group becomes its own column: a header (sticker icon +
@@ -320,19 +418,13 @@ function buildBranches(groups, hooks = {}) {
         : "");
     head.appendChild(txt);
 
-    if (hasKids) {
-      const count = document.createElement("span");
-      count.className = "mega-branch__count";
-      count.textContent = group.children.length;
-      head.appendChild(count);
-    }
     branch.appendChild(head);
 
     // ── Sublinks (always visible within the column) ───────
     if (hasKids) {
       const body = document.createElement("div");
       body.className = "mega-branch__body";
-      group.children.forEach((leaf) => body.appendChild(buildLeaf(leaf)));
+      group.children.forEach((leaf) => body.appendChild(leaf.children ? buildFlyRow(leaf) : buildLeaf(leaf)));
       branch.appendChild(body);
     }
 
@@ -362,6 +454,7 @@ function setActiveNav(siteNav) {
 
   allLinks.forEach((link) => {
     link.classList.remove("active");
+    siteNav.querySelectorAll(".nav-leaf--more.active").forEach((n) => n.classList.remove("active"));
     link.closest(".mega-branch")?.classList.remove("active");
     link.closest(".nav-links > li")?.classList.remove("active");
 
@@ -384,7 +477,13 @@ function setActiveNav(siteNav) {
 
   bestMatch.classList.add("active");
   bestMatch.closest(".nav-links > li")?.classList.add("active");
-  bestMatch.closest(".mega-branch")?.classList.add("active");
+  // a row inside a flyout lights the rows (and the column) that lead to it
+  let at = bestMatch;
+  for (let fly = at.closest(".nav-fly"); fly; fly = at.closest(".nav-fly")) {
+    at = fly.ownerRow;
+    at.classList.add("active");
+  }
+  at.closest(".mega-branch")?.classList.add("active");
 }
 
 /* =============================================
@@ -428,6 +527,7 @@ function buildMegaMenu() {
       label.addEventListener("click", (e) => {
         e.stopPropagation();
         const isOpen = li.classList.contains("open");
+        shutFlies(ul);
         Array.from(ul.children).forEach((child) =>
           child.classList.remove("open"),
         );
@@ -523,6 +623,8 @@ function buildMegaMenu() {
       scroll.appendChild(inner);
       paper.appendChild(scroll);
       panel.appendChild(paper);
+      wireFlies(panel);
+      scroll.addEventListener("scroll", () => isDesktop() && shutFlies(panel), { passive: true });
       li.appendChild(panel);
     }
 

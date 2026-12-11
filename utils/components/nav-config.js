@@ -1,24 +1,19 @@
 /* =========================================
    NAV CONFIG – PURE DATA
    -----------------------------------------
-   Icons reference the shared custom icon set in `nav-icons.js` (sticker
-   style). To swap an icon, change the `I.<name>` reference here; to change
-   how an icon is drawn, edit `nav-icons.js`. The big right-hand `image`
-   illustrations are per-section "scenes" drawn entirely from theme tokens,
-   so they re-tint automatically with the active (light/dark) theme.
+   A few plain words along the top. Each opens the mega panel: a column per
+   group, names only. A row with more behind it opens a FLYOUT beside it (on a
+   phone it unfolds in place). Names are what a person would say out loud, and
+   there are no descriptions: the menu is for finding, not reading.
+
+   `SCENES` are the section drawings the home
+   page stands in for cards that have no picture of their own.
    ========================================= */
 
 import { NAV_ICONS as I } from "/utils/components/nav-icons.js";
 
-const NAV_CONFIG = [
-  /* =========================
-      EXAMS
-  ========================= */
-  {
-    text: "Exams",
-    icon: I.exams,
-
-    image: `
+export const SCENES = {
+  exams: `
     <svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg" fill="none">
       <ellipse cx="300" cy="291" rx="180" ry="15" fill="var(--ink)" opacity="0.06"/>
       <!-- tilted back card -->
@@ -43,49 +38,7 @@ const NAV_CONFIG = [
         <path d="M193 229.5l7 2.5-7 2.5z" fill="var(--ink)"/>
       </g>
     </svg>`,
-
-    description: "Ace every test",
-
-    children: [
-      {
-        text: "Digital Quizzes",
-        icon: I.national,
-        description: "Timed tests on screen, marked as you go",
-        children: [
-          { text: "Nigerian exams", href: "/exam-archive/national/exams/", description: "Common Entrance, UTME, WASSCE and Post-UTME" },
-          { text: "International exams", href: "/exam-archive/national/exams/?cat=international", description: "SAT, IGCSE and A Level" },
-          { text: "Practice questions", href: "/exam-archive/national/exams/?cat=practice", description: "All subjects, mixed difficulty" },
-        ],
-      },
-      {
-        text: "Paper Test",
-        icon: I.international,
-        description: "Set a test to print and sit on paper",
-        children: [
-          { text: "Paper Test Builder", href: "/prep-math/activity/exam-maker/", description: "Multiple choice, short answer and theory, with your school header — pick questions from the question bank" },
-        ],
-      },
-      {
-        text: "Practice",
-        icon: I.tools,
-        description: "Quick skills and races",
-        children: [
-          { text: "Math Tricks", href: "/prep-math/mental-math/", description: "Quick calculation tips" },
-          { text: "Drills", href: "/exam-archive/national/drills/", description: "Timed maths, algebra, geometry and word races — multiplayer or 1v1, bots fill empty seats" },
-          { text: "Puzzles", href: "/exam-archive/national/puzzles/", description: "Timed Sudoku, Slider & Jigsaw races — multiplayer or 1v1, bots fill empty seats" },
-        ],
-      },
-    ],
-  },
-
-  /* =========================
-      MEDIA (was Blogs): PrepBot's videos, then the reading
-  ========================= */
-  {
-    text: "Media",
-    icon: I.blogs,
-
-    image: `
+  reading: `
     <svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg" fill="none">
       <ellipse cx="300" cy="292" rx="195" ry="15" fill="var(--ink)" opacity="0.06"/>
       <!-- page -->
@@ -110,55 +63,7 @@ const NAV_CONFIG = [
         <circle cx="464" cy="72" r="6" fill="#fff"/>
       </g>
     </svg>`,
-
-    description: "Videos and stories to learn from",
-
-    children: [
-      {
-        text: "PrepBot Videos",
-        icon: I.math,
-        description: "Lessons drawn step by step",
-        children: [
-          { text: "All videos", href: "/media/videos/", description: "Every PrepBot lesson in one place" },
-          { text: "Ratio", href: "/media/videos/?t=ratio", description: "Boxes, sharing, compound ratio" },
-          { text: "Percentages", href: "/media/videos/?t=percent", description: "Keywords, increase and decrease" },
-          { text: "Averages", href: "/media/videos/?t=averages", description: "Mean, median, mode and range" },
-          { text: "Sequences", href: "/media/videos/?t=patterns", description: "Rules, nth term, series" },
-          { text: "Algebra", href: "/media/videos/?t=algebra", description: "Derivations, step by step" },
-        ],
-      },
-      {
-        text: "Science",
-        icon: I.science,
-        description: "Science made fun",
-        children: [
-          { text: "Amazing Animals", href: "/blogs/?s=animal", description: "Creatures that will surprise you" },
-          { text: "Green Wonders", href: "/blogs/?s=plants", description: "Plants with secret superpowers" },
-          { text: "Your Amazing Body", href: "/blogs/?s=humanbody", description: "What is going on inside you" },
-        ],
-      },
-      {
-        text: "Engineering",
-        icon: I.science,
-        description: "Inventions and how things work",
-        children: [
-          { text: "Inventions", href: "/blogs/?s=engineering&f=inventions", description: "Who made it, and how" },
-          { text: "How It Works", href: "/blogs/?s=engineering&f=howitworks", description: "Open up everyday things" },
-          { text: "Amazing Builds", href: "/blogs/?s=engineering&f=amazing", description: "Dams, towers and bridges" },
-          { text: "Cool Machines", href: "/blogs/?s=engineering&f=machines", description: "Robots, rockets and racers" },
-        ],
-      },
-    ],
-  },
-
-  /* =========================
-      ACTIVITIES
-  ========================= */
-  {
-    text: "Activities",
-    icon: I.activities,
-
-    image: `
+  play: `
     <svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg" fill="none">
       <ellipse cx="300" cy="286" rx="175" ry="16" fill="var(--ink)" opacity="0.06"/>
       <g transform="rotate(-8 300 172)">
@@ -176,129 +81,188 @@ const NAV_CONFIG = [
       <path d="M120 70l6 14 14 6-14 6-6 14-6-14-14-6 14-6z" fill="var(--accent-primary)"/>
       <path d="M474 58l5 11 11 5-11 5-5 11-5-11-11-5 11-5z" fill="var(--accent-warning)"/>
     </svg>`,
+};
 
-    description: "Play, learn, grow",
-
+const NAV_CONFIG = [
+  {
+    text: "Exams", icon: I.exams, image: SCENES.exams,
     children: [
       {
-        text: "Prep-Math Games",
-        icon: I.games,
-        description: "Math practice games",
+        text: "Past-style papers", icon: I.national,
         children: [
-          { text: "2D Games", href: "/home/games/?type=2d", description: "Board games, puzzles and arcade practice" },
-          { text: "3D Games", href: "/home/games/?type=3d", description: "Immersive 3D simulations", badge: "Premium" },
+          { text: "Nigerian exams", href: "/exam-archive/national/exams/" },
+          { text: "International exams", href: "/exam-archive/national/exams/?cat=international" },
+          { text: "Mixed practice", href: "/exam-archive/national/exams/?cat=practice" },
         ],
       },
       {
-        text: "Prep-Math Activities",
-        icon: I.shapes,
-        description: "Hands-on math practice",
+        text: "Quick practice", icon: I.tools,
         children: [
-          { text: "Algebra Moves", href: "/prep-math/activity/algebra-moves/", description: "Name the move, watch the equation rearrange" },
-          { text: "Equivalent Fractions", href: "/prep-math/activity/equivalent-fractions/", description: "Visualize fraction equivalence" },
-          /* The four geometry studios are one link with a tab bar across the
-             top of each page (utils/components/geometry-tabs.js), rather than
-             four sibling entries the reader has to tell apart. */
-          { text: "Geometry", href: "/prep-math/activity/polygon-angles/", description: "Angles, transversals, Pythagoras and surface area" },
-          { text: "Number Match", href: "/prep-math/activity/number-match/", description: "Match words, tallies and blocks to the number" },
-          { text: "Fruit Sums", href: "/prep-math/activity/fruit-sums/", description: "Picture equations: find what each fruit is worth" },
-          { text: "Toy Shop", href: "/prep-math/activity/toy-shop/", description: "Buy toys and work out the bill, the tax and the change" },
-          { text: "Card Tricks", href: "/prep-math/activity/card-tricks/", description: "A real pack, and six tricks that are sums" },
+          { text: "Beat-the-clock drills", href: "/exam-archive/national/drills/" },
+          { text: "Mental maths tricks", href: "/prep-math/mental-math/" },
+          { text: "Flashcards", href: "/flashcards/library.html" },
+          { text: "Written answers, marked", href: "/theory-page/" },
         ],
       },
-      /* Science to explore hands-on: the 3D models in the virtual lab. */
       {
-        text: "Science Activities",
-        icon: I.science,
-        description: "Explore science in 3D",
+        text: "For teachers", icon: I.international,
         children: [
-          { text: "The Human Heart", href: "/virtual-lab/biology/heart/", description: "A beating 3D heart: turn it, take it apart, cut it open" },
-        ],
-      },
-      /* Build-it-yourself benches. */
-      {
-        text: "Engineering",
-        icon: I.tools,
-        description: "Build it and test it",
-        children: [
-          { text: "Circuit Bench", href: "/engineering/circuit-bench/", description: "A 3D breadboard: wire it up and light an LED" },
-          { text: "Gear Bench", href: "/engineering/gears/", description: "Machines: gears on a pegboard with a motor" },
-          { text: "Lever Lab", href: "/engineering/levers/", description: "Machines: balance weights and lift loads" },
-          { text: "Pulley Lab", href: "/engineering/pulleys/", description: "Machines: thread a rope and haul a load" },
-        ],
-      },
-      /* The workbooks are books now: they are on the Editorials shelf (below). */
-      {
-        text: "Learning Tools",
-        icon: I.tools,
-        description: "Smart study helpers",
-        children: [
-          /* The workbenches: open-ended things to think with rather than an
-             exercise to work through, which is why they sit with the tools and
-             not with the activities. */
-          { text: "PrepBoard", href: "/prepbot-board/", description: "Ask anything: PrepBot explains it, drawing on a whiteboard" },
-          { text: "Manipulatives", href: "/prep-math/activity/base-blocks/", description: "Blocks, abacuses, algebra tiles and charts" },
-          { text: "Cartesian Art", href: "/prep-math/activity/cartesian-art/", description: "Plot points to draw, then paint" },
-          { text: "Sentence Studio", href: "/writing/blocks/", description: "Build writing out of blocks: sentences, paragraphs, whole compositions" },
-          { text: "Game Studio", href: "/code/studio/", description: "Build a web page and a game out of blocks: HTML, CSS, JavaScript, Phaser" },
-          { text: "Writing Evaluator", href: "/writing/", description: "Grade essays with red pen feedback" },
-          { text: "Theory Practice", href: "/theory-page/", description: "AI-marked theory & essay questions" },
-          { text: "AI Flashcards", href: "/flashcards/library.html", description: "Remember everything fast" },
+          { text: "Make a test paper", href: "/prep-math/activity/exam-maker/" },
         ],
       },
     ],
   },
-
-  /* =========================
-      EDITORIALS
-      The site's books. The WORKBOOKS are for everyone and are what the nav
-      shows: the maths ones and the science ones, each a link to its own
-      page, and OUR WORKSHOP where all of them stand. They are not a shelf of
-      PDFs and the name should not suggest one: a workbook here writes its own
-      exercises and marks them. The books that are not workbooks — the magazine
-      issues and the yearbooks — are still for the designated admin alone: they
-      are not in the nav, and the workshop page keeps their shelves shut for
-      anyone else (editorials/index.html).
-  ========================= */
   {
-    text: "Workbooks",
-    icon: I.editorial,
-    description: "Workbooks to print, or to do on screen",
+    text: "Learn", icon: I.math,
     children: [
       {
-        text: "Math Workbooks",
-        icon: I.workbooks,
-        description: "Print them, or do them on screen",
+        text: "Maths", icon: I.shapes,
         children: [
-          { text: "Maths Workbook", href: "/prep-math/activity/maths-workbook/", description: "Place value, sums, division, fractions, time, multiplying, prime factors, bar models, number bases" },
-          { text: "Geometry Workbook", href: "/prep-math/activity/geometry-workbook/", description: "Angles, polygons, Pythagoras, circles, solids, area" },
-          { text: "Algebra Workbook", href: "/prep-math/activity/algebra-workbook/", description: "From the bar model to quadratics, simultaneous equations, matrices, vectors and logic" },
-          { text: "Statistics Workbook", href: "/prep-math/activity/statistics-workbook/", description: "Pictograms, bar charts, line graphs, pie charts, scatter graphs" },
-          { text: "Mental Maths Workbook", href: "/prep-math/activity/vedic-maths-workbook/", description: "Mental-maths tricks: skill development with steps, or timed drills — complements, doubles, squares, roots, Trachtenberg" },
-          { text: "Competition Word Problems", href: "/prep-math/activity/word-problems-workbook/", description: "Word problems for competitive exams: ages, mixtures, HCF and LCM, ratio, work, systems, series, counting, probability, percentages" },
+          { text: "Ask PrepBot", href: "/prepbot-board/" },
+          {
+            text: "Algebra",
+            children: [
+              { text: "Solve equations step by step", href: "/prep-math/activity/algebra-moves/" },
+              { text: "Draw with graphs", href: "/prep-math/activity/cartesian-art/" },
+            ],
+          },
+          { text: "Blocks and abacus", href: "/prep-math/activity/base-blocks/" },
+          { text: "Fractions", href: "/prep-math/activity/equivalent-fractions/" },
+          { text: "Shapes and angles", href: "/prep-math/activity/polygon-angles/" },
         ],
       },
       {
-        text: "English Workbooks",
-        icon: I.workbooks,
-        description: "Grammar, comprehension, writing, vocabulary and spelling",
+        text: "Science", icon: I.science,
         children: [
-          { text: "Grammar Workbook", href: "/english/activity/grammar-workbook/", description: "The job a word is doing in the sentence it is in — noun, verb, adjective, adverb and the rest" },
-          { text: "Comprehension Workbook", href: "/english/activity/comprehension-workbook/", description: "Short numbered passages, with every answer naming the line it came from" },
-          { text: "Writing Workbook", href: "/english/activity/writing-workbook/", description: "Building one sentence on purpose: word order, capitals and stops" },
-          { text: "Vocabulary Workbook", href: "/english/activity/vocabulary-workbook/", description: "Opposites made with a prefix: un-, dis-, im-, il-, ir-, in-, mis- and non-" },
-          { text: "Spelling Workbook", href: "/english/activity/spelling-workbook/", description: "Adding -ing and -ed: nothing changes, drop the e, double the letter, y becomes i" },
+          { text: "Chemistry lab in 3D", href: "/virtual-lab/chemistry/" },
+          { text: "Mix your own experiment", href: "/virtual-lab/chemistry-2d/" },
+          { text: "The beating heart", href: "/virtual-lab/biology/heart/" },
         ],
       },
       {
-        text: "Science Workbooks",
-        icon: I.tools,
-        description: "Computing, to begin with",
+        text: "Build things", icon: I.tools,
         children: [
-          { text: "JavaScript Workbook", href: "/prep-math/activity/js-workbook/", description: "Learn to code: data types and variables, with an editor and a console" },
+          { text: "Wire a circuit", href: "/engineering/circuit-bench/" },
+          {
+            text: "Machines",
+            children: [
+              { text: "Gears", href: "/engineering/gears/" },
+              { text: "Levers", href: "/engineering/levers/" },
+              { text: "Pulleys", href: "/engineering/pulleys/" },
+            ],
+          },
         ],
       },
-      { text: "Our Workshop", href: "/editorials/", icon: I.editorial, description: "Every workbook in one place — worked on screen, or printed" },
+      {
+        text: "Write and code", icon: I.editorial,
+        children: [
+          { text: "Check my essay", href: "/writing/" },
+          { text: "Build sentences", href: "/writing/blocks/" },
+          { text: "Make your own game", href: "/code/studio/" },
+        ],
+      },
+    ],
+  },
+  {
+    text: "Workbooks", icon: I.editorial,
+    children: [
+      {
+        text: "Maths", icon: I.workbooks,
+        children: [
+          { text: "Numbers", href: "/prep-math/activity/maths-workbook/" },
+          { text: "Algebra", href: "/prep-math/activity/algebra-workbook/" },
+          { text: "Geometry", href: "/prep-math/activity/geometry-workbook/" },
+          { text: "Statistics", href: "/prep-math/activity/statistics-workbook/" },
+          {
+            text: "Competitions",
+            children: [
+              { text: "Mental maths", href: "/prep-math/activity/vedic-maths-workbook/" },
+              { text: "Word problems", href: "/prep-math/activity/word-problems-workbook/" },
+            ],
+          },
+        ],
+      },
+      {
+        text: "English", icon: I.workbooks,
+        children: [
+          { text: "Grammar", href: "/english/activity/grammar-workbook/" },
+          { text: "Comprehension", href: "/english/activity/comprehension-workbook/" },
+          { text: "Writing", href: "/english/activity/writing-workbook/" },
+          { text: "Vocabulary", href: "/english/activity/vocabulary-workbook/" },
+          { text: "Spelling", href: "/english/activity/spelling-workbook/" },
+        ],
+      },
+      { text: "Coding", icon: I.tools, href: "/prep-math/activity/js-workbook/" },
+      { text: "See them all", icon: I.editorial, href: "/editorials/" },
+    ],
+  },
+  {
+    text: "Play", icon: I.games, image: SCENES.play,
+    children: [
+      {
+        text: "Race a friend", icon: I.games,
+        children: [
+          { text: "Drills", href: "/exam-archive/national/drills/" },
+          { text: "Puzzles", href: "/exam-archive/national/puzzles/" },
+          { text: "Guess the word", href: "/exam-archive/national/vocab/" },
+          { text: "Spot the mistake", href: "/exam-archive/national/grammar/" },
+          { text: "Plan the day", href: "/exam-archive/national/planner/" },
+        ],
+      },
+      {
+        text: "Maths fun", icon: I.shapes,
+        children: [
+          { text: "Toy shop", href: "/prep-math/activity/toy-shop/" },
+          { text: "Card tricks", href: "/prep-math/activity/card-tricks/" },
+          { text: "Fruit sums", href: "/prep-math/activity/fruit-sums/" },
+          { text: "Number match", href: "/prep-math/activity/number-match/" },
+        ],
+      },
+      {
+        text: "Arcade", icon: I.games,
+        children: [
+          { text: "Flat games", href: "/home/games/?type=2d" },
+          { text: "3D worlds", href: "/home/games/?type=3d", badge: "Premium" },
+        ],
+      },
+    ],
+  },
+  {
+    text: "Watch & Read", icon: I.blogs, image: SCENES.reading,
+    children: [
+      {
+        text: "Video lessons", icon: I.math,
+        children: [
+          { text: "All videos", href: "/media/videos/" },
+          {
+            text: "By topic",
+            children: [
+              { text: "Ratio", href: "/media/videos/?t=ratio" },
+              { text: "Percentages", href: "/media/videos/?t=percent" },
+              { text: "Averages", href: "/media/videos/?t=averages" },
+              { text: "Sequences", href: "/media/videos/?t=patterns" },
+              { text: "Algebra", href: "/media/videos/?t=algebra" },
+            ],
+          },
+        ],
+      },
+      {
+        text: "Science stories", icon: I.science,
+        children: [
+          { text: "Animals", href: "/blogs/?s=animal" },
+          { text: "Plants", href: "/blogs/?s=plants" },
+          { text: "Your body", href: "/blogs/?s=humanbody" },
+        ],
+      },
+      {
+        text: "How things work", icon: I.tools,
+        children: [
+          { text: "Inventions", href: "/blogs/?s=engineering&f=inventions" },
+          { text: "Inside everyday things", href: "/blogs/?s=engineering&f=howitworks" },
+          { text: "Giant builds", href: "/blogs/?s=engineering&f=amazing" },
+          { text: "Cool machines", href: "/blogs/?s=engineering&f=machines" },
+        ],
+      },
     ],
   },
 ];
