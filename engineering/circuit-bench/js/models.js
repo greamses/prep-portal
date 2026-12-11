@@ -608,7 +608,7 @@ export function createModels(scene, B) {
     along(0.16, 0.8, 1.4, chrome());
     box(1.8, 0.25, 1.1, V(-0.1, -0.78, 0), mat("#1c1b20"), meta, body);
     const rotor = group(V(1.75, 0, 0), body);
-    rotor.metadata = state.spin ? { spin: state.spin } : null;
+    rotor.metadata = { rotor: p.id };
     along(0.5, 0.36, 0, mat("#e8650c", { rough: 0.35 }), rotor);
     for (let k = 0; k < 3; k++) {
       const arm = group(V(0, 0, 0), rotor);

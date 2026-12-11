@@ -26,24 +26,28 @@ export function rig(fixed, moving) {
   return { tie, wheels, strands, up };
 }
 
-export const TRAVEL = 7; // the most rope that can be hauled, in tens of cm
-export const lift = (strands) => Math.min(2.5, TRAVEL / strands);
+export const TRAVEL = 5; // the most rope that can be hauled, in tens of cm
+export const BLOCK = 0.25; // kg: each moving pulley and its strap; the hook bar weighs 0.1
+export const SHEAVE = 0.95; // each wheel loses a little to friction as the rope runs over it
 
 export const load = (weights) => weights.reduce((n, w) => n + w.kg, 0);
 
-/** pulled: 0..1 of the way */
-export function solve({ fixed, moving, weights, pulled }) {
+/** What a steady haul takes: every kilogram the rope lifts, shared between the
+ *  lengths holding it, and a little more for each wheel the rope has to turn. */
+export function solve({ fixed, moving, weights }) {
   const r = rig(fixed, moving);
   const kg = load(weights);
-  const rose = pulled * lift(r.strands);
-  return { ...r, kg, effort: kg / r.strands, rose, hauled: rose * r.strands };
+  const lifted = kg + moving * BLOCK + 0.1;
+  const ideal = lifted / r.strands;
+  const effort = ideal / SHEAVE ** r.wheels.length;
+  return { ...r, kg, lifted, ideal, effort };
 }
 
-const raised = (s, r) => r.kg > 0 && s.pulled > 0.95;
+const raised = (s, r) => r.kg > 0 && s.pulled > 0.9; // pulled: how far up, 0..1
 export const CHALLENGES = [
   { id: "turn", title: "Lift a load by pulling down", met: (s, r) => raised(s, r) && !r.up },
-  { id: "half", title: "Lift a load with half its weight in pull", met: (s, r) => raised(s, r) && r.strands === 2 },
-  { id: "both", title: "Pull down, and still use only half the force", met: (s, r) => raised(s, r) && r.strands === 2 && !r.up },
+  { id: "half", title: "Lift a load with about half its weight in pull", met: (s, r) => raised(s, r) && r.strands === 2 },
+  { id: "both", title: "Pull down, and still use about half the force", met: (s, r) => raised(s, r) && r.strands === 2 && !r.up },
   { id: "light", title: "Raise 10 kg or more with a pull of 3 kg or less", met: (s, r) => raised(s, r) && r.kg >= 10 && r.effort <= 3 },
   { id: "far", title: "Haul 6 times as much rope as the load rises", met: (s, r) => raised(s, r) && r.strands >= 6 },
 ];

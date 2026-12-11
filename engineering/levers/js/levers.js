@@ -1,14 +1,15 @@
 /* The moments on a lever. No DOM and no 3D, so node can test it.
 
    The beam has marks -10..10. weights: [{ id, kg, at }], pivot: the mark the beam
-   rests on, scale: the mark a spring balance pulls up at, or null. The beam
-   itself weighs nothing. */
+   rests on, scale: the mark a spring balance pulls up at, or null. The beam is
+   a uniform plank, so its own weight pulls down at its middle, mark 0. */
 
 export const END = 10;
+export const BEAM = 1; // kg
 
 export function solve({ weights, pivot, scale }) {
   let left = 0, right = 0;
-  for (const w of weights) {
+  for (const w of [...weights, { kg: BEAM, at: 0 }]) {
     const turn = w.kg * (w.at - pivot);
     if (turn < 0) left -= turn; else right += turn;
   }
@@ -33,7 +34,7 @@ export function kind({ weights, pivot, scale }) {
 }
 
 const total = (state) => state.weights.reduce((n, w) => n + w.kg, 0);
-const level = (state, res) => state.weights.length > 1 && state.scale === null && res.left === res.right && res.left > 0;
+const level = (state, res) => state.weights.length > 1 && state.scale === null && Math.abs(res.left - res.right) < 1e-9 && res.left > 0;
 export const CHALLENGES = [
   { id: "level", title: "Balance the beam with a weight on each side", met: (s, r) => level(s, r) },
   { id: "unequal", title: "Balance a 5 kg weight with a 1 kg weight", met: (s, r) => level(s, r) && s.weights.length === 2 && [1, 5].every((kg) => s.weights.some((w) => w.kg === kg)) },

@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, explain, isPost, working, CHALLENGES } from "./circuit.js";
+import { simulate, step, explain, isPost, working, CHALLENGES } from "./circuit.js";
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset } from "./bench.js";
@@ -78,17 +78,34 @@ const say = (text, tone = "info") => {
 const taken = (hole, except) => !isPost(hole)
   && parts.some((p) => p.id !== except && (p.a === hole || p.b === hole));
 
+/* Bulbs take a moment to warm up and to cool, motors to get up to speed and to
+   run down: this is how they are right now. */
+let dyn = { temps: new Map(), spins: new Map() }, leds = new Map(), glowing = "";
+const glowOf = (heat) => (heat < 0.3 ? 0 : Math.min(1, ((heat - 0.3) / 0.7) ** 1.6));
+function lampsLook() {
+  for (const p of parts) if (p.type === "lamp") leds.set(p.id, { brightness: glowOf(dyn.temps.get(p.id) || 0) });
+  // redrawn only when a bulb has visibly changed
+  glowing = parts.filter((p) => p.type === "lamp").map((p) => Math.round(leds.get(p.id).brightness * 12)).join();
+}
+function live(dt) {
+  if (!bench) return false;
+  for (const p of parts) if (p.type === "lamp" && !dyn.temps.has(p.id)) dyn.temps.set(p.id, 0); // a new bulb starts cold
+  const now = running ? simulate(parts, burnt, pins, dyn) : null;
+  const next = step(parts, now, dyn, dt);
+  dyn = next.dyn;
+  bench.spin(new Map(parts.filter((p) => p.type === "motor").map((p) => [p.id, dyn.spins.get(p.id) || 0])));
+  const was = glowing;
+  lampsLook();
+  if (glowing !== was) bench.show(parts, { leds, pins });
+  return next.moving;
+}
+
 function update({ quiet = false } = {}) {
-  const leds = new Map();
+  leds = new Map();
   let res = null;
   if (running) {
     res = simulate(parts, burnt, pins);
     res.burntNow.forEach((id) => burnt.add(id));
-    for (const [id, l] of res.loads) {
-      const amps = Math.abs(l.current);
-      if (l.type === "lamp") leds.set(id, { brightness: amps > 0.012 ? Math.min(1, amps / 0.07) : 0 });
-      else if (l.type === "motor") leds.set(id, { spin: amps > 0.02 ? Math.sign(l.current) * Math.min(1, amps / 0.14) : 0 });
-    }
     for (const [id, s] of res.leds) {
       const brightness = s.current > 0.0005 ? Math.min(1, 0.2 + 0.8 * Math.sqrt(s.current / 0.021)) : 0;
       leds.set(id, { brightness, burnt: burnt.has(id) });
@@ -109,6 +126,7 @@ function update({ quiet = false } = {}) {
     li.classList.toggle("is-done", done.has(c.id));
   }
   buzz(!!res && working(res, "buzzer").length > 0);
+  lampsLook();
   bench?.show(parts, { leds, pins });
   keep();
 }
@@ -459,6 +477,7 @@ script.src = BABYLON_URL;
 script.onload = async () => {
   await document.fonts.ready; // the letters on the board are drawn once
   bench = createBench(canvas, window.BABYLON);
+  bench.onTick(live);
   canvas.addEventListener("pointerdown", pointerDown);
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);

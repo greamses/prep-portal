@@ -18,8 +18,17 @@ const LED_DROPS = { red: 2, yellow: 2.1, green: 2.2, blue: 3 };
 const oneWay = (p) => (p.type === "led" ? [LED_DROPS[p.colour] || 2, 10]
   : p.type === "diode" ? [0.7, 1] : p.type === "buzzer" ? [1.5, 200] : null);
 export const LDR = { light: 300, dark: 50000 };
-const ohmsOf = (p) => (p.type === "resistor" || p.type === "knob" ? p.ohms
-  : p.type === "lamp" ? 120 : p.type === "motor" ? 60 : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light) : null);
+/* A filament's resistance climbs about tenfold as it heats, so a cold bulb lets a
+   rush of current through. hot: 1 is the bulb on 9 V. */
+export const LAMP = { cold: 12, hot: 120, watts: (9 * 9) / 120, settle: 0.09 };
+const lampOhms = (heat) => LAMP.cold + (LAMP.hot - LAMP.cold) * heat;
+/* A turning motor pushes back against the battery (back-EMF), so it draws a lot
+   of current to start and much less once it is up to speed. spin 1 ≈ 210 rpm. */
+export const MOTOR = { ohms: 60, emf: 8, push: 10.2, drag: 0.333, start: 0.012, rub: 0.06 };
+const ohmsOf = (p, dyn) => (p.type === "resistor" || p.type === "knob" ? p.ohms
+  : p.type === "lamp" ? lampOhms(dyn.temps.get(p.id) ?? 1) : p.type === "motor" ? MOTOR.ohms
+    : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light) : null);
+const emfOf = (p, dyn) => (p.type === "motor" ? MOTOR.emf * (dyn.spins.get(p.id) || 0) : 0);
 const closes = (p) => p.type === "wire" || ((p.type === "switch" || p.type === "button") && p.on);
 const R_PIN = 25, PIN_VOLTS = 5, SIGNAL = ["u2", "u3", "u4", "u5"];
 export const isPost = (hole) => hole.startsWith("bat") || hole.startsWith("u");
@@ -57,7 +66,7 @@ function gauss(G, i) {
   return v;
 }
 
-function voltages(parts, on, pins) {
+function voltages(parts, on, pins, dyn) {
   const index = new Map();
   const at = (node) => {
     if (node === "bat-") return -1;
@@ -97,7 +106,12 @@ function voltages(parts, on, pins) {
   for (const p of parts) {
     const x = at(nodeOf(p.a)), y = at(nodeOf(p.b));
     if (closes(p)) join(x, y, 1 / R_WIRE);
-    else if (ohmsOf(p)) join(x, y, 1 / ohmsOf(p));
+    else if (ohmsOf(p, dyn)) {
+      const r = ohmsOf(p, dyn), e = emfOf(p, dyn);
+      join(x, y, 1 / r);
+      feed(x, e / r);
+      feed(y, -e / r);
+    }
     else if (oneWay(p) && on.has(p.id)) {
       const [drop, r] = oneWay(p);
       join(x, y, 1 / r);
@@ -110,12 +124,12 @@ function voltages(parts, on, pins) {
 }
 
 /** One steady state. LEDs in `burnt` are broken (open). */
-function steady(parts, burnt, pins) {
+function steady(parts, burnt, pins, dyn) {
   const valves = parts.filter((p) => oneWay(p) && !burnt.has(p.id));
   const on = new Set();
   let V;
   for (let pass = 0; pass < 32; pass++) {
-    V = voltages(parts, on, pins);
+    V = voltages(parts, on, pins, dyn);
     let changed = false;
     // one change at a time, so two LEDs side by side cannot chase each other
     for (const p of valves) {
@@ -133,9 +147,12 @@ function steady(parts, burnt, pins) {
   for (const p of parts) {
     const across = V(nodeOf(p.a)) - V(nodeOf(p.b));
     const valve = oneWay(p);
-    const current = valve ? (on.has(p.id) ? (across - valve[0]) / valve[1] : 0) : ohmsOf(p) ? across / ohmsOf(p) : 0;
+    const current = valve ? (on.has(p.id) ? (across - valve[0]) / valve[1] : 0)
+      : ohmsOf(p, dyn) ? (across - emfOf(p, dyn)) / ohmsOf(p, dyn) : 0;
     if (p.type === "led") state.set(p.id, { current, reversed: across < -0.5, burnt: burnt.has(p.id) });
-    else if (["lamp", "motor", "buzzer", "diode"].includes(p.type)) loads.set(p.id, { type: p.type, current, reversed: across < -0.5 });
+    else if (["lamp", "motor", "buzzer", "diode"].includes(p.type)) {
+      loads.set(p.id, { type: p.type, current, reversed: across < -0.5, heat: dyn.temps.get(p.id) ?? 0, spin: dyn.spins.get(p.id) || 0 });
+    }
   }
   const above = (post) => V(post) - V("ugnd");
   const supply = PIN_VOLTS - above("u5v"); // amps, through its 1 ohm
@@ -149,19 +166,73 @@ function steady(parts, burnt, pins) {
   };
 }
 
+/* How hot each bulb and how fast each motor, a short time `dt` later. */
+export function step(parts, res, dyn, dt) {
+  let moving = false;
+  const temps = new Map(dyn.temps), spins = new Map(dyn.spins);
+  for (const p of parts) {
+    const load = res?.loads.get(p.id);
+    const amps = load ? load.current : 0;
+    if (p.type === "lamp") {
+      const was = temps.get(p.id) || 0;
+      // the volts across it hold while it warms, so the hotter it is the less it takes
+      const volts = amps * (load ? lampOhms(load.heat) : 0);
+      let t = was;
+      for (let k = 0; k < 8; k++) {
+        const watts = volts * volts / lampOhms(t) / LAMP.watts;
+        // it loses heat by glowing (fast when white hot) and down its supports
+        const change = (dt / 8) * (watts - (0.4 * t + 0.6 * t ** 4)) / LAMP.settle;
+        t = Math.max(0, t + Math.max(-0.2, Math.min(0.2, change)));
+      }
+      if (t < 0.003 && !amps) t = 0;
+      if (Math.abs(t - was) > 2e-4) moving = true;
+      temps.set(p.id, t);
+    } else if (p.type === "motor") {
+      const s = spins.get(p.id) || 0;
+      const next = motorStep(s, amps, dt);
+      if (Math.abs(next - s) > 1e-4) moving = true;
+      spins.set(p.id, next);
+    }
+  }
+  return { dyn: { temps, spins }, moving };
+}
+
+function motorStep(s, amps, dt) {
+  if (Math.abs(s) < 0.02 && Math.abs(amps) < MOTOR.start) return 0; // too little to get it going
+  const turning = Math.sign(s || amps);
+  const next = s + dt * (MOTOR.push * amps - MOTOR.drag * s - MOTOR.rub * turning);
+  return Math.sign(next) !== turning && Math.abs(MOTOR.push * amps) < MOTOR.rub ? 0 : next;
+}
+
+/** Where every bulb and motor ends up if the bench is left as it is. */
+export function settle(parts, burnt = new Set(), pins = {}) {
+  let dyn = { temps: new Map(), spins: new Map() };
+  if (!parts.some((p) => p.type === "lamp" || p.type === "motor")) return dyn;
+  for (let k = 0; k < 600; k++) {
+    const res = steady(parts, burnt, pins, dyn);
+    const next = step(parts, res, dyn, 0.02);
+    dyn = next.dyn;
+    if (!next.moving && k > 20) break;
+  }
+  return dyn;
+}
+
 /** Run the bench. Returns the state of every LED, the battery current, whether
- *  it is a short circuit, and the ids of LEDs that burnt out just now. */
-export function simulate(parts, burnt = new Set(), pins = {}) {
+ *  it is a short circuit, and the ids of LEDs that burnt out just now.
+ *  dyn: how hot the bulbs are and how fast the motors turn; left out, as they
+ *  would be once things have settled. */
+export function simulate(parts, burnt = new Set(), pins = {}, dyn = null) {
   const broken = new Set(burnt);
   const fresh = [];
-  let res = steady(parts, broken, pins);
+  dyn ||= settle(parts, broken, pins);
+  let res = steady(parts, broken, pins, dyn);
   for (;;) {
     // the one carrying the most goes first
     const worst = [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
     if (!worst) break;
     broken.add(worst[0]);
     fresh.push(worst[0]);
-    res = steady(parts, broken, pins);
+    res = steady(parts, broken, pins, dyn);
   }
   return { ...res, burntNow: fresh, short: res.battery > 1 || res.supply > 1 || res.pinShort };
 }
@@ -171,7 +242,7 @@ const isSwitch = (p) => p.type === "switch" || p.type === "button";
 const setSwitches = (parts, on) => parts.map((p) => (isSwitch(p) ? { ...p, on } : p));
 /** The loads of one kind that have enough current to do their job. */
 export const working = (res, type) => [...res.loads.values()]
-  .filter((l) => l.type === type && Math.abs(l.current) > (type === "motor" ? 0.02 : type === "lamp" ? 0.012 : 0.004));
+  .filter((l) => l.type === type && (type === "motor" ? Math.abs(l.spin) > 0.1 : type === "lamp" ? l.heat > 0.4 : Math.abs(l.current) > 0.004));
 
 /** What to tell the child: { tone: "good" | "warn" | "info", text }. */
 export function explain(parts, res, burnt = new Set(), pins = {}) {
@@ -199,6 +270,9 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
       return say("info", parts.some((p) => p.type === "button") ? "Press and hold the button to close the gap." : "The switch is off. Tap it to press it.");
     }
   }
+  const weak = (type) => [...res.loads.values()].some((l) => l.type === type && Math.abs(l.current) > 0.004);
+  if (weak("lamp")) return say("info", "Current is going round, but too little to heat the filament until it glows. A bulb needs far more current than an LED: try a smaller resistor, or none.");
+  if (weak("motor")) return say("info", "Current is going round, but too little to start the motor turning: it only hums. Try a smaller resistor, or none.");
   if ([...res.loads.values()].some((l) => l.type === "buzzer" && l.reversed)) return say("warn", "The buzzer is the wrong way round. Its + leg goes toward the battery's +.");
   if ([...res.leds.values()].some((s) => s.reversed)) return say("warn", "The LED is the wrong way round. It only lets current in at its + leg and out at its − leg.");
   if (!battery && !wired("u5v") && !Object.values(pins).some(Boolean)) return say("info", "Your pin is off. The light comes on when your code turns it on.");

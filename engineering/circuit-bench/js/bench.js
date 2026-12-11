@@ -86,13 +86,16 @@ export function createBench(canvas, B) {
     models.part(p, i, look.leds.get(p.id) || { brightness: 0 }, holeTop(p.a), holeTop(p.b), parent);
 
   let drawn = null, spinners = [];
+  // how fast each motor turns, and how far it has gone, kept across redraws
+  const speeds = new Map(), angles = new Map();
   /** parts: the bench; look.leds: id → { brightness, burnt, spin }. */
   function show(parts, look) {
     drawn?.dispose(false, false);
     drawn = new B.TransformNode("parts", scene);
     parts.forEach((p, i) => draw(p, i, look, drawn));
     const made = drawn.getDescendants();
-    spinners = made.filter((n) => n.metadata?.spin);
+    spinners = made.filter((n) => n.metadata?.rotor);
+    for (const n of spinners) n.rotation.x = angles.get(n.metadata.rotor) || 0;
     // light thrown by the two brightest, and the room dimmed so that it shows
     const shining = made.filter((n) => n.metadata?.shine).sort((x, y) => y.metadata.shine.power - x.metadata.shine.power);
     lamps.forEach((light, i) => {
@@ -148,8 +151,12 @@ export function createBench(canvas, B) {
   }
 
   /* the part in the hand: the same model, see-through, not yet on the board */
-  let held = null;
+  let held = null, heldKey = "";
   function preview(part) {
+    // only remade when it would land somewhere else, not on every move of the finger
+    const key = part ? JSON.stringify([part.type, part.a, part.b, part.ohms, part.colour]) : "";
+    if (key === heldKey) return;
+    heldKey = key;
     held?.dispose(false, false);
     held = null;
     wake();
@@ -217,10 +224,19 @@ export function createBench(canvas, B) {
      texture still turns up), so a still bench does not drain a phone */
   let busy = 120, last = 0;
   const wake = () => { busy = 60; };
+  let tick = null;
   engine.runRenderLoop(() => {
     const now = performance.now();
-    for (const n of spinners) n.rotation.x = (now / 1000) * 22 * n.metadata.spin;
-    if (!spinners.length && busy <= 0 && now - last < 600) return;
+    const dt = Math.min(0.05, (now - (last || now)) / 1000);
+    const alive = tick?.(dt) || false;
+    let turning = false;
+    for (const [id, s] of speeds) {
+      if (!s) continue;
+      turning = true;
+      angles.set(id, ((angles.get(id) || 0) + dt * 22 * s) % (Math.PI * 2));
+    }
+    for (const n of spinners) n.rotation.x = angles.get(n.metadata.rotor) || 0;
+    if (!turning && !alive && busy <= 0 && now - last < 600) return;
     busy--;
     last = now;
     scene.render();
@@ -232,6 +248,10 @@ export function createBench(canvas, B) {
 
   return {
     show, at, mark, frame, preview, pictures,
+    /** id → turns: motors speed up and slow down without the bench being redrawn */
+    spin: (next) => { speeds.clear(); for (const [id, s] of next) speeds.set(id, s); wake(); },
+    /** fn(dt) → true while it still has something to do */
+    onTick: (fn) => { tick = fn; },
     hold: (held) => (held ? camera.detachControl() : camera.attachControl(canvas, true)),
   };
 }
