@@ -12,15 +12,15 @@ import { drawDiagram } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { ccap: 1, ecap: 2, coil: 3, zener: 4, servo: 2, piezo: 2, solenoid: 3, bicolor: 1, rgbcc: 3, rgbca: 3, spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
+const SPAN = { pnp: 2, nmos: 2, ccap: 1, ecap: 2, coil: 3, zener: 4, servo: 2, piezo: 2, solenoid: 3, bicolor: 1, rgbcc: 3, rgbca: 3, spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
 /* the parts whose legs are fixed in a row: they move whole */
-const RIGID = ["pot", "npn", "chip", "spdt", "slide", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown"];
+const RIGID = ["pot", "npn", "pnp", "nmos", "chip", "spdt", "slide", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown"];
 /* parts that sit across the middle gap (legs in rows e and f), and how many columns long */
 const STRADDLE = { chip: (v) => chipSpan(v.chip), dpdt: () => 3, seg7: () => 5, matrix: () => 7, relay: () => 3, opto: () => 2, xup: () => 3, xdown: () => 3 };
 const straddles = (type) => type in STRADDLE;
 /* parts a tap fits new once they have burnt out or tripped */
 const TIMED = ["ccap", "ecap", "coil", "xup", "xdown"]; // parts whose state runs on in time
-const RENEW = ["fuse", "chip", "npn", "breaker", "servo", "ecap"];
+const RENEW = ["fuse", "chip", "npn", "pnp", "nmos", "breaker", "servo", "ecap"];
 const TURNS = [100, 1000, 4700, 10000]; // what the dimmer knob clicks through
 const SIDED = ["led", "buzzer", "diode"];
 const IDLE = "Drag a part onto the board. For power, drop a wire on a battery stud, then drag its other end into a hole.";
@@ -82,6 +82,8 @@ const TOOLS = {
   solenoid: "A solenoid: a coil of wire round a steel plunger. Enough current (about 0.12 A) makes the coil a magnet that snaps the plunger in; a spring pushes it out again. Door locks and pinball flippers work like this.",
   relay: "A relay: a switch worked by a magnet. It sits across the middle gap. Its coil legs are the two outer front legs; current there (3.75 V or more) pulls the switch from NC over to NO, with a click. COM is the middle front leg; NC and NO are at the back.",
   opto: "An optocoupler (PC817): an infrared LED (A +, K −, front legs) shining on a phototransistor (C, E, back legs), sealed in one package. One circuit switches another with no wire between them, only light.",
+  pnp: "A PNP transistor (BC327), the NPN's mirror image: legs C, B, E. Its emitter (E) goes to +, and pulling its base (B) about 0.7 V BELOW the emitter, through a resistor, lets current out of its collector (C) to the load and on to −.",
+  nmos: "An N-channel MOSFET (2N7000): legs S (source), G (gate), D (drain). S goes to −, the load between + and D. Its gate takes no current at all: 2 V or more on G (above S) joins D to S. A 10 kΩ from G to S keeps it off when nothing drives the gate.",
   npn: "An NPN transistor: a switch worked by current. A small current into its base (B, the middle leg) lets a much bigger one in at the collector (C) and out at the emitter (E). Always put a resistor in the base wire.",
 };
 /* what each chip is, said when it is picked up */
@@ -89,6 +91,11 @@ const CHIP_TOOLS = {
   and: "An AND gate chip (74HC08): four gates, each with inputs A and B and an output Y. Y is on only when A AND B are both on. It sits across the gap down the middle of the board. Wire VCC to + and GND to −: 2 to 6 volts.",
   or: "An OR gate chip (74HC32): Y is on when A OR B (or both) is on. It sits across the middle gap. Wire VCC to + and GND to −: 2 to 6 volts.",
   nand: "A NAND gate chip (74HC00): Y is off only when A and B are both on. Every other gate can be made from NANDs. Wire VCC to + and GND to −: 2 to 6 volts.",
+  xor: "An XOR gate chip (74HC86): Y is on when A and B are DIFFERENT, one on and one off. Same legs as the AND chip. Wire VCC to + and GND to −: 2 to 6 volts.",
+  nor: "A NOR gate chip (74HC02): Y is on only when A and B are both off. Careful: its legs go Y, A, B (the output comes first). Wire VCC to + and GND to −: 2 to 6 volts.",
+  t555: "A 555 timer chip: legs GND, TRIG, OUT, RESET at the front, VCC, DIS, THR, CTRL at the back. With two resistors and a capacitor it blinks by itself: OUT goes high while the capacitor fills through both resistors, low while it empties through DIS. RESET to + to let it run.",
+  amp: "An op-amp chip (LM358, two op-amps): each one moves its OUT until its − input matches its + input, as far as its supply lets it (0 V to 1.5 V under VCC). Wire OUT to IN− and it copies IN+ (a follower); leave it open and it compares the two inputs.",
+  bcd: "A BCD to 7-segment decoder (74HC4511): four inputs D C B A (A counts 1, B 2, C 4, D 8) light the segments a to g of a common-cathode display to show that digit. LT and BL to +, LE to −. Put a resistor on each segment line.",
   not: "A NOT gate chip (74HC04): six gates, each turning its input A the other way round at Y. Wire VCC to + and GND to −: 2 to 6 volts.",
   mcu: "A microcontroller chip: a tiny computer. Give it power (VCC to +, GND to −, 3 to 5.5 volts) and the code you make with blocks runs on its pins 2, 3, 4 and 5.",
   nano: "A Nano board, pushed into the breadboard. Its USB lead powers it: it gives 5 V from its 5V leg, and your code runs on its pins 2, 3, 4 and 5.",
@@ -689,7 +696,7 @@ function pointerUp(e) {
       if (part.type === "breaker" && !running) say("The breaker is reset: its button is pushed back in and the circuit is closed again.");
       if (["spdt", "slide"].includes(part.type) && !running) say(`The middle leg is joined to ${part.on ? "B" : "A"} now.`);
       if (part.type === "dpdt" && !running) say(`Both middle legs are joined to their ${part.on ? "B" : "A"} legs now.`);
-      if (part.type === "npn" && !running) say("A new transistor is in its place.");
+      if (["npn", "pnp", "nmos"].includes(part.type) && !running) say("A new transistor is in its place.");
       if (part.type === "servo" && !running) say("A new servo is in its place.");
       if (part.type === "dmm" && !running) say(`The multimeter is on ${DMM_WORDS[part.mode]}. Press Simulate to switch it on.`);
       return;

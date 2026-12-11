@@ -1,7 +1,7 @@
 /* What everything on the bench looks like: the table, the breadboard, the PP3
    battery, the controller board and the parts. One board unit is one hole
    spacing (2.54 mm on the real thing). */
-import { COLS, METERS, CHIPS, NPN, PSU, BREAKER, FGEN, waveAt, THERMO, SOLAR } from "./circuit.js";
+import { COLS, METERS, CHIPS, NPN, NMOS, PSU, BREAKER, FGEN, waveAt, THERMO, SOLAR } from "./circuit.js";
 
 /* where every hole is */
 export const ROWS = {
@@ -2279,16 +2279,17 @@ export function createModels(scene, B) {
     can.position = V(0, 0.95, 0);
     can.rotation.y = Math.PI; // the flat face, with its writing, toward the front
     fit(can, state.burnt ? mat("#4a3328", { rough: 0.8 }) : mat("#1d1c21", { rough: 0.45 }), meta, body);
-    const print = kept("to92", () => painted("to92", 256, 128, (g, W, H) => {
+    const [name, kind] = { npn: [NPN.name, "NPN"], pnp: ["BC327", "PNP"], nmos: [NMOS.name, "N-FET"] }[p.type];
+    const print = kept(`to92-${p.type}`, () => painted(`to92-${p.type}`, 256, 128, (g, W, H) => {
       g.fillStyle = "#1d1c21";
       g.fillRect(0, 0, W, H);
       g.fillStyle = "#cfcdd6";
       g.textAlign = "center";
       g.textBaseline = "middle";
       g.font = `700 44px ${FONT}`;
-      g.fillText(NPN.name, W / 2, H * 0.36);
+      g.fillText(name, W / 2, H * 0.36);
       g.font = `600 30px ${FONT}`;
-      g.fillText("NPN", W / 2, H * 0.74);
+      g.fillText(kind, W / 2, H * 0.74);
     }));
     const face = B.MeshBuilder.CreatePlane("to92face", { width: 1.7, height: 0.85 }, scene);
     face.position = V(0, 1.15, -0.012);
@@ -2396,7 +2397,7 @@ export function createModels(scene, B) {
     else if (p.type === "pot") pot(p, A, Z, flat, yaw, parent);
     else if (p.type === "fuse") fuse(p, state, A, Z, flat, yaw, parent);
     else if (p.type === "dmm") dmm(p, A, Z, flat, yaw, parent);
-    else if (p.type === "npn") transistor(p, state, legs, flat, yaw, parent);
+    else if (p.type === "npn" || p.type === "pnp" || p.type === "nmos") transistor(p, state, legs, flat, yaw, parent);
     else if (p.type === "spdt") spdtToggle(p, legs, flat, yaw, parent);
     else if (p.type === "slide") slideSwitch(p, legs, flat, yaw, parent);
     else if (p.type === "dpdt") dpdtToggle(p, legs, parent);

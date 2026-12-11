@@ -171,6 +171,23 @@ const logicOf = (fx) => LOGIC[SUPPLY.get(`uno:${fx}`)] || 5;
    by the emitter. When the collector cannot take that much (the load in its way
    is too big), it is "saturated": fully on, with only 0.1 V left across it. */
 export const NPN = { vbe: 0.7, rbe: 50, beta: 100, vsat: 0.1, rsat: 1, maxC: 1, maxB: 0.1, name: "BC337" };
+/* A PNP (BC327) is an NPN turned inside out: its emitter goes to +, and pulling its
+   base 0.7 V BELOW the emitter lets current out of its collector. */
+const BJTS = new Set(["npn", "pnp"]);
+const pol = (p) => (p.type === "pnp" ? -1 : 1);
+/* An N-channel MOSFET (2N7000; legs S, G, D): its gate takes no current at all; a
+   gate 2 V or more above the source opens the drain to the source (a few ohms). */
+export const NMOS = { vth: 2, ohms: 2, maxD: 0.5, name: "2N7000" };
+/* An op-amp (LM358, two in one chip): its output moves to make + and − inputs
+   equal (as far as its supply lets it: from 0 V to 1.5 V under VCC). */
+export const OPAMP = { gain: 1e5, ohms: 50, headroom: 1.5 };
+/* A 555 timer: a flip-flop set when TRIG falls under 1/3 of VCC (OUT high), reset when
+   THR rises over 2/3 (OUT low, DIS joined to GND). RESET low holds OUT low. */
+const T555 = { low: 1 / 3, high: 2 / 3 };
+/* A 4511 decoder: the four BCD inputs (D C B A, A the 1s) become the seven segment
+   lines for a common-cathode display. LT low lights all; BL low blanks. */
+const SEGMENTS = ["a", "b", "c", "d", "e", "f", "g"];
+const DIGITS = ["abcdef", "bc", "abdeg", "abcdg", "bcfg", "acdfg", "cdefg", "abc", "abcdefg", "abcfg"];
 
 /* Chips. front: the legs along row e, left to right (pin 1 is at the left, by
    the notch); back: the legs along row f, left to right. A logic chip works on
@@ -180,14 +197,19 @@ export const CHIPS = {
   and: { name: "74HC08", title: "AND gate chip", gate: "and", front: QUAD_FRONT, back: QUAD_BACK },
   or: { name: "74HC32", title: "OR gate chip", gate: "or", front: QUAD_FRONT, back: QUAD_BACK },
   nand: { name: "74HC00", title: "NAND gate chip", gate: "nand", front: QUAD_FRONT, back: QUAD_BACK },
+  xor: { name: "74HC86", title: "XOR gate chip", gate: "xor", front: QUAD_FRONT, back: QUAD_BACK },
+  nor: { name: "74HC02", title: "NOR gate chip", gate: "nor", front: ["1Y", "1A", "1B", "2Y", "2A", "2B", "GND"], back: ["VCC", "4Y", "4B", "4A", "3Y", "3B", "3A"] },
+  t555: { name: "NE555", title: "555 timer chip", front: ["GND", "TRIG", "OUT", "RESET"], back: ["VCC", "DIS", "THR", "CTRL"] },
+  amp: { name: "LM358", title: "Op-amp chip (two op-amps)", front: ["1OUT", "1IN−", "1IN+", "GND"], back: ["VCC", "2OUT", "2IN−", "2IN+"], amps: [["1OUT", "1IN−", "1IN+"], ["2OUT", "2IN−", "2IN+"]] },
+  bcd: { name: "74HC4511", title: "BCD to 7-segment decoder", front: ["B", "C", "LT", "BL", "LE", "D", "A", "GND"], back: ["VCC", "f", "g", "a", "b", "c", "d", "e"] },
   not: { name: "74HC04", title: "NOT gate chip", gate: "not", front: ["1A", "1Y", "2A", "2Y", "3A", "3Y", "GND"], back: ["VCC", "6A", "6Y", "5A", "5Y", "4A", "4Y"] },
   mcu: { name: "PREP-8", title: "Microcontroller chip", front: ["2", "3", "4", "GND"], back: ["VCC", "NC", "NC", "5"] },
   nano: { name: "PREP NANO", title: "Nano board", front: ["2", "3", "4", "5", "NC", "GND"], back: ["5V", "NC", "NC", "NC", "NC", "GND"] },
 };
 export const CHIP_VOLTS = { min: 1.8, max: 6.5 };
 const R_OUT = 25; // a chip's output, switched to VCC or to GND
-const GATES = { and: (a, b) => a && b, or: (a, b) => a || b, nand: (a, b) => !(a && b), not: (a) => !a };
-const GATE_WORDS = { and: "AND", or: "OR", nand: "NAND", not: "NOT" };
+const GATES = { and: (a, b) => a && b, or: (a, b) => a || b, nand: (a, b) => !(a && b), not: (a) => !a, xor: (a, b) => a !== b, nor: (a, b) => !(a || b) };
+const GATE_WORDS = { and: "AND", or: "OR", nand: "NAND", not: "NOT", xor: "XOR", nor: "NOR" };
 /** a chip's gates: [output pin, its input pins…] */
 export const gatesOf = (spec) => {
   const all = [...spec.front, ...spec.back];
@@ -204,7 +226,8 @@ export function legsOf(p) {
     return [...spec.front.map((pin, i) => ({ hole: inFx(fx, m[1] + (c + i)), pin })),
       ...spec.back.map((pin, i) => ({ hole: inFx(fx, back + (c + i)), pin }))];
   }
-  if (p.type === "npn") return [{ hole: p.a, pin: "C" }, { hole: wiper(p), pin: "B" }, { hole: p.b, pin: "E" }];
+  if (BJTS.has(p.type)) return [{ hole: p.a, pin: "C" }, { hole: wiper(p), pin: "B" }, { hole: p.b, pin: "E" }];
+  if (p.type === "nmos") return [{ hole: p.a, pin: "S" }, { hole: wiper(p), pin: "G" }, { hole: p.b, pin: "D" }];
   if (SPDT.has(p.type)) return [{ hole: p.a, pin: "A" }, { hole: wiper(p), pin: "COM" }, { hole: p.b, pin: "B" }];
   if (p.type === "dpdt") {
     const m = holeAt(p.a), fx = fxOf(p.a);
@@ -350,7 +373,7 @@ export function wiper(p) {
 const closes = (p) => p.type === "wire" || ((p.type === "switch" || p.type === "button") && p.on);
 const R_PIN = 25, PIN_VOLTS = 5, SIGNAL = ["u2", "u3", "u4", "u5"];
 /* the parts that burn out and are left open: LEDs are handled on their own */
-const BREAKS = new Set(["fuse", "chip", "npn", "breaker", "servo", "ecap"]);
+const BREAKS = new Set(["fuse", "chip", "npn", "pnp", "nmos", "breaker", "servo", "ecap"]);
 /* which board, battery or controller a hole is on ("" for the first), and its name there */
 export const fxOf = (hole) => { const i = hole.indexOf("/"); return i < 0 ? "" : hole.slice(0, i); };
 export const localOf = (hole) => hole.slice(hole.indexOf("/") + 1);
@@ -476,24 +499,29 @@ function voltages(parts, on, pins, dyn, st = { npn: new Map(), outs: new Map() }
   }
   const add = (r, c, g) => { if (r >= 0 && c >= 0) G[r][c] += g; };
   for (const p of parts) {
-    if (p.type === "npn") {
-      const c = at(nodeOf(p.a)), b = at(nodeOf(wiper(p))), e = at(nodeOf(p.b)), mode = st.npn.get(p.id) || "off";
+    if (BJTS.has(p.type)) {
+      // (a PNP is the same with every voltage and current turned round: sg = −1)
+      const c = at(nodeOf(p.a)), b = at(nodeOf(wiper(p))), e = at(nodeOf(p.b)), mode = st.npn.get(p.id) || "off", sg = pol(p);
       if (mode === "off") continue;
       // the base to the emitter: a one-way gate, like a diode
       join(b, e, 1 / NPN.rbe);
-      feed(b, NPN.vbe / NPN.rbe);
-      feed(e, -NPN.vbe / NPN.rbe);
+      feed(b, sg * NPN.vbe / NPN.rbe);
+      feed(e, -sg * NPN.vbe / NPN.rbe);
       if (mode === "active") {
         // the collector current is beta times the base current: k (Vb − Ve − 0.7), from C to E
         const k = NPN.beta / NPN.rbe;
         add(c, b, k); add(c, e, -k); add(e, b, -k); add(e, e, k);
-        feed(c, k * NPN.vbe);
-        feed(e, -k * NPN.vbe);
+        feed(c, sg * k * NPN.vbe);
+        feed(e, -sg * k * NPN.vbe);
       } else {
         join(c, e, 1 / NPN.rsat);
-        feed(c, NPN.vsat / NPN.rsat);
-        feed(e, -NPN.vsat / NPN.rsat);
+        feed(c, sg * NPN.vsat / NPN.rsat);
+        feed(e, -sg * NPN.vsat / NPN.rsat);
       }
+      continue;
+    }
+    if (p.type === "nmos") {
+      join(at(nodeOf(p.b)), at(nodeOf(p.a)), st.mos?.has(p.id) ? 1 / NMOS.ohms : 1e-9);
       continue;
     }
     if (p.type === "chip") {
@@ -519,7 +547,19 @@ function voltages(parts, on, pins, dyn, st = { npn: new Map(), outs: new Map() }
       join(vcc, gnd, 1e-5); // what it takes to run, a tiny current
       // an input left joined to nothing reads as off (a real one would wander)
       for (const l of legs) if (l.pin !== "VCC" && l.pin !== "GND" && l.pin !== "NC" && !outs?.has(l.pin)) join(at(nodeOf(l.hole)), gnd, 1e-7);
-      if (outs) for (const [pin, high] of outs) join(node(pin)[0], high ? vcc : gnd, 1 / R_OUT);
+      if (outs) for (const [pin, high] of outs) if (high !== null) join(node(pin)[0], high ? vcc : gnd, 1 / R_OUT);
+      // each op-amp: its output pulled toward gain × (+ − −) above GND, or against a rail
+      for (const [o, minus, plus] of (CHIPS[p.chip] || {}).amps || []) {
+        const mode = st.amp?.get(`${p.id}:${o}`) || "lin", out = node(o)[0], g = 1 / OPAMP.ohms;
+        if (mode === "hi") { join(out, vcc, g); feed(out, -OPAMP.headroom * g); feed(vcc, OPAMP.headroom * g); }
+        else if (mode === "lo") join(out, gnd, g);
+        else {
+          // the current out of the output: g (Vout − Vgnd − gain (V+ − V−)), and back in at GND
+          const k = g * OPAMP.gain, ip = node(plus)[0], im = node(minus)[0];
+          add(out, out, g); add(out, gnd, -g); add(out, ip, -k); add(out, im, k);
+          add(gnd, out, -g); add(gnd, gnd, g); add(gnd, ip, k); add(gnd, im, -k);
+        }
+      }
       continue;
     }
     if (p.type === "xup" || p.type === "xdown") {
@@ -587,7 +627,7 @@ function voltages(parts, on, pins, dyn, st = { npn: new Map(), outs: new Map() }
 /** One steady state. LEDs in `burnt` are broken (open). */
 /* what a transistor does next: "off", "active" or "sat" */
 function npnMode(p, V, mode) {
-  const vb = V(nodeOf(wiper(p))), vc = V(nodeOf(p.a)), ve = V(nodeOf(p.b));
+  const sg = pol(p), vb = sg * V(nodeOf(wiper(p))), vc = sg * V(nodeOf(p.a)), ve = sg * V(nodeOf(p.b));
   if (mode === "off") return vb - ve > NPN.vbe + 1e-6 ? "active" : "off";
   const ib = (vb - ve - NPN.vbe) / NPN.rbe;
   if (ib < -1e-9) return "off";
@@ -595,7 +635,7 @@ function npnMode(p, V, mode) {
   return (vc - ve - NPN.vsat) / NPN.rsat > NPN.beta * ib * 1.0001 + 1e-9 ? "active" : "sat";
 }
 /* a chip's volts, and what its outputs would be: null when it has no power */
-function chipState(p, V, pins) {
+function chipState(p, V, pins, latch = null) {
   const legs = legsOf(p), v = (name) => V(nodeOf(legs.find((l) => l.pin === name).hole));
   const spec = CHIPS[p.chip] || CHIPS.and;
   if (p.chip === "nano") return { supply: v("5V") - v("GND"), outs: null, gates: [] };
@@ -603,8 +643,24 @@ function chipState(p, V, pins) {
   if (supply < CHIP_VOLTS.min) return { supply, outs: null, gates: [] };
   const high = (name) => v(name) - v("GND") > supply / 2;
   const outs = new Map(), gates = [];
+  const up = (name) => (v(name) - v("GND")) / supply;
   if (p.chip === "mcu") {
     for (const pin of SIGNAL) if (pin in pins) outs.set(pin.slice(1), !!pins[pin]);
+  } else if (p.chip === "t555") {
+    // set below a third, reset above two thirds, otherwise it remembers
+    let q = latch ?? false;
+    if (up("THR") > T555.high) q = false;
+    if (up("TRIG") < T555.low) q = true;
+    if (up("RESET") < 0.3) q = false;
+    outs.set("OUT", q);
+    outs.set("DIS", q ? null : false);
+  } else if (p.chip === "bcd") {
+    const n = (high("D") ? 8 : 0) + (high("C") ? 4 : 0) + (high("B") ? 2 : 0) + (high("A") ? 1 : 0);
+    const lit = !high("LT") ? "abcdefg" : !high("BL") ? "" : DIGITS[n] || ""; // 10 to 15: blank
+    for (const k of SEGMENTS) outs.set(k, lit.includes(k));
+    gates.push({ bcd: n, lit });
+  } else if (spec.amps) {
+    // the op-amps' outputs are stamped in voltages(); nothing digital here
   } else {
     for (const [y, ...ins] of gatesOf(spec)) {
       const bits = ins.map(high), out = !!GATES[spec.gate](...bits);
@@ -619,8 +675,11 @@ const sameOuts = (a, b) => (!a || !b ? !a === !b : a.size === b.size && [...a].e
 function steady(all, burnt, pins, dyn) {
   const parts = opened(all.filter((p) => !(BREAKS.has(p.type) && burnt.has(p.id)))); // a blown fuse, a burnt chip: a gap
   const valves = parts.filter((p) => oneWay(p) && !burnt.has(p.id));
-  const npns = parts.filter((p) => p.type === "npn"), chips = parts.filter((p) => p.type === "chip" && p.chip !== "nano");
-  const on = new Set(), st = { npn: new Map(), outs: new Map(), cc: new Set(), relay: new Set(), opto: new Set() };
+  const npns = parts.filter((p) => BJTS.has(p.type)), mosfets = parts.filter((p) => p.type === "nmos"), chips = parts.filter((p) => p.type === "chip" && p.chip !== "nano");
+  const on = new Set(), st = { npn: new Map(), outs: new Map(), cc: new Set(), relay: new Set(), opto: new Set(), mos: new Set(), amp: new Map() };
+  const amps = parts.filter((p) => p.type === "chip" && CHIPS[p.chip]?.amps);
+  // a 555 remembers whether it was set: from the last moment (dyn), then as it settles now
+  const latchOf = (p) => (st.outs.has(p.id) ? st.outs.get(p.id).get("OUT") : dyn.latch?.get(p.id) ?? false);
   const relays = parts.filter((p) => p.type === "relay"), optos = parts.filter((p) => p.type === "opto");
   const psus = sources(parts).cells.filter((fx) => cellOf(fx).psu);
   let V, settled = false;
@@ -648,10 +707,36 @@ function steady(all, burnt, pins, dyn) {
     }
     if (!changed) {
       for (const p of chips) {
-        const next = chipState(p, V, pins).outs;
+        const next = chipState(p, V, pins, latchOf(p)).outs;
         if (sameOuts(st.outs.get(p.id), next)) continue;
         if (next) st.outs.set(p.id, next); else st.outs.delete(p.id);
         changed = true;
+      }
+    }
+    if (!changed) {
+      // a MOSFET's gate opens it past its threshold (a little lower to close again)
+      for (const p of mosfets) {
+        const vgs = V(nodeOf(wiper(p))) - V(nodeOf(p.a)), was = st.mos.has(p.id);
+        const now = was ? vgs > NMOS.vth - 0.1 : vgs > NMOS.vth;
+        if (now === was) continue;
+        if (now) st.mos.add(p.id); else st.mos.delete(p.id);
+        changed = true;
+        break;
+      }
+    }
+    if (!changed) {
+      // an op-amp's output runs into a rail, or comes back off it
+      for (const p of amps) {
+        const legs = legsOf(p), v = (pin) => V(nodeOf(legs.find((l) => l.pin === pin).hole)), gnd = v("GND"), top = v("VCC") - gnd - OPAMP.headroom;
+        for (const [o, minus, plus] of CHIPS[p.chip].amps) {
+          const key = `${p.id}:${o}`, mode = st.amp.get(key) || "lin", want = OPAMP.gain * (v(plus) - v(minus));
+          const next = mode === "lin" ? (v(o) - gnd > top + 1e-6 ? "hi" : v(o) - gnd < -1e-6 ? "lo" : "lin")
+            : mode === "hi" ? (want < top ? "lin" : "hi") : (want > 0 ? "lin" : "lo");
+          if (next === mode) continue;
+          st.amp.set(key, next);
+          changed = true;
+        }
+        if (changed) break;
       }
     }
     if (!changed) {
@@ -741,16 +826,22 @@ function steady(all, burnt, pins, dyn) {
   // the transistors: how much goes in at the base and at the collector
   const npnsNow = new Map();
   for (const p of npns) {
-    const mode = st.npn.get(p.id) || "off", vb = V(nodeOf(wiper(p))), vc = V(nodeOf(p.a)), ve = V(nodeOf(p.b));
+    const sg = pol(p), mode = st.npn.get(p.id) || "off", vb = sg * V(nodeOf(wiper(p))), vc = sg * V(nodeOf(p.a)), ve = sg * V(nodeOf(p.b));
     const ib = mode === "off" ? 0 : Math.max(0, (vb - ve - NPN.vbe) / NPN.rbe);
     const ic = mode === "off" ? 0 : mode === "active" ? NPN.beta * ib : (vc - ve - NPN.vsat) / NPN.rsat;
     npnsNow.set(p.id, { mode, ib, ic, vbe: vb - ve, vce: vc - ve });
   }
   // the chips: their volts, their gates, and the code on their pins
+  const mosNow = new Map(mosfets.map((p) => {
+    const vs = V(nodeOf(p.a)), vd = V(nodeOf(p.b)), on = st.mos.has(p.id);
+    return [p.id, { on, vgs: V(nodeOf(wiper(p))) - vs, id: on ? (vd - vs) / NMOS.ohms : 0 }];
+  }));
+  const latches = new Map();
   const chipsNow = new Map();
   for (const p of parts.filter((q) => q.type === "chip")) {
-    const now = chipState(p, V, pins), legs = legsOf(p), v = (name) => V(nodeOf(legs.find((l) => l.pin === name).hole));
+    const now = chipState(p, V, pins, latchOf(p)), legs = legsOf(p), v = (name) => V(nodeOf(legs.find((l) => l.pin === name).hole));
     chipsNow.set(p.id, now);
+    if (p.chip === "t555" && now.outs) latches.set(p.id, now.outs.get("OUT"));
     if (p.chip === "nano") {
       supplies.push(PIN_VOLTS - now.supply);
       for (const pin of SIGNAL) {
@@ -763,6 +854,7 @@ function steady(all, burnt, pins, dyn) {
     const outs = stamped.get(p.id); // what its outputs are really doing
     if (!outs) continue;
     for (const [pin, on] of outs) {
+      if (on === null) continue;
       const out = v(pin) - v("GND");
       if ((on ? now.supply - out : out) / R_OUT > 0.1) pinShort = true; // an output joined straight to + or −
     }
@@ -779,7 +871,8 @@ function steady(all, burnt, pins, dyn) {
     // each power supply: the volts and amps on its meters, and whether it is holding its current limit
     psus: new Map(psus.map((fx) => [fx, { volts: V(inFx(fx, "bat+")) - V(inFx(fx, "bat-")), amps: drawn.find((d) => d.fx === fx).amps, cc: st.cc.has(fx) }])),
     supply: Math.max(...supplies), pinShort, high, settled,
-    npns: npnsNow, chips: chipsNow,
+    npns: npnsNow, chips: chipsNow, mos: mosNow, latches,
+    ampOut: new Map(amps.flatMap((p) => { const legs = legsOf(p), v = (pin) => V(nodeOf(legs.find((l) => l.pin === pin).hole)); return CHIPS[p.chip].amps.map(([o]) => [`${p.id}:${o}`, v(o) - v("GND")]); })),
     // a trainer's lamp lights when its post is above half its 5 V
     trainer: new Map(TRAINERS.flatMap((fx) => TRAINER.lamps.map((pin) => [inFx(fx, pin), V(inFx(fx, pin)) - V(inFx(fx, "L-")) > TRAINER.volts / 2]))),
     trainerShort: TRAINERS.some((fx) => (TRAINER.volts - (V(inFx(fx, "L+")) - V(inFx(fx, "L-")))) / TRAINER.ohms > 1.5),
@@ -790,7 +883,8 @@ function steady(all, burnt, pins, dyn) {
 export function step(parts, res, dyn, dt) {
   let moving = false;
   const temps = new Map(dyn.temps), spins = new Map(dyn.spins);
-  const caps = new Map(dyn.caps || []), coils = new Map(dyn.coils || []), xf = new Map(dyn.xf || []);
+  const caps = new Map(dyn.caps || []), coils = new Map(dyn.coils || []), xf = new Map(dyn.xf || []), latch = new Map(dyn.latch || []);
+  for (const [id, q] of res?.latches || []) latch.set(id, q);
   if (res) {
     for (const [id, v] of res.caps || []) { if (Math.abs(v - (caps.get(id) || 0)) > 0.005) moving = true; caps.set(id, v); }
     for (const [id, i] of res.coils || []) { if (Math.abs(i - (coils.get(id) || 0)) > 1e-4) moving = true; coils.set(id, i); }
@@ -826,7 +920,7 @@ export function step(parts, res, dyn, dt) {
       spins.set(p.id, next);
     }
   }
-  return { dyn: { temps, spins, caps, coils, xf, dt: dyn.dt }, moving };
+  return { dyn: { temps, spins, caps, coils, xf, latch, dt: dyn.dt }, moving };
 }
 
 function motorStep(s, amps, dt) {
@@ -839,9 +933,10 @@ function motorStep(s, amps, dt) {
 /** Where every bulb and motor ends up if the bench is left as it is. */
 export function settle(parts, burnt = new Set(), pins = {}) {
   const timed = parts.some((p) => p.type in CAPS || p.type === "coil" || p.type === "xup" || p.type === "xdown");
+  const ticking = parts.some((p) => p.type === "chip" && p.chip === "t555"); // a 555 never settles: a few seconds is enough
   let dyn = { temps: new Map(), spins: new Map(), ...(timed ? { dt: 0.02 } : {}) };
   if (!timed && !parts.some((p) => p.type === "lamp" || p.type === "motor")) return dyn;
-  for (let k = 0; k < 600; k++) {
+  for (let k = 0; k < (ticking ? 150 : 600); k++) {
     const res = steady(parts, burnt, pins, dyn);
     const next = step(parts, res, dyn, 0.02);
     dyn = next.dyn;
@@ -865,7 +960,7 @@ export function simulate(parts, burnt = new Set(), pins = {}, dyn = null) {
     const fuse = [...res.fuses].filter(([id, a]) => Math.abs(a) > (parts.find((p) => p.id === id)?.type === "breaker" ? BREAKER.trips : FUSE.blows)).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
     // a chip with too many volts, or + and − the wrong way round; a transistor with too much current
     const chip = [...res.chips].find(([id, c]) => (parts.find((p) => p.id === id)?.chip !== "nano") && (c.supply > CHIP_VOLTS.max || c.supply < -0.5));
-    const npn = [...res.npns].find(([, t]) => t.ic > NPN.maxC || t.ib > NPN.maxB);
+    const npn = [...res.npns].find(([, t]) => t.ic > NPN.maxC || t.ib > NPN.maxB) || [...res.mos].find(([, m]) => Math.abs(m.id) > NMOS.maxD);
     const servo = [...res.servos].find(([, v]) => v.volts > SERVO.max || v.volts < -0.5);
     const ecap = [...res.caps].find(([id, v]) => v < -1 && parts.find((p) => p.id === id)?.type === "ecap");
     const worst = fuse || chip || npn || servo || ecap || [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
@@ -891,12 +986,26 @@ function chipWords(parts, res) {
   for (const p of parts) for (const h of legHoles(p)) { const n = nodeOf(h); used.set(n, (used.get(n) || 0) + 1); }
   for (const p of parts) {
     const now = res.chips?.get(p.id), spec = CHIPS[p.chip];
+    if (p.type === "chip" && p.chip === "t555" && now?.outs) {
+      out.push(now.outs.get("OUT") ? "The 555's output is high: it was set when TRIG fell under a third of the supply, and now waits for THR to pass two thirds." : "The 555's output is low, and DIS is emptying the capacitor until TRIG falls under a third of the supply.");
+      continue;
+    }
+    if (p.type === "chip" && p.chip === "bcd" && now?.gates.length) {
+      const g = now.gates[0];
+      out.push(g.lit === "abcdefg" && g.bcd !== 8 ? "The decoder's LT (lamp test) is low, so it lights every segment. Join LT and BL to + to use it." : g.lit === "" ? (g.bcd > 9 ? `The inputs make ${g.bcd}, which is not one digit, so the decoder shows nothing.` : "The decoder's BL (blank) is low, so it shows nothing. Join BL to +.") : `The decoder reads D C B A as ${g.bcd.toString(2).padStart(4, "0")} (that is ${g.bcd}) and lights segments ${g.lit.split("").join(", ")}.`);
+      continue;
+    }
+    if (p.type === "chip" && spec?.amps && now?.outs) {
+      const legs = legsOf(p), wired = (pin) => used.get(nodeOf(legs.find((l) => l.pin === pin).hole)) > 1;
+      for (const [o] of spec.amps) if (wired(o)) out.push(`Op-amp ${o[0]}: its output stands at ${(res.ampOut?.get(`${p.id}:${o}`) ?? 0).toFixed(2)} V. It moves its output until its − input matches its + input, if its supply lets it.`);
+      continue;
+    }
     if (p.type === "chip" && now?.gates.length) {
       const legs = legsOf(p), wired = (pin) => used.get(nodeOf(legs.find((l) => l.pin === pin).hole)) > 1;
       for (const g of now.gates) {
         if (![g.y, ...g.ins].some(wired)) continue;
         const bits = g.bits.map(Number);
-        const sum = spec.gate === "not" ? `${bits[0]} in gives ${+g.out}` : `${bits.join(spec.gate === "or" ? " or " : " and ")} gives ${+g.out}`;
+        const sum = spec.gate === "not" ? `${bits[0]} in gives ${+g.out}` : `${bits.join({ or: " or ", nor: " nor ", xor: " xor " }[spec.gate] || " and ")} gives ${+g.out}`;
         out.push(`${GATE_WORDS[spec.gate]} gate ${g.y[0]}: ${sum}.`);
       }
     }
@@ -904,7 +1013,13 @@ function chipWords(parts, res) {
     if (t && t.mode !== "off" && t.ic > 1e-4) {
       out.push(`The transistor is on: ${(t.ib * 1000).toFixed(2)} mA into its base lets ${(t.ic * 1000).toFixed(0)} mA in at its collector${t.mode === "sat" ? " (all the load lets through: it is fully on)" : `, ${Math.round(t.ic / Math.max(t.ib, 1e-9))} times as much`}.`);
     } else if (t && legHoles(p).every((h) => used.get(nodeOf(h)) > 1)) {
-      out.push("The transistor is off: its base (B, the middle leg) needs about 0.7 V more than its emitter (E) before current can go from C to E.");
+      out.push(p.type === "pnp" ? "The PNP transistor is off: its base (B) must be about 0.7 V LOWER than its emitter (E, the leg to +) before current can go out of C. Pull the base down through a resistor."
+        : "The transistor is off: its base (B, the middle leg) needs about 0.7 V more than its emitter (E) before current can go from C to E.");
+    }
+    const m = res.mos?.get(p.id);
+    if (m && legHoles(p).every((h) => used.get(nodeOf(h)) > 1)) {
+      out.push(m.on ? `The MOSFET is on: its gate is ${m.vgs.toFixed(1)} V above its source, so D and S are joined (${(m.id * 1000).toFixed(0)} mA). The gate itself takes no current at all: the volts alone switch it.`
+        : `The MOSFET is off: its gate is only ${m.vgs.toFixed(1)} V above its source (S), and it needs ${NMOS.vth} V. A gate left joined to nothing can wander: give it a resistor to S.`);
     }
     if (p.type in CAPS && Math.abs(res.caps?.get(p.id) || 0) > 0.05) {
       const v = res.caps.get(p.id), uf = capOf(p) * 1e6;
@@ -960,13 +1075,14 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (tripped) return say("warn", `The circuit breaker tripped! More than ${BREAKER.trips} A went through it, so it sprang open (its white button popped up) and cut the circuit. Unlike a fuse it is not spoilt: find what drew so much, then tap its button to reset it.`);
   if (limited) return say("warn", `The power supply is on its current limit: the load wants more than ${PSU.limit} A, so it holds the current at ${PSU.limit} A and lets the volts fall to ${limited[1].volts.toFixed(2)} V (its CC lamp is on). A real bench supply does this to protect a short circuit. Look for the short, or turn the volts down.`);
   if (fuseGone) return say("warn", "The fuse blew! Far more current than 1 amp tried to go through it, so its thin wire melted and opened the circuit before anything else could get hot. Find the short, then tap the fuse to fit a new one.");
-  const gone = parts.find((p) => (p.type === "chip" || p.type === "npn") && (burnt.has(p.id) || res.burntNow.includes(p.id)));
+  const gone = parts.find((p) => (p.type === "chip" || BJTS.has(p.type) || p.type === "nmos") && (burnt.has(p.id) || res.burntNow.includes(p.id)));
   const gen = [...new Set(parts.flatMap((p) => legsOf(p).map(({ hole }) => hole)).filter((h) => isPost(h) && kindOfHole(h) === "battery" && cellOf(fxOf(h)).fgen).map(fxOf))].map(cellOf)[0];
   const popped = parts.find((p) => p.type === "ecap" && (burnt.has(p.id) || res.burntNow.includes(p.id)));
   if (popped) return say("warn", "The electrolytic capacitor burst! It was the wrong way round: its − leg (the side with the stripe) must go toward −. Backwards, the thin layer inside that makes it work breaks down, it heats and its top vents. Tap it to fit a new one, the right way round.");
   const servoGone = parts.find((p) => p.type === "servo" && (burnt.has(p.id) || res.burntNow.includes(p.id)));
   if (servoGone) return say("warn", "The servo burnt out: it takes 4 to 7 V, and that was too much (or + and − were swapped). Power it from the controller's 5 V pin, then tap it to fit a new one.");
-  if (gone?.type === "npn") return say("warn", "The transistor burnt out: far too much current went through it. Always put a resistor (1 kΩ or so) in the wire to its base, and never join its legs straight across the battery. Tap it to fit a new one.");
+  if (gone?.type === "nmos") return say("warn", "The MOSFET burnt out: more current went through it than its 0.5 A. Put the load (a bulb, a motor) between + and D, never D straight to +. Tap it to fit a new one.");
+  if (BJTS.has(gone?.type)) return say("warn", "The transistor burnt out: far too much current went through it. Always put a resistor (1 kΩ or so) in the wire to its base, and never join its legs straight across the battery. Tap it to fit a new one.");
   if (gone) return say("warn", `The ${CHIPS[gone.chip].name} chip burnt out. Chips like it work on 2 to 6 volts between VCC and GND: a 9 V battery is too much, and + and − must not be swapped. Power it from the controller's 5 V or the 4.5 V battery pack, then tap the chip to fit a new one.`);
   if (res.burntNow.length || [...res.leds.keys()].some((id) => burnt.has(id))) {
     return say("warn", "The LED burnt out: far too much current went through it. Remove it, put in a new one, and give the current a resistor to pass through.");
@@ -1126,6 +1242,9 @@ export const CHALLENGES = [
     met: (parts, res, burnt, pins) => Object.keys(pins).length > 0 && (res.relays?.size || 0) > 0 && working(res, "lamp").length + working(res, "motor").length > 0,
   },
   { id: "opto", title: "Light an LED through an optocoupler: two circuits joined only by light", met: (parts, res) => (res.optos?.size || 0) > 0 && lit(res).length > 0 },
+  { id: "blink555", title: "Blink an LED with a 555 timer and a capacitor, no code", met: (parts, res) => parts.some((p) => p.type === "chip" && p.chip === "t555") && parts.some((p) => p.type in CAPS) && !parts.some((p) => p.type === "chip" && ["mcu", "nano"].includes(p.chip)) && [...(res.latches || new Map()).values()].length > 0 && lit(res).length > 0 },
+  { id: "digit", title: "Show a digit on a 7-segment display through the BCD decoder", met: (parts, res) => [...res.chips].some(([id, c]) => parts.find((p) => p.id === id)?.chip === "bcd" && c.gates?.[0]?.lit && c.gates[0].lit !== "abcdefg") && lit(res).some((l) => l.of && parts.find((p) => p.id === l.of)?.type === "seg7") },
+  { id: "mosfet", title: "Switch a bulb or a motor with a MOSFET", met: (parts, res) => [...(res.mos || new Map()).values()].some((m) => m.on && m.id > 0.03) && working(res, "lamp").length + working(res, "motor").length > 0 },
   { id: "charge", title: "Charge a 1000 µF capacitor through a resistor until it holds over 5 V", met: (parts, res) => [...(res.caps || new Map())].some(([id, v]) => v > 5 && parts.find((p) => p.id === id)?.type === "ecap") },
   { id: "zener", title: "Steady a voltage: a zener holding 5.1 V, measured with a voltmeter", met: (parts, res) => [...(res.zeners || new Map()).values()].some((v) => v > 4.9 && v < 5.4) && [...res.meters].some(([id, v]) => parts.find((p) => p.id === id)?.type === "voltmeter" && v > 4.9 && v < 5.4) },
   { id: "breaker", title: "Trip the circuit breaker with too much current, then reset it", met: (parts, res, burnt) => parts.some((p) => p.type === "breaker" && (burnt.has(p.id) || res.burntNow.includes(p.id))) },

@@ -112,7 +112,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   /* a potentiometer's wiper comes off the side of its track, toward the rest of its column */
   const wipers = new Map();
   for (const p of parts) {
-    if (!["pot", "npn", "spdt", "slide"].includes(p.type)) continue;
+    if (!["pot", "npn", "pnp", "nmos", "spdt", "slide"].includes(p.type)) continue;
     const A = at(p.a), Z = at(p.b), len = Math.hypot(Z[0] - A[0], Z[1] - A[1]) || 1;
     const n = [-(Z[1] - A[1]) / len, (Z[0] - A[0]) / len];
     const mid = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2];
@@ -153,7 +153,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
     const across = Math.abs(Z[0] - A[0]) >= Math.abs(Z[1] - A[1]);
     // values above, readings under, and a wiper's side kept clear
     const side = wipers.has(p.id) && across ? -wipers.get(p.id).side : words.has(p.id) ? 1 : -1;
-    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : p.type === "breaker" ? "0.5 A" : p.type === "ntc" ? "NTC" : p.type === "ptc" ? "PTC" : p.type === "rain" ? "rain" : p.type === "npn" ? "NPN" : p.type === "ccap" ? "100 nF" : p.type === "ecap" ? "1000 µF" : p.type === "coil" ? "1 H" : p.type === "zener" ? "5.1 V" : words.get(p.id) || "";
+    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : p.type === "breaker" ? "0.5 A" : p.type === "ntc" ? "NTC" : p.type === "ptc" ? "PTC" : p.type === "rain" ? "rain" : p.type === "npn" ? "NPN" : p.type === "pnp" ? "PNP" : p.type === "nmos" ? "N-FET" : p.type === "ccap" ? "100 nF" : p.type === "ecap" ? "1000 µF" : p.type === "coil" ? "1 H" : p.type === "zener" ? "5.1 V" : words.get(p.id) || "";
     const body = ["resistor", "knob", "pot", "fuse"].includes(p.type) ? s * 0.18 : ["led", "diode", "switch", "button", "buzzer"].includes(p.type) ? s * 0.35 : s / 2;
     if (note) out.text.push(across ? label(mid[0], mid[1] + side * (body + 0.18) + (side > 0 ? 0.42 : 0), note) : label(mid[0] + body + 0.3, mid[1] + 0.2, note, "start"));
     grow(mid[0], mid[1], s / 2 + 1);
@@ -300,13 +300,24 @@ function symbol(p, len, s, look, broken, wipe) {
         const mark = p.type === "dmm" ? { V: "V", mA: "A", ohm: "Ω" }[p.mode || "V"] : { voltmeter: "V", ammeter: "A", galvanometer: "G" }[p.type];
         return leads(len, h) + `<circle r="${r2(h)}" fill="${PAPER}"/>` + letter(mark, deg, h * 1.05);
       }
+      case "nmos": {
+        // the gate plate apart from the channel; the source (a) and drain (b) come off the channel
+        const d = wipe ? wipe.side : -1, ch = d * h * 0.25, gt = d * h * 0.5;
+        let g = leads(len, h * 0.6) + `<circle r="${r2(h)}" fill="${PAPER}"/>`;
+        g += `<path d="M${r2(-h * 0.5)} ${r2(ch)}H${r2(h * 0.5)}M${r2(-h * 0.4)} ${r2(gt)}H${r2(h * 0.4)}M0 ${r2(d * 1.1)}V${r2(gt)}"/>`;
+        g += `<path d="M${r2(-h * 0.6)} 0H${r2(-h * 0.35)}V${r2(ch)}M${r2(h * 0.6)} 0H${r2(h * 0.35)}V${r2(ch)}"/>` + arrow(0, 0, 0, ch);
+        if (broken) g += `<path d="M${r2(-h * 0.7)} ${r2(-h * 0.7)}L${r2(h * 0.7)} ${r2(h * 0.7)}M${r2(-h * 0.7)} ${r2(h * 0.7)}L${r2(h * 0.7)} ${r2(-h * 0.7)}" stroke="#c92a2a"/>`;
+        return g;
+      }
+      case "pnp":
       case "npn": {
         // the bar is the base, fed from its own hole off to the side; the collector (a)
         // comes in at one end, the emitter (b) goes out at the other with its arrow
         const d = wipe ? wipe.side : -1, bar = d * h * 0.35;
         let g = leads(len, h * 0.6) + `<circle r="${r2(h)}" fill="${PAPER}"/>`;
         g += `<path d="M${r2(-h * 0.5)} ${r2(bar)}H${r2(h * 0.5)}M0 ${r2(d * 1.1)}V${r2(bar)}"/>`;
-        g += `<path d="M${r2(-h * 0.6)} 0L${r2(-h * 0.25)} ${r2(bar)}"/>` + arrow(h * 0.25, bar, h * 0.6, 0);
+        // NPN: the emitter's arrow points out; PNP: in, toward the base
+        g += `<path d="M${r2(-h * 0.6)} 0L${r2(-h * 0.25)} ${r2(bar)}"/>` + (p.type === "pnp" ? `<path d="M${r2(h * 0.6)} 0L${r2(h * 0.25)} ${r2(bar)}"/>` + arrow(h * 0.6, 0, h * 0.36, bar * 0.68) : arrow(h * 0.25, bar, h * 0.6, 0));
         if (broken) g += `<path d="M${r2(-h * 0.7)} ${r2(-h * 0.7)}L${r2(h * 0.7)} ${r2(h * 0.7)}M${r2(-h * 0.7)} ${r2(h * 0.7)}L${r2(h * 0.7)} ${r2(-h * 0.7)}" stroke="#c92a2a"/>`;
         return g;
       }

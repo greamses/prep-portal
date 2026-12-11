@@ -379,7 +379,7 @@ export function createBench(canvas, B) {
         wire: [1.8, 6.6], resistor: [0.7, 4.8], led: [1.45, 4.4], switch: [1.6, 5], lamp: [2.1, 5.8], buzzer: [0.9, 4.6],
         motor: [1.8, 7], button: [0.9, 4.4], diode: [0.7, 4.8], knob: [1.4, 5], ldr: [1.2, 3.8],
         voltmeter: [1.4, 7.4], ammeter: [1.4, 7.4], galvanometer: [1.4, 7.4], pot: [1.3, 5.2], fuse: [0.8, 5.4], dmm: [2.4, 9.6],
-        npn: [1.6, 5], spdt: [1.4, 5.4], slide: [0.8, 5], dpdt: [1.6, 6.4], breaker: [1.2, 5.2], ccap: [1.6, 4.4], ecap: [1.8, 6], coil: [1.6, 6.4], xup: [2, 9.5], xdown: [2, 9.5], zener: [0.9, 4.8], servo: [3.8, 15], piezo: [2.3, 7.5], solenoid: [1.6, 6.6], relay: [1.6, 9], opto: [0.8, 5.2], bicolor: [1.45, 4.4], rgbcc: [1.9, 5.8], rgbca: [1.9, 5.8], seg7: [0.9, 10], matrix: [0.9, 12.5], solar: [2.4, 8], ntc: [1.8, 4.2], ptc: [2, 4.2], rain: [1.6, 6.4], chip: part.chip === "nano" ? [1.2, 10] : [0.8, part.chip === "mcu" ? 6.4 : 9],
+        npn: [1.6, 5], pnp: [1.6, 5], nmos: [1.6, 5], spdt: [1.4, 5.4], slide: [0.8, 5], dpdt: [1.6, 6.4], breaker: [1.2, 5.2], ccap: [1.6, 4.4], ecap: [1.8, 6], coil: [1.6, 6.4], xup: [2, 9.5], xdown: [2, 9.5], zener: [0.9, 4.8], servo: [3.8, 15], piezo: [2.3, 7.5], solenoid: [1.6, 6.6], relay: [1.6, 9], opto: [0.8, 5.2], bicolor: [1.45, 4.4], rgbcc: [1.9, 5.8], rgbca: [1.9, 5.8], seg7: [0.9, 10], matrix: [0.9, 12.5], solar: [2.4, 8], ntc: [1.8, 4.2], ptc: [2, 4.2], rain: [1.6, 6.4], chip: part.chip === "nano" ? [1.2, 10] : [0.8, part.chip === "mcu" ? 6.4 : 9],
       }[part.type];
       lens.target = V((A.x + Z.x) / 2, TOP + up, (A.z + Z.z) / 2 + 200);
       lens.radius = radius;
