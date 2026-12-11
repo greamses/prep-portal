@@ -1378,6 +1378,137 @@ export function createModels(scene, B) {
     }
   }
 
+  /* a ceramic disc capacitor: an orange-brown blob on two legs, 104 printed on it */
+  function ceramicCap(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5), y = TOP + 1.9;
+    stems(p, A, Z, flat, 0.3, y - 0.7, parent);
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    const disc = group(V(0, 0, 0), body);
+    disc.rotation.x = Math.PI / 2; // stands on edge, its face toward you
+    const face = kept("ccap", () => painted("ccap", 256, 256, (g, W, H) => {
+      g.translate(W, 0);
+      g.scale(-1, 1); // the cylinder's cap reads its texture mirrored
+      g.fillStyle = "#c8742c";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#3a2410";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.font = `800 96px ${FONT}`;
+      g.translate(W / 2, H / 2);
+      g.rotate(-Math.PI / 2); // upright as the disc stands
+      g.fillText("104", 0, 0);
+    }, { rough: 0.45 }));
+    const m = cyl(1.6, 0.42, V(0, 0, 0), face, meta, disc);
+    m.rotation.y = Math.PI / 2;
+  }
+
+  /* an electrolytic capacitor: a can in a dark blue sleeve, the − stripe down one side,
+     its top scored with a cross so it vents instead of exploding (and vented if it burst) */
+  function electrolytic(p, state, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5), y = TOP + 0.5;
+    stems(p, A, Z, flat, 0.35, y, parent);
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    const sleeve = kept("ecap", () => painted("ecap", 512, 256, (g, W, H) => {
+      g.translate(W, 0);
+      g.scale(-1, 1); // round the can the texture runs mirrored
+      g.fillStyle = "#1d2a5c";
+      g.fillRect(0, 0, W, H);
+      // the stripe with its − signs: a quarter of the way round, toward the − leg
+      g.fillStyle = "#c9cfdc";
+      g.fillRect(W * 0.18, 0, W * 0.14, H);
+      g.fillStyle = "#1d2a5c";
+      g.font = `800 52px ${FONT}`;
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      for (const v of [0.22, 0.5, 0.78]) g.fillText("−", W * 0.25, H * v);
+      g.fillStyle = "#e7ebf3";
+      g.font = `700 40px ${FONT}`;
+      g.save();
+      g.translate(W * 0.66, H / 2);
+      g.fillText("1000µF", 0, -26);
+      g.fillText("16V", 0, 26);
+      g.restore();
+    }, { rough: 0.35 }));
+    const can = cyl(2.2, 3.4, V(0, 1.7, 0), sleeve, meta, body);
+    can.rotation.y = Math.PI; // the stripe faces the − leg
+    const top = cyl(2.05, 0.06, V(0, 3.42, 0), mat("#c3c8cf", { metal: 0.85, rough: 0.3 }), meta, body);
+    if (state.burnt) {
+      // the top has split along its score and bulged; a bit of brown has leaked out
+      top.scaling.y = 6;
+      top.material = mat("#8b6b3d", { rough: 0.7 });
+      label("burst", V(mid.x, y + 4.6, mid.z), 0.6, parent, "#c92a2a", 2);
+    } else {
+      box(1.6, 0.05, 0.08, V(0, 3.46, 0), mat("#7e848c"), meta, body);
+      box(0.08, 0.05, 1.6, V(0, 3.46, 0), mat("#7e848c"), meta, body);
+    }
+  }
+
+  /* a coil: copper wire wound on a dark ferrite drum, standing on its two ends */
+  function coilModel(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5), y = TOP + 1.2;
+    stems(p, A, Z, flat, 0.55, y, parent);
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    const ferrite = mat("#2d2b2a", { rough: 0.6 });
+    cyl(2.6, 0.35, V(0, 0.18, 0), ferrite, meta, body);
+    cyl(2.6, 0.35, V(0, 2.62, 0), ferrite, meta, body);
+    cyl(1.2, 2.2, V(0, 1.4, 0), ferrite, meta, body);
+    // the winding, turn on turn
+    const copper = mat("#c06a2b", { metal: 0.75, rough: 0.3 });
+    const turns = [];
+    for (let k = 0; k <= 220; k++) {
+      const t = k / 220, a = t * Math.PI * 2 * 18;
+      turns.push(V(Math.cos(a) * 1.0, 0.45 + t * 1.9, Math.sin(a) * 1.0));
+    }
+    tube(turns, 0.09, copper, meta, body);
+  }
+
+  /* a small mains-style transformer across the gap: a stack of iron sheets (the
+     laminations) round a bobbin of two windings, its two primary legs at the front
+     and two secondary legs at the back */
+  function transformer(p, legs, parent) {
+    const meta = { part: p.id };
+    const cx = legs.reduce((t, l) => t + l.at.x, 0) / legs.length, cz = legs.reduce((t, l) => t + l.at.z, 0) / legs.length;
+    const y0 = TOP + 0.35;
+    const across = legs[0].at.subtract(legs[1].at).length() > 0.1 ? legs[1].at.subtract(legs[0].at).normalize() : V(1, 0, 0);
+    const yaw = Math.atan2(-across.z, across.x);
+    const body = group(V(cx, y0, cz), parent);
+    body.rotation.y = yaw;
+    // the bobbin and its tape-wrapped windings
+    box(3.2, 0.3, 3.0, V(0, 0.15, 0), mat("#202024", { rough: 0.5 }), meta, body);
+    const tape = cyl(2.5, 2.4, V(0, 2.0, 0), mat(p.type === "xup" ? "#d9b13c" : "#3c7fd9", { rough: 0.55 }), meta, body);
+    tape.rotation.z = Math.PI / 2;
+    // the laminated iron core: an E and an I, seen as layered grey plates
+    const iron = mat("#6f747b", { metal: 0.7, rough: 0.45 });
+    for (let k = 0; k < 6; k++) {
+      const z = -1.5 + k * 0.6;
+      box(0.28, 3.4, 0.55, V(-1.6, 2.0, z), iron, meta, body);
+      box(0.28, 3.4, 0.55, V(1.6, 2.0, z), iron, meta, body);
+    }
+    box(3.5, 0.3, 3.3, V(0, 3.75, 0), iron, meta, body);
+    for (const l of legs) box(0.12, 0.6, 0.12, V(l.at.x, TOP + 0.1, l.at.z), chrome(), meta, parent);
+    label(p.type === "xup" ? "1 : 2" : "2 : 1", V(cx, y0 + 4.6, cz), 0.6, parent, "#3d3a35", 2);
+  }
+
+  /* a zener: a small orange glass diode with a black band at its cathode */
+  function zenerModel(p, A, Z, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const mid = A.add(Z).scale(0.5);
+    const y = TOP + 0.9;
+    for (const [end, at, s] of [["a", A, 1], ["b", Z, -1]]) {
+      leg(at, V(mid.x - flat.x * 0.75 * s, y, mid.z - flat.z * 0.75 * s), V(flat.x * s, 0, flat.z * s), { ...meta, end }, parent);
+    }
+    const body = group(V(mid.x, y, mid.z), parent);
+    body.rotation.y = yaw;
+    cyl(0.7, 1.5, V(0, 0, 0), mat("#e0752a", { rough: 0.15, alpha: 0.85 }), meta, body).rotation.z = Math.PI / 2;
+    cyl(0.74, 0.25, V(0.48, 0, 0), mat("#1b1b1d", { rough: 0.4 }), meta, body).rotation.z = Math.PI / 2;
+  }
+
   /* a filament bulb: glass over a coiled wire, on a screw base */
   function lamp(p, state, A, Z, flat, parent) {
     const meta = { part: p.id };
@@ -2274,6 +2405,11 @@ export function createModels(scene, B) {
     else if (p.type === "solar") solarPanel(p, A, Z, flat, yaw, parent);
     else if (p.type === "bicolor") bicolorLed(p, state, A, Z, flat, parent);
     else if (p.type === "servo") servoModel(p, state, legs, flat, yaw, parent);
+    else if (p.type === "ccap") ceramicCap(p, A, Z, flat, yaw, parent);
+    else if (p.type === "ecap") electrolytic(p, state, A, Z, flat, yaw, parent);
+    else if (p.type === "coil") coilModel(p, A, Z, flat, yaw, parent);
+    else if (p.type === "xup" || p.type === "xdown") transformer(p, legs, parent);
+    else if (p.type === "zener") zenerModel(p, A, Z, flat, yaw, parent);
     else if (p.type === "piezo") piezoDisc(p, A, Z, flat, yaw, parent);
     else if (p.type === "solenoid") solenoidModel(p, state, A, Z, flat, yaw, parent);
     else if (p.type === "relay") relayModel(p, state, legs, parent);

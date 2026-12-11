@@ -8,7 +8,7 @@
 import { nodeOf, wiper, isPost, kindOfHole, fxOf, inFx, legHoles, legsOf, familyOf, CELLS, CHIPS, cellOf } from "./circuit.js";
 import { PINS } from "./models.js";
 
-const SIZE = { piezo: 1.4, solenoid: 1.9, bicolor: 1.5, solar: 1.6, ntc: 1.9, ptc: 1.9, rain: 1.8, spdt: 1.6, slide: 1.6, breaker: 1.6, npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
+const SIZE = { ccap: 1, ecap: 1.2, coil: 1.9, zener: 1.2, piezo: 1.4, solenoid: 1.9, bicolor: 1.5, solar: 1.6, ntc: 1.9, ptc: 1.9, rain: 1.8, spdt: 1.6, slide: 1.6, breaker: 1.6, npn: 1.6, resistor: 2, knob: 2, pot: 2, led: 1.25, diode: 1.25, lamp: 1.3, buzzer: 1.4, motor: 1.4, ldr: 1.7, switch: 1.7, button: 1.7, voltmeter: 1.5, ammeter: 1.5, galvanometer: 1.5, dmm: 1.5, fuse: 1.6, wire: 0 };
 const LED_FILL = { red: "#e03131", yellow: "#f2b705", green: "#2f9e44", blue: "#1c7ed6" };
 const PAPER = "var(--surface-primary, #fffdf8)";
 const r2 = (n) => Math.round(n * 100) / 100;
@@ -78,7 +78,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const grow = (x, y, m = 0) => { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); y0 = Math.min(y0, y - m); y1 = Math.max(y1, y + m); };
 
-  const MANY = ["chip", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto"];
+  const MANY = ["chip", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown"];
   for (const p of parts) for (const h of (MANY.includes(p.type) ? legHoles(p) : [p.a, p.b])) touch(nodeOf(h), at(h));
 
   /* the batteries and controllers that something is wired to */
@@ -142,7 +142,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   for (const p of parts) {
     if (p.type === "chip") { chipBox(p, at, out, grow, burnt.has(p.id)); continue; }
     if (p.type === "dpdt") { dpdtSymbol(p, at, out, grow); continue; }
-    if (["rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto"].includes(p.type)) { pinBox(p, at, out, grow, { rgbcc: "RGB (CC)", rgbca: "RGB (CA)", seg7: "7-SEG", matrix: "5×7 DOTS", servo: "SERVO", relay: "RELAY", opto: "OPTO" }[p.type]); continue; }
+    if (["rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown"].includes(p.type)) { pinBox(p, at, out, grow, { rgbcc: "RGB (CC)", rgbca: "RGB (CA)", seg7: "7-SEG", matrix: "5×7 DOTS", servo: "SERVO", relay: "RELAY", opto: "OPTO", xup: "1 : 2", xdown: "2 : 1" }[p.type]); continue; }
     const A = at(p.a), Z = at(p.b);
     const len = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
     const s = p.type === "wire" ? 0 : Math.min(SIZE[p.type] || 1.4, Math.max(len - 0.25, 0.8));
@@ -153,7 +153,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
     const across = Math.abs(Z[0] - A[0]) >= Math.abs(Z[1] - A[1]);
     // values above, readings under, and a wiper's side kept clear
     const side = wipers.has(p.id) && across ? -wipers.get(p.id).side : words.has(p.id) ? 1 : -1;
-    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : p.type === "breaker" ? "0.5 A" : p.type === "ntc" ? "NTC" : p.type === "ptc" ? "PTC" : p.type === "rain" ? "rain" : p.type === "npn" ? "NPN" : words.get(p.id) || "";
+    const note = p.type === "resistor" || p.type === "knob" ? ohms(p.ohms) : p.type === "pot" ? "10 kΩ" : p.type === "fuse" ? "1 A" : p.type === "breaker" ? "0.5 A" : p.type === "ntc" ? "NTC" : p.type === "ptc" ? "PTC" : p.type === "rain" ? "rain" : p.type === "npn" ? "NPN" : p.type === "ccap" ? "100 nF" : p.type === "ecap" ? "1000 µF" : p.type === "coil" ? "1 H" : p.type === "zener" ? "5.1 V" : words.get(p.id) || "";
     const body = ["resistor", "knob", "pot", "fuse"].includes(p.type) ? s * 0.18 : ["led", "diode", "switch", "button", "buzzer"].includes(p.type) ? s * 0.35 : s / 2;
     if (note) out.text.push(across ? label(mid[0], mid[1] + side * (body + 0.18) + (side > 0 ? 0.42 : 0), note) : label(mid[0] + body + 0.3, mid[1] + 0.2, note, "start"));
     grow(mid[0], mid[1], s / 2 + 1);
@@ -310,6 +310,23 @@ function symbol(p, len, s, look, broken, wipe) {
         if (broken) g += `<path d="M${r2(-h * 0.7)} ${r2(-h * 0.7)}L${r2(h * 0.7)} ${r2(h * 0.7)}M${r2(-h * 0.7)} ${r2(h * 0.7)}L${r2(h * 0.7)} ${r2(-h * 0.7)}" stroke="#c92a2a"/>`;
         return g;
       }
+      case "ccap": case "ecap": {
+        // two plates; the electrolytic's − plate is curved, and its + side marked
+        const g = h * 0.22, k = h * 0.75;
+        const minus = p.type === "ecap" ? `<path d="M${r2(g + 0.25)} ${r2(-k)}Q${r2(g)} 0 ${r2(g + 0.25)} ${r2(k)}"/>` : `<path d="M${r2(g)} ${r2(-k)}V${r2(k)}"/>`;
+        return leads(len, g) + `<path d="M${r2(-g)} ${r2(-k)}V${r2(k)}"/>` + minus + (p.type === "ecap" ? `<g transform="translate(${r2(-g - 0.4)} ${r2(-k)})">${letter("+", deg, h * 0.6)}</g>` : "");
+      }
+      case "coil": {
+        const n = 4, w = h * 0.8, r = w / n;
+        let d = `M${r2(-w)} 0`;
+        for (let k = 0; k < n; k++) d += `A${r2(r)} ${r2(r)} 0 0 1 ${r2(-w + (2 * k + 2) * r)} 0`;
+        return leads(len, w) + `<path d="${d}"/>`;
+      }
+      case "zener": {
+        // a diode whose bar has the two little bent ends
+        const k = h * 0.55;
+        return leads(len, k) + `<path d="M${r2(-k)} ${r2(-k)}V${r2(k)}L${r2(k)} 0Z" fill="currentColor"/><path d="M${r2(k + 0.18)} ${r2(-k - 0.12)}L${r2(k)} ${r2(-k)}V${r2(k)}L${r2(k - 0.18)} ${r2(k + 0.12)}"/>`;
+      }
       case "piezo": {
         // the crystal between its two plates
         const w = h * 0.25;
@@ -317,7 +334,7 @@ function symbol(p, len, s, look, broken, wipe) {
       }
       case "solenoid": {
         // a coil (a row of loops) with the plunger's bar along it
-        const n = 4, w = h * 0.8, r = w / n / 2;
+        const n = 4, w = h * 0.8, r = w / n;
         let d = `M${r2(-w)} 0`;
         for (let k = 0; k < n; k++) d += `A${r2(r)} ${r2(r)} 0 0 1 ${r2(-w + (2 * k + 2) * r)} 0`;
         return leads(len, w) + `<path d="${d}"/><path d="M${r2(-w)} ${r2(r + 0.18)}H${r2(w * 1.2)}" stroke-width="0.14"/>`;

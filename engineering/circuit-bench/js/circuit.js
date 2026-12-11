@@ -101,6 +101,22 @@ export const OPTO = { on: 0.0008, off: 0.0005, ohms: 100 };
 let SERVO_CMD = {}; // a controller pin → the angle the code's servo block last asked for
 /** what the code has asked the servos for: { u3: 90 } */
 export const setServos = (cmd) => { SERVO_CMD = { ...cmd }; };
+/* Capacitors store charge: the current into one is C × how fast its volts change, so
+   it charges through a resistor over about R × C seconds. Ceramic: 100 nF (marked
+   104), either way round. Electrolytic: 100 µF or 1000 µF, + and − (reversed it
+   bursts). On a still bench (no time passing) a capacitor is a gap. */
+export const CAPS = { ccap: 100e-9, ecap: 1000e-6 };
+export const capOf = (p) => (p.type === "ecap" ? (p.uf ?? 1000) * 1e-6 : CAPS.ccap);
+/* A coil (a 1 H choke, 20 ohms of wire): its current cannot change in an instant, so
+   cut it off and it kicks back a high voltage to keep the current going. */
+export const COIL = { henry: 1, ohms: 20 };
+/* A small transformer: two coils on one iron core. Only a CHANGING current in the
+   primary makes volts in the secondary, n times as many (n: turns ratio): a steady
+   (DC) current gives nothing once it has settled. ratio 2: step up; 0.5: step down. */
+export const XFMR = { primary: 50, ratio: { xup: 2, xdown: 0.5 }, settle: 0.6, secondary: 10 };
+/* A 5.1 V zener diode: forward it is an ordinary diode (0.7 V); backward it holds
+   5.1 V across itself and lets the rest of the current through. */
+export const ZENER = { volts: 5.1, ohms: 5 };
 export const BREAKER = { ohms: 0.05, trips: 0.5, name: "0.5 A" };
 const SPDT = new Set(["spdt", "slide"]);
 /* boards whose holes take more than one leg, all joined there */
@@ -199,6 +215,12 @@ export function legsOf(p) {
   }
   if (p.type === "pot") return [{ hole: p.a }, { hole: p.b }, { hole: wiper(p) }];
   if (p.type === "servo") return [{ hole: p.a, pin: "−" }, { hole: wiper(p), pin: "+" }, { hole: p.b, pin: "S" }];
+  if (p.type === "xup" || p.type === "xdown") {
+    const m = holeAt(p.a), fx = fxOf(p.a);
+    if (!m) return [];
+    const c = +m[2], back = String.fromCharCode(m[1].charCodeAt(0) + 1);
+    return [{ hole: inFx(fx, m[1] + c), pin: "P1" }, { hole: inFx(fx, m[1] + (c + 2)), pin: "P2" }, { hole: inFx(fx, back + c), pin: "S1" }, { hole: inFx(fx, back + (c + 2)), pin: "S2" }];
+  }
   if (p.type === "relay" || p.type === "opto") {
     const m = holeAt(p.a), fx = fxOf(p.a);
     if (!m) return [];
@@ -245,6 +267,7 @@ export function inner(p) {
     return [...["a", "b", "c", "d", "e", "f", "g", "dp"].map((k) => led(k, at(k), coms[0].hole, "red")),
       { id: `${p.id}:com`, type: "wire", a: coms[0].hole, b: coms[1].hole, of: p.id }];
   }
+  if (p.type === "zener") return [{ id: `${p.id}:f`, type: "diode", a: p.a, b: p.b, of: p.id }, { id: `${p.id}:z`, type: "zen", a: p.b, b: p.a, of: p.id }];
   if (p.type === "servo") {
     // inside, its motor and driver between + and −; its signal input barely takes any current
     const legs = legsOf(p);
@@ -270,7 +293,7 @@ export const legHoles = (p) => legsOf(p).map((l) => l.hole);
 /* the one-way parts: the volts they use up before they let current by, then their resistance */
 const LED_DROPS = { red: 2, yellow: 2.1, green: 2.2, blue: 3, ir: 1.2 };
 const oneWay = (p) => (p.type === "led" ? [LED_DROPS[p.colour] || 2, 10]
-  : p.type === "diode" ? [0.7, 1] : p.type === "buzzer" ? [1.5, 200] : null);
+  : p.type === "diode" ? [0.7, 1] : p.type === "zen" ? [ZENER.volts, ZENER.ohms] : p.type === "buzzer" ? [1.5, 200] : null);
 export const LDR = { light: 300, dark: 50000 };
 /* A filament's resistance climbs about tenfold as it heats, so a cold bulb lets a
    rush of current through. hot: 1 is the bulb on 9 V. */
@@ -327,7 +350,7 @@ export function wiper(p) {
 const closes = (p) => p.type === "wire" || ((p.type === "switch" || p.type === "button") && p.on);
 const R_PIN = 25, PIN_VOLTS = 5, SIGNAL = ["u2", "u3", "u4", "u5"];
 /* the parts that burn out and are left open: LEDs are handled on their own */
-const BREAKS = new Set(["fuse", "chip", "npn", "breaker", "servo"]);
+const BREAKS = new Set(["fuse", "chip", "npn", "breaker", "servo", "ecap"]);
 /* which board, battery or controller a hole is on ("" for the first), and its name there */
 export const fxOf = (hole) => { const i = hole.indexOf("/"); return i < 0 ? "" : hole.slice(0, i); };
 export const localOf = (hole) => hole.slice(hole.indexOf("/") + 1);
@@ -499,6 +522,14 @@ function voltages(parts, on, pins, dyn, st = { npn: new Map(), outs: new Map() }
       if (outs) for (const [pin, high] of outs) join(node(pin)[0], high ? vcc : gnd, 1 / R_OUT);
       continue;
     }
+    if (p.type === "xup" || p.type === "xdown") {
+      // the primary draws current; the secondary gives n × the primary's change (a step behind)
+      const legs = legsOf(p), node = (pin) => at(nodeOf(legs.find((l) => l.pin === pin).hole));
+      const n = XFMR.ratio[p.type], hp = dyn.xf?.get(p.id)?.hp || 0;
+      join(node("P1"), node("P2"), 1 / XFMR.primary);
+      source(node("S1"), node("S2"), n * hp, XFMR.secondary * n * n);
+      continue;
+    }
     if (p.type === "relay" || p.type === "opto") {
       const legs = legsOf(p), node = (pin) => at(nodeOf(legs.find((l) => l.pin === pin).hole));
       if (p.type === "relay") {
@@ -514,6 +545,18 @@ function voltages(parts, on, pins, dyn, st = { npn: new Map(), outs: new Map() }
       continue;
     }
     const x = at(nodeOf(p.a)), y = at(nodeOf(p.b));
+    if (p.type in CAPS) {
+      // backward Euler: a conductance C/dt with the charge it had pushing back
+      if (dyn.dt) { const g = capOf(p) / dyn.dt, v0 = dyn.caps?.get(p.id) || 0; join(x, y, g); feed(x, g * v0); feed(y, -g * v0); }
+      else join(x, y, 1e-9);
+      continue;
+    }
+    if (p.type === "coil") {
+      // its wire's resistance in series with L: the current it carried keeps going
+      if (dyn.dt) { const g = 1 / (COIL.ohms + COIL.henry / dyn.dt), i0 = dyn.coils?.get(p.id) || 0, keep = g * (COIL.henry / dyn.dt) * i0; join(x, y, g); feed(x, -keep); feed(y, keep); }
+      else join(x, y, 1 / COIL.ohms);
+      continue;
+    }
     if (p.type === "pot") {
       // the track from end to end, cut in two where the wiper touches it
       const w = at(nodeOf(wiper(p))), t = p.turn ?? 0.5;
@@ -651,6 +694,17 @@ function steady(all, burnt, pins, dyn) {
   if (!settled) V = voltages(parts, on, pins, dyn, st); // the volts as the parts were left
   const stamped = st.outs;
   const state = new Map(), loads = new Map(), meters = new Map(), fuses = new Map(), dmms = new Map(), piezos = new Map();
+  // capacitors' volts, coils' currents, transformers' primary volts: what step() carries on from
+  const caps = new Map(), coils = new Map(), xfIn = new Map(), zeners = new Map();
+  for (const p of parts) {
+    if (p.type in CAPS) caps.set(p.id, V(nodeOf(p.a)) - V(nodeOf(p.b)));
+    if (p.type === "coil") {
+      const across = V(nodeOf(p.a)) - V(nodeOf(p.b));
+      coils.set(p.id, dyn.dt ? (across + (COIL.henry / dyn.dt) * (dyn.coils?.get(p.id) || 0)) / (COIL.ohms + COIL.henry / dyn.dt) : across / COIL.ohms);
+    }
+    if (p.type === "xup" || p.type === "xdown") { const legs = legsOf(p), v = (pin) => V(nodeOf(legs.find((l) => l.pin === pin).hole)); xfIn.set(p.id, { p: v("P1") - v("P2"), s: v("S1") - v("S2") }); }
+  }
+  for (const p of all) if (p.type === "zener" && !burnt.has(p.id)) zeners.set(p.id, V(nodeOf(p.b)) - V(nodeOf(p.a)));
   // which nodes are joined by wires (and closed switches): one piece of metal
   const root = new Map(), find = (n) => { while (root.has(n) && root.get(n) !== n) n = root.get(n); return n; };
   for (const p of parts) if (closes(p)) root.set(find(nodeOf(p.a)), find(nodeOf(p.b)));
@@ -718,8 +772,8 @@ function steady(all, burnt, pins, dyn) {
   const drawn = V.cells.map((fx) => ({ fx, amps: st.cc.has(fx) ? PSU.limit : (cellOf(fx).volts - (V(inFx(fx, "bat+")) - V(inFx(fx, "bat-")))) / cellOf(fx).ohms }));
   return {
     leds: state,
-    loads, meters, fuses, dmms, piezos, servos, relays: st.relay, optos: st.opto,
-    coils: new Map(relays.map((p) => { const legs = legsOf(p), v = (pin) => V(nodeOf(legs.find((l) => l.pin === pin).hole)); return [p.id, Math.abs(v("L1") - v("L2"))]; })),
+    loads, meters, fuses, dmms, piezos, servos, relays: st.relay, optos: st.opto, caps, coils, xfIn, zeners,
+    relayCoils: new Map(relays.map((p) => { const legs = legsOf(p), v = (pin) => V(nodeOf(legs.find((l) => l.pin === pin).hole)); return [p.id, Math.abs(v("L1") - v("L2"))]; })),
     battery: Math.max(...drawn.map((d) => d.amps)),
     cellShort: drawn.some((d) => !cellOf(d.fx).psu && !cellOf(d.fx).fgen && d.amps > Math.min(1, 0.8 * cellOf(d.fx).volts / cellOf(d.fx).ohms)),
     // each power supply: the volts and amps on its meters, and whether it is holding its current limit
@@ -736,6 +790,18 @@ function steady(all, burnt, pins, dyn) {
 export function step(parts, res, dyn, dt) {
   let moving = false;
   const temps = new Map(dyn.temps), spins = new Map(dyn.spins);
+  const caps = new Map(dyn.caps || []), coils = new Map(dyn.coils || []), xf = new Map(dyn.xf || []);
+  if (res) {
+    for (const [id, v] of res.caps || []) { if (Math.abs(v - (caps.get(id) || 0)) > 0.005) moving = true; caps.set(id, v); }
+    for (const [id, i] of res.coils || []) { if (Math.abs(i - (coils.get(id) || 0)) > 1e-4) moving = true; coils.set(id, i); }
+    // a transformer passes change: its memory fades over XFMR.settle seconds
+    const a = XFMR.settle / (XFMR.settle + dt);
+    for (const [id, v] of res.xfIn || []) {
+      const was = xf.get(id) || { vin: v.p, hp: 0 }, hp = a * (was.hp + v.p - was.vin);
+      if (Math.abs(hp) > 0.01 || Math.abs(hp - was.hp) > 0.01) moving = true;
+      xf.set(id, { vin: v.p, hp });
+    }
+  }
   for (const p of parts) {
     const load = res?.loads.get(p.id);
     const amps = load ? load.current : 0;
@@ -760,7 +826,7 @@ export function step(parts, res, dyn, dt) {
       spins.set(p.id, next);
     }
   }
-  return { dyn: { temps, spins }, moving };
+  return { dyn: { temps, spins, caps, coils, xf, dt: dyn.dt }, moving };
 }
 
 function motorStep(s, amps, dt) {
@@ -772,8 +838,9 @@ function motorStep(s, amps, dt) {
 
 /** Where every bulb and motor ends up if the bench is left as it is. */
 export function settle(parts, burnt = new Set(), pins = {}) {
-  let dyn = { temps: new Map(), spins: new Map() };
-  if (!parts.some((p) => p.type === "lamp" || p.type === "motor")) return dyn;
+  const timed = parts.some((p) => p.type in CAPS || p.type === "coil" || p.type === "xup" || p.type === "xdown");
+  let dyn = { temps: new Map(), spins: new Map(), ...(timed ? { dt: 0.02 } : {}) };
+  if (!timed && !parts.some((p) => p.type === "lamp" || p.type === "motor")) return dyn;
   for (let k = 0; k < 600; k++) {
     const res = steady(parts, burnt, pins, dyn);
     const next = step(parts, res, dyn, 0.02);
@@ -800,7 +867,8 @@ export function simulate(parts, burnt = new Set(), pins = {}, dyn = null) {
     const chip = [...res.chips].find(([id, c]) => (parts.find((p) => p.id === id)?.chip !== "nano") && (c.supply > CHIP_VOLTS.max || c.supply < -0.5));
     const npn = [...res.npns].find(([, t]) => t.ic > NPN.maxC || t.ib > NPN.maxB);
     const servo = [...res.servos].find(([, v]) => v.volts > SERVO.max || v.volts < -0.5);
-    const worst = fuse || chip || npn || servo || [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
+    const ecap = [...res.caps].find(([id, v]) => v < -1 && parts.find((p) => p.id === id)?.type === "ecap");
+    const worst = fuse || chip || npn || servo || ecap || [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
     if (!worst) break;
     broken.add(worst[0]);
     fresh.push(worst[0]);
@@ -838,8 +906,21 @@ function chipWords(parts, res) {
     } else if (t && legHoles(p).every((h) => used.get(nodeOf(h)) > 1)) {
       out.push("The transistor is off: its base (B, the middle leg) needs about 0.7 V more than its emitter (E) before current can go from C to E.");
     }
+    if (p.type in CAPS && Math.abs(res.caps?.get(p.id) || 0) > 0.05) {
+      const v = res.caps.get(p.id), uf = capOf(p) * 1e6;
+      out.push(`The ${uf >= 1 ? `${uf} µF` : `${Math.round(uf * 1000)} nF`} capacitor has ${Math.abs(v).toFixed(2)} V across it${Math.abs(v) > 0.05 ? ": it is holding charge" : ""}. Current flows into a capacitor only while its volts are changing; once charged, it is a gap.`);
+    }
+    if (p.type === "zener" && res.zeners?.has(p.id)) {
+      const v = res.zeners.get(p.id);
+      if (v > ZENER.volts - 0.2) out.push(`The zener is holding ${v.toFixed(2)} V across itself: backward, it lets just enough current through to keep its 5.1 V. That is how it steadies a voltage.`);
+    }
+    if ((p.type === "xup" || p.type === "xdown") && res.xfIn?.has(p.id)) {
+      const io = res.xfIn.get(p.id);
+      out.push(Math.abs(io.s) > 0.2 ? `The transformer's secondary has ${io.s.toFixed(1)} V right now (its primary ${io.p.toFixed(1)} V): it steps the CHANGE ${p.type === "xup" ? "up, 1 : 2" : "down, 2 : 1"}.`
+        : Math.abs(io.p) > 0.5 ? "The transformer's primary has a steady voltage, so its secondary has none: only a changing current makes the iron core's magnetism change, and only that makes volts in the other coil. Feed it AC from the function generator." : "");
+    }
     if (p.type === "relay" && res.relays) {
-      const coil = res.coils?.get(p.id) || 0;
+      const coil = res.relayCoils?.get(p.id) || 0;
       out.push(res.relays.has(p.id) ? "The relay has clicked over: current in its coil makes a magnet that pulls the switch, so COM is joined to NO now."
         : coil > 1 ? `The relay is resting: its coil gets only ${coil.toFixed(1)} V, and it needs 3.75 V to pull in. A controller pin cannot give the 70 mA a relay coil takes: let the pin switch a transistor, and the transistor switch the coil (with a diode across the coil, pointing to +, for the kick it gives when it lets go).`
           : "The relay is resting: no current in its coil, so COM is joined to NC.");
@@ -881,6 +962,8 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (fuseGone) return say("warn", "The fuse blew! Far more current than 1 amp tried to go through it, so its thin wire melted and opened the circuit before anything else could get hot. Find the short, then tap the fuse to fit a new one.");
   const gone = parts.find((p) => (p.type === "chip" || p.type === "npn") && (burnt.has(p.id) || res.burntNow.includes(p.id)));
   const gen = [...new Set(parts.flatMap((p) => legsOf(p).map(({ hole }) => hole)).filter((h) => isPost(h) && kindOfHole(h) === "battery" && cellOf(fxOf(h)).fgen).map(fxOf))].map(cellOf)[0];
+  const popped = parts.find((p) => p.type === "ecap" && (burnt.has(p.id) || res.burntNow.includes(p.id)));
+  if (popped) return say("warn", "The electrolytic capacitor burst! It was the wrong way round: its − leg (the side with the stripe) must go toward −. Backwards, the thin layer inside that makes it work breaks down, it heats and its top vents. Tap it to fit a new one, the right way round.");
   const servoGone = parts.find((p) => p.type === "servo" && (burnt.has(p.id) || res.burntNow.includes(p.id)));
   if (servoGone) return say("warn", "The servo burnt out: it takes 4 to 7 V, and that was too much (or + and − were swapped). Power it from the controller's 5 V pin, then tap it to fit a new one.");
   if (gone?.type === "npn") return say("warn", "The transistor burnt out: far too much current went through it. Always put a resistor (1 kΩ or so) in the wire to its base, and never join its legs straight across the battery. Tap it to fit a new one.");
@@ -954,6 +1037,8 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
     spring: "On a spring board, leads are joined only when they are pushed into the same spring.",
     logic: "Holes a to e in one column are joined, and so are f to j; the rails carry the trainer's 5 V.",
   }[[...kinds][0]];
+  const full = [...(res.caps || new Map())].find(([, v]) => Math.abs(v) > 0.5);
+  if (full) return say("info", `The capacitor has charged up to ${Math.abs(full[1]).toFixed(1)} V, so no more current flows: a full capacitor is a gap. While it was filling, current flowed (and an LED in the loop flashed, then faded). To see it empty, take away the battery's wire and join its end to where the battery's other wire was: the stored charge flows back out through the loop.`);
   return say("info", `No light yet. Follow the path with your finger: from + through every part and back to −. Where is the gap? ${how}`);
 }
 
@@ -1041,6 +1126,8 @@ export const CHALLENGES = [
     met: (parts, res, burnt, pins) => Object.keys(pins).length > 0 && (res.relays?.size || 0) > 0 && working(res, "lamp").length + working(res, "motor").length > 0,
   },
   { id: "opto", title: "Light an LED through an optocoupler: two circuits joined only by light", met: (parts, res) => (res.optos?.size || 0) > 0 && lit(res).length > 0 },
+  { id: "charge", title: "Charge a 1000 µF capacitor through a resistor until it holds over 5 V", met: (parts, res) => [...(res.caps || new Map())].some(([id, v]) => v > 5 && parts.find((p) => p.id === id)?.type === "ecap") },
+  { id: "zener", title: "Steady a voltage: a zener holding 5.1 V, measured with a voltmeter", met: (parts, res) => [...(res.zeners || new Map()).values()].some((v) => v > 4.9 && v < 5.4) && [...res.meters].some(([id, v]) => parts.find((p) => p.id === id)?.type === "voltmeter" && v > 4.9 && v < 5.4) },
   { id: "breaker", title: "Trip the circuit breaker with too much current, then reset it", met: (parts, res, burnt) => parts.some((p) => p.type === "breaker" && (burnt.has(p.id) || res.burntNow.includes(p.id))) },
 ];
 

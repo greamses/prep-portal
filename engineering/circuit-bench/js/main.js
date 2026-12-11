@@ -12,14 +12,15 @@ import { drawDiagram } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { servo: 2, piezo: 2, solenoid: 3, bicolor: 1, rgbcc: 3, rgbca: 3, spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
+const SPAN = { ccap: 1, ecap: 2, coil: 3, zener: 4, servo: 2, piezo: 2, solenoid: 3, bicolor: 1, rgbcc: 3, rgbca: 3, spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
 /* the parts whose legs are fixed in a row: they move whole */
-const RIGID = ["pot", "npn", "chip", "spdt", "slide", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto"];
+const RIGID = ["pot", "npn", "chip", "spdt", "slide", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown"];
 /* parts that sit across the middle gap (legs in rows e and f), and how many columns long */
-const STRADDLE = { chip: (v) => chipSpan(v.chip), dpdt: () => 3, seg7: () => 5, matrix: () => 7, relay: () => 3, opto: () => 2 };
+const STRADDLE = { chip: (v) => chipSpan(v.chip), dpdt: () => 3, seg7: () => 5, matrix: () => 7, relay: () => 3, opto: () => 2, xup: () => 3, xdown: () => 3 };
 const straddles = (type) => type in STRADDLE;
 /* parts a tap fits new once they have burnt out or tripped */
-const RENEW = ["fuse", "chip", "npn", "breaker", "servo"];
+const TIMED = ["ccap", "ecap", "coil", "xup", "xdown"]; // parts whose state runs on in time
+const RENEW = ["fuse", "chip", "npn", "breaker", "servo", "ecap"];
 const TURNS = [100, 1000, 4700, 10000]; // what the dimmer knob clicks through
 const SIDED = ["led", "buzzer", "diode"];
 const IDLE = "Drag a part onto the board. For power, drop a wire on a battery stud, then drag its other end into a hole.";
@@ -70,6 +71,12 @@ const TOOLS = {
   rgbca: "An RGB LED, common anode: red, green and blue LEDs in one dome. Legs: R, the long common one (+), G, B. Join each colour's leg to − through its own resistor; mix them to make other colours (all three: white).",
   seg7: "A 7-segment display, common cathode: seven LED bars a to g (and a decimal point) make any figure. It sits across the middle gap. Its middle legs (−) go to −; light a segment by feeding its leg from + through a resistor.",
   matrix: "A 5×7 dot matrix: 35 LEDs in rows and columns. It sits across the middle gap. The front legs are the 7 rows (+), the back legs the 5 columns (−): feed a row through a resistor and join a column to −, and that dot lights.",
+  ccap: "A ceramic capacitor, 100 nF (marked 104: 10 and four noughts, in pF). It stores a little charge; either way round. So small it fills in a blink, so its job is smoothing fast wiggles.",
+  ecap: "An electrolytic capacitor, 1000 µF: it stores charge, filling through a resistor over about R × C seconds and emptying the same way. The stripe marks the − leg: put it the wrong way round and it bursts.",
+  coil: "A coil (inductor, 1 H): wire wound on an iron core. The current in it cannot change in an instant: switch it off and it kicks back a high voltage to keep the current going for a moment.",
+  xup: "A step-up transformer (1 : 2): two coils on one iron core, across the middle gap. Primary at the front, secondary at the back. Only CHANGING current in the primary makes volts in the secondary, twice as many: feed it AC.",
+  xdown: "A step-down transformer (2 : 1): two coils on one iron core, across the middle gap. Primary at the front, secondary at the back. AC in the primary gives AC at half the volts in the secondary.",
+  zener: "A 5.1 V zener diode: forward it is an ordinary diode. Put it in backward (its band toward +) with a resistor and it holds 5.1 V across itself, a steady voltage from a bigger one.",
   servo: "A servo: a motor with a gearbox and a sensor that turns its arm to an angle (0 to 180°) and holds it there. Legs: − (brown), + (red, 4 to 7 V: the 5 V pin), S (the signal). The angle comes from pulses on S: use the turn servo block in Code.",
   piezo: "A piezo speaker: a brass disc with a crystal layer that bends when volts are put across it. A steady voltage only bends it once; it clicks each time the volts change, so it needs AC, or a pin switched on and off.",
   solenoid: "A solenoid: a coil of wire round a steel plunger. Enough current (about 0.12 A) makes the coil a magnet that snaps the plunger in; a spring pushes it out again. Door locks and pinball flippers work like this.",
@@ -224,8 +231,9 @@ function gather() {
 }
 function live(dt) {
   if (!bench) return false;
-  const waving = running && fixtures.some((f) => f.kind === "fgen");
-  if (waving) setClock(clock += dt);
+  const waving = running && (fixtures.some((f) => f.kind === "fgen") || parts.some((p) => TIMED.includes(p.type)));
+  if (running && fixtures.some((f) => f.kind === "fgen")) setClock(clock += dt);
+  dyn.dt = Math.min(dt, 0.05); // capacitors and coils step on with the frames
   for (const p of parts) if (p.type === "lamp" && !dyn.temps.has(p.id)) dyn.temps.set(p.id, 0); // a new bulb starts cold
   const now = running ? simulate(parts, burnt, pins, dyn) : null;
   const next = step(parts, now, dyn, dt);

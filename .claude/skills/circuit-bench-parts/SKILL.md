@@ -84,7 +84,7 @@ Batch 2 ✔: SPDT, DPDT (straddles e/f like a chip), slide switch, resettable br
 Batch 3 ✔: function generator (fixture "fgen", ±5 V behind 50 Ω, tap cycles FGEN.modes; time = setClock() from main live()), solar panel (emf+ohms by light, tap), NTC/PTC (thermOhms, tap temp), rain plate (RAIN.ohms, tap wet)
 Batch 4 ✔: bi-colour LED, RGB LED (rgbcc / rgbca, 4 legs in a row), 7-segment (seg7, CC, straddles 5), 5×7 dot matrix (straddles 7). Many-LED parts open up via `inner(p)` into LEDs "id:key"; main `gather()` folds them back into `look.inner`
 Batch 5 ✔: servo (3 legs −,+,S; code block cb_servo → servos map → setServos; angle kept on p.angle), piezo (clicks on change, listen()), solenoid (load, pulls >0.12 A), relay (straddles 3, st.relay pass, click), optocoupler (straddles 2, inner IR LED + st.opto pass)
-Batch 6: ceramic + electrolytic capacitor, inductor, transformer up/down, zener (rectifier diode exists)
+Batch 6 ✔: ccap/ecap (backward-Euler companions, dyn.caps), coil (dyn.coils), xup/xdown (straddle 3; secondary = n × high-passed primary, dyn.xf), zener (inner: diode + "zen" reverse valve). TIME: anything stateful needs dyn.dt — main.live sets it per frame, settle() uses 0.02; step() must carry every dyn map AND dt on. LEDs follow time via live()'s relight path (`waving` covers TIMED parts). Result keys are one namespace: never reuse a key (relay coil volts are `relayCoils`, coil amps `coils`).
 Batch 7: PNP, N-MOSFET, 555 timer, more 7400 gates, op-amp LM741/LM358, BCD→7-seg decoder
 Batch 8: mini oscilloscope / logic analyser, logic probe
 Update this list as batches land.
