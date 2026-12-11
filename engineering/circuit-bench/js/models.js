@@ -717,115 +717,163 @@ export function createModels(scene, B) {
   }
 
   /* ── meters ─────────────────────────────────────────────────── */
-  /* the printed face of a moving-coil meter: an arc of marks, the numbers, the
-     unit; the zero in the middle for the galvanometer */
+  const SWING = 0.85; // radians each side of the middle of the scale
+  const FACE = { w: 3.1, h: 1.7 }; // the printed scale, on the sloping front
+  const ARC = { y: 0.95, r: 0.74 }; // the needle's pivot (down from the top) and reach, as parts of the face's height
+
+  /* the printed scale of a moving-coil meter: a mirror strip under the marks so
+     the needle is read straight on, fine marks, the numbers, what it measures */
   const faces = new Map();
   function meterFace(kind) {
     if (faces.has(kind)) return faces.get(kind);
-    const { full, from, unit } = METERS[kind];
-    const m = painted(`face-${kind}`, 512, 320, (g, w, h) => {
-      g.fillStyle = "#f6f1e3";
+    const { full, from, unit, steps, name, note } = METERS[kind];
+    const m = painted(`face-${kind}`, 1024, Math.round(1024 * FACE.h / FACE.w), (g, w, h) => {
+      g.fillStyle = "#f7f3e8";
       g.fillRect(0, 0, w, h);
-      const cx = w / 2, cy = h * 0.92, r = h * 0.72;
+      const cx = w / 2, cy = h * ARC.y, r = h * ARC.r;
+      const at = (k) => -Math.PI / 2 - SWING + (2 * SWING * k) / steps;
+      // the mirror: a silvery band just inside the marks
+      const band = g.createLinearGradient(0, cy - r, 0, cy - r * 0.8);
+      band.addColorStop(0, "#e9edf2");
+      band.addColorStop(0.5, "#aab2bd");
+      band.addColorStop(1, "#dfe4ea");
+      g.fillStyle = band;
+      g.beginPath();
+      g.arc(cx, cy, r * 0.93, at(0), at(steps));
+      g.arc(cx, cy, r * 0.86, at(steps), at(0), true);
+      g.fill();
       g.strokeStyle = "#17161a";
       g.fillStyle = "#17161a";
-      g.lineWidth = 4;
+      g.lineWidth = 3;
       g.beginPath();
-      g.arc(cx, cy, r, -Math.PI / 2 - SWING, -Math.PI / 2 + SWING);
+      g.arc(cx, cy, r, at(0), at(steps));
       g.stroke();
-      const steps = 20;
       g.textAlign = "center";
-      g.font = `700 30px ${FONT}`;
+      g.font = `600 ${Math.round(h * 0.075)}px Arial, Helvetica, sans-serif`;
       for (let k = 0; k <= steps; k++) {
-        const a = -Math.PI / 2 - SWING + (2 * SWING * k) / steps, big = k % 4 === 0;
-        g.lineWidth = big ? 4 : 2;
+        const a = at(k), big = k % 10 === 0, mid = k % 5 === 0;
+        const len = big ? 0.13 : mid ? 0.09 : 0.055;
+        g.lineWidth = big ? 4 : mid ? 3 : 2;
         g.beginPath();
         g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-        g.lineTo(cx + Math.cos(a) * (r - (big ? 26 : 14)), cy + Math.sin(a) * (r - (big ? 26 : 14)));
+        g.lineTo(cx + Math.cos(a) * r * (1 + len), cy + Math.sin(a) * r * (1 + len));
         g.stroke();
         if (big) {
           const v = from + ((full - from) * k) / steps;
-          g.fillText(String(+v.toFixed(1)), cx + Math.cos(a) * (r - 52), cy + Math.sin(a) * (r - 52) + 10);
+          g.fillText(String(+v.toFixed(2)), cx + Math.cos(a) * r * 1.27, cy + Math.sin(a) * r * 1.27 + h * 0.025);
         }
       }
-      // the mirror strip that stops a reading being taken from the side
-      g.fillStyle = "#c9ccd2";
-      g.beginPath();
-      g.arc(cx, cy, r + 14, -Math.PI / 2 - SWING, -Math.PI / 2 + SWING);
-      g.arc(cx, cy, r + 6, -Math.PI / 2 + SWING, -Math.PI / 2 - SWING, true);
-      g.fill();
-      g.fillStyle = kind === "voltmeter" ? "#1c6fd1" : kind === "ammeter" ? "#c92a2a" : "#2b8a3e";
-      g.font = `800 64px ${FONT}`;
-      g.fillText(kind === "galvanometer" ? "G" : unit, cx, cy - r * 0.38);
-    }, { rough: 0.6 });
+      // what it measures, and the small print a real one carries
+      g.fillStyle = kind === "voltmeter" ? "#1c5fb8" : kind === "ammeter" ? "#b3261e" : "#2b7a3b";
+      g.font = `800 ${Math.round(h * 0.15)}px Arial, Helvetica, sans-serif`;
+      g.fillText(kind === "galvanometer" ? "G" : unit, cx, cy - r * 0.42);
+      g.fillStyle = "#3a3936";
+      g.font = `600 ${Math.round(h * 0.05)}px Arial, Helvetica, sans-serif`;
+      g.fillText(name, cx, cy - r * 0.2);
+      g.textAlign = "left";
+      g.fillText(note, w * 0.05, h * 0.93);
+      g.textAlign = "right";
+      g.fillText("CLASS 2.5  ⊓", w * 0.95, h * 0.93);
+    }, { rough: 0.55 });
     faces.set(kind, m);
     return m;
   }
-  const SWING = 0.85; // radians each side of the middle of the scale
 
-  /* the number in the little window under the face */
-  const readouts = new Map();
-  function readout(text) {
-    if (!readouts.has(text)) {
-      readouts.set(text, painted(`lcd-${text}`, 256, 72, (g, w, h) => {
-        g.fillStyle = "#9fb59a";
-        g.fillRect(0, 0, w, h);
-        g.fillStyle = "#17261a";
-        g.font = `700 46px ${FONT}`;
-        g.textAlign = "center";
-        g.fillText(text, w / 2, h * 0.72);
-      }, { rough: 0.3 }));
+  /* a solid with this side view ([z, y] going round), `w` across */
+  function prism(profile, w, material, meta, parent) {
+    const pos = [], nor = [], idx = [];
+    const n = profile.length;
+    const cz = profile.reduce((t, [z]) => t + z, 0) / n, cy = profile.reduce((t, [, y]) => t + y, 0) / n;
+    for (const sx of [-1, 1]) {
+      const base = pos.length / 3;
+      profile.forEach(([z, y]) => { pos.push(sx * w / 2, y, z); nor.push(sx, 0, 0); });
+      for (let k = 2; k < n; k++) idx.push(base, base + k - 1, base + k);
     }
-    return readouts.get(text);
+    for (let k = 0; k < n; k++) {
+      const [z0, y0] = profile[k], [z1, y1] = profile[(k + 1) % n];
+      let nz = y1 - y0, ny = -(z1 - z0);
+      const len = Math.hypot(nz, ny);
+      nz /= len; ny /= len;
+      if (nz * ((z0 + z1) / 2 - cz) + ny * ((y0 + y1) / 2 - cy) < 0) { nz = -nz; ny = -ny; }
+      const base = pos.length / 3;
+      for (const [z, y] of [[z0, y0], [z1, y1]]) for (const sx of [-1, 1]) { pos.push(sx * w / 2, y, z); nor.push(0, ny, nz); }
+      idx.push(base, base + 1, base + 3, base, base + 3, base + 2);
+    }
+    const mesh = new B.Mesh("case", scene);
+    Object.assign(new B.VertexData(), { positions: pos, normals: nor, indices: idx }).applyToMesh(mesh);
+    const material2 = material;
+    material2.backFaceCulling = false;
+    return fit(mesh, material2, meta, parent);
   }
-  const shown = (kind, v) => {
-    const { unit } = METERS[kind];
-    if (v === undefined) return `0.0 ${unit}`;
-    const a = Math.abs(v);
-    return `${a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : v.toFixed(2)} ${unit}`;
-  };
 
-  /* a school meter: a sloping face with a needle, the reading in a window, and
-     a red + and a black − terminal with their leads down to the board */
-  function meter(p, state, A, Z, flat, yaw, parent) {
+  /* a binding post: an insulated collar in its colour, a knurled nut, a brass screw */
+  function post(at, colour, meta, parent) {
+    cyl(0.5, 0.26, V(at.x, at.y + 0.13, at.z), mat(colour, { rough: 0.3 }), meta, parent);
+    cyl(0.42, 0.24, V(at.x, at.y + 0.38, at.z), mat(colour, { rough: 0.3 }), meta, parent, 14);
+    cyl(0.16, 0.3, V(at.x, at.y + 0.6, at.z), brass(), meta, parent);
+    cyl(0.3, 0.06, V(at.x, at.y + 0.5, at.z), brass(), meta, parent);
+  }
+
+  /* a school moving-coil meter: a moulded case with a sloping front, the scale
+     under a window, the needle on its pivot, a zero screw, two binding posts on
+     the ledge, and test leads down to the board. The bench swings the needle. */
+  function meter(p, A, Z, flat, yaw, parent) {
     const meta = { part: p.id };
     const mid = A.add(Z).scale(0.5);
-    const y = TOP + 0.35;
-    for (const [end, at, s, colour] of [["a", A, -1, "#d62828"], ["b", Z, 1, "#232126"]]) {
-      const x = mid.x + flat.x * 1.55 * s, z = mid.z + flat.z * 1.55 * s;
-      tube([at, V(at.x, TOP + 0.4, at.z), V(x, y + 0.9, z), V(x, y + 1.25, z)], 0.1, mat(colour, { rough: 0.35 }), { ...meta, end }, parent);
-    }
-    const body = group(V(mid.x, y, mid.z), parent);
+    const W = 3.6;
+    const body = group(V(mid.x, TOP + 0.12, mid.z), parent);
     body.rotation.y = yaw;
-    const shell = slab(3.7, 2.6, 1.3, 0.25, { side: mat("#23252b", { rough: 0.5 }), bevel: 0.1 });
-    for (const m of [shell.sides, shell.cap]) { m.parent = body; m.metadata = meta; }
-    // the terminals on top, + red and − black
-    for (const [x, colour] of [[-1.55, "#d62828"], [1.55, "#232126"]]) {
-      cyl(0.45, 0.35, V(x, 1.47, 0.85), mat(colour, { rough: 0.3 }), meta, body);
-      cyl(0.18, 0.2, V(x, 1.72, 0.85), brass(), meta, body);
+    const LEDGE = { z: -1.35, y: 0.62, back: -0.85 }, TOPZ = 0.5, H = 2.25, BACK = 1.35;
+    const bakelite = mat("#2b2d32", { rough: 0.42 });
+    prism([[LEDGE.z, 0], [BACK, 0], [BACK, H], [TOPZ, H], [LEDGE.back, LEDGE.y], [LEDGE.z, LEDGE.y]], W, bakelite, meta, body);
+    for (const x of [-1.5, 1.5]) for (const z of [-1.1, 1.1]) cyl(0.32, 0.12, V(x, -0.06, z), black(), meta, body);
+    // the sloping front: its middle, which way it leans, how long it is
+    const dz = TOPZ - LEDGE.back, dy = H - LEDGE.y, slope = Math.hypot(dz, dy), lean = Math.asin(dz / slope);
+    const front = group(V(0, (H + LEDGE.y) / 2, (TOPZ + LEDGE.back) / 2), body);
+    front.rotation.x = lean;
+    const y0 = 0.14; // the window sits a little above the middle; the zero screw goes under it
+    const face = B.MeshBuilder.CreatePlane("face", { width: FACE.w, height: FACE.h }, scene);
+    face.position = V(0, y0, -0.012);
+    fit(face, meterFace(p.type), meta, front);
+    // the black cover over the bottom of the scale, where the coil and pivot are
+    box(FACE.w, 0.34, 0.05, V(0, y0 - FACE.h / 2 + 0.17, -0.04), mat("#141418", { rough: 0.5 }), meta, front);
+    // the window's frame and its glass
+    const rim = mat("#1b1c20", { rough: 0.3 });
+    box(FACE.w + 0.2, 0.1, 0.12, V(0, y0 + FACE.h / 2 + 0.05, -0.05), rim, meta, front);
+    box(FACE.w + 0.2, 0.1, 0.12, V(0, y0 - FACE.h / 2 - 0.05, -0.05), rim, meta, front);
+    for (const x of [-1, 1]) box(0.1, FACE.h + 0.2, 0.12, V(x * (FACE.w / 2 + 0.05), y0, -0.05), rim, meta, front);
+    const glass = B.MeshBuilder.CreatePlane("glass", { width: FACE.w, height: FACE.h }, scene);
+    glass.position = V(0, y0, -0.1);
+    fit(glass, mat("#dfeef5", { rough: 0.03, alpha: 0.16, metal: 0.1 }), meta, front);
+    // the needle: a knife edge with a counterweight, turned by the bench
+    const pivot = group(V(0, y0 + FACE.h / 2 - FACE.h * ARC.y, -0.05), front);
+    pivot.metadata = { needle: p.id, swing: SWING };
+    const reach = FACE.h * ARC.r;
+    box(0.03, reach * 0.72, 0.012, V(0, reach * 0.36 + 0.1, 0), mat("#16151a"), meta, pivot);
+    const tip = B.MeshBuilder.CreateCylinder("tip", { diameterTop: 0, diameterBottom: 0.03, height: reach * 0.3, tessellation: 4 }, scene);
+    tip.position = V(0, reach * 0.87, 0);
+    fit(tip, mat("#b3261e"), meta, pivot);
+    box(0.09, 0.12, 0.03, V(0, -0.02, 0), mat("#16151a"), meta, pivot); // its counterweight, behind the cover
+    // the zero-adjust screw, under the window
+    const screw = cyl(0.26, 0.08, V(0, y0 - FACE.h / 2 - 0.25, -0.04), mat("#1f2024", { rough: 0.4 }), meta, front);
+    screw.rotation.x = Math.PI / 2;
+    box(0.2, 0.03, 0.03, V(0, y0 - FACE.h / 2 - 0.25, -0.09), mat("#55575d"), meta, front).rotation.z = 0.6;
+    // the binding posts on the ledge: + red, − black
+    const posts = [["a", -1.25, "#c62828"], ["b", 1.25, "#202024"]];
+    for (const [, x, colour] of posts) post(V(x, LEDGE.y, (LEDGE.z + LEDGE.back) / 2), colour, meta, body);
+    label("+", V(-1.25, LEDGE.y + 1.05, LEDGE.z + 0.05), 0.45, body, "#b71c1c");
+    label("−", V(1.25, LEDGE.y + 1.05, LEDGE.z + 0.05), 0.45, body, "#17161a");
+    // the test leads: from each post round and down into its hole
+    const turn = B.Matrix.RotationY(yaw);
+    for (const [end, x, colour] of posts) {
+      const top = B.Vector3.TransformCoordinates(V(x, LEDGE.y + 0.55, (LEDGE.z + LEDGE.back) / 2), turn).add(V(mid.x, TOP + 0.12, mid.z));
+      const out = B.Vector3.TransformCoordinates(V(x * 1.25, LEDGE.y + 0.9, LEDGE.z - 0.6), turn).add(V(mid.x, TOP + 0.12, mid.z));
+      const hole = end === "a" ? A : Z;
+      const path = B.Curve3.CreateCatmullRomSpline([top, V(top.x, top.y + 0.25, top.z), out, V(hole.x, TOP + 1.0, hole.z), V(hole.x, TOP + 0.3, hole.z)], 10, false).getPoints();
+      tube(path, 0.075, mat(colour, { rough: 0.35 }), { ...meta, end }, parent);
+      cyl(0.22, 0.5, V(hole.x, TOP + 0.3, hole.z), mat(colour, { rough: 0.3 }), { ...meta, end }, parent);
+      box(0.1, 0.4, 0.1, V(hole.x, TOP - 0.05, hole.z), chrome(), { ...meta, end }, parent);
     }
-    label("+", V(-1.55, 2.15, 0.85), 0.5, body, "#b71c1c");
-    label("−", V(1.55, 2.15, 0.85), 0.5, body, "#17161a");
-    // the face, sloping back toward the far side, under glass
-    const dial = group(V(0, 1.31, -0.25), body);
-    dial.rotation.x = Math.PI / 2 - 0.55;
-    const face = B.MeshBuilder.CreatePlane("face", { width: 2.7, height: 1.68 }, scene);
-    fit(face, meterFace(p.type), meta, dial);
-    face.position.z = -0.02;
-    const kind = METERS[p.type];
-    const v = state.reading ?? 0;
-    const t = Math.max(-0.04, Math.min(1.04, (v - kind.from) / (kind.full - kind.from)));
-    const pivot = group(V(0, -0.72, -0.04), dial);
-    pivot.rotation.z = SWING - 2 * SWING * t;
-    box(0.035, 1.1, 0.012, V(0, 0.55, 0), mat("#c92a2a"), meta, pivot);
-    cyl(0.16, 0.05, V(0, 0, 0), black(), meta, pivot).rotation.x = Math.PI / 2;
-    const glass = B.MeshBuilder.CreatePlane("glass", { width: 2.8, height: 1.78 }, scene);
-    glass.position.z = -0.07;
-    fit(glass, mat("#e8f2f6", { rough: 0.02, alpha: 0.18 }), meta, dial);
-    // the window with the reading, on the front
-    const lcd = B.MeshBuilder.CreatePlane("lcd", { width: 1.6, height: 0.45 }, scene);
-    lcd.position = V(0, 0.55, -1.31);
-    fit(lcd, readout(state.reading === undefined ? shown(p.type) : shown(p.type, v)), meta, body);
   }
 
   /* a potentiometer: three legs in a row, the middle one the wiper, and a knob
@@ -901,7 +949,7 @@ export function createModels(scene, B) {
     else if (p.type === "diode") diode(p, A, Z, flat, yaw, parent);
     else if (p.type === "knob") knob(p, A, Z, flat, parent);
     else if (p.type === "ldr") sensor(p, A, Z, flat, parent);
-    else if (p.type in METERS) meter(p, state, A, Z, flat, yaw, parent);
+    else if (p.type in METERS) meter(p, A, Z, flat, yaw, parent);
     else if (p.type === "pot") pot(p, A, Z, flat, yaw, parent);
     else if (p.type === "fuse") fuse(p, state, A, Z, flat, yaw, parent);
   }

@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, working, wiper, METERS, CHALLENGES } from "./circuit.js";
+import { simulate, step, explain, isPost, working, wiper, needleAt, METERS, CHALLENGES } from "./circuit.js";
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset } from "./bench.js";
@@ -103,11 +103,11 @@ function live(dt) {
   const next = step(parts, now, dyn, dt);
   dyn = next.dyn;
   bench.spin(new Map(parts.filter((p) => p.type === "motor").map((p) => [p.id, dyn.spins.get(p.id) || 0])));
-  const was = glowing, wasMetering = metering;
+  const was = glowing;
   if (now) { reading.clear(); for (const [id, v] of now.meters) reading.set(id, v); }
   metersLook();
   lampsLook();
-  if (glowing !== was || metering !== wasMetering) bench.show(parts, { leds, pins });
+  if (glowing !== was) bench.show(parts, { leds, pins });
   return next.moving;
 }
 
@@ -118,17 +118,16 @@ function meterWords() {
     if (!(p.type in METERS) || !reading.has(p.id)) continue;
     const v = reading.get(p.id);
     const name = { voltmeter: "voltmeter", ammeter: "ammeter", galvanometer: "galvanometer" }[p.type];
-    if (p.type === "galvanometer") out.push(Math.abs(v) < 0.01 ? "The galvanometer is at zero: no current through it." : `The galvanometer reads ${fmt(p.type, v)}${v < 0 ? ": the current goes through it the other way" : ""}${Math.abs(v) > 5 ? " (off its scale: too much for it)" : ""}.`);
+    if (p.type === "galvanometer") out.push(Math.abs(v) < 0.01 ? "The galvanometer is at zero: no current through it." : `The galvanometer reads ${fmt(p.type, v)}${v < 0 ? ": the current goes through it the other way" : ""}${Math.abs(v) > METERS.galvanometer.full ? " (off its scale: the needle is hard against the stop, too much for so sensitive a meter)" : ""}.`);
     else if (v < -0.01) out.push(`The ${name} reads backwards: swap its leads, red + toward the battery's +.`);
-    else out.push(`The ${name} reads ${fmt(p.type, v)}${p.type === "ammeter" && v > 100 ? " (off its scale)" : ""}.`);
+    else out.push(`The ${name} reads ${fmt(p.type, v)}${v > METERS[p.type].full ? " (off its scale: the needle is hard against the stop)" : ""}.`);
   }
   return out.length ? ` ${out.join(" ")}` : "";
 }
-/* the needle and the window of each meter */
-let metering = "";
+/* where the current through each meter's coil pushes its needle */
 function metersLook() {
-  for (const p of parts) if (p.type in METERS) leds.set(p.id, { reading: reading.get(p.id) });
-  metering = [...reading.values()].map((v) => v.toPrecision(3)).join();
+  bench?.aim(new Map(parts.filter((p) => p.type in METERS)
+    .map((p) => [p.id, { at: needleAt(p.type, reading.get(p.id)), rest: needleAt(p.type, 0) }])));
 }
 
 function update({ quiet = false } = {}) {

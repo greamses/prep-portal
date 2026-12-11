@@ -85,7 +85,11 @@ export function createBench(canvas, B) {
   const draw = (p, i, look, parent) =>
     models.part(p, i, look.leds.get(p.id) || { brightness: 0 }, holeTop(p.a), holeTop(p.b), parent);
 
-  let drawn = null, spinners = [];
+  let drawn = null, spinners = [], dials = [];
+  /* each meter's needle: where it is and how fast it moves (0 is the left end of the
+     scale, 1 the right), and where the current through the coil is pushing it */
+  const needles = new Map(), aims = new Map();
+  const turnNeedle = (n) => { n.rotation.z = n.metadata.swing * (1 - 2 * (needles.get(n.metadata.needle)?.at ?? 0)); };
   // how fast each motor turns, and how far it has gone, kept across redraws
   const speeds = new Map(), angles = new Map();
   /** parts: the bench; look.leds: id → { brightness, burnt, spin }. */
@@ -96,6 +100,8 @@ export function createBench(canvas, B) {
     const made = drawn.getDescendants();
     spinners = made.filter((n) => n.metadata?.rotor);
     for (const n of spinners) n.rotation.x = angles.get(n.metadata.rotor) || 0;
+    dials = made.filter((n) => n.metadata?.needle);
+    dials.forEach(turnNeedle);
     // light thrown by the two brightest, and the room dimmed so that it shows
     const shining = made.filter((n) => n.metadata?.shine).sort((x, y) => y.metadata.shine.power - x.metadata.shine.power);
     lamps.forEach((light, i) => {
@@ -237,6 +243,25 @@ export function createBench(canvas, B) {
       angles.set(id, ((angles.get(id) || 0) + dt * 22 * s) % (Math.PI * 2));
     }
     for (const n of spinners) n.rotation.x = angles.get(n.metadata.rotor) || 0;
+    // a moving coil: its hairspring pulls the needle toward the reading, the air
+    // vane damps it, so it swings a little past and settles; the stops at each end
+    // of the scale knock it back
+    for (const [id, aim] of aims) {
+      const n = needles.get(id);
+      if (!n) continue;
+      if (Math.abs(n.at - aim) < 1e-4 && Math.abs(n.speed) < 1e-3) { n.at = aim; n.speed = 0; continue; }
+      turning = true;
+      for (let k = 0; k < 8; k++) {
+        const h = dt / 8;
+        n.speed += h * (90 * (aim - n.at) - 11 * n.speed);
+        n.at += h * n.speed;
+        if (n.at < -0.03 || n.at > 1.03) {
+          n.at = Math.max(-0.03, Math.min(1.03, n.at));
+          n.speed *= -0.25;
+        }
+      }
+    }
+    dials.forEach(turnNeedle);
     if (!turning && !alive && busy <= 0 && now - last < 600) return;
     busy--;
     last = now;
@@ -250,6 +275,17 @@ export function createBench(canvas, B) {
   return {
     show, at, mark, frame, preview, pictures,
     /** id → turns: motors speed up and slow down without the bench being redrawn */
+    /** id → { at, rest }: where each needle is pushed (rest: where a new one starts) */
+    aim: (next) => {
+      for (const id of [...aims.keys()]) if (!next.has(id)) { aims.delete(id); needles.delete(id); }
+      let changed = false;
+      for (const [id, { at, rest }] of next) {
+        if (!needles.has(id)) needles.set(id, { at: Math.max(-0.03, Math.min(1.03, rest)), speed: 0 });
+        if (Math.abs((aims.get(id) ?? -9) - at) > 1e-4) changed = true;
+        aims.set(id, at);
+      }
+      if (changed) wake(); // the render loop keeps going while a needle moves
+    },
     spin: (next) => { speeds.clear(); for (const [id, s] of next) speeds.set(id, s); wake(); },
     /** fn(dt) → true while it still has something to do */
     onTick: (fn) => { tick = fn; },

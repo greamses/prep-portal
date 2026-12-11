@@ -33,13 +33,17 @@ const ohmsOf = (p, dyn) => (meterOhms(p) ?? (p.type === "resistor" || p.type ===
   : p.type === "lamp" ? lampOhms(dyn.temps.get(p.id) ?? 1) : p.type === "motor" ? MOTOR.ohms
     : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light) : null));
 const emfOf = (p, dyn) => (p.type === "motor" ? MOTOR.emf * (dyn.spins.get(p.id) || 0) : 0);
-/* A voltmeter barely lets any current by; an ammeter barely gets in its way; a
-   galvanometer is a sensitive ammeter with its zero in the middle. */
+/* Moving-coil meters, as a school has them. A voltmeter takes a little current
+   (20 kilohms for each volt of its range); an ammeter has a little resistance (its
+   shunt); a galvanometer is a sensitive ammeter with its zero in the middle.
+   steps: the small marks on the scale, every 5th longer, every 10th numbered. */
 export const METERS = {
-  voltmeter: { ohms: 1e6, unit: "V", full: 10, from: 0 },
-  ammeter: { ohms: 0.1, unit: "mA", full: 100, from: 0, scale: 1000 },
-  galvanometer: { ohms: 20, unit: "mA", full: 5, from: -5, scale: 1000 },
+  voltmeter: { ohms: 200e3, unit: "V", full: 10, from: 0, steps: 50, name: "DC VOLTS", note: "20 kΩ/V" },
+  ammeter: { ohms: 1, unit: "mA", full: 100, from: 0, scale: 1000, steps: 50, name: "DC mA", note: "1 Ω" },
+  galvanometer: { ohms: 50, unit: "mA", full: 1, from: -1, scale: 1000, steps: 40, name: "GALVANOMETER", note: "50 Ω" },
 };
+/** where a reading puts the needle: 0 at the left of the scale, 1 at the right */
+export const needleAt = (type, v) => ((v || 0) - METERS[type].from) / (METERS[type].full - METERS[type].from);
 export const POT = 10000; // ohms, end to end
 export const FUSE = { ohms: 0.1, blows: 1 }; // amps
 const meterOhms = (p) => (p.type in METERS ? METERS[p.type].ohms : p.type === "fuse" ? FUSE.ohms : null);
