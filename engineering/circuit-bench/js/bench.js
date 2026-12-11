@@ -154,7 +154,7 @@ export function createBench(canvas, B) {
   let held = null, heldKey = "";
   function preview(part) {
     // only remade when it would land somewhere else, not on every move of the finger
-    const key = part ? JSON.stringify([part.type, part.a, part.b, part.ohms, part.colour]) : "";
+    const key = part ? JSON.stringify([part.type, part.a, part.b, part.ohms, part.colour, part.turn]) : "";
     if (key === heldKey) return;
     heldKey = key;
     held?.dispose(false, false);
@@ -181,6 +181,7 @@ export function createBench(canvas, B) {
       const [up, radius] = {
         wire: [1.8, 6.6], resistor: [0.7, 4.8], led: [1.45, 4.4], switch: [1.6, 5], lamp: [2.1, 5.8], buzzer: [0.9, 4.6],
         motor: [1.8, 7], button: [0.9, 4.4], diode: [0.7, 4.8], knob: [1.4, 5], ldr: [1.2, 3.8],
+        voltmeter: [1.4, 7.4], ammeter: [1.4, 7.4], galvanometer: [1.4, 7.4], pot: [1.3, 5.2], fuse: [0.8, 5.4],
       }[part.type];
       lens.target = V((A.x + Z.x) / 2, TOP + up, (A.z + Z.z) / 2 + 200);
       lens.radius = radius;

@@ -8,7 +8,11 @@
      "u5v" "ugnd"          the controller board's 5 V and ground
      "u2" … "u5"           its pins, driven or read by the code
    LED, buzzer, diode: a is the + leg. Switch and button: on = pressed.
-   Resistor and dimmer knob: ohms. LED: colour. Light sensor: dark = covered. */
+   Resistor and dimmer knob: ohms. LED: colour. Light sensor: dark = covered.
+   Meters: voltmeter (across a part), ammeter and galvanometer (in the path of the
+   current); a is the red + lead. Potentiometer: a third leg, its wiper, in the
+   hole between a and b; turn 0..1 is how far the wiper is from a toward b.
+   Fuse: a thin wire that melts when too much current goes through it. */
 
 export const COLS = 30;
 export const VOLTS = 9;
@@ -25,10 +29,25 @@ const lampOhms = (heat) => LAMP.cold + (LAMP.hot - LAMP.cold) * heat;
 /* A turning motor pushes back against the battery (back-EMF), so it draws a lot
    of current to start and much less once it is up to speed. spin 1 ≈ 210 rpm. */
 export const MOTOR = { ohms: 60, emf: 8, push: 10.2, drag: 0.333, start: 0.012, rub: 0.06 };
-const ohmsOf = (p, dyn) => (p.type === "resistor" || p.type === "knob" ? p.ohms
+const ohmsOf = (p, dyn) => (meterOhms(p) ?? (p.type === "resistor" || p.type === "knob" ? p.ohms
   : p.type === "lamp" ? lampOhms(dyn.temps.get(p.id) ?? 1) : p.type === "motor" ? MOTOR.ohms
-    : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light) : null);
+    : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light) : null));
 const emfOf = (p, dyn) => (p.type === "motor" ? MOTOR.emf * (dyn.spins.get(p.id) || 0) : 0);
+/* A voltmeter barely lets any current by; an ammeter barely gets in its way; a
+   galvanometer is a sensitive ammeter with its zero in the middle. */
+export const METERS = {
+  voltmeter: { ohms: 1e6, unit: "V", full: 10, from: 0 },
+  ammeter: { ohms: 0.1, unit: "mA", full: 100, from: 0, scale: 1000 },
+  galvanometer: { ohms: 20, unit: "mA", full: 5, from: -5, scale: 1000 },
+};
+export const POT = 10000; // ohms, end to end
+export const FUSE = { ohms: 0.1, blows: 1 }; // amps
+const meterOhms = (p) => (p.type in METERS ? METERS[p.type].ohms : p.type === "fuse" ? FUSE.ohms : null);
+/** the hole a potentiometer's wiper sits in: half way between its two ends */
+export function wiper(p) {
+  const m = /^([a-z]+)(\d+)$/.exec(p.a), n = /^([a-z]+)(\d+)$/.exec(p.b);
+  return m && n ? m[1] + Math.round((+m[2] + +n[2]) / 2) : null;
+}
 const closes = (p) => p.type === "wire" || ((p.type === "switch" || p.type === "button") && p.on);
 const R_PIN = 25, PIN_VOLTS = 5, SIGNAL = ["u2", "u3", "u4", "u5"];
 export const isPost = (hole) => hole.startsWith("bat") || hole.startsWith("u");
@@ -77,7 +96,7 @@ function voltages(parts, on, pins, dyn) {
   at("u5v");
   at("ugnd");
   SIGNAL.forEach(at);
-  for (const p of parts) { at(nodeOf(p.a)); at(nodeOf(p.b)); }
+  for (const p of parts) { at(nodeOf(p.a)); at(nodeOf(p.b)); if (p.type === "pot") at(nodeOf(wiper(p))); }
   const n = index.size;
   const G = Array.from({ length: n }, () => new Array(n).fill(0));
   const I = new Array(n).fill(0);
@@ -105,7 +124,13 @@ function voltages(parts, on, pins, dyn) {
   }
   for (const p of parts) {
     const x = at(nodeOf(p.a)), y = at(nodeOf(p.b));
-    if (closes(p)) join(x, y, 1 / R_WIRE);
+    if (p.type === "pot") {
+      // the track from end to end, cut in two where the wiper touches it
+      const w = at(nodeOf(wiper(p))), t = p.turn ?? 0.5;
+      join(x, w, 1 / Math.max(1, POT * t));
+      join(w, y, 1 / Math.max(1, POT * (1 - t)));
+    }
+    else if (closes(p)) join(x, y, 1 / R_WIRE);
     else if (ohmsOf(p, dyn)) {
       const r = ohmsOf(p, dyn), e = emfOf(p, dyn);
       join(x, y, 1 / r);
@@ -124,7 +149,8 @@ function voltages(parts, on, pins, dyn) {
 }
 
 /** One steady state. LEDs in `burnt` are broken (open). */
-function steady(parts, burnt, pins, dyn) {
+function steady(all, burnt, pins, dyn) {
+  const parts = all.filter((p) => !(p.type === "fuse" && burnt.has(p.id))); // a blown fuse is a gap
   const valves = parts.filter((p) => oneWay(p) && !burnt.has(p.id));
   const on = new Set();
   let V;
@@ -143,12 +169,14 @@ function steady(parts, burnt, pins, dyn) {
     }
     if (!changed) break;
   }
-  const state = new Map(), loads = new Map();
+  const state = new Map(), loads = new Map(), meters = new Map(), fuses = new Map();
   for (const p of parts) {
     const across = V(nodeOf(p.a)) - V(nodeOf(p.b));
     const valve = oneWay(p);
     const current = valve ? (on.has(p.id) ? (across - valve[0]) / valve[1] : 0)
       : ohmsOf(p, dyn) ? (across - emfOf(p, dyn)) / ohmsOf(p, dyn) : 0;
+    if (p.type in METERS) meters.set(p.id, p.type === "voltmeter" ? across : current * METERS[p.type].scale);
+    else if (p.type === "fuse") fuses.set(p.id, current);
     if (p.type === "led") state.set(p.id, { current, reversed: across < -0.5, burnt: burnt.has(p.id) });
     else if (["lamp", "motor", "buzzer", "diode"].includes(p.type)) {
       loads.set(p.id, { type: p.type, current, reversed: across < -0.5, heat: dyn.temps.get(p.id) ?? 0, spin: dyn.spins.get(p.id) || 0 });
@@ -159,7 +187,7 @@ function steady(parts, burnt, pins, dyn) {
   const pinShort = SIGNAL.some((pin) => pins[pin] && (PIN_VOLTS - above(pin)) / R_PIN > 0.1);
   return {
     leds: state,
-    loads,
+    loads, meters, fuses,
     battery: (VOLTS - V("bat+")) / R_BATTERY,
     supply, pinShort,
     high: Object.fromEntries(SIGNAL.map((pin) => [pin, above(pin) > 2.5])),
@@ -228,7 +256,9 @@ export function simulate(parts, burnt = new Set(), pins = {}, dyn = null) {
   let res = steady(parts, broken, pins, dyn);
   for (;;) {
     // the one carrying the most goes first
-    const worst = [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
+    // a fuse melts before anything else can come to harm
+    const fuse = [...res.fuses].filter(([, a]) => Math.abs(a) > FUSE.blows).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+    const worst = fuse || [...res.leds].filter(([, s]) => s.current > LED_MAX).sort((a, b) => b[1].current - a[1].current)[0];
     if (!worst) break;
     broken.add(worst[0]);
     fresh.push(worst[0]);
@@ -247,7 +277,12 @@ export const working = (res, type) => [...res.loads.values()]
 /** What to tell the child: { tone: "good" | "warn" | "info", text }. */
 export function explain(parts, res, burnt = new Set(), pins = {}) {
   const say = (tone, text) => ({ tone, text });
+  const fuseGone = parts.some((p) => p.type === "fuse" && (burnt.has(p.id) || res.burntNow.includes(p.id)));
+  if (res.short && parts.some((p) => p.type === "ammeter" && Math.abs(res.meters.get(p.id) || 0) > 1000)) {
+    return say("warn", "Short circuit through the ammeter! An ammeter has almost no resistance, so it goes in the path of the current (in series), never straight across the battery or across a part. To measure volts across something, use the voltmeter.");
+  }
   if (res.short) return say("warn", "Short circuit! The current can go straight from + back to − with nothing in the way. Take that wire out: a real battery would get very hot.");
+  if (fuseGone) return say("warn", "The fuse blew! Far more current than 1 amp tried to go through it, so its thin wire melted and opened the circuit before anything else could get hot. Find the short, then tap the fuse to fit a new one.");
   if (res.burntNow.length || [...res.leds.keys()].some((id) => burnt.has(id))) {
     return say("warn", "The LED burnt out: far too much current went through it. Remove it, put in a new one, and give the current a resistor to pass through.");
   }
@@ -293,4 +328,7 @@ export const CHALLENGES = [
   // met by watching it: main.js counts the light going off while code runs
   { id: "blink", title: "Make it blink with code", met: () => false },
   { id: "dim", title: "Make a dim light", met: (parts, res) => lit(res).length > 0 && lit(res).every((s) => s.current < 0.0075) },
+  { id: "volts", title: "Measure the volts across a part with the voltmeter", met: (parts, res) => [...res.meters].some(([id, v]) => parts.find((p) => p.id === id)?.type === "voltmeter" && v > 0.5) },
+  { id: "amps", title: "Measure the current with an ammeter in series", met: (parts, res) => !res.short && [...res.meters].some(([id, v]) => parts.find((p) => p.id === id)?.type === "ammeter" && v > 1) },
+  { id: "half", title: "Turn a potentiometer until the voltmeter reads half the battery", met: (parts, res) => parts.some((p) => p.type === "pot") && [...res.meters].some(([id, v]) => parts.find((p) => p.id === id)?.type === "voltmeter" && v > 4 && v < 5) },
 ];

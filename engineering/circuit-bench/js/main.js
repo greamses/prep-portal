@@ -2,14 +2,14 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, working, CHALLENGES } from "./circuit.js";
+import { simulate, step, explain, isPost, working, wiper, METERS, CHALLENGES } from "./circuit.js";
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset } from "./bench.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1 };
+const SPAN = { resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3 };
 const TURNS = [100, 1000, 4700, 10000]; // what the dimmer knob clicks through
 const SIDED = ["led", "buzzer", "diode"];
 const IDLE = "Drag a part onto the board. For power, drop a wire on a battery stud, then drag its other end into a hole.";
@@ -25,6 +25,11 @@ const TOOLS = {
   diode: "Current can only go one way through it: toward the silver band.",
   knob: "Once it is on the board, tap it to turn up its resistance.",
   ldr: "A light sensor. Once it is on the board, tap it to cover it.",
+  voltmeter: "A voltmeter goes ACROSS a part: one lead each side of it. Red + toward the battery's +. It reads the volts the part uses.",
+  ammeter: "An ammeter goes IN the path of the current (in series): break the loop and let the current go through the meter. Red + toward the battery's +.",
+  galvanometer: "A galvanometer shows tiny currents, and which way they go: its zero is in the middle. Put it in the path of the current.",
+  pot: "A potentiometer has three legs. The middle one, the wiper, slides along the track between the ends. Tap it to turn the knob.",
+  fuse: "A fuse goes in the path of the current. If more than 1 amp goes through, its thin wire melts and the circuit opens.",
 };
 
 const $ = (id) => document.getElementById(id);
@@ -74,9 +79,13 @@ const say = (text, tone = "info") => {
   $("message").dataset.tone = tone;
 };
 
+/* the holes a part's legs are in: a potentiometer has a third, its wiper */
+const legsOf = (p) => (p.type === "pot" ? [p.a, p.b, wiper(p)] : [p.a, p.b]);
 /* a board hole takes one leg; a battery post takes any number of wires */
 const taken = (hole, except) => !isPost(hole)
-  && parts.some((p) => p.id !== except && (p.a === hole || p.b === hole));
+  && parts.some((p) => p.id !== except && legsOf(p).includes(hole));
+const reading = new Map(); // meter id → what it reads now
+const fmt = (type, v) => `${Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2)} ${METERS[type].unit}`;
 
 /* Bulbs take a moment to warm up and to cool, motors to get up to speed and to
    run down: this is how they are right now. */
@@ -94,10 +103,32 @@ function live(dt) {
   const next = step(parts, now, dyn, dt);
   dyn = next.dyn;
   bench.spin(new Map(parts.filter((p) => p.type === "motor").map((p) => [p.id, dyn.spins.get(p.id) || 0])));
-  const was = glowing;
+  const was = glowing, wasMetering = metering;
+  if (now) { reading.clear(); for (const [id, v] of now.meters) reading.set(id, v); }
+  metersLook();
   lampsLook();
-  if (glowing !== was) bench.show(parts, { leds, pins });
+  if (glowing !== was || metering !== wasMetering) bench.show(parts, { leds, pins });
   return next.moving;
+}
+
+/* what the meters say, in words */
+function meterWords() {
+  const out = [];
+  for (const p of parts) {
+    if (!(p.type in METERS) || !reading.has(p.id)) continue;
+    const v = reading.get(p.id);
+    const name = { voltmeter: "voltmeter", ammeter: "ammeter", galvanometer: "galvanometer" }[p.type];
+    if (p.type === "galvanometer") out.push(Math.abs(v) < 0.01 ? "The galvanometer is at zero: no current through it." : `The galvanometer reads ${fmt(p.type, v)}${v < 0 ? ": the current goes through it the other way" : ""}${Math.abs(v) > 5 ? " (off its scale: too much for it)" : ""}.`);
+    else if (v < -0.01) out.push(`The ${name} reads backwards: swap its leads, red + toward the battery's +.`);
+    else out.push(`The ${name} reads ${fmt(p.type, v)}${p.type === "ammeter" && v > 100 ? " (off its scale)" : ""}.`);
+  }
+  return out.length ? ` ${out.join(" ")}` : "";
+}
+/* the needle and the window of each meter */
+let metering = "";
+function metersLook() {
+  for (const p of parts) if (p.type in METERS) leds.set(p.id, { reading: reading.get(p.id) });
+  metering = [...reading.values()].map((v) => v.toPrecision(3)).join();
 }
 
 function update({ quiet = false } = {}) {
@@ -110,14 +141,17 @@ function update({ quiet = false } = {}) {
       const brightness = s.current > 0.0005 ? Math.min(1, 0.2 + 0.8 * Math.sqrt(s.current / 0.021)) : 0;
       leds.set(id, { brightness, burnt: burnt.has(id) });
     }
+    reading.clear();
+    for (const [id, v] of res.meters) reading.set(id, v);
     for (const c of CHALLENGES) if (!res.short && c.met(parts, res, burnt, pins)) done.add(c.id);
     // blinking: the light going out twice while the code is driving a pin
     const isLit = [...leds.values()].some((l) => l.brightness);
     if (wasLit && !isLit && Object.keys(pins).length && ++blinks >= 2) done.add("blink");
     wasLit = isLit;
     const note = explain(parts, res, burnt, pins);
-    say(note.text, note.tone);
+    say(note.text + (res.short ? "" : meterWords()), note.tone);
   } else {
+    reading.clear();
     for (const id of burnt) leds.set(id, { brightness: 0, burnt: true });
     if (!quiet) say(TOOLS[tool] || IDLE);
   }
@@ -126,6 +160,8 @@ function update({ quiet = false } = {}) {
     li.classList.toggle("is-done", done.has(c.id));
   }
   buzz(!!res && working(res, "buzzer").length > 0);
+  for (const p of parts) if (p.type === "fuse") leds.set(p.id, { burnt: burnt.has(p.id) });
+  metersLook();
   lampsLook();
   bench?.show(parts, { leds, pins });
   keep();
@@ -146,14 +182,14 @@ function pick(name, value = {}) {
 
 const defaults = (type) => ({
   resistor: { ohms: 330 }, led: { colour: "red" }, switch: { on: false }, button: { on: false },
-  knob: { ohms: TURNS[0] }, ldr: { dark: false },
+  knob: { ohms: TURNS[0] }, ldr: { dark: false }, pot: { turn: 0.5 },
 }[type] || {});
 const newPart = (type, a, b, extra = variant) => ({ id: `p${nextId}`, type, a, b, ...defaults(type), ...extra });
 
 /* why a part cannot sit with its legs in a and b, or null if it can */
 function refusal(type, a, b, except) {
   if (!a || !b || a === b) return "A part needs two different holes.";
-  if (taken(a, except) || taken(b, except)) return "There is already a leg in that hole. Use another one in the same column: they are joined.";
+  if (taken(a, except) || taken(b, except) || (type === "pot" && taken(wiper({ a, b }), except))) return "There is already a leg in that hole. Use another one in the same column: they are joined.";
   if (type !== "wire" && (isPost(a) || isPost(b))) return "Only wires go to the battery and the controller. Run a wire to the board first.";
   return null;
 }
@@ -194,6 +230,7 @@ function landing(type, hole) {
 /* where the part being carried would end up: one end, or the whole of it */
 function moved(part, from, end, to) {
   if (!to) return null;
+  if (end && part.type === "pot") { from = part[end]; end = null; } // its legs are fixed in a row: it moves whole
   if (end) return { ...part, [end]: to };
   const step = from && offset(from, to);
   if (!step) return null;
@@ -247,14 +284,18 @@ function pointerUp(e) {
   if (dragged) return; // they were turning the bench
   if (part && !first) {
     // a tap works the part: switch it, turn it, cover it
-    const worked = ["switch", "button", "knob", "ldr"].includes(part.type);
+    const worked = ["switch", "button", "knob", "ldr", "pot"].includes(part.type) || (part.type === "fuse" && burnt.has(part.id));
     if (part.type === "switch") part.on = !part.on;
     else if (part.type === "button") part.on = false;
     else if (part.type === "knob") part.ohms = TURNS[(TURNS.indexOf(part.ohms) + 1) % TURNS.length];
     else if (part.type === "ldr") part.dark = !part.dark;
+    else if (part.type === "pot") part.turn = Math.round(((part.turn ?? 0.5) + 0.1) * 10) % 11 / 10;
+    else if (part.type === "fuse") burnt.delete(part.id); // a new fuse in the clips
     if (worked) {
       update();
       if (part.type === "knob" && !running) say(`The knob is at ${part.ohms} ohms.`);
+      if (part.type === "pot" && !running) say(`The wiper is ${Math.round(part.turn * 100)}% of the way along the track: ${Math.round(part.turn * 10000)} ohms from its first leg, ${Math.round((1 - part.turn) * 10000)} from its last.`);
+      if (part.type === "fuse" && !running) say("A new fuse is in the clips.");
       return;
     }
   }
