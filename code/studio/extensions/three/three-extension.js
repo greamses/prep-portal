@@ -21,9 +21,17 @@
   const HUE = 200;
 
   /* the words a child types become safe code */
+  /* names a shape may not take: the browser's own (const top = ... is a
+     SyntaxError, window.top already exists), JavaScript's words, and the
+     world's own consts. "top" becomes "myTop", everywhere it is written. */
+  const TAKEN = new Set(('top self parent window document location name status frames length opener '
+    + 'closed history event screen origin print open close alert scroll '
+    + 'var let const new class function return if else for while do this true false null '
+    + 'scene camera renderer engine canvas time light sun lamp THREE BABYLON').split(' '));
   const name = (b, f) => {
-    const s = String(b.getFieldValue(f) || 'thing').trim().replace(/[^\w$]/g, '_');
-    return /^\d/.test(s) ? '_' + s : s || 'thing';
+    let s = String(b.getFieldValue(f) || 'thing').trim().replace(/[^\w$]/g, '_') || 'thing';
+    if (/^\d/.test(s)) s = '_' + s;
+    return TAKEN.has(s) ? 'my' + s.charAt(0).toUpperCase() + s.slice(1) : s;
   };
   const num = (b, f) => {
     const n = Number(b.getFieldValue(f));
@@ -186,6 +194,12 @@
     scripts: ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js'],
 
     categories: {
+      /* whole worlds to drag out and change (extensions/starters-3d.js) */
+      'three:starters': {
+        label: '', rail: 'Three.js Starters', colour: HUE,
+        icon: { color: '#1565C0', shadow: '#003483', svg: '<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z" fill="white"/>' },
+        blocks: window.Starters3D ? window.Starters3D('js_three') : []
+      },
       'three:world': {
         label: '', rail: 'Three.js World', colour: HUE,
         icon: { color: '#1565C0', shadow: '#003483', svg: '<path d="M12 2 3 7v10l9 5 9-5V7zm0 2.3L18.6 8 12 11.7 5.4 8zM5 9.7l6 3.4v6.6l-6-3.4zm8 10v-6.6l6-3.4v6.6z" fill="white"/>' },

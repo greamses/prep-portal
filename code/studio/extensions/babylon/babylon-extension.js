@@ -15,9 +15,17 @@
 (function () {
   const HUE = 330;
 
+  /* names a shape may not take: the browser's own (const top = ... is a
+     SyntaxError, window.top already exists), JavaScript's words, and the
+     world's own consts. "top" becomes "myTop", everywhere it is written. */
+  const TAKEN = new Set(('top self parent window document location name status frames length opener '
+    + 'closed history event screen origin print open close alert scroll '
+    + 'var let const new class function return if else for while do this true false null '
+    + 'scene camera renderer engine canvas time light sun lamp THREE BABYLON').split(' '));
   const name = (b, f) => {
-    const s = String(b.getFieldValue(f) || 'thing').trim().replace(/[^\w$]/g, '_');
-    return /^\d/.test(s) ? '_' + s : s || 'thing';
+    let s = String(b.getFieldValue(f) || 'thing').trim().replace(/[^\w$]/g, '_') || 'thing';
+    if (/^\d/.test(s)) s = '_' + s;
+    return TAKEN.has(s) ? 'my' + s.charAt(0).toUpperCase() + s.slice(1) : s;
   };
   const num = (b, f) => {
     const n = Number(b.getFieldValue(f));
@@ -187,6 +195,12 @@
     scripts: ['https://cdn.jsdelivr.net/npm/babylonjs@7.54.0/babylon.js'],
 
     categories: {
+      /* whole worlds to drag out and change (extensions/starters-3d.js) */
+      'babylon:starters': {
+        label: '', rail: 'Babylon Starters', colour: HUE,
+        icon: { color: '#AD1457', shadow: '#6d0030', svg: '<path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z" fill="white"/>' },
+        blocks: window.Starters3D ? window.Starters3D('js_babylon') : []
+      },
       'babylon:world': {
         label: '', rail: 'Babylon World', colour: HUE,
         icon: { color: '#AD1457', shadow: '#6d0030', svg: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 9h-3a15 15 0 0 0-1.3-5.6A8 8 0 0 1 18.9 11zM12 4.1c.9 1.2 1.9 3.6 2 6.9h-4c.1-3.3 1.1-5.7 2-6.9zM9.4 5.4A15 15 0 0 0 8.1 11h-3a8 8 0 0 1 4.3-5.6zM5.1 13h3a15 15 0 0 0 1.3 5.6A8 8 0 0 1 5.1 13zm6.9 6.9c-.9-1.2-1.9-3.6-2-6.9h4c-.1 3.3-1.1 5.7-2 6.9zm2.6-1.3a15 15 0 0 0 1.3-5.6h3a8 8 0 0 1-4.3 5.6z" fill="white"/>' },
@@ -226,6 +240,7 @@
             'const scene = new BABYLON.Scene(engine);',
             `scene.clearColor = BABYLON.Color4.FromHexString("${colour(b, 'SKY')}ff");`,
             `const camera = new BABYLON.ArcRotateCamera("camera", -Math.PI / 2, Math.PI / 2.6, ${num(b, 'DIST')}, BABYLON.Vector3.Zero(), scene);`,
+            'camera.fov = 1.05; // a 60-degree lens, the same as the three.js world',
             'camera.attachControl(canvas, true);'
           ];
           return lines.map((l) => p + l).join('\n') + '\n'

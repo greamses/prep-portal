@@ -530,7 +530,9 @@ function refreshToolboxForLang(lang) {
           kind: 'category',
           name: catDef.label || '\u200B'.repeat(toolboxJson.contents.length + 1),
           colour: catDef.colour,
-          contents: catDef.blocks.map(type => ({ kind: 'block', type }))
+          /* a name is one block; an object is passed through whole, so an
+             extension can offer labels and ready-built stacks (starters) */
+          contents: catDef.blocks.map(entry => typeof entry === 'string' ? { kind: 'block', type: entry } : entry)
         });
       }
     });

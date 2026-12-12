@@ -860,11 +860,10 @@ header {
   overflow: visible !important;
 }
 
-/* Make the dropdown field wider so text fits */
-.blocklyEditableText>rect {
-  min-width: 120px !important;
-  width: auto !important;
-}
+/* (A rule here once set "width: auto" on .blocklyEditableText > rect, to
+   widen dropdowns. On an SVG rect, CSS width:auto is ZERO: every value box
+   in every block vanished, and values read as loose labels. Blockly sizes
+   the box to its text by itself; leave it alone.) */
 
 
 /* Let the combinator block expand */
@@ -947,7 +946,8 @@ header {
    both themes, so the ink here is fixed, like a sticky note's. */
 /* zelos says ".zelos-renderer.<theme> .blocklyDropdownText { fill:#fff
    !important }" (three classes), so this needs four */
-.blocklySvg .blocklyDraggable .blocklyText.blocklyDropdownText { fill: #2a2723 !important; }
+/* :is() covers the flyout too, which is its own <svg class="blocklyFlyout"> */
+:is(.blocklySvg, .blocklyFlyout) .blocklyDraggable .blocklyText.blocklyDropdownText { fill: #2a2723 !important; }
 .blocklyDraggable .blocklyEditableText > image { filter: brightness(0.18); }
 .blocklyTooltipDiv {
   background: var(--ink) !important;
@@ -1491,3 +1491,6 @@ html[data-theme="dark"].pp-studio-dock .pp-dock-bed { box-shadow: inset 1px 0 0 
 /* the button says what it does in words; the icon beside them is dropped
    (never icon AND words on one button) */
 .weblock-ext-toggle svg { display: none; }
+/* the value boxes in a block: paper with a faint ink edge, so a child can
+   see at a glance which words can be changed */
+.blocklyDraggable .blocklyEditableText > rect.blocklyFieldRect { stroke: rgba(42, 39, 35, 0.22) !important; }
