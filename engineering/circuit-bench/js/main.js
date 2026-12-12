@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, COLS, legHoles, legsOf as legPins, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 import { run } from "./program.js";
 import { LANGS, toBlocks, CodeError } from "./languages.js";
@@ -1177,6 +1177,23 @@ function redrawSoon() {
 /* ── the projects: a circuit diagram to build from ───────────── */
 const PART_NAMES = { switch: "a switch", button: "a push button", resistor: (p) => `a ${p.ohms >= 1000 ? p.ohms / 1000 + "k" : p.ohms} Ω resistor`, led: (p) => `a ${p.colour} LED`,
   buzzer: "a buzzer", motor: "a motor", pot: "a potentiometer", ldr: "an LDR (light sensor)", npn: "an NPN transistor", rain: "a rain sensor", ntc: "an NTC thermistor", spdt: "an SPDT switch", lamp: "a bulb" };
+/* a project's card shows its circuit diagram, or a picture of it built and working
+   (img/projects/<id>.jpg, rendered from the reference build) with the holes each part goes in */
+let pview = "circuit";
+const holeWords = (h) => (h === "bat+" ? "the battery's +" : h === "bat-" ? "the battery's −" : h);
+function holesOf(pj) {
+  const name = (p) => { const n = PART_NAMES[p.type]; const s = typeof n === "function" ? n(p) : n || p.type; return s.replace(/^an? /, ""); };
+  const rows = pj.parts.map((p) => {
+    if (p.type === "wire") return `A wire from ${holeWords(p.a)} to ${holeWords(p.b)}`;
+    const legs = legPins(p);
+    if (p.type === "led") return `The ${name(p)}: long + leg in ${p.a}, short − leg in ${p.b}`;
+    if (legs.length > 2 && legs.every((l) => l.pin)) return `The ${name(p)}: ${legs.map((l) => `${l.pin} in ${l.hole}`).join(", ")}`;
+    return `The ${name(p)}: legs in ${legs.map((l) => l.hole).join(" and ")}`;
+  });
+  const perf = pj.fixtures?.find((f) => f.kind === "perf");
+  if (perf) rows.push(`Solder ${perf.joints.join(", ")}; bridge ${perf.bridges.map((b) => b.replace("|", " to ")).join(", ")}`);
+  return rows;
+}
 function drawProjects() {
   const box = $("projects");
   const pj = PROJECTS.find((x) => x.id === project);
@@ -1195,11 +1212,18 @@ function drawProjects() {
   box.innerHTML = `<div class="cb-pcard">
     <div class="cb-pcard__top"><button type="button" class="pp-plain cb-pback" id="pback" aria-label="All the projects" data-tip="All the projects">${UI.chevronLeft(20)}</button><h3>${pj.title}</h3></div>
     <p>${pj.does}</p>
-    <svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="cb-pviews" role="group" aria-label="How to show it">
+      <button type="button" class="pp-plain cb-pview" data-pview="circuit" aria-pressed="${pview === "circuit"}" aria-label="Circuit diagram" data-tip="Circuit diagram">${UI.circuit(18)}</button>
+      <button type="button" class="pp-plain cb-pview" data-pview="photo" aria-pressed="${pview === "photo"}" aria-label="Picture of it built on the board" data-tip="Picture of it built on the board">${UI.image(18)}</button>
+    </div>
+    ${pview === "photo" ? `<img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}.jpg" width="1000" height="600" alt="${pj.title}, built on the ${pj.board === "perf" ? "perfboard" : "breadboard"} and working" />
+    <ul class="cb-pholes">${holesOf(pj).map((r) => `<li>${r}</li>`).join("")}</ul>`
+    : `<svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>`}
     <p>You need the 9 V battery, wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${list.join(", ")}.</p>
     ${pj.steps ? `<ol class="cb-psteps">${pj.steps.map((s) => `<li>${s}</li>`).join("")}</ol>` : ""}
-    <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : "Build it from the diagram, then press Simulate and try it."}</p>
+    <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : `Build it from the ${pview === "photo" ? "picture" : "diagram"}, then press Simulate and try it.`}</p>
   </div>`;
+  if (pview === "photo") return;
   drawSchematic($("pdraw"), pj.draw);
   // the writing stays readable however small the drawing is
   const svg = $("pdraw"), [, , w] = svg.getAttribute("viewBox").split(" ").map(Number);
@@ -1209,10 +1233,26 @@ $("projects").addEventListener("click", (e) => {
   const pick = e.target.closest("[data-project]");
   if (pick) project = pick.dataset.project;
   else if (e.target.closest("#pback")) project = null;
+  else if (e.target.closest("[data-pview]")) pview = e.target.closest("[data-pview]").dataset.pview;
+  else if (e.target.closest(".cb-pphoto")) return showBig(e.target.closest(".cb-pphoto"));
   else return;
   drawProjects();
 });
 drawProjects();
+/* the picture of a project, as big as the screen allows, to copy from */
+function showBig(img) {
+  const box = document.createElement("div");
+  box.className = "cb-big";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-label", img.alt);
+  box.innerHTML = `<img src="${img.src}" alt="${img.alt}" /><button type="button" class="pp-plain cb-big__shut" aria-label="Close" data-tip="Close">${UI.close(20)}</button>`;
+  const shut = () => { box.remove(); document.removeEventListener("keydown", key); };
+  const key = (e) => { if (e.key === "Escape") shut(); };
+  box.addEventListener("click", shut);
+  document.addEventListener("keydown", key);
+  document.body.append(box);
+  box.querySelector("button").focus();
+}
 
 /* ── the circuit diagram ─────────────────────────────────────── */
 function sketch() {
