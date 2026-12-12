@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 import { run, toArduino } from "./program.js";
 import { createBlocks } from "./blocks.js";
@@ -12,9 +12,9 @@ import { drawDiagram } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
-const SPAN = { pnp: 2, nmos: 2, ccap: 1, ecap: 2, coil: 3, zener: 4, servo: 2, piezo: 2, solenoid: 3, bicolor: 1, rgbcc: 3, rgbca: 3, spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
+const SPAN = { scope: 2, probe: 2, pnp: 2, nmos: 2, ccap: 1, ecap: 2, coil: 3, zener: 4, servo: 2, piezo: 2, solenoid: 3, bicolor: 1, rgbcc: 3, rgbca: 3, spdt: 2, slide: 2, breaker: 3, solar: 4, ntc: 2, ptc: 2, rain: 3, resistor: 4, led: 1, switch: 2, wire: 5, lamp: 3, buzzer: 2, motor: 4, button: 2, diode: 4, knob: 2, ldr: 1, voltmeter: 4, ammeter: 4, galvanometer: 4, pot: 2, fuse: 3, dmm: 4, npn: 2 };
 /* the parts whose legs are fixed in a row: they move whole */
-const RIGID = ["pot", "npn", "pnp", "nmos", "chip", "spdt", "slide", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown"];
+const RIGID = ["scope", "probe", "pot", "npn", "pnp", "nmos", "chip", "spdt", "slide", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown"];
 /* parts that sit across the middle gap (legs in rows e and f), and how many columns long */
 const STRADDLE = { chip: (v) => chipSpan(v.chip), dpdt: () => 3, seg7: () => 5, matrix: () => 7, relay: () => 3, opto: () => 2, xup: () => 3, xdown: () => 3 };
 const straddles = (type) => type in STRADDLE;
@@ -82,6 +82,8 @@ const TOOLS = {
   solenoid: "A solenoid: a coil of wire round a steel plunger. Enough current (about 0.12 A) makes the coil a magnet that snaps the plunger in; a spring pushes it out again. Door locks and pinball flippers work like this.",
   relay: "A relay: a switch worked by a magnet. It sits across the middle gap. Its coil legs are the two outer front legs; current there (3.75 V or more) pulls the switch from NC over to NO, with a click. COM is the middle front leg; NC and NO are at the back.",
   opto: "An optocoupler (PC817): an infrared LED (A +, K −, front legs) shining on a phototransistor (C, E, back legs), sealed in one package. One circuit switches another with no wire between them, only light.",
+  scope: "A mini oscilloscope: its screen draws volts against time, so you can SEE a signal change. Three leads: GND (black) to −, CH1 (yellow) and CH2 (blue) to whatever you want to watch. Tap it to switch to a logic analyser, which shows each channel as 1s and 0s.",
+  probe: "A logic probe: clip red to + and black to − of the circuit, then put its tip on any leg. It lights HIGH for a 1, LOW for a 0, and PULSE when the signal keeps changing.",
   pnp: "A PNP transistor (BC327), the NPN's mirror image: legs C, B, E. Its emitter (E) goes to +, and pulling its base (B) about 0.7 V BELOW the emitter, through a resistor, lets current out of its collector (C) to the load and on to −.",
   nmos: "An N-channel MOSFET (2N7000): legs S (source), G (gate), D (drain). S goes to −, the load between + and D. Its gate takes no current at all: 2 V or more on G (above S) joins D to S. A 10 kΩ from G to S keeps it off when nothing drives the gate.",
   npn: "An NPN transistor: a switch worked by current. A small current into its base (B, the middle leg) lets a much bigger one in at the collector (C) and out at the emitter (E). Always put a resistor in the base wire.",
@@ -95,6 +97,7 @@ const CHIP_TOOLS = {
   nor: "A NOR gate chip (74HC02): Y is on only when A and B are both off. Careful: its legs go Y, A, B (the output comes first). Wire VCC to + and GND to −: 2 to 6 volts.",
   t555: "A 555 timer chip: legs GND, TRIG, OUT, RESET at the front, VCC, DIS, THR, CTRL at the back. With two resistors and a capacitor it blinks by itself: OUT goes high while the capacitor fills through both resistors, low while it empties through DIS. RESET to + to let it run.",
   amp: "An op-amp chip (LM358, two op-amps): each one moves its OUT until its − input matches its + input, as far as its supply lets it (0 V to 1.5 V under VCC). Wire OUT to IN− and it copies IN+ (a follower); leave it open and it compares the two inputs.",
+  a741: "An op-amp chip (LM741, one op-amp): its OUT moves until IN− matches IN+, as far as its supply lets it. VCC is leg 7, GND leg 4; the two NULL legs are for fine trimming and can be left alone.",
   bcd: "A BCD to 7-segment decoder (74HC4511): four inputs D C B A (A counts 1, B 2, C 4, D 8) light the segments a to g of a common-cathode display to show that digit. LT and BL to +, LE to −. Put a resistor on each segment line.",
   not: "A NOT gate chip (74HC04): six gates, each turning its input A the other way round at Y. Wire VCC to + and GND to −: 2 to 6 volts.",
   mcu: "A microcontroller chip: a tiny computer. Give it power (VCC to +, GND to −, 3 to 5.5 volts) and the code you make with blocks runs on its pins 2, 3, 4 and 5.",
@@ -117,6 +120,38 @@ let bench = null;
 let program = [], blocks = null; // the code's steps, and the saved workspace
 let trainerNow = new Map(); // a logic trainer's lamp post → lit
 let psusNow = new Map(); // a power supply → { volts, amps, cc }
+/* the oscilloscopes' memories: id → [{ t, a, b }] over the last couple of seconds; the logic probes' last levels */
+const scopeBuf = new Map(), probeSeen = new Map();
+let scopeTime = 0, scopeWait = 0;
+function scopesLook(res, dt) {
+  const scopes = parts.filter((p) => p.type === "scope");
+  if (!scopes.length || !bench) return;
+  scopeTime += dt;
+  for (const p of scopes) {
+    const list = scopeBuf.get(p.id) || [];
+    const r = res?.scopes?.get(p.id);
+    if (r) list.push({ t: scopeTime, a: r.ch1, b: r.ch2 });
+    while (list.length && list[0].t < scopeTime - SCOPE.seconds) list.shift();
+    scopeBuf.set(p.id, list);
+  }
+  if ((scopeWait -= dt) > 0) return;
+  scopeWait = 0.1;
+  bench.trace(new Map(scopes.map((p) => [p.id, { mode: p.mode || "scope", now: scopeTime, samples: running ? scopeBuf.get(p.id) || [] : [] }])));
+}
+/* a logic probe lights HIGH or LOW, and PULSE for a moment whenever its level flips */
+function probesLook(res) {
+  const changed = [];
+  for (const p of parts) {
+    if (p.type !== "probe") continue;
+    const level = running ? res?.probes?.get(p.id)?.level || "off" : "off", was = probeSeen.get(p.id);
+    const pulse = was && was.level !== level && ["high", "low"].includes(was.level) && ["high", "low"].includes(level) ? performance.now() : was?.pulse || 0;
+    const lit = { level, pulse: performance.now() - pulse < 400 };
+    if (!was || was.level !== level || was.lit !== lit.pulse) changed.push(p.id);
+    probeSeen.set(p.id, { level, pulse, lit: lit.pulse });
+    leds.set(p.id, lit);
+  }
+  return changed;
+}
 let pins = {}, servos = {}, runner = null, timer = null, wasLit = false, blinks = 0;
 
 try {
@@ -245,6 +280,9 @@ function live(dt) {
   const now = running ? simulate(parts, burnt, pins, dyn) : null;
   const next = step(parts, now, dyn, dt);
   if (waving && now && !now.short) listen(now);
+  scopesLook(now, dt);
+  const probing = probesLook(now);
+  if (probing.length) bench.relight(parts, { leds, pins, trainer: trainerNow, psus: psusNow }, probing);
   if (waving && now && !now.short) {
     // the generator has moved on: the LEDs follow its wave
     ledsFrom(now);
@@ -269,7 +307,7 @@ function live(dt) {
   metersLook();
   lampsLook();
   if (glowing !== was) bench.show(parts, { leds, pins, trainer: trainerNow, psus: psusNow });
-  return next.moving || waving;
+  return next.moving || waving || (running && parts.some((p) => p.type === "scope" || p.type === "probe"));
 }
 
 /* what the meters say, in words */
@@ -331,6 +369,9 @@ function update({ quiet = false } = {}) {
     }
     res.burntNow.forEach((id) => burnt.add(id));
     ledsFrom(res);
+    probeSeen.clear();
+    probesLook(res);
+    if (!running) { scopeBuf.clear(); scopeWait = 0; scopesLook(null, 0); }
     for (const p of parts) if (p.type === "solenoid") leds.set(p.id, { pulled: working(res, "solenoid").some((l) => res.loads.get(p.id) === l) });
     for (const p of parts) if (p.type === "relay") leds.set(p.id, { on: res.relays.has(p.id) });
     reading.clear();
@@ -673,7 +714,7 @@ function pointerUp(e) {
   if (dragged) return; // they were turning the bench
   if (part && !first) {
     // a tap works the part: switch it, turn it, cover it
-    const worked = ["switch", "button", "knob", "ldr", "pot", "dmm", "spdt", "slide", "dpdt", "solar", "ntc", "ptc", "rain"].includes(part.type) || (RENEW.includes(part.type) && burnt.has(part.id));
+    const worked = ["scope", "switch", "button", "knob", "ldr", "pot", "dmm", "spdt", "slide", "dpdt", "solar", "ntc", "ptc", "rain"].includes(part.type) || (RENEW.includes(part.type) && burnt.has(part.id));
     if (["switch", "spdt", "slide", "dpdt"].includes(part.type)) part.on = !part.on;
     else if (part.type === "button") part.on = false;
     else if (part.type === "knob") part.ohms = TURNS[(TURNS.indexOf(part.ohms) + 1) % TURNS.length];
@@ -683,6 +724,7 @@ function pointerUp(e) {
     else if (part.type === "rain") part.wet = ((part.wet ?? 0) + 1) % RAIN.ohms.length;
     else if (part.type === "pot") part.turn = Math.round(((part.turn ?? 0.5) + 0.1) * 10) % 11 / 10;
     else if (RENEW.includes(part.type)) burnt.delete(part.id); // a new one in its place (a breaker: reset)
+    else if (part.type === "scope") { part.mode = part.mode === "logic" ? "scope" : "logic"; scopeBuf.delete(part.id); }
     else if (part.type === "dmm") part.mode = DMM.modes[(DMM.modes.indexOf(part.mode || "V") + 1) % DMM.modes.length];
     if (worked) {
       update();
@@ -698,6 +740,7 @@ function pointerUp(e) {
       if (part.type === "dpdt" && !running) say(`Both middle legs are joined to their ${part.on ? "B" : "A"} legs now.`);
       if (["npn", "pnp", "nmos"].includes(part.type) && !running) say("A new transistor is in its place.");
       if (part.type === "servo" && !running) say("A new servo is in its place.");
+      if (part.type === "scope") say(part.mode === "logic" ? "Logic analyser: each channel is drawn as a 1 (over half of 5 V) or a 0, the way a chip reads it. Tap again for the oscilloscope." : "Oscilloscope: the volts on CH1 (yellow) and CH2 (blue) against time, the last 2 seconds. Tap again for the logic analyser.");
       if (part.type === "dmm" && !running) say(`The multimeter is on ${DMM_WORDS[part.mode]}. Press Simulate to switch it on.`);
       return;
     }

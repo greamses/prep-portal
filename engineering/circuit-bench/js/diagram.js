@@ -78,7 +78,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   const grow = (x, y, m = 0) => { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); y0 = Math.min(y0, y - m); y1 = Math.max(y1, y + m); };
 
-  const MANY = ["chip", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown"];
+  const MANY = ["chip", "dpdt", "rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown", "scope", "probe"];
   for (const p of parts) for (const h of (MANY.includes(p.type) ? legHoles(p) : [p.a, p.b])) touch(nodeOf(h), at(h));
 
   /* the batteries and controllers that something is wired to */
@@ -142,7 +142,7 @@ export function drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words }) 
   for (const p of parts) {
     if (p.type === "chip") { chipBox(p, at, out, grow, burnt.has(p.id)); continue; }
     if (p.type === "dpdt") { dpdtSymbol(p, at, out, grow); continue; }
-    if (["rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown"].includes(p.type)) { pinBox(p, at, out, grow, { rgbcc: "RGB (CC)", rgbca: "RGB (CA)", seg7: "7-SEG", matrix: "5×7 DOTS", servo: "SERVO", relay: "RELAY", opto: "OPTO", xup: "1 : 2", xdown: "2 : 1" }[p.type]); continue; }
+    if (["rgbcc", "rgbca", "seg7", "matrix", "servo", "relay", "opto", "xup", "xdown", "scope", "probe"].includes(p.type)) { pinBox(p, at, out, grow, { rgbcc: "RGB (CC)", rgbca: "RGB (CA)", seg7: "7-SEG", matrix: "5×7 DOTS", servo: "SERVO", relay: "RELAY", opto: "OPTO", xup: "1 : 2", xdown: "2 : 1", scope: "SCOPE", probe: "PROBE" }[p.type]); continue; }
     const A = at(p.a), Z = at(p.b);
     const len = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
     const s = p.type === "wire" ? 0 : Math.min(SIZE[p.type] || 1.4, Math.max(len - 0.25, 0.8));

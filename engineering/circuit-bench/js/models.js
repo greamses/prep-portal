@@ -1509,6 +1509,63 @@ export function createModels(scene, B) {
     cyl(0.74, 0.25, V(0.48, 0, 0), mat("#1b1b1d", { rough: 0.4 }), meta, body).rotation.z = Math.PI / 2;
   }
 
+  /* a kit oscilloscope: a small blue board standing behind its three leads, its
+     screen leaning back toward you (the bench paints the trace on it), four buttons
+     and the black, yellow and blue clip leads down into the holes */
+  function scopeModel(p, legs, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const [G, C1, C2] = legs.map((l) => l.at);
+    const back = V(-flat.z, 0, flat.x); // away from the viewer, across the row
+    const at = C1.add(back.scale(4.2)).add(V(0, TOP + 4.2, 0)); // standing behind its leads
+    [["#1b1b1f", G, "a"], ["#f2c230", C1, undefined], ["#2f7fd8", C2, "b"]].forEach(([colour, h, end], i) => {
+      const foot = at.add(flat.scale((i - 1) * 0.8)).add(V(0, -3.4, 0)).add(back.scale(-0.6));
+      tube([h, V(h.x, TOP + 0.6, h.z), foot.add(back.scale(-1)).add(V(0, 0.4, 0)), foot], 0.11, mat(colour, { rough: 0.5 }), { ...meta, end }, parent);
+    });
+    const body = group(at, parent);
+    body.rotation.y = yaw;
+    body.scaling = V(1.35, 1.35, 1.35);
+    const tilt = group(V(0, 0, 0), body);
+    tilt.rotation.x = 0.3; // leaning back, its face up toward you
+    box(6.4, 4.4, 0.18, V(0, 0, 0.1), mat("#1e4f9c", { rough: 0.5 }), meta, tilt); // the board
+    box(4.6, 3.1, 0.2, V(-0.6, 0.25, -0.05), mat("#111", { rough: 0.3 }), meta, tilt); // the screen's bezel
+    const screen = B.MeshBuilder.CreatePlane("scopescreen", { width: 4.3, height: 2.7 }, scene);
+    screen.position = V(-0.6, 0.25, -0.16);
+    fit(screen, mat("#06150f"), { ...meta, scope: p.id }, tilt);
+    for (let k = 0; k < 4; k++) {
+      box(0.5, 0.5, 0.25, V(2.45, 1.3 - k * 0.75, -0.05), mat("#2b2b2e"), meta, tilt);
+      cyl(0.32, 0.22, V(2.45, 1.3 - k * 0.75, -0.2), mat("#d9d9dc", { rough: 0.4 }), meta, tilt).rotation.x = Math.PI / 2;
+    }
+    // its legs on the bench
+    for (const sx of [-2.8, 2.8]) box(0.3, 2.6, 0.3, V(sx, -1.9, 1.0), mat("#c9c9cc", { metal: 0.6 }), meta, body);
+    label(p.mode === "logic" ? "LOGIC" : "SCOPE", at.add(V(0, 3.9, 0)), 0.6, parent, "#3d3a35", 3);
+  }
+
+  /* a logic probe: a pen-shaped body lying beside its leads, a steel tip lead into the
+     hole it tests, red and black power clips, and its three lamps */
+  function probeModel(p, state, legs, flat, yaw, parent) {
+    const meta = { part: p.id };
+    const [N, P, T] = legs.map((l) => l.at);
+    const back = V(-flat.z, 0, flat.x);
+    const mid = P.add(back.scale(-2.2)).add(V(0, TOP + 0.9, 0));
+    [["#17161a", N, "a", -1], ["#c92a2a", P, undefined, 0], ["#b9bcc2", T, "b", 1]].forEach(([colour, h, end, i]) => {
+      const foot = mid.add(flat.scale(i * 0.9)).add(V(0, -0.2, 0));
+      tube([h, V(h.x, TOP + 0.6, h.z), foot.add(back.scale(0.6)).add(V(0, 0.5, 0)), foot], i === 1 ? 0.06 : 0.09, mat(colour, { rough: 0.45, metal: i === 1 ? 0.8 : 0 }), { ...meta, end }, parent);
+    });
+    const body = group(mid, parent);
+    body.rotation.y = yaw;
+    const pen = cyl(1.0, 6.5, V(0, 0, 0), mat("#d8d4c8", { rough: 0.5 }), meta, body);
+    pen.rotation.z = Math.PI / 2;
+    const nose = cyl(0.5, 1.2, V(3.8, 0, 0), mat("#2b2b2e", { rough: 0.4 }), meta, body);
+    nose.rotation.z = Math.PI / 2;
+    const lamps = [["high", "#ff3b30"], ["low", "#2fd158"], ["pulse", "#ffcc00"]];
+    lamps.forEach(([k, colour], i) => {
+      const on = k === "pulse" ? state.pulse : state.level === k;
+      const lamp = cyl(0.36, 0.2, V(-1.4 + i * 1.0, 0.5, 0), on ? mat(colour, { glow: 2.5 }) : mat(colour, { rough: 0.3, alpha: 0.55 }), meta, body);
+      lamp.isPickable = true;
+    });
+    label({ high: "HIGH", low: "LOW", float: "—", off: "" }[state.level || "off"], mid.add(V(0, 1.6, 0)), 0.55, parent, state.level === "high" ? "#c92a2a" : "#2b8a3e", 2);
+  }
+
   /* a filament bulb: glass over a coiled wire, on a screw base */
   function lamp(p, state, A, Z, flat, parent) {
     const meta = { part: p.id };
@@ -2406,6 +2463,8 @@ export function createModels(scene, B) {
     else if (p.type === "solar") solarPanel(p, A, Z, flat, yaw, parent);
     else if (p.type === "bicolor") bicolorLed(p, state, A, Z, flat, parent);
     else if (p.type === "servo") servoModel(p, state, legs, flat, yaw, parent);
+    else if (p.type === "scope") scopeModel(p, legs, flat, yaw, parent);
+    else if (p.type === "probe") probeModel(p, state, legs, flat, yaw, parent);
     else if (p.type === "ccap") ceramicCap(p, A, Z, flat, yaw, parent);
     else if (p.type === "ecap") electrolytic(p, state, A, Z, flat, yaw, parent);
     else if (p.type === "coil") coilModel(p, A, Z, flat, yaw, parent);

@@ -181,6 +181,11 @@ export const NMOS = { vth: 2, ohms: 2, maxD: 0.5, name: "2N7000" };
 /* An op-amp (LM358, two in one chip): its output moves to make + and − inputs
    equal (as far as its supply lets it: from 0 V to 1.5 V under VCC). */
 export const OPAMP = { gain: 1e5, ohms: 50, headroom: 1.5 };
+/* A mini oscilloscope (legs GND, CH1, CH2): each input looks into 1 MΩ, so it barely
+   disturbs what it measures. A logic probe (legs −, +, TIP) runs from the circuit's
+   own supply: HIGH over 70 % of it, LOW under 30 %, and nothing in between. */
+export const SCOPE = { ohms: 1e6, seconds: 2 };
+export const PROBE = { ohms: 10000, tip: 1e6, high: 0.7, low: 0.3 };
 /* A 555 timer: a flip-flop set when TRIG falls under 1/3 of VCC (OUT high), reset when
    THR rises over 2/3 (OUT low, DIS joined to GND). RESET low holds OUT low. */
 const T555 = { low: 1 / 3, high: 2 / 3 };
@@ -201,6 +206,7 @@ export const CHIPS = {
   nor: { name: "74HC02", title: "NOR gate chip", gate: "nor", front: ["1Y", "1A", "1B", "2Y", "2A", "2B", "GND"], back: ["VCC", "4Y", "4B", "4A", "3Y", "3B", "3A"] },
   t555: { name: "NE555", title: "555 timer chip", front: ["GND", "TRIG", "OUT", "RESET"], back: ["VCC", "DIS", "THR", "CTRL"] },
   amp: { name: "LM358", title: "Op-amp chip (two op-amps)", front: ["1OUT", "1IN−", "1IN+", "GND"], back: ["VCC", "2OUT", "2IN−", "2IN+"], amps: [["1OUT", "1IN−", "1IN+"], ["2OUT", "2IN−", "2IN+"]] },
+  a741: { name: "LM741", title: "Op-amp chip (one op-amp)", front: ["NULL", "IN−", "IN+", "GND"], back: ["NC", "VCC", "OUT", "NULL"], amps: [["OUT", "IN−", "IN+"]] },
   bcd: { name: "74HC4511", title: "BCD to 7-segment decoder", front: ["B", "C", "LT", "BL", "LE", "D", "A", "GND"], back: ["VCC", "f", "g", "a", "b", "c", "d", "e"] },
   not: { name: "74HC04", title: "NOT gate chip", gate: "not", front: ["1A", "1Y", "2A", "2Y", "3A", "3Y", "GND"], back: ["VCC", "6A", "6Y", "5A", "5Y", "4A", "4Y"] },
   mcu: { name: "PREP-8", title: "Microcontroller chip", front: ["2", "3", "4", "GND"], back: ["VCC", "NC", "NC", "5"] },
@@ -238,6 +244,8 @@ export function legsOf(p) {
   }
   if (p.type === "pot") return [{ hole: p.a }, { hole: p.b }, { hole: wiper(p) }];
   if (p.type === "servo") return [{ hole: p.a, pin: "−" }, { hole: wiper(p), pin: "+" }, { hole: p.b, pin: "S" }];
+  if (p.type === "scope") return [{ hole: p.a, pin: "GND" }, { hole: wiper(p), pin: "CH1" }, { hole: p.b, pin: "CH2" }];
+  if (p.type === "probe") return [{ hole: p.a, pin: "−" }, { hole: wiper(p), pin: "+" }, { hole: p.b, pin: "TIP" }];
   if (p.type === "xup" || p.type === "xdown") {
     const m = holeAt(p.a), fx = fxOf(p.a);
     if (!m) return [];
@@ -291,6 +299,13 @@ export function inner(p) {
       { id: `${p.id}:com`, type: "wire", a: coms[0].hole, b: coms[1].hole, of: p.id }];
   }
   if (p.type === "zener") return [{ id: `${p.id}:f`, type: "diode", a: p.a, b: p.b, of: p.id }, { id: `${p.id}:z`, type: "zen", a: p.b, b: p.a, of: p.id }];
+  if (p.type === "scope" || p.type === "probe") {
+    // what the inputs (and the probe's own electronics) draw
+    const [a, m, b] = legsOf(p).map((l) => l.hole);
+    return p.type === "scope"
+      ? [{ id: `${p.id}:1`, type: "resistor", a: m, b: a, ohms: SCOPE.ohms, of: p.id }, { id: `${p.id}:2`, type: "resistor", a: b, b: a, ohms: SCOPE.ohms, of: p.id }]
+      : [{ id: `${p.id}:p`, type: "resistor", a: m, b: a, ohms: PROBE.ohms, of: p.id }, { id: `${p.id}:t`, type: "resistor", a: b, b: a, ohms: PROBE.tip, of: p.id }];
+  }
   if (p.type === "servo") {
     // inside, its motor and driver between + and −; its signal input barely takes any current
     const legs = legsOf(p);
@@ -837,6 +852,17 @@ function steady(all, burnt, pins, dyn) {
     return [p.id, { on, vgs: V(nodeOf(wiper(p))) - vs, id: on ? (vd - vs) / NMOS.ohms : 0 }];
   }));
   const latches = new Map();
+  const scopes = new Map(), probes = new Map();
+  for (const p of all) {
+    if (p.type !== "scope" && p.type !== "probe") continue;
+    const [a, m, b] = legsOf(p).map((l) => V(nodeOf(l.hole)));
+    if (p.type === "scope") scopes.set(p.id, { ch1: m - a, ch2: b - a });
+    else {
+      const supply = m - a, tip = b - a;
+      const tipNode = nodeOf(legsOf(p)[2].hole), held = all.some((q) => q !== p && !q.of && legHoles(q).some((h) => nodeOf(h) === tipNode));
+      probes.set(p.id, { supply, tip, level: supply < 2 ? "off" : !held ? "float" : tip > PROBE.high * supply ? "high" : tip < PROBE.low * supply ? "low" : "float" });
+    }
+  }
   const chipsNow = new Map();
   for (const p of parts.filter((q) => q.type === "chip")) {
     const now = chipState(p, V, pins, latchOf(p)), legs = legsOf(p), v = (name) => V(nodeOf(legs.find((l) => l.pin === name).hole));
@@ -871,7 +897,7 @@ function steady(all, burnt, pins, dyn) {
     // each power supply: the volts and amps on its meters, and whether it is holding its current limit
     psus: new Map(psus.map((fx) => [fx, { volts: V(inFx(fx, "bat+")) - V(inFx(fx, "bat-")), amps: drawn.find((d) => d.fx === fx).amps, cc: st.cc.has(fx) }])),
     supply: Math.max(...supplies), pinShort, high, settled,
-    npns: npnsNow, chips: chipsNow, mos: mosNow, latches,
+    npns: npnsNow, chips: chipsNow, mos: mosNow, latches, scopes, probes,
     ampOut: new Map(amps.flatMap((p) => { const legs = legsOf(p), v = (pin) => V(nodeOf(legs.find((l) => l.pin === pin).hole)); return CHIPS[p.chip].amps.map(([o]) => [`${p.id}:${o}`, v(o) - v("GND")]); })),
     // a trainer's lamp lights when its post is above half its 5 V
     trainer: new Map(TRAINERS.flatMap((fx) => TRAINER.lamps.map((pin) => [inFx(fx, pin), V(inFx(fx, pin)) - V(inFx(fx, "L-")) > TRAINER.volts / 2]))),
@@ -997,7 +1023,7 @@ function chipWords(parts, res) {
     }
     if (p.type === "chip" && spec?.amps && now?.outs) {
       const legs = legsOf(p), wired = (pin) => used.get(nodeOf(legs.find((l) => l.pin === pin).hole)) > 1;
-      for (const [o] of spec.amps) if (wired(o)) out.push(`Op-amp ${o[0]}: its output stands at ${(res.ampOut?.get(`${p.id}:${o}`) ?? 0).toFixed(2)} V. It moves its output until its − input matches its + input, if its supply lets it.`);
+      for (const [o] of spec.amps) if (wired(o)) out.push(`${spec.amps.length > 1 ? `Op-amp ${o[0]}` : "The op-amp"}: its output stands at ${(res.ampOut?.get(`${p.id}:${o}`) ?? 0).toFixed(2)} V. It moves its output until its − input matches its + input, if its supply lets it.`);
       continue;
     }
     if (p.type === "chip" && now?.gates.length) {
@@ -1033,6 +1059,14 @@ function chipWords(parts, res) {
       const io = res.xfIn.get(p.id);
       out.push(Math.abs(io.s) > 0.2 ? `The transformer's secondary has ${io.s.toFixed(1)} V right now (its primary ${io.p.toFixed(1)} V): it steps the CHANGE ${p.type === "xup" ? "up, 1 : 2" : "down, 2 : 1"}.`
         : Math.abs(io.p) > 0.5 ? "The transformer's primary has a steady voltage, so its secondary has none: only a changing current makes the iron core's magnetism change, and only that makes volts in the other coil. Feed it AC from the function generator." : "");
+    }
+    if (p.type === "probe" && res.probes?.has(p.id)) {
+      const pr = res.probes.get(p.id);
+      out.push(pr.level === "off" ? "The logic probe has no power: clip its red lead (+) and black lead (−) to the circuit's own supply." : pr.level === "high" ? `The logic probe says HIGH: its tip has ${pr.tip.toFixed(1)} V, over 70 % of the supply. That is a 1.` : pr.level === "low" ? `The logic probe says LOW: its tip has ${pr.tip.toFixed(1)} V. That is a 0.` : "The logic probe lights nothing: its tip is joined to nothing, or the volts there are between a 0 and a 1, which a logic chip cannot read.");
+    }
+    if (p.type === "scope" && res.scopes?.has(p.id)) {
+      const sc = res.scopes.get(p.id);
+      out.push(`The oscilloscope draws the volts against time: CH1 has ${sc.ch1.toFixed(2)} V now${Math.abs(sc.ch2) > 0.01 ? `, CH2 ${sc.ch2.toFixed(2)} V` : ""}. A flat line is steady DC; a wave going up and down is AC. Tap it to switch to the logic analyser.`);
     }
     if (p.type === "relay" && res.relays) {
       const coil = res.relayCoils?.get(p.id) || 0;
@@ -1177,7 +1211,7 @@ export const CHALLENGES = [
   { id: "amps", title: "Measure the current with an ammeter in series", met: (parts, res) => !res.short && [...res.meters].some(([id, v]) => parts.find((p) => p.id === id)?.type === "ammeter" && v > 1) },
   { id: "ohms", title: "Measure a resistor's resistance with the multimeter on Ω", met: (parts, res) => [...res.dmms].some(([id, v]) => parts.find((p) => p.id === id)?.mode === "ohm" && Number.isFinite(v) && v > 50) },
   { id: "half", title: "Turn a potentiometer until the voltmeter reads half the battery", met: (parts, res) => parts.some((p) => p.type === "pot") && [...res.meters].some(([id, v]) => parts.find((p) => p.id === id)?.type === "voltmeter" && v > 4 && v < 5) },
-  { id: "transistor", title: "Switch a bulb or a motor on with a transistor", met: (parts, res) => [...res.npns.values()].some((t) => t.ic > 0.03 && t.ib < t.ic / 10) && working(res, "lamp").length + working(res, "motor").length > 0 },
+  { id: "transistor", title: "Switch a bulb or a motor on with a transistor", met: (parts, res) => [...res.npns.values()].some((t) => t.ic > 0.03 && t.ib < t.ic / 5) && working(res, "lamp").length + working(res, "motor").length > 0 },
   { id: "gate", title: "Light an LED from the output of a logic gate chip", met: (parts, res, burnt, pins) => byChip(parts, res, burnt, pins, (c) => !!CHIPS[c].gate) },
   {
     id: "and", title: "AND gate: an LED that lights only when two buttons are both pressed",
@@ -1242,6 +1276,8 @@ export const CHALLENGES = [
     met: (parts, res, burnt, pins) => Object.keys(pins).length > 0 && (res.relays?.size || 0) > 0 && working(res, "lamp").length + working(res, "motor").length > 0,
   },
   { id: "opto", title: "Light an LED through an optocoupler: two circuits joined only by light", met: (parts, res) => (res.optos?.size || 0) > 0 && lit(res).length > 0 },
+  { id: "scope", title: "See a wave on the oscilloscope: the function generator or a 555 on its CH1", met: (parts, res) => parts.some((p) => p.type === "scope") && [...(res.scopes || new Map()).values()].some((s) => Math.abs(s.ch1) > 0.5) && (parts.some((p) => p.type === "chip" && p.chip === "t555") || [...SUPPLY.values()].includes("fgen")) },
+  { id: "probe", title: "Read a logic chip's output with the logic probe", met: (parts, res) => [...(res.probes || new Map()).values()].some((pr) => pr.level === "high" || pr.level === "low") && parts.some((p) => p.type === "chip") },
   { id: "blink555", title: "Blink an LED with a 555 timer and a capacitor, no code", met: (parts, res) => parts.some((p) => p.type === "chip" && p.chip === "t555") && parts.some((p) => p.type in CAPS) && !parts.some((p) => p.type === "chip" && ["mcu", "nano"].includes(p.chip)) && [...(res.latches || new Map()).values()].length > 0 && lit(res).length > 0 },
   { id: "digit", title: "Show a digit on a 7-segment display through the BCD decoder", met: (parts, res) => [...res.chips].some(([id, c]) => parts.find((p) => p.id === id)?.chip === "bcd" && c.gates?.[0]?.lit && c.gates[0].lit !== "abcdefg") && lit(res).some((l) => l.of && parts.find((p) => p.id === l.of)?.type === "seg7") },
   { id: "mosfet", title: "Switch a bulb or a motor with a MOSFET", met: (parts, res) => [...(res.mos || new Map()).values()].some((m) => m.on && m.id > 0.03) && working(res, "lamp").length + working(res, "motor").length > 0 },

@@ -209,6 +209,55 @@ export function createBench(canvas, B) {
   }
   /** Redraw only these parts (LEDs following an AC wave): new see-through meshes take
    *  a frame or two to show, so redrawing everything made labels and water blink. */
+  /* each oscilloscope's screen: one canvas it keeps, redrawn as its samples come in */
+  const scopeMats = new Map(), traces = new Map();
+  function scopeMat(id) {
+    if (!scopeMats.has(id)) {
+      const m = models.painted(`scope-${id}`, 512, 320, () => {}, { rough: 0.25 });
+      m.emissiveTexture = m.baseTexture;
+      m.emissiveColor = new B.Color3(1, 1, 1);
+      scopeMats.set(id, m);
+      drawTrace(id);
+    }
+    return scopeMats.get(id);
+  }
+  function drawTrace(id) {
+    const m = scopeMats.get(id);
+    if (!m) return;
+    const tex = m.baseTexture, g = tex.getContext(), W = 512, H = 320, top = 36;
+    const tr = traces.get(id) || { mode: "scope", samples: [], now: 0 };
+    g.fillStyle = "#06150f";
+    g.fillRect(0, 0, W, H);
+    // the grid: 8 across, 6 down
+    g.strokeStyle = "#1f4a36";
+    g.lineWidth = 1;
+    for (let k = 0; k <= 8; k++) { g.beginPath(); g.moveTo((k * W) / 8, top); g.lineTo((k * W) / 8, H); g.stroke(); }
+    for (let k = 0; k <= 6; k++) { g.beginPath(); g.moveTo(0, top + (k * (H - top)) / 6); g.lineTo(W, top + (k * (H - top)) / 6); g.stroke(); }
+    const S = tr.samples, logic = tr.mode === "logic";
+    const peak = Math.max(0.01, ...S.map((p) => Math.max(Math.abs(p.a), Math.abs(p.b))));
+    const div = [0.5, 1, 2, 5].find((d) => d * 3 >= peak) || 5; // three divisions above the middle line
+    const x = (t) => W - ((tr.now - t) / 2) * W;
+    g.font = "700 22px monospace";
+    g.textBaseline = "middle";
+    g.fillStyle = "#9fe8c4";
+    g.fillText(logic ? "LOGIC  0.25 s/div" : `${div} V/div  0.25 s/div`, 10, top / 2);
+    if (!S.length) { g.fillText("no signal: press Simulate", 120, H / 2); tex.update(); return; }
+    const lanes = [["a", "#ffd43b"], ["b", "#4dabf7"]];
+    for (const [k, colour] of lanes) {
+      g.strokeStyle = colour;
+      g.lineWidth = 3;
+      g.beginPath();
+      S.forEach((p, i) => {
+        const v = p[k];
+        const y = logic ? top + (k === "a" ? 0.15 : 0.6) * (H - top) + (v > 2.5 ? 0 : 0.25 * (H - top))
+          : top + (H - top) / 2 - (v / div) * ((H - top) / 6);
+        if (i) g.lineTo(x(p.t), y); else g.moveTo(x(p.t), y);
+      });
+      g.stroke();
+    }
+    if (logic) { g.fillStyle = "#ffd43b"; g.fillText("CH1", W - 60, top + 0.12 * (H - top)); g.fillStyle = "#4dabf7"; g.fillText("CH2", W - 60, top + 0.57 * (H - top)); }
+    tex.update();
+  }
   function relight(parts, look, ids) {
     if (!drawn) return show(parts, look);
     for (const id of ids) {
@@ -217,6 +266,7 @@ export function createBench(canvas, B) {
       holders.get(id)?.dispose(false, false);
       drawOne(parts[i], i, look);
       holders.get(id).getChildMeshes().forEach(cast);
+      holders.get(id).getChildMeshes().filter((n) => n.metadata?.scope).forEach((n) => { n.material = scopeMat(n.metadata.scope); });
     }
     lightRoom(drawn.getDescendants());
     wake();
@@ -233,6 +283,7 @@ export function createBench(canvas, B) {
     dials.forEach(turnNeedle);
     screens = made.filter((n) => n.metadata?.lcd);
     screens.forEach(showDisplay);
+    made.filter((n) => n.metadata?.scope).forEach((n) => { n.material = scopeMat(n.metadata.scope); });
     lightRoom(made);
     // each power supply's display: the volts across its posts and the amps it gives; its CV or CC lamp
     for (const f of fixtures) {
@@ -379,7 +430,7 @@ export function createBench(canvas, B) {
         wire: [1.8, 6.6], resistor: [0.7, 4.8], led: [1.45, 4.4], switch: [1.6, 5], lamp: [2.1, 5.8], buzzer: [0.9, 4.6],
         motor: [1.8, 7], button: [0.9, 4.4], diode: [0.7, 4.8], knob: [1.4, 5], ldr: [1.2, 3.8],
         voltmeter: [1.4, 7.4], ammeter: [1.4, 7.4], galvanometer: [1.4, 7.4], pot: [1.3, 5.2], fuse: [0.8, 5.4], dmm: [2.4, 9.6],
-        npn: [1.6, 5], pnp: [1.6, 5], nmos: [1.6, 5], spdt: [1.4, 5.4], slide: [0.8, 5], dpdt: [1.6, 6.4], breaker: [1.2, 5.2], ccap: [1.6, 4.4], ecap: [1.8, 6], coil: [1.6, 6.4], xup: [2, 9.5], xdown: [2, 9.5], zener: [0.9, 4.8], servo: [3.8, 15], piezo: [2.3, 7.5], solenoid: [1.6, 6.6], relay: [1.6, 9], opto: [0.8, 5.2], bicolor: [1.45, 4.4], rgbcc: [1.9, 5.8], rgbca: [1.9, 5.8], seg7: [0.9, 10], matrix: [0.9, 12.5], solar: [2.4, 8], ntc: [1.8, 4.2], ptc: [2, 4.2], rain: [1.6, 6.4], chip: part.chip === "nano" ? [1.2, 10] : [0.8, part.chip === "mcu" ? 6.4 : 9],
+        npn: [1.6, 5], scope: [5.5, 17], probe: [1.2, 9], pnp: [1.6, 5], nmos: [1.6, 5], spdt: [1.4, 5.4], slide: [0.8, 5], dpdt: [1.6, 6.4], breaker: [1.2, 5.2], ccap: [1.6, 4.4], ecap: [1.8, 6], coil: [1.6, 6.4], xup: [2, 9.5], xdown: [2, 9.5], zener: [0.9, 4.8], servo: [3.8, 15], piezo: [2.3, 7.5], solenoid: [1.6, 6.6], relay: [1.6, 9], opto: [0.8, 5.2], bicolor: [1.45, 4.4], rgbcc: [1.9, 5.8], rgbca: [1.9, 5.8], seg7: [0.9, 10], matrix: [0.9, 12.5], solar: [2.4, 8], ntc: [1.8, 4.2], ptc: [2, 4.2], rain: [1.6, 6.4], chip: part.chip === "nano" ? [1.2, 10] : [0.8, part.chip === "mcu" ? 6.4 : 9],
       }[part.type];
       lens.target = V((A.x + Z.x) / 2, TOP + up, (A.z + Z.z) / 2 + 200);
       lens.radius = radius;
@@ -502,6 +553,8 @@ export function createBench(canvas, B) {
       }
       if (changed) wake(); // the render loop keeps going while a needle moves
     },
+    /** id → { mode, now, samples }: redraw each oscilloscope's screen */
+    trace: (next) => { for (const [id, t] of next) { traces.set(id, t); drawTrace(id); } wake(); },
     spin: (next) => { speeds.clear(); for (const [id, s] of next) speeds.set(id, s); wake(); },
     /** fn(dt) → true while it still has something to do */
     onTick: (fn) => { tick = fn; },
