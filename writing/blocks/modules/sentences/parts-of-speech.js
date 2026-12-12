@@ -14,8 +14,8 @@
         
         this.appendDummyInput('MODE_INPUT')
           .appendField(new Blockly.FieldDropdown([
-            ['dropdown', 'dropdown'],
-            ['custom', 'custom']
+            ['pick', 'dropdown'],
+            ['type', 'custom']
           ], value => {
             setTimeout(() => this.updateShape_(), 0);
             return value;
@@ -27,7 +27,7 @@
         this.setOutput(true, 'ENG_WORD');
         this.setColour(config.colour);
         this.setInputsInline(true);
-        this.setCommentText(`I am a ${config.label.toUpperCase()}! ${config.bubbleText || ''}`);
+        this.setTooltip(`I am a ${config.label.toUpperCase()}! ${config.bubbleText || ''}`);
         this.updateShape_();
       },
       

@@ -17,7 +17,7 @@
       this.setColour('#0055FF');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I'm a complete thought! I start with a capital letter and end with punctuation.");
+      this.setTooltip("I'm a complete thought! I start with a capital letter and end with punctuation.");
     },
     onchange: function () {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -47,7 +47,7 @@
       this.setColour('#1565C0');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I'm a clause! I need a subject and a verb to function properly.");
+      this.setTooltip("I'm a clause! I need a subject and a verb to function properly.");
     },
     onchange: function () {
       if (!this.workspace || this.workspace.isDragging()) return;

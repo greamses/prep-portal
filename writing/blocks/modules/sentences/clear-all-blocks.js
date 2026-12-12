@@ -19,6 +19,8 @@
     'eng_word_join',
     'eng_word_join3',
     'eng_punctuation_pill',
+    'eng_capitalize',
+    'eng_free',
     'eng_noun',
     'eng_pronoun',
     'eng_action_word',

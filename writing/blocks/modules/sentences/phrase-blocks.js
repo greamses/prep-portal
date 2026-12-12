@@ -22,7 +22,7 @@
       this.setColour('#00897B');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I'm a Phrase! A group of words that works together, but doesn't have both a subject and a verb.");
+      this.setTooltip("I'm a Phrase! A group of words that works together, but doesn't have both a subject and a verb.");
       this.updateShape_();
     },
     updateShape_: function () {
@@ -79,7 +79,7 @@
       this.setColour('#FFB800');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I'm a conjunction! I connect words, phrases, or clauses together.");
+      this.setTooltip("I'm a conjunction! I connect words, phrases, or clauses together.");
     }
   };
 
@@ -93,7 +93,7 @@
       this.setColour('#E65100');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I am punctuation! I help organize sentences and make them readable.");
+      this.setTooltip("I am punctuation! I help organize sentences and make them readable.");
     }
   };
 })();

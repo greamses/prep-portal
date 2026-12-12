@@ -15,7 +15,7 @@
       this.setColour('#D81B60');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I am a Simile! I compare two different things using 'like' or 'as'.");
+      this.setTooltip("I am a Simile! I compare two different things using 'like' or 'as'.");
     },
     onchange: function() {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -36,7 +36,7 @@
       this.setColour('#AD1457');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I am a Metaphor! I state that one thing IS another to make a vivid comparison.");
+      this.setTooltip("I am a Metaphor! I state that one thing IS another to make a vivid comparison.");
     },
     onchange: function() {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -57,7 +57,7 @@
       this.setColour('#C2185B');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I am Personification! I give human qualities or actions to non-human things.");
+      this.setTooltip("I am Personification! I give human qualities or actions to non-human things.");
     },
     onchange: function() {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -79,7 +79,7 @@
       this.setColour('#EC407A');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I am Hyperbole! I am a massive exaggeration used to emphasize a point!");
+      this.setTooltip("I am Hyperbole! I am a massive exaggeration used to emphasize a point!");
     },
     onchange: function() {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -102,7 +102,7 @@
       this.setColour('#F06292');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I am an Idiom! I am a phrase that means something completely different from my literal words.");
+      this.setTooltip("I am an Idiom! I am a phrase that means something completely different from my literal words.");
     },
     onchange: function() {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -124,7 +124,7 @@
       this.setColour('#E91E63');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I am Alliteration! I repeat the same starting consonant sounds for a fun rhythmic effect.");
+      this.setTooltip("I am Alliteration! I repeat the same starting consonant sounds for a fun rhythmic effect.");
     },
     onchange: function() {
       if (!this.workspace || this.workspace.isDragging()) return;

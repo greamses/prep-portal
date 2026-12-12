@@ -17,7 +17,7 @@
       this.setInputsInline(true);
       this.setOutput(true, 'ENG_SUBJECT');
       this.setColour('#2E7D32');
-      this.setCommentText("I'm the Subject! I'm the person, place, or thing doing the action.");
+      this.setTooltip("I'm the Subject! I'm the person, place, or thing doing the action.");
     },
     onchange: function () {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -42,7 +42,7 @@
       this.setInputsInline(true);
       this.setOutput(true, 'ENG_VERB');
       this.setColour('#C62828');
-      this.setCommentText("I'm the Verb! I show the action or state of being.");
+      this.setTooltip("I'm the Verb! I show the action or state of being.");
     },
     onchange: function () {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -66,7 +66,7 @@
       this.setInputsInline(true);
       this.setOutput(true, 'ENG_OBJECT');
       this.setColour('#7B1FA2');
-      this.setCommentText("I'm the Object! I receive the action of the verb.");
+      this.setTooltip("I'm the Object! I receive the action of the verb.");
     },
     onchange: function () {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -91,7 +91,7 @@
       this.setColour('#C62828');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I'm a predicate! I contain the verb and tell you what the subject is doing.");
+      this.setTooltip("I'm a predicate! I contain the verb and tell you what the subject is doing.");
     },
     onchange: function () {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -117,7 +117,7 @@
       this.setNextStatement(true);
       this.setInputsInline(true);
       this.setColour('#6A1B9A');
-      this.setCommentText("Watch out! I'm an incomplete thought. Fix me to make a real sentence!");
+      this.setTooltip("Watch out! I'm an incomplete thought. Fix me to make a real sentence!");
     },
     onchange: function () {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -139,7 +139,7 @@
       this.setNextStatement(true);
       this.setInputsInline(true);
       this.setColour('#8E24AA');
-      this.setCommentText("I'm an appositive! I give extra information about a noun right next to me.");
+      this.setTooltip("I'm an appositive! I give extra information about a noun right next to me.");
     },
     onchange: function () {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -162,7 +162,7 @@
       this.setColour('#FFB800');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I'm a conjunction! I connect words, phrases, or clauses together.");
+      this.setTooltip("I'm a conjunction! I connect words, phrases, or clauses together.");
     }
   };
 
@@ -176,7 +176,7 @@
       this.setColour('#E65100');
       this.setPreviousStatement(true);
       this.setNextStatement(true);
-      this.setCommentText("I am punctuation! I help organize sentences and make them readable.");
+      this.setTooltip("I am punctuation! I help organize sentences and make them readable.");
     }
   };
 })();

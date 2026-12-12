@@ -11,7 +11,8 @@ const SENTENCE_TOOLBOX = {
   sentences: [
     'eng_sentence',
     'eng_clause',
-    'eng_phrase'
+    'eng_phrase',
+    'eng_free'
   ],
   parts: [
     'eng_subject',
@@ -23,6 +24,7 @@ const SENTENCE_TOOLBOX = {
   ],
   words: [
     'eng_word',
+    { kind: 'block', type: 'eng_capitalize', inputs: { WORD: { block: { type: 'eng_word', fields: { TEXT: 'lagos' } } } } },
     'eng_word_join',
     'eng_word_join3',
     'eng_punctuation_pill'

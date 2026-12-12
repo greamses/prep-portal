@@ -15,6 +15,15 @@ function engValueText(block) {
     case 'eng_punctuation_pill':
       return f('MARK');
 
+    case 'eng_capitalize': {
+      const text = engValueText(block.getInputTargetBlock('WORD'));
+      const how = f('HOW');
+      if (how === 'all') return text.toUpperCase();
+      if (how === 'none') return text.toLowerCase();
+      if (how === 'words') return text.replace(/(^|[\s-])(\S)/g, (m, sep, ch) => sep + ch.toUpperCase());
+      return text.charAt(0).toUpperCase() + text.slice(1);
+    }
+
     case 'eng_noun':
     case 'eng_pronoun':
     case 'eng_action_word':
@@ -129,6 +138,12 @@ function blockToEngPlain(block) {
       return '';
     }
 
+    // ═══════════ FREE STACK BLOCK: whatever pill it holds ═══════════
+    case 'eng_free': {
+      const pill = block.getInputTargetBlock('PILL');
+      return pill ? (engValueText(pill) || blockToEngPlain(pill)) : '';
+    }
+
     // ═══════════ CONJUNCTION (stack connector) ═══════════
     case 'eng_conjunction':
       return f('WORD');
@@ -203,6 +218,7 @@ function blockToEngPlain(block) {
     case 'eng_word_join':
     case 'eng_word_join3':
     case 'eng_punctuation_pill':
+    case 'eng_capitalize':
       return engValueText(block);
 
     // ═══════════ PARAGRAPH ═══════════
@@ -389,6 +405,10 @@ function blockToEngAnnotated(block, indent = 0) {
       const plain = blockToEngPlain(block);
       if (plain) out += `${pad}  → "${plain}"\n`;
       return out + '\n';
+    }
+    case 'eng_free': {
+      const text = blockToEngPlain(block);
+      return text ? `${pad}[FREE: ${text}]\n` : '';
     }
     case 'eng_conjunction':
       return `${pad}[CONJ: ${f('WORD')}]\n`;

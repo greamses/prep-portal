@@ -138,7 +138,7 @@ function initBlockly() {
       kind: 'category',
       name: catConfig[i]?.label || '\u200B'.repeat(i + 1),
       colour: catConfig[i]?.color || '#888',
-      contents: cats[cat].map(type => ({ kind: 'block', type }))
+      contents: cats[cat].map(b => (typeof b === 'string' ? { kind: 'block', type: b } : b))
     }))
   });
   
