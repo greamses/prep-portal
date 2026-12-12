@@ -1486,4 +1486,60 @@ export const PROJECTS = [
       return states.some(Boolean) && states.every((s, i) => s !== states[(i + 1) % 4]);
     },
   },
+  {
+    id: "fairy",
+    tryIt: "flick the switch: both LEDs light together, each through its own resistor",
+    draw: [{ type: "battery", a: [0, 2], b: [0, 6] }, P([0, 2], [0, 0], [2, 0]), { type: "switch", a: [2, 0], b: [6, 0] }, P([6, 0], [7, 0]), P([7, 0], [8, 0]), P([7, 0], [7, 3], [8, 3]),
+      { type: "resistor", ohms: 330, a: [8, 0], b: [12, 0] }, { type: "led", colour: "red", a: [12, 0], b: [16, 0] },
+      { type: "resistor", ohms: 330, a: [8, 3], b: [12, 3] }, { type: "led", colour: "green", a: [12, 3], b: [16, 3] },
+      P([16, 0], [17, 0], [17, 3]), P([16, 3], [17, 3]), P([17, 3], [17, 6], [0, 6])], title: "Fairy lights",
+    does: "Two LEDs side by side (in parallel), one switch for both. Each LED has its own path from + to −, so if one fails the other stays lit, the way a good string of fairy lights does.",
+    parts: [W("w1", "bat+", "a2"), { id: "S", type: "switch", a: "b2", b: "b4" }, { id: "R1", type: "resistor", a: "c4", b: "c8", ohms: 330 }, { id: "D1", type: "led", a: "d8", b: "d9", colour: "red" }, W("w2", "a9", "bat-"),
+      W("x", "e4", "f4"), { id: "R2", type: "resistor", a: "g4", b: "g8", ohms: 330 }, { id: "D2", type: "led", a: "h8", b: "h9", colour: "green" }, W("w3", "j9", "bat-")],
+    works: (parts, burnt, pins) => parts.some(isSwitch) && (([on, off]) => lit(on).length >= 2 && !lit(off).length)(flipped(parts, burnt, pins, isSwitch, (on) => ({ on }))),
+  },
+  {
+    id: "signal",
+    tryIt: "flick the switch: red and green take turns, never both at once",
+    draw: [{ type: "battery", a: [0, 2], b: [0, 6] }, P([0, 2], [0, 0], [2.9, 0]), { type: "spdt", a: [4, -1.2], b: [4, 1.2], side: 1, note: "" },
+      P([4, -1.2], [4, -2.5], [6, -2.5]), { type: "resistor", ohms: 330, a: [6, -2.5], b: [10, -2.5] }, { type: "led", colour: "red", a: [10, -2.5], b: [14, -2.5] },
+      P([4, 1.2], [4, 2.5], [6, 2.5]), { type: "resistor", ohms: 330, a: [6, 2.5], b: [10, 2.5] }, { type: "led", colour: "green", a: [10, 2.5], b: [14, 2.5] },
+      P([14, -2.5], [15, -2.5], [15, 2.5]), P([14, 2.5], [15, 2.5]), P([15, 2.5], [15, 6], [0, 6])], title: "A railway signal",
+    does: "A two-way switch sends the current down one path or the other: red for stop, green for go. The middle leg is joined to one side or the other, never both.",
+    parts: [W("w1", "bat+", "a3"), { id: "S", type: "spdt", a: "b2", b: "b4" }, W("x", "d2", "g2"), { id: "R1", type: "resistor", a: "h2", b: "h6", ohms: 330 }, { id: "D1", type: "led", a: "i6", b: "i7", colour: "red" }, W("w3", "j7", "bat-"),
+      { id: "R2", type: "resistor", a: "c4", b: "c8", ohms: 330 }, { id: "D2", type: "led", a: "d8", b: "d9", colour: "green" }, W("w2", "a9", "bat-")],
+    works: (parts, burnt, pins) => parts.some((p) => SPDT.has(p.type)) && (([a, b]) => {
+      const one = (r) => [...r.leds].filter(([, s]) => s.current > 0.0005).map(([id]) => id);
+      return one(a).length === 1 && one(b).length === 1 && one(a)[0] !== one(b)[0];
+    })(flipped(parts, burnt, pins, (p) => SPDT.has(p.type), (on) => ({ on }))),
+  },
+  {
+    id: "dooralarm",
+    tryIt: "flick the switch off, as if the door opens: the buzzer sounds. Flick it on (the door shut): quiet",
+    draw: switched({ type: "resistor", ohms: 10000 }, { type: "switch", note: "door" }, { type: "buzzer" }), title: "A door alarm",
+    does: "While the door is shut its switch is closed, and it holds the transistor's base at 0 V: quiet. Open the door, the switch opens, the 10 kΩ resistor lifts the base, and the buzzer sounds.",
+    parts: [W("w1", "bat+", "a2"), { id: "R1", type: "resistor", a: "b2", b: "b6", ohms: 10000 }, { id: "S", type: "switch", a: "c6", b: "c8" }, W("w2", "a8", "bat-"),
+      W("b", "d6", "g11"), ...NPN_AT, ...BUZZ_ON_C],
+    works: (parts, burnt, pins) => parts.some(isSwitch) && (([shut, open]) => !sounds(shut) && sounds(open))(flipped(parts, burnt, pins, isSwitch, (on) => ({ on }))),
+  },
+  {
+    id: "sunrise",
+    tryIt: "tap the LDR to cover it: quiet in the dark. Tap it again to let the light in: the buzzer wakes you",
+    draw: switched({ type: "ldr" }, { type: "resistor", ohms: 1000 }, { type: "buzzer" }), title: "A sunrise alarm",
+    does: "The night light turned upside down: the LDR is on top now, so when light falls on it its resistance drops, the base volts rise and the buzzer sounds. In the dark it is quiet.",
+    parts: [W("w1", "bat+", "a2"), { id: "L", type: "ldr", a: "b2", b: "b3", dark: false }, { id: "R1", type: "resistor", a: "c3", b: "c7", ohms: 1000 }, W("w2", "a7", "bat-"),
+      W("b", "d3", "g11"), ...NPN_AT, ...BUZZ_ON_C],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "ldr") && (([dark, light]) => !sounds(dark) && sounds(light))(flipped(parts, burnt, pins, (p) => p.type === "ldr", (dark) => ({ dark }))),
+  },
+  {
+    id: "solar",
+    tryIt: "tap the solar panel to cover it: the light goes out. Tap it until the sun shines on it again",
+    draw: [{ type: "solar", a: [0, 0], b: [0, 4] }, P([0, 0], [0, -1], [2, -1]), { type: "resistor", ohms: 100, a: [2, -1], b: [6, -1] }, { type: "led", colour: "yellow", a: [6, -1], b: [10, -1] },
+      P([10, -1], [11, -1], [11, 5], [0, 5], [0, 4])], title: "A solar-powered light",
+    does: "No battery at all: the solar panel turns sunlight into electricity. In full sun it lights the LED; under cloud it gives less, and covered it gives nothing.",
+    parts: [{ id: "PV", type: "solar", a: "b2", b: "b4", light: 0 }, W("x", "d2", "g2"), { id: "R", type: "resistor", a: "h2", b: "h6", ohms: 100 },
+      { id: "D", type: "led", a: "i6", b: "i7", colour: "yellow" }, W("y", "j7", "e4")],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "solar") && !parts.some((p) => [p.a, p.b].some(isPost))
+      && (([sun, covered]) => lit(sun).length > 0 && !lit(covered).length)(flipped(parts, burnt, pins, (p) => p.type === "solar", (v) => ({ light: v ? 0 : 2 }))),
+  },
 ];

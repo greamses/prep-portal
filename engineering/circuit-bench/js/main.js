@@ -1177,7 +1177,7 @@ function redrawSoon() {
 }
 
 /* ── the projects: a circuit diagram to build from ───────────── */
-const PART_NAMES = { switch: "a switch", button: "a push button", resistor: (p) => `a ${p.ohms >= 1000 ? p.ohms / 1000 + "k" : p.ohms} Ω resistor`, led: (p) => `a ${p.colour} LED`,
+const PART_NAMES = { solar: "a solar panel", switch: "a switch", button: "a push button", resistor: (p) => `a ${p.ohms >= 1000 ? p.ohms / 1000 + "k" : p.ohms} Ω resistor`, led: (p) => `a ${p.colour} LED`,
   buzzer: "a buzzer", motor: "a motor", pot: "a potentiometer", ldr: "an LDR (light sensor)", npn: "an NPN transistor", rain: "a rain sensor", ntc: "an NTC thermistor", spdt: "an SPDT switch", lamp: "a bulb" };
 /* a project's card shows its circuit diagram, or a picture of it built and working
    (img/projects/<id>.jpg, rendered from the reference build) with the holes each part goes in */
@@ -1268,7 +1268,7 @@ function drawProjects() {
     const n = PART_NAMES[p.type], name = typeof n === "function" ? n(p) : n || p.type;
     need.set(name, (need.get(name) || 0) + 1);
   }
-  const list = [...need].map(([n, k]) => (k > 1 ? `${k} × ${n.replace(/^an? /, "")}` : n));
+  const list = [...need].map(([n, k]) => (k > 1 ? `${k} × ${n.replace(/^an? /, "")}s` : n));
   const built = done.has(`pj:${pj.id}`);
   box.innerHTML = `<div class="cb-pcard">
     <div class="cb-pcard__top"><button type="button" class="pp-plain cb-pback" id="pback" aria-label="All the projects" data-tip="All the projects">${UI.chevronLeft(20)}</button><h3>${pj.title}</h3></div>
@@ -1281,7 +1281,7 @@ function drawProjects() {
     ${pview === "guide" ? guideHtml(pj) : pview === "photo" ? `<img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}.jpg" width="1000" height="600" alt="${pj.title}, built on the ${pj.board === "perf" ? "perfboard" : "breadboard"} and working" />
     <ul class="cb-pholes">${holesOf(pj).map((r) => `<li>${r}</li>`).join("")}</ul>`
     : `<svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>`}
-    <p>You need the 9 V battery, wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${list.join(", ")}.</p>
+    <p>You need ${pj.parts.some((p) => [p.a, p.b].some((h) => h && isPost(h))) ? "the 9 V battery, " : ""}wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${list.join(", ")}.</p>
     ${pj.steps ? `<ol class="cb-psteps">${pj.steps.map((s) => `<li>${s}</li>`).join("")}</ol>` : ""}
     <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : `Build it from the ${pview === "photo" ? "picture" : pview === "guide" ? "steps" : "diagram"}, then press Simulate and try it.`}</p>
   </div>`;

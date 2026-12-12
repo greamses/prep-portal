@@ -8,8 +8,10 @@ import fs from 'fs';
 import * as C from '../engineering/circuit-bench/js/circuit.js';
 
 const OUT = new URL('../engineering/circuit-bench/img/projects/', import.meta.url);
-const only = process.argv.slice(2).find((a) => !a.startsWith('--'));
+const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const stepsOnly = process.argv.includes('--steps-only');
+// where a project works the other way round from ON: the door alarm sounds with the door open, the sunrise alarm in the light
+const SHOW = { dooralarm: { S: { on: false } }, sunrise: { L: { dark: false } } };
 const ON = { switch: { on: true }, button: { on: true }, ldr: { dark: true }, rain: { wet: 2 }, ntc: { temp: 3 }, pot: { turn: 0.1 } };
 
 const br = await chromium.launch({ channel: 'chrome', args: ['--mute-audio', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -47,7 +49,7 @@ async function shoot(file, parts, fixtures, frame, { run = false, glow = null } 
 }
 
 for (const pj of C.PROJECTS) {
-  if (only && pj.id !== only) continue;
+  if (only.length && !only.includes(pj.id)) continue;
   const frame = pj.parts.flatMap((q) => [q.a, q.b]).filter((h) => h && !h.startsWith('bat'));
   const fixturesOf = ({ joints = false, bridges = false } = {}) => (pj.fixtures || [{ id: '', kind: 'board' }, { id: '', kind: 'battery' }])
     .map((f) => ({ dx: 0, dz: 0, ...f, ...(f.kind === 'perf' ? { joints: joints ? f.joints : [], bridges: bridges ? f.bridges : [] } : {}) }));
@@ -55,6 +57,7 @@ for (const pj of C.PROJECTS) {
   if (!stepsOnly) {
     const working = pj.parts.map((q) => ({ ...q, ...(ON[q.type] || {}) }));
     if (pj.id === 'stairs') working.forEach((q) => { if (q.type === 'spdt') q.on = true; });
+    for (const [id, ch] of Object.entries(SHOW[pj.id] || {})) Object.assign(working.find((q) => q.id === id), ch);
     console.log(pj.id.padEnd(10), await shoot(whole.pathname.slice(1), working, fixturesOf({ joints: true, bridges: true }), frame, { run: true }));
   }
   const dir = new URL(`${pj.id}/`, OUT);
