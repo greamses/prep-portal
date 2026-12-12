@@ -2,13 +2,14 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, COLS, legHoles, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
-import { run, toArduino } from "./program.js";
+import { run } from "./program.js";
+import { LANGS, toBlocks, CodeError } from "./languages.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset, spot } from "./bench.js";
 import { FIXTURES } from "./models.js";
-import { drawDiagram } from "./diagram.js";
+import { drawDiagram, drawSchematic } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
 const KEY = "circuit-bench";
@@ -111,6 +112,7 @@ const canvas = $("bench");
 const tray = $("tray");
 
 let parts = [], burnt = new Set(), done = new Set();
+let project = null; // the project being built, if one is picked
 /* the boards, batteries and controllers on the table: the first of each has no name ("") */
 const HOME = () => ["board", "battery", "uno"].map((kind) => ({ id: "", kind, dx: 0, dz: 0 }));
 let fixtures = HOME(), nextFx = 2;
@@ -118,6 +120,7 @@ const fxKey = (f) => `${f.kind}:${f.id}`;
 let tool = null, variant = {}, first = null, running = false, nextId = 1;
 let bench = null;
 let program = [], blocks = null; // the code's steps, and the saved workspace
+let lang = "ino", typing = false; // the language the code is shown in; the typed code is showing
 let trainerNow = new Map(); // a logic trainer's lamp post → lit
 let psusNow = new Map(); // a power supply → { volts, amps, cc }
 /* the oscilloscopes' memories: id → [{ t, a, b }] over the last couple of seconds; the logic probes' last levels */
@@ -163,6 +166,8 @@ try {
     nextId = saved.nextId;
     program = saved.program || [];
     blocks = saved.blocks || null;
+    if (LANGS[saved.lang]) lang = saved.lang;
+    typing = !!saved.typing;
     if (saved.fixtures) fixtures = saved.fixtures;
     nextFx = saved.nextFx || 2;
   }
@@ -207,14 +212,27 @@ function listen(res) {
 
 const keep = () => {
   try {
-    localStorage.setItem(KEY, JSON.stringify({ parts, burnt: [...burnt], done: [...done], nextId, program, blocks, fixtures, nextFx }));
+    localStorage.setItem(KEY, JSON.stringify({ parts, burnt: [...burnt], done: [...done], nextId, program, blocks, lang, typing, fixtures, nextFx }));
   } catch { /* storage full or off */ }
 };
 
 const say = (text, tone = "info") => {
-  $("message").textContent = text;
-  $("message").dataset.tone = tone;
+  const note = $("message");
+  if (note.textContent === text && note.dataset.tone === tone) return;
+  note.textContent = text;
+  note.dataset.tone = tone;
+  note.title = "";
+  // a new note nudges once; it stays one line unless it was opened (or it is a warning)
+  note.classList.toggle("is-open", tone === "warn" || note.classList.contains("is-pinned"));
+  note.classList.remove("is-new");
+  void note.offsetWidth;
+  note.classList.add("is-new");
 };
+$("message").addEventListener("click", () => {
+  const note = $("message"), open = !note.classList.contains("is-open");
+  note.classList.toggle("is-open", open);
+  note.classList.toggle("is-pinned", open); // opened by hand: later notes come open too, until it is tapped shut
+});
 
 /* the holes a part's legs are in: a potentiometer has a third, its wiper */
 const legsOf = legHoles;
@@ -379,6 +397,8 @@ function update({ quiet = false } = {}) {
     dmmNow.clear();
     for (const [id, v] of res.dmms) dmmNow.set(id, v);
     for (const c of CHALLENGES) if (!res.short && c.met(parts, res, burnt, pins)) done.add(c.id);
+    const pj = PROJECTS.find((x) => x.id === project);
+    if (pj && !res.short && !done.has(`pj:${pj.id}`) && pj.works(parts, burnt, pins)) { done.add(`pj:${pj.id}`); drawProjects(); }
     // blinking: the light going out twice while the code is driving a pin
     const isLit = [...leds.values()].some((l) => l.brightness);
     if (wasLit && !isLit && Object.keys(pins).length && ++blinks >= 2) done.add("blink");
@@ -630,6 +650,20 @@ function pointerDown(e) {
     if (f && g) { down.fixture = { key: hit.fixture, from: g, dx: f.dx, dz: f.dz }; bench.hold(true); }
     return;
   }
+  if (!hit.part && hit.hole && !tool && !first) {
+    /* a board is all holes, and a drag across them turns the bench; so a board is
+       picked up by holding a finger still on it for a moment, then carried */
+    const f = fixtures.find((x) => familyOf(x.kind) === "board" && x.id === fxOf(hit.hole)), d = down;
+    if (f) d.lift = setTimeout(() => {
+      const g = bench.ground(d.x, d.y);
+      if (down !== d || d.moved || !g) return;
+      d.fixture = { key: fxKey(f), from: g, dx: f.dx, dz: f.dz };
+      d.moved = true;
+      bench.hold(true);
+      say("You have the board. Move it, or drag it onto the parts to take it off the table.");
+    }, 450);
+    return;
+  }
   if (!hit.part) return;
   bench.hold(true); // do not turn the bench while carrying
   const part = parts.find((p) => p.id === hit.part);
@@ -638,7 +672,7 @@ function pointerDown(e) {
 
 function pointerMove(e) {
   if (!down) return;
-  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { down.moved = true; clearTimeout(down.lift); }
   if (down.fixture && down.moved) {
     const F = down.fixture, f = fixtures.find((x) => fxKey(x) === F.key), g = bench.ground(e.clientX, e.clientY);
     if (!f || !g) return;
@@ -662,6 +696,7 @@ function pointerMove(e) {
 function pointerUp(e) {
   if (!down) return;
   const { hit, moved: dragged, fixture: carried } = down;
+  clearTimeout(down.lift);
   down = null;
   bench.hold(false);
   bench.preview(null);
@@ -938,6 +973,45 @@ function redrawSoon() {
   requestAnimationFrame(() => { soon = false; bench.show(parts, { leds, pins, trainer: trainerNow, psus: psusNow }); sketch(); });
 }
 
+/* ── the projects: a circuit diagram to build from ───────────── */
+const PART_NAMES = { switch: "a switch", button: "a push button", resistor: (p) => `a ${p.ohms >= 1000 ? p.ohms / 1000 + "k" : p.ohms} Ω resistor`, led: (p) => `a ${p.colour} LED`,
+  buzzer: "a buzzer", motor: "a motor", pot: "a potentiometer", ldr: "an LDR (light sensor)", npn: "an NPN transistor", rain: "a rain sensor", ntc: "an NTC thermistor", spdt: "an SPDT switch", lamp: "a bulb" };
+function drawProjects() {
+  const box = $("projects");
+  const pj = PROJECTS.find((x) => x.id === project);
+  if (!pj) {
+    box.innerHTML = `<div class="cb-plist">${PROJECTS.map((x) => `<button type="button" class="pp-plain cb-project${done.has(`pj:${x.id}`) ? " is-done" : ""}" data-project="${x.id}">${x.title}</button>`).join("")}</div>`;
+    return;
+  }
+  const need = new Map();
+  for (const p of pj.parts) {
+    if (p.type === "wire") continue;
+    const n = PART_NAMES[p.type], name = typeof n === "function" ? n(p) : n || p.type;
+    need.set(name, (need.get(name) || 0) + 1);
+  }
+  const list = [...need].map(([n, k]) => (k > 1 ? `${k} × ${n.replace(/^an? /, "")}` : n));
+  const built = done.has(`pj:${pj.id}`);
+  box.innerHTML = `<div class="cb-pcard">
+    <div class="cb-pcard__top"><button type="button" class="pp-plain cb-pback" id="pback" aria-label="All the projects" data-tip="All the projects">${UI.chevronLeft(20)}</button><h3>${pj.title}</h3></div>
+    <p>${pj.does}</p>
+    <svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>
+    <p>You need the 9 V battery, wires and ${list.join(", ")}.</p>
+    <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : "Build it from the diagram, then press Simulate and try it."}</p>
+  </div>`;
+  drawSchematic($("pdraw"), pj.draw);
+  // the writing stays readable however small the drawing is
+  const svg = $("pdraw"), [, , w] = svg.getAttribute("viewBox").split(" ").map(Number);
+  svg.style.fontSize = `${Math.max(0.5, Math.min(1, 10 / ((svg.clientWidth || 250) / w)))}px`;
+}
+$("projects").addEventListener("click", (e) => {
+  const pick = e.target.closest("[data-project]");
+  if (pick) project = pick.dataset.project;
+  else if (e.target.closest("#pback")) project = null;
+  else return;
+  drawProjects();
+});
+drawProjects();
+
 /* ── the circuit diagram ─────────────────────────────────────── */
 function sketch() {
   if ($("diagram").hidden) return;
@@ -990,31 +1064,73 @@ function startCode() {
   next();
 }
 
-let editor = null;
+/* ── the code sheet: blocks, or the same program typed in a real language ── */
+let editor = null, loading = null;
+const note = (text, bad = false) => { $("codeNote").textContent = text; $("codeNote").classList.toggle("is-bad", bad); };
+const told = () => note(typing ? `${LANGS[lang].name}. Type here: the blocks follow what you write.` : "Blocks. Snap them together; the code key shows the same program as code.");
+function useProgram(steps) {
+  const changed = JSON.stringify(steps) !== JSON.stringify(program);
+  program = steps;
+  keep();
+  if (changed && running) { startCode(); update(); }
+}
+function showView() {
+  $("blocks").hidden = typing;
+  $("script").hidden = !typing;
+  $("lang").closest("label").hidden = !typing;
+  for (const [id, on] of [["viewBlocks", !typing], ["viewText", typing]]) $(id).setAttribute("aria-pressed", String(on));
+  if (typing) $("script").value = LANGS[lang].write(program);
+  told();
+  keep();
+}
 function openCode(open) {
   document.querySelector(".cb").classList.toggle("is-coding", open);
   $("code").setAttribute("aria-pressed", String(open));
-  $("codePane").hidden = !open;
-  if (open) slide("help", false); else fitStage();
-  if (!open || editor) return;
-  editor = createBlocks($("blocks"), blocks, (steps, state) => {
-    const changed = JSON.stringify(steps) !== JSON.stringify(program);
-    program = steps;
+  $("codePane").inert = !open;
+  fitStage();
+  if (!open) return;
+  showView();
+  if (editor || loading) return;
+  loading = createBlocks($("blocks"), blocks, (steps, state) => {
     blocks = state;
-    $("arduino").textContent = toArduino(program);
-    keep();
-    if (changed && running) { startCode(); update(); }
-  }).catch(() => {
-    editor = null;
-    say("The blocks could not load. Check your connection and press Code again.", "warn");
+    useProgram(steps);
+  }).then((made) => { editor = made; }).catch(() => {
+    loading = null;
+    if (!typing) { typing = true; showView(); }
+    note("The blocks could not load (no connection?), but you can still type the code here.", true);
   });
 }
-$("code").addEventListener("click", () => openCode($("codePane").hidden));
-$("sketch").addEventListener("click", () => {
-  const show = $("arduino").hidden;
-  $("arduino").hidden = !show;
-  $("blocks").hidden = show;
-  $("sketch").textContent = show ? "Show blocks" : "Show Arduino code";
+$("code").addEventListener("click", () => openCode(!document.querySelector(".cb").classList.contains("is-coding")));
+$("codeShut").addEventListener("click", () => openCode(false));
+$("viewBlocks").addEventListener("click", () => { typing = false; showView(); });
+$("viewText").addEventListener("click", () => { typing = true; showView(); });
+$("lang").value = lang;
+$("lang").addEventListener("change", () => { lang = $("lang").value; showView(); });
+/* typed code is read a moment after the typing stops: when it reads, it runs and the blocks follow */
+let reading_ = 0;
+$("script").addEventListener("input", () => {
+  clearTimeout(reading_);
+  reading_ = setTimeout(() => {
+    try {
+      const steps = LANGS[lang].read($("script").value);
+      blocks = toBlocks(steps);
+      editor?.load(blocks);
+      useProgram(steps);
+      told();
+    } catch (e) {
+      if (!(e instanceof CodeError)) throw e;
+      note(`Line ${e.line}: ${e.message} Until it is fixed, the last working code runs.`, true);
+    }
+  }, 500);
+});
+$("script").addEventListener("keydown", (e) => {
+  // Tab indents (Python needs it); Escape lets Tab move on again
+  if (e.key === "Escape") return $("script").blur();
+  if (e.key !== "Tab" || e.shiftKey) return;
+  e.preventDefault();
+  const t = $("script"), at = t.selectionStart;
+  t.setRangeText(lang === "py" ? "    " : "  ", at, t.selectionEnd, "end");
+  t.dispatchEvent(new Event("input"));
 });
 
 $("run").addEventListener("click", () => {
@@ -1076,7 +1192,8 @@ function fitStage() {
   bench?.frame({
     left: taken("parts"), right: taken("help"),
     top: $("message").offsetTop + $("message").offsetHeight + 8,
-    bottom: $("actions").offsetHeight + 16 + ($("diagram").hidden ? 0 : $("diagram").offsetHeight + 8),
+    bottom: $("actions").offsetHeight + 16 + ($("diagram").hidden ? 0 : $("diagram").offsetHeight + 8)
+      + (document.querySelector(".cb").classList.contains("is-coding") ? $("codePane").offsetHeight : 0),
   });
 }
 
@@ -1084,7 +1201,7 @@ function slide(id, away) {
   const rail = $(id);
   rail.classList.toggle("is-shut", away);
   const tab = rail.querySelector(".cb-rail__tab");
-  const name = id === "parts" ? "parts" : "challenges and code";
+  const name = id === "parts" ? "parts" : "projects and challenges";
   tab.setAttribute("aria-expanded", String(!away));
   tab.setAttribute("aria-label", `${away ? "Bring back" : "Slide away"} the ${name}`);
   tab.dataset.tip = tab.getAttribute("aria-label");
@@ -1122,7 +1239,10 @@ $("full").addEventListener("click", () => {
 $("challenges").innerHTML = CHALLENGES.map((c) => `<li data-challenge="${c.id}">${c.title}</li>`).join("");
 mountTooltips();
 face("run", UI.play, "Simulate");
-face("code", UI.puzzles, "Code the controller");
+face("code", UI.cpu, "Code the controller");
+face("viewBlocks", UI.puzzles, "Blocks");
+face("viewText", UI.keyboard, "Type the code");
+face("codeShut", UI.close, "Close the code");
 face("drawing", UI.circuit, "Show the circuit diagram");
 face("view", UI.recentre, "Look at the whole bench again");
 face("clear", UI.trash, "Clear the board");

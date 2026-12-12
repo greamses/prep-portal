@@ -396,3 +396,55 @@ function symbol(p, len, s, look, broken, wipe) {
     }
   };
 }
+
+/* A circuit diagram laid out by hand, the way a textbook draws it: square corners, the
+   battery up the left, the parts on straight runs. Used for the projects, where the
+   diagram is what is built FROM, not a picture of the bench.
+   items: { type, a: [x, y], b: [x, y], side, ...the part's own values }; a wire may instead
+   carry path: [[x, y], ...]. A three-legged part's middle leg (a transistor's base, a
+   changeover switch's common) comes off 1.1 to its side: side 1 is to the left of a → b. */
+export function drawSchematic(svg, items) {
+  const wires = [], body = [], text = [], spots = new Map();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const grow = (x, y, m = 0) => { x0 = Math.min(x0, x - m); x1 = Math.max(x1, x + m); y0 = Math.min(y0, y - m); y1 = Math.max(y1, y + m); };
+  const meet = ([x, y]) => { const k = `${r2(x)},${r2(y)}`; spots.set(k, (spots.get(k) || 0) + 1); };
+  for (const it of items) {
+    if (it.path) {
+      wires.push(`<polyline points="${it.path.map(([x, y]) => `${r2(x)},${r2(y)}`).join(" ")}" fill="none" stroke="currentColor" stroke-width="0.09" stroke-linejoin="round" stroke-linecap="round"/>`);
+      it.path.forEach(([x, y]) => grow(x, y, 0.4));
+      meet(it.path[0]);
+      meet(it.path[it.path.length - 1]);
+      for (const p of it.path.slice(1, -1)) if (it.tee?.some((q) => q[0] === p[0] && q[1] === p[1])) meet(p);
+      continue;
+    }
+    const A = it.a, Z = it.b, len = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
+    const mid = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2];
+    meet(A);
+    meet(Z);
+    if (it.type === "battery") {
+      body.push(group(A, Z, cell(len)));
+      const up = Math.abs(Z[0] - A[0]) < Math.abs(Z[1] - A[1]);
+      text.push(up ? label(mid[0] - 1, mid[1] + 0.2, it.name || "9 V", "end") : label(mid[0], mid[1] - 1.05, it.name || "9 V"));
+      text.push(label(A[0] + (up ? -0.55 : 0.15), A[1] + (up ? 0.35 : -0.55), "+", up ? "end" : "start"));
+      grow(mid[0], mid[1], 1.6);
+      continue;
+    }
+    const s = Math.min(SIZE[it.type] || 1.4, Math.max(len - 0.25, 0.8));
+    const side = it.side ?? -1;
+    if (["npn", "pnp", "spdt", "slide", "pot"].includes(it.type)) {
+      const n = [-(Z[1] - A[1]) / len, (Z[0] - A[0]) / len];
+      meet([mid[0] + n[0] * side * 1.1, mid[1] + n[1] * side * 1.1]);
+    }
+    body.push(group(A, Z, symbol(it, len, s, {}, false, { side })));
+    const across = Math.abs(Z[0] - A[0]) >= Math.abs(Z[1] - A[1]);
+    const note = it.note ?? (it.type === "resistor" ? ohms(it.ohms) : it.type === "pot" || it.type === "knob" ? "10 kΩ" : { ntc: "NTC", rain: "rain", npn: "NPN", ldr: "LDR", buzzer: "buzzer", motor: "", lamp: "", led: `${it.colour || "red"} LED` }[it.type] || "");
+    const off = ["resistor", "knob", "pot"].includes(it.type) ? s * 0.18 : s / 2;
+    if (note) text.push(across ? label(mid[0], mid[1] - off - 0.3, note) : label(mid[0] + (it.npnRight ? -off - 0.35 : off + 0.35), mid[1] + 0.2, note, it.npnRight ? "end" : "start"));
+    grow(mid[0], mid[1], s / 2 + 0.8);
+    if (note && !across) grow(mid[0] + off + 0.35 + note.length * 0.55, mid[1]);
+  }
+  const dots = [...spots].filter(([, k]) => k >= 3).map(([k]) => { const [x, y] = k.split(","); return `<circle cx="${x}" cy="${y}" r="0.17" fill="currentColor"/>`; });
+  const pad = 0.8;
+  svg.setAttribute("viewBox", `${r2(x0 - pad)} ${r2(y0 - pad)} ${r2(x1 - x0 + 2 * pad)} ${r2(y1 - y0 + 2 * pad)}`);
+  svg.innerHTML = [...wires, ...body, ...dots, ...text].join("");
+}

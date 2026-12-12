@@ -1292,3 +1292,107 @@ function byChip(parts, res, burnt, pins, kind) {
   return lights > 0 && parts.some((p) => p.type === "chip" && kind(p.chip) && res.chips.get(p.id)?.outs
     && lit(simulate(parts.filter((q) => q !== p), burnt, pins)).length < lights);
 }
+
+/* ── projects: real things to make, each from a circuit diagram ──
+   parts: a build that works (it is what the diagram is drawn from), on the first board
+   and the 9 V battery. works: does the learner's own build do the job? It flips the
+   build's input both ways (a switch, the dark, the rain, the heat) and watches. */
+const W = (id, a, b) => ({ id, type: "wire", a, b });
+const flipped = (parts, burnt, pins, pick, change) => {
+  const set = (v) => simulate(parts.map((p) => (pick(p) ? { ...p, ...change(v) } : p)), burnt, pins);
+  return [set(true), set(false)];
+};
+const sounds = (res) => working(res, "buzzer").length > 0;
+const NPN_AT = [{ id: "T", type: "npn", a: "f10", b: "f12" }, W("e", "j12", "bat-")]; // C f10, B f11, E f12
+const BUZZ_ON_C = [W("p", "bat+", "j14"), { id: "Z", type: "buzzer", a: "i14", b: "i16" }, W("z", "h16", "h10")];
+/* the diagrams, laid out by hand (diagram.js drawSchematic) */
+const P = (...path) => ({ path });
+// the battery up the left, the parts along the top, back along the bottom
+const series = (...list) => {
+  const end = 2 + list.length * 4;
+  return [{ type: "battery", a: [0, 1.5], b: [0, 3.5] }, P([0, 1.5], [0, 0], [2, 0]),
+    ...list.map((it, i) => ({ ...it, a: [2 + i * 4, 0], b: [6 + i * 4, 0] })), P([end, 0], [end, 5], [0, 5], [0, 3.5])];
+};
+// a transistor switch: a divider sets the base, the load hangs from + to the collector
+const switched = (upper, lower, ...load) => [
+  { type: "battery", a: [0, 3], b: [0, 7] }, P([0, 3], [0, 0], [4, 0]), P([4, 0], [8, 0]), P([0, 7], [0, 10], [4, 10]), P([4, 10], [8, 10]),
+  { ...upper, a: [4, 0], b: [4, 7.5] }, { ...lower, a: [4, 7.5], b: [4, 10] }, P([4, 7.5], [6.9, 7.5]),
+  { type: "npn", a: [8, 6], b: [8, 9], side: 1 }, P([8, 9], [8, 10]),
+  ...(load.length === 1 ? [{ ...load[0], a: [8, 0], b: [8, 6] }] : [{ ...load[0], a: [8, 0], b: [8, 3] }, { ...load[1], a: [8, 3], b: [8, 6] }]),
+];
+export const PROJECTS = [
+  {
+    id: "torch",
+    draw: series({ type: "switch" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "red" }), title: "A torch",
+    does: "A switch turns a bright LED on and off. The resistor keeps the current safe for the LED.",
+    parts: [W("w1", "bat+", "a2"), { id: "S", type: "switch", a: "b2", b: "b4" }, { id: "R", type: "resistor", a: "c4", b: "c8", ohms: 330 },
+      { id: "D", type: "led", a: "d8", b: "d9", colour: "red" }, W("w2", "a9", "bat-")],
+    works: (parts, burnt, pins) => parts.some(isSwitch) && (([on, off]) => lit(on).length > 0 && !lit(off).length)(flipped(parts, burnt, pins, isSwitch, (on) => ({ on }))),
+  },
+  {
+    id: "doorbell",
+    draw: series({ type: "button", note: "push" }, { type: "buzzer" }), title: "A doorbell",
+    does: "The buzzer sounds only while the push button is held down.",
+    parts: [W("w1", "bat+", "a2"), { id: "B", type: "button", a: "b2", b: "b4" }, { id: "Z", type: "buzzer", a: "c4", b: "c6" }, W("w2", "a6", "bat-")],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "button") && (([on, off]) => sounds(on) && !sounds(off))(flipped(parts, burnt, pins, (p) => p.type === "button", (on) => ({ on }))),
+  },
+  {
+    id: "fan",
+    draw: series({ type: "switch" }, { type: "motor" }), title: "A desk fan",
+    does: "A switch starts and stops a motor. Put a fan blade on its shaft and it blows air.",
+    parts: [W("w1", "bat+", "a2"), { id: "S", type: "switch", a: "b2", b: "b4" }, { id: "M", type: "motor", a: "c4", b: "c8" }, W("w2", "a8", "bat-")],
+    works: (parts, burnt, pins) => parts.some(isSwitch) && (([on, off]) => working(on, "motor").length > 0 && !working(off, "motor").length)(flipped(parts, burnt, pins, isSwitch, (on) => ({ on }))),
+  },
+  {
+    id: "dimmer",
+    draw: series({ type: "knob", note: "pot" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "yellow" }), title: "A dimmer",
+    does: "Turning the potentiometer makes the LED brighter or dimmer: more resistance, less current.",
+    parts: [W("w1", "bat+", "a2"), { id: "P", type: "pot", a: "b2", b: "b4", turn: 0.5 }, { id: "R", type: "resistor", a: "c3", b: "c7", ohms: 330 },
+      { id: "D", type: "led", a: "d7", b: "d8", colour: "yellow" }, W("w2", "a8", "bat-")],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "pot") && (([lo, hi]) => {
+      const amps = (r) => lit(r).reduce((n, s) => n + s.current, 0);
+      return Math.min(amps(lo), amps(hi)) > 0.0005 && Math.abs(amps(lo) - amps(hi)) > 0.002;
+    })(flipped(parts, burnt, pins, (p) => p.type === "pot", (v) => ({ turn: v ? 0.1 : 0.9 }))),
+  },
+  {
+    id: "night",
+    draw: switched({ type: "resistor", ohms: 10000 }, { type: "ldr" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "yellow" }), title: "A night light",
+    does: "The LED comes on by itself when it gets dark. In the dark the LDR's resistance climbs, the volts at the transistor's base rise, and the transistor switches the LED on.",
+    parts: [W("w1", "bat+", "a2"), { id: "R1", type: "resistor", a: "b2", b: "b6", ohms: 10000 }, { id: "L", type: "ldr", a: "c6", b: "c7", dark: false }, W("w2", "a7", "bat-"),
+      W("b", "d6", "g11"), ...NPN_AT, W("p", "bat+", "j14"), { id: "R2", type: "resistor", a: "i14", b: "i18", ohms: 330 }, { id: "D", type: "led", a: "h18", b: "h19", colour: "yellow" }, W("c", "g19", "g10")],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "ldr") && (([dark, light]) => lit(dark).length > 0 && !lit(light).length)(flipped(parts, burnt, pins, (p) => p.type === "ldr", (dark) => ({ dark }))),
+  },
+  {
+    id: "rainalarm",
+    draw: switched({ type: "rain" }, { type: "resistor", ohms: 10000 }, { type: "buzzer" }), title: "A rain alarm",
+    does: "The buzzer sounds when rain falls on the sensor. Water joins its copper combs, current reaches the transistor's base, and the transistor turns the buzzer on.",
+    parts: [W("w1", "bat+", "a2"), { id: "S", type: "rain", a: "b2", b: "b5", wet: 0 }, { id: "R1", type: "resistor", a: "c5", b: "c9", ohms: 10000 }, W("w2", "a9", "bat-"),
+      W("b", "d5", "g11"), ...NPN_AT, ...BUZZ_ON_C],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "rain") && (([wet, dry]) => sounds(wet) && !sounds(dry))(flipped(parts, burnt, pins, (p) => p.type === "rain", (v) => ({ wet: v ? 2 : 0 }))),
+  },
+  {
+    id: "firealarm",
+    draw: switched({ type: "ntc" }, { type: "resistor", ohms: 330 }, { type: "buzzer" }), title: "A fire alarm",
+    does: "The buzzer sounds when the thermistor gets hot. Heat lowers an NTC thermistor's resistance, so the volts at the transistor's base rise and it turns the buzzer on.",
+    parts: [W("w1", "bat+", "a2"), { id: "N", type: "ntc", a: "b2", b: "b4", temp: 1 }, { id: "R1", type: "resistor", a: "c4", b: "c8", ohms: 330 }, W("w2", "a8", "bat-"),
+      W("b", "d4", "g11"), ...NPN_AT, ...BUZZ_ON_C],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "ntc") && (([hot, room]) => sounds(hot) && !sounds(room))(flipped(parts, burnt, pins, (p) => p.type === "ntc", (v) => ({ temp: v ? 3 : 1 }))),
+  },
+  {
+    id: "stairs",
+    draw: [{ type: "battery", a: [0, 2], b: [0, 6] }, P([0, 2], [0, 0], [2.9, 0]),
+      { type: "spdt", a: [4, -1.2], b: [4, 1.2], side: 1, note: "" }, { type: "spdt", a: [9, -1.2], b: [9, 1.2], side: -1, note: "" },
+      P([4, -1.2], [4, -2.5], [9, -2.5], [9, -1.2]), P([4, 1.2], [4, 2.5], [9, 2.5], [9, 1.2]),
+      P([10.1, 0], [12, 0]), { type: "lamp", a: [12, 0], b: [12, 6] }, P([12, 6], [0, 6])], title: "A stair light",
+    does: "Two switches, one at the bottom of the stairs and one at the top: either one turns the light on or off, whatever the other is doing.",
+    parts: [W("w1", "bat+", "a3"), { id: "S1", type: "spdt", a: "b2", b: "b4" }, { id: "S2", type: "spdt", a: "b10", b: "b12" },
+      W("t1", "c2", "c10"), W("t2", "d4", "d12"), W("w3", "a11", "a15"), { id: "L", type: "lamp", a: "c15", b: "c18" }, W("w2", "a18", "bat-")],
+    works: (parts, burnt, pins) => {
+      const sw = parts.filter((p) => SPDT.has(p.type));
+      if (sw.length < 2 || !parts.some((p) => p.type === "lamp")) return false;
+      const [s1, s2] = sw, on = (a, b) => working(simulate(parts.map((p) => (p === s1 ? { ...p, on: a } : p === s2 ? { ...p, on: b } : p)), burnt, pins), "lamp").length > 0;
+      const states = [[false, false], [false, true], [true, true], [true, false]].map(([a, b]) => on(a, b));
+      return states.some(Boolean) && states.every((s, i) => s !== states[(i + 1) % 4]);
+    },
+  },
+];

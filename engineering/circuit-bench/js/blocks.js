@@ -61,7 +61,15 @@ export async function createBlocks(host, saved, onChange) {
   B.serialization.workspaces.load(saved || START, ws);
   // loose blocks do nothing: only the stack that starts highest up runs
   const read = () => onChange(steps(ws.getTopBlocks(true)[0]), B.serialization.workspaces.save(ws));
-  ws.addChangeListener((e) => { if (!e.isUiEvent) read(); });
+  let quiet = false; // while blocks are being put back from typed code, nobody is told
+  ws.addChangeListener((e) => { if (!e.isUiEvent && !quiet) read(); });
   read();
   new ResizeObserver(() => B.svgResize(ws)).observe(host);
+  return {
+    /** show these blocks (typed code, read back) without calling onChange */
+    load(state) {
+      quiet = true;
+      try { B.serialization.workspaces.load(state, ws); } finally { setTimeout(() => { quiet = false; }); }
+    },
+  };
 }

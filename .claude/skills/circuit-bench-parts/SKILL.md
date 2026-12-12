@@ -88,3 +88,8 @@ Batch 6 ✔: ccap/ecap (backward-Euler companions, dyn.caps), coil (dyn.coils), 
 Batch 7 ✔: pnp (BJTS set + pol(p) = −1 flips every feed; same legs C B E), nmos (2N7000 legs S G D, st.mos pass), chips xor/nor (GATES), t555 (latch: st.outs within a solve, dyn.latch across frames; DIS output `null` = floating), amp LM358 (VCCS stamp in voltages + st.amp lin/hi/lo pass; res.ampOut), bcd 74HC4511 (DIGITS table). A new CHIPS entry needs: legs (front = pins 1..n, back = pins 2n..n+1), chipState branch, chipWords, CHIP_TOOLS words, a data-chip tray key.
 Batch 8 ✔: scope (legs GND CH1 CH2, inner 1 MΩ inputs, res.scopes; main scopeBuf → bench.trace() redraws a per-id DynamicTexture on meshes with metadata.scope; tap = scope/logic), probe (legs − + TIP, res.probes level high/low/float/off, PULSE lamp from main probesLook + relight), LM741 (chip a741, one amp). ALL items on the user's list are now done.
 Update this list as batches land.
+
+## Code languages + projects (2026-12-11)
+- `js/languages.js`: LANGS.ino / .py / .js each `write(steps)` and `read(text)` (throws CodeError with .line). Reading covers ONLY what the blocks can say; a new block type must be added to all three writers AND readers, plus `toBlocks()`. Node round-trip test: scratchpad lang.mjs.
+- The code sheet (`#codePane.cb-coder`) slides up full width (`--coder` height); `.is-coding` lifts the actions bar, diagram and rails above it. Blocks ⇄ typed code via #viewBlocks/#viewText; `lang` and `typing` are saved.
+- PROJECTS (circuit.js): `parts` = a tested reference build, `draw` = hand layout for `drawSchematic` (diagram.js), `works(parts, burnt, pins)` flips the input both ways. Done ids are `pj:<id>` in `done`.

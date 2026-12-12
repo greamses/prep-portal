@@ -59,6 +59,27 @@
             <svg id="schematic" role="img" aria-label="Circuit diagram of the bench" xmlns="http://www.w3.org/2000/svg"></svg>
           </div>
         </div>
+        <section class="cb-coder pp-receipt" id="codePane" aria-label="Code the controller" inert>
+          <div class="pp-receipt__paper cb-coder__paper">
+            <div class="cb-coder__bar">
+              <button type="button" class="pp-plain cb-key" id="viewBlocks" aria-pressed="true" aria-label="Blocks" data-tip="Blocks"></button>
+              <button type="button" class="pp-plain cb-key" id="viewText" aria-pressed="false" aria-label="Type the code" data-tip="Type the code"></button>
+              <label class="cb-coder__lang"><span class="cb-sr">Language</span>
+                <select id="lang">
+                  <option value="ino">Arduino (C++)</option>
+                  <option value="py">MicroPython</option>
+                  <option value="js">JavaScript (Espruino)</option>
+                </select>
+              </label>
+              <p class="cb-coder__note" id="codeNote" role="status"></p>
+              <button type="button" class="pp-plain cb-key" id="codeShut" aria-label="Close the code" data-tip="Close the code"></button>
+            </div>
+            <div class="cb-coder__body">
+              <div class="cb-blocks" id="blocks"></div>
+              <textarea class="cb-script" id="script" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="The code" hidden></textarea>
+            </div>
+          </div>
+        </section>
         <div class="cb-actions pp-receipt" id="actions">
           <div class="pp-receipt__paper cb-keys">
             <button type="button" class="pp-plain cb-key" id="run" aria-pressed="false" aria-label="Simulate" data-tip="Simulate"></button>
@@ -179,15 +200,12 @@
         <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </aside>
 
-      <aside class="cb-rail cb-rail--right" id="help" aria-label="Challenges and code">
+      <aside class="cb-rail cb-rail--right" id="help" aria-label="Projects and challenges">
         <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="pp-receipt">
           <div class="pp-receipt__paper cb-paper">
-            <div class="cb-code" id="codePane" hidden>
-              <div class="cb-blocks" id="blocks"></div>
-              <pre class="cb-arduino" id="arduino" hidden></pre>
-              <button type="button" id="sketch">Show Arduino code</button>
-            </div>
+            <h2 class="cb-sub">Projects</h2>
+            <div class="cb-projects" id="projects"></div>
             <h2 class="cb-sub">Challenges</h2>
             <ol class="cb-challenges" id="challenges"></ol>
           </div>

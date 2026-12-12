@@ -12,6 +12,12 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
 .cb button { cursor: pointer; }
 .cb-message { position: absolute; top: 0.6rem; left: 50%; transform: translateX(-50%); z-index: 2; width: max-content; max-width: min(34rem, 100% - 1.2rem); box-sizing: border-box; margin: 0; padding: 0.6rem 0.9rem; text-align: center;
   font-size: 0.8rem; line-height: 1.55; color: var(--ink); background: var(--surface-primary, #fffdf8); box-shadow: 0 4px 14px rgba(30, 20, 10, 0.25); pointer-events: none; }
+/* one line until it is tapped: the bench keeps its room, and the whole note is a tap away */
+.cb-message { pointer-events: auto; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0.45rem 0.9rem; }
+.cb-message.is-open { white-space: normal; padding: 0.6rem 0.9rem; }
+.cb-message.is-new { animation: cb-note 0.6s ease; }
+@keyframes cb-note { 0% { transform: translateX(-50%) scale(1.04); } 100% { transform: translateX(-50%) scale(1); } }
+@media (prefers-reduced-motion: reduce) { .cb-message.is-new { animation: none; } }
 .cb-message[data-tone="good"] { background: #dcf3d8; color: #17301a; }
 .cb-message[data-tone="warn"] { background: #ffe6cc; color: #3a2008; }
 .cb-actions { position: absolute; left: 50%; bottom: 0.7rem; transform: translateX(-50%); z-index: 2; width: max-content; max-width: 100%; }
@@ -37,7 +43,6 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
 .cb-rail .cb-paper { max-height: calc(100vh - 1.5rem); max-height: calc(100dvh - 1.5rem); overflow-y: auto; scrollbar-width: thin; box-sizing: border-box; }
 .cb-rail--left .cb-paper { padding: 1rem 0.8rem; }
 .cb-rail--right .pp-receipt { width: 18rem; }
-.cb.is-coding .cb-rail--right .pp-receipt { width: min(30rem, 100vw - 14rem); }
 .cb-rail--right .cb-paper { padding: 1.1rem 1.1rem 1.3rem; }
 
 /* ── the parts: the models themselves, three to a row ───────── */
@@ -62,7 +67,7 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
 .cb-more:hover, .cb-more:focus-visible, .cb-more[aria-expanded="true"] { opacity: 1; }
 .cb-fly.pp-receipt { position: fixed; z-index: 20; }
 .cb-fly[hidden] { display: none; }
-.cb-flypaper { display: flex; flex-direction: column; gap: 0.4rem; padding: 0.75rem 0.9rem; }
+.cb-flypaper { display: grid; grid-template-columns: repeat(3, 3.6rem); gap: 0.5rem 0.3rem; align-items: start; padding: 0.75rem 0.9rem; }
 
 /* ── the circuit diagram, over the bottom of the bench ──────── */
 .cb-diagram { position: absolute; left: 50%; bottom: 4.6rem; transform: translateX(-50%); z-index: 2; width: max-content; max-width: calc(100% - 1rem); }
@@ -73,27 +78,61 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
 /* ── the challenges ─────────────────────────────────────────── */
 .cb-sub { margin: 0 0 0.4rem; font-family: var(--font-display, "Unbounded", sans-serif); font-size: 0.85rem; }
 .cb-challenges { list-style: none; margin: 0; padding: 0; }
+/* the projects: a list of things to make, then one of them with its circuit diagram */
+.cb-projects { margin: 0 0 1rem; }
+.cb-plist { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; }
+.cb-project { position: relative; padding: 0.45rem 0.5rem 0.45rem 1.5rem; border: 0; text-align: left; font: 600 0.74rem/1.3 var(--font-mono); color: var(--ink); background: rgba(42, 39, 35, 0.06); }
+.cb-project:hover, .cb-project:focus-visible { background: rgba(111, 183, 232, 0.3); }
+.cb-project::before { content: ""; position: absolute; left: 0.45rem; top: 0.6rem; width: 0.6rem; height: 0.6rem; border: 2px solid var(--ink); box-sizing: border-box; }
+.cb-project.is-done::before { border-color: #5fbf6b; background: #5fbf6b; }
+.cb-pcard__top { display: flex; align-items: center; gap: 0.4rem; margin-bottom: 0.3rem; }
+.cb-pcard__top h3 { margin: 0; font-family: var(--font-display, "Unbounded", sans-serif); font-size: 0.8rem; }
+.cb-pback { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; padding: 0; border: 0; background: none; flex: none; }
+.cb-pback svg { width: 1rem; height: 1rem; }
+.cb-pcard p { margin: 0 0 0.5rem; font: 0.76rem/1.5 var(--font-mono); }
+.cb-pcard svg.cb-pdraw { display: block; width: 100%; height: auto; margin: 0 0 0.5rem; background: #fffdf8; font-size: 0.7px; }
+.cb-pstate { padding: 0.35rem 0.5rem; background: rgba(42, 39, 35, 0.06); }
+.cb-pstate.is-done { background: #dcf3d8; color: #17301a; }
 .cb-challenges li { position: relative; padding: 0.3rem 0 0.3rem 1.5rem; font-size: 0.8rem; line-height: 1.45; }
 .cb-challenges li::before { content: ""; position: absolute; left: 0; top: 0.5rem; width: 0.7rem; height: 0.7rem; border: 2px solid var(--ink); box-sizing: border-box; }
 .cb-challenges li.is-done::before { border-color: #5fbf6b; background: #5fbf6b; }
 .cb-message, .cb-challenges li { font-family: var(--font-mono); }
 
-/* ── the code ───────────────────────────────────────────────── */
-.cb-code { display: flex; flex-direction: column; gap: 0.8rem; height: min(30rem, 62vh); margin-bottom: 1rem; }
-.cb-code[hidden], .cb-blocks[hidden], .cb-arduino[hidden] { display: none; }
-.cb-blocks, .cb-arduino { flex: 1; min-height: 0; border: 1px solid rgba(42, 39, 35, 0.18); }
-.cb-arduino { margin: 0; padding: 0.8rem; overflow: auto; font: 600 0.78rem/1.6 var(--font-mono); background: var(--surface-secondary); }
+/* ── the code: a sheet that slides up across the whole width, the bench still above it ── */
+.cb { --coder: min(50vh, 30rem); --coder: min(50dvh, 30rem); }
+.cb-coder { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; height: var(--coder); transform: translateY(105%); visibility: hidden; transition: transform 0.3s ease, visibility 0s linear 0.3s; }
+.cb.is-coding .cb-coder { transform: none; visibility: visible; transition: transform 0.3s ease; }
+@media (prefers-reduced-motion: reduce) { .cb-coder, .cb.is-coding .cb-coder { transition: none; } }
+.cb-coder__paper { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.7rem 1rem 1rem; }
+.cb-coder__bar { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
+.cb-coder__lang select { height: 2.2rem; padding: 0 0.6rem; border: 1px solid rgba(42, 39, 35, 0.25); border-radius: 0; font: 600 0.78rem var(--font-mono); color: var(--ink); background: var(--surface-primary, #fffdf8); }
+.cb-coder__lang[hidden] { display: none; }
+.cb-coder__note { flex: 1; min-width: 10rem; margin: 0 0.4rem; font: 0.74rem/1.4 var(--font-mono); }
+.cb-coder__note.is-bad { color: #a33a10; }
+.cb-coder__body { flex: 1; min-height: 0; display: flex; }
+.cb-blocks[hidden], .cb-script[hidden] { display: none; }
+.cb-blocks, .cb-script { flex: 1; min-width: 0; min-height: 0; border: 1px solid rgba(42, 39, 35, 0.18); }
+.cb-script { margin: 0; padding: 0.8rem; resize: none; border-radius: 0; white-space: pre; overflow: auto; tab-size: 4; font: 600 0.8rem/1.6 var(--font-mono); color: var(--ink); background: var(--surface-secondary); }
+/* while it is up, everything else keeps to the bench above it */
+.cb.is-coding .cb-actions { bottom: calc(var(--coder) + 0.7rem); }
+.cb.is-coding .cb-diagram { bottom: calc(var(--coder) + 4.6rem); }
+.cb.is-coding .cb-rail { bottom: var(--coder); }
+.cb.is-coding .cb-rail--left { top: 3.4rem; } /* clear of the back arrow */
+.cb.is-coding .cb-rail--left .cb-paper { max-height: calc(100dvh - var(--coder) - 4.4rem); }
+.cb.is-coding .cb-rail .cb-paper { max-height: calc(100vh - var(--coder) - 1.5rem); max-height: calc(100dvh - var(--coder) - 1.5rem); }
 
 /* ── a phone ────────────────────────────────────────────────── */
 @media (max-width: 760px) {
   .cb-tray { grid-template-columns: repeat(3, 2.4rem); gap: 0.35rem 0.1rem; }
   .cb-tray--fams { grid-template-columns: repeat(2, 2.4rem); }
+  .cb-flypaper { grid-template-columns: repeat(3, 2.4rem); gap: 0.35rem 0.1rem; }
   .cb-more { top: 1.75rem; }
   .cb-diagram { bottom: 4.2rem; }
   .cb-part { width: 2.4rem; height: 2.4rem; }
   .cb-value { font-size: 0.58rem; }
   .cb-rail--left .cb-paper { padding: 0.7rem 0.55rem; }
-  .cb-rail--right .pp-receipt, .cb.is-coding .cb-rail--right .pp-receipt { width: calc(100vw - 1.8rem); }
+  .cb-rail--right .pp-receipt { width: calc(100vw - 1.8rem); }
+  .cb.is-coding .cb-diagram { bottom: calc(var(--coder) + 4.2rem); }
   .cb-message { font-size: 0.72rem; top: 3.5rem; }
 }
 
