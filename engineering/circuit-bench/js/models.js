@@ -576,25 +576,34 @@ export function createModels(scene, B) {
   }
 
   /* a soldered joint on a perfboard: a bright, flattened bead of solder round the hole */
-  const solderMat = () => mat("#d7dbe0", { metal: 0.95, rough: 0.18 });
+  /* bright fresh solder: a light, glossy metal with a touch of its own light so it reads on the
+     silver pads (emissive only blooms on meshes marked lit, so it does not glow) */
+  const solderMat = () => {
+    const m = mat("#f7f9fb", { metal: 0.55, rough: 0.1 });
+    if (!m.emissiveColor || m.emissiveColor.r === 0) m.emissiveColor = new B.Color3(0.22, 0.24, 0.26);
+    return m;
+  };
+  // the brown ring of burnt flux round a joint: it frames the bead against the board
+  const fluxMat = () => mat("#9a6a22", { rough: 0.35, alpha: 0.85 });
   const padAt = (local) => { const m = /^([a-z]+)(\d+)$/.exec(local); return V(xOf(+m[2]), TOP, ROWS[m[1]]); };
   function solderMark(local) {
     const at = padAt(local);
-    const bead = B.MeshBuilder.CreateSphere("solder", { diameter: 0.64, segments: 12 }, scene);
-    bead.scaling.y = 0.42;
-    bead.position = at.add(V(0, 0.05, 0));
+    const flux = cyl(1.12, 0.012, at.add(V(0, 0.008, 0)), fluxMat());
+    const bead = B.MeshBuilder.CreateSphere("solder", { diameter: 0.92, segments: 16 }, scene);
+    bead.scaling.y = 0.55;
+    bead.position = at.add(V(0, 0.1, 0));
     bead.material = solderMat();
-    return [bead];
+    return [flux, bead];
   }
   /* a solder bridge: a ridge of solder run from one pad to the next, joining them */
   function bridgeMark(pair) {
     const [a, b] = pair.split("|").map(padAt), mid = a.add(b).scale(0.5), len = b.subtract(a).length();
-    const ridge = B.MeshBuilder.CreateCapsule("bridge", { radius: 0.17, height: len + 0.34, tessellation: 12 }, scene);
+    const ridge = B.MeshBuilder.CreateCapsule("bridge", { radius: 0.26, height: len + 0.5, tessellation: 16 }, scene);
     ridge.rotation.z = Math.PI / 2;
     ridge.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
     ridge.scaling.y = 1;
-    ridge.scaling.z = 0.5; // flattened onto the board
-    ridge.position = mid.add(V(0, 0.05, 0));
+    ridge.scaling.z = 0.6; // flattened onto the board
+    ridge.position = mid.add(V(0, 0.09, 0));
     ridge.material = solderMat();
     return [ridge];
   }
