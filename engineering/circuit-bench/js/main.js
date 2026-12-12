@@ -434,6 +434,13 @@ function update({ quiet = false } = {}) {
 /* a tray key is armed for tapping two holes; tapping it again puts it down */
 const variantOf = (key) => (key.dataset.ohms ? { ohms: +key.dataset.ohms } : key.dataset.colour ? { colour: key.dataset.colour } : key.dataset.chip ? { chip: key.dataset.chip } : {});
 function pick(name, value = {}) {
+  // the soldering iron is for a perfboard: picking it up with none on the table swaps the board for one
+  let swapped = "";
+  if (name === "iron" && bench && !fixtures.some((f) => f.kind === "perf")) {
+    swapBoard("perf");
+    if (!fixtures.some((f) => f.kind === "perf")) return; // it could not be swapped: swapBoard has said why
+    swapped = "Your board is now a perfboard, every part in the same holes. ";
+  }
   tool = name;
   variant = value;
   first = null;
@@ -441,7 +448,7 @@ function pick(name, value = {}) {
   bench?.preview(null);
   allKeys().forEach((b) => b.setAttribute("aria-pressed",
     String(b.dataset.tool === name && Object.entries(variantOf(b)).every(([k, v]) => value[k] === v))));
-  say(toolText(name, value));
+  say(swapped + toolText(name, value));
 }
 
 const defaults = (type) => ({
@@ -687,7 +694,7 @@ function hoverOver(e) {
   hoverSoon = requestAnimationFrame(() => {
     hoverSoon = 0;
     const hit = bench.at(hoverAt.clientX, hoverAt.clientY);
-    const fx = !hit.part && hit.fixture && !hit.fixture.startsWith("board:") ? hit.fixture : null;
+    const fx = !hit.part && hit.fixture && familyOf(hit.fixture.split(":")[0]) !== "board" ? hit.fixture : null;
     const key = hit.part ? `p:${hit.part}` : fx ? `f:${fx}` : "";
     if (key === hoverKey) return;
     hoverKey = key;
@@ -1066,7 +1073,8 @@ function drawProjects() {
     <div class="cb-pcard__top"><button type="button" class="pp-plain cb-pback" id="pback" aria-label="All the projects" data-tip="All the projects">${UI.chevronLeft(20)}</button><h3>${pj.title}</h3></div>
     <p>${pj.does}</p>
     <svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>
-    <p>You need the 9 V battery, wires and ${list.join(", ")}.</p>
+    <p>You need the 9 V battery, wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${list.join(", ")}.</p>
+    ${pj.steps ? `<ol class="cb-psteps">${pj.steps.map((s) => `<li>${s}</li>`).join("")}</ol>` : ""}
     <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : "Build it from the diagram, then press Simulate and try it."}</p>
   </div>`;
   drawSchematic($("pdraw"), pj.draw);

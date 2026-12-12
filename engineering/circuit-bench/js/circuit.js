@@ -1366,6 +1366,26 @@ export const PROJECTS = [
     works: (parts, burnt, pins) => parts.some(isSwitch) && (([on, off]) => lit(on).length > 0 && !lit(off).length)(flipped(parts, burnt, pins, isSwitch, (on) => ({ on }))),
   },
   {
+    /* the torch again, on a perfboard: every leg soldered, the pads bridged */
+    id: "solder", board: "perf",
+    draw: series({ type: "switch" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "red" }), title: "Solder a torch",
+    does: "The torch again, built the way a real one is: on a perfboard, every leg soldered to its pad and the pads joined with solder.",
+    steps: [
+      "Pick up the soldering iron (in Boards, in the parts). Your board becomes a perfboard, with nothing on it joined.",
+      "Put the switch, the resistor and the LED in a row along row a, with a hole between each one and the next. The LED's long + leg goes toward the resistor.",
+      "Run a wire from the battery's + to the hole before the switch, and one from the hole after the LED to the battery's −.",
+      "With the iron, tap every hole with a leg or a wire end in it. Each gets a bead of solder.",
+      "Drag the iron from each leg to the hole beside it to run a solder bridge: + wire to switch, switch to resistor, resistor to LED, LED to − wire.",
+      "Press Simulate and flick the switch.",
+    ],
+    fixtures: [{ id: "", kind: "perf", joints: ["a2", "a3", "a5", "a6", "a10", "a11", "a12", "a13"], bridges: ["a2|a3", "a5|a6", "a10|a11", "a12|a13"] }, { id: "", kind: "battery" }],
+    parts: [W("w1", "bat+", "a2"), { id: "S", type: "switch", a: "a3", b: "a5" }, { id: "R", type: "resistor", a: "a6", b: "a10", ohms: 330 },
+      { id: "D", type: "led", a: "a11", b: "a12", colour: "red" }, W("w2", "a13", "bat-")],
+    works: (parts, burnt, pins) => parts.some(isSwitch) && parts.some((p) => p.type === "led")
+      && parts.flatMap(legHoles).filter((h) => !isPost(h)).every((h) => boardKind(h) === "perf")
+      && (([on, off]) => lit(on).length > 0 && !lit(off).length)(flipped(parts, burnt, pins, isSwitch, (on) => ({ on }))),
+  },
+  {
     id: "doorbell",
     draw: series({ type: "button", note: "push" }, { type: "buzzer" }), title: "A doorbell",
     does: "The buzzer sounds only while the push button is held down.",

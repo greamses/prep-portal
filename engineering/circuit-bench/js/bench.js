@@ -372,7 +372,7 @@ export function createBench(canvas, B) {
       return found;
     };
     // a battery or a controller is picked up by its body (its posts and pins are meshes of their own); a board where no hole is near
-    if (meta.fixture && !meta.fixture.startsWith("board:")) return { hole: null, part: null, end: null, fixture: meta.fixture };
+    if (meta.fixture && familyOf(meta.fixture.split(":")[0]) !== "board") return { hole: null, part: null, end: null, fixture: meta.fixture };
     // a post counts even when a wire's pin is sitting on top of it
     // each post is looked for at its own height: a battery's studs stand higher than a controller's pins
     let post = null, best = 1;
