@@ -192,12 +192,17 @@ window.ExtensionRegistry = {
     const gamepadSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 12h4"></path><path d="M8 10v4"></path><circle cx="15.5" cy="13.5" r="1"></circle><circle cx="18.5" cy="10.5" r="1"></circle></svg>`;
     const boxSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>`;
     const wifiSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"></path><path d="M1.42 9a16 16 0 0 1 21.16 0"></path><path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path><line x1="12" y1="20" x2="12.01" y2="20"></line></svg>`;
-    const addSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>`;
-    const trashSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+    /* the site's own plus and bin (utils/components/ui-icons.js), copied in
+       because this file is a classic script and cannot import the module */
+    const addSvg = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="10.5" y="4" width="3" height="16" rx="1.5" fill="var(--accent-success)"/><rect x="4" y="10.5" width="16" height="3" rx="1.5" fill="var(--accent-success)"/></svg>';
+    const trashSvg = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="8.6" y="2.4" width="6.8" height="2.6" rx="1.3" fill="var(--accent-danger)"/><rect x="3" y="5" width="18" height="3.2" rx="1.6" fill="var(--accent-danger)"/><path d="M5.4 9.4h13.2l-1.1 10.4a2 2 0 0 1-2 1.8H8.5a2 2 0 0 1-2-1.8z" fill="var(--accent-secondary)"/><rect x="9.1" y="11.9" width="1.9" height="6.2" rx="0.95" fill="#fff"/><rect x="13" y="11.9" width="1.9" height="6.2" rx="0.95" fill="#fff"/></svg>';
     
     container.innerHTML = allExtensions.map((ext, idx) => {
       const bgColor = bannerColors[idx % bannerColors.length];
-      const mainIcon = ext.bannerSvg || (ext.id.includes('phaser') ? gamepadSvg : boxSvg);
+      /* the library's own logo when it ships one; a drawn icon otherwise */
+      const mainIcon = ext.logo
+        ? `<img class="weblock-ext-logo" src="${ext.logo}" alt="${ext.name} logo" loading="lazy">`
+        : (ext.bannerSvg || (ext.id.includes('phaser') ? gamepadSvg : boxSvg));
       const isActive = this.isActive(ext.id);
       
       return `
@@ -222,9 +227,8 @@ window.ExtensionRegistry = {
               </div>
             </div>
   
-            <button class="weblock-ext-toggle ${isActive ? 'weblock-ext-active' : ''}" data-id="${ext.id}">
-              ${isActive ? `${trashSvg} Remove` : `${addSvg} Add Extension`}
-            </button>
+            ${(() => { const word = isActive ? `Remove ${ext.name}` : `Add ${ext.name}`;
+              return `<button class="weblock-ext-toggle ${isActive ? 'weblock-ext-active' : ''}" data-id="${ext.id}" data-tip="${word}" aria-label="${word}">${isActive ? trashSvg : addSvg}</button>`; })()}
           </div>
         </div>`;
     }).join('');

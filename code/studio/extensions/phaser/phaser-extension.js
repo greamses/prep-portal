@@ -31,6 +31,8 @@ ExtensionRegistry.register('phaser', {
   iconSvg:     '<path d="M21 6H3c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-10 7H8v1H6v-3h2v1h3V9h2v5h-2v-1zm4.5 1L13 9h2l1 3 1-3h2l-1.5 5h-2z" fill="white"/>',
 
   // Phaser CDN — injected into <head> on first activation
+  logo:        './extensions/phaser/logo.png',
+
   scripts: [
     'https://cdn.jsdelivr.net/npm/phaser@3.70.0/dist/phaser.min.js'
   ],

@@ -1437,6 +1437,9 @@ html[data-theme="dark"].pp-studio-dock .pp-dock-bed { box-shadow: inset 1px 0 0 
   color: #2a2723;
 }
 .weblock-ext-banner-bg svg { width: 56px; height: 56px; color: #2a2723; opacity: 0.75; }
+/* a library's own logo, shown whole in its own colours */
+.weblock-ext-banner-bg { display: grid; place-items: center; height: 100%; padding: 12px 0; }
+.weblock-ext-logo { display: block; max-width: 132px; height: 76px; object-fit: contain; }
 .weblock-ext-overlap-icon { display: none; }
 .weblock-ext-content {
   flex-grow: 1;
@@ -1479,18 +1482,17 @@ html[data-theme="dark"].pp-studio-dock .pp-dock-bed { box-shadow: inset 1px 0 0 
 .ext-req-icons { display: flex; gap: 6px; color: var(--text-secondary); }
 .ext-req-icons svg { width: 14px; height: 14px; }
 .ext-collab-name { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: var(--text-secondary); }
+/* add / remove: one icon note; the words live in data-tip and aria-label */
 .weblock-ext-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  padding: 9px;
+  display: inline-grid;
+  place-items: center;
+  align-self: flex-end;
+  width: 44px;
+  height: 44px;
+  padding: 0;
   cursor: pointer;
 }
-/* the button says what it does in words; the icon beside them is dropped
-   (never icon AND words on one button) */
-.weblock-ext-toggle svg { display: none; }
+.weblock-ext-toggle svg { display: block; width: 22px; height: 22px; }
 /* the value boxes in a block: paper with a faint ink edge, so a child can
    see at a glance which words can be changed */
 .blocklyDraggable .blocklyEditableText > rect.blocklyFieldRect { stroke: rgba(42, 39, 35, 0.22) !important; }

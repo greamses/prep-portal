@@ -190,7 +190,7 @@
     color: '#1565C0',
     shadow: '#003483',
     author: 'three.js',
-    bannerSvg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>',
+    logo: './extensions/three/logo.svg',
     scripts: ['https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js'],
 
     categories: {
