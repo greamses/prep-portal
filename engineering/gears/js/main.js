@@ -2,7 +2,7 @@
 import { UI } from "/utils/components/ui-icons.js";
 import { createStage } from "../../shared/stage.js";
 import { $, say, face, startShell, mountCarry, paintTray, drawChallenges } from "../../shared/shell.js";
-import { createBits } from "../../shared/bits.js";
+import { createBits, woodPaint } from "../../shared/bits.js";
 import { createMasses, DISC } from "../../shared/masses.js";
 import { radius, snap, solve, BOARD, CHALLENGES } from "./gears.js";
 
@@ -66,7 +66,8 @@ function wheel(teeth, parent, meta) {
   });
   const body = new B.Mesh("gear", stage.scene);
   Object.assign(new B.VertexData(), { positions: P, normals: N, indices: I }).applyToMesh(body);
-  const plastic = models.mat(COLOURS[teeth], { rough: 0.35 });
+  // anodised aluminium: the colour is in the metal, with a satin machined sheen
+  const plastic = models.mat(COLOURS[teeth], { metal: 0.65, rough: 0.3 });
   plastic.backFaceCulling = false;
   body.material = plastic;
   body.metadata = meta;
@@ -79,15 +80,25 @@ function wheel(teeth, parent, meta) {
     m.parent = parent;
     return m;
   };
-  const dark = models.mat("#17161a", { rough: 0.6 });
+  const dark = models.mat("#4a3826", { rough: 0.8 }); // the hardboard seen through the holes
   // the holes moulded out of the web, a raised boss and the brass axle
   const holes = teeth >= 24 ? 6 : teeth >= 16 ? 4 : 0;
   for (let k = 0; k < holes; k++) {
     const a = (k + 0.5) * Math.PI * 2 / holes, at = r * 0.56;
     disc(r * (holes === 6 ? 0.34 : 0.42), 0.02, V(Math.cos(a) * at, 0.605, Math.sin(a) * at), dark);
+    disc(r * (holes === 6 ? 0.34 : 0.42) + 0.06, 0.012, V(Math.cos(a) * at, 0.6, Math.sin(a) * at), models.mat("#e4e7eb", { metal: 0.95, rough: 0.22 }));
   }
-  disc(Math.min(1.3, r * 0.9), 0.2, V(0, 0.68, 0), plastic);
-  disc(0.42, 0.5, V(0, 0.9, 0), models.mat("#e0b550", { metal: 0.9, rough: 0.3 }), 6);
+  // the turned boss, a bright chamfer round its edge, the steel shaft through its bore,
+  // and the grub screw that locks it to the shaft
+  const boss = Math.min(1.3, r * 0.9);
+  disc(boss, 0.2, V(0, 0.68, 0), plastic, 40);
+  disc(boss + 0.06, 0.04, V(0, 0.78, 0), models.mat("#e4e7eb", { metal: 0.95, rough: 0.22 }), 40);
+  disc(0.42, 0.5, V(0, 0.9, 0), models.mat("#b9bec6", { metal: 0.95, rough: 0.25 }), 24);
+  if (teeth > 8) {
+    const grub = disc(0.2, 0.3, V(boss / 2 - 0.08, 0.68, 0), models.mat("#2a2b2f", { metal: 0.8, rough: 0.4 }), 6);
+    grub.rotation.z = Math.PI / 2;
+  }
+  // the lightening holes go right through, so the pegboard shows in them
   // a white spot, so that the turning can be followed
   disc(0.3, 0.03, V(r - 0.62, 0.615, 0), models.mat("#ffffff", { rough: 0.5 }));
 }
@@ -138,11 +149,38 @@ function motorAt(g, parent) {
 /* the switch box: a battery holder with a light that shows the motor has power */
 function switchBox() {
   const { B, V, models } = stage;
-  models.box(2.6, 1.0, 1.6, V(-BOARD.x - 0.4, TOP + 0.5, BOARD.y + 0.4), models.mat("#2b2b31", { rough: 0.5 }));
+  const at = V(-BOARD.x - 0.4, TOP + 0.5, BOARD.y + 0.4);
+  const lid = models.painted("battbox", 512, 320, (g, w, h) => {
+    g.fillStyle = "#26262c";
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#3b3b44";
+    g.lineWidth = 6;
+    g.strokeRect(14, 14, w - 28, h - 28);
+    g.fillStyle = "#e9e6dc";
+    g.font = "700 64px 'JetBrains Mono', monospace";
+    g.textAlign = "left";
+    g.textBaseline = "middle";
+    g.fillText("6 V", 40, h * 0.34);
+    g.font = "600 30px 'JetBrains Mono', monospace";
+    g.fillText("4 × AA   MOTOR", 40, h * 0.62);
+    g.fillStyle = "#d62828";
+    g.fillText("+", w - 70, h * 0.8);
+  }, { rough: 0.5 });
+  const shell = models.slab(2.6, 1.6, 1.0, 0.12, { side: models.mat("#2b2b31", { rough: 0.5 }), top: lid, at: V(at.x, TOP, at.z), bevel: 0.06 });
+  for (const m of [shell.sides, shell.cap]) { m.isPickable = false; m.receiveShadows = true; }
+  // a chrome toggle on a black bush
+  bits.cyl(0.36, 0.12, V(at.x - 0.75, TOP + 1.06, at.z), models.mat("#111", { rough: 0.4 }), null, null).isPickable = false;
+  const lever = bits.cyl(0.1, 0.45, V(at.x - 0.75, TOP + 1.3, at.z - 0.05), models.mat("#d9dde2", { metal: 0.95, rough: 0.2 }), null, null);
+  lever.isPickable = false;
+  lever.rotation.x = -0.35;
+  switchBox.lever = lever;
   lamp = models.box(0.4, 0.14, 0.4, V(-BOARD.x + 0.4, TOP + 1.07, BOARD.y + 0.4), models.mat("#3a5a3f", { rough: 0.4 }));
   lamp.metadata = null;
   lamp.isPickable = false;
-  lamp.setOn = (on) => { lamp.material = on ? models.mat("#4dff88", { glow: 1 }) : models.mat("#3a5a3f", { rough: 0.4 }); };
+  lamp.setOn = (on) => {
+    lamp.material = on ? models.mat("#4dff88", { glow: 1 }) : models.mat("#3a5a3f", { rough: 0.4 });
+    switchBox.lever.rotation.x = on ? 0.35 : -0.35; // the toggle flicks over
+  };
 }
 
 /* how fast, said over each gear */
@@ -242,7 +280,7 @@ function drumModel(parent, meta) {
   const { B, V, models } = stage;
   const node = new B.TransformNode("drum", stage.scene);
   node.parent = parent;
-  const wood = models.mat("#c58b4e", { rough: 0.55 }), brass = models.mat("#e0b550", { metal: 0.9, rough: 0.3 });
+  const wood = timber("h"), brass = models.mat("#e0b550", { metal: 0.9, rough: 0.3 });
   bits.cyl(DRUM.r * 2, DRUM.h, V(0, DRUM.h / 2, 0), wood, meta, node, 40);
   for (const y of [0.04, DRUM.h - 0.04]) bits.cyl(DRUM.r * 2 + 0.55, 0.08, V(0, y, 0), brass, meta, node, 40);
   bits.cyl(DRUM.r * 2 + 0.1, DRUM.h * 0.55, V(0, DRUM.h / 2, 0), models.mat("#b5482b", { rough: 0.8 }), meta, node, 40); // turns of string
@@ -268,9 +306,13 @@ function hangerModel(parent) {
   return node;
 }
 
+/* varnished beech, made once for each way its grain runs */
+const woods = {};
+const timber = (along) => (woods[along] ||= stage.models.painted(`gear-wood-${along}`, along === "v" ? 256 : 1024, along === "v" ? 1024 : 256, woodPaint(along, along === "v" ? 7 : 13), { rough: 0.42 }));
+
 function postModel(parent) {
   const { B, V, models } = stage;
-  const wood = models.mat("#c58b4e", { rough: 0.55 }), steel = models.mat("#8d9299", { metal: 0.85, rough: 0.4 });
+  const wood = timber("v"), steel = models.mat("#8d9299", { metal: 0.85, rough: 0.4 });
   const z = pz(), side = z + 0.7;
   const box = (w, h, d, at, m) => bits.put(B.MeshBuilder.CreateBox("post", { width: w, height: h, depth: d }, stage.scene), at, m, null, parent);
   box(0.5, POST.top + 0.7, 0.5, V(POST.x, (POST.top + 0.7) / 2, side), wood);
@@ -279,11 +321,14 @@ function postModel(parent) {
     const hub = new B.TransformNode("pulley", stage.scene);
     hub.parent = parent;
     hub.position.set(POST.x, y, z);
-    const plastic = models.mat("#1c6fd1", { rough: 0.35 });
-    for (const [d, w, o] of [[POST.R * 1.7, 0.2, 0], [POST.R * 2.2, 0.06, -0.12], [POST.R * 2.2, 0.06, 0.12]]) {
-      bits.cyl(d, w, V(0, 0, o), plastic, null, hub, 32).rotation.x = Math.PI / 2;
-    }
-    bits.cyl(0.26, 0.03, V(POST.R * 0.6, 0, -0.16), models.mat("#ffffff"), null, hub).rotation.x = Math.PI / 2;
+    // a turned aluminium sheave: a V groove for the string between two cheeks, and a bronze bush
+    const alu = models.mat("#c3c8cf", { metal: 0.95, rough: 0.32 }), R = POST.R;
+    const prof = [[0.08, -0.08], [R * 0.7, -0.08], [R + 0.12, -0.16], [R + 0.12, -0.11], [R * 0.86, -0.02], [R * 0.86, 0.02], [R + 0.12, 0.11], [R + 0.12, 0.16], [R * 0.7, 0.08], [0.08, 0.08], [0.08, -0.08]];
+    const sheave = B.MeshBuilder.CreateLathe("sheave", { shape: prof.map(([a, b]) => V(a, b, 0)), tessellation: 40, closed: true, sideOrientation: B.Mesh.DOUBLESIDE }, stage.scene);
+    bits.put(sheave, V(0, 0, 0), alu, null, hub).rotation.x = Math.PI / 2;
+    bits.cyl(0.22, 0.2, V(0, 0, 0), models.mat("#c0954a", { metal: 0.9, rough: 0.3 }), null, hub, 20).rotation.x = Math.PI / 2;
+    // a dark hole drilled in its web, to see it turn
+    bits.cyl(0.14, 0.18, V(R * 0.45, 0, 0), models.mat("#1d2024", { rough: 0.7 }), null, hub, 12).rotation.x = Math.PI / 2;
     bits.cyl(0.12, 0.75, V(POST.x, y, z + 0.37), steel, null, parent).rotation.x = Math.PI / 2;
     return hub;
   });
@@ -564,26 +609,41 @@ function board() {
   const w = BOARD.x * 2 + 2, d = BOARD.y * 2 + 2;
   const tex = new B.DynamicTexture("pegs", { width: w * 48, height: d * 48 }, stage.scene, true);
   const g = tex.getContext();
-  g.fillStyle = "#e7dcc3";
+  // tempered hardboard: a warm brown, a faint fibrous mottle, and drilled holes with a
+  // slightly crushed lip and shadow in them
+  g.fillStyle = "#9a7650";
   g.fillRect(0, 0, w * 48, d * 48);
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < w * d * 40; k++) {
+    g.fillStyle = rnd() < 0.5 ? `rgba(70, 44, 20, ${0.05 + rnd() * 0.08})` : `rgba(255, 224, 180, ${0.04 + rnd() * 0.06})`;
+    g.fillRect(rnd() * w * 48, rnd() * d * 48, 1 + rnd() * 3, 1 + rnd() * 3);
+  }
   for (let x = 1; x < w; x++) for (let y = 1; y < d; y++) {
-    g.fillStyle = "#b9a883";
+    g.fillStyle = "#7c5c3c";
     g.beginPath();
     g.arc(x * 48, y * 48, 10, 0, 7);
     g.fill();
-    g.fillStyle = "#4a3c24";
+    g.fillStyle = "#1e140b";
     g.beginPath();
-    g.arc(x * 48, y * 48 + 1, 7, 0, 7);
+    g.arc(x * 48, y * 48 + 1.5, 7, 0, 7);
     g.fill();
   }
   tex.update();
   tex.anisotropicFilteringLevel = 8;
   const face = new B.PBRMetallicRoughnessMaterial("pegface", stage.scene);
   face.baseTexture = tex;
-  face.baseColor = new B.Color3(0.5, 0.45, 0.36); // or the light bleaches it
+  face.baseColor = new B.Color3(0.82, 0.8, 0.78); // or the light bleaches it
   face.metallic = 0;
-  face.roughness = 0.6;
-  models.box(w, TOP, d, V(0, TOP / 2, 0), models.mat("#c9b48a", { rough: 0.6 }));
+  face.roughness = 0.7;
+  // the board's edge: hardboard on a frame of beech battens
+  models.box(w - 0.2, TOP - 0.1, d - 0.2, V(0, (TOP - 0.1) / 2, 0), models.mat("#6e5237", { rough: 0.7 }));
+  const rail = timber("h");
+  for (const [bw, bd, x, z] of [[w + 0.5, 0.25, 0, -d / 2 - 0.12], [w + 0.5, 0.25, 0, d / 2 + 0.12], [0.25, d, -w / 2 - 0.12, 0], [0.25, d, w / 2 + 0.12, 0]]) {
+    const batten = models.box(bw, TOP + 0.08, bd, V(x, (TOP + 0.08) / 2, z), rail);
+    batten.isPickable = false;
+    batten.receiveShadows = true;
+  }
   const top = B.MeshBuilder.CreateGround("pegtop", { width: w, height: d }, stage.scene);
   top.position.y = TOP + 0.005;
   top.material = face;
@@ -616,6 +676,7 @@ let said = "";
 const canvas = $("bench");
 const ready = await startShell(KEY, (B) => {
   stage = createStage(canvas, B, {
+    turn: "pan+turn", // drag slides the board, the right button turns it, wheel and pinch zoom
     view: (aspect) => (winch
       ? { target: [1.8, 2.6, 0], alpha: -Math.PI / 2, beta: 1.0, across: BOARD.x + 2.4, deep: BOARD.y + 1.2 }
       : aspect < 0.85

@@ -77,3 +77,7 @@
   gap: 8px 18px;
 }
 .pp-about-links a { color: inherit; font-weight: 600; text-underline-offset: 3px; }
+
+/* full screen is for the page's own work: the about section stays out of it */
+:root:fullscreen .pp-about,
+:root:-webkit-full-screen .pp-about { display: none !important; }

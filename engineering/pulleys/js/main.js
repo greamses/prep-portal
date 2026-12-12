@@ -5,8 +5,9 @@
    little to friction and grip enough to hold a load still between, and if you
    let go the spring springs back and the plate drops back onto the table. */
 import { createStage } from "../../shared/stage.js";
-import { $, say, startShell, mountCarry, paintTray, drawChallenges } from "../../shared/shell.js";
-import { createBits, SPRING } from "../../shared/bits.js";
+import { UI } from "/utils/components/ui-icons.js";
+import { $, say, face, startShell, mountCarry, paintTray, drawChallenges } from "../../shared/shell.js";
+import { createBits, SPRING, woodPaint } from "../../shared/bits.js";
 import { createMasses, DISC } from "../../shared/masses.js";
 import { solve, fits, HEAVIEST, TRAVEL, SHEAVE, CHALLENGES } from "./pulleys.js";
 
@@ -43,6 +44,9 @@ let recoil = 0, recoilSpeed = 0; // the spring shortening again after it is let 
 let stuck = false; // the wheels' friction is holding the load still in the air
 let letGo = false, thud = false; // the balance was just let go; the plate has just landed
 let held = null, geo = null;
+/* the balance clamped where it is: the hand can let go and the pull stays, as if its
+   ring were hooked over a peg. Space (or the lock key, or a second finger) sets it. */
+let clamped = false, dragging = false;
 
 /* ── where everything is ─────────────────────────────────────── */
 function geometry() {
@@ -184,53 +188,6 @@ function wheel(x, y, parent, meta) {
   return hub;
 }
 
-/* varnished beech: a warm base, fine grain lines running the length of the timber
-   ("v": up the picture, for an upright post; "h": across it, for a beam or a foot),
-   and on an upright, a knot or two */
-function woodPaint(along, seed0) {
-  return (g, W, H) => {
-    let seed = seed0;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const base = g.createLinearGradient(0, 0, W, H);
-    base.addColorStop(0, "#d1a26a");
-    base.addColorStop(0.5, "#c4915a");
-    base.addColorStop(1, "#b98550");
-    g.fillStyle = base;
-    g.fillRect(0, 0, W, H);
-    const up = along === "v", across = up ? W : H, L = up ? H : W;
-    // broad bands of slightly darker and lighter wood first, then the fine lines
-    for (let i = 0; i < 14; i++) {
-      const at = rnd() * across, wide = 8 + rnd() * 40;
-      g.fillStyle = rnd() < 0.5 ? `rgba(120, 72, 32, ${0.04 + rnd() * 0.07})` : `rgba(255, 226, 180, ${0.04 + rnd() * 0.06})`;
-      if (up) g.fillRect(at, 0, wide, H); else g.fillRect(0, at, W, wide);
-    }
-    for (let i = 0; i < 150; i++) {
-      const at = rnd() * across, wave = 1 + rnd() * 6, phase = rnd() * 6, k = 1 + rnd() * 2;
-      g.strokeStyle = `rgba(104, 60, 26, ${0.05 + rnd() * 0.2})`;
-      g.lineWidth = 0.6 + rnd() * 1.8;
-      g.beginPath();
-      for (let t = 0; t <= L; t += 12) {
-        const off = Math.sin((t / L) * Math.PI * k + phase) * wave;
-        if (up) (t ? g.lineTo(at + off, t) : g.moveTo(at + off, t));
-        else (t ? g.lineTo(t, at + off) : g.moveTo(t, at + off));
-      }
-      g.stroke();
-    }
-    if (up) {
-      for (let n = 0; n < 2; n++) {
-        const x = rnd() * W, y = 0.2 * H + rnd() * 0.6 * H;
-        for (let r = 3; r < 30; r += 4) {
-          g.strokeStyle = `rgba(86, 46, 18, ${0.32 - r / 110})`;
-          g.lineWidth = 1.6;
-          g.beginPath();
-          g.ellipse(x, y, r * 0.7, r * 2.4, 0, 0, 7);
-          g.stroke();
-        }
-      }
-    }
-  };
-}
-
 /* The frame: two posts on feet, a cross-beam across their tops, braced at the
    corners and screwed together, all in varnished beech. */
 function frameWork() {
@@ -334,7 +291,8 @@ function explain() {
   const share = res.strands === 1 ? "1 length of rope holds" : `${res.strands} lengths of rope share`;
   const lifted = +res.lifted.toFixed(2);
   const sum = `${share} ${lifted} kg (the masses, the plate, the hook${state.moving ? " and the moving pulleys" : ""}), so a steady pull takes about ${res.effort.toFixed(1)} kg ${res.up ? "upwards" : "downwards"}${res.wheels.length ? ": a little more than " + res.ideal.toFixed(1) + " kg, for friction in the wheels" : ""}.`;
-  if (stuck && held) say(`${sum} The load is up ${cm(rise)} cm and stays there: the wheels grip the rope, so a pull a little less than it takes to lift it still holds it still. Pull harder to lift it, or ease off to let it down.`, "good");
+  if (clamped && held) say(`${sum} The balance is clamped where you left it: it reads ${(Math.max(0, stretchNow()) * SPRING.stiff).toFixed(1)} kg and the load is up ${cm(rise)} cm. Press Space or the lock key to let go.`, "good");
+  else if (stuck && held) say(`${sum} The load is up ${cm(rise)} cm and stays there: the wheels grip the rope, so a pull a little less than it takes to lift it still holds it still. Pull harder to lift it, or ease off to let it down.`, "good");
   else if (rise > 0.02) say(`${sum} The load is up ${cm(rise)} cm and you have hauled ${cm(res.strands * rise)} cm of rope.`, "good");
   else if (held) say(`${sum} Keep pulling: the spring stretches until the pull is enough.`);
   else if (letGo || thud) say(`You let go, so the spring sprang back to its own length and pulls nothing: that is elasticity. The load ${thud ? "dropped back and its plate landed on the table" : "stays on the table"}. Drag the spring balance ${res.up ? "up" : "down"} again.`);
@@ -343,6 +301,9 @@ function explain() {
 
 function update() {
   res = solve(state);
+  clamped = false;
+  held = null;
+  if (stage) { face("clamp", UI.lock, "Hold the spring balance where it is (Space)"); $("clamp").setAttribute("aria-pressed", "false"); }
   rise = 0;
   speed = 0;
   haul = 0;
@@ -396,6 +357,7 @@ const hooks = {
   },
   drag(thing, e) {
     if (!thing.pull) return;
+    dragging = true;
     const y = heightAt(e);
     if (y === undefined) return;
     if (!held) { held = { want: haul }; recoil = recoilSpeed = 0; letGo = thud = false; }
@@ -404,6 +366,8 @@ const hooks = {
   },
   release(thing, e, { moved, home }) {
     if (thing.pull) {
+      dragging = false;
+      if (clamped && held) { explain(); stage.wake(); return; } // it stays where it was left
       if (held) { recoil = Math.max(0, stretchNow()); recoilSpeed = 0; letGo = recoil > 0.02 || rise > 0.02; }
       held = null;
       if (!moved) say(`Hold the spring balance and drag it ${res.up ? "up" : "down"}.`);
@@ -413,6 +377,31 @@ const hooks = {
     if (moved && home) remove(thing);
   },
 };
+
+/* clamp the balance where it is, or let it go */
+function setClamp(on) {
+  if (on && !held) return say(`Drag the spring balance ${res.up ? "up" : "down"} first, then press Space (or the lock key) to hold it there.`);
+  clamped = on;
+  face("clamp", UI.lock, on ? "Let go of the spring balance (Space)" : "Hold the spring balance where it is (Space)");
+  $("clamp").setAttribute("aria-pressed", String(on));
+  if (!on && held && !dragging) {
+    // let go: the spring springs back and the load runs down, as when the hand lets go
+    recoil = Math.max(0, stretchNow());
+    recoilSpeed = 0;
+    letGo = recoil > 0.02 || rise > 0.02;
+    held = null;
+  }
+  said = "";
+  explain();
+  stage?.wake();
+}
+face("clamp", UI.lock, "Hold the spring balance where it is (Space)");
+$("clamp").addEventListener("click", () => setClamp(!clamped));
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || e.repeat || e.target.closest?.("input, textarea, select, [contenteditable]")) return;
+  e.preventDefault(); // not a scroll, not a press of whatever key has focus
+  setClamp(!clamped);
+});
 
 /* ── the page ────────────────────────────────────────────────── */
 $("clear").addEventListener("click", () => {
@@ -427,7 +416,7 @@ const canvas = $("bench");
 let said = "";
 const ready = await startShell(KEY, (B) => {
   stage = createStage(canvas, B, {
-    turn: false,
+    turn: "pan", // slide and zoom, always face on
     // close enough that the frame fills the screen, the table under it
     view: () => ({ target: [0, 9.2, 0], alpha: -Math.PI / 2, beta: 1.4, across: 9.6, deep: 9.8 }),
   });
@@ -452,6 +441,12 @@ const ready = await startShell(KEY, (B) => {
   return stage;
 });
 if (ready) {
+  // on a phone: while one finger drags the balance, a tap of a second finger clamps it
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.isPrimary || !dragging) return;
+    e.stopImmediatePropagation();
+    setClamp(true);
+  });
   mountCarry(canvas, stage, hooks);
   update();
   const { V } = stage;

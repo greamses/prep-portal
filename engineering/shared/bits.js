@@ -7,6 +7,53 @@ export const stackOf = (kg) => SIZE[kg][1] + 0.55; // a mass and its knob
    stiff its spring is (kg for each unit it stretches); and how far it can go. */
 export const SPRING = { rest: 5.45, stiff: 5, most: 3 };
 
+/* varnished beech: a warm base, fine grain lines running the length of the timber
+   ("v": up the picture, for an upright post; "h": across it, for a beam or a foot),
+   and on an upright, a knot or two */
+export function woodPaint(along, seed0) {
+  return (g, W, H) => {
+    let seed = seed0;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const base = g.createLinearGradient(0, 0, W, H);
+    base.addColorStop(0, "#d1a26a");
+    base.addColorStop(0.5, "#c4915a");
+    base.addColorStop(1, "#b98550");
+    g.fillStyle = base;
+    g.fillRect(0, 0, W, H);
+    const up = along === "v", across = up ? W : H, L = up ? H : W;
+    // broad bands of slightly darker and lighter wood first, then the fine lines
+    for (let i = 0; i < 14; i++) {
+      const at = rnd() * across, wide = 8 + rnd() * 40;
+      g.fillStyle = rnd() < 0.5 ? `rgba(120, 72, 32, ${0.04 + rnd() * 0.07})` : `rgba(255, 226, 180, ${0.04 + rnd() * 0.06})`;
+      if (up) g.fillRect(at, 0, wide, H); else g.fillRect(0, at, W, wide);
+    }
+    for (let i = 0; i < 150; i++) {
+      const at = rnd() * across, wave = 1 + rnd() * 6, phase = rnd() * 6, k = 1 + rnd() * 2;
+      g.strokeStyle = `rgba(104, 60, 26, ${0.05 + rnd() * 0.2})`;
+      g.lineWidth = 0.6 + rnd() * 1.8;
+      g.beginPath();
+      for (let t = 0; t <= L; t += 12) {
+        const off = Math.sin((t / L) * Math.PI * k + phase) * wave;
+        if (up) (t ? g.lineTo(at + off, t) : g.moveTo(at + off, t));
+        else (t ? g.lineTo(t, at + off) : g.moveTo(t, at + off));
+      }
+      g.stroke();
+    }
+    if (up) {
+      for (let n = 0; n < 2; n++) {
+        const x = rnd() * W, y = 0.2 * H + rnd() * 0.6 * H;
+        for (let r = 3; r < 30; r += 4) {
+          g.strokeStyle = `rgba(86, 46, 18, ${0.32 - r / 110})`;
+          g.lineWidth = 1.6;
+          g.beginPath();
+          g.ellipse(x, y, r * 0.7, r * 2.4, 0, 0, 7);
+          g.stroke();
+        }
+      }
+    }
+  };
+}
+
 export function createBits(stage) {
   const { B, V, models } = stage;
   const put = (mesh, at, material, meta, parent) => {

@@ -2,6 +2,9 @@
    pictures for the parts rail. It draws only while something is changing. */
 import { createModels } from "../circuit-bench/js/models.js";
 
+/* turn: true   drag turns the bench round (pinch and wheel zoom)
+         "pan"  drag slides the view about, wheel and pinch zoom, and it never turns
+         "pan+turn"  drag slides, the right mouse button turns */
 export function createStage(canvas, B, { view, turn = true }) {
   const engine = new B.Engine(canvas, true, { preserveDrawingBuffer: true, alpha: true, adaptToDeviceRatio: true });
   const scene = new B.Scene(engine);
@@ -11,7 +14,6 @@ export function createStage(canvas, B, { view, turn = true }) {
   const V = (x, y, z) => new B.Vector3(x, y, z);
 
   const camera = new B.ArcRotateCamera("cam", -Math.PI / 2, 0.6, 40, V(0, 0, 0), scene);
-  if (turn) camera.attachControl(canvas, true);
   camera.lowerBetaLimit = 0.05;
   camera.upperBetaLimit = 1.45;
   camera.lowerRadiusLimit = 10;
@@ -19,6 +21,17 @@ export function createStage(canvas, B, { view, turn = true }) {
   camera.panningSensibility = 60;
   camera.wheelDeltaPercentage = 0.02;
   camera.pinchDeltaPercentage = 0.01;
+  const panning = turn === "pan" || turn === "pan+turn";
+  // panning: the left button and one finger slide, the right button turns (attaching sets which)
+  const attach = () => camera.attachControl(canvas, true, true, panning ? 0 : 2);
+  if (turn) attach();
+  if (panning) {
+    const pointers = camera.inputs.attached.pointers;
+    pointers.multiTouchPanAndZoom = true;
+    pointers.multiTouchPanning = true;
+  }
+  // a slide moves the bench as far as the finger moves (the inertia carries each nudge on, so less per nudge), however near or far you stand
+  const panPace = () => { if (panning) camera.panningSensibility = Math.max(1, canvas.clientHeight / (2 * Math.tan(camera.fov / 2) * camera.radius) / (1 - camera.panningInertia)); };
 
   new B.HemisphericLight("sky", V(0.2, 1, -0.3), scene).intensity = 0.55;
   const sun = new B.DirectionalLight("sun", V(-0.35, -1, 0.45), scene);
@@ -43,7 +56,7 @@ export function createStage(canvas, B, { view, turn = true }) {
     last = now;
     scene.render();
   });
-  camera.onViewMatrixChangedObservable.add(wake);
+  camera.onViewMatrixChangedObservable.add(() => { wake(); panPace(); });
   for (const type of ["pointerdown", "pointermove", "wheel"]) canvas.addEventListener(type, wake, { passive: true });
 
   let cover = { left: 0, right: 0, top: 0, bottom: 0 };
@@ -61,6 +74,18 @@ export function createStage(canvas, B, { view, turn = true }) {
     camera.radius = Math.max(v.across * H / (half * w), v.deep * H / (half * h)) + 6;
     const unit = 2 * half * camera.radius / H;
     camera.targetScreenOffset = new B.Vector2((cover.left - cover.right) / 2 * unit, (cover.bottom - cover.top) / 2 * unit);
+    if (panning) {
+      // zoom in to a quarter of the whole view, out to twice it; slide no further than the view is wide
+      camera.lowerRadiusLimit = camera.radius * 0.25;
+      camera.upperRadiusLimit = camera.radius * 2;
+      camera.panningOriginTarget.copyFrom(camera.target);
+      camera.panningDistanceLimit = camera.radius * 0.6;
+      if (turn === "pan") {
+        camera.lowerAlphaLimit = camera.upperAlphaLimit = v.alpha;
+        camera.lowerBetaLimit = camera.upperBetaLimit = v.beta;
+      }
+      panPace();
+    }
   }
   new ResizeObserver(() => { engine.resize(); frame(); }).observe(canvas);
   frame();
@@ -89,7 +114,7 @@ export function createStage(canvas, B, { view, turn = true }) {
       const t = B.Vector3.Dot(point.subtract(ray.origin), normal) / B.Vector3.Dot(ray.direction, normal);
       return t > 0 ? ray.origin.add(ray.direction.scale(t)) : null;
     },
-    hold: (held) => { if (turn) { if (held) camera.detachControl(); else camera.attachControl(canvas, true); } },
+    hold: (held) => { if (turn) { if (held) camera.detachControl(); else attach(); } },
     /** samples: [{ build(parent), up, radius }] → a picture of each */
     async pictures(samples) {
       const LAYER = 0x10000000;
