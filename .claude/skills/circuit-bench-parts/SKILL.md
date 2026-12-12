@@ -99,3 +99,11 @@ Update this list as batches land.
 - A perfboard fixture carries `joints` (soldered holes) and `bridges` ("a3|a4", neighbours only). setSupplies builds JOINTS + PADS (union-find of bridged pads); nodeOf("perf") maps a hole to its pad group.
 - steady() runs `dried(parts)`: every leg resting in an unsoldered perf hole is renamed `<hole>~<partId>` (legsOf/wiper apply `p.dry`), and nodeOf gives it a node of its own. So nothing on a perfboard conducts until it is soldered AND bridged (or wired).
 - main.js: tap = solderAt (toggle; removing a joint removes its bridges), drag to a neighbour = bridgeAt. models.solderMark / bridgeMark ride on the board node via cutMarks().
+
+## Irons, power and the socket (2026-12-12)
+- Fixture family "tool": `socket` (2 outlets, tap = on/off), `station` + `feeder` (mains: tap = plug in/out), `cordless` (button mesh act "switch" = on/off; tap the dock = plug in/out to charge). Models in models.js `tool(kind, f)`; constants SOCKET, OUTLETS, CABLE_AT, IRONS.
+- buildFixture keeps `metadata.lit` (bloom) and `metadata.act` (a sub-control) and tags every descendant mesh; at() returns `act` for tool fixtures; pointerDown stores it on down.fixture.
+- Plugged irons fill outlets in table order, two per socket (`socketOf`); bench `drawLeads()` draws plug + lead, redrawn in setFixtures/moveFixture.
+- main.js heat model: HEATS (set temp, tau), `heat` map, `tempOf()` exponential approach; `heatStep()` every 250 ms sets f.state off/heating/ready, drains/charges the cordless battery, rebuilds fixtures only when a look changes. `ironNotReady()` gates soldering (>= 250 °C) with the exact reason.
+- The iron in the hand = hottest iron (`ironInHand`), hidden from its stand (`f.inHand`), drawn by bench.handIron(kind, hole) on hover; bench.feedWire shows solder wire for 450 ms per joint.
+- Drawn (SVG) tray keys: DRAWN_KEYS in main.js (cutter, iron, socket).

@@ -60,7 +60,8 @@ export const CELLS = {
 /* the controllers: the volts their pins switch to */
 export const LOGIC = { uno: 5, esp: 3.3 };
 const FAMILY = { board: "board", strip: "board", perf: "board", pcb: "board", snap: "board", spring: "board", logic: "board",
-  battery: "battery", aa3: "battery", coin: "battery", cells: "battery", psu: "battery", fgen: "battery", uno: "uno", esp: "uno" };
+  battery: "battery", aa3: "battery", coin: "battery", cells: "battery", psu: "battery", fgen: "battery", uno: "uno", esp: "uno",
+  socket: "tool", station: "tool", cordless: "tool", feeder: "tool" };
 /* the bench power supply: the volts its knob steps through, and its current limit */
 export const PSU = { steps: [0, 1.5, 3, 4.5, 5, 6, 9, 12], limit: 1, ohms: 0.02 };
 /* The function generator: an AC output, +5 V to −5 V, behind 50 ohms as a real one has.
@@ -1371,7 +1372,8 @@ export const PROJECTS = [
     draw: series({ type: "switch" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "red" }), title: "Solder a torch",
     does: "The torch again, built the way a real one is: on a perfboard, every leg soldered to its pad and the pads joined with solder.",
     steps: [
-      "Pick up the soldering iron (in Boards, in the parts). Your board becomes a perfboard, with nothing on it joined.",
+      "Pick up the soldering iron (in Soldering, in the parts). Your board becomes a perfboard, with nothing on it joined, and a soldering station and a socket come onto the table.",
+      "Power the iron: tap the station to plug it in, tap the socket's red switch, and wait for the station's light to turn green. Solder only melts when the iron is hot.",
       "Put the switch, the resistor and the LED in a row along row a, with a hole between each one and the next. The LED's long + leg goes toward the resistor.",
       "Run a wire from the battery's + to the hole before the switch, and one from the hole after the LED to the battery's −.",
       "With the iron, tap every hole with a leg or a wire end in it. Each gets a bead of solder.",

@@ -51,7 +51,7 @@ const TOOLS = {
   spring: "A spring-terminal board: push leads between a spring's coils. Every lead in one spring is joined; springs are joined only by wires. Tap it to swap your board for one.",
   logic: "A logic trainer: a breadboard with its own 5 V on the rails, four switches (IN 1–4) that make a post high (5 V, 1) or low (0 V, 0), and four lamps (OUT 1–4) that light when their post is high. Tap a switch to flip it. Tap it to swap your board for one.",
   cells: "A holder for four AA cells in a row: 1.5 V each, so 6 V with all four. Tap it on the table to take a cell out or put one back (1 to 4 cells: 1.5 to 6 V).",
-  iron: "The soldering iron, for a perfboard: tap a hole to solder the leg in it to its copper pad (tap again to take the solder off). Drag it from one hole to the hole next to it to run a solder bridge, which joins the two pads. A leg that is not soldered touches nothing.",
+  iron: "The soldering iron, in your hand (the hottest one on the table), for a perfboard: it must be hot first. Tap a hole to solder the leg in it to its copper pad (tap again to take the solder off). Drag it from one hole to the hole next to it to run a solder bridge, which joins the two pads. A leg that is not soldered touches nothing.",
   cutter: "The track cutter: tap a hole on a stripboard to drill the copper away round it, so the strip stops there. Tap a cut again to mend it. Tap a chip's leg to cut the strip in the middle, under the chip.",
   battery: "Another 9 V battery. Drag it onto the table, or tap it to put it in a space. Two in a row (+ of one to − of the next) give 18 V.",
   uno: "Another controller board. Drag it onto the table, or tap it to put it in a space. Your code runs on every controller.",
@@ -441,6 +441,22 @@ function pick(name, value = {}) {
     if (!fixtures.some((f) => f.kind === "perf")) return; // it could not be swapped: swapBoard has said why
     swapped = "Your board is now a perfboard, every part in the same holes. ";
   }
+  if (name === "iron" && bench && !ironsOn().length) {
+    for (const kind of [sockets().length ? null : "socket", "station"].filter(Boolean)) {
+      const free = freeSpot(kind);
+      if (free) fixtures.push({ id: String(nextFx++), kind, dx: free.dx, dz: free.dz });
+    }
+    bench.setFixtures(fixtures);
+    fitStage();
+    swapped += "A soldering station and a socket are on the table. Tap the station to plug it in, tap the socket's red switch to turn it on, and wait for the station's light to turn green. ";
+  }
+  // the iron in use leaves its stand while it is in the hand
+  const hand = name === "iron" ? ironInHand() : null;
+  if (ironsOn().some((f) => !!f.inHand !== (f === hand))) {
+    for (const f of ironsOn()) f.inHand = f === hand;
+    bench?.setFixtures(fixtures);
+  }
+  if (name !== "iron") bench?.handIron(null);
   tool = name;
   variant = value;
   first = null;
@@ -521,7 +537,11 @@ function addFixture(kind, dx, dz) {
     strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own. Solder the legs with the soldering iron and bridge the pads.",
     pcb: "A printed circuit board is on the table: its + rails are VCC, its − rails GND.", snap: "A peg board is on the table.", spring: "A spring-terminal board is on the table.",
     logic: "A logic trainer is on the table: 5 V on its rails, four switches and four lamps.", fgen: "A function generator is on the table, making a 1 Hz sine wave. Wire its + and − posts to a board, with a resistor and an LED. Tap it to change the wave.", psu: "A bench power supply is on the table, set to 5 V. Tap it to turn the knob; wire its red + and black − posts to a board.", cells: "A holder of four AA cells (6 V) is on the table. Tap it to take cells out.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
-    esp: "A 3.3 V controller is on the table. Your code runs on it too: its pins switch to 3.3 V.", aa3: "A 4.5 V pack of AA cells is on the table. Wire its + and − to a board to use it.", coin: "A 3 V coin cell is on the table. Wire its + and − to a board to use it." }[kind]);
+    esp: "A 3.3 V controller is on the table. Your code runs on it too: its pins switch to 3.3 V.", aa3: "A 4.5 V pack of AA cells is on the table. Wire its + and − to a board to use it.", coin: "A 3 V coin cell is on the table. Wire its + and − to a board to use it.",
+    socket: "A socket is on the table: 230 volts from the mains, for a soldering iron, never for the circuit. Tap its red switch to turn it on. It has two outlets.",
+    station: "A soldering station is on the table: about 48 watts from the mains. A 9 V battery holds about half a watt-hour, so it would run this iron for under a minute; that is why it plugs into the wall. Tap it to put its plug in a socket.",
+    cordless: "A cordless iron is on the table, in its dock, with its own battery. Tap the button on its handle to switch it on. When the battery runs flat, plug the dock into a socket to charge it.",
+    feeder: "An auto-feed iron is on the table: it carries its own reel of solder, and a trigger feeds the wire down to the tip, so one hand holds the iron and the other is free. It works on the mains: tap it to plug it in." }[kind]);
 }
 /* A tap on a board in the tray swaps the board on the table for that kind. The holes
    are the same on every kind, so every part stays where it is; only what joins them changes. */
@@ -559,6 +579,102 @@ function swapBoard(kind) {
     spring: "Now every spring is its own join, and leads pushed into the same spring are joined.",
     logic: "It has its own 5 V on the rails, four input switches and four lamps.",
   }[kind]}`);
+}
+
+
+/* ── soldering irons: power, heat, a battery ─────────────────────
+   An iron works only hot. A mains iron (the station, the auto-feed one) heats while it
+   is plugged into a socket that is switched on; the cordless one while it is switched
+   on and its battery has charge, which runs down as it works and fills up again in its
+   dock, the dock plugged into a switched-on socket. Heat climbs toward the iron's own
+   temperature and falls back to the room's, each the way a real one does (a curve that
+   slows as it gets near). */
+const IRON_KINDS = ["station", "cordless", "feeder"];
+const IRON_NAMES = { station: "soldering station", cordless: "cordless iron", feeder: "auto-feed iron", socket: "socket" };
+const HEATS = { station: { set: 350, tau: 3 }, feeder: { set: 330, tau: 4 }, cordless: { set: 320, tau: 1.6 } };
+const ROOM = 25, MELTS = 190, GOOD = 250, READY = 300;
+const heat = new Map(); // a fixture's key → { T, at, on }: its heat when last it changed
+const ironsOn = () => fixtures.filter((f) => IRON_KINDS.includes(f.kind));
+const sockets = () => fixtures.filter((f) => f.kind === "socket");
+/* the outlet a plugged-in iron is in: they fill the sockets' outlets in table order, two to a socket */
+function socketOf(f) {
+  const i = ironsOn().filter((x) => x.plugged).indexOf(f);
+  return i < 0 ? null : sockets()[Math.floor(i / 2)] || null;
+}
+const socketLive = (f) => !!socketOf(f)?.on; // plugged into a socket that is on
+const ironPowered = (f) => (f.kind === "cordless" ? !!f.on && (f.charge ?? 100) > 0 : !!f.plugged && socketLive(f));
+function tempOf(f, now = performance.now()) {
+  const h = heat.get(fxKey(f)) || { T: ROOM, at: now, on: false }, spec = HEATS[f.kind];
+  const target = h.on ? spec.set : ROOM, tau = h.on ? spec.tau : 15;
+  return target + (h.T - target) * Math.exp(-(now - h.at) / 1000 / tau);
+}
+/* the iron in the hand: the hottest on the table (the first, when all are cold) */
+const ironInHand = () => ironsOn().reduce((best, f) => (!best || tempOf(f) > tempOf(best) ? f : best), null);
+let heatTick = performance.now();
+function heatStep() {
+  const now = performance.now(), dt = (now - heatTick) / 1000;
+  heatTick = now;
+  let redraw = false;
+  for (const f of ironsOn()) {
+    const key = fxKey(f), T = tempOf(f, now), on = ironPowered(f), h = heat.get(key);
+    if (!h || h.on !== on) heat.set(key, { T, at: now, on });
+    const look = [f.state, f.charging, Math.ceil((f.charge ?? 100) / 25)].join();
+    if (f.kind === "cordless") {
+      f.charge ??= 100;
+      if (f.on) {
+        f.charge = Math.max(0, f.charge - dt * 0.8); // a minute and a bit of work on a full battery (a real one: about half an hour)
+        if (f.charge === 0) { f.on = false; say("The cordless iron's battery is flat, and it has gone cold. Put it back in its dock and plug the dock into a socket that is on, to charge it.", "warn"); }
+      }
+      f.charging = !f.on && !!f.plugged && socketLive(f) && f.charge < 100;
+      if (f.charging) f.charge = Math.min(100, f.charge + dt * 6);
+    }
+    f.state = on ? (tempOf(f, now) >= READY ? "ready" : "heating") : "off";
+    if ([f.state, f.charging, Math.ceil((f.charge ?? 100) / 25)].join() !== look) redraw = true;
+  }
+  if (redraw && bench) { bench.setFixtures(fixtures); keep(); }
+}
+setInterval(heatStep, 250);
+/* why the iron in the hand will not solder yet, or null when it will */
+function ironNotReady() {
+  const f = ironInHand();
+  if (!f) return "There is no soldering iron on the table. Pick one from Soldering, in the parts.";
+  const T = Math.round(tempOf(f));
+  if (T >= GOOD) return null;
+  const name = IRON_NAMES[f.kind], cold = T < 40 ? "It is cold" : `It is only ${T} °C`;
+  if (f.kind === "cordless") {
+    if ((f.charge ?? 100) <= 0) return `${cold}: the cordless iron's battery is flat. Plug its dock into a socket that is switched on, and let it charge.`;
+    if (!f.on) return `${cold}: the cordless iron is switched off. Tap the black button on its handle to switch it on; it heats on its own battery.`;
+  } else {
+    if (!sockets().length) return `${cold}: the ${name} works on mains electricity, so it needs a socket. Put one on the table (Soldering, in the parts).`;
+    if (!f.plugged) return `${cold}: the ${name} is not plugged in. Tap it to put its plug in the socket.`;
+    if (!socketOf(f)) return "Both outlets of the socket are in use. Put another socket on the table, or unplug something.";
+    if (!socketLive(f)) return `${cold}: the ${name} is plugged in, but the socket is switched off. Tap the socket's red switch.`;
+  }
+  return `The ${name} is heating: ${T} °C. Solder melts at about ${MELTS} °C, and a good joint needs the iron at about ${READY} °C: wait for its light to turn green.`;
+}
+/* a tap on a socket or an iron on the table */
+function workTool(f, act) {
+  if (f.kind === "socket") {
+    f.on = !f.on;
+    const n = ironsOn().filter((x) => socketOf(x) === f).length;
+    say(f.on ? `The socket is on: 230 volts from the mains${n ? `, and ${n === 1 ? "what is plugged in has" : "both plugs have"} power` : ". Plug an iron into it"}. Mains electricity can kill, so it only ever goes to the iron, never to the circuit on the board.` : "The socket is off: nothing plugged into it has power.");
+  } else if (f.kind === "cordless" && act === "switch") {
+    if (!f.on && (f.charge ?? 100) <= 0) return say("The battery is flat: it will not switch on. Charge it in its dock first.", "warn");
+    f.on = !f.on;
+    say(f.on ? `The cordless iron is on, heating on its own battery (${Math.round(f.charge ?? 100)}% full; the lamps on the dock show how full). It is small, so it is hot within a few seconds, but the battery runs down while it works.` : "The cordless iron is off, and cooling.");
+  } else {
+    if (!f.plugged) {
+      if (!sockets().length) return say(`There is no socket to plug the ${f.kind === "cordless" ? "dock" : IRON_NAMES[f.kind]} into. Put one on the table: it is in Soldering, in the parts.`, "warn");
+      const taken = ironsOn().filter((x) => x.plugged).length;
+      if (taken >= sockets().length * 2) return say("Every outlet is in use. Put another socket on the table, or unplug something.", "warn");
+    }
+    f.plugged = !f.plugged;
+    const what = f.kind === "cordless" ? "The dock" : `The ${IRON_NAMES[f.kind]}`;
+    say(!f.plugged ? `${what} is unplugged.` : socketLive(f) ? `${what} is plugged in, and the socket is on${f.kind === "cordless" ? ": the iron charges in it while it is switched off." : ": it is heating. Wait for its light to turn green."}` : `${what} is plugged in. Now switch the socket on: tap its red switch.`);
+  }
+  heatStep();
+  bench.setFixtures(fixtures);
+  keep();
 }
 
 /* the soldering iron on a perfboard hole: solder it, or take the solder off */
@@ -626,6 +742,8 @@ function dropFixture(key) {
   fixtures = fixtures.filter((x) => x !== f);
   bench.setFixtures(fixtures);
   update({ quiet: true });
+  if (f.kind === "socket") { const slots = sockets().length * 2; ironsOn().filter((x) => x.plugged).forEach((x, i) => { if (i >= slots) x.plugged = false; }); bench.setFixtures(fixtures); }
+  if (familyOf(f.kind) === "tool") { heat.delete(key); return say(`The ${IRON_NAMES[f.kind]} is off the table.`); }
   say({ board: "The board is off the table, with everything that was on it.", uno: "The controller is off the table." }[familyOf(f.kind)] || "The battery is off the table.");
 }
 const snapHalf = (v) => Math.round(v * 2) / 2;
@@ -694,6 +812,7 @@ function hoverOver(e) {
   hoverSoon = requestAnimationFrame(() => {
     hoverSoon = 0;
     const hit = bench.at(hoverAt.clientX, hoverAt.clientY);
+    if (tool === "iron") bench.handIron(ironInHand()?.kind || null, hit.hole && !isPost(hit.hole) ? hit.hole : null);
     const fx = !hit.part && hit.fixture && familyOf(hit.fixture.split(":")[0]) !== "board" ? hit.fixture : null;
     const key = hit.part ? `p:${hit.part}` : fx ? `f:${fx}` : "";
     if (key === hoverKey) return;
@@ -709,11 +828,11 @@ function pointerDown(e) {
   const hit = bench.at(e.clientX, e.clientY);
   down = { x: e.clientX, y: e.clientY, hit, moved: false };
   // the soldering iron works on the hole, whatever is in it: a tap solders, a drag to the next hole bridges
-  if (tool === "iron" && hit.hole && !isPost(hit.hole)) { down.iron = hit.hole; bench.hold(true); return; }
+  if (tool === "iron" && hit.hole && !isPost(hit.hole)) { down.iron = hit.hole; bench.hold(true); bench.handIron(ironInHand()?.kind || null, hit.hole); return; }
   if (!hit.part && hit.fixture) {
     // a board, battery or controller is picked up to be moved
     const f = fixtures.find((x) => fxKey(x) === hit.fixture), g = bench.ground(e.clientX, e.clientY);
-    if (f && g) { down.fixture = { key: hit.fixture, from: g, dx: f.dx, dz: f.dz }; bench.hold(true); }
+    if (f && g) { down.fixture = { key: hit.fixture, from: g, dx: f.dx, dz: f.dz, act: hit.act }; bench.hold(true); }
     return;
   }
   if (!hit.part && hit.hole && !tool && !first) {
@@ -777,10 +896,14 @@ function pointerUp(e) {
   $("parts").classList.remove("is-home");
   if (iron) {
     const to = dragged ? bench.at(e.clientX, e.clientY).hole : iron;
+    const why = ironNotReady();
+    if (why) return say(why, "warn");
+    bench.feedWire(to === iron || !to ? iron : to, ironInHand().kind);
     return to === iron ? solderAt(iron) : bridgeAt(iron, to);
   }
   if (carried) {
     const f = fixtures.find((x) => fxKey(x) === carried.key);
+    if (!dragged && f && familyOf(f.kind) === "tool") return workTool(f, carried.act);
     if (!dragged && f?.kind === "fgen") {
       f.mode = ((f.mode ?? 0) + 1) % FGEN.modes.length;
       bench.setFixtures(fixtures);
@@ -1231,10 +1354,11 @@ $("clear").addEventListener("click", () => {
 });
 $("view").addEventListener("click", () => fitStage());
 
-/* the tray shows the models themselves */
+/* the tray shows the models themselves, but for these: drawn pictures (a flat socket shows only its side) */
+const DRAWN_KEYS = ["cutter", "iron", "socket"];
 const SAMPLES = () => allKeys().map((key, i) => {
   const type = key.dataset.tool;
-  if (type === "cutter" || type === "iron") return null; // drawn, not made in 3D
+  if (DRAWN_KEYS.includes(type)) return null; // drawn, not made in 3D
   if (FIXTURES[type]) return { key: i, fixture: type };
   if (straddles(type)) return { key: i, part: { ...newPart(type, "e12", `f${12 + STRADDLE[type](variantOf(key)) - 1}`, variantOf(key)), id: "sample" } };
   return { key: i, part: { ...newPart(type, "e12", `e${12 + (type === "wire" ? 3 : SPAN[type])}`, variantOf(key)), id: "sample" } };
@@ -1248,7 +1372,7 @@ async function paintTray() {
   const missing = new Set();
   await Promise.all(keys.map((key, i) => new Promise((done) => {
     const img = key.querySelector("img");
-    if (key.dataset.tool === "cutter" || key.dataset.tool === "iron") return done();
+    if (DRAWN_KEYS.includes(key.dataset.tool)) return done();
     if (fresh) { missing.add(i); return done(); }
     img.onload = () => done();
     img.onerror = () => { missing.add(i); done(); };

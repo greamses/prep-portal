@@ -2,7 +2,7 @@
    is under the finger. models.js says what things look like; nothing here knows
    anything about electricity. */
 import { COLS, isPost, fxOf, localOf, inFx, legsOf, familyOf } from "./circuit.js";
-import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf, PANEL, TRAINER_LAMP_X } from "./models.js";
+import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf, PANEL, TRAINER_LAMP_X, OUTLETS, CABLE_AT, IRONS } from "./models.js";
 
 /* every hole on the table: the boards', the batteries' posts, the controllers' pins.
    fixtures: { id, kind, dx, dz }, each moved dx, dz from where the first of its kind sits */
@@ -93,15 +93,21 @@ export function createBench(canvas, B) {
   const fxKey = (f) => `${f.kind}:${f.id}`;
   const nodes = new Map(); // key → its model
   /* what a fixture looks like beyond its kind: the cells in a holder, a trainer's switches */
-  const lookOf = (f) => JSON.stringify([f.cells, f.inputs, f.volts, f.mode]);
+  const lookOf = (f) => JSON.stringify([f.cells, f.inputs, f.volts, f.mode, f.on, f.plugged, f.state, f.inHand, f.charging, f.charge == null ? null : Math.ceil(f.charge / 25)]);
   function buildFixture(kind, id, f = {}) {
     const family = familyOf(kind);
-    const made = family === "board" ? models.anyBoard(kind, f) : family === "battery" ? models.battery(kind, f) : models.controller(kind);
+    const made = family === "board" ? models.anyBoard(kind, f) : family === "battery" ? models.battery(kind, f) : family === "tool" ? models.tool(kind, f) : models.controller(kind);
     const node = new B.TransformNode(`fx-${kind}-${id}`, scene);
+    const tag = (m) => {
+      const was = m.metadata || {};
+      // a lamp keeps its glow, a switch on it says it is one (act)
+      m.metadata = was.hole ? { hole: inFx(id, was.hole) } : { fixture: `${kind}:${id}`, ...(was.lit ? { lit: true } : {}), ...(was.act ? { act: was.act } : {}) };
+    };
     for (const m of made) {
       if (!m.parent) m.parent = node; // a lever keeps its hinge
-      m.metadata = m.metadata?.hole ? { hole: inFx(id, m.metadata.hole) } : { fixture: `${kind}:${id}` };
+      tag(m);
     }
+    for (const m of node.getChildMeshes()) if (!m.metadata?.fixture && !m.metadata?.hole) tag(m); // the pieces of an iron
     return node;
   }
   /* a stripboard's cuts, a perfboard's solder joints and bridges ride on its node; made again when they change */
@@ -132,6 +138,7 @@ export function createBench(canvas, B) {
       cutMarks(f);
     }
     layHoles(fixtures);
+    drawLeads();
     wake();
   }
   /* one being carried: it and its holes go with the finger */
@@ -141,7 +148,48 @@ export function createBench(canvas, B) {
     Object.assign(f, { dx, dz });
     nodes.get(key)?.position.set(dx, 0, dz);
     layHoles(fixtures);
+    drawLeads();
     wake();
+  }
+  /* the mains leads: each plugged-in iron (or the cordless one's dock) to an outlet of a
+     socket, in the order they come on the table; a plug sits in each outlet used */
+  let leads = [];
+  function drawLeads() {
+    leads.forEach((m) => m.dispose());
+    leads = [];
+    const outlets = fixtures.filter((f) => f.kind === "socket").flatMap((s) => OUTLETS.map((o) => V(o.x + s.dx, o.y, o.z + s.dz)));
+    fixtures.filter((f) => IRONS.includes(f.kind) && f.plugged).forEach((f, i) => {
+      const to = outlets[i], c = CABLE_AT[f.kind];
+      if (!to) return;
+      const from = V(c.x + f.dx, c.y, c.z + f.dz);
+      leads.push(...models.plug(to), models.lead(from, to.add(V(0, 0.75, 0))));
+    });
+    for (const m of leads) { cast(m); m.isPickable = false; }
+  }
+  /* the iron in the hand: over the hole the pointer is on, tip down on it */
+  const hands = new Map();
+  function handIron(kind, hole) {
+    for (const [k, h] of hands) h.node.setEnabled(k === kind && !!hole);
+    if (!kind || !hole) return wake();
+    if (!hands.has(kind)) {
+      const h = models.pen(kind, "ready");
+      h.meshes.forEach((m) => { cast(m); m.isPickable = false; });
+      models.aim(h.node, new B.Vector3(0.72, 0.66, -0.2));
+      hands.set(kind, h);
+    }
+    const s = spot(hole);
+    hands.get(kind).node.position = V(s.x, TOP + 0.1, s.z);
+    wake();
+  }
+  /* solder wire touching the joint for a moment while it melts: from the hand's other
+     side for an iron, out of its own nozzle for the feeder */
+  function feedWire(hole, kind) {
+    const s = spot(hole), at = V(s.x, TOP + 0.15, s.z);
+    const from = kind === "feeder" ? at.add(V(0.25, 0.9, -0.5)) : at.add(V(-1.6, 1.6, -1.1));
+    const wire = models.solderWire(from, at);
+    wire.isPickable = false;
+    wake();
+    setTimeout(() => { wire.dispose(); wake(); }, 450);
   }
   /* one on its way out of the tray: the model itself, see-through */
   const ghosts = new Map();
@@ -372,7 +420,7 @@ export function createBench(canvas, B) {
       return found;
     };
     // a battery or a controller is picked up by its body (its posts and pins are meshes of their own); a board where no hole is near
-    if (meta.fixture && familyOf(meta.fixture.split(":")[0]) !== "board") return { hole: null, part: null, end: null, fixture: meta.fixture };
+    if (meta.fixture && familyOf(meta.fixture.split(":")[0]) !== "board") return { hole: null, part: null, end: null, fixture: meta.fixture, act: meta.act || null };
     // a post counts even when a wire's pin is sitting on top of it
     // each post is looked for at its own height: a battery's studs stand higher than a controller's pins
     let post = null, best = 1;
@@ -425,7 +473,7 @@ export function createBench(canvas, B) {
         node.position.z = 200;
         node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
         const F = FIXTURES[fixture];
-        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], fgen: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13] }[fixture];
+        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], fgen: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13], socket: [1.2, 19], station: [2.5, 26], cordless: [1.2, 15], feeder: [1.5, 18] }[fixture];
         lens.target = V(F.x, up, F.z + 200);
         lens.radius = radius;
         await scene.whenReadyAsync();
@@ -540,7 +588,7 @@ export function createBench(canvas, B) {
   frame();
 
   return {
-    show, relight, at, mark, glow: hoverGlow, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
+    show, relight, at, mark, glow: hoverGlow, handIron, feedWire, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
     /** id → { digits, unit }: what each multimeter's window shows, without redrawing the bench */
     display: (next) => {
       let changed = false;

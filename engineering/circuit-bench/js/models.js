@@ -37,6 +37,15 @@ export const PSU_BOX = { w: 12, d: 8.4, h: 5.6 };
 const PSU_POSTS = { "bat+": { x: 2.6, z: -PSU_BOX.d / 2 - 0.95, y: 1.45 }, "bat-": { x: 4.9, z: -PSU_BOX.d / 2 - 0.95, y: 1.45 } };
 /* what can be put on the table more than once: where the first one sits, the room
    it takes, which family it is in, and its posts (where the wires clip on) */
+
+/* ── soldering: a wall socket and three kinds of iron ──────────
+   The socket is a two-way extension block lying on the table; its outlets are where a
+   plug sits. CABLE_AT is where each iron's mains lead leaves it (its dock, for the
+   cordless one). All in the fixture's own space. */
+export const SOCKET = { w: 12, d: 5.4, h: 2.4 };
+export const OUTLETS = [{ x: -3.3, y: SOCKET.h, z: 0 }, { x: 1.1, y: SOCKET.h, z: 0 }];
+export const CABLE_AT = { station: { x: 8.5, y: 1.1, z: 3.05 }, cordless: { x: 6.6, y: 0.6, z: 2.05 }, feeder: { x: 8.2, y: 0.9, z: 0.6 } };
+export const IRONS = ["station", "cordless", "feeder"];
 export const FIXTURES = {
   board: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
   strip: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
@@ -57,6 +66,10 @@ export const FIXTURES = {
     posts: { "bat+": { x: 2.6, z: -1.3, y: COIN_Y }, "bat-": { x: 2.6, z: 1.3, y: COIN_Y } } },
   uno: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
   esp: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
+  socket: { x: -3.7, z: 0.4, w: SOCKET.w + 7.8, d: SOCKET.d + 0.4, family: "tool", posts: {} },
+  station: { x: 0, z: 0, w: 25, d: 11, family: "tool", posts: {} },
+  cordless: { x: 0, z: 0, w: 15, d: 6.4, family: "tool", posts: {} },
+  feeder: { x: 0, z: 0, w: 18, d: 7, family: "tool", posts: {} },
 };
 
 const WIRES = ["#2f9e44", "#1c6fd1", "#f08c00", "#f2c200", "#7b4fc4"];
@@ -2520,5 +2533,241 @@ export function createModels(scene, B) {
       : kind === "logic" ? trainer(f) : solderBoard(kind);
   }
 
-  return { psuScreen, mat, box, table, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, lcd, painted, slab };
+  /* ── soldering ─────────────────────────────────────────────── */
+  const LAMP = { off: "#3b1512", heating: "#ff3b2f", ready: "#39ff6a", flat: "#3b1512" };
+  const ironLamp = (state, at, dia = 0.42) => {
+    const lit = state === "heating" || state === "ready";
+    return cyl(dia, 0.16, at, mat(LAMP[state] || LAMP.off, lit ? { glow: 1.3 } : { rough: 0.4 }), lit ? { lit: true } : null);
+  };
+  const solderGrey = () => mat("#c3c8cf", { metal: 0.85, rough: 0.25 });
+  const toUnit = (v) => v.scale(1 / v.length());
+  /* turn a node so its +y points along u */
+  const aim = (node, u) => {
+    node.rotationQuaternion = new B.Quaternion();
+    B.Quaternion.FromUnitVectorsToRef(V(0, 1, 0), toUnit(u), node.rotationQuaternion);
+    return node;
+  };
+
+  /* An iron, tip at the node's origin, its length up +y. Real proportions, a little
+     shortened like everything on the bench. state lights its lamp; the cordless one has
+     a button (act "switch") and the feeder its own reel of solder on top. */
+  function pen(kind, state = "off") {
+    const g = new B.TransformNode(`pen-${kind}`, scene), out = [];
+    const ring = (dia, y0, y1, m, meta) => { const c = cyl(dia, y1 - y0, V(0, (y0 + y1) / 2, 0), m, meta, g, 20); out.push(c); return c; };
+    const copper = mat("#c8793c", { metal: 0.8, rough: 0.35 }), steel = chrome();
+    // the tip: a copper cone, tinned bright at its point
+    const tip = B.MeshBuilder.CreateCylinder("tip", { diameterTop: 0.34, diameterBottom: 0.04, height: 0.9, tessellation: 16 }, scene);
+    tip.position = V(0, 0.45, 0);
+    out.push(fit(tip, copper, null, g));
+    out.push(fit(B.MeshBuilder.CreateSphere("tin", { diameter: 0.12, segments: 8 }, scene), solderGrey(), null, g));
+    if (kind === "cordless") {
+      ring(0.36, 0.9, 3.4, steel);
+      ring(0.55, 3.4, 3.8, black());
+      ring(0.95, 3.8, 6.2, mat("#26292e", { rough: 0.8 }));
+      for (let y = 4.1; y < 6; y += 0.45) ring(1.0, y, y + 0.12, black());
+      ring(1.35, 6.2, 11, mat("#e8590c", { rough: 0.45 })); // the battery in the handle
+      ring(1.4, 11, 11.5, black());
+      const button = box(0.55, 0.9, 0.3, V(0, 7.2, -0.7), black(), { act: "switch" }, g);
+      out.push(button, ironLamp(state, V(0, 8.3, -0.66), 0.32));
+      out[out.length - 1].rotation.x = Math.PI / 2;
+      out[out.length - 1].parent = g;
+      return { node: g, meshes: out, length: 11.5 };
+    }
+    ring(0.34, 0.9, 4.4, steel);
+    ring(0.6, 4.4, 5.0, black()); // the nut that holds the tip
+    if (kind === "feeder") {
+      ring(1.25, 5.0, 10.5, mat("#3c4048", { rough: 0.55 }));
+      ring(1.0, 10.5, 12, black());
+      // its own reel of solder on top of the handle, and the tube that feeds it to the tip
+      const reel = new B.TransformNode("reel", scene);
+      reel.parent = g;
+      reel.position = V(0, 8.4, -1.9);
+      reel.rotation.x = Math.PI / 2;
+      for (const [dia, h, y, m] of [[3.2, 0.18, -0.55, mat("#1c6fd1", { rough: 0.4 })], [2.8, 0.9, 0, solderGrey()], [3.2, 0.18, 0.55, mat("#1c6fd1", { rough: 0.4 })], [0.7, 1.4, 0, black()]]) {
+        out.push(cyl(dia, h, V(0, y, 0), m, null, reel, 24));
+      }
+      out.push(tube([V(0, 7.1, -1.6), V(0, 5.5, -1.0), V(0, 3, -0.55), V(0, 0.9, -0.3)], 0.13, mat("#d9dce1", { metal: 0.6, rough: 0.3 }), null, g));
+      out.push(tube([V(0, 0.9, -0.3), V(0, 0.35, -0.12)], 0.05, solderGrey(), null, g)); // solder showing at the nozzle
+      out.push(box(0.5, 1.4, 0.7, V(0, 7, 0.9), black(), null, g)); // the trigger that feeds it
+      out.push(ironLamp(state, V(0, 9.8, -0.62), 0.32));
+      out[out.length - 1].rotation.x = Math.PI / 2;
+      out[out.length - 1].parent = g;
+      return { node: g, meshes: out, length: 12 };
+    }
+    // the station's iron: a foam grip, a slim handle, a rubber end where the lead goes in
+    ring(0.95, 5.0, 8.4, mat("#1c6fd1", { rough: 0.85 }));
+    for (let y = 5.3; y < 8.2; y += 0.5) ring(1.0, y, y + 0.1, mat("#155aa8", { rough: 0.8 }));
+    ring(0.78, 8.4, 11.4, mat("#3c4048", { rough: 0.5 }));
+    const end = B.MeshBuilder.CreateCylinder("relief", { diameterTop: 0.3, diameterBottom: 0.7, height: 1.1, tessellation: 16 }, scene);
+    end.position = V(0, 11.95, 0);
+    out.push(fit(end, black(), null, g));
+    return { node: g, meshes: out, length: 12.5 };
+  }
+
+  /* a mains plug: what sits in an outlet (lying=true: on the table, unplugged) */
+  function plug(at, lying = false) {
+    const out = [];
+    const body = box(1.9, 1.5, 1.9, at.add(V(0, 0.75, 0)), black());
+    out.push(body);
+    if (lying) {
+      body.rotation.z = Math.PI / 2;
+      body.position = at.add(V(0, 0.95, 0));
+      for (const [dz, w] of [[-0.45, 0.22], [0.45, 0.22], [0, 0.22]]) out.push(box(0.9, w, 0.22, at.add(V(-1.35, dz === 0 ? 1.4 : 0.6, dz)), chrome()));
+    }
+    return out;
+  }
+  /* a lead along the table from one point to another, lifting at both ends */
+  function lead(from, to, colour = "#17161a", radius = 0.17) {
+    const pts = [], n = 18, dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
+    const side = V(-dz / len, 0, dx / len).scale(Math.min(2.5, len * 0.18));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, lift = (y) => (1 - Math.min(1, t * 4)) * from.y + 0 * y;
+      const bow = Math.sin(Math.PI * t);
+      const y = Math.max(radius + 0.02, from.y * Math.max(0, 1 - t * 5) + to.y * Math.max(0, 1 - (1 - t) * 5) + radius * 1.1);
+      pts.push(V(from.x + dx * t + side.x * bow, y, from.z + dz * t + side.z * bow));
+      void lift;
+    }
+    return tube(pts, radius, mat(colour, { rough: 0.6 }));
+  }
+  /* a length of solder wire, from where it is held to the joint */
+  const solderWire = (from, to) => tube([from, from.add(to).scale(0.5).add(V(0, 0.25, 0)), to], 0.08, solderGrey());
+
+  function socketBlock(f = {}) {
+    const { w, d, h } = SOCKET, out = [], white = mat("#f1efe9", { rough: 0.5 });
+    const shell = slab(w, d, h, 0.5, { side: white, top: white, bevel: 0.15 });
+    out.push(shell.sides, shell.cap);
+    for (const o of OUTLETS) {
+      out.push(box(3.8, 0.08, 3.8, V(o.x, h + 0.04, 0), mat("#faf9f5", { rough: 0.4 })));
+      // the three slots of a square-pin outlet: earth at the back, live and neutral in front
+      out.push(box(0.3, 0.1, 1.0, V(o.x, h + 0.06, 0.8), black()));
+      for (const sx of [-0.75, 0.75]) out.push(box(1.0, 0.1, 0.3, V(o.x + sx, h + 0.06, -0.55), black()));
+    }
+    // the switch for the block: lit red when it is on
+    const on = !!f.on;
+    const rocker = box(1.3, 0.5, 2.0, V(w / 2 - 1.5, h + 0.2, 0), mat(on ? "#ff3b2f" : "#7a1712", on ? { glow: 0.9 } : { rough: 0.4 }), on ? { lit: true, act: "switch" } : { act: "switch" });
+    rocker.rotation.x = on ? -0.22 : 0.22;
+    out.push(rocker);
+    // its own lead, away to the wall behind the table
+    out.push(tube([V(-w / 2, 1, 0), V(-w / 2 - 1.2, 0.25, 0.4), V(-w / 2 - 3.5, 0.25, 1.6), V(-w / 2 - 6, 0.25, 1.2)], 0.22, mat("#f1efe9", { rough: 0.6 })));
+    out.push(box(1.6, 1.2, 1.2, V(-w / 2 - 6.6, 0.6, 1.2), mat("#f1efe9", { rough: 0.6 }))); // its own plug, in the wall that is off the table
+    return out;
+  }
+
+  function station(f = {}) {
+    const out = [], state = f.state || "off";
+    // the control box, on the right
+    const slate = mat("#2d3e50", { rough: 0.5 });
+    const shell = slab(7, 6, 4.4, 0.35, { side: slate, top: slate, at: V(8.5, 0, 0) });
+    out.push(shell.sides, shell.cap);
+    const front = kept("station-front", () => painted("station-front", 700, 440, (g, W, H) => {
+      g.fillStyle = "#24313f"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#e6e9ee"; g.textAlign = "left"; g.textBaseline = "middle";
+      g.font = `700 34px ${FONT}`; g.fillText("PREP SOLDERING STATION", 28, 44);
+      g.font = `600 24px ${FONT}`; g.fillText("230 V ~  48 W", 28, 400);
+      g.textAlign = "center"; g.fillText("°C", 250, 128);
+      g.fillText("HEAT", 545, 150); g.fillText("POWER", 545, 330);
+      g.strokeStyle = "#e6e9ee"; g.lineWidth = 3;
+      for (let k = 0; k <= 10; k++) {
+        const a = Math.PI * 0.75 + (k / 10) * Math.PI * 1.5;
+        g.beginPath(); g.moveTo(250 + Math.cos(a) * 92, 250 + Math.sin(a) * 92); g.lineTo(250 + Math.cos(a) * (k % 5 ? 104 : 114), 250 + Math.sin(a) * (k % 5 ? 104 : 114)); g.stroke();
+      }
+      g.font = `600 20px ${FONT}`; g.fillText("200", 150, 350); g.fillText("480", 350, 350);
+    }, { rough: 0.5 }));
+    const panel = B.MeshBuilder.CreatePlane("station-front", { width: 6.6, height: 4.1 }, scene);
+    panel.position = V(8.5, 2.2, -3.012);
+    out.push(fit(panel, front));
+    const knob = cyl(1.7, 0.8, V(8.5 - 3.3 + 250 / 700 * 6.6, 2.2 + (0.5 - 250 / 440) * 4.1, -3.4), black());
+    knob.rotation.x = Math.PI / 2;
+    out.push(knob);
+    const lit = ironLamp(state, V(8.5 - 3.3 + 545 / 700 * 6.6, 2.2 + (0.5 - 200 / 440) * 4.1, -3.08), 0.55);
+    lit.rotation.x = Math.PI / 2;
+    out.push(lit);
+    out.push(box(0.9, 0.6, 0.3, V(8.5 - 3.3 + 545 / 700 * 6.6, 2.2 + (0.5 - 370 / 440) * 4.1, -3.1), mat("#c92a2a", { rough: 0.4 })));
+    // the holder: a heavy base, a coiled spring the hot iron rests in, a damp sponge
+    out.push(cyl(5.6, 0.8, V(0, 0.4, 0.5), mat("#1f2125", { metal: 0.3, rough: 0.5 })));
+    const A = V(1.4, 1.5, 0.6), u = toUnit(V(-4, 1.9, -0.6));
+    const coil = [];
+    for (let i = 0; i <= 120; i++) {
+      const t = i / 120, a = t * Math.PI * 2 * 9, r = 0.62 + t * 0.35;
+      const side = toUnit(V(0, 0, 1)), up = toUnit(B.Vector3.Cross(u, side));
+      coil.push(A.add(u.scale(t * 5)).add(side.scale(Math.cos(a) * r)).add(up.scale(Math.sin(a) * r)));
+    }
+    out.push(tube(coil, 0.07, chrome()));
+    out.push(tube([V(0.6, 0.8, 0.5), A.add(u.scale(2.5)).add(V(0, -0.9, 0))], 0.14, chrome())); // the arm the spring is on
+    out.push(box(4.4, 0.5, 3.2, V(-6, 0.25, 2.7), mat("#1f2125", { rough: 0.5 })));
+    out.push(box(3.8, 0.7, 2.6, V(-6, 0.7, 2.7), mat("#e8c547", { rough: 0.95 })));
+    // the reel of solder wire, on its own little stand, a loose end hanging off
+    for (const sx of [-1.3, 1.3]) out.push(box(0.25, 2.6, 1.4, V(-9.8 + sx, 1.3, 3), mat("#1f2125", { rough: 0.5 })));
+    const spool = new B.TransformNode("spool", scene);
+    spool.position = V(-9.8, 2.1, 3);
+    spool.rotation.z = Math.PI / 2;
+    out.push(spool);
+    for (const [dia, h, y, m] of [[3.2, 0.2, -0.95, mat("#c92a2a", { rough: 0.45 })], [2.7, 1.7, 0, solderGrey()], [3.2, 0.2, 0.95, mat("#c92a2a", { rough: 0.45 })]]) out.push(cyl(dia, h, V(0, y, 0), m, null, spool, 28));
+    out.push(tube([V(-9.8, 0.75, 1.75), V(-9.6, 0.15, 0.4), V(-8.5, 0.1, -0.6), V(-7.4, 0.1, -0.9)], 0.08, solderGrey()));
+    // the iron, resting tip-first in its spring, unless it is in the hand
+    if (!f.inHand) {
+      const iron = pen("station", state);
+      iron.node.position = A.subtract(u.scale(0.5));
+      aim(iron.node, u);
+      out.push(iron.node, ...iron.meshes);
+      const back = iron.node.position.add(u.scale(iron.length));
+      out.push(tube([back, back.add(u.scale(1)).add(V(0, -1, 0)), V(-11, 0.2, -3.2), V(-2, 0.2, -4.4), V(5.2, 0.2, -3.6), V(5.02, 1.2, -1.8)], 0.15, black()));
+    } else {
+      out.push(tube([V(5.02, 1.2, -1.8), V(4, 0.2, -3.6), V(0, 0.2, -5.3)], 0.15, black())); // the lead, off toward the hand
+    }
+    if (!f.plugged) {
+      const c = CABLE_AT.station;
+      out.push(tube([V(c.x, c.y, c.z), V(c.x, 0.2, c.z + 1), V(c.x + 2.2, 0.2, c.z + 1.6)], 0.17, black()), ...plug(V(c.x + 3.6, 0, c.z + 1.6), true));
+    }
+    return out;
+  }
+
+  function cordless(f = {}) {
+    const out = [], state = f.state || "off", charge = f.charge ?? 100;
+    const grey = mat("#3c4048", { rough: 0.5 });
+    const dock = slab(13.4, 4.2, 1.2, 0.4, { side: grey, top: grey, at: V(0.3, 0, 0.4) });
+    out.push(dock.sides, dock.cap);
+    for (const x of [-4.2, 4.6]) out.push(box(0.8, 0.9, 2.2, V(x, 1.6, 0), black()));
+    // four lamps on the dock: how full the battery is
+    for (let k = 0; k < 4; k++) {
+      const on = charge > k * 25;
+      out.push(box(0.7, 0.12, 0.35, V(-2.2 + k * 0.95, 1.26, -1.35), mat(on ? "#39ff6a" : "#163a1f", on ? { glow: 0.9 } : { rough: 0.4 }), on ? { lit: true } : null));
+    }
+    if (f.charging) out.push(box(0.5, 0.12, 0.35, V(2.2, 1.26, -1.35), mat("#ffb800", { glow: 1 }), { lit: true }));
+    // a little pen of solder wire beside it
+    const tubeOf = cyl(0.7, 4.2, V(-1, 0.35, -2.75), mat("#9fd3f0", { rough: 0.2, alpha: 0.6 }));
+    tubeOf.rotation.z = Math.PI / 2;
+    out.push(tubeOf, tube([V(-3.1, 0.35, -2.75), V(-4.3, 0.3, -2.9)], 0.07, solderGrey()));
+    if (!f.inHand) {
+      const iron = pen("cordless", state);
+      iron.node.position = V(-5.6, 1.9 + 0.2, 0);
+      iron.node.rotation.z = -Math.PI / 2;
+      out.push(iron.node, ...iron.meshes);
+    }
+    const c = CABLE_AT.cordless;
+    if (!f.plugged) out.push(tube([V(c.x, c.y, c.z), V(c.x, 0.2, c.z + 0.8), V(c.x - 1.6, 0.2, c.z + 1.4)], 0.14, black()), ...plug(V(c.x - 3, 0, c.z + 1.4), true));
+    return out;
+  }
+
+  function feeder(f = {}) {
+    const out = [], state = f.state || "off";
+    out.push(box(15, 0.5, 4.6, V(0, 0.25, 0), mat("#1f2125", { rough: 0.5 })));
+    for (const x of [-3.6, 4.4]) {
+      out.push(tube([V(x, 0.5, -1), V(x, 2, -1), V(x, 2, 1), V(x, 0.5, 1)], 0.12, chrome()));
+    }
+    if (!f.inHand) {
+      const iron = pen("feeder", state);
+      iron.node.position = V(-7.4, 2.7, 0);
+      iron.node.rotation.z = -Math.PI / 2;
+      iron.node.rotation.x = -Math.PI / 2; // its reel stands up
+      out.push(iron.node, ...iron.meshes);
+    }
+    const c = CABLE_AT.feeder;
+    if (!f.plugged) out.push(tube([V(4.6, 2.7, 0), V(c.x, 0.4, c.z), V(c.x + 0.6, 0.2, c.z + 2.4)], 0.17, black()), ...plug(V(c.x + 2, 0, c.z + 2.4), true));
+    else out.push(tube([V(4.6, 2.7, 0), V(c.x, c.y, c.z)], 0.17, black()));
+    return out;
+  }
+  const tool = (kind, f) => ({ socket: socketBlock, station, cordless, feeder })[kind](f);
+
+  return { psuScreen, mat, box, table, tool, pen, plug, lead, solderWire, aim, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, lcd, painted, slab };
 }
