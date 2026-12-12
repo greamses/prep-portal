@@ -43,72 +43,112 @@
     <link rel="stylesheet" href="/utils/components/nav.css" />
     <link rel="stylesheet" href="/utils/components/components.css" />
     <link rel="stylesheet" href="/utils/components/sticky-ui.css" />
+    <link rel="stylesheet" href="/blogs/css/blog.css" />
     <style>
+      /* the blogs' look: a search-and-filter receipt over a grid of tinted receipt cards (blog.css) */
       body { margin: 0; background: var(--app-bg, #f0ece3); color: var(--ink); font-family: var(--font-mono); }
       .eng-paint { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; opacity: 0.26; }
       .eng-paint svg { width: 100%; height: 100%; display: block; }
       [data-theme="dark"] .eng-paint { opacity: 0.15; }
-      .eng { position: relative; z-index: 1; max-width: 62rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
-      .eng h1 { font-family: var(--font-display); font-size: var(--text-h1, 2rem); margin: 0 0 1.5rem; }
-      .eng-group { font-family: var(--font-display); font-size: 1.15rem; margin: 1.5rem 0 0.8rem; }
-      .eng-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1.5rem; }
-      .eng-card { color: inherit; text-decoration: none; }
-      .eng-card img { display: block; width: 100%; height: auto; }
-      .eng-card h2 { font-family: var(--font-display); font-size: 1.1rem; margin: 0.9rem 0 0.4rem; }
-      .eng-card p { margin: 0; font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.6; }
+      .eng-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .science-card { color: inherit; text-decoration: none; }
+      .science-card .card-featured-img { height: auto; aspect-ratio: 2 / 1; }
+      .eng-empty { grid-column: 1 / -1; margin: 1rem 0; text-align: center; font-size: 0.9rem; }
+      .eng-empty[hidden], .science-card[hidden] { display: none; }
     </style>
   </head>
   <body>
     <nav class="site-nav" data-nav="main"></nav>
     <div class="eng-paint" id="paint" aria-hidden="true"></div>
-    <main class="eng">
-      <h1>Engineering</h1>
-      <h2 class="eng-group">Electricity</h2>
-      <div class="eng-grid">
-        <a class="eng-card pp-receipt" href="circuit-bench/">
-          <div class="pp-receipt__paper">
-            <img src="circuit-bench/thumb.jpg" width="800" height="400" alt="A 3D breadboard with a battery, switch, resistor and a lit LED" />
-            <h2>Circuit Bench</h2>
-            <p>Wire up a breadboard, light an LED, and find out why a circuit does or does not work.</p>
+    <main class="science-container">
+      <h1 class="eng-sr">Engineering</h1>
+      <div class="filter-bar pp-receipt">
+        <div class="filter-paper pp-receipt__paper">
+          <div class="filter-search-row">
+            <div class="search-wrapper">
+              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="search-icon"><rect x="14.28" y="16.40" width="7.64" height="3.4" rx="1.7" fill="var(--accent-primary)" transform="rotate(45.00 18.10 18.10)"/><circle cx="10.4" cy="10.4" r="7.6" fill="var(--accent-secondary)"/><circle cx="10.4" cy="10.4" r="4.6" fill="#fff"/></svg>
+              <input type="text" class="search-input" id="engSearch" placeholder="Search the benches..." aria-label="Search the benches" />
+            </div>
           </div>
-        </a>
+          <div class="filter-dropdowns-row">
+            <select id="engTopic" aria-label="Filter by topic">
+              <option value="">All topics</option>
+              <option value="electricity">Electricity</option>
+              <option value="machines">Machines</option>
+              <option value="light">Light</option>
+            </select>
+          </div>
+        </div>
       </div>
-      <h2 class="eng-group">Machines</h2>
-      <div class="eng-grid">
-        <a class="eng-card pp-receipt" href="gears/">
-          <div class="pp-receipt__paper">
-            <img src="gears/thumb.jpg" width="800" height="400" alt="Gears of four sizes turning on a pegboard" />
-            <h2>Gear Bench</h2>
-            <p>Put gears on a pegboard, start the motor, and make one spin faster, slower or the other way.</p>
+      <div class="science-grid" id="engGrid">
+        <a class="science-card pp-receipt science-card--p3" href="circuit-bench/" data-topic="electricity">
+          <div class="card-inner pp-receipt__paper">
+            <img class="card-featured-img" src="circuit-bench/thumb.jpg" width="800" height="400" alt="A 3D breadboard with a battery, switch, resistor and a lit LED" loading="lazy" />
+            <div class="card-badges"><span class="pp-sticky pp-sticky--c3">Electricity</span><span class="pp-pill">34 challenges</span></div>
+            <h2 class="card-title">Circuit Bench</h2>
+            <p class="card-excerpt">Wire up a breadboard, light an LED, and find out why a circuit does or does not work. Build real projects from circuit diagrams, and code the controller in blocks, Arduino, MicroPython or JavaScript.</p>
+            <div class="read-more">Open bench <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:13px;height:13px;flex-shrink:0"><g transform="rotate(90 12 12)"><rect x="10.6" y="9" width="2.8" height="12" rx="1.4" fill="var(--accent-secondary)"/><path d="M12 2.6 19.4 11H4.6z" fill="var(--accent-danger)"/></g></svg></div>
           </div>
         </a>
-        <a class="eng-card pp-receipt" href="levers/">
-          <div class="pp-receipt__paper">
-            <img src="levers/thumb.jpg" width="800" height="400" alt="A metre rule hanging from a stand, with slotted masses on hangers" />
-            <h2>Lever Lab</h2>
-            <p>Balance weights, move the pivot, and find out how a small pull can lift a big load.</p>
+        <a class="science-card pp-receipt science-card--p2" href="gears/" data-topic="machines">
+          <div class="card-inner pp-receipt__paper">
+            <img class="card-featured-img" src="gears/thumb.jpg" width="800" height="400" alt="Gears of four sizes turning on a pegboard" loading="lazy" />
+            <div class="card-badges"><span class="pp-sticky pp-sticky--c2">Machines</span><span class="pp-pill">8 challenges</span></div>
+            <h2 class="card-title">Gear Bench</h2>
+            <p class="card-excerpt">Put gears on a pegboard, start the motor, and make one spin faster, slower or the other way. Wind up a load with a drum.</p>
+            <div class="read-more">Open bench <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:13px;height:13px;flex-shrink:0"><g transform="rotate(90 12 12)"><rect x="10.6" y="9" width="2.8" height="12" rx="1.4" fill="var(--accent-secondary)"/><path d="M12 2.6 19.4 11H4.6z" fill="var(--accent-danger)"/></g></svg></div>
           </div>
         </a>
-        <a class="eng-card pp-receipt" href="pulleys/">
-          <div class="pp-receipt__paper">
-            <img src="pulleys/thumb.jpg" width="800" height="400" alt="Pulleys on a wooden frame lifting weights" />
-            <h2>Pulley Lab</h2>
-            <p>Thread a rope through pulleys and haul up a load you could not lift by hand.</p>
+        <a class="science-card pp-receipt science-card--p0" href="levers/" data-topic="machines">
+          <div class="card-inner pp-receipt__paper">
+            <img class="card-featured-img" src="levers/thumb.jpg" width="800" height="400" alt="A metre rule hanging from a stand, with slotted masses on hangers" loading="lazy" />
+            <div class="card-badges"><span class="pp-sticky pp-sticky--c0">Machines</span><span class="pp-pill">5 challenges</span></div>
+            <h2 class="card-title">Lever Lab</h2>
+            <p class="card-excerpt">Balance weights, move the pivot, and find out how a small pull can lift a big load.</p>
+            <div class="read-more">Open bench <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:13px;height:13px;flex-shrink:0"><g transform="rotate(90 12 12)"><rect x="10.6" y="9" width="2.8" height="12" rx="1.4" fill="var(--accent-secondary)"/><path d="M12 2.6 19.4 11H4.6z" fill="var(--accent-danger)"/></g></svg></div>
           </div>
         </a>
-        <a class="eng-card pp-receipt" href="light/">
-          <div class="pp-receipt__paper">
-            <img src="light/thumb.jpg" width="800" height="400" alt="White light split into a spectrum by a prism, beside a lens and a concave mirror" />
-            <h2>Light Bench</h2>
-            <p>Mirrors, lenses, prisms and slits: bend light, find images and split it into colours.</p>
+        <a class="science-card pp-receipt science-card--p4" href="pulleys/" data-topic="machines">
+          <div class="card-inner pp-receipt__paper">
+            <img class="card-featured-img" src="pulleys/thumb.jpg" width="800" height="400" alt="Pulleys on a wooden frame lifting weights" loading="lazy" />
+            <div class="card-badges"><span class="pp-sticky pp-sticky--c4">Machines</span><span class="pp-pill">5 challenges</span></div>
+            <h2 class="card-title">Pulley Lab</h2>
+            <p class="card-excerpt">Thread a rope through pulleys and haul up a load you could not lift by hand.</p>
+            <div class="read-more">Open bench <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:13px;height:13px;flex-shrink:0"><g transform="rotate(90 12 12)"><rect x="10.6" y="9" width="2.8" height="12" rx="1.4" fill="var(--accent-secondary)"/><path d="M12 2.6 19.4 11H4.6z" fill="var(--accent-danger)"/></g></svg></div>
           </div>
         </a>
+        <a class="science-card pp-receipt science-card--p1" href="light/" data-topic="light">
+          <div class="card-inner pp-receipt__paper">
+            <img class="card-featured-img" src="light/thumb.jpg" width="800" height="400" alt="White light split into a spectrum by a prism, beside a lens and a concave mirror" loading="lazy" />
+            <div class="card-badges"><span class="pp-sticky pp-sticky--c1">Light</span><span class="pp-pill">21 challenges</span></div>
+            <h2 class="card-title">Light Bench</h2>
+            <p class="card-excerpt">Mirrors, lenses, prisms and slits: bend light, find images and split it into colours.</p>
+            <div class="read-more">Open bench <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="width:13px;height:13px;flex-shrink:0"><g transform="rotate(90 12 12)"><rect x="10.6" y="9" width="2.8" height="12" rx="1.4" fill="var(--accent-secondary)"/><path d="M12 2.6 19.4 11H4.6z" fill="var(--accent-danger)"/></g></svg></div>
+          </div>
+        </a>
+        <p class="eng-empty" id="engEmpty" hidden>No bench matches that. Try another word, or All topics.</p>
       </div>
     </main>
     <script type="module" src="/utils/components/nav-builder.js"></script>
     <script type="module">
       import { heroPaint } from "/utils/components/nav-icons.js";
       document.getElementById("paint").innerHTML = heroPaint();
+      import { enhanceSelect } from "/utils/components/pp-select.js";
+      // the topic filter is a sticky note, as on the blogs page; the search reads the card's words
+      enhanceSelect(document.getElementById("engTopic"), { className: "blog-filter blog-filter--yellow" });
+      const cards = [...document.querySelectorAll("#engGrid .science-card")];
+      const sift = () => {
+        const words = document.getElementById("engSearch").value.trim().toLowerCase(), topic = document.getElementById("engTopic").value;
+        let shown = 0;
+        for (const c of cards) {
+          const ok = (!topic || c.dataset.topic === topic) && (!words || c.textContent.toLowerCase().includes(words));
+          c.hidden = !ok;
+          shown += ok;
+        }
+        document.getElementById("engEmpty").hidden = shown > 0;
+      };
+      document.getElementById("engSearch").addEventListener("input", sift);
+      document.getElementById("engTopic").addEventListener("change", sift);
     </script>
     <!-- seo:about -->
     <section id="pp-about" class="pp-about" data-access="free">
