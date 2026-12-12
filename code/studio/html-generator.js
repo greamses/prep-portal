@@ -35,6 +35,12 @@ function blockToHTML(block, indent = 0) {
     return out;
   };
   
+  /* the family blocks (modules/html/tags.js): the tag comes from the dropdown */
+  if (block.type === 'html_av')
+    return `${pad}<${f('TAG')} src="${f('SRC')}"${getAttrs()} controls>\n${stmt('CONTENT', indent + 1)}${pad}</${f('TAG')}>\n`;
+  if ((window.HTML_FAMILY_TYPES || []).includes(block.type) && f('TAG'))
+    return `${pad}<${f('TAG')}${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</${f('TAG')}>\n`;
+
   switch (block.type) {
     case 'html_root':
       return `<!DOCTYPE html>\n<html>\n${stmt('CONTENT', 1)}</html>\n`;

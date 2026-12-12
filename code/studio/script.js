@@ -14,14 +14,16 @@ let currentLangMode = 'html';
 
 // ── Toolbox Categories (HTML) ─────────────────
 const TOOLBOX_CATEGORIES = {
-  page: ['html_root', 'html_head', 'html_body', 'html_title', 'html_meta', 'html_link', 'html_style', 'html_script', 'html_header', 'html_main', 'html_footer'],
-  content: ['html_element', 'html_br'],
-  links: ['html_a', 'html_nav', 'html_nav_a'],
-  media: ['html_img', 'html_audio', 'html_video', 'html_source', 'html_iframe', 'html_figure', 'html_figcaption'],
-  lists: ['html_ul', 'html_ol', 'html_li'],
-  table: ['html_table', 'html_caption', 'html_colgroup', 'html_col', 'html_thead', 'html_tbody', 'html_tfoot', 'html_tr', 'html_td', 'html_th'],
-  form: ['html_form', 'html_input', 'html_label', 'html_textarea', 'html_btn', 'html_select', 'html_optgroup', 'html_option', 'html_fieldset', 'html_legend', 'html_datalist', 'html_output'],
-  style: ['html_div', 'html_span', 'html_text', 'html_format'],
+  /* one block per family of tags, the tag chosen from its dropdown
+     (modules/html/tags.js), and each drawer named for what it builds */
+  page: ['html_root', 'html_part', 'html_title', 'html_meta', 'html_link', 'html_style', 'html_script'],
+  layout: ['html_region', 'html_box'],
+  text: ['html_block_text', 'html_text', 'html_format', 'html_br'],
+  links: ['html_a', 'html_nav_a'],
+  media: ['html_img', 'html_av', 'html_source', 'html_iframe', 'html_figure_part'],
+  lists: ['html_list', 'html_li'],
+  table: ['html_table', 'html_caption', 'html_table_part', 'html_tr', 'html_cell', 'html_colgroup', 'html_col'],
+  form: ['html_form', 'html_label', 'html_input', 'html_textarea', 'html_btn', 'html_select', 'html_choice', 'html_fieldset', 'html_legend', 'html_datalist', 'html_output'],
   attributes: ['html_attrs', 'attr_id', 'attr_class', 'attr_style', 'attr_src', 'attr_href']
 };
 
@@ -89,13 +91,13 @@ const JS_TOOLBOX_CATEGORIES = {
 // ── Sidebar Styling (HTML) ────────────────────
 const CATS = [
   { label: '', color: '#FFB800', shadow: '#b38200', svg: '<path d="M14 2H6a2 2 0 0 0-2 2v16c0 1.1.89 2 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 1.5L18.5 8H13V3.5z" fill="white"/>' },
+  { label: '', color: '#AD1457', shadow: '#6d0030', svg: '<path d="M3 3h8v8H3zm10 0h8v5h-8zM3 13h8v8H3zm10-3h8v11h-8z" fill="white"/>' },
   { label: '', color: '#FF6000', shadow: '#b34000', svg: '<path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" fill="white"/>' },
   { label: '', color: '#00BFA5', shadow: '#007a69', svg: '<path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2z" fill="white"/>' },
   { label: '', color: '#7B1FA2', shadow: '#4a0066', svg: '<path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z" fill="white"/>' },
   { label: '', color: '#2E7D32', shadow: '#1a4d1d', svg: '<path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2z" fill="white"/>' },
   { label: '', color: '#C62828', shadow: '#8b0000', svg: '<path d="M20 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14H5v-3h6v3zm0-5H5V9h6v3z" fill="white"/>' },
   { label: '', color: '#1565C0', shadow: '#003483', svg: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5z" fill="white"/>' },
-  { label: '', color: '#AD1457', shadow: '#6d0030', svg: '<path d="M2.53 19.65l1.34.56v-9.03l-2.43 5.86c-.41 1.02.08 2.19 1.09 2.61z" fill="white"/>' },
   { label: '', color: '#00897B', shadow: '#00594d', svg: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z" fill="white"/>' }
 ];
 
