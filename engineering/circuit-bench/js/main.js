@@ -2,7 +2,7 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, COLS, legHoles, legsOf as legPins, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, buildSteps, COLS, legHoles, legsOf as legPins, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 import { run } from "./program.js";
 import { LANGS, toBlocks, CodeError } from "./languages.js";
@@ -114,6 +114,7 @@ const tray = $("tray");
 
 let parts = [], burnt = new Set(), done = new Set();
 let project = null; // the project being built, if one is picked
+let pview = "circuit"; // its card shows the circuit diagram, a picture of it built, or the guide
 /* the boards, batteries and controllers on the table: the first of each has no name ("") */
 const HOME = () => ["board", "battery", "uno"].map((kind) => ({ id: "", kind, dx: 0, dz: 0 }));
 let fixtures = HOME(), nextFx = 2;
@@ -428,6 +429,7 @@ function update({ quiet = false } = {}) {
   bench?.show(parts, { leds, pins, trainer: trainerNow, psus: psusNow });
   dmmShow();
   sketch();
+  guideFollow();
   keep();
 }
 
@@ -1179,7 +1181,6 @@ const PART_NAMES = { switch: "a switch", button: "a push button", resistor: (p) 
   buzzer: "a buzzer", motor: "a motor", pot: "a potentiometer", ldr: "an LDR (light sensor)", npn: "an NPN transistor", rain: "a rain sensor", ntc: "an NTC thermistor", spdt: "an SPDT switch", lamp: "a bulb" };
 /* a project's card shows its circuit diagram, or a picture of it built and working
    (img/projects/<id>.jpg, rendered from the reference build) with the holes each part goes in */
-let pview = "circuit";
 const holeWords = (h) => (h === "bat+" ? "the battery's +" : h === "bat-" ? "the battery's −" : h);
 function holesOf(pj) {
   const name = (p) => { const n = PART_NAMES[p.type]; const s = typeof n === "function" ? n(p) : n || p.type; return s.replace(/^an? /, ""); };
@@ -1193,6 +1194,66 @@ function holesOf(pj) {
   const perf = pj.fixtures?.find((f) => f.kind === "perf");
   if (perf) rows.push(`Solder ${perf.joints.join(", ")}; bridge ${perf.bridges.map((b) => b.replace("|", " to ")).join(", ")}`);
   return rows;
+}
+/* the guide: one step at a time, with a picture of the build so far and a tick when the bench matches it */
+const guideAt = new Map(); // a project's id → the step it is on
+const sameLegs = (p, q) => p.type === q.type && (() => {
+  const a = legHoles(p).join(), b = legHoles(q).join();
+  return a === b || (p.type === "wire" && legHoles(q).reverse().join() === a);
+})();
+function stepWords(pj, st) {
+  const p = st.add && pj.parts.find((x) => x.id === st.add);
+  const name = (q) => { const n = PART_NAMES[q.type]; const s = typeof n === "function" ? n(q) : n || q.type; return s.replace(/^an? /, ""); };
+  const perf = pj.fixtures?.find((f) => f.kind === "perf");
+  if (st.kind === "part") {
+    const legs = legPins(p);
+    if (p.type === "led") return `Put the ${name(p)} in: its long + leg in ${p.a}, its short − leg in ${p.b}. The long leg goes toward +.`;
+    if (legs.length > 2 && legs.every((l) => l.pin)) return `Put the ${name(p)} in: ${legs.map((l) => `${l.pin} in ${l.hole}`).join(", ")}.`;
+    return `Put the ${name(p)} in holes ${legs.map((l) => l.hole).join(" and ")}.`;
+  }
+  if (st.kind === "wire") return `Run a wire from ${p.a} to ${p.b}.`;
+  if (st.kind === "power") {
+    const plus = p.a === "bat+" || p.b === "bat+", hole = isPost(p.a) ? p.b : p.a;
+    const power = buildSteps(pj).filter((x) => x.kind === "power").map((x) => x.add), at = power.indexOf(p.id);
+    if (at === 0) return `Now the power. Run a wire from the battery's + (the red stud) to ${hole}. Power goes on last, once every part is in its place.`;
+    if (at === power.length - 1) return `Last, a wire from ${hole} back to the battery's − (the black stud). That closes the loop.`;
+    return plus ? `Another wire from the battery's + (the red stud), to ${hole}.` : `A wire from ${hole} to the battery's − (the black stud).`;
+  }
+  if (st.kind === "iron") return "Pick up the soldering iron. Tap the station to plug it in, tap the socket's red switch, and wait for the station's light to turn green.";
+  if (st.kind === "solder") return `Solder every hole with a leg or a wire end in it: tap ${perf.joints.join(", ")} with the iron. Each gets a bead of solder.`;
+  if (st.kind === "bridge") return `Join the pads with solder bridges: drag the iron from ${perf.bridges.map((b) => b.replace("|", " to ")).join(", from ")}.`;
+  return `Press Simulate (the play key), then ${pj.tryIt}.`;
+}
+function stepDone(pj, st) {
+  if (st.kind === "try") return done.has(`pj:${pj.id}`);
+  if (st.kind === "iron") return ironsOn().some((f) => f.state === "ready");
+  const perfOn = fixtures.find((f) => f.kind === "perf"), want = pj.fixtures?.find((f) => f.kind === "perf");
+  if (st.kind === "solder") return !!perfOn && want.joints.every((j) => perfOn.joints?.includes(j));
+  if (st.kind === "bridge") return !!perfOn && want.bridges.every((b) => perfOn.bridges?.includes(b));
+  const p = pj.parts.find((x) => x.id === st.add);
+  return parts.some((q) => sameLegs(p, q));
+}
+function guideHtml(pj) {
+  const steps = buildSteps(pj), n = Math.min(guideAt.get(pj.id) || 0, steps.length - 1), st = steps[n];
+  const ok = stepDone(pj, st);
+  return `<div class="cb-guide">
+    <img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}/${n + 1}.jpg" width="1000" height="600" alt="Step ${n + 1}: ${stepWords(pj, st).replace(/"/g, "")}" />
+    <p class="cb-gstep"><b>Step ${n + 1} of ${steps.length}</b>${ok ? `<span class="cb-gok">${UI.check(14)} done on your bench</span>` : ""}</p>
+    <p class="cb-gwords">${stepWords(pj, st)}</p>
+    <div class="cb-gnav">
+      <button type="button" class="pp-plain cb-pview" data-gstep="-1" aria-label="The step before" data-tip="The step before"${n === 0 ? " disabled" : ""}>${UI.chevronLeft(18)}</button>
+      <span class="cb-gdots" aria-hidden="true">${steps.map((s, i) => `<i class="${i === n ? "is-at" : ""}${stepDone(pj, s) ? " is-done" : ""}"></i>`).join("")}</span>
+      <button type="button" class="pp-plain cb-pview" data-gstep="1" aria-label="The next step" data-tip="The next step"${n === steps.length - 1 ? " disabled" : ""}>${UI.chevronRight(18)}</button>
+    </div>
+  </div>`;
+}
+/* the guide's ticks follow the bench: redrawn only when one of them changes */
+let guideSeen = "";
+function guideFollow() {
+  const pj = pview === "guide" && PROJECTS.find((x) => x.id === project);
+  if (!pj) return;
+  const now = buildSteps(pj).map((s) => +stepDone(pj, s)).join("");
+  if (now !== guideSeen) drawProjects();
 }
 function drawProjects() {
   const box = $("projects");
@@ -1215,15 +1276,17 @@ function drawProjects() {
     <div class="cb-pviews" role="group" aria-label="How to show it">
       <button type="button" class="pp-plain cb-pview" data-pview="circuit" aria-pressed="${pview === "circuit"}" aria-label="Circuit diagram" data-tip="Circuit diagram">${UI.circuit(18)}</button>
       <button type="button" class="pp-plain cb-pview" data-pview="photo" aria-pressed="${pview === "photo"}" aria-label="Picture of it built on the board" data-tip="Picture of it built on the board">${UI.image(18)}</button>
+      <button type="button" class="pp-plain cb-pview" data-pview="guide" aria-pressed="${pview === "guide"}" aria-label="Build it step by step" data-tip="Build it step by step">${UI.steps(18)}</button>
     </div>
-    ${pview === "photo" ? `<img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}.jpg" width="1000" height="600" alt="${pj.title}, built on the ${pj.board === "perf" ? "perfboard" : "breadboard"} and working" />
+    ${pview === "guide" ? guideHtml(pj) : pview === "photo" ? `<img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}.jpg" width="1000" height="600" alt="${pj.title}, built on the ${pj.board === "perf" ? "perfboard" : "breadboard"} and working" />
     <ul class="cb-pholes">${holesOf(pj).map((r) => `<li>${r}</li>`).join("")}</ul>`
     : `<svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>`}
     <p>You need the 9 V battery, wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${list.join(", ")}.</p>
     ${pj.steps ? `<ol class="cb-psteps">${pj.steps.map((s) => `<li>${s}</li>`).join("")}</ol>` : ""}
-    <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : `Build it from the ${pview === "photo" ? "picture" : "diagram"}, then press Simulate and try it.`}</p>
+    <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : `Build it from the ${pview === "photo" ? "picture" : pview === "guide" ? "steps" : "diagram"}, then press Simulate and try it.`}</p>
   </div>`;
-  if (pview === "photo") return;
+  if (pview === "guide") guideSeen = buildSteps(pj).map((s) => +stepDone(pj, s)).join("");
+  if (pview !== "circuit") return;
   drawSchematic($("pdraw"), pj.draw);
   // the writing stays readable however small the drawing is
   const svg = $("pdraw"), [, , w] = svg.getAttribute("viewBox").split(" ").map(Number);
@@ -1233,6 +1296,7 @@ $("projects").addEventListener("click", (e) => {
   const pick = e.target.closest("[data-project]");
   if (pick) project = pick.dataset.project;
   else if (e.target.closest("#pback")) project = null;
+  else if (e.target.closest("[data-gstep]")) guideAt.set(project, Math.max(0, (guideAt.get(project) || 0) + +e.target.closest("[data-gstep]").dataset.gstep));
   else if (e.target.closest("[data-pview]")) pview = e.target.closest("[data-pview]").dataset.pview;
   else if (e.target.closest(".cb-pphoto")) return showBig(e.target.closest(".cb-pphoto"));
   else return;

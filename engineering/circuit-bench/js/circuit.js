@@ -1357,9 +1357,34 @@ const switched = (upper, lower, ...load) => [
   { type: "npn", a: [8, 6], b: [8, 9], side: 1 }, P([8, 9], [8, 10]),
   ...(load.length === 1 ? [{ ...load[0], a: [8, 0], b: [8, 6] }] : [{ ...load[0], a: [8, 0], b: [8, 3] }, { ...load[1], a: [8, 3], b: [8, 6] }]),
 ];
+/* A project's build, one step at a time: the parts first, then the wires between holes,
+   and the battery's wires last (power goes on when everything is in place); on a
+   perfboard then the iron, the solder and the bridges; last, trying it. Each step says
+   which parts are in by then (`show`), the one it adds, and for a perfboard whether the
+   joints and bridges are on. The card's guide and its pictures (img/projects/<id>/<n>.jpg)
+   both come from this. */
+export function buildSteps(pj) {
+  const toBat = (p) => p.type === "wire" && (isPost(p.a) || isPost(p.b));
+  const plus = (p) => p.a === "bat+" || p.b === "bat+";
+  const order = [...pj.parts.filter((p) => p.type !== "wire"), ...pj.parts.filter((p) => p.type === "wire" && !toBat(p)),
+    ...pj.parts.filter((p) => toBat(p) && plus(p)), ...pj.parts.filter((p) => toBat(p) && !plus(p))];
+  const steps = [], shown = [];
+  for (const p of order) {
+    shown.push(p.id);
+    steps.push({ kind: toBat(p) ? "power" : p.type === "wire" ? "wire" : "part", add: p.id, show: [...shown] });
+  }
+  if (pj.board === "perf") {
+    steps.push({ kind: "iron", show: [...shown] });
+    steps.push({ kind: "solder", show: [...shown], joints: true });
+    steps.push({ kind: "bridge", show: [...shown], joints: true, bridges: true });
+  }
+  steps.push({ kind: "try", show: [...shown], joints: true, bridges: true });
+  return steps;
+}
 export const PROJECTS = [
   {
     id: "torch",
+    tryIt: "flick the switch: the LED lights, and goes out when you flick it back",
     draw: series({ type: "switch" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "red" }), title: "A torch",
     does: "A switch turns a bright LED on and off. The resistor keeps the current safe for the LED.",
     parts: [W("w1", "bat+", "a2"), { id: "S", type: "switch", a: "b2", b: "b4" }, { id: "R", type: "resistor", a: "c4", b: "c8", ohms: 330 },
@@ -1369,6 +1394,7 @@ export const PROJECTS = [
   {
     /* the torch again, on a perfboard: every leg soldered, the pads bridged */
     id: "solder", board: "perf",
+    tryIt: "flick the switch: the LED lights",
     draw: series({ type: "switch" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "red" }), title: "Solder a torch",
     does: "The torch again, built the way a real one is: on a perfboard, every leg soldered to its pad and the pads joined with solder.",
     steps: [
@@ -1389,6 +1415,7 @@ export const PROJECTS = [
   },
   {
     id: "doorbell",
+    tryIt: "press and hold the push button: the buzzer sounds while you hold it",
     draw: series({ type: "button", note: "push" }, { type: "buzzer" }), title: "A doorbell",
     does: "The buzzer sounds only while the push button is held down.",
     parts: [W("w1", "bat+", "a2"), { id: "B", type: "button", a: "b2", b: "b4" }, { id: "Z", type: "buzzer", a: "c4", b: "c6" }, W("w2", "a6", "bat-")],
@@ -1396,6 +1423,7 @@ export const PROJECTS = [
   },
   {
     id: "fan",
+    tryIt: "flick the switch: the motor spins",
     draw: series({ type: "switch" }, { type: "motor" }), title: "A desk fan",
     does: "A switch starts and stops a motor. Put a fan blade on its shaft and it blows air.",
     parts: [W("w1", "bat+", "a2"), { id: "S", type: "switch", a: "b2", b: "b4" }, { id: "M", type: "motor", a: "c4", b: "c8" }, W("w2", "a8", "bat-")],
@@ -1403,6 +1431,7 @@ export const PROJECTS = [
   },
   {
     id: "dimmer",
+    tryIt: "tap the potentiometer to turn its knob: the LED gets brighter or dimmer",
     draw: series({ type: "knob", note: "pot" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "yellow" }), title: "A dimmer",
     does: "Turning the potentiometer makes the LED brighter or dimmer: more resistance, less current.",
     parts: [W("w1", "bat+", "a2"), { id: "P", type: "pot", a: "b2", b: "b4", turn: 0.5 }, { id: "R", type: "resistor", a: "c3", b: "c7", ohms: 330 },
@@ -1414,6 +1443,7 @@ export const PROJECTS = [
   },
   {
     id: "night",
+    tryIt: "tap the LDR to cover it: in the dark the LED comes on by itself",
     draw: switched({ type: "resistor", ohms: 10000 }, { type: "ldr" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "yellow" }), title: "A night light",
     does: "The LED comes on by itself when it gets dark. In the dark the LDR's resistance climbs, the volts at the transistor's base rise, and the transistor switches the LED on.",
     parts: [W("w1", "bat+", "a2"), { id: "R1", type: "resistor", a: "b2", b: "b6", ohms: 10000 }, { id: "L", type: "ldr", a: "c6", b: "c7", dark: false }, W("w2", "a7", "bat-"),
@@ -1422,6 +1452,7 @@ export const PROJECTS = [
   },
   {
     id: "rainalarm",
+    tryIt: "tap the rain plate to wet it: the buzzer sounds",
     draw: switched({ type: "rain" }, { type: "resistor", ohms: 10000 }, { type: "buzzer" }), title: "A rain alarm",
     does: "The buzzer sounds when rain falls on the sensor. Water joins its copper combs, current reaches the transistor's base, and the transistor turns the buzzer on.",
     parts: [W("w1", "bat+", "a2"), { id: "S", type: "rain", a: "b2", b: "b5", wet: 0 }, { id: "R1", type: "resistor", a: "c5", b: "c9", ohms: 10000 }, W("w2", "a9", "bat-"),
@@ -1430,6 +1461,7 @@ export const PROJECTS = [
   },
   {
     id: "firealarm",
+    tryIt: "tap the thermistor to heat it: the buzzer sounds",
     draw: switched({ type: "ntc" }, { type: "resistor", ohms: 330 }, { type: "buzzer" }), title: "A fire alarm",
     does: "The buzzer sounds when the thermistor gets hot. Heat lowers an NTC thermistor's resistance, so the volts at the transistor's base rise and it turns the buzzer on.",
     parts: [W("w1", "bat+", "a2"), { id: "N", type: "ntc", a: "b2", b: "b4", temp: 1 }, { id: "R1", type: "resistor", a: "c4", b: "c8", ohms: 330 }, W("w2", "a8", "bat-"),
@@ -1438,6 +1470,7 @@ export const PROJECTS = [
   },
   {
     id: "stairs",
+    tryIt: "flick either switch: each one turns the lamp on or off, whatever the other is doing",
     draw: [{ type: "battery", a: [0, 2], b: [0, 6] }, P([0, 2], [0, 0], [2.9, 0]),
       { type: "spdt", a: [4, -1.2], b: [4, 1.2], side: 1, note: "" }, { type: "spdt", a: [9, -1.2], b: [9, 1.2], side: -1, note: "" },
       P([4, -1.2], [4, -2.5], [9, -2.5], [9, -1.2]), P([4, 1.2], [4, 2.5], [9, 2.5], [9, 1.2]),
