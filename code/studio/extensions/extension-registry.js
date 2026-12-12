@@ -197,7 +197,7 @@ window.ExtensionRegistry = {
     
     container.innerHTML = allExtensions.map((ext, idx) => {
       const bgColor = bannerColors[idx % bannerColors.length];
-      const mainIcon = ext.id.includes('phaser') ? gamepadSvg : boxSvg;
+      const mainIcon = ext.bannerSvg || (ext.id.includes('phaser') ? gamepadSvg : boxSvg);
       const isActive = this.isActive(ext.id);
       
       return `
@@ -217,8 +217,8 @@ window.ExtensionRegistry = {
                 <div class="ext-req-icons" title="Requires Internet Connection">${wifiSvg}</div>
               </div>
               <div style="text-align: right;">
-                <div class="ext-info-label">Collaboration with</div>
-                <div class="ext-collab-name">${ext.author || 'WebBlock Core'}</div>
+                <div class="ext-info-label">Made with</div>
+                <div class="ext-collab-name">${ext.author || ext.name}</div>
               </div>
             </div>
   

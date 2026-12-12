@@ -450,14 +450,23 @@ function generateCombinedCode() {
   }
   
   if (jsOut.trim()) {
-    const scriptTag = `<script>\n${jsOut}<\/script>\n`;
+    /* an extension's library (Phaser, three.js, Babylon.js) has to be in the
+       preview too, before the code that uses it — the preview is its own
+       page and cannot see the studio's copy */
+    const libs = ExtensionRegistry.getActiveExtensions('js')
+      .flatMap(ext => ext.scripts || [])
+      .map(src => `<script src="${src}"><\/script>\n`)
+      .join('');
+    const scriptTag = `${libs}<script>\n${jsOut}<\/script>\n`;
     if (finalCode.includes('</body>')) {
       finalCode = finalCode.replace('</body>', `  ${scriptTag}</body>`);
     } else {
-      finalCode += scriptTag;
+      /* no <body> block: open one, or a script that draws on the page
+         (document.body.appendChild...) runs in the head and finds none */
+      finalCode += `<body>\n${scriptTag}</body>\n`;
     }
   }
-  
+
   return finalCode;
 }
 
@@ -565,6 +574,7 @@ function rebuildSidebarForLang(lang) {
           shadow: catDef.icon.shadow,
           svg: catDef.icon.svg,
           label: catDef.label || '',
+          rail: catDef.rail || '',
           id: key,
           isExtension: true
         });
@@ -577,7 +587,7 @@ function rebuildSidebarForLang(lang) {
       <div class="side-sq" style="background:${(window.BlockStudioTheme && BlockStudioTheme.accent(ic.color)) || ic.color}">
         <svg viewBox="0 0 24 24">${ic.svg}</svg>
       </div>
-      <span class="side-label">${ic.label || (window.BlockStudioTheme ? BlockStudioTheme.railName(ic.id) : '')}</span>
+      <span class="side-label">${ic.label || ic.rail || (window.BlockStudioTheme ? BlockStudioTheme.railName(ic.id) : '')}</span>
     </div>`).join('');
 }
 

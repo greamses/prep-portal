@@ -934,6 +934,21 @@ header {
   border-radius: 0 !important;
   box-shadow: var(--shadow-md) !important;
 }
+/* The zelos renderer writes menu items in WHITE, for its own dark menus.
+   Ours are paper, so the words were white on white: write them in ink. */
+.blocklyDropDownDiv .blocklyMenuItemContent,
+.blocklyWidgetDiv .blocklyMenuItemContent,
+.blocklyMenuItem { color: var(--ink) !important; font-family: var(--font-mono) !important; }
+.blocklyMenuItemHighlight { background: rgba(42, 39, 35, 0.08) !important; }
+[data-theme="dark"] .blocklyMenuItemHighlight { background: rgba(255, 255, 255, 0.1) !important; }
+.blocklyMenuItemCheckbox { filter: none; }
+/* the same white on the block itself: the chosen word of a dropdown and its
+   little arrow (an <image> zelos draws white). Blocks are pastel paper in
+   both themes, so the ink here is fixed, like a sticky note's. */
+/* zelos says ".zelos-renderer.<theme> .blocklyDropdownText { fill:#fff
+   !important }" (three classes), so this needs four */
+.blocklySvg .blocklyDraggable .blocklyText.blocklyDropdownText { fill: #2a2723 !important; }
+.blocklyDraggable .blocklyEditableText > image { filter: brightness(0.18); }
 .blocklyTooltipDiv {
   background: var(--ink) !important;
   color: var(--surface-primary) !important;
@@ -1163,8 +1178,14 @@ header {
   margin-top: 5px;
   max-width: 64px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* two lines at most: "Three.js Shapes" wraps, "Attributes" fits on one */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.15;
+  text-align: center;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 600;
