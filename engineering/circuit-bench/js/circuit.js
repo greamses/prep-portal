@@ -61,7 +61,7 @@ export const CELLS = {
 export const LOGIC = { uno: 5, esp: 3.3 };
 const FAMILY = { board: "board", strip: "board", perf: "board", pcb: "board", snap: "board", spring: "board", logic: "board",
   battery: "battery", aa3: "battery", coin: "battery", cells: "battery", psu: "battery", fgen: "battery", uno: "uno", esp: "uno",
-  socket: "tool", station: "tool", cordless: "tool", feeder: "tool" };
+  socket: "tool", station: "tool", cordless: "tool", feeder: "tool", shower: "tool", dryer: "tool" };
 /* the bench power supply: the volts its knob steps through, and its current limit */
 export const PSU = { steps: [0, 1.5, 3, 4.5, 5, 6, 9, 12], limit: 1, ohms: 0.02 };
 /* The function generator: an AC output, +5 V to −5 V, behind 50 ohms as a real one has.
@@ -82,12 +82,21 @@ export const SOLAR = { volts: 5.5, ohms: 80, levels: [1, 0.35, 0], words: ["in f
 /* Thermistors: their resistance moves with temperature. NTC 10 kΩ at 25 °C, B = 3950
    (warmer → less); PTC 1 kΩ that climbs steeply past about 60 °C (warmer → more). */
 export const THERMO = { temps: [0, 25, 37, 80], words: ["ice cold, 0 °C", "room warm, 25 °C", "hand warm, 37 °C", "hot, 80 °C"] };
+/** how warm a thermistor is: what it was tapped to, or (`c`) what the dryer has made it */
+export const tempOfPart = (p) => p.c ?? THERMO.temps[p.temp ?? 1];
+export const thermWord = (p) => (p.c == null ? THERMO.words[p.temp ?? 1] : `at ${Math.round(p.c)} °C`);
 const ohms = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 export const thermOhms = (type, c) => (type === "ntc" ? 10000 * Math.exp(3950 * (1 / (c + 273.15) - 1 / 298.15))
   : c < 60 ? 1000 * (1 + 0.005 * (c - 25)) : 1175 * Math.exp((c - 60) * 0.2));
 /* A rain sensor's plate: two combs of copper, not touching. Dry, nothing joins them;
    water lets a little current across, more the wetter it is. */
 export const RAIN = { ohms: [1e7, 20000, 2000], words: ["dry", "wet with a few drops", "soaked"] };
+/* a plate's `wet` runs from 0 (dry) through 1 (a few drops) to 2 (soaked), anywhere between */
+export const rainOhms = (wet = 0) => {
+  const k = Math.max(0, Math.min(2, wet)), i = k >= 1 ? 1 : 0;
+  return RAIN.ohms[i] * (RAIN.ohms[i + 1] / RAIN.ohms[i]) ** (k - i);
+};
+export const rainWord = (wet = 0) => RAIN.words[wet < 0.2 ? 0 : wet < 1.5 ? 1 : 2];
 /* A hobby servo (SG90 size): it takes 4 to 7 V between + and −, and turns its arm to the
    angle the pulses on its signal wire ask for (the controller's servo block sends them). */
 export const SERVO = { ohms: 500, min: 4, max: 7.5, signal: 1e5 };
@@ -373,8 +382,8 @@ const ohmsOf = (p, dyn) => (meterOhms(p) ?? (p.type === "dmm" ? DMM.ohms[p.mode 
   : p.type === "lamp" ? lampOhms(dyn.temps.get(p.id) ?? 1) : p.type === "motor" ? MOTOR.ohms
     : p.type === "ldr" ? (p.dark ? LDR.dark : LDR.light) : p.type === "solenoid" ? SOLENOID.ohms : p.type === "piezo" ? 1e6
       : p.type === "solar" ? (SOLAR.levels[p.light ?? 0] ? SOLAR.ohms / SOLAR.levels[p.light ?? 0] : 1e7)
-        : p.type === "ntc" || p.type === "ptc" ? thermOhms(p.type, THERMO.temps[p.temp ?? 1])
-          : p.type === "rain" ? RAIN.ohms[p.wet ?? 0] : null));
+        : p.type === "ntc" || p.type === "ptc" ? thermOhms(p.type, tempOfPart(p))
+          : p.type === "rain" ? rainOhms(p.wet) : null));
 const emfOf = (p, dyn) => (p.type === "motor" ? MOTOR.emf * (dyn.spins.get(p.id) || 0)
   : p.type === "solar" ? (SOLAR.levels[p.light ?? 0] ? SOLAR.volts * (0.85 + 0.15 * SOLAR.levels[p.light ?? 0]) : 0)
   : p.type === "dmm" && p.mode === "ohm" ? DMM.test : 0);
@@ -1210,10 +1219,10 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   if (!battery && !wired("u5v") && !Object.values(pins).some(Boolean)) return say("info", "Your pin is off. The light comes on when your code turns it on.");
   // a sensor holding the current back: say which, and how to change what it senses
   const trickle = [...res.leds.values()].some((l) => l.current > 2e-5);
-  const therm = parts.find((p) => (p.type === "ntc" || p.type === "ptc") && thermOhms(p.type, THERMO.temps[p.temp ?? 1]) > 5000);
-  if (therm && trickle) return say("info", `A little current goes round, too little to light the LED: the ${therm.type.toUpperCase()} thermistor is ${THERMO.words[therm.temp ?? 1]}, and at that it has ${ohms(thermOhms(therm.type, THERMO.temps[therm.temp ?? 1]))}. ${therm.type === "ntc" ? "An NTC's resistance falls as it warms" : "A PTC's resistance shoots up once it gets hot"}: tap it to change its temperature.`);
+  const therm = parts.find((p) => (p.type === "ntc" || p.type === "ptc") && thermOhms(p.type, tempOfPart(p)) > 5000);
+  if (therm && trickle) return say("info", `A little current goes round, too little to light the LED: the ${therm.type.toUpperCase()} thermistor is ${thermWord(therm)}, and at that it has ${ohms(thermOhms(therm.type, tempOfPart(therm)))}. ${therm.type === "ntc" ? "An NTC's resistance falls as it warms" : "A PTC's resistance shoots up once it gets hot"}: tap it, or point the hot hair dryer at it, to change its temperature.`);
   const dry = parts.find((p) => p.type === "rain" && (p.wet ?? 0) < 2);
-  if (dry) return say("info", `The rain sensor is ${RAIN.words[dry.wet ?? 0]}: ${dry.wet ? "the water lets only a tiny current across its copper combs" : "nothing joins its two combs of copper"}. Tap it to put more water on it.`);
+  if (dry) return say("info", `The rain sensor is ${rainWord(dry.wet)}: ${dry.wet >= 0.2 ? "the water lets only a tiny current across its copper combs" : "nothing joins its two combs of copper"}. Put the shower over it and open the tap, or just tap the plate to put water on it.`);
   const kinds = new Set(parts.flatMap((p) => legsOf(p).map(({ hole }) => hole)).filter((h) => !isPost(h)).map(boardKind));
   const how = kinds.size !== 1 ? "Holes a to e in one column are joined, and so are f to j." : {
     board: "Holes a to e in one column are joined, and so are f to j.",
@@ -1340,8 +1349,8 @@ const flipped = (parts, burnt, pins, pick, change) => {
   return [set(true), set(false)];
 };
 const sounds = (res) => working(res, "buzzer").length > 0;
-const NPN_AT = [{ id: "T", type: "npn", a: "f10", b: "f12" }, W("e", "j12", "bat-")]; // C f10, B f11, E f12
-const BUZZ_ON_C = [W("p", "bat+", "j14"), { id: "Z", type: "buzzer", a: "i14", b: "i16" }, W("z", "h16", "h10")];
+const NPN_AT = [{ id: "T", type: "npn", a: "g10", b: "g12" }, W("e", "j12", "bat-")]; // C g10, B g11, E g12
+const BUZZ_ON_C = [W("p", "bat+", "j14"), { id: "Z", type: "buzzer", a: "h14", b: "h16" }, W("z", "f16", "f10")];
 /* the diagrams, laid out by hand (diagram.js drawSchematic) */
 const P = (...path) => ({ path });
 // the battery up the left, the parts along the top, back along the bottom
@@ -1418,7 +1427,7 @@ export const PROJECTS = [
     tryIt: "press and hold the push button: the buzzer sounds while you hold it",
     draw: series({ type: "button", note: "push" }, { type: "buzzer" }), title: "A doorbell",
     does: "The buzzer sounds only while the push button is held down.",
-    parts: [W("w1", "bat+", "a2"), { id: "B", type: "button", a: "b2", b: "b4" }, { id: "Z", type: "buzzer", a: "c4", b: "c6" }, W("w2", "a6", "bat-")],
+    parts: [W("w1", "bat+", "d2"), { id: "B", type: "button", a: "b2", b: "b4" }, { id: "Z", type: "buzzer", a: "d4", b: "d6" }, W("w2", "a6", "bat-")],
     works: (parts, burnt, pins) => parts.some((p) => p.type === "button") && (([on, off]) => sounds(on) && !sounds(off))(flipped(parts, burnt, pins, (p) => p.type === "button", (on) => ({ on }))),
   },
   {
@@ -1426,7 +1435,7 @@ export const PROJECTS = [
     tryIt: "flick the switch: the motor spins",
     draw: series({ type: "switch" }, { type: "motor" }), title: "A desk fan",
     does: "A switch starts and stops a motor. Put a fan blade on its shaft and it blows air.",
-    parts: [W("w1", "bat+", "a2"), { id: "S", type: "switch", a: "b2", b: "b4" }, { id: "M", type: "motor", a: "c4", b: "c8" }, W("w2", "a8", "bat-")],
+    parts: [W("w1", "bat+", "a2"), { id: "S", type: "switch", a: "b2", b: "b4" }, { id: "M", type: "motor", a: "d4", b: "d8" }, W("w2", "a8", "bat-")],
     works: (parts, burnt, pins) => parts.some(isSwitch) && (([on, off]) => working(on, "motor").length > 0 && !working(off, "motor").length)(flipped(parts, burnt, pins, isSwitch, (on) => ({ on }))),
   },
   {
@@ -1434,8 +1443,8 @@ export const PROJECTS = [
     tryIt: "tap the potentiometer to turn its knob: the LED gets brighter or dimmer",
     draw: series({ type: "knob", note: "pot" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "yellow" }), title: "A dimmer",
     does: "Turning the potentiometer makes the LED brighter or dimmer: more resistance, less current.",
-    parts: [W("w1", "bat+", "a2"), { id: "P", type: "pot", a: "b2", b: "b4", turn: 0.5 }, { id: "R", type: "resistor", a: "c3", b: "c7", ohms: 330 },
-      { id: "D", type: "led", a: "d7", b: "d8", colour: "yellow" }, W("w2", "a8", "bat-")],
+    parts: [W("w1", "bat+", "d2"), { id: "P", type: "pot", a: "b2", b: "b4", turn: 0.5 }, { id: "R", type: "resistor", a: "d3", b: "d7", ohms: 330 },
+      { id: "D", type: "led", a: "c7", b: "c8", colour: "yellow" }, W("w2", "a8", "bat-")],
     works: (parts, burnt, pins) => parts.some((p) => p.type === "pot") && (([lo, hi]) => {
       const amps = (r) => lit(r).reduce((n, s) => n + s.current, 0);
       return Math.min(amps(lo), amps(hi)) > 0.0005 && Math.abs(amps(lo) - amps(hi)) > 0.002;
@@ -1447,26 +1456,26 @@ export const PROJECTS = [
     draw: switched({ type: "resistor", ohms: 10000 }, { type: "ldr" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "yellow" }), title: "A night light",
     does: "The LED comes on by itself when it gets dark. In the dark the LDR's resistance climbs, the volts at the transistor's base rise, and the transistor switches the LED on.",
     parts: [W("w1", "bat+", "a2"), { id: "R1", type: "resistor", a: "b2", b: "b6", ohms: 10000 }, { id: "L", type: "ldr", a: "c6", b: "c7", dark: false }, W("w2", "a7", "bat-"),
-      W("b", "d6", "g11"), ...NPN_AT, W("p", "bat+", "j14"), { id: "R2", type: "resistor", a: "i14", b: "i18", ohms: 330 }, { id: "D", type: "led", a: "h18", b: "h19", colour: "yellow" }, W("c", "g19", "g10")],
+      W("b", "d6", "f11"), ...NPN_AT, W("p", "bat+", "j14"), { id: "R2", type: "resistor", a: "i14", b: "i18", ohms: 330 }, { id: "D", type: "led", a: "h18", b: "h19", colour: "yellow" }, W("c", "f19", "f10")],
     works: (parts, burnt, pins) => parts.some((p) => p.type === "ldr") && (([dark, light]) => lit(dark).length > 0 && !lit(light).length)(flipped(parts, burnt, pins, (p) => p.type === "ldr", (dark) => ({ dark }))),
   },
   {
     id: "rainalarm",
-    tryIt: "tap the rain plate to wet it: the buzzer sounds",
+    tryIt: "put the shower (in Weather, in the parts) over the rain plate and open its tap, or just tap the plate to wet it: the buzzer sounds. The hair dryer dries it again",
     draw: switched({ type: "rain" }, { type: "resistor", ohms: 10000 }, { type: "buzzer" }), title: "A rain alarm",
     does: "The buzzer sounds when rain falls on the sensor. Water joins its copper combs, current reaches the transistor's base, and the transistor turns the buzzer on.",
-    parts: [W("w1", "bat+", "a2"), { id: "S", type: "rain", a: "b2", b: "b5", wet: 0 }, { id: "R1", type: "resistor", a: "c5", b: "c9", ohms: 10000 }, W("w2", "a9", "bat-"),
-      W("b", "d5", "g11"), ...NPN_AT, ...BUZZ_ON_C],
+    parts: [W("w1", "bat+", "d2"), { id: "S", type: "rain", a: "a2", b: "a5", wet: 0 }, { id: "R1", type: "resistor", a: "d5", b: "d9", ohms: 10000 }, W("w2", "a9", "bat-"),
+      W("b", "e5", "f11"), ...NPN_AT, ...BUZZ_ON_C],
     works: (parts, burnt, pins) => parts.some((p) => p.type === "rain") && (([wet, dry]) => sounds(wet) && !sounds(dry))(flipped(parts, burnt, pins, (p) => p.type === "rain", (v) => ({ wet: v ? 2 : 0 }))),
   },
   {
     id: "firealarm",
-    tryIt: "tap the thermistor to heat it: the buzzer sounds",
+    tryIt: "point the hot hair dryer (in Weather, in the parts) at the thermistor, or just tap it to heat it: the buzzer sounds",
     draw: switched({ type: "ntc" }, { type: "resistor", ohms: 330 }, { type: "buzzer" }), title: "A fire alarm",
     does: "The buzzer sounds when the thermistor gets hot. Heat lowers an NTC thermistor's resistance, so the volts at the transistor's base rise and it turns the buzzer on.",
     parts: [W("w1", "bat+", "a2"), { id: "N", type: "ntc", a: "b2", b: "b4", temp: 1 }, { id: "R1", type: "resistor", a: "c4", b: "c8", ohms: 330 }, W("w2", "a8", "bat-"),
-      W("b", "d4", "g11"), ...NPN_AT, ...BUZZ_ON_C],
-    works: (parts, burnt, pins) => parts.some((p) => p.type === "ntc") && (([hot, room]) => sounds(hot) && !sounds(room))(flipped(parts, burnt, pins, (p) => p.type === "ntc", (v) => ({ temp: v ? 3 : 1 }))),
+      W("b", "d4", "f11"), ...NPN_AT, ...BUZZ_ON_C],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "ntc") && (([hot, room]) => sounds(hot) && !sounds(room))(flipped(parts, burnt, pins, (p) => p.type === "ntc", (v) => ({ temp: v ? 3 : 1, c: undefined }))),
   },
   {
     id: "stairs",
@@ -1519,7 +1528,7 @@ export const PROJECTS = [
     draw: switched({ type: "resistor", ohms: 10000 }, { type: "switch", note: "door" }, { type: "buzzer" }), title: "A door alarm",
     does: "While the door is shut its switch is closed, and it holds the transistor's base at 0 V: quiet. Open the door, the switch opens, the 10 kΩ resistor lifts the base, and the buzzer sounds.",
     parts: [W("w1", "bat+", "a2"), { id: "R1", type: "resistor", a: "b2", b: "b6", ohms: 10000 }, { id: "S", type: "switch", a: "c6", b: "c8" }, W("w2", "a8", "bat-"),
-      W("b", "d6", "g11"), ...NPN_AT, ...BUZZ_ON_C],
+      W("b", "d6", "f11"), ...NPN_AT, ...BUZZ_ON_C],
     works: (parts, burnt, pins) => parts.some(isSwitch) && (([shut, open]) => !sounds(shut) && sounds(open))(flipped(parts, burnt, pins, isSwitch, (on) => ({ on }))),
   },
   {
@@ -1528,7 +1537,7 @@ export const PROJECTS = [
     draw: switched({ type: "ldr" }, { type: "resistor", ohms: 1000 }, { type: "buzzer" }), title: "A sunrise alarm",
     does: "The night light turned upside down: the LDR is on top now, so when light falls on it its resistance drops, the base volts rise and the buzzer sounds. In the dark it is quiet.",
     parts: [W("w1", "bat+", "a2"), { id: "L", type: "ldr", a: "b2", b: "b3", dark: false }, { id: "R1", type: "resistor", a: "c3", b: "c7", ohms: 1000 }, W("w2", "a7", "bat-"),
-      W("b", "d3", "g11"), ...NPN_AT, ...BUZZ_ON_C],
+      W("b", "d3", "f11"), ...NPN_AT, ...BUZZ_ON_C],
     works: (parts, burnt, pins) => parts.some((p) => p.type === "ldr") && (([dark, light]) => !sounds(dark) && sounds(light))(flipped(parts, burnt, pins, (p) => p.type === "ldr", (dark) => ({ dark }))),
   },
   {
@@ -1537,7 +1546,7 @@ export const PROJECTS = [
     draw: [{ type: "solar", a: [0, 0], b: [0, 4] }, P([0, 0], [0, -1], [2, -1]), { type: "resistor", ohms: 100, a: [2, -1], b: [6, -1] }, { type: "led", colour: "yellow", a: [6, -1], b: [10, -1] },
       P([10, -1], [11, -1], [11, 5], [0, 5], [0, 4])], title: "A solar-powered light",
     does: "No battery at all: the solar panel turns sunlight into electricity. In full sun it lights the LED; under cloud it gives less, and covered it gives nothing.",
-    parts: [{ id: "PV", type: "solar", a: "b2", b: "b4", light: 0 }, W("x", "d2", "g2"), { id: "R", type: "resistor", a: "h2", b: "h6", ohms: 100 },
+    parts: [{ id: "PV", type: "solar", a: "b2", b: "b4", light: 0 }, W("x", "e2", "g2"), { id: "R", type: "resistor", a: "h2", b: "h6", ohms: 100 },
       { id: "D", type: "led", a: "i6", b: "i7", colour: "yellow" }, W("y", "j7", "e4")],
     works: (parts, burnt, pins) => parts.some((p) => p.type === "solar") && !parts.some((p) => [p.a, p.b].some(isPost))
       && (([sun, covered]) => lit(sun).length > 0 && !lit(covered).length)(flipped(parts, burnt, pins, (p) => p.type === "solar", (v) => ({ light: v ? 0 : 2 }))),

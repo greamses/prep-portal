@@ -2,7 +2,9 @@
    is under the finger. models.js says what things look like; nothing here knows
    anything about electricity. */
 import { COLS, isPost, fxOf, localOf, inFx, legsOf, familyOf } from "./circuit.js";
-import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf, PANEL, TRAINER_LAMP_X, OUTLETS, CABLE_AT, IRONS } from "./models.js";
+import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf, PANEL, TRAINER_LAMP_X, OUTLETS, CABLE_AT, MAINS, SHOWER_Y, AIR, headOf } from "./models.js";
+import { solidOf, boxInto, shared, shiftBy, keyAt, wayRound } from "./solids.js";
+import { createWeather } from "./weather.js";
 
 /* every hole on the table: the boards', the batteries' posts, the controllers' pins.
    fixtures: { id, kind, dx, dz }, each moved dx, dz from where the first of its kind sits */
@@ -84,6 +86,19 @@ export function createBench(canvas, B) {
     else out.set(0, 0, 0, 0);
   };
 
+  /* The shadows are drawn again only when something on the table has changed, and the glow
+     only while something glows: each is a picture of the whole bench drawn again, and a
+     tablet cannot afford them on every frame. (For a while after a change, because a new
+     thing's shader takes a few frames to be ready.) */
+  const shadeMap = shadows.getShadowMap();
+  let shadeFor = 60;
+  const stirred = () => { shadeFor = 40; };
+  function shade() {
+    const rate = shadeFor > 0 ? 1 : 0;
+    if (shadeMap.refreshRate !== rate) shadeMap.refreshRate = rate;
+    if (shadeFor-- > 0) glow.isEnabled = scene.meshes.some((m) => m.metadata?.lit && m.isEnabled());
+  }
+
   const V = (x, y, z) => new B.Vector3(x, y, z);
   const models = createModels(scene, B);
   models.table();
@@ -93,7 +108,7 @@ export function createBench(canvas, B) {
   const fxKey = (f) => `${f.kind}:${f.id}`;
   const nodes = new Map(); // key → its model
   /* what a fixture looks like beyond its kind: the cells in a holder, a trainer's switches */
-  const lookOf = (f) => JSON.stringify([f.cells, f.inputs, f.volts, f.mode, f.on, f.plugged, f.state, f.inHand, f.charging, f.charge == null ? null : Math.ceil(f.charge / 25)]);
+  const lookOf = (f) => JSON.stringify([f.cells, f.inputs, f.volts, f.mode, f.on, f.plugged, f.flow, f.air, f.live, f.hx, f.hz, f.state, f.inHand, f.charging, f.charge == null ? null : Math.ceil(f.charge / 25)]);
   function buildFixture(kind, id, f = {}) {
     const family = familyOf(kind);
     const made = family === "board" ? models.anyBoard(kind, f) : family === "battery" ? models.battery(kind, f) : family === "tool" ? models.tool(kind, f) : models.controller(kind);
@@ -130,7 +145,7 @@ export function createBench(canvas, B) {
       if (was && was.metadata?.look !== lookOf(f)) { was.dispose(false, false); nodes.delete(fxKey(f)); cutsDrawn.delete(fxKey(f)); }
       if (!nodes.has(fxKey(f))) {
         const node = buildFixture(f.kind, f.id, f);
-        node.metadata = { look: lookOf(f) };
+        node.metadata = { look: lookOf(f), cubes: familyOf(f.kind) === "board" ? null : solidOf(node.getChildMeshes(), B) };
         node.getChildMeshes().forEach(cast);
         nodes.set(fxKey(f), node);
       }
@@ -139,6 +154,7 @@ export function createBench(canvas, B) {
     }
     layHoles(fixtures);
     drawLeads();
+    stirred();
     wake();
   }
   /* one being carried: it and its holes go with the finger */
@@ -149,6 +165,7 @@ export function createBench(canvas, B) {
     nodes.get(key)?.position.set(dx, 0, dz);
     layHoles(fixtures);
     drawLeads();
+    stirred();
     wake();
   }
   /* the mains leads: each plugged-in iron (or the cordless one's dock) to an outlet of a
@@ -158,11 +175,17 @@ export function createBench(canvas, B) {
     leads.forEach((m) => m.dispose());
     leads = [];
     const outlets = fixtures.filter((f) => f.kind === "socket").flatMap((s) => OUTLETS.map((o) => V(o.x + s.dx, o.y, o.z + s.dz)));
-    fixtures.filter((f) => IRONS.includes(f.kind) && f.plugged).forEach((f, i) => {
+    const room = (f) => { const F = FIXTURES[f.kind]; return { x0: F.x + f.dx - F.w / 2, x1: F.x + f.dx + F.w / 2, z0: F.z + f.dz - F.d / 2, z1: F.z + f.dz + F.d / 2 }; };
+    const used = new Set();
+    fixtures.filter((f) => MAINS.includes(f.kind) && f.plugged).forEach((f, i) => {
       const to = outlets[i], c = CABLE_AT[f.kind];
       if (!to) return;
       const from = V(c.x + f.dx, c.y, c.z + f.dz);
-      leads.push(...models.plug(to), models.lead(from, to.add(V(0, 0.75, 0))));
+      // along the table, round whatever is standing on it
+      const socket = fixtures.filter((x) => x.kind === "socket")[Math.floor(i / 2)];
+      const way = wayRound(from, to, fixtures.filter((x) => x !== f && x !== socket).map(room), [room(f), room(socket)], used);
+      leads.push(...models.plug(to), models.lead(from, to.add(V(0, 0.75, 0)), way.map((w) => ({ ...w, over: used.has(`${w.x},${w.z}`) }))));
+      way.forEach((w) => used.add(`${w.x},${w.z}`));
     });
     for (const m of leads) { cast(m); m.isPickable = false; }
   }
@@ -170,6 +193,7 @@ export function createBench(canvas, B) {
   const hands = new Map();
   function handIron(kind, hole) {
     for (const [k, h] of hands) h.node.setEnabled(k === kind && !!hole);
+    stirred();
     if (!kind || !hole) return wake();
     if (!hands.has(kind)) {
       const h = models.pen(kind, "ready");
@@ -195,6 +219,7 @@ export function createBench(canvas, B) {
   const ghosts = new Map();
   function ghostFixture(kind, dx, dz) {
     for (const [k, g] of ghosts) g.setEnabled(k === kind && dx != null);
+    stirred();
     if (!kind || dx == null) return wake();
     if (!ghosts.has(kind)) {
       const g = buildFixture(kind, "ghost");
@@ -216,9 +241,115 @@ export function createBench(canvas, B) {
   marker.setEnabled(false);
 
   /* ── parts ─────────────────────────────────────────────────── */
-  const draw = (p, i, look, parent) =>
-    models.part(p, i, look.leds.get(p.id) || { brightness: 0 }, holeTop(p.a), holeTop(p.b), parent,
-      legsOf(p).map((l) => ({ pin: l.pin, at: holeTop(l.hole) })));
+  const draw = (p, i, look, parent, way = null) => {
+    const [A, Z] = way?.ends || [holeTop(p.a), holeTop(p.b)];
+    models.part(p, i, look.leds.get(p.id) || { brightness: 0 }, A, Z, parent,
+      legsOf(p).map((l) => ({ pin: l.pin, at: holeTop(l.hole) })), way?.path);
+  };
+
+  /* ── the space things fill: nothing passes through anything else ── */
+  const TOUCH = 5; // sharing fewer cubes than this is only touching
+  const shapes = new Map(); // a part's shape and place → its cubes
+  const shapeKey = (p) => {
+    const { id, wet, temp, c, brightness, ...rest } = p, A = holeTop(p.a), Z = holeTop(p.b);
+    return JSON.stringify([rest, A.x, A.y, A.z, Z.x, Z.y, Z.z]);
+  };
+  /* plugs on one battery post stand one on top of another, as stacking plugs do */
+  function endsOf(p, parts) {
+    const before = parts.slice(0, Math.max(0, parts.findIndex((q) => q.id === p.id)) || (parts.some((q) => q.id === p.id) ? 0 : parts.length)).filter((q) => q.type === "wire");
+    return [p.a, p.b].map((h) => holeTop(h).add(V(0, 1.75 * before.filter((q) => q.a === h || q.b === h).length, 0)));
+  }
+  /* has each end of this wire another plug on top of it? */
+  const underOf = (p, parts) => {
+    const at = parts.findIndex((q) => q.id === p.id);
+    return [p.a, p.b].map((h) => at >= 0 && parts.some((q, k) => k > at && q.type === "wire" && (q.a === h || q.b === h)));
+  };
+  /* a wire's two plugs and the first of the wire above each: its middle finds its own way */
+  function feetOf(ends) {
+    const s = new Set();
+    for (const e of ends) {
+      boxInto(s, e.x - 0.4, e.x + 0.4, e.y + 0.18, e.y + 2, e.z - 0.4, e.z + 0.4);
+      boxInto(s, e.x - 0.2, e.x + 0.2, e.y + 2, e.y + 2.6, e.z - 0.2, e.z + 0.2);
+    }
+    return s;
+  }
+  function shapeOf(p, parts, holder = null) {
+    if (p.type === "wire") return feetOf(endsOf(p, parts));
+    const key = shapeKey(p);
+    if (!shapes.has(key)) {
+      if (shapes.size > 400) shapes.clear();
+      const node = holder || new B.TransformNode("shape", scene);
+      if (!holder) draw({ ...p, id: "shape" }, 0, { leds: new Map() }, node);
+      shapes.set(key, solidOf(node.getChildMeshes().filter((m) => m.metadata?.part), B));
+      if (!holder) node.dispose(false, false);
+    }
+    return shapes.get(key);
+  }
+  /* what stands on the table beside the boards: its cubes where it was made, moved to where it is */
+  const standing = () => fixtures.filter((f) => familyOf(f.kind) !== "board").map((f) => ({ f, cubes: nodes.get(fxKey(f))?.metadata.cubes, by: shiftBy(f.dx, f.dz) })).filter((s) => s.cubes);
+  /** What `part` would pass through if it were put there: { part } or { fixture }, or null.
+   *  `parts`: everything on the bench (itself left out by its id). */
+  function bump(part, parts) {
+    const mine = shapeOf(part, parts), holes = new Set(legsOf(part).map((l) => l.hole));
+    for (const q of parts) {
+      if (q.id === part.id || legsOf(q).some((l) => holes.has(l.hole))) continue; // on one post or peg they are meant to meet
+      if (shared(mine, shapeOf(q, parts), TOUCH) >= TOUCH) return { part: q };
+    }
+    for (const { f, cubes, by } of standing()) {
+      if ([part.a, part.b].some((h) => isPost(h) && fxOf(h) === f.id)) continue;
+      if (shared(mine, cubes, TOUCH, -by) >= TOUCH) return { fixture: f };
+    }
+    return null;
+  }
+  /** what a battery, a stand... would pass through where it is now, or null */
+  function fixtureBump(key, parts) {
+    const all = standing(), me = all.find((s) => fxKey(s.f) === key);
+    if (!me) return null;
+    for (const q of parts) {
+      if (legsOf(q).some((l) => isPost(l.hole) && fxOf(l.hole) === me.f.id)) continue;
+      if (shared(shapeOf(q, parts), me.cubes, TOUCH, -me.by) >= TOUCH) return { part: q };
+    }
+    for (const s of all) if (s !== me && shared(s.cubes, me.cubes, TOUCH, me.by - s.by) >= TOUCH) return { fixture: s.f };
+    return null;
+  }
+  /* every cube that is filled → whose: parts by id, the rest as "fx:kind:id" */
+  let filled = new Map();
+  const wires = new Map(); // a wire's id → { ends, path }
+  const RING = [[0, 0, 0], [0.27, 0, 0], [-0.27, 0, 0], [0, 0, 0.27], [0, 0, -0.27], [0, -0.27, 0], [0, 0.27, 0]];
+  /* the first way for a wire, from the lowest and straightest up, that touches nothing */
+  function routeWire(p, i, ends, under) {
+    let best = null;
+    const tries = [];
+    for (const bow of [0, 1.2, -1.2, 2.4, -2.4, 4, -4, 6, -6]) for (let lift = 0; lift <= 12; lift += 0.6) tries.push([lift, bow, lift + Math.abs(bow) * 1.3]);
+    tries.sort((x, y) => x[2] - y[2]);
+    for (const [lift, bow] of tries) {
+      const path = models.wirePath(i, ...ends, lift, bow, under);
+      let hits = 0;
+      for (const q of path) for (const [x, y, z] of RING) {
+        const who = filled.get(keyAt(q.x + x, q.y + y, q.z + z));
+        if (who !== undefined && who !== p.id) hits++;
+      }
+      if (!best || hits < best.hits) best = { path, hits };
+      if (!hits) break;
+    }
+    return best;
+  }
+  function fill(parts) {
+    filled = new Map();
+    const put = (cubes, who, by = 0) => { for (const k of cubes) filled.set(k + by, who); };
+    for (const { f, cubes, by } of standing()) put(cubes, `fx:${fxKey(f)}`, by);
+    for (const p of parts) put(shapeOf(p, parts, p.type === "wire" ? null : holders.get(p.id)), p.id);
+  }
+  /* the wires' ways, worked out together once everything solid is in its place */
+  function layWires(parts) {
+    wires.clear();
+    parts.forEach((p, i) => {
+      if (p.type !== "wire") return;
+      const ends = endsOf(p, parts), { path, hits } = routeWire(p, i, ends, underOf(p, parts));
+      wires.set(p.id, { ends, path, hits });
+      for (const q of path) for (const [x, y, z] of RING) { const k = keyAt(q.x + x * 0.6, q.y + y * 0.6, q.z + z * 0.6); if (!filled.has(k)) filled.set(k, p.id); }
+    });
+  }
 
   let drawn = null, spinners = [], dials = [], screens = [];
   /* what each multimeter's window shows: id → { digits, unit } */
@@ -237,7 +368,7 @@ export function createBench(canvas, B) {
     const holder = new B.TransformNode(`part-${p.id}`, scene);
     holder.parent = drawn;
     holders.set(p.id, holder);
-    draw(p, i, look, holder);
+    draw(p, i, look, holder, wires.get(p.id));
   }
   /* light thrown by the two brightest, and the room dimmed so that it shows */
   function lightRoom(made) {
@@ -306,6 +437,32 @@ export function createBench(canvas, B) {
     if (logic) { g.fillStyle = "#ffd43b"; g.fillText("CH1", W - 60, top + 0.12 * (H - top)); g.fillStyle = "#4dabf7"; g.fillText("CH2", W - 60, top + 0.57 * (H - top)); }
     tex.update();
   }
+  /* ── rain and wind ─────────────────────────────────────────── */
+  /* how high the flat top under a place is: a board's, or the table's */
+  function surfaceAt(x, z) {
+    for (const f of fixtures) {
+      if (familyOf(f.kind) !== "board") continue;
+      const F = FIXTURES[f.kind];
+      if (Math.abs(x - F.x - f.dx) < F.w / 2 && Math.abs(z - F.z - f.dz) < F.d / 2) return TOP;
+    }
+    return 0;
+  }
+  let clouds = null;
+  /** The weather on by dt: which parts were hit by how many drops, and whether anything moves. */
+  function weather(dt, parts) {
+    const showers = fixtures.filter((f) => f.kind === "shower" && f.flow), winds = fixtures.filter((f) => f.kind === "dryer" && f.live && f.air);
+    if (!clouds && !showers.length && !winds.length) return { hits: new Map(), moving: false };
+    clouds ||= createWeather(scene, B, { water: models.water, surfaceAt, filled: () => filled, dim: (m) => glow.addExcludedMesh(m) });
+    const u = V(AIR.u.x, AIR.u.y, AIR.u.z).normalize();
+    const out = clouds.step(dt, showers.map((f) => { const h = headOf(f); return { x: f.dx + h.x, y: SHOWER_Y, z: f.dz + h.z, flow: f.flow }; }),
+      winds.map((f) => { const h = headOf(f), to = V(f.dx + h.x, AIR.y, f.dz + h.z); return { to, from: to.add(u.scale(AIR.off)), hot: f.air === 2 }; }),
+      parts.filter((p) => p.type === "rain" && p.wet > 0.3).map((p) => { const a = spot(p.a), b = spot(p.b); return { wet: p.wet, x: (a.x + b.x) / 2, y: TOP + 1.7, z: (a.z + b.z) / 2, w: 4.6, d: 3.6 }; }));
+    if (out.moving || out.damp) wake();
+    return out;
+  }
+  /** how wet a rain plate looks, without drawing it afresh */
+  function wetPlate(id, wet) { const h = holders.get(id); if (h) { models.setWet(h.getChildMeshes(), wet); wake(); } }
+
   function relight(parts, look, ids) {
     if (!drawn) return show(parts, look);
     for (const id of ids) {
@@ -317,6 +474,7 @@ export function createBench(canvas, B) {
       holders.get(id).getChildMeshes().filter((n) => n.metadata?.scope).forEach((n) => { n.material = scopeMat(n.metadata.scope); });
     }
     lightRoom(drawn.getDescendants());
+    stirred();
     if (glowKey) hoverGlow(glowKey);
     wake();
   }
@@ -328,14 +486,19 @@ export function createBench(canvas, B) {
     for (const m of glowing) if (!m.isDisposed()) m.renderOverlay = false;
     glowKey = key;
     glowing = !key ? [] : scene.meshes.filter((m) => m.isEnabled() && m.metadata && (key.part ? m.metadata.part === key.part : m.metadata.fixture === key.fixture));
-    for (const m of glowing) { m.overlayColor = GLOW; m.overlayAlpha = 0.45; m.renderOverlay = true; }
+    const tall = /^(shower|dryer):/.test(key?.fixture || ""); // a big shiny thing needs only a tint
+    for (const m of glowing) { m.overlayColor = GLOW; m.overlayAlpha = tall ? 0.18 : 0.45; m.renderOverlay = true; }
     wake();
   }
   function show(parts, look) {
     drawn?.dispose(false, false);
     drawn = new B.TransformNode("parts", scene);
     holders.clear();
-    parts.forEach((p, i) => drawOne(p, i, look));
+    // the parts first; then the wires, which find their way over and round them
+    parts.forEach((p, i) => { if (p.type !== "wire") drawOne(p, i, look); });
+    fill(parts);
+    layWires(parts);
+    parts.forEach((p, i) => { if (p.type === "wire") drawOne(p, i, look); });
     const made = drawn.getDescendants();
     spinners = made.filter((n) => n.metadata?.rotor);
     for (const n of spinners) n.rotation.x = angles.get(n.metadata.rotor) || 0;
@@ -390,6 +553,7 @@ export function createBench(canvas, B) {
       }
     }
     drawn.getChildMeshes().forEach(cast);
+    stirred();
     wake();
   }
 
@@ -436,27 +600,33 @@ export function createBench(canvas, B) {
   }
 
   /** where on the table (y = 0) a point of the screen is */
-  function ground(clientX, clientY) {
+  function ground(clientX, clientY, y = 0) {
     const rect = canvas.getBoundingClientRect();
     const ray = scene.createPickingRay(clientX - rect.left, clientY - rect.top, B.Matrix.Identity(), camera);
     if (ray.direction.y >= -1e-4) return null;
-    const p = ray.origin.add(ray.direction.scale(-ray.origin.y / ray.direction.y));
+    const p = ray.origin.add(ray.direction.scale((y - ray.origin.y) / ray.direction.y));
     return { x: p.x, z: p.z };
   }
 
   /* the part in the hand: the same model, see-through, not yet on the board */
   let held = null, heldKey = "";
-  function preview(part) {
+  function preview(part, parts = []) {
     // only remade when it would land somewhere else, not on every move of the finger
     const key = part ? JSON.stringify([part.type, part.a, part.b, part.ohms, part.colour, part.turn, part.mode, part.chip]) : "";
     if (key === heldKey) return;
     heldKey = key;
+    stirred();
     held?.dispose(false, false);
     held = null;
     wake();
     if (!part) return;
     held = new B.TransformNode("held", scene);
-    draw({ ...part, id: "held" }, 0, { leds: new Map() }, held);
+    let way = null;
+    if (part.type === "wire") {
+      const ends = endsOf(part, parts);
+      way = { ends, path: routeWire(part, 0, ends, underOf(part, parts)).path };
+    }
+    draw({ ...part, id: "held" }, 0, { leds: new Map() }, held, way);
     held.getChildMeshes().forEach((m) => { m.isPickable = false; m.visibility = 0.65; });
   }
 
@@ -469,12 +639,12 @@ export function createBench(canvas, B) {
     const out = {};
     for (const { key, part, fixture } of samples) {
       if (fixture) {
-        const node = buildFixture(fixture, "sample");
+        const node = buildFixture(fixture, "sample", fixture === "shower" ? { hx: 7, hz: -3, flow: 1 } : fixture === "dryer" ? { hx: -3, hz: -6 } : {});
         node.position.z = 200;
         node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
         const F = FIXTURES[fixture];
-        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], fgen: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13], socket: [1.2, 19], station: [2.5, 26], cordless: [1.2, 15], feeder: [1.5, 18] }[fixture];
-        lens.target = V(F.x, up, F.z + 200);
+        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], fgen: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13], socket: [1.2, 19], station: [2.5, 26], cordless: [1.2, 15], feeder: [1.5, 18], shower: [7, 30], dryer: [5.5, 27] }[fixture];
+        lens.target = V(F.x + (fixture === "shower" ? 3.5 : 0), up, F.z + 200 - (["shower", "dryer"].includes(fixture) ? 4 : 0));
         lens.radius = radius;
         await scene.whenReadyAsync();
         out[key] = await B.Tools.CreateScreenshotUsingRenderTargetAsync(engine, lens, { width: 240, height: 200 });
@@ -555,6 +725,7 @@ export function createBench(canvas, B) {
     for (const [id, s] of speeds) {
       if (!s) continue;
       turning = true;
+      stirred();
       angles.set(id, ((angles.get(id) || 0) + dt * 22 * s) % (Math.PI * 2));
     }
     for (const n of spinners) n.rotation.x = angles.get(n.metadata.rotor) || 0;
@@ -580,6 +751,7 @@ export function createBench(canvas, B) {
     if (!turning && !alive && busy <= 0 && now - last < 600) return;
     busy--;
     last = now;
+    shade();
     scene.render();
   });
   camera.onViewMatrixChangedObservable.add(wake);
@@ -588,7 +760,7 @@ export function createBench(canvas, B) {
   frame();
 
   return {
-    show, relight, at, mark, glow: hoverGlow, handIron, feedWire, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
+    show, relight, bump, fixtureBump, wires, weather, wetPlate, at, mark, glow: hoverGlow, handIron, feedWire, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
     /** id → { digits, unit }: what each multimeter's window shows, without redrawing the bench */
     display: (next) => {
       let changed = false;

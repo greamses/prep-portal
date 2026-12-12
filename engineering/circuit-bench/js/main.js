@@ -2,13 +2,14 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, buildSteps, COLS, legHoles, legsOf as legPins, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, RAIN, thermOhms, setClock } from "./circuit.js";
+import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, buildSteps, COLS, legHoles, legsOf as legPins, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, rainWord, tempOfPart, thermWord, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 import { run } from "./program.js";
 import { LANGS, toBlocks, CodeError } from "./languages.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset, spot } from "./bench.js";
-import { FIXTURES } from "./models.js";
+import { FIXTURES, MAINS, AIR, SHOWER_Y, headOf } from "./models.js";
+import { FLOWS } from "./weather.js";
 import { drawDiagram, drawSchematic } from "./diagram.js";
 
 const BABYLON_URL = "https://cdn.jsdelivr.net/npm/babylonjs@7/babylon.js";
@@ -67,7 +68,7 @@ const TOOLS = {
   solar: "A solar panel: light makes electricity in its blue cells, about 5.5 V in full sun (its red lead is +). Tap it to put it under cloud or cover it.",
   ntc: "An NTC thermistor: a resistor that changes with temperature. 10 kΩ at room temperature; warmer, its resistance FALLS. Tap it to cool it or warm it.",
   ptc: "A PTC thermistor: a resistor that changes with temperature. 1 kΩ at room temperature; once it gets hot its resistance shoots UP. Tap it to cool it or warm it.",
-  rain: "A rain sensor: two combs of copper laced together but not touching. Dry, nothing joins them; water lets current across. Tap it to put water on it.",
+  rain: "A rain sensor: two combs of copper laced together but not touching. Dry, nothing joins them; water lets current across. Rain on it with the shower (in Weather), or tap it to put water on it.",
   bicolor: "A bi-colour LED: a red LED and a green one in one dome, facing opposite ways. Current one way lights it red, the other way green. On AC it flickers between the two.",
   rgbcc: "An RGB LED, common cathode: red, green and blue LEDs in one dome. Legs: R, the long common one (−), G, B. Feed each colour from + through its own resistor; mix them to make other colours (all three: white).",
   rgbca: "An RGB LED, common anode: red, green and blue LEDs in one dome. Legs: R, the long common one (+), G, B. Join each colour's leg to − through its own resistor; mix them to make other colours (all three: white).",
@@ -170,7 +171,7 @@ try {
     blocks = saved.blocks || null;
     if (LANGS[saved.lang]) lang = saved.lang;
     typing = !!saved.typing;
-    if (saved.fixtures) fixtures = saved.fixtures;
+    if (saved.fixtures) fixtures = saved.fixtures.map((f) => ({ ...f, ...(f.flow ? { flow: 0 } : {}), ...(f.air ? { air: 0 } : {}) })); // the tap and the dryer are off when you come back
     nextFx = saved.nextFx || 2;
   }
 } catch { /* a fresh bench */ }
@@ -293,6 +294,7 @@ function gather() {
 }
 function live(dt) {
   if (!bench) return false;
+  const stormy = weatherStep();
   const waving = running && (fixtures.some((f) => f.kind === "fgen") || parts.some((p) => TIMED.includes(p.type)));
   if (running && fixtures.some((f) => f.kind === "fgen")) setClock(clock += dt);
   dyn.dt = Math.min(dt, 0.05); // capacitors and coils step on with the frames
@@ -327,7 +329,7 @@ function live(dt) {
   metersLook();
   lampsLook();
   if (glowing !== was) bench.show(parts, { leds, pins, trainer: trainerNow, psus: psusNow });
-  return next.moving || waving || (running && parts.some((p) => p.type === "scope" || p.type === "probe"));
+  return stormy || next.moving || waving || (running && parts.some((p) => p.type === "scope" || p.type === "probe"));
 }
 
 /* what the meters say, in words */
@@ -372,7 +374,7 @@ function metersLook() {
     .map((p) => [p.id, { at: needleAt(p.type, reading.get(p.id)), rest: needleAt(p.type, 0) }])));
 }
 
-function update({ quiet = false } = {}) {
+function update({ quiet = false, only = null } = {}) {
   setSupplies(fixtures);
   setServos(servos);
   leds = new Map();
@@ -406,7 +408,9 @@ function update({ quiet = false } = {}) {
     if (wasLit && !isLit && Object.keys(pins).length && ++blinks >= 2) done.add("blink");
     wasLit = isLit;
     const note = explain(parts, res, burnt, pins);
-    say(note.text + (res.short ? "" : meterWords(res)), note.tone);
+    const text = note.text + (res.short ? "" : meterWords(res)), figures = /[\d.]+/g, shown = $("message");
+    if (only && shown.dataset.tone === note.tone && shown.textContent.replace(figures, "") === text.replace(figures, "")) shown.textContent = text; // only a figure has moved: no nudge
+    else say(text, note.tone);
   } else {
     trainerNow = new Map();
     heard.piezo.clear();
@@ -426,6 +430,7 @@ function update({ quiet = false } = {}) {
   for (const p of parts) if (RENEW.includes(p.type)) leds.set(p.id, { burnt: burnt.has(p.id) });
   metersLook();
   lampsLook();
+  if (only && !fixtures.some((f) => f.kind === "psu" || f.kind === "logic")) return bench.relight(parts, { leds, pins, trainer: trainerNow, psus: psusNow }, only(leds));
   bench?.show(parts, { leds, pins, trainer: trainerNow, psus: psusNow });
   dmmShow();
   sketch();
@@ -486,9 +491,24 @@ function refusal(type, a, b, except, extra = variant) {
   if (legs.some((h) => isCut(h))) return "That hole has been cut: the copper round it is drilled away, so nothing there would join anything. Use another hole, or tap the cut with the track cutter to mend it.";
   if (legs.some((h) => taken(h, except))) return takenWords(legs.find((h) => taken(h, except)));
   if (type !== "wire" && (isPost(a) || isPost(b))) return "Only wires go to the battery and the controller. Run a wire to the board first.";
-  return null;
+  const hit = bench?.bump({ ...defaults(type), ...extra, type, a, b, id: except ?? "new" }, parts);
+  return hit ? bumpWords(type, hit) : null;
 }
 
+/* two things cannot be in the same place: what is in the way, and what to do */
+function plain(p) {
+  const n = PART_NAMES[p.type];
+  if (n) return (typeof n === "function" ? n(p) : n).replace(/^an? /, "");
+  // the rest are called what their tray key is called
+  const key = allKeys().find((k) => k.dataset.tool === p.type && (!p.chip || k.dataset.chip === p.chip));
+  return (key?.getAttribute("aria-label") || "part").replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase());
+}
+function bumpWords(type, hit) {
+  if (hit.fixture) return `It does not fit there: the ${IRON_NAMES[hit.fixture.kind] || "battery or controller beside the board"} is in the way. Move one of them.`;
+  const other = hit.part.type === "wire" ? "the plug of a wire" : `the ${plain(hit.part)}`;
+  return type === "wire" ? `The wire's plug does not fit there: ${other} is in the way. Use another hole in the same column: they are joined.`
+    : `It does not fit there: ${other} is in the way. Put it a hole or two further off.`;
+}
 function takenWords(hole) {
   const kind = hole ? boardKind(hole) : "board";
   return kind === "perf" ? "There is already a leg in that hole. On a perfboard each hole is on its own: use another one, and join them with a wire."
@@ -521,7 +541,9 @@ function freeSpot(kind) {
   const cz = all.length ? (Math.min(...all.map((r) => r.z0)) + Math.max(...all.map((r) => r.z1))) / 2 : 0;
   const tries = [];
   for (let x = -90; x <= 90; x += 1) for (let z = -70; z <= 70; z += 1) tries.push([x, z]);
-  tries.sort((p, q) => Math.hypot(p[0] - cx, (p[1] - cz) * 1.4) - Math.hypot(q[0] - cx, (q[1] - cz) * 1.4));
+  // a tall stand goes behind things, where it hides nothing
+  const tall = kind === "shower" || kind === "dryer", far = ([x, z]) => Math.hypot(x - cx, (z - cz) * 1.4) + (tall && z < cz + 4 ? 40 : 0);
+  tries.sort((p, q) => far(p) - far(q));
   for (const [x, z] of tries) {
     const f = { id: "?", kind, dx: x - F.x, dz: z - F.z };
     if (!clash(f)) return f;
@@ -533,9 +555,15 @@ function addFixture(kind, dx, dz) {
   if (clash(f)) return say("There is something there already. Put it in an empty space on the table.", "warn");
   nextFx++;
   fixtures.push(f);
+  if (kind === "dryer" && !sockets().length) {
+    const free = freeSpot("socket"); // it works on the mains
+    if (free) fixtures.push({ id: String(nextFx++), kind: "socket", dx: free.dx, dz: free.dz });
+  }
   bench.setFixtures(fixtures);
+  if (kind === "shower" || kind === "dryer") hang(f);
   update({ quiet: true });
-  say({ board: "Another breadboard is on the table. Its holes work just like the first one's.",
+  say({ shower: "A shower is on the table. Tap its tap for a drizzle, again for a steady shower, again for a downpour, and once more to turn it off. Drag its head to aim the rain. Only the rain sensor is made to get wet.",
+    dryer: "A hair dryer is on the table. Tap its foot to plug it in and the socket's red switch to turn the power on; then tap the dryer for cool air, and again for hot. Drag it to aim.", board: "Another breadboard is on the table. Its holes work just like the first one's.",
     strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own. Solder the legs with the soldering iron and bridge the pads.",
     pcb: "A printed circuit board is on the table: its + rails are VCC, its − rails GND.", snap: "A peg board is on the table.", spring: "A spring-terminal board is on the table.",
     logic: "A logic trainer is on the table: 5 V on its rails, four switches and four lamps.", fgen: "A function generator is on the table, making a 1 Hz sine wave. Wire its + and − posts to a board, with a resistor and an LED. Tap it to change the wave.", psu: "A bench power supply is on the table, set to 5 V. Tap it to turn the knob; wire its red + and black − posts to a board.", cells: "A holder of four AA cells (6 V) is on the table. Tap it to take cells out.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
@@ -545,6 +573,95 @@ function addFixture(kind, dx, dz) {
     cordless: "A cordless iron is on the table, in its dock, with its own battery. Tap the button on its handle to switch it on. When the battery runs flat, plug the dock into a socket to charge it.",
     feeder: "An auto-feed iron is on the table: it carries its own reel of solder, and a trigger feeds the wire down to the tip, so one hand holds the iron and the other is free. It works on the mains: tap it to plug it in." }[kind]);
 }
+/* the shower's head or the dryer hung over what it is for: a rain plate (or, for the
+   dryer, a thermistor), else the middle of the board; a little aside if something is in the way */
+function hang(f) {
+  const wants = parts.find((p) => p.type === "rain") || (f.kind === "dryer" && parts.find((p) => p.type === "ntc" || p.type === "ptc"));
+  const board = fixtures.find((x) => familyOf(x.kind) === "board");
+  const mid = wants ? { x: (spot(wants.a).x + spot(wants.b).x) / 2, z: (spot(wants.a).z + spot(wants.b).z) / 2 } : board ? { x: board.dx, z: board.dz } : { x: f.dx, z: f.dz - 8 };
+  for (const [ox, oz] of [[0, 0], [0, 2], [2, 0], [-2, 0], [0, -2], [3, 3], [-3, 3], [5, 0], [-5, 0], [8, 2], [-8, 2]]) {
+    Object.assign(f, reach(f, mid.x + ox - f.dx, mid.z + oz - f.dz));
+    bench.setFixtures(fixtures);
+    if (!bench.fixtureBump(fxKey(f), parts)) return;
+  }
+}
+/* its arm only goes so far */
+function reach(f, hx, hz) {
+  const far = Math.hypot(hx, hz), k = far > AIR.reach ? AIR.reach / far : 1;
+  return { hx: snapHalf(hx * k), hz: snapHalf(hz * k) };
+}
+
+/* ── what the weather does ───────────────────────────────────────
+   Each drop that lands on a rain plate wets it a little more; it dries by itself,
+   faster in moving air, fastest in hot air. The dryer warms (or cools) a thermistor in
+   its wind. `follow` then works the circuit out again, without drawing everything afresh. */
+const DROP = 0.0055; // how much wetter one drop makes a plate (0 dry, 2 soaked)
+let envAt = performance.now(), wakeEnv = 0;
+const envSaid = new Map();
+const stir = () => { wakeEnv = performance.now() + 500; };
+/* how squarely the dryer's wind is on this part: 0 to 1, and whether it is hot */
+function windOn(p) {
+  let best = { air: 0, hot: false };
+  const a = spot(p.a), b = spot(p.b), x = (a.x + b.x) / 2, z = (a.z + b.z) / 2;
+  for (const f of fixtures) {
+    if (f.kind !== "dryer" || !f.live || !f.air) continue;
+    const h = headOf(f), air = Math.max(0, Math.min(1, 1.35 - Math.hypot(f.dx + h.x - x, f.dz + h.z - z) / 4.5));
+    if (air > best.air) best = { air, hot: f.air === 2 };
+  }
+  return best;
+}
+function weatherStep() {
+  const now = performance.now(), dt = Math.min(0.1, (now - envAt) / 1000);
+  envAt = now;
+  if (dt <= 0) return false;
+  const { hits, moving } = bench.weather(Math.min(dt, 0.05), parts);
+  const changed = [];
+  for (const p of parts) {
+    if (p.type === "rain") {
+      const was = p.wet ?? 0, { air, hot } = windOn(p);
+      if (!was && !hits.get(p.id)) continue;
+      const wet = Math.max(0, Math.min(2, was + (hits.get(p.id) || 0) * DROP - dt * (0.004 + air * (hot ? 0.4 : 0.13))));
+      p.wet = wet < 0.02 && !hits.get(p.id) ? 0 : wet;
+      if (Math.abs(p.wet - was) > 1e-5) bench.wetPlate(p.id, p.wet);
+      if (Math.round(p.wet * 10) !== Math.round(was * 10)) changed.push(p.id);
+      const word = rainWord(p.wet);
+      if (envSaid.get(p.id) !== word) { if (envSaid.has(p.id) && !running) say(`The rain sensor is ${word} now.`); envSaid.set(p.id, word); }
+    } else if (p.type === "ntc" || p.type === "ptc") {
+      const { air, hot } = windOn(p), was = tempOfPart(p);
+      if (!air && p.c == null) continue;
+      const to = air && hot ? 25 + 55 * air : 25, c = was + (to - was) * (1 - Math.exp(-dt / (air ? 2.2 : 7)));
+      if (!air && Math.abs(c - 25) < 0.6) { delete p.c; p.temp = 1; } else p.c = c;
+      if (Math.round(was / 2) !== Math.round(tempOfPart(p) / 2) || p.c == null) changed.push(p.id);
+    }
+  }
+  if (changed.length) follow(changed);
+  whoosh();
+  return moving || now < wakeEnv || fixtures.some((f) => f.flow || (f.live && f.air)) || parts.some((p) => p.c != null);
+}
+function follow(ids) {
+  const before = new Map([...leds].map(([id, l]) => [id, `${Math.round((l.brightness || 0) * 10)}${!!l.burnt}`]));
+  update({ quiet: true, only: (now) => [...new Set([...ids.filter((id) => parts.find((p) => p.id === id)?.type !== "rain"), ...parts.filter((p) => now.has(p.id) && before.get(p.id) !== `${Math.round((now.get(p.id).brightness || 0) * 10)}${!!now.get(p.id).burnt}`).map((p) => p.id)])] });
+}
+/* the sound of them: a hiss of noise, deep for the dryer, bright for the rain */
+let hiss = null;
+function whoosh() {
+  const rain = Math.max(0, ...fixtures.map((f) => f.flow || 0)), wind = Math.max(0, ...fixtures.map((f) => (f.live ? f.air || 0 : 0)));
+  if (!audio || (!hiss && !rain && !wind)) return;
+  if (!hiss) {
+    const len = audio.sampleRate * 2, buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    hiss = [["highpass", 2600], ["lowpass", 700]].map(([type, hz]) => {
+      const src = audio.createBufferSource(), shape = audio.createBiquadFilter(), soft = audio.createGain();
+      src.buffer = buf; src.loop = true; shape.type = type; shape.frequency.value = hz; soft.gain.value = 0;
+      src.connect(shape).connect(soft).connect(audio.destination);
+      src.start();
+      return soft.gain;
+    });
+  }
+  hiss[0].setTargetAtTime([0, 0.006, 0.016, 0.034][rain], audio.currentTime, 0.15);
+  hiss[1].setTargetAtTime([0, 0.05, 0.06][wind], audio.currentTime, 0.25);
+}
+
 /* A tap on a board in the tray swaps the board on the table for that kind. The holes
    are the same on every kind, so every part stays where it is; only what joins them changes. */
 const BOARD_NAMES = { board: "breadboard", strip: "stripboard", perf: "perfboard", pcb: "printed circuit board", snap: "peg board", spring: "spring-terminal board", logic: "logic trainer" };
@@ -592,15 +709,16 @@ function swapBoard(kind) {
    temperature and falls back to the room's, each the way a real one does (a curve that
    slows as it gets near). */
 const IRON_KINDS = ["station", "cordless", "feeder"];
-const IRON_NAMES = { station: "soldering station", cordless: "cordless iron", feeder: "auto-feed iron", socket: "socket" };
+const IRON_NAMES = { station: "soldering station", cordless: "cordless iron", feeder: "auto-feed iron", socket: "socket", shower: "shower", dryer: "hair dryer" };
 const HEATS = { station: { set: 350, tau: 3 }, feeder: { set: 330, tau: 4 }, cordless: { set: 320, tau: 1.6 } };
 const ROOM = 25, MELTS = 190, GOOD = 250, READY = 300;
 const heat = new Map(); // a fixture's key → { T, at, on }: its heat when last it changed
 const ironsOn = () => fixtures.filter((f) => IRON_KINDS.includes(f.kind));
+const mainsOn = () => fixtures.filter((f) => MAINS.includes(f.kind)); // all that can be plugged in
 const sockets = () => fixtures.filter((f) => f.kind === "socket");
 /* the outlet a plugged-in iron is in: they fill the sockets' outlets in table order, two to a socket */
 function socketOf(f) {
-  const i = ironsOn().filter((x) => x.plugged).indexOf(f);
+  const i = mainsOn().filter((x) => x.plugged).indexOf(f);
   return i < 0 ? null : sockets()[Math.floor(i / 2)] || null;
 }
 const socketLive = (f) => !!socketOf(f)?.on; // plugged into a socket that is on
@@ -633,6 +751,11 @@ function heatStep() {
     f.state = on ? (tempOf(f, now) >= READY ? "ready" : "heating") : "off";
     if ([f.state, f.charging, Math.ceil((f.charge ?? 100) / 25)].join() !== look) redraw = true;
   }
+  for (const f of fixtures) {
+    if (f.kind !== "dryer") continue;
+    const live = !!f.plugged && socketLive(f);
+    if (!!f.live !== live) { f.live = live; redraw = true; }
+  }
   if (redraw && bench) { bench.setFixtures(fixtures); keep(); }
 }
 setInterval(heatStep, 250);
@@ -658,8 +781,17 @@ function ironNotReady() {
 function workTool(f, act) {
   if (f.kind === "socket") {
     f.on = !f.on;
-    const n = ironsOn().filter((x) => socketOf(x) === f).length;
-    say(f.on ? `The socket is on: 230 volts from the mains${n ? `, and ${n === 1 ? "what is plugged in has" : "both plugs have"} power` : ". Plug an iron into it"}. Mains electricity can kill, so it only ever goes to the iron, never to the circuit on the board.` : "The socket is off: nothing plugged into it has power.");
+    const n = mainsOn().filter((x) => socketOf(x) === f).length;
+    say(f.on ? `The socket is on: 230 volts from the mains${n ? `, and ${n === 1 ? "what is plugged in has" : "both plugs have"} power` : ". Plug something into it"}. Mains electricity can kill, so it only ever goes to tools like these, never to the circuit on the board.` : "The socket is off: nothing plugged into it has power.");
+  } else if (f.kind === "shower") {
+    f.flow = ((f.flow || 0) + 1) % FLOWS.length;
+    stir();
+    say(f.flow ? `The tap is open: ${FLOWS[f.flow].name}. Drag the shower head to move the rain; tap the tap again to ${f.flow === FLOWS.length - 1 ? "turn it off" : "open it further"}.` : "The tap is off. Water left on things dries slowly by itself, or quickly under the hair dryer.");
+  } else if (f.kind === "dryer" && act === "head") {
+    if (!f.plugged || !socketLive(f)) return say(!f.plugged ? "The hair dryer is not plugged in. Tap its foot to put its plug in a socket." : "The hair dryer is plugged in, but the socket is switched off. Tap the socket's red switch.", "warn");
+    f.air = ((f.air || 0) + 1) % 3;
+    stir();
+    say(["The hair dryer is off.", "The hair dryer blows cool air: moving air carries the water away, so things dry faster. Drag it to point it somewhere else; tap it again for heat.", "The hair dryer blows hot air, about 80 °C: heat and wind together dry a wet plate in seconds. Point it at a thermistor and that warms up too. Tap it again to switch it off."][f.air]);
   } else if (f.kind === "cordless" && act === "switch") {
     if (!f.on && (f.charge ?? 100) <= 0) return say("The battery is flat: it will not switch on. Charge it in its dock first.", "warn");
     f.on = !f.on;
@@ -667,12 +799,12 @@ function workTool(f, act) {
   } else {
     if (!f.plugged) {
       if (!sockets().length) return say(`There is no socket to plug the ${f.kind === "cordless" ? "dock" : IRON_NAMES[f.kind]} into. Put one on the table: it is in Soldering, in the parts.`, "warn");
-      const taken = ironsOn().filter((x) => x.plugged).length;
+      const taken = mainsOn().filter((x) => x.plugged).length;
       if (taken >= sockets().length * 2) return say("Every outlet is in use. Put another socket on the table, or unplug something.", "warn");
     }
     f.plugged = !f.plugged;
     const what = f.kind === "cordless" ? "The dock" : `The ${IRON_NAMES[f.kind]}`;
-    say(!f.plugged ? `${what} is unplugged.` : socketLive(f) ? `${what} is plugged in, and the socket is on${f.kind === "cordless" ? ": the iron charges in it while it is switched off." : ": it is heating. Wait for its light to turn green."}` : `${what} is plugged in. Now switch the socket on: tap its red switch.`);
+    say(!f.plugged ? `${what} is unplugged.` : socketLive(f) ? `${what} is plugged in, and the socket is on${f.kind === "cordless" ? ": the iron charges in it while it is switched off." : f.kind === "dryer" ? ". Tap the dryer to blow cool air, and again for hot." : ": it is heating. Wait for its light to turn green."}` : `${what} is plugged in. Now switch the socket on: tap its red switch.`);
   }
   heatStep();
   bench.setFixtures(fixtures);
@@ -744,7 +876,7 @@ function dropFixture(key) {
   fixtures = fixtures.filter((x) => x !== f);
   bench.setFixtures(fixtures);
   update({ quiet: true });
-  if (f.kind === "socket") { const slots = sockets().length * 2; ironsOn().filter((x) => x.plugged).forEach((x, i) => { if (i >= slots) x.plugged = false; }); bench.setFixtures(fixtures); }
+  if (f.kind === "socket") { const slots = sockets().length * 2; mainsOn().filter((x) => x.plugged).forEach((x, i) => { if (i >= slots) x.plugged = false; }); bench.setFixtures(fixtures); }
   if (familyOf(f.kind) === "tool") { heat.delete(key); return say(`The ${IRON_NAMES[f.kind]} is off the table.`); }
   say({ board: "The board is off the table, with everything that was on it.", uno: "The controller is off the table." }[familyOf(f.kind)] || "The battery is off the table.");
 }
@@ -777,7 +909,7 @@ function landing(type, hole, extra = variant) {
       .sort((f, g) => Math.hypot(f.dx - here.x, f.dz - here.z) - Math.hypot(g.dx - here.x, g.dz - here.z))[0];
     if (!board) return null;
     const row = { "bat+": "tp", "bat-": "tn", u5v: "bp", ugnd: "bn" }[localOf(hole)] || "a";
-    for (let c = 1; c <= 30; c++) if (!taken(inFx(board.id, row + c))) return [hole, inFx(board.id, row + c)];
+    for (let c = 1; c <= 30; c++) if (!refusal("wire", hole, inFx(board.id, row + c), undefined, {})) return [hole, inFx(board.id, row + c)];
     return null;
   }
   const half = Math.floor(SPAN[type] / 2);
@@ -834,7 +966,8 @@ function pointerDown(e) {
   if (!hit.part && hit.fixture) {
     // a board, battery or controller is picked up to be moved
     const f = fixtures.find((x) => fxKey(x) === hit.fixture), g = bench.ground(e.clientX, e.clientY);
-    if (f && g) { down.fixture = { key: hit.fixture, from: g, dx: f.dx, dz: f.dz, act: hit.act }; bench.hold(true); }
+    if (f && g) { down.fixture = { key: hit.fixture, from: g, dx: f.dx, dz: f.dz, act: hit.act };
+      if (hit.act === "head") { const h = headOf(f), y = f.kind === "shower" ? SHOWER_Y : AIR.y + 5; down.fixture.head = { ...h, y, from: bench.ground(e.clientX, e.clientY, y) }; } bench.hold(true); }
     return;
   }
   if (!hit.part && hit.hole && !tool && !first) {
@@ -869,8 +1002,17 @@ function pointerMove(e) {
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > slack) { down.moved = true; clearTimeout(down.lift); }
   if (down.iron) return;
   if (down.fixture && down.moved) {
-    const F = down.fixture, f = fixtures.find((x) => fxKey(x) === F.key), g = bench.ground(e.clientX, e.clientY);
+    const F = down.fixture, f = fixtures.find((x) => fxKey(x) === F.key), g = bench.ground(e.clientX, e.clientY, F.head?.y);
     if (!f || !g) return;
+    if (F.head) {
+      // the head is aimed, its foot staying where it is; it stops at whatever is in its way
+      const was = { hx: f.hx, hz: f.hz }, next = reach(f, F.head.x + g.x - F.head.from.x, F.head.z + g.z - F.head.from.z);
+      if (next.hx === f.hx && next.hz === f.hz) return;
+      Object.assign(f, next);
+      bench.setFixtures(fixtures);
+      if (bench.fixtureBump(F.key, parts)) { Object.assign(f, was); bench.setFixtures(fixtures); }
+      return;
+    }
     f.dx = snapHalf(F.dx + g.x - F.from.x);
     f.dz = snapHalf(F.dz + g.z - F.from.z);
     bench.moveFixture(F.key, f.dx, f.dz);
@@ -885,7 +1027,7 @@ function pointerMove(e) {
   const part = parts.find((p) => p.id === hit.part);
   if (part?.type === "button" && part.on) { part.on = false; update(); }
   const next = part && moved(part, hit.hole, hit.end, bench.at(e.clientX, e.clientY).hole);
-  bench.preview(next && !refusal(next.type, next.a, next.b, next.id, next) ? next : null);
+  bench.preview(next && !refusal(next.type, next.a, next.b, next.id, next) ? next : null, parts.filter((p) => p.id !== part.id));
 }
 
 function pointerUp(e) {
@@ -929,8 +1071,9 @@ function pointerUp(e) {
       return say(`The holder has ${f.cells} cell${f.cells > 1 ? "s" : ""} in a row now: ${f.cells} × 1.5 V = ${cellOf(f.id).name}. Cells in a row (in series) add their volts.`);
     }
     if (!dragged || !f) return dragged ? null : say("Drag it to move it, or drag it onto the parts to take it off the table.");
+    if (carried.head) { update({ quiet: true }); return; }
     if (over(e, ".cb-rail--left")) return dropFixture(carried.key);
-    if (clash(f)) {
+    if (clash(f) || (familyOf(f.kind) !== "board" && bench.fixtureBump(carried.key, parts))) {
       Object.assign(f, { dx: carried.dx, dz: carried.dz });
       bench.moveFixture(carried.key, f.dx, f.dz);
       say("It would sit on top of something else. Put it in an empty space.", "warn");
@@ -958,8 +1101,8 @@ function pointerUp(e) {
     else if (part.type === "knob") part.ohms = TURNS[(TURNS.indexOf(part.ohms) + 1) % TURNS.length];
     else if (part.type === "ldr") part.dark = !part.dark;
     else if (part.type === "solar") part.light = ((part.light ?? 0) + 1) % SOLAR.levels.length;
-    else if (part.type === "ntc" || part.type === "ptc") part.temp = ((part.temp ?? 1) + 1) % THERMO.temps.length;
-    else if (part.type === "rain") part.wet = ((part.wet ?? 0) + 1) % RAIN.ohms.length;
+    else if (part.type === "ntc" || part.type === "ptc") { part.temp = ((part.temp ?? 1) + 1) % THERMO.temps.length; delete part.c; }
+    else if (part.type === "rain") part.wet = part.wet >= 1.5 ? 0 : part.wet >= 0.6 ? 2 : 1;
     else if (part.type === "pot") part.turn = Math.round(((part.turn ?? 0.5) + 0.1) * 10) % 11 / 10;
     else if (RENEW.includes(part.type)) burnt.delete(part.id); // a new one in its place (a breaker: reset)
     else if (part.type === "scope") { part.mode = part.mode === "logic" ? "scope" : "logic"; scopeBuf.delete(part.id); }
@@ -971,8 +1114,8 @@ function pointerUp(e) {
       if (part.type === "fuse" && !running) say("A new fuse is in the clips.");
       if (part.type === "chip" && !running) say("A new chip is in its place.");
       if (part.type === "solar" && !running) say(`The solar panel is ${SOLAR.words[part.light ?? 0]}.`);
-      if ((part.type === "ntc" || part.type === "ptc") && !running) say(`The thermistor is ${THERMO.words[part.temp ?? 1]}: it has ${ohmsText(thermOhms(part.type, THERMO.temps[part.temp ?? 1]))} now.`);
-      if (part.type === "rain" && !running) say(`The rain sensor is ${RAIN.words[part.wet ?? 0]}.`);
+      if ((part.type === "ntc" || part.type === "ptc") && !running) say(`The thermistor is ${thermWord(part)}: it has ${ohmsText(thermOhms(part.type, tempOfPart(part)))} now.`);
+      if (part.type === "rain" && !running) say(`The rain sensor is ${rainWord(part.wet)}.`);
       if (part.type === "breaker" && !running) say("The breaker is reset: its button is pushed back in and the circuit is closed again.");
       if (["spdt", "slide"].includes(part.type) && !running) say(`The middle leg is joined to ${part.on ? "B" : "A"} now.`);
       if (part.type === "dpdt" && !running) say(`Both middle legs are joined to their ${part.on ? "B" : "A"} legs now.`);
@@ -1055,7 +1198,7 @@ document.addEventListener("pointermove", (e) => {
   const ends = onBoard && landing(carry.type, bench.at(e.clientX, e.clientY).hole, carry.variant);
   const fits = ends && !refusal(carry.type, ...ends, undefined, carry.variant);
   // over the board it is the model itself, snapped to the holes; elsewhere, its picture
-  bench.preview(fits ? newPart(carry.type, ...ends, carry.variant) : null);
+  bench.preview(fits ? newPart(carry.type, ...ends, carry.variant) : null, parts);
   carry.ghost.hidden = !!fits;
   carry.ghost.style.left = `${e.clientX}px`;
   carry.ghost.style.top = `${e.clientY}px`;

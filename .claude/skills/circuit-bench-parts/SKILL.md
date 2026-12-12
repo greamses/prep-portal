@@ -109,3 +109,16 @@ Update this list as batches land.
 - Drawn (SVG) tray keys: DRAWN_KEYS in main.js (cutter, iron, socket).
 - Project pictures: img/projects/<id>.jpg are renders of each project's reference build, switched on and running. Re-make them after changing a project or a model: `node tools/pjshots.mjs [id]` (needs playwright + `python -m http.server 8877` from the repo root). The card toggles circuit / picture (`pview`); `holesOf(pj)` lists the holes; tapping the picture opens it big (`showBig`).
 - Build guide: `buildSteps(pj)` (circuit.js) orders a project's build (parts, wires, battery wires last, then iron/solder/bridge on a perfboard, then try); each project has `tryIt` words. main.js `guideHtml` shows step n with img/projects/<id>/<n>.jpg (the new part outlined yellow), `stepWords`, and a tick when `stepDone` sees the bench match; `guideFollow()` in update() redraws only when a tick changes. A project change needs `node tools/pjshots.mjs <id>` again (whole picture + steps).
+
+## Solid things: nothing passes through anything (2026-12-12)
+- `js/solids.js` turns a model's triangles into cubes of space (a quarter hole each). bench.js: `shapeOf(part)`, `bump(part, parts)` (what it would pass through: `{part}` / `{fixture}` / null), `fixtureBump(key, parts)`. main `refusal()` calls bump, so a new part is checked by its real model with nothing to add. Meshes named label/patch/drop are not solid.
+- Bodies meant to have a plug in the NEXT row must be at most 1.0 deep (switch, SPDT are 0.98). Bigger ones (buzzer, pot, button, rain plate) need a row or two clear: space a project's parts for it.
+- Wires: `routeWire` tries arcs (lift, bow) from lowest up until none of its path is in a filled cube; `layWires` does them in order after the solid parts. Several plugs on one battery post stack (1.75 each); a plug with another on top has its lead out of the side.
+- Mains leads go round fixtures with `wayRound` (A* on the table).
+- Check every project after changing a model or a build: scratch script calling `bench.bump` for each part and reading `bench.wires` hits (want none).
+
+## Weather: shower + hair dryer (2026-12-12)
+- Fixtures `shower` (flow 0–3, FLOWS in js/weather.js) and `dryer` (air 0 off / 1 cool / 2 hot, mains: plugged, `live`). Both have `hx, hz`, the head's place from the stand; meshes with act "head" drag it (main pointerMove, `reach()`), a tap works it. `hang(f)` puts a new one over the rain plate (dryer: or a thermistor).
+- weather.js follows every drop and lands it in the same filled cubes; `bench.weather(dt, parts)` returns hits per part id. main `weatherStep()` turns hits into `part.wet` (continuous 0–2, `rainOhms`, `rainWord`), dries it, and sets a thermistor's `part.c` (°C, `tempOfPart`, `thermWord`). `follow(ids)` = `update({ only })`: re-solve and relight only what changed.
+- The plate's beads are made once and sized by `models.setWet`. `models.water()` is a StandardMaterial whose Fresnel opacity is ADDED to alpha (keep alpha ~0.02).
+- Shadows refresh only after `stirred()`, and the glow layer is off when nothing is lit: call `stirred()` from anything new that changes the scene.

@@ -1,7 +1,7 @@
 /* What everything on the bench looks like: the table, the breadboard, the PP3
    battery, the controller board and the parts. One board unit is one hole
    spacing (2.54 mm on the real thing). */
-import { COLS, METERS, CHIPS, NPN, NMOS, PSU, BREAKER, FGEN, waveAt, THERMO, SOLAR } from "./circuit.js";
+import { COLS, METERS, CHIPS, NPN, NMOS, PSU, BREAKER, FGEN, waveAt, tempOfPart, SOLAR } from "./circuit.js";
 
 /* where every hole is */
 export const ROWS = {
@@ -44,8 +44,14 @@ const PSU_POSTS = { "bat+": { x: 2.6, z: -PSU_BOX.d / 2 - 0.95, y: 1.45 }, "bat-
    cordless one). All in the fixture's own space. */
 export const SOCKET = { w: 12, d: 5.4, h: 2.4 };
 export const OUTLETS = [{ x: -3.3, y: SOCKET.h, z: 0 }, { x: 1.1, y: SOCKET.h, z: 0 }];
-export const CABLE_AT = { station: { x: 8.5, y: 1.1, z: 3.05 }, cordless: { x: 6.6, y: 0.6, z: 2.05 }, feeder: { x: 8.2, y: 0.9, z: 0.6 } };
+export const CABLE_AT = { station: { x: 8.5, y: 1.1, z: 3.05 }, cordless: { x: 6.6, y: 0.6, z: 2.05 }, feeder: { x: 8.2, y: 0.9, z: 0.6 }, dryer: { x: 2.7, y: 0.6, z: 1.6 } };
 export const IRONS = ["station", "cordless", "feeder"];
+export const MAINS = [...IRONS, "dryer"]; // what plugs into a socket
+/* The weather: a shower and a hair dryer, each on a stand with a bendy arm. `hx`, `hz`:
+   where the head is (the shower) or where the air lands (the dryer), from the stand. */
+export const SHOWER_Y = 12; // the face the water comes out of
+export const AIR = { reach: 24, u: { x: 0.36, y: 0.78, z: 0.51 }, off: 4.6, y: TOP + 1.6 }; // the dryer leans back along u
+export const headOf = (f) => ({ x: f.hx ?? 0, z: f.hz ?? (f.kind === "shower" ? -9 : -8) });
 export const FIXTURES = {
   board: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
   strip: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
@@ -70,6 +76,8 @@ export const FIXTURES = {
   station: { x: 0, z: 0, w: 25, d: 11, family: "tool", posts: {} },
   cordless: { x: 0, z: 0, w: 15, d: 6.4, family: "tool", posts: {} },
   feeder: { x: 0, z: 0, w: 18, d: 7, family: "tool", posts: {} },
+  shower: { x: 0, z: 1.5, w: 6.6, d: 10, family: "tool", posts: {} },
+  dryer: { x: 1.5, z: 0, w: 10, d: 6.6, family: "tool", posts: {} },
 };
 
 const WIRES = ["#2f9e44", "#1c6fd1", "#f08c00", "#f2c200", "#7b4fc4"];
@@ -94,6 +102,24 @@ export function createModels(scene, B) {
       mats.set(key, m);
     }
     return mats.get(key);
+  }
+  /* Water, drawn simply (there may be hundreds of drops): clear in the middle, bright at
+     its edge where it bends the light round. Drops that overlap show as one. */
+  const waters = new Map();
+  function water(name, body, edge, clear, rim, power = 1) {
+    if (waters.has(name)) return waters.get(name);
+    const m = new B.StandardMaterial(`water-${name}`, scene);
+    m.disableLighting = true;
+    m.emissiveColor = B.Color3.White();
+    m.alpha = 0.02; // the Fresnel terms below are added to this
+    const ef = new B.FresnelParameters(), op = new B.FresnelParameters();
+    Object.assign(ef, { leftColor: B.Color3.FromHexString(edge), rightColor: B.Color3.FromHexString(body), power });
+    Object.assign(op, { leftColor: new B.Color3(rim, rim, rim), rightColor: new B.Color3(clear, clear, clear), power });
+    m.emissiveFresnelParameters = ef;
+    m.opacityFresnelParameters = op;
+    m.needDepthPrePass = true;
+    waters.set(name, m);
+    return m;
   }
   const chrome = () => mat("#d9dce1", { metal: 0.9, rough: 0.28 });
   const brass = () => mat("#e0b550", { metal: 0.9, rough: 0.32 });
@@ -1055,24 +1081,38 @@ export function createModels(scene, B) {
     tube(path, 0.1, chrome(), meta, parent);
   }
 
-  function wire(p, i, A, Z, parent) {
+  const PLUG_H = 1.7; // a jumper wire's black end, standing in its hole
+  /* the way a wire goes: straight up out of one end, over, and down into the other.
+     `lift` raises it further, `bow` swings it out to one side: the bench tries a few
+     until one passes clear of everything (bench.js routeWire) */
+  function wirePath(i, A, Z, lift = 0, bow = 0, under = [false, false]) {
+    const up = (v, y) => V(v.x, v.y + y, v.z), mid = A.add(Z).scale(0.5);
+    const len = Math.hypot(Z.x - A.x, Z.z - A.z) || 1, side = V(-(Z.z - A.z) / len, 0, (Z.x - A.x) / len).scale(bow);
+    const top = Math.max(A.y, Z.y) + PLUG_H + 1 + Math.min(2.4, Z.subtract(A).length() * 0.1) + (i % 3) * 0.3 + lift;
+    const high = (t) => V(A.x + (Z.x - A.x) * t + side.x * 0.8, top - 0.12 * lift, A.z + (Z.z - A.z) * t + side.z * 0.8);
+    // a plug with another stacked on it: its wire comes out of the side, as a stacking plug's does
+    const out = (v, w, s, low) => {
+      if (!low) return [up(v, PLUG_H + 0.3), up(v, PLUG_H + 1)];
+      const a = Math.atan2(w.z - v.z, w.x - v.x) + s * bow * 0.35, go = (r, y) => V(v.x + Math.cos(a) * r, v.y + y, v.z + Math.sin(a) * r);
+      return [go(0.3, 1), go(1.1, 1.05), go(1.9, 1.9)];
+    };
+    const pts = lift > 1.5 || bow ? [high(0.22), V(mid.x + side.x, top, mid.z + side.z), high(0.78)] : [V(mid.x, top, mid.z)];
+    return B.Curve3.CreateCatmullRomSpline([...out(A, Z, 1, under[0]), ...pts, ...out(Z, A, -1, under[1]).reverse()], 12, false).getPoints();
+  }
+
+  function wire(p, i, A, Z, parent, path = wirePath(i, A, Z)) {
     const ends = [p.a, p.b];
     const colour = ends.some((e) => e === "bat+" || e === "u5v" || /^[tb]p/.test(e)) ? "#d62828"
       : ends.some((e) => e === "bat-" || e === "ugnd" || /^[tb]n/.test(e)) ? "#232126" : WIRES[i % WIRES.length];
-    const H = 1.7;
+    const H = PLUG_H;
     for (const [end, at] of [["a", A], ["b", Z]]) {
       const meta = { part: p.id, end };
       const shell = slab(0.8, 0.8, H, 0.14, { side: black(), at: V(at.x, at.y + 0.18, at.z), bevel: 0.1 });
       for (const m of [shell.sides, shell.cap]) { m.parent = parent; m.metadata = meta; }
       box(0.22, 0.4, 0.22, V(at.x, at.y + 0.05, at.z), chrome(), meta, parent);
       box(0.42, 0.34, 0.04, V(at.x, at.y + 1.25, at.z - 0.41), chrome(), meta, parent);
-      cyl(0.46, 0.3, V(at.x, at.y + H + 0.3, at.z), mat(colour, { rough: 0.3 }), meta, parent);
+      if (Math.hypot((end === "a" ? path[0] : path[path.length - 1]).x - at.x, (end === "a" ? path[0] : path[path.length - 1]).z - at.z) < 0.1) cyl(0.46, 0.3, V(at.x, at.y + H + 0.3, at.z), mat(colour, { rough: 0.3 }), meta, parent);
     }
-    const up = (v, y) => V(v.x, v.y + y, v.z);
-    const mid = A.add(Z).scale(0.5);
-    const lift = Math.max(A.y, Z.y) + H + 1 + Math.min(2.4, Z.subtract(A).length() * 0.1) + (i % 3) * 0.3;
-    const path = B.Curve3.CreateCatmullRomSpline(
-      [up(A, H + 0.3), up(A, H + 1), V(mid.x, lift, mid.z), up(Z, H + 1), up(Z, H + 0.3)], 16, false).getPoints();
     tube(path, 0.21, mat(colour, { rough: 0.3 }), { part: p.id }, parent);
   }
 
@@ -1650,7 +1690,7 @@ export function createModels(scene, B) {
   function motor(p, state, A, Z, flat, yaw, parent) {
     const meta = { part: p.id };
     const mid = A.add(Z).scale(0.5);
-    const y = TOP + 1.5;
+    const y = TOP + 1.9; // high enough for its fan to clear the board
     stems(p, A, Z, flat, 0.7, y - 0.6, parent);
     const body = group(V(mid.x, y, mid.z), parent);
     body.rotation.y = yaw;
@@ -1759,10 +1799,10 @@ export function createModels(scene, B) {
     }
     const base = group(V(mid.x, y, mid.z), parent);
     base.rotation.y = yaw;
-    const shell = slab(1.9, 1.35, 0.95, 0.18, { side: mat("#1f5fbf", { rough: 0.3 }), bevel: 0.08 });
+    const shell = slab(1.9, 0.98, 0.95, 0.18, { side: mat("#1f5fbf", { rough: 0.3 }), bevel: 0.08 });
     for (const m of [shell.sides, shell.cap]) { m.parent = base; m.metadata = meta; }
-    box(1.7, 0.1, 1.15, V(0, 1, 0), chrome(), meta, base);
-    cyl(0.95, 0.24, V(0, 1.16, 0), chrome(), meta, base, 6);
+    box(1.7, 0.1, 0.9, V(0, 1, 0), chrome(), meta, base);
+    cyl(0.9, 0.24, V(0, 1.16, 0), chrome(), meta, base, 6);
     cyl(0.6, 0.45, V(0, 1.4, 0), chrome(), meta, base);
     const lever = group(V(0, 1.5, 0), base);
     lever.rotation.z = p.on ? -0.5 : 0.5;
@@ -1783,10 +1823,10 @@ export function createModels(scene, B) {
     for (const [end, at] of [["a", A], [null, M], ["b", Bp]]) tube([at, V(at.x, y, at.z)], 0.1, chrome(), end ? { ...meta, end } : meta, parent);
     const base = group(V(M.x, y, M.z), parent);
     base.rotation.y = yaw;
-    const shell = slab(2.6, 1.3, 0.95, 0.15, { side: mat("#202024", { rough: 0.35 }), bevel: 0.06 });
+    const shell = slab(2.6, 0.98, 0.95, 0.15, { side: mat("#202024", { rough: 0.35 }), bevel: 0.06 });
     for (const m of [shell.sides, shell.cap]) { m.parent = base; m.metadata = meta; }
-    box(2.4, 0.1, 1.1, V(0, 1, 0), chrome(), meta, base);
-    cyl(0.95, 0.24, V(0, 1.16, 0), chrome(), meta, base, 6);
+    box(2.4, 0.1, 0.9, V(0, 1, 0), chrome(), meta, base);
+    cyl(0.9, 0.24, V(0, 1.16, 0), chrome(), meta, base, 6);
     cyl(0.6, 0.45, V(0, 1.4, 0), chrome(), meta, base);
     const lever = group(V(0, 1.5, 0), base);
     lever.rotation.z = p.on ? 0.5 : -0.5;
@@ -1934,7 +1974,7 @@ export function createModels(scene, B) {
       disc.rotation.x = Math.PI / 2;
       
     }
-    const c = THERMO.temps[p.temp ?? 1];
+    const c = Math.round(tempOfPart(p));
     const ink = c <= 0 ? "#1c6dd0" : c < 30 ? "#3d3a35" : c < 50 ? "#c46a12" : "#c92a2a";
     label(`${c} °C`, V(mid.x, y + 2.2, mid.z), 0.8, parent, ink, 3.2);
   }
@@ -1970,18 +2010,32 @@ export function createModels(scene, B) {
     top.rotation.x = Math.PI / 2;
     top.position = V(0, 0.09, 0);
     fit(top, combs, meta, body);
-    const wet = p.wet ?? 0;
-    if (wet) {
-      const water = mat("#cfe8ff", { rough: 0.02, alpha: 0.55 });
-      const n = wet === 1 ? 6 : 18;
-      for (let k = 0; k < n; k++) {
-        const u = ((k * 0.618) % 1) - 0.5, v = ((k * 0.371 + 0.2) % 1) - 0.5;
-        const drop = B.MeshBuilder.CreateSphere("drop", { diameter: 0.4 + ((k * 7) % 5) * 0.09, segments: 10 }, scene);
-        drop.scaling = V(1, 0.45, 1);
-        drop.position = V(u * (W - 0.8), 0.15, v * (D - 0.8));
-        fit(drop, water, meta, body);
-      }
-      if (wet === 2) box(W - 0.6, 0.03, D - 0.6, V(0, 0.11, 0), mat("#cfe8ff", { rough: 0.02, alpha: 0.3 }), null, body);
+    /* beads of water, and the film they run into: all there from the start, sized by
+       setWet as it rains and dries, so that the plate is never drawn afresh */
+    const first = B.MeshBuilder.CreateSphere("drop", { diameter: 1, segments: 8 }, scene);
+    fit(first, water("bead", "#bcd3e2", "#ffffff", 0.1, 0.95, 0.6), { ...meta, drop: 0 }, body);
+    for (let k = 1; k < BEADS; k++) {
+      const bead = first.createInstance("drop");
+      bead.parent = body;
+      bead.metadata = { ...meta, drop: k };
+    }
+    const film = box(W - 0.3, 0.05, D - 0.3, V(0, 0.12, 0), mat("#cfe8ff", { rough: 0.01, alpha: 0.3 }), { ...meta, drop: "film" }, body);
+    film.name = "drop";
+    setWet(body.getChildMeshes(), p.wet ?? 0);
+  }
+  const BEADS = 46;
+  /* how big each bead on a plate is when it is this wet (0 to 2): they come one after
+     another, grow, and when it is soaked stand in one film of water */
+  function setWet(meshes, wet) {
+    for (const m of meshes) {
+      const k = m.metadata?.drop;
+      if (k == null) continue;
+      if (k === "film") { m.setEnabled(wet > 1.45); m.scaling.x = m.scaling.z = Math.min(1, 0.55 + (wet - 1.45) * 0.9); continue; }
+      const come = (k / BEADS) * 1.5, grown = Math.max(0, Math.min(1, (wet - come) / 0.45));
+      const r = grown * (0.3 + ((k * 7) % 11) * 0.055);
+      m.setEnabled(r > 0.05);
+      m.scaling.copyFromFloats(r * (1 + ((k * 5) % 4) * 0.12), r * 0.5, r);
+      m.position.copyFromFloats((((k * 0.75488 + 0.5) % 1) - 0.5) * 4.3, 0.1 + r * 0.1, (((k * 0.56984 + 0.5) % 1) - 0.5) * 3.3);
     }
   }
 
@@ -2481,11 +2535,11 @@ export function createModels(scene, B) {
   }
 
   /** One part, with its legs at A and Z (the tops of the two holes); legs: every leg, { pin, at }. */
-  function part(p, i, state, A, Z, parent, legs = []) {
+  function part(p, i, state, A, Z, parent, legs = [], path = undefined) {
     const along = Z.subtract(A);
     const flat = V(along.x, 0, along.z).normalize();
     const yaw = Math.atan2(-flat.z, flat.x);
-    if (p.type === "wire") wire(p, i, A, Z, parent);
+    if (p.type === "wire") wire(p, i, A, Z, parent, path);
     else if (p.type === "resistor") resistor(p, A, Z, flat, yaw, parent);
     else if (p.type === "led") led(p, state, A, Z, flat, parent);
     else if (p.type === "switch") toggle(p, A, Z, flat, yaw, parent);
@@ -2617,17 +2671,13 @@ export function createModels(scene, B) {
     return out;
   }
   /* a lead along the table from one point to another, lifting at both ends */
-  function lead(from, to, colour = "#17161a", radius = 0.17) {
-    const pts = [], n = 18, dx = to.x - from.x, dz = to.z - from.z, len = Math.hypot(dx, dz) || 1;
-    const side = V(-dz / len, 0, dx / len).scale(Math.min(2.5, len * 0.18));
-    for (let i = 0; i <= n; i++) {
-      const t = i / n, lift = (y) => (1 - Math.min(1, t * 4)) * from.y + 0 * y;
-      const bow = Math.sin(Math.PI * t);
-      const y = Math.max(radius + 0.02, from.y * Math.max(0, 1 - t * 5) + to.y * Math.max(0, 1 - (1 - t) * 5) + radius * 1.1);
-      pts.push(V(from.x + dx * t + side.x * bow, y, from.z + dz * t + side.z * bow));
-      void lift;
-    }
-    return tube(pts, radius, mat(colour, { rough: 0.6 }));
+  function lead(from, to, way = [], colour = "#17161a", radius = 0.17) {
+    const low = radius + 0.02, mid = way.slice(2, -2).filter((w, i, l) => w.over || i % 3 === 0 || i === l.length - 1);
+    const pts = [from, ...mid.map((w) => V(w.x, w.over ? low + radius * 2.4 : low, w.z)), V(to.x, to.y + 1.1, to.z), to];
+    if (!mid.length) pts.splice(1, 0, V((from.x + to.x) / 2, low, (from.z + to.z) / 2));
+    const path = B.Curve3.CreateCatmullRomSpline(pts, 8, false).getPoints();
+    for (const p of path) p.y = Math.max(low, p.y);
+    return tube(path, radius, mat(colour, { rough: 0.6 }));
   }
   /* a length of solder wire, from where it is held to the joint */
   const solderWire = (from, to) => tube([from, from.add(to).scale(0.5).add(V(0, 0.25, 0)), to], 0.08, solderGrey());
@@ -2767,7 +2817,91 @@ export function createModels(scene, B) {
     else out.push(tube([V(4.6, 2.7, 0), V(c.x, c.y, c.z)], 0.17, black()));
     return out;
   }
-  const tool = (kind, f) => ({ socket: socketBlock, station, cordless, feeder })[kind](f);
+  /* ── weather: a shower and a hair dryer ─────────────────────── */
+  /* a heavy round foot and a short post; a ribbed steel arm bends from it to the head */
+  function stand(out, post) {
+    const foot = [[0, 0], [3.1, 0], [3.1, 0.45], [2.8, 0.7], [0.9, 0.85], [0, 0.85]];
+    out.push(lathe(foot, mat("#2b2e34", { metal: 0.35, rough: 0.45 }), null));
+    out.push(cyl(1.15, post, V(0, 0.85 + post / 2, 0), chrome()));
+  }
+  function arm(from, to, down, out) {
+    const high = Math.max(from.y + 4, to.y + 2.4);
+    const path = B.Curve3.CreateCatmullRomSpline([from, V(from.x, from.y + 2.2, from.z), V(from.x + (to.x - from.x) * 0.22, high, from.z + (to.z - from.z) * 0.22),
+      V(from.x + (to.x - from.x) * 0.72, high, from.z + (to.z - from.z) * 0.72), to.add(down.scale(1.5)), to], 34, false).getPoints();
+    out.push(fit(B.MeshBuilder.CreateTube("arm", { path, radiusFunction: (i) => 0.34 + (i % 2) * 0.07, tessellation: 12, cap: B.Mesh.CAP_ALL }, scene), mat("#b9bec6", { metal: 0.9, rough: 0.3 }), null));
+    return path;
+  }
+  function shower(f = {}) {
+    const out = [], flow = f.flow || 0, h = headOf({ ...f, kind: "shower" });
+    stand(out, 3.4);
+    // the tap on the post: a brass body and a lever that turns further round the more it is open
+    const body = cyl(1.5, 2.2, V(0, 2.7, -0.5), brass());
+    body.rotation.x = Math.PI / 2;
+    out.push(body, cyl(0.9, 0.5, V(0, 2.7, -1.8), brass()));
+    out[out.length - 1].rotation.x = Math.PI / 2;
+    const lever = box(0.5, 2.6, 0.35, V(0, 0.95, 0), mat("#1c6fd1", { rough: 0.35 }));
+    const turn = group(V(0, 2.7, -2.15), null);
+    turn.rotation.z = -flow * 0.52;
+    lever.parent = turn;
+    out.push(turn, lever);
+    const hub = cyl(1.0, 0.45, V(0, 2.7, -2.15), brass());
+    hub.rotation.x = Math.PI / 2;
+    out.push(hub);
+    // its hose, away to the water tap off the table
+    out.push(tube([V(0, 1.2, 0.5), V(0, 0.75, 2.6), V(0.2, 0.32, 3.8), V(0.1, 0.32, 5.6)], 0.3, mat("#2f7ec2", { rough: 0.5 })));
+    const end = cyl(0.95, 0.9, V(0.1, 0.48, 6.0), brass());
+    end.rotation.x = Math.PI / 2;
+    out.push(end);
+    // the head: a chrome bell, its face full of little holes
+    const at = V(h.x, SHOWER_Y, h.z), head = { act: "head" };
+    arm(V(0, 4.2, 0), at.add(V(0, 1.7, 0)), V(0, 1, 0), out);
+    const bell = group(at, null);
+    out.push(bell);
+    lathe([[0, 1.8], [0.5, 1.8], [0.55, 1.3], [0.9, 1.0], [2.15, 0.55], [2.35, 0.3], [2.35, 0.05], [2.2, 0]], chrome(), head, bell);
+    cyl(4.4, 0.08, V(0, 0.02, 0), mat("#4a4f57", { rough: 0.5 }), head, bell);
+    for (const [n, r] of [[1, 0], [6, 0.7], [12, 1.35], [18, 1.95]]) for (let k = 0; k < n; k++) cyl(0.16, 0.12, V(Math.cos((k / n) * 6.283) * r, -0.05, Math.sin((k / n) * 6.283) * r), mat("#c9ced6", { rough: 0.6 }), head, bell, 6);
+    return out;
+  }
+  function dryer(f = {}) {
+    const out = [], h = headOf({ ...f, kind: "dryer" }), on = f.live ? f.air || 0 : 0, u = toUnit(V(AIR.u.x, AIR.u.y, AIR.u.z));
+    stand(out, 2.4);
+    const tip = V(h.x, AIR.y, h.z).add(u.scale(AIR.off)), gun = group(tip, null), head = { act: "head" };
+    aim(gun, u);
+    out.push(gun);
+    const shell = mat("#0b7285", { rough: 0.3 }), dark = black();
+    const ring = (d0, d1, y0, y1, m, meta = head) => {
+      const c = B.MeshBuilder.CreateCylinder("barrel", { diameterBottom: d0, diameterTop: d1, height: y1 - y0, tessellation: 32 }, scene);
+      c.position = V(0, (y0 + y1) / 2, 0);
+      return fit(c, m, meta, gun);
+    };
+    ring(1.9, 2.3, 0, 1.5, dark); // the nozzle
+    ring(1.5, 1.5, -0.03, 0.02, on === 2 ? mat("#ff6a1f", { glow: 1.3 }) : mat("#3a2420", { rough: 0.8 }), on === 2 ? { ...head, lit: true } : head); // the hot wires inside
+    ring(2.6, 3.1, 1.5, 2.4, shell);
+    ring(3.1, 3.1, 2.4, 5.4, shell);
+    ring(3.2, 3.2, 3.7, 3.9, chrome());
+    ring(3.1, 2.3, 5.4, 6.2, dark); // where it draws the air in
+    for (let k = 0; k < 4; k++) ring(2.2 - k * 0.5, 2.2 - k * 0.5, 6.2, 6.24 + k * 0.015, k % 2 ? dark : mat("#8d939b", { metal: 0.8, rough: 0.4 }));
+    // the handle, square to the barrel, with its switch: off, cool, hot
+    const grip = group(V(0, 4.2, 0), gun);
+    grip.rotation.y = Math.PI / 2;
+    const bar = box(1.3, 1.5, 4.2, V(0, 0, 3.2), shell, head, grip);
+    void bar;
+    box(1.34, 1.1, 1.2, V(0, 0, 4.9), dark, head, grip);
+    box(0.7, 0.2, 1.5, V(0, 0.8, 2.9), dark, head, grip);
+    box(0.5, 0.25, 0.5, V(0, 0.95, 2.45 + (f.air || 0) * 0.42), mat(["#e8e4da", "#4dabf7", "#ff5c33"][f.air || 0], { rough: 0.35, glow: on ? 0.6 : 0 }), on ? { ...head, lit: true } : head, grip);
+    gun.computeWorldMatrix(true);
+    grip.computeWorldMatrix(true);
+    const end = B.Vector3.TransformCoordinates(V(0, 0, 5.5), grip.getWorldMatrix()), away = toUnit(end.subtract(B.Vector3.TransformCoordinates(V(0, 0, 0), grip.getWorldMatrix())));
+    const path = arm(V(0, 3.2, 0), end, away, out);
+    // its flex, clipped along the arm and into the foot
+    out.push(tube(path.filter((_, i) => i % 5 === 0).map((v, i) => v.add(V(Math.cos(i * 0.9) * 0.46, 0, Math.sin(i * 0.9) * 0.46))), 0.11, black()));
+    if (!f.plugged) {
+      const c = CABLE_AT.dryer;
+      out.push(tube([V(c.x - 0.6, c.y, c.z), V(c.x + 0.6, 0.2, c.z), V(4.2, 0.2, 0.6)], 0.17, black()), ...plug(V(5.4, 0, 0.2), true));
+    }
+    return out;
+  }
+  const tool = (kind, f) => ({ socket: socketBlock, station, cordless, feeder, shower, dryer })[kind](f);
 
-  return { psuScreen, mat, box, table, tool, pen, plug, lead, solderWire, aim, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, lcd, painted, slab };
+  return { psuScreen, mat, box, table, tool, pen, plug, lead, solderWire, aim, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, wirePath, setWet, water, lcd, painted, slab };
 }
