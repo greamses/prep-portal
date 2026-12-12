@@ -640,6 +640,28 @@ function moved(part, from, end, to) {
 
 const over = (e, selector) => document.elementFromPoint(e.clientX, e.clientY)?.closest?.(selector);
 
+/* the mouse over the bench: light up the part (or battery, controller...) it is over */
+let hoverSoon = 0, hoverAt = null, hoverKey = "";
+function hoverOver(e) {
+  if (!bench || e.pointerType === "touch" || e.target !== canvas) {
+    if (hoverKey) { hoverKey = ""; bench?.glow(null); canvas.style.cursor = ""; }
+    return;
+  }
+  hoverAt = e;
+  if (hoverSoon) return;
+  hoverSoon = requestAnimationFrame(() => {
+    hoverSoon = 0;
+    const hit = bench.at(hoverAt.clientX, hoverAt.clientY);
+    const fx = !hit.part && hit.fixture && !hit.fixture.startsWith("board:") ? hit.fixture : null;
+    const key = hit.part ? `p:${hit.part}` : fx ? `f:${fx}` : "";
+    if (key === hoverKey) return;
+    hoverKey = key;
+    bench.glow(hit.part ? { part: hit.part } : fx ? { fixture: fx } : null);
+    const part = hit.part && parts.find((p) => p.id === hit.part);
+    canvas.style.cursor = !key ? "" : part?.type === "button" ? "pointer" : "grab";
+  });
+}
+
 function pointerDown(e) {
   if (!bench || e.button > 0) return;
   const hit = bench.at(e.clientX, e.clientY);
@@ -667,12 +689,19 @@ function pointerDown(e) {
   if (!hit.part) return;
   bench.hold(true); // do not turn the bench while carrying
   const part = parts.find((p) => p.id === hit.part);
-  if (part?.type === "button" && !tool) { part.on = true; update(); } // down for as long as the finger is
+  if (part?.type === "button" && !tool) {
+    part.on = true; // down for as long as the finger is
+    down.button = true;
+    update();
+    if (!running) say("The button is pressed, but nothing runs yet: press Simulate (the play key), then hold the button.");
+  }
 }
 
 function pointerMove(e) {
-  if (!down) return;
-  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { down.moved = true; clearTimeout(down.lift); }
+  if (!down) return hoverOver(e);
+  // a finger wobbles: holding a button down, it may wander further before it counts as a drag
+  const slack = down.button ? (e.pointerType === "touch" ? 24 : 14) : 8;
+  if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > slack) { down.moved = true; clearTimeout(down.lift); }
   if (down.fixture && down.moved) {
     const F = down.fixture, f = fixtures.find((x) => fxKey(x) === F.key), g = bench.ground(e.clientX, e.clientY);
     if (!f || !g) return;

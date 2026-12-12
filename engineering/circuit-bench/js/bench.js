@@ -269,6 +269,18 @@ export function createBench(canvas, B) {
       holders.get(id).getChildMeshes().filter((n) => n.metadata?.scope).forEach((n) => { n.material = scopeMat(n.metadata.scope); });
     }
     lightRoom(drawn.getDescendants());
+    if (glowKey) hoverGlow(glowKey);
+    wake();
+  }
+  /* what the mouse is over: the whole part (or battery, controller...) is washed with a
+     light blue, so it is clear what a press would pick up or work */
+  let glowKey = null, glowing = [];
+  const GLOW = new B.Color3(0.43, 0.72, 0.91);
+  function hoverGlow(key) {
+    for (const m of glowing) if (!m.isDisposed()) m.renderOverlay = false;
+    glowKey = key;
+    glowing = !key ? [] : scene.meshes.filter((m) => m.isEnabled() && m.metadata && (key.part ? m.metadata.part === key.part : m.metadata.fixture === key.fixture));
+    for (const m of glowing) { m.overlayColor = GLOW; m.overlayAlpha = 0.45; m.renderOverlay = true; }
     wake();
   }
   function show(parts, look) {
@@ -285,6 +297,7 @@ export function createBench(canvas, B) {
     screens.forEach(showDisplay);
     made.filter((n) => n.metadata?.scope).forEach((n) => { n.material = scopeMat(n.metadata.scope); });
     lightRoom(made);
+    if (glowKey) hoverGlow(glowKey); // the part was drawn afresh: wash the new one
     // each power supply's display: the volts across its posts and the amps it gives; its CV or CC lamp
     for (const f of fixtures) {
       if (f.kind !== "psu") continue;
@@ -527,7 +540,7 @@ export function createBench(canvas, B) {
   frame();
 
   return {
-    show, relight, at, mark, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
+    show, relight, at, mark, glow: hoverGlow, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
     /** id → { digits, unit }: what each multimeter's window shows, without redrawing the bench */
     display: (next) => {
       let changed = false;
