@@ -431,7 +431,7 @@ export function drawSchematic(svg, items) {
     }
     const s = Math.min(SIZE[it.type] || 1.4, Math.max(len - 0.25, 0.8));
     const side = it.side ?? -1;
-    if (["npn", "pnp", "spdt", "slide", "pot"].includes(it.type)) {
+    if (["npn", "pnp", "nmos", "spdt", "slide", "pot"].includes(it.type)) {
       const n = [-(Z[1] - A[1]) / len, (Z[0] - A[0]) / len];
       meet([mid[0] + n[0] * side * 1.1, mid[1] + n[1] * side * 1.1]);
     }

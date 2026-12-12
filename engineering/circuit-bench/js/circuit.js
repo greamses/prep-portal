@@ -1351,6 +1351,9 @@ const flipped = (parts, burnt, pins, pick, change) => {
 const sounds = (res) => working(res, "buzzer").length > 0;
 const NPN_AT = [{ id: "T", type: "npn", a: "g10", b: "g12" }, W("e", "j12", "bat-")]; // C g10, B g11, E g12
 const BUZZ_ON_C = [W("p", "bat+", "j14"), { id: "Z", type: "buzzer", a: "h14", b: "h16" }, W("z", "f16", "f10")];
+const MOTOR_ON_C = [W("p", "bat+", "j14"), { id: "M", type: "motor", a: "i14", b: "i18" }, W("z", "f18", "f10")];
+const spins = (res) => working(res, "motor").length > 0;
+const soak = (v) => ({ wet: v ? 2 : 0 }), warm = (v) => ({ temp: v ? 3 : 1, c: undefined });
 /* the diagrams, laid out by hand (diagram.js drawSchematic) */
 const P = (...path) => ({ path });
 // the battery up the left, the parts along the top, back along the bottom
@@ -1387,6 +1390,7 @@ export function buildSteps(pj) {
     steps.push({ kind: "solder", show: [...shown], joints: true });
     steps.push({ kind: "bridge", show: [...shown], joints: true, bridges: true });
   }
+  if (pj.tools) steps.push({ kind: "tools", show: [...shown] }); // the weather to try it in
   steps.push({ kind: "try", show: [...shown], joints: true, bridges: true });
   return steps;
 }
@@ -1550,5 +1554,59 @@ export const PROJECTS = [
       { id: "D", type: "led", a: "i6", b: "i7", colour: "yellow" }, W("y", "j7", "e4")],
     works: (parts, burnt, pins) => parts.some((p) => p.type === "solar") && !parts.some((p) => [p.a, p.b].some(isPost))
       && (([sun, covered]) => lit(sun).length > 0 && !lit(covered).length)(flipped(parts, burnt, pins, (p) => p.type === "solar", (v) => ({ light: v ? 0 : 2 }))),
+  },
+  /* ── weather projects: tested with the shower and the hair dryer (`tools`) ── */
+  {
+    id: "wiper", tools: ["shower", "dryer"],
+    tryIt: "open the shower's tap: the wiper motor starts by itself. Shut the tap and dry the plate with the hair dryer: it stops",
+    draw: switched({ type: "rain" }, { type: "resistor", ohms: 10000 }, { type: "motor", note: "motor" }), title: "Automatic wipers",
+    does: "A car's wipers that start themselves. Rain on the sensor lets current reach the transistor's base, and the transistor switches the motor on. Once the plate is dry the motor stops.",
+    parts: [W("w1", "bat+", "d2"), { id: "S", type: "rain", a: "a2", b: "a5", wet: 0 }, { id: "R1", type: "resistor", a: "d5", b: "d9", ohms: 10000 }, W("w2", "a9", "bat-"),
+      W("b", "e5", "f11"), ...NPN_AT, ...MOTOR_ON_C],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "rain") && (([wet, dry]) => spins(wet) && !spins(dry))(flipped(parts, burnt, pins, (p) => p.type === "rain", soak)),
+  },
+  {
+    id: "coolfan", tools: ["dryer"],
+    tryIt: "blow hot air on the thermistor: the fan starts by itself at about 50 °C. Switch the dryer to cool air: the fan stops again",
+    draw: switched({ type: "ntc" }, { type: "resistor", ohms: 330 }, { type: "motor", note: "fan" }), title: "A fan that knows when it is hot",
+    does: "The fan in a computer works like this. Heat lowers the NTC thermistor's resistance, the volts at the transistor's base rise, and the transistor starts the fan. When it has cooled, the fan stops.",
+    parts: [W("w1", "bat+", "a2"), { id: "N", type: "ntc", a: "b2", b: "b4", temp: 1 }, { id: "R1", type: "resistor", a: "c4", b: "c8", ohms: 330 }, W("w2", "a8", "bat-"),
+      W("b", "d4", "f11"), ...NPN_AT, ...MOTOR_ON_C],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "ntc") && (([hot, room]) => spins(hot) && !spins(room))(flipped(parts, burnt, pins, (p) => p.type === "ntc", warm)),
+  },
+  {
+    id: "plant", tools: ["shower", "dryer"],
+    tryIt: "the LED is on, because the plate is dry. Water it with the shower until it is soaked: the LED goes out. Dry it with the hair dryer and the LED asks for water again",
+    draw: [...switched({ type: "resistor", ohms: 10000 }, { type: "rain" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "red" }).filter((it) => it.type !== "npn"),
+      { type: "nmos", a: [8, 9], b: [8, 6], side: -1, note: "MOSFET" }], title: "A thirsty plant light",
+    does: "Push the sensor into a flower pot and the light comes on when the soil is dry. Dry, the 10 kΩ resistor lifts the MOSFET's gate and the LED lights; water joins the sensor's combs, pulls the gate down, and the LED goes out.",
+    parts: [W("w1", "bat+", "a5"), { id: "R1", type: "resistor", a: "d5", b: "d9", ohms: 10000 }, { id: "S", type: "rain", a: "a9", b: "a12", wet: 0 }, W("w2", "d12", "bat-"),
+      W("b", "e9", "f11"), { id: "T", type: "nmos", a: "g10", b: "g12" }, W("e", "j10", "bat-"), W("p", "bat+", "j14"), { id: "R2", type: "resistor", a: "i14", b: "i18", ohms: 330 },
+      { id: "D", type: "led", a: "h18", b: "h19", colour: "red" }, W("c", "f19", "f12")],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "rain") && (([wet, dry]) => !lit(wet).length && lit(dry).length > 0)(flipped(parts, burnt, pins, (p) => p.type === "rain", soak)),
+  },
+  {
+    id: "cutout", tools: ["dryer"],
+    tryIt: "the LED is on. Blow hot air on the thermistor: past about 60 °C its resistance shoots up and the LED fades out. Cool air brings it back",
+    draw: series({ type: "ptc", note: "PTC" }, { type: "resistor", ohms: 330 }, { type: "led", colour: "green" }), title: "An overheating cut-out",
+    does: "Motors and chargers protect themselves this way. A PTC thermistor passes current while it is cool, but when it gets too hot its resistance shoots up and shuts the current off, with nothing to reset.",
+    parts: [W("w1", "bat+", "a2"), { id: "P", type: "ptc", a: "b2", b: "b4", temp: 1 }, { id: "R", type: "resistor", a: "c4", b: "c8", ohms: 330 },
+      { id: "D", type: "led", a: "d8", b: "d9", colour: "green" }, W("w2", "a9", "bat-")],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "ptc") && (([hot, room]) => !lit(hot).length && lit(room).length > 0)(flipped(parts, burnt, pins, (p) => p.type === "ptc", warm)),
+  },
+  {
+    id: "station", tools: ["shower", "dryer"],
+    tryIt: "rain on the plate with the shower: the blue LED lights. Blow hot air on the thermistor: the red one lights. Cool, dry weather: neither",
+    draw: [...switched({ type: "ntc" }, { type: "resistor", ohms: 330 }, { type: "resistor", ohms: 330 }, { type: "led", colour: "red" }),
+      P([8, 0], [15, 0]), { type: "rain", a: [15, 0], b: [15, 5] }, { type: "led", colour: "blue", a: [15, 5], b: [15, 10] }, P([15, 10], [8, 10])], title: "A little weather station",
+    does: "Two warnings in one: blue for rain, red for heat. The wet rain plate lets enough current through to light the blue LED by itself; the thermistor needs a transistor's help to switch the red one.",
+    parts: [W("w1", "bat+", "a2"), { id: "N", type: "ntc", a: "b2", b: "b4", temp: 1 }, { id: "R1", type: "resistor", a: "c4", b: "c8", ohms: 330 }, W("w2", "a8", "bat-"),
+      W("b", "d4", "f11"), ...NPN_AT, W("p", "bat+", "j14"), { id: "R2", type: "resistor", a: "i14", b: "i18", ohms: 330 }, { id: "D1", type: "led", a: "h18", b: "h19", colour: "red" }, W("c", "f19", "f10"),
+      W("w3", "bat+", "d20"), { id: "S", type: "rain", a: "a20", b: "a23", wet: 0 }, { id: "D2", type: "led", a: "c27", b: "c28", colour: "blue" }, W("d", "d23", "d27"), W("w4", "a28", "bat-")],
+    works: (parts, burnt, pins) => {
+      if (!parts.some((p) => p.type === "rain") || !parts.some((p) => p.type === "ntc")) return false;
+      const at = (wet, hot) => lit(simulate(parts.map((p) => (p.type === "rain" ? { ...p, ...soak(wet) } : p.type === "ntc" ? { ...p, ...warm(hot) } : p)), burnt, pins)).length;
+      return at(false, false) === 0 && at(true, false) === 1 && at(false, true) === 1 && at(true, true) === 2;
+    },
   },
 ];

@@ -171,7 +171,7 @@ try {
     blocks = saved.blocks || null;
     if (LANGS[saved.lang]) lang = saved.lang;
     typing = !!saved.typing;
-    if (saved.fixtures) fixtures = saved.fixtures.map((f) => ({ ...f, ...(f.flow ? { flow: 0 } : {}), ...(f.air ? { air: 0 } : {}) })); // the tap and the dryer are off when you come back
+    if (saved.fixtures) fixtures = saved.fixtures.map((f) => ({ ...f, ...(f.flow && !saved.weather ? { flow: 0 } : {}), ...(f.air && !saved.weather ? { air: 0 } : {}) })); // the tap and the dryer are off when you come back
     nextFx = saved.nextFx || 2;
   }
 } catch { /* a fresh bench */ }
@@ -576,7 +576,7 @@ function addFixture(kind, dx, dz) {
 /* the shower's head or the dryer hung over what it is for: a rain plate (or, for the
    dryer, a thermistor), else the middle of the board; a little aside if something is in the way */
 function hang(f) {
-  const wants = parts.find((p) => p.type === "rain") || (f.kind === "dryer" && parts.find((p) => p.type === "ntc" || p.type === "ptc"));
+  const plate = parts.find((p) => p.type === "rain"), wants = f.kind === "dryer" ? parts.find((p) => p.type === "ntc" || p.type === "ptc") || plate : plate;
   const board = fixtures.find((x) => familyOf(x.kind) === "board");
   const mid = wants ? { x: (spot(wants.a).x + spot(wants.b).x) / 2, z: (spot(wants.a).z + spot(wants.b).z) / 2 } : board ? { x: board.dx, z: board.dz } : { x: f.dx, z: f.dz - 8 };
   for (const [ox, oz] of [[0, 0], [0, 2], [2, 0], [-2, 0], [0, -2], [3, 3], [-3, 3], [5, 0], [-5, 0], [8, 2], [-8, 2]]) {
@@ -1320,7 +1320,7 @@ function redrawSoon() {
 }
 
 /* ── the projects: a circuit diagram to build from ───────────── */
-const PART_NAMES = { solar: "a solar panel", switch: "a switch", button: "a push button", resistor: (p) => `a ${p.ohms >= 1000 ? p.ohms / 1000 + "k" : p.ohms} Ω resistor`, led: (p) => `a ${p.colour} LED`,
+const PART_NAMES = { nmos: "a MOSFET (2N7000)", ptc: "a PTC thermistor", solar: "a solar panel", switch: "a switch", button: "a push button", resistor: (p) => `a ${p.ohms >= 1000 ? p.ohms / 1000 + "k" : p.ohms} Ω resistor`, led: (p) => `a ${p.colour} LED`,
   buzzer: "a buzzer", motor: "a motor", pot: "a potentiometer", ldr: "an LDR (light sensor)", npn: "an NPN transistor", rain: "a rain sensor", ntc: "an NTC thermistor", spdt: "an SPDT switch", lamp: "a bulb" };
 /* a project's card shows its circuit diagram, or a picture of it built and working
    (img/projects/<id>.jpg, rendered from the reference build) with the holes each part goes in */
@@ -1362,6 +1362,11 @@ function stepWords(pj, st) {
     if (at === power.length - 1) return `Last, a wire from ${hole} back to the battery's − (the black stud). That closes the loop.`;
     return plus ? `Another wire from the battery's + (the red stud), to ${hole}.` : `A wire from ${hole} to the battery's − (the black stud).`;
   }
+  if (st.kind === "tools") {
+    const rain = "Put the shower on the table (in Weather, in the parts): its head hangs over the rain sensor. Tap its tap to open it";
+    const wind = `Put the hair dryer on the table${pj.tools.length > 1 ? " too" : " (in Weather, in the parts)"}. Tap its foot to plug it in, tap the socket's red switch, then tap the dryer for cool air and again for hot. Drag it to aim it at the ${pj.parts.some((p) => p.type === "ntc" || p.type === "ptc") ? "thermistor" : "sensor"}`;
+    return `${[pj.tools.includes("shower") && rain, pj.tools.includes("dryer") && wind].filter(Boolean).join(". ")}.`;
+  }
   if (st.kind === "iron") return "Pick up the soldering iron. Tap the station to plug it in, tap the socket's red switch, and wait for the station's light to turn green.";
   if (st.kind === "solder") return `Solder every hole with a leg or a wire end in it: tap ${perf.joints.join(", ")} with the iron. Each gets a bead of solder.`;
   if (st.kind === "bridge") return `Join the pads with solder bridges: drag the iron from ${perf.bridges.map((b) => b.replace("|", " to ")).join(", from ")}.`;
@@ -1369,6 +1374,7 @@ function stepWords(pj, st) {
 }
 function stepDone(pj, st) {
   if (st.kind === "try") return done.has(`pj:${pj.id}`);
+  if (st.kind === "tools") return pj.tools.every((k) => fixtures.some((f) => f.kind === k));
   if (st.kind === "iron") return ironsOn().some((f) => f.state === "ready");
   const perfOn = fixtures.find((f) => f.kind === "perf"), want = pj.fixtures?.find((f) => f.kind === "perf");
   if (st.kind === "solder") return !!perfOn && want.joints.every((j) => perfOn.joints?.includes(j));
@@ -1424,7 +1430,7 @@ function drawProjects() {
     ${pview === "guide" ? guideHtml(pj) : pview === "photo" ? `<img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}.jpg" width="1000" height="600" alt="${pj.title}, built on the ${pj.board === "perf" ? "perfboard" : "breadboard"} and working" />
     <ul class="cb-pholes">${holesOf(pj).map((r) => `<li>${r}</li>`).join("")}</ul>`
     : `<svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>`}
-    <p>You need ${pj.parts.some((p) => [p.a, p.b].some((h) => h && isPost(h))) ? "the 9 V battery, " : ""}wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${list.join(", ")}.</p>
+    <p>You need ${pj.parts.some((p) => [p.a, p.b].some((h) => h && isPost(h))) ? "the 9 V battery, " : ""}wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${list.join(", ")}${pj.tools ? `; and to try it, ${pj.tools.map((k) => `the ${IRON_NAMES[k]}`).join(" and ")}` : ""}.</p>
     ${pj.steps ? `<ol class="cb-psteps">${pj.steps.map((s) => `<li>${s}</li>`).join("")}</ol>` : ""}
     <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : `Build it from the ${pview === "photo" ? "picture" : pview === "guide" ? "steps" : "diagram"}, then press Simulate and try it.`}</p>
   </div>`;

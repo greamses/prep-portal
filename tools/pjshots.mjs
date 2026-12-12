@@ -2,16 +2,36 @@
 //   img/projects/<id>.jpg        the whole build, switched on and working
 //   img/projects/<id>/<n>.jpg    the build after step n of buildSteps(), the new part lit up
 // Usage (python -m http.server 8877 running at the repo root; playwright installed):
-//   node tools/pjshots.mjs [projectId] [--steps-only]
+//   node tools/pjshots.mjs [projectId ...] [--steps-only] [--resume=<minutes>]
+// --resume skips every picture already made in the last so many minutes (a slow computer may time out part way)
 import { chromium } from 'playwright';
 import fs from 'fs';
 import * as C from '../engineering/circuit-bench/js/circuit.js';
 
 const OUT = new URL('../engineering/circuit-bench/img/projects/', import.meta.url);
 const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+const resume = +(process.argv.find((a) => a.startsWith('--resume='))?.split('=')[1] || 0);
+const fresh = (file) => resume && fs.existsSync(file) && fs.statSync(file).size > 30000 && Date.now() - fs.statSync(file).mtimeMs < resume * 60000;
 const stepsOnly = process.argv.includes('--steps-only');
 // where a project works the other way round from ON: the door alarm sounds with the door open, the sunrise alarm in the light
-const SHOW = { dooralarm: { S: { on: false } }, sunrise: { L: { dark: false } } };
+const SHOW = { dooralarm: { S: { on: false } }, sunrise: { L: { dark: false } },
+  plant: { S: { wet: 0 } }, cutout: { P: { temp: 1 } } };
+/* a weather project is tried with the shower and the hair dryer: where they stand, hung over
+   the part each is for, and (in the working picture) how far open and how hot */
+const WEATHER = { plant: { flow: 0, air: 2 }, cutout: { flow: 0, air: 1 } };
+const ROW = { a: -5, b: -4, c: -3, d: -2, e: -1 };
+function toolsOf(pj, on) {
+  const over = (types) => { const q = pj.parts.find((x) => types.includes(x.type)), at = (h) => ({ x: +h.slice(1) - 15.5, z: ROW[h[0]] }); return q && { x: (at(q.a).x + at(q.b).x) / 2, z: at(q.a).z }; };
+  const plate = over(['rain']), therm = over(['ntc', 'ptc']), half = (v) => Math.round(v * 2) / 2, now = WEATHER[pj.id] || { flow: 2, air: therm ? 2 : 0 };
+  const put = (id, kind, dx, dz, to) => ({ id, kind, dx, dz, hx: half(to.x - dx), hz: half(to.z - dz) });
+  const side = plate && plate.x > 0 ? 6 : -3, out = [];
+  if (pj.tools.includes('shower')) out.push({ ...put('7', 'shower', side, 14.5, plate), flow: on ? now.flow : 0 });
+  if (pj.tools.includes('dryer')) {
+    const to = therm || plate; // it leans back, so both heads fit over the plate, as on the bench
+    out.push({ ...put('8', 'dryer', side > 0 ? -6 : 6, 15, to), air: on ? now.air : 0, plugged: on, live: on }, { id: '9', kind: 'socket', dx: side > 0 ? -18 : -13, dz: 15, on });
+  }
+  return out;
+}
 const ON = { switch: { on: true }, button: { on: true }, ldr: { dark: true }, rain: { wet: 2 }, ntc: { temp: 3 }, pot: { turn: 0.1 } };
 
 const br = await chromium.launch({ channel: 'chrome', args: ['--mute-audio', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -22,18 +42,24 @@ await p.route(/prepbot\.js|promo-popup|join-popup|premium-guard|login-guard/, (r
 await p.addInitScript(() => { if (window.speechSynthesis) window.speechSynthesis.speak = () => {}; });
 await p.goto('http://localhost:8877/engineering/circuit-bench/x.html').catch(() => 0);
 
-async function shoot(file, parts, fixtures, frame, { run = false, glow = null } = {}) {
-  await p.evaluate(({ parts, fixtures }) => localStorage.setItem('circuit-bench', JSON.stringify({ parts, burnt: [], done: [], nextId: 90, fixtures, nextFx: 2 })), { parts, fixtures });
+async function shoot(file, ...rest) {
+  if (fresh(file)) return 'made already';
+  for (let tries = 1; ; tries++) {
+    try { return await take(file, ...rest); } catch (e) { if (tries === 4) throw e; console.log('again:', e.message.split('\n')[0]); }
+  }
+}
+async function take(file, parts, fixtures, frame, { run = false, glow = null, tall = false } = {}) {
+  await p.evaluate(({ parts, fixtures }) => localStorage.setItem('circuit-bench', JSON.stringify({ parts, burnt: [], done: [], nextId: 90, fixtures, nextFx: 20, weather: true })), { parts, fixtures });
   await p.goto('http://localhost:8877/engineering/circuit-bench/', { waitUntil: 'domcontentloaded' });
   await p.waitForTimeout(7500);
   await p.waitForFunction(() => !!window.BABYLON?.Engine?.LastCreatedScene?.activeCamera, null, { timeout: 60000 }); // a slow load
   if (run) await p.click('#run').catch(() => {});
   await p.addStyleTag({ content: '[class*="cb-rail"],.cb-actions,.cb-message,.cb-diagram,.cb-back,.pp-about,nav,header,.cb-coder{visibility:hidden!important}' });
   // look down on the board and the battery, a little from the front; the same frame for every step
-  await p.evaluate(async ({ holes, glow }) => {
+  await p.evaluate(async ({ holes, glow, tall }) => {
     const { spot } = await import('/engineering/circuit-bench/js/bench.js');
     const xs = holes.map((h) => spot(h).x), zs = holes.map((h) => spot(h).z);
-    const x0 = Math.min(-25.5, ...xs), x1 = Math.max(...xs) + 2.5, z0 = Math.min(...zs) - 3, z1 = Math.max(...zs, 8) + 2;
+    const x0 = Math.min(-25.5, ...xs), x1 = Math.max(...xs) + 2.5, z0 = Math.min(...zs) - 3, z1 = Math.max(...zs, 8) + (tall ? 17 : 2);
     const sc = BABYLON.Engine.LastCreatedScene, cam = sc.activeCamera;
     cam.targetScreenOffset = new BABYLON.Vector2(0, 0);
     cam.target = new BABYLON.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2 + 0.5);
@@ -41,10 +67,17 @@ async function shoot(file, parts, fixtures, frame, { run = false, glow = null } 
     cam.radius = Math.max((x1 - x0) * 1.22, (z1 - z0) * 2.05);
     // the part this step adds, outlined in bright yellow (its own colours still show: a red wire stays red)
     if (glow) for (const m of sc.meshes) if (m.metadata?.part === glow && m.isEnabled()) { m.outlineColor = new BABYLON.Color3(1, 0.85, 0); m.outlineWidth = 0.12; m.renderOutline = true; }
-  }, { holes: frame, glow });
-  await p.waitForTimeout(run ? 2500 : 1200);
+  }, { holes: frame, glow, tall });
+  await p.waitForTimeout(run ? (tall ? 6000 : 2500) : 1200);
   const b = await p.evaluate(() => { const r = document.getElementById('bench').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
-  await p.screenshot({ path: file, type: 'jpeg', quality: run ? 82 : 74, clip: { x: b.x + (b.w - 1000) / 2, y: b.y + (b.h - 600) / 2, width: 1000, height: 600 } });
+  // a slow computer may not have drawn the scene yet: a bare picture is a tiny file, so wait and take it again
+  for (let look = 1; ; look++) {
+    await p.screenshot({ path: file, type: 'jpeg', quality: run ? 82 : 74, clip: { x: b.x + (b.w - 1000) / 2, y: b.y + (b.h - 600) / 2, width: 1000, height: 600 } });
+    if (fs.statSync(file).size > 30000) break;
+    fs.unlinkSync(file);
+    if (look === 12) throw new Error('nothing drawn');
+    await p.waitForTimeout(2500);
+  }
   return run ? (await p.textContent('#message')).slice(0, 80) : '';
 }
 
@@ -58,7 +91,7 @@ for (const pj of C.PROJECTS) {
     const working = pj.parts.map((q) => ({ ...q, ...(ON[q.type] || {}) }));
     if (pj.id === 'stairs') working.forEach((q) => { if (q.type === 'spdt') q.on = true; });
     for (const [id, ch] of Object.entries(SHOW[pj.id] || {})) Object.assign(working.find((q) => q.id === id), ch);
-    console.log(pj.id.padEnd(10), await shoot(whole.pathname.slice(1), working, fixturesOf({ joints: true, bridges: true }), frame, { run: true }));
+    console.log(pj.id.padEnd(10), await shoot(whole.pathname.slice(1), working, [...fixturesOf({ joints: true, bridges: true }), ...(pj.tools ? toolsOf(pj, true) : [])], frame, { run: true, tall: !!pj.tools }));
   }
   const dir = new URL(`${pj.id}/`, OUT);
   fs.mkdirSync(dir, { recursive: true });
@@ -67,7 +100,7 @@ for (const pj of C.PROJECTS) {
     const file = new URL(`${i + 1}.jpg`, dir).pathname.slice(1);
     if (st.kind === 'try') { fs.copyFileSync(whole, file); continue; }
     if (st.kind === 'iron') { fs.copyFileSync(new URL(`${i}.jpg`, dir), file); continue; } // nothing new on the board yet
-    await shoot(file, pj.parts.filter((q) => st.show.includes(q.id)), fixturesOf(st), frame, { glow: st.add || null });
+    await shoot(file, pj.parts.filter((q) => st.show.includes(q.id)), [...fixturesOf(st), ...(st.kind === 'tools' ? toolsOf(pj, false) : [])], frame, { glow: st.add || null, tall: st.kind === 'tools' });
   }
   console.log(pj.id.padEnd(10), steps.length, 'steps');
 }

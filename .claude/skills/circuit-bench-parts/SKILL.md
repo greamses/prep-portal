@@ -122,3 +122,5 @@ Update this list as batches land.
 - weather.js follows every drop and lands it in the same filled cubes; `bench.weather(dt, parts)` returns hits per part id. main `weatherStep()` turns hits into `part.wet` (continuous 0–2, `rainOhms`, `rainWord`), dries it, and sets a thermistor's `part.c` (°C, `tempOfPart`, `thermWord`). `follow(ids)` = `update({ only })`: re-solve and relight only what changed.
 - The plate's beads are made once and sized by `models.setWet`. `models.water()` is a StandardMaterial whose Fresnel opacity is ADDED to alpha (keep alpha ~0.02).
 - Shadows refresh only after `stirred()`, and the glow layer is off when nothing is lit: call `stirred()` from anything new that changes the scene.
+- Projects tried with the weather tools carry `tools: ["shower", "dryer"]`: the guide gets a step for them, and tools/pjshots.mjs stands them on the table in the pictures.
+- tools/pjshots.mjs: on a slow computer pass a few ids at a time with `--resume=<minutes>`. It waits out bare pictures (under 30 KB) and retries a page that will not load.
