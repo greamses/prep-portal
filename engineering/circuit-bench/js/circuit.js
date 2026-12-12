@@ -135,6 +135,8 @@ let COUNT = new Map(); // a multicell holder's id → how many cells are in it
 let PSU_V = new Map(); // a power supply's id → the volts it is set to
 let FGEN_M = new Map(); // a function generator's id → which of FGEN.modes it is on
 let INPUTS = new Map(); // a logic trainer's id → its four switches, on or off
+let JOINTS = new Map(); // a perfboard's id → the holes that have been soldered
+let PADS = new Map(); // a perfboard's id → hole → the pad it is bridged to (one hole stands for each joined group)
 /** Which kind each board, battery and controller on the table is: [{ id, kind, cuts }]. */
 export function setSupplies(fixtures) {
   SUPPLY = new Map(fixtures.map((f) => [`${familyOf(f.kind)}:${f.id}`, f.kind]));
@@ -144,6 +146,25 @@ export function setSupplies(fixtures) {
   FGEN_M = new Map(fixtures.filter((f) => f.kind === "fgen").map((f) => [f.id, f.mode ?? 0]));
   INPUTS = new Map(fixtures.filter((f) => f.kind === "logic").map((f) => [f.id, f.inputs || [false, false, false, false]]));
   TRAINERS = fixtures.filter((f) => f.kind === "logic").map((f) => f.id);
+  JOINTS = new Map(fixtures.filter((f) => f.kind === "perf").map((f) => [f.id, new Set(f.joints || [])]));
+  PADS = new Map(fixtures.filter((f) => f.kind === "perf").map((f) => {
+    const boss = new Map(), find = (h) => { while (boss.has(h) && boss.get(h) !== h) h = boss.get(h); return h; };
+    for (const pair of f.bridges || []) { const [a, b] = pair.split("|"); const x = find(a), y = find(b); if (x !== y) boss.set(x, y); }
+    return [f.id, new Map([...boss.keys()].map((h) => [h, find(h)]))];
+  }));
+}
+/** a hole on a perfboard: a leg in it joins nothing until it is soldered */
+export const needsSolder = (hole) => !isPost(hole) && boardKind(hole) === "perf";
+export const isSoldered = (hole) => !!JOINTS.get(fxOf(hole))?.has(localOf(hole));
+/* the parts, with each leg resting unsoldered in a perfboard hole marked as touching nothing */
+function dried(parts) {
+  if (!JOINTS.size) return parts;
+  return parts.map((p) => {
+    const dry = new Set(rawLegs(p).map((l) => l.hole).filter((h) => needsSolder(h) && !isSoldered(h)));
+    if (!dry.size) return p;
+    const q = { ...p, dry };
+    return { ...q, a: dryMark(q, p.a), b: p.b && dryMark(q, p.b) };
+  });
 }
 /** which kind of board a hole is on: "board", "strip" or "perf" */
 export const boardKind = (hole) => SUPPLY.get(`board:${fxOf(hole)}`) || "board";
@@ -222,9 +243,16 @@ export const gatesOf = (spec) => {
   return spec.gate ? all.filter((n) => n.endsWith("Y")).sort().map((y) => [y, ...all.filter((n) => n[0] === y[0] && n !== y).sort()]) : [];
 };
 export const chipSpan = (chip) => (CHIPS[chip] || CHIPS.and).front.length;
-const holeAt = (h) => /^([a-z]+)(\d+)$/.exec(localOf(h || ""));
+const holeAt = (h) => /^([a-z]+)(\d+)$/.exec(localOf(h || "").split("~")[0]);
+/* A leg resting in a perfboard hole that has not been soldered touches nothing: inside
+   the solver it is given a hole of its own, "<hole>~<part id>" (see dried, nodeOf). */
+const dryMark = (p, hole) => { const base = hole.split("~")[0]; return p.dry?.has(base) ? `${base}~${p.id}` : base; };
 /** every leg of a part: [{ hole, pin }] (pin: its name on a chip; C, B, E on a transistor) */
 export function legsOf(p) {
+  const legs = rawLegs(p);
+  return p.dry ? legs.map((l) => ({ ...l, hole: dryMark(p, l.hole) })) : legs;
+}
+function rawLegs(p) {
   if (p.type === "chip") {
     const spec = CHIPS[p.chip] || CHIPS.and, m = holeAt(p.a), fx = fxOf(p.a);
     if (!m) return [];
@@ -382,8 +410,8 @@ export const FUSE = { ohms: 0.1, blows: 1 }; // amps
 const meterOhms = (p) => (p.type in METERS ? METERS[p.type].ohms : p.type === "fuse" ? FUSE.ohms : p.type === "breaker" ? BREAKER.ohms : null);
 /** the hole a potentiometer's wiper sits in: half way between its two ends */
 export function wiper(p) {
-  const m = /^([a-z]+)(\d+)$/.exec(localOf(p.a)), n = /^([a-z]+)(\d+)$/.exec(localOf(p.b));
-  return m && n ? inFx(fxOf(p.a), m[1] + Math.round((+m[2] + +n[2]) / 2)) : null;
+  const m = holeAt(p.a), n = holeAt(p.b);
+  return m && n ? dryMark(p, inFx(fxOf(p.a), m[1] + Math.round((+m[2] + +n[2]) / 2))) : null;
 }
 const closes = (p) => p.type === "wire" || ((p.type === "switch" || p.type === "button") && p.on);
 const R_PIN = 25, PIN_VOLTS = 5, SIGNAL = ["u2", "u3", "u4", "u5"];
@@ -399,9 +427,12 @@ export const kindOfHole = (hole) => (localOf(hole).startsWith("bat") ? "battery"
 export const LED_MAX = 0.03; // amps; more than this and it burns out
 
 export function nodeOf(hole) {
+  if (hole.includes("~")) return `dry:${hole}`; // an unsoldered leg: on its own
   if (isPost(hole)) return hole;
   const fx = fxOf(hole), h = localOf(hole), kind = boardKind(hole);
-  if (kind === "perf" || kind === "snap" || kind === "spring") return inFx(fx, `P${h}`);
+  // a perfboard's pads are each on their own, unless a solder bridge joins them
+  if (kind === "perf") return inFx(fx, `P${PADS.get(fx)?.get(h) || h}`);
+  if (kind === "snap" || kind === "spring") return inFx(fx, `P${h}`);
   if (kind === "pcb") {
     const plane = /^([tb])([pn])\d+$/.exec(h);
     return plane ? inFx(fx, plane[2] === "p" ? "VCC" : "GND") : inFx(fx, `P${h}`);
@@ -688,6 +719,7 @@ function chipState(p, V, pins, latch = null) {
 const sameOuts = (a, b) => (!a || !b ? !a === !b : a.size === b.size && [...a].every(([k, v]) => b.get(k) === v));
 
 function steady(all, burnt, pins, dyn) {
+  all = dried(all);
   const parts = opened(all.filter((p) => !(BREAKS.has(p.type) && burnt.has(p.id)))); // a blown fuse, a burnt chip: a gap
   const valves = parts.filter((p) => oneWay(p) && !burnt.has(p.id));
   const npns = parts.filter((p) => BJTS.has(p.type)), mosfets = parts.filter((p) => p.type === "nmos"), chips = parts.filter((p) => p.type === "chip" && p.chip !== "nano");
@@ -1103,6 +1135,10 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
     const m = /^e(\d+)$/.exec(localOf(hole));
     return m && nodeOf(hole) === nodeOf(inFx(fxOf(hole), `f${m[1]}`));
   }));
+  // legs resting unsoldered in a perfboard touch nothing: say so when nothing works
+  const unsoldered = parts.flatMap(legHoles).filter((h) => needsSolder(h) && !isSoldered(h));
+  const alive = lit(res).length || [...res.loads.values()].some((l) => Math.abs(l.current) > 0.001);
+  if (unsoldered.length && !alive) return say("warn", `${unsoldered.length === 1 ? "1 leg on the perfboard is" : `${unsoldered.length} legs on the perfboard are`} not soldered: a leg just resting in a hole touches nothing. Pick the soldering iron and tap each hole with a leg in it. Then join pads side by side with a solder bridge: drag the iron from one hole to the next.`);
   if (bridged) return say("warn", `The ${CHIPS[bridged.chip].name} is on a stripboard, and each copper strip runs under the chip from a leg on one side to the leg opposite: every pair of legs is joined. Pick the track cutter and tap each of the chip's legs: it cuts the strip in the middle, under the chip, so the two sides are kept apart.`);
   if (!res.settled && parts.some((p) => p.type === "chip")) return say("info", "The gates keep switching each other on and off: an output is fed back round to its own input, so it never settles. A real circuit like this flickers far too fast to see.");
   if (res.short) return say("warn", "Short circuit! The current can go straight from + back to − with nothing in the way. Take that wire out: a real battery would get very hot.");
@@ -1181,7 +1217,7 @@ export function explain(parts, res, burnt = new Set(), pins = {}) {
   const how = kinds.size !== 1 ? "Holes a to e in one column are joined, and so are f to j." : {
     board: "Holes a to e in one column are joined, and so are f to j.",
     strip: "On a stripboard every hole down a column is joined by its copper strip, unless it has been cut.",
-    perf: "On a perfboard no two holes are joined: a wire must join every pair of legs that should meet.",
+    perf: "On a perfboard no two pads are joined: solder each leg, then drag the soldering iron between pads side by side to bridge them (a wire can carry a joint further).",
     pcb: "On this PCB only the rails are joined (VCC, GND); every other pad needs a wire.",
     snap: "On a peg board, leads are joined only when they clip onto the same peg.",
     spring: "On a spring board, leads are joined only when they are pushed into the same spring.",

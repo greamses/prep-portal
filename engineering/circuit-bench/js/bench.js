@@ -104,14 +104,14 @@ export function createBench(canvas, B) {
     }
     return node;
   }
-  /* a stripboard's cuts ride on its node; made again when they change */
+  /* a stripboard's cuts, a perfboard's solder joints and bridges ride on its node; made again when they change */
   const cutsDrawn = new Map(); // key → { said, meshes }
   function cutMarks(f) {
-    const key = fxKey(f), said = (f.cuts || []).join(",");
+    const key = fxKey(f), said = [f.cuts, f.joints, f.bridges].map((l) => (l || []).join(",")).join(";");
     const had = cutsDrawn.get(key);
     if (had?.said === said) return;
     had?.meshes.forEach((m) => m.dispose());
-    const meshes = (f.cuts || []).flatMap((c) => models.cutMark(c));
+    const meshes = [...(f.cuts || []).flatMap((c) => models.cutMark(c)), ...(f.joints || []).flatMap((j) => models.solderMark(j)), ...(f.bridges || []).flatMap((b) => models.bridgeMark(b))];
     for (const m of meshes) { m.parent = nodes.get(key); m.isPickable = false; }
     cutsDrawn.set(key, { said, meshes });
   }

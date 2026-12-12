@@ -45,12 +45,13 @@ const TOOLS = {
   dmm: "A digital multimeter. Tap it to turn its dial: V goes across a part, mA in the path of the current, Ω across a part with the power off. Red lead is +.",
   board: "A breadboard: a–e of each column are joined underneath, so are f–j, and each long + and − rail. Tap it to swap your board for one, or drag it onto the table for another.",
   strip: "A stripboard: a copper strip runs the whole length of each column, joining every hole in it. Cut a strip with the track cutter to break it. Tap it to swap your board for one, or drag it onto the table for another.",
-  perf: "A perfboard: every hole has its own copper pad and nothing joins them. Join holes with wires (on a real one, with solder). Tap it to swap your board for one, or drag it onto the table for another.",
+  perf: "A perfboard: every hole has its own copper pad and nothing joins them. Solder each leg with the soldering iron, then bridge pads side by side with solder, or with a wire. Tap it to swap your board for one, or drag it onto the table for another.",
   pcb: "A printed circuit board: gold pads under a green mask. Its + rails are joined by one copper layer inside the board (VCC) and its − rails by another (GND); every other pad is on its own, so join them with wires. Tap it to swap your board for one.",
   snap: "A peg board: every peg is a join of its own, and many leads may clip onto one peg: they are all joined there. Tap it to swap your board for one.",
   spring: "A spring-terminal board: push leads between a spring's coils. Every lead in one spring is joined; springs are joined only by wires. Tap it to swap your board for one.",
   logic: "A logic trainer: a breadboard with its own 5 V on the rails, four switches (IN 1–4) that make a post high (5 V, 1) or low (0 V, 0), and four lamps (OUT 1–4) that light when their post is high. Tap a switch to flip it. Tap it to swap your board for one.",
   cells: "A holder for four AA cells in a row: 1.5 V each, so 6 V with all four. Tap it on the table to take a cell out or put one back (1 to 4 cells: 1.5 to 6 V).",
+  iron: "The soldering iron, for a perfboard: tap a hole to solder the leg in it to its copper pad (tap again to take the solder off). Drag it from one hole to the hole next to it to run a solder bridge, which joins the two pads. A leg that is not soldered touches nothing.",
   cutter: "The track cutter: tap a hole on a stripboard to drill the copper away round it, so the strip stops there. Tap a cut again to mend it. Tap a chip's leg to cut the strip in the middle, under the chip.",
   battery: "Another 9 V battery. Drag it onto the table, or tap it to put it in a space. Two in a row (+ of one to − of the next) give 18 V.",
   uno: "Another controller board. Drag it onto the table, or tap it to put it in a space. Your code runs on every controller.",
@@ -510,7 +511,7 @@ function addFixture(kind, dx, dz) {
   bench.setFixtures(fixtures);
   update({ quiet: true });
   say({ board: "Another breadboard is on the table. Its holes work just like the first one's.",
-    strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own, so join them with wires.",
+    strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own. Solder the legs with the soldering iron and bridge the pads.",
     pcb: "A printed circuit board is on the table: its + rails are VCC, its − rails GND.", snap: "A peg board is on the table.", spring: "A spring-terminal board is on the table.",
     logic: "A logic trainer is on the table: 5 V on its rails, four switches and four lamps.", fgen: "A function generator is on the table, making a 1 Hz sine wave. Wire its + and − posts to a board, with a resistor and an LED. Tap it to change the wave.", psu: "A bench power supply is on the table, set to 5 V. Tap it to turn the knob; wire its red + and black − posts to a board.", cells: "A holder of four AA cells (6 V) is on the table. Tap it to take cells out.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
     esp: "A 3.3 V controller is on the table. Your code runs on it too: its pins switch to 3.3 V.", aa3: "A 4.5 V pack of AA cells is on the table. Wire its + and − to a board to use it.", coin: "A 3 V coin cell is on the table. Wire its + and − to a board to use it." }[kind]);
@@ -533,6 +534,7 @@ function swapBoard(kind) {
   f.kind = kind;
   if (clash(f)) { Object.assign(f, keep); return say(`The ${BOARD_NAMES[kind]} is bigger and would sit on top of something else. Move things apart, or drag it onto an empty space.`, "warn"); }
   if (kind !== "strip") delete f.cuts;
+  if (kind !== "perf") { delete f.joints; delete f.bridges; }
   if (kind !== "logic") delete f.inputs;
   // a leg left in a stacked board's peg with another leg is fine there, but not on other boards
   if (STACKED.has(was) && !STACKED.has(kind)) {
@@ -544,12 +546,45 @@ function swapBoard(kind) {
   say(`The ${BOARD_NAMES[was]} is swapped for a ${BOARD_NAMES[kind]}, and every part is in the same holes. ${{
     board: "Now a–e of each column are joined, so are f–j, and the long rails.",
     strip: "Now every hole down a column is joined by its copper strip, right across the middle: cut strips with the track cutter where they must not join.",
-    perf: "Now no two holes are joined: run wires between the legs that must meet.",
+    perf: "Now no two holes are joined: solder each leg with the soldering iron, and bridge the pads that must meet.",
     pcb: "Now the + rails are all one (VCC) and the − rails all one (GND); every other pad is on its own.",
     snap: "Now every peg is its own join, and leads clipped on the same peg are joined.",
     spring: "Now every spring is its own join, and leads pushed into the same spring are joined.",
     logic: "It has its own 5 V on the rails, four input switches and four lamps.",
   }[kind]}`);
+}
+
+/* the soldering iron on a perfboard hole: solder it, or take the solder off */
+const perfOf = (hole) => !isPost(hole) && fixtures.find((x) => x.id === fxOf(hole) && x.kind === "perf");
+function solderAt(hole) {
+  const f = perfOf(hole);
+  if (!f) return say("The soldering iron is for the perfboard's holes. Swap your board for a perfboard first (the boards are in the parts).", "warn");
+  const at = localOf(hole), joints = new Set(f.joints || []);
+  if (joints.has(at)) {
+    joints.delete(at);
+    f.bridges = (f.bridges || []).filter((b) => !b.split("|").includes(at)); // the bridges were solder too
+  } else joints.add(at);
+  const on = joints.has(at);
+  f.joints = [...joints];
+  bench.setFixtures(fixtures);
+  update({ quiet: true });
+  const leg = taken(hole);
+  if (!running) say(on ? (leg ? `Hole ${at} is soldered: the leg in it is joined to its copper pad. Drag the iron to a hole beside it to bridge the two pads.` : `Pad ${at} has solder on it, but no leg. Bridge it to a pad beside it, or put a leg in it.`) : `The solder is off hole ${at}${leg ? ": its leg is loose and touches nothing" : ""}.`);
+}
+function bridgeAt(from, to) {
+  const f = perfOf(from);
+  if (!f || !to || perfOf(to) !== f) return say("A solder bridge joins two holes side by side on the perfboard.", "warn");
+  if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([c, r]) => shift(from, c, r) === to)) return say("A solder bridge only reaches the hole right next to it. For a longer join, bridge hole by hole, or use a wire.", "warn");
+  const a = localOf(from), b = localOf(to), key = [a, b].sort().join("|");
+  const joints = new Set(f.joints || []), bridges = new Set(f.bridges || []);
+  const off = bridges.has(key);
+  if (off) bridges.delete(key);
+  else { bridges.add(key); joints.add(a); joints.add(b); } // a bridge is solder on both pads
+  f.joints = [...joints];
+  f.bridges = [...bridges];
+  bench.setFixtures(fixtures);
+  update({ quiet: true });
+  if (!running) say(off ? `The bridge between ${a} and ${b} is gone: the two pads are apart again.` : `A solder bridge joins pads ${a} and ${b}: whatever is soldered in one is joined to the other.`);
 }
 
 /* the track cutter on a stripboard hole: cut the copper there, or mend a cut */
@@ -666,6 +701,8 @@ function pointerDown(e) {
   if (!bench || e.button > 0) return;
   const hit = bench.at(e.clientX, e.clientY);
   down = { x: e.clientX, y: e.clientY, hit, moved: false };
+  // the soldering iron works on the hole, whatever is in it: a tap solders, a drag to the next hole bridges
+  if (tool === "iron" && hit.hole && !isPost(hit.hole)) { down.iron = hit.hole; bench.hold(true); return; }
   if (!hit.part && hit.fixture) {
     // a board, battery or controller is picked up to be moved
     const f = fixtures.find((x) => fxKey(x) === hit.fixture), g = bench.ground(e.clientX, e.clientY);
@@ -702,6 +739,7 @@ function pointerMove(e) {
   // a finger wobbles: holding a button down, it may wander further before it counts as a drag
   const slack = down.button ? (e.pointerType === "touch" ? 24 : 14) : 8;
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > slack) { down.moved = true; clearTimeout(down.lift); }
+  if (down.iron) return;
   if (down.fixture && down.moved) {
     const F = down.fixture, f = fixtures.find((x) => fxKey(x) === F.key), g = bench.ground(e.clientX, e.clientY);
     if (!f || !g) return;
@@ -724,12 +762,16 @@ function pointerMove(e) {
 
 function pointerUp(e) {
   if (!down) return;
-  const { hit, moved: dragged, fixture: carried } = down;
+  const { hit, moved: dragged, fixture: carried, iron } = down;
   clearTimeout(down.lift);
   down = null;
   bench.hold(false);
   bench.preview(null);
   $("parts").classList.remove("is-home");
+  if (iron) {
+    const to = dragged ? bench.at(e.clientX, e.clientY).hole : iron;
+    return to === iron ? solderAt(iron) : bridgeAt(iron, to);
+  }
   if (carried) {
     const f = fixtures.find((x) => fxKey(x) === carried.key);
     if (!dragged && f?.kind === "fgen") {
@@ -1184,7 +1226,7 @@ $("view").addEventListener("click", () => fitStage());
 /* the tray shows the models themselves */
 const SAMPLES = () => allKeys().map((key, i) => {
   const type = key.dataset.tool;
-  if (type === "cutter") return null; // drawn, not made in 3D
+  if (type === "cutter" || type === "iron") return null; // drawn, not made in 3D
   if (FIXTURES[type]) return { key: i, fixture: type };
   if (straddles(type)) return { key: i, part: { ...newPart(type, "e12", `f${12 + STRADDLE[type](variantOf(key)) - 1}`, variantOf(key)), id: "sample" } };
   return { key: i, part: { ...newPart(type, "e12", `e${12 + (type === "wire" ? 3 : SPAN[type])}`, variantOf(key)), id: "sample" } };
@@ -1198,7 +1240,7 @@ async function paintTray() {
   const missing = new Set();
   await Promise.all(keys.map((key, i) => new Promise((done) => {
     const img = key.querySelector("img");
-    if (key.dataset.tool === "cutter") return done();
+    if (key.dataset.tool === "cutter" || key.dataset.tool === "iron") return done();
     if (fresh) { missing.add(i); return done(); }
     img.onload = () => done();
     img.onerror = () => { missing.add(i); done(); };

@@ -93,3 +93,9 @@ Update this list as batches land.
 - `js/languages.js`: LANGS.ino / .py / .js each `write(steps)` and `read(text)` (throws CodeError with .line). Reading covers ONLY what the blocks can say; a new block type must be added to all three writers AND readers, plus `toBlocks()`. Node round-trip test: scratchpad lang.mjs.
 - The code sheet (`#codePane.cb-coder`) slides up full width (`--coder` height); `.is-coding` lifts the actions bar, diagram and rails above it. Blocks ⇄ typed code via #viewBlocks/#viewText; `lang` and `typing` are saved.
 - PROJECTS (circuit.js): `parts` = a tested reference build, `draw` = hand layout for `drawSchematic` (diagram.js), `works(parts, burnt, pins)` flips the input both ways. Done ids are `pj:<id>` in `done`.
+
+## Soldering iron (perfboard)
+- Tool key `data-tool="iron"` (img/iron.svg), drawn only (skipped in SAMPLES/paintTray like the cutter).
+- A perfboard fixture carries `joints` (soldered holes) and `bridges` ("a3|a4", neighbours only). setSupplies builds JOINTS + PADS (union-find of bridged pads); nodeOf("perf") maps a hole to its pad group.
+- steady() runs `dried(parts)`: every leg resting in an unsoldered perf hole is renamed `<hole>~<partId>` (legsOf/wiper apply `p.dry`), and nodeOf gives it a node of its own. So nothing on a perfboard conducts until it is soldered AND bridged (or wired).
+- main.js: tap = solderAt (toggle; removing a joint removes its bridges), drag to a neighbour = bridgeAt. models.solderMark / bridgeMark ride on the board node via cutMarks().

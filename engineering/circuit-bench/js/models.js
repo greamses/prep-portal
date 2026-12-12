@@ -575,6 +575,30 @@ export function createModels(scene, B) {
     return out;
   }
 
+  /* a soldered joint on a perfboard: a bright, flattened bead of solder round the hole */
+  const solderMat = () => mat("#d7dbe0", { metal: 0.95, rough: 0.18 });
+  const padAt = (local) => { const m = /^([a-z]+)(\d+)$/.exec(local); return V(xOf(+m[2]), TOP, ROWS[m[1]]); };
+  function solderMark(local) {
+    const at = padAt(local);
+    const bead = B.MeshBuilder.CreateSphere("solder", { diameter: 0.64, segments: 12 }, scene);
+    bead.scaling.y = 0.42;
+    bead.position = at.add(V(0, 0.05, 0));
+    bead.material = solderMat();
+    return [bead];
+  }
+  /* a solder bridge: a ridge of solder run from one pad to the next, joining them */
+  function bridgeMark(pair) {
+    const [a, b] = pair.split("|").map(padAt), mid = a.add(b).scale(0.5), len = b.subtract(a).length();
+    const ridge = B.MeshBuilder.CreateCapsule("bridge", { radius: 0.17, height: len + 0.34, tessellation: 12 }, scene);
+    ridge.rotation.z = Math.PI / 2;
+    ridge.rotation.y = -Math.atan2(b.z - a.z, b.x - a.x);
+    ridge.scaling.y = 1;
+    ridge.scaling.z = 0.5; // flattened onto the board
+    ridge.position = mid.add(V(0, 0.05, 0));
+    ridge.material = solderMat();
+    return [ridge];
+  }
+
   /* ── the 4.5 V pack: three AA cells in a black holder ──────── */
   function terminal(at, plus, out) {
     // a stud to clip a wire on: a coloured collar and a bright screw top
@@ -2487,5 +2511,5 @@ export function createModels(scene, B) {
       : kind === "logic" ? trainer(f) : solderBoard(kind);
   }
 
-  return { psuScreen, mat, box, table, board, anyBoard, solderBoard, cutMark, battery, controller, part, lcd, painted, slab };
+  return { psuScreen, mat, box, table, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, lcd, painted, slab };
 }
