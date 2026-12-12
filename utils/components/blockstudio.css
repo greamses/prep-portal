@@ -1078,61 +1078,395 @@ header {
 .overlay-panel > .pp-receipt__paper::before,
 .overlay-panel > .pp-receipt__paper::after { opacity: 0.5; }
 
-/* ── the full-screen note, and the dress it puts on ───────────────────────── */
-.pp-studio-fs {
-  position: absolute;
-  right: 12px;
-  display: inline-flex;
+
+/* ═══════════════════════════════════════════════
+   THE WORKBENCH
+   -----------------------------------------------
+   blockstudio-ui.js builds the parts; this lays them out.
+
+     one STUDIO BAR   name · modes · actions (the old name-only header goes)
+     a NAMED RAIL     every square has its word under it
+     THE DOCK         >= 1024px: preview over code, beside the blocks
+     a DRAWER         640-1023px: the tabs open a sheet over the right of
+                      the canvas, so the blocks stay in sight
+     TABS             < 640px: the sheet covers the canvas, as before
+
+   The numbers the dock is drawn from (--pp-dock-w, --pp-dock-split) are set
+   on .workspace-area by the script, because the user can drag both.
+   ═══════════════════════════════════════════════ */
+
+/* ── one bar, not three ─────────────────────────────────────────────────── */
+#main-header { display: none !important; }
+.app, #editor-view { top: var(--site-nav-h); }
+
+.editor-header {
+  height: 52px;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+}
+.pp-studio-title {
+  justify-self: start;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  font-weight: var(--weight-bold, 700);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.pp-studio-actions {
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lang-toggler {
+  display: flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px 6px;
-  border: 0;
-  border-radius: 0;
-  background: var(--pp-note-bg, #c8f0c0);
-  color: #14130f;
-  font-family: "Shantell Sans", "Segoe Print", "Bradley Hand", cursive;
+  padding: 0;
+  background: none !important;
+}
+.lang-toggler button { padding: 6px 16px; }
+.pp-studio-fs {
+  width: 36px;
+  height: 36px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+}
+#btn-extensions {
+  width: 34px;
+  padding: 6px 0;
+  display: inline-grid;
+  place-items: center;
+}
+@media (max-width: 720px) {
+  .editor-header { grid-template-columns: auto 1fr auto; padding: 0 8px; gap: 8px; }
+  .pp-studio-title { display: none; }
+  .lang-toggler { grid-column: 2; justify-self: center; }
+  .lang-toggler button { padding: 6px 10px; }
+}
+
+/* ── the rail, with its words ───────────────────────────────────────────── */
+.sidebar-container { gap: 2px; padding: 8px 0; }
+.side-item { width: 66px; padding: 6px 0 5px; }
+.side-sq { width: 40px; height: 40px; }
+.side-sq svg { width: 20px; height: 20px; }
+.side-label {
+  margin-top: 5px;
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--text-secondary);
+}
+.side-label:empty { display: none; }
+.side-item.active .side-label { color: var(--ink); font-weight: 700; }
+.side-item.active::before { top: 12px; height: 28px; width: 3px; left: 0; }
+.side-item:focus-visible { outline: 2px solid var(--accent-secondary); outline-offset: -2px; }
+
+/* ── the sheets: receipts that hold their place ─────────────────────────── */
+/* components.css gives .pp-receipt position:relative; the panels are placed
+   absolutely, and the receipt rule (loaded later, by the loader) was winning,
+   which is why the sheets collapsed to a single line. */
+.overlay-panel.pp-receipt { position: absolute; }
+
+.browser-bar, .code-toolbar {
+  height: 40px;
+  gap: 8px;
+  padding: 0 8px 0 14px;
+}
+.browser-bar .win-dot { display: none; }
+.browser-bar .url-pill { display: none; }
+.pp-dock-name,
+.code-toolbar .file-name {
+  flex: 1;
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
-  cursor: pointer;
-  transform: rotate(-1.6deg);
-  box-shadow: 0 1px 1px rgba(20, 19, 15, 0.1), 4px 6px 10px -4px rgba(20, 19, 15, 0.3);
-  transition: transform 0.18s ease;
+  letter-spacing: 0.02em;
+  color: var(--ink);
 }
-.pp-studio-fs::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  left: 50%;
+.code-toolbar > span[style*="flex"] { display: none; }
+#code-line-count { font-size: 0.66rem; color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.pp-dock-btn {
   width: 30px;
-  height: 11px;
-  transform: translateX(-50%) rotate(-3.5deg);
-  background: rgba(255, 255, 255, 0.45);
-  box-shadow: 0 1px 2px rgba(20, 19, 15, 0.14);
-  pointer-events: none;
+  height: 30px;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text-secondary);
+  /* .pp-plain: a sheet's own small controls are glyphs on the paper, like
+     the full-screen icon, not notes stuck over the file name */
+  background: none;
+  border: 0 !important;
+  border-radius: 0;
+  transition: background var(--transition-fast, 0.15s) ease, color var(--transition-fast, 0.15s) ease;
 }
-.pp-studio-fs:hover { transform: rotate(-1.6deg) translateY(-2px); }
-.pp-studio-fs b { font-weight: 700; }
-@media (max-width: 620px) { .pp-studio-fs b { display: none; } }
+.pp-dock-btn:hover { background: rgba(42, 39, 35, 0.07); color: var(--ink); }
+.pp-dock-btn:focus-visible { outline: 2px solid var(--accent-secondary); outline-offset: 1px; }
+.pp-dock-btn svg { transition: transform var(--transition-base, 0.2s) ease; }
+/* the fold arrow points the way the sheet will go */
+.pp-dock-fold[aria-expanded="false"] svg { transform: rotate(180deg); }
+/* folding is a dock thing: the tabs and the drawer have no use for it */
+html:not(.pp-studio-dock) .pp-dock-fold { display: none; }
 
-/* THE CANVAS, FULL SCREEN. Everything that is not blocks steps out of the
-   way: the site's nav, the studio's header, the mode bar and the tabs. The
-   note itself stays, because it is the way back. */
-html.pp-studio-full .site-nav,
-html.pp-studio-full #main-header,
-html.pp-studio-full .bottom-tabs { display: none !important; }
-html.pp-studio-full #editor-view { top: 0 !important; bottom: 0 !important; }
-html.pp-studio-full .editor-header {
+#code-output, #line-nums { font-size: 0.76rem; line-height: 1.7; }
+#code-output::selection, #code-output *::selection { background: rgba(244, 201, 93, 0.45); }
+.preview-empty p { font-size: 0.74rem; line-height: 1.6; color: var(--text-secondary); }
+.preview-empty .empty-icon { width: 64px; height: 64px; opacity: 0.7; }
+#preview-iframe { background: #fff; }
+
+/* ── the bottom tabs: a small row of notes, not a floor of them ─────────── */
+.bottom-tabs {
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+}
+.bottom-tabs::before, .bottom-tabs::after { display: none; }
+.tab-btn {
+  flex: 0 1 96px;
+  height: 38px;
+  flex-direction: row;
+  gap: 0;
+}
+.tab-btn svg { display: block; }
+.tab-btn.active::after { display: none; }
+
+/* ── the drawer (640-1023px): a sheet over the right of the canvas ──────── */
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .overlay-panel {
+    left: auto;
+    right: 12px;
+    top: 12px;
+    bottom: 12px;
+    width: min(560px, 62%);
+    margin-left: 0;
+  }
+}
+
+/* ── the dock (>= 1024px) ───────────────────────────────────────────────── */
+html.pp-studio-dock .bottom-tabs { display: none; }
+html.pp-studio-dock .blockly-container { right: var(--pp-dock-w, 38%); }
+
+.pp-dock-bed, .pp-dock-grip { display: none; }
+html.pp-studio-dock .pp-dock-bed {
+  display: block;
   position: absolute;
   top: 0;
-  left: 0;
   right: 0;
-  height: 44px;
-  background: transparent;
-  border: 0;
-  pointer-events: none;
-  z-index: 2200;
+  bottom: 0;
+  width: var(--pp-dock-w, 38%);
+  background: var(--surface-secondary);
+  box-shadow: inset 1px 0 0 rgba(42, 39, 35, 0.1);
+  z-index: 1400;
 }
-html.pp-studio-full .editor-header > * { pointer-events: auto; }
-html.pp-studio-full .lang-toggler { box-shadow: var(--shadow-md); background: var(--surface-primary); }
-html.pp-studio-full .workspace-area { position: absolute; inset: 0; }
-html.pp-studio-full .overlay-panel { top: 44px; }
+html.pp-studio-dock .overlay-panel,
+html.pp-studio-dock .overlay-panel.hidden {
+  display: block !important;
+  left: auto;
+  right: 12px;
+  width: calc(var(--pp-dock-w, 38%) - 24px);
+  margin-left: 0;
+}
+html.pp-studio-dock #preview-panel {
+  top: 12px;
+  bottom: auto;
+  height: var(--pp-dock-split, 50%);
+}
+html.pp-studio-dock #code-panel {
+  top: calc(var(--pp-dock-split, 50%) + 24px);
+  bottom: 12px;
+}
+/* a folded sheet is its bar alone */
+.workspace-area[data-folded="preview"] #preview-panel .pp-receipt__paper > :not(.browser-bar),
+.workspace-area[data-folded="code"] #code-panel .pp-receipt__paper > :not(.code-toolbar) { display: none !important; }
+html.pp-studio-dock .workspace-area[data-folded] .overlay-panel { transition: none; }
+
+/* the grips: a seam you can take hold of */
+html.pp-studio-dock .pp-dock-grip {
+  display: block;
+  position: absolute;
+  z-index: 1600;
+  touch-action: none;
+}
+html.pp-studio-dock .pp-dock-grip--side {
+  top: 0;
+  bottom: 0;
+  right: calc(var(--pp-dock-w, 38%) - 5px);
+  width: 10px;
+  cursor: col-resize;
+}
+html.pp-studio-dock .pp-dock-grip--mid {
+  right: 12px;
+  width: calc(var(--pp-dock-w, 38%) - 24px);
+  top: calc(var(--pp-dock-split, 50%) + 12px);
+  height: 12px;
+  cursor: row-resize;
+}
+.pp-dock-grip::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  background: var(--text-tertiary);
+  opacity: 0;
+  transition: opacity var(--transition-fast, 0.15s) ease;
+}
+.pp-dock-grip--side::after { width: 2px; height: 48px; }
+.pp-dock-grip--mid::after { height: 2px; width: 48px; }
+.pp-dock-grip:hover::after,
+.pp-dock-grip.is-dragging::after { opacity: 0.8; }
+.workspace-area[data-folded="preview"] .pp-dock-grip--mid,
+.workspace-area[data-folded="code"] .pp-dock-grip--mid { display: none; }
+/* while a seam is dragged, the preview must not swallow the pointer */
+html.pp-dock-dragging iframe { pointer-events: none; }
+html.pp-dock-dragging, html.pp-dock-dragging * { user-select: none; }
+
+/* ── full screen: the nav steps out, the studio keeps its bar ───────────── */
+html.pp-studio-full .site-nav { display: none !important; }
+html.pp-studio-full .app,
+html.pp-studio-full #editor-view { top: 0 !important; bottom: 0 !important; }
+
+/* ── dark mode ──────────────────────────────────────────────────────────── */
+html[data-theme="dark"].pp-studio-dock .pp-dock-bed { box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.08); }
+
+/* ═══════════════════════════════════════════════
+   THE EXTENSIONS SHEET (Game Studio)
+   -----------------------------------------------
+   Was written into the page in the old hard-edged look (ink borders, 0-blur
+   offset shadows, a loud yellow header). Now paper: a receipt-white sheet on
+   a soft shadow, pastel banners, the site's own type.
+   ═══════════════════════════════════════════════ */
+.weblock-ext-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(42, 39, 35, 0.42);
+}
+.weblock-ext-modal-overlay.hidden { display: none; }
+.weblock-ext-modal-box {
+  position: relative;
+  width: 100%;
+  max-width: 860px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-primary);
+  box-shadow: var(--shadow-xl);
+}
+.weblock-ext-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 22px 14px;
+  border-bottom: var(--border-subtle);
+}
+.weblock-ext-modal-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: var(--weight-bold, 700);
+  color: var(--ink);
+}
+.weblock-ext-close-icon { display: inline-grid; place-items: center; width: 36px; height: 36px; padding: 0; cursor: pointer; }
+.weblock-ext-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 18px;
+  padding: 20px 22px 24px;
+  overflow-y: auto;
+}
+.weblock-ext-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  box-shadow: var(--shadow-md);
+  transition: translate var(--transition-base, 0.2s) ease, box-shadow var(--transition-base, 0.2s) ease;
+}
+.weblock-ext-item:hover { translate: 0 -2px; box-shadow: var(--shadow-lg); }
+.weblock-ext-banner {
+  position: relative;
+  height: 104px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2a2723;
+}
+.weblock-ext-banner-bg svg { width: 56px; height: 56px; color: #2a2723; opacity: 0.75; }
+.weblock-ext-overlap-icon { display: none; }
+.weblock-ext-content {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 16px 16px;
+}
+.weblock-ext-content strong {
+  display: block;
+  margin-bottom: 6px;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+.weblock-ext-content p {
+  flex-grow: 1;
+  margin-bottom: 14px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.weblock-ext-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(42, 39, 35, 0.16);
+}
+.ext-info-label {
+  margin-bottom: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+.ext-req-icons { display: flex; gap: 6px; color: var(--text-secondary); }
+.ext-req-icons svg { width: 14px; height: 14px; }
+.ext-collab-name { font-family: var(--font-mono); font-size: 0.7rem; font-weight: 600; color: var(--text-secondary); }
+.weblock-ext-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  padding: 9px;
+  cursor: pointer;
+}
+/* the button says what it does in words; the icon beside them is dropped
+   (never icon AND words on one button) */
+.weblock-ext-toggle svg { display: none; }

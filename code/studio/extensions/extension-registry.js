@@ -139,7 +139,8 @@ window.ExtensionRegistry = {
   <line x1="2" y1="12" x2="22" y2="12"/>
   <circle cx="12" cy="12" r="3" fill="currentColor"/>
 </svg>`;
-    btn.title = 'Extensions';
+    btn.setAttribute('data-tip', 'Add an extension');
+    btn.setAttribute('aria-label', 'Add an extension');
     btn.addEventListener('click', () => this.showModal());
     toggler.appendChild(btn);
   },
@@ -184,7 +185,8 @@ window.ExtensionRegistry = {
     if (!container) return;
     
     const allExtensions = this.getAllExtensions();
-    const bannerColors = ['#4C97FF', '#9966FF', '#0FBD8C', '#FFAB19', '#FF6680'];
+    /* the site's sticky-note pastels, paper in both themes */
+    const bannerColors = ['#bfe3ff', '#e8c8ff', '#c8f0c0', '#fff3a8', '#ffd7a3'];
     
     // SVGs for interface
     const gamepadSvg = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"></rect><path d="M6 12h4"></path><path d="M8 10v4"></path><circle cx="15.5" cy="13.5" r="1"></circle><circle cx="18.5" cy="10.5" r="1"></circle></svg>`;

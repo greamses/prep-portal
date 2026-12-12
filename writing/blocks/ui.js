@@ -3,22 +3,27 @@
 // ══════════════════════════════════════════════
 
 function buildSidebar() {
-  const mkItems = (cats, lang) =>
-    cats
+  /* each square is named under it, from its toolbox key ("figures" is
+     "Figures"), so a child can find a category without opening every one */
+  const mkItems = (cats, lang, toolbox) => {
+    const keys = Object.keys(toolbox);
+    return cats
     .map(
       (c, i) => `
       <div class="side-item ${i === 0 ? 'active' : ''}" onclick="selectCat(${i}, '${lang}')">
         <div class="side-sq" style="background:${(window.BlockStudioTheme && BlockStudioTheme.accent(c.color)) || c.color}">
           <svg viewBox="0 0 24 24">${c.svg}</svg>
         </div>
+        <span class="side-label">${c.label || (window.BlockStudioTheme ? BlockStudioTheme.railName(keys[i]) : '')}</span>
       </div>
     `
     )
     .join('');
+  };
   
-  document.getElementById('icon-sidebar-sentences').innerHTML = mkItems(SENTENCE_CATS, 'sentences');
-  document.getElementById('icon-sidebar-paragraphs').innerHTML = mkItems(PARAGRAPH_CATS, 'paragraphs');
-  document.getElementById('icon-sidebar-composition').innerHTML = mkItems(COMPOSITION_CATS, 'composition');
+  document.getElementById('icon-sidebar-sentences').innerHTML = mkItems(SENTENCE_CATS, 'sentences', SENTENCE_TOOLBOX);
+  document.getElementById('icon-sidebar-paragraphs').innerHTML = mkItems(PARAGRAPH_CATS, 'paragraphs', PARAGRAPH_TOOLBOX);
+  document.getElementById('icon-sidebar-composition').innerHTML = mkItems(COMPOSITION_CATS, 'composition', COMPOSITION_TOOLBOX);
 }
 
 function selectCat(idx, lang) {

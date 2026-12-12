@@ -577,7 +577,7 @@ function rebuildSidebarForLang(lang) {
       <div class="side-sq" style="background:${(window.BlockStudioTheme && BlockStudioTheme.accent(ic.color)) || ic.color}">
         <svg viewBox="0 0 24 24">${ic.svg}</svg>
       </div>
-      <span class="side-label">${ic.label || ''}</span>
+      <span class="side-label">${ic.label || (window.BlockStudioTheme ? BlockStudioTheme.railName(ic.id) : '')}</span>
     </div>`).join('');
 }
 

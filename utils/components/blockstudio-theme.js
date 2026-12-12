@@ -151,7 +151,24 @@
 
   /** The options every studio workspace is injected with. */
   function options(extra) {
-    return Object.assign({ renderer: "zelos", theme: theme() }, extra || {});
+    /* media: Blockly fetches its zoom, bin and cursor pictures from here. Left
+       to itself it looks beside the page (./media/), which this site does not
+       have, so the controls drew as broken images. Same pin as the scripts. */
+    return Object.assign({
+      renderer: "zelos",
+      theme: theme(),
+      media: "https://cdn.jsdelivr.net/npm/blockly@11.2.1/media/",
+    }, extra || {});
+  }
+
+  /* The word under each square on the rail. The studios keep their Blockly
+     category names blank (the hidden toolbox would otherwise print them), so
+     the rail names a category from its key: "ph:scene" is "Scene". */
+  const RAIL_WORDS = { dom: "DOM", fx: "Effects", generic: "Basics", attrs: "Attributes" };
+  function railName(key) {
+    const k = String(key || "").split(":").pop();
+    if (!k) return "";
+    return RAIL_WORDS[k] || k.charAt(0).toUpperCase() + k.slice(1);
   }
 
   function dress(Blockly) {
@@ -174,5 +191,5 @@
     }, 50);
   }
 
-  global.BlockStudioTheme = { ours, wash, accent, hueOf, theme, options, MAP };
+  global.BlockStudioTheme = { ours, wash, accent, hueOf, theme, options, railName, MAP };
 })(typeof window !== "undefined" ? window : globalThis);
