@@ -124,3 +124,9 @@ Update this list as batches land.
 - Shadows refresh only after `stirred()`, and the glow layer is off when nothing is lit: call `stirred()` from anything new that changes the scene.
 - Projects tried with the weather tools carry `tools: ["shower", "dryer"]`: the guide gets a step for them, and tools/pjshots.mjs stands them on the table in the pictures.
 - tools/pjshots.mjs: on a slow computer pass a few ids at a time with `--resume=<minutes>`. It waits out bare pictures (under 30 KB) and retries a page that will not load.
+
+## Plugs, leads and the mains (2026-12-12)
+- Power starts at the `wall` fixture (always live). The extension (`socket`) has a plug of its own (`plugged`, `at`), a switch (`on`) and is `live` only when both are right: its lamp follows `live`, not `on`. main: `holderOf`, `socketLive`, `noPower`, `freeOutlets` (an extension goes only in the wall), `plugInto`, `power()` (puts an extension and a wall on the table), `settlePlugs()` (old saves).
+- A plug is `at: "fixtureId|outlet"`, or lies at `loose` (from its tool; default LOOSE). bench `drawLeads` draws every plug and lead; plugs carry act "plug" and are dragged with `holdPlug`/`dropPlug` (green rings on the free outlets). A new mains tool needs: PLUGS/MAINS, CABLE_AT (a point just inside its skin + the way out), LOOSE, and BODY (its solid foot).
+- Every wire and cord uses models `smooth()` (centripetal). Babylon's CreateCatmullRomSpline swings wide where a short piece meets a long one, so wires missed their plugs. Start and end cords INSIDE the boot or grommet.
+- `wayRound` keeps doubles and a closed list: with a Float32Array of costs it queued squares for ever and froze the page.

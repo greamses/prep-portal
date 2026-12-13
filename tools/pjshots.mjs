@@ -28,7 +28,8 @@ function toolsOf(pj, on) {
   if (pj.tools.includes('shower')) out.push({ ...put('7', 'shower', side, 14.5, plate), flow: on ? now.flow : 0 });
   if (pj.tools.includes('dryer')) {
     const to = therm || plate; // it leans back, so both heads fit over the plate, as on the bench
-    out.push({ ...put('8', 'dryer', side > 0 ? -6 : 6, 15, to), air: on ? now.air : 0, plugged: on, live: on }, { id: '9', kind: 'socket', dx: side > 0 ? -18 : -13, dz: 15, on });
+    out.push({ ...put('8', 'dryer', side > 0 ? -6 : 6, 15, to), air: on ? now.air : 0, plugged: on, ...(on ? { at: '9|1' } : {}) },
+      { id: '9', kind: 'socket', dx: side > 0 ? -18 : -13, dz: 15, on, plugged: on, ...(on ? { at: '10|0' } : {}) }, { id: '10', kind: 'wall', dx: side > 0 ? -27 : -22, dz: 22 });
   }
   return out;
 }

@@ -44,9 +44,19 @@ const PSU_POSTS = { "bat+": { x: 2.6, z: -PSU_BOX.d / 2 - 0.95, y: 1.45 }, "bat-
    cordless one). All in the fixture's own space. */
 export const SOCKET = { w: 12, d: 5.4, h: 2.4 };
 export const OUTLETS = [{ x: -3.3, y: SOCKET.h, z: 0 }, { x: 1.1, y: SOCKET.h, z: 0 }];
-export const CABLE_AT = { station: { x: 8.5, y: 1.1, z: 3.05 }, cordless: { x: 6.6, y: 0.6, z: 2.05 }, feeder: { x: 8.2, y: 0.9, z: 0.6 }, dryer: { x: 2.7, y: 0.6, z: 1.6 } };
+export const WALL = { w: 12, h: 7.6, d: 1 }; // a piece of wall at the back of the table, with two outlets: where the mains comes in
+/* every kind that has outlets: where a plug goes in (`front`: the outlet faces the room, not the ceiling) */
+export const OUTLETS_OF = { socket: OUTLETS, wall: [{ x: -2.1, y: 4, z: -WALL.d / 2 - 0.1, front: true }, { x: 2.1, y: 4, z: -WALL.d / 2 - 0.1, front: true }] };
+/* where each one's plug lies while it is in no outlet, until somebody moves it */
+export const LOOSE = { station: { x: 12.1, z: 4.65 }, cordless: { x: 3.6, z: 3.45 }, feeder: { x: 10.2, z: 3 }, dryer: { x: 5.4, z: 0.2 }, socket: { x: -11.6, z: 1.2 } };
+export const CABLE_AT = { // just inside the tool's skin, and the way the lead comes out of it
+  socket: { x: -SOCKET.w / 2 + 0.15, y: 1, z: 0, out: [-1, 0, 0] }, station: { x: 8.5, y: 1, z: 2.85, out: [0, 0, 1] }, cordless: { x: 5, y: 0.6, z: 2.35, out: [0, 0, 1] },
+  feeder: { x: 4.4, y: 2.7, z: 0, out: [1, 0, 0], far: 4.2 }, dryer: { x: 2.3, y: 0.3, z: 1.36, out: [0.86, 0, 0.51] } };
 export const IRONS = ["station", "cordless", "feeder"];
-export const MAINS = [...IRONS, "dryer"]; // what plugs into a socket
+export const MAINS = [...IRONS, "dryer"]; // the tools that work on the mains
+/* what a lead on the table must go round: the solid foot of each thing it runs between */
+export const BODY = { socket: [-6, 6, -2.7, 2.7], wall: [-6, 6, -0.6, 0.6], station: [5, 12, -3, 3], cordless: [-6.4, 7, -1.7, 2.5], dryer: [-3.1, 3.1, -3.1, 3.1] };
+export const PLUGS = [...MAINS, "socket"]; // everything with a plug of its own: the extension socket has one too
 /* The weather: a shower and a hair dryer, each on a stand with a bendy arm. `hx`, `hz`:
    where the head is (the shower) or where the air lands (the dryer), from the stand. */
 export const SHOWER_Y = 12; // the face the water comes out of
@@ -73,6 +83,7 @@ export const FIXTURES = {
   uno: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
   esp: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
   socket: { x: -3.7, z: 0.4, w: SOCKET.w + 7.8, d: SOCKET.d + 0.4, family: "tool", posts: {} },
+  wall: { x: 0, z: -0.7, w: WALL.w + 0.4, d: 3.2, family: "tool", posts: {} },
   station: { x: 0, z: 0, w: 25, d: 11, family: "tool", posts: {} },
   cordless: { x: 0, z: 0, w: 15, d: 6.4, family: "tool", posts: {} },
   feeder: { x: 0, z: 0, w: 18, d: 7, family: "tool", posts: {} },
@@ -1081,6 +1092,26 @@ export function createModels(scene, B) {
     tube(path, 0.1, chrome(), meta, parent);
   }
 
+  /* A curve through points however unevenly they are spaced (centripetal Catmull-Rom). The
+     even kind swings out sideways where a short piece meets a long one, so that a wire
+     would miss the plug it ends in. */
+  function smooth(pts, n) {
+    const P = [pts[0].scale(2).subtract(pts[1]), ...pts, pts[pts.length - 1].scale(2).subtract(pts[pts.length - 2])], out = [];
+    const gap = (a, b) => Math.max(0.03, Math.sqrt(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)));
+    for (let i = 1; i < P.length - 2; i++) {
+      const [a, b, c, d] = [P[i - 1], P[i], P[i + 1], P[i + 2]], t1 = gap(a, b), t2 = t1 + gap(b, c), t3 = t2 + gap(c, d);
+      for (let k = i === 1 ? 0 : 1; k <= n; k++) {
+        const t = t1 + ((t2 - t1) * k) / n;
+        const at = (q) => {
+          const A1 = (a[q] * (t1 - t) + b[q] * t) / t1, A2 = (b[q] * (t2 - t) + c[q] * (t - t1)) / (t2 - t1), A3 = (c[q] * (t3 - t) + d[q] * (t - t2)) / (t3 - t2);
+          const B1 = (A1 * (t2 - t) + A2 * t) / t2, B2 = (A2 * (t3 - t) + A3 * (t - t1)) / (t3 - t1);
+          return (B1 * (t2 - t) + B2 * (t - t1)) / (t2 - t1);
+        };
+        out.push(V(at("x"), at("y"), at("z")));
+      }
+    }
+    return out;
+  }
   const PLUG_H = 1.7; // a jumper wire's black end, standing in its hole
   /* the way a wire goes: straight up out of one end, over, and down into the other.
      `lift` raises it further, `bow` swings it out to one side: the bench tries a few
@@ -1092,12 +1123,12 @@ export function createModels(scene, B) {
     const high = (t) => V(A.x + (Z.x - A.x) * t + side.x * 0.8, top - 0.12 * lift, A.z + (Z.z - A.z) * t + side.z * 0.8);
     // a plug with another stacked on it: its wire comes out of the side, as a stacking plug's does
     const out = (v, w, s, low) => {
-      if (!low) return [up(v, PLUG_H + 0.3), up(v, PLUG_H + 1)];
+      if (!low) return [up(v, PLUG_H + 0.1), up(v, PLUG_H + 0.75), up(v, PLUG_H + 1.2)]; // from inside the plug, straight up out of its boot
       const a = Math.atan2(w.z - v.z, w.x - v.x) + s * bow * 0.35, go = (r, y) => V(v.x + Math.cos(a) * r, v.y + y, v.z + Math.sin(a) * r);
-      return [go(0.3, 1), go(1.1, 1.05), go(1.9, 1.9)];
+      return [go(0.2, 1), go(1.1, 1.05), go(1.9, 1.9)];
     };
     const pts = lift > 1.5 || bow ? [high(0.22), V(mid.x + side.x, top, mid.z + side.z), high(0.78)] : [V(mid.x, top, mid.z)];
-    return B.Curve3.CreateCatmullRomSpline([...out(A, Z, 1, under[0]), ...pts, ...out(Z, A, -1, under[1]).reverse()], 12, false).getPoints();
+    return smooth([...out(A, Z, 1, under[0]), ...pts, ...out(Z, A, -1, under[1]).reverse()], 12);
   }
 
   function wire(p, i, A, Z, parent, path = wirePath(i, A, Z)) {
@@ -1111,7 +1142,11 @@ export function createModels(scene, B) {
       for (const m of [shell.sides, shell.cap]) { m.parent = parent; m.metadata = meta; }
       box(0.22, 0.4, 0.22, V(at.x, at.y + 0.05, at.z), chrome(), meta, parent);
       box(0.42, 0.34, 0.04, V(at.x, at.y + 1.25, at.z - 0.41), chrome(), meta, parent);
-      if (Math.hypot((end === "a" ? path[0] : path[path.length - 1]).x - at.x, (end === "a" ? path[0] : path[path.length - 1]).z - at.z) < 0.1) cyl(0.46, 0.3, V(at.x, at.y + H + 0.3, at.z), mat(colour, { rough: 0.3 }), meta, parent);
+      if (Math.hypot((end === "a" ? path[0] : path[path.length - 1]).x - at.x, (end === "a" ? path[0] : path[path.length - 1]).z - at.z) < 0.1) { // the plug's neck, narrowing on to the wire
+        const neck = B.MeshBuilder.CreateCylinder("neck", { diameterBottom: 0.66, diameterTop: 0.5, height: 0.5, tessellation: 20 }, scene);
+        neck.position = V(at.x, at.y + H + 0.4, at.z);
+        fit(neck, black(), meta, parent);
+      }
     }
     tube(path, 0.21, mat(colour, { rough: 0.3 }), { part: p.id }, parent);
   }
@@ -2658,26 +2693,70 @@ export function createModels(scene, B) {
     return { node: g, meshes: out, length: 12.5 };
   }
 
-  /* a mains plug: what sits in an outlet (lying=true: on the table, unplugged) */
-  function plug(at, lying = false) {
-    const out = [];
-    const body = box(1.9, 1.5, 1.9, at.add(V(0, 0.75, 0)), black());
-    out.push(body);
-    if (lying) {
-      body.rotation.z = Math.PI / 2;
-      body.position = at.add(V(0, 0.95, 0));
-      for (const [dz, w] of [[-0.45, 0.22], [0.45, 0.22], [0, 0.22]]) out.push(box(0.9, w, 0.22, at.add(V(-1.35, dz === 0 ? 1.4 : 0.6, dz)), chrome()));
+  /* A 13 amp plug, as it really is: a flat rounded body in two halves, three square pins (the
+     long earth pin, and two with sleeves), a fuse's little door between them, and a ribbed
+     boot where the cord leaves by the side. In its own space the pins point down and the cord
+     leaves toward -z. how: "up" (in the extension, or carried), "front" (in the wall: turned
+     so the pins go back and the cord hangs down), "lying" (loose on the table, on its back
+     with its pins in the air; `yaw` turns the cord toward its tool).
+     → { node, meshes, end, out }: where the cord starts, inside the boot, and which way it goes */
+  function plug(at, how = "up", white = false, yaw = 0) {
+    const node = group(at, null), meshes = [];
+    const skin = white ? mat("#f3f1ec", { rough: 0.38 }) : mat("#1b1b1f", { rough: 0.38 });
+    const seam = white ? mat("#c9c5bb", { rough: 0.7 }) : mat("#08080a", { rough: 0.8 }), sleeve = mat("#121214", { rough: 0.5 });
+    const brassy = mat("#d8b45a", { metal: 0.9, rough: 0.28 });
+    const put = (mesh) => { mesh.parent = node; meshes.push(mesh); return mesh; };
+    for (const [w, d, h, y, r, bevel] of [[2.5, 2.6, 0.55, 0.02, 0.5, 0.04], [2.42, 2.52, 0.06, 0.55, 0.48, 0.01], [2.5, 2.6, 0.7, 0.6, 0.5, 0.22]]) {
+      const s = slab(w, d, h, r, { side: h === 0.06 ? seam : skin, top: skin, bevel, at: V(0, y, 0) });
+      put(s.sides); put(s.cap);
     }
-    return out;
+    put(box(1.1, 0.05, 0.14, V(0, 1.3, 0.4), seam)); // the finger grip moulded in its back
+    put(box(1.1, 0.05, 0.14, V(0, 1.3, 0.08), seam));
+    // the boot: ribbed rubber, narrowing on to the cord
+    const boot = B.MeshBuilder.CreateTube("boot", { path: Array.from({ length: 13 }, (_, i) => V(0, 0.6, -1.12 - i * 0.09)), radiusFunction: (i) => 0.44 - i * 0.014 + (i % 2) * 0.035, tessellation: 16, cap: B.Mesh.CAP_ALL }, scene);
+    put(fit(boot, skin));
+    if (how !== "front") {
+      const down = how === "up" ? -0.9 : -1; // seated in an outlet, they are out of sight inside it
+      put(box(0.3, 1.1, 0.8, V(0, down / 2 - 0.05, 0.72), brassy));
+      for (const sx of [-0.62, 0.62]) { put(box(0.62, 0.42, 0.3, V(sx, -0.19, -0.5), sleeve)); put(box(0.6, 0.5, 0.28, V(sx, -0.63, -0.5), brassy)); }
+      const under = put(box(2.3, 0.04, 2.4, V(0, 0.02, 0), skin));
+      void under;
+      put(box(0.5, 0.06, 0.75, V(0, 0, -0.35), mat("#b3372c", { rough: 0.5 }))); // the fuse's door
+    }
+    if (how === "front") node.rotation.x = -Math.PI / 2;
+    if (how === "lying") { node.position = at.add(V(0, 1.31, 0)); node.rotation = V(Math.PI, yaw, 0); }
+    node.computeWorldMatrix(true);
+    const w = node.getWorldMatrix();
+    return { node, meshes, end: B.Vector3.TransformCoordinates(V(0, 0.6, -1.95), w), out: B.Vector3.TransformNormal(V(0, 0, -1), w) };
   }
-  /* a lead along the table from one point to another, lifting at both ends */
-  function lead(from, to, way = [], colour = "#17161a", radius = 0.17) {
-    const low = radius + 0.02, mid = way.slice(2, -2).filter((w, i, l) => w.over || i % 3 === 0 || i === l.length - 1);
-    const pts = [from, ...mid.map((w) => V(w.x, w.over ? low + radius * 2.4 : low, w.z)), V(to.x, to.y + 1.1, to.z), to];
-    if (!mid.length) pts.splice(1, 0, V((from.x + to.x) / 2, low, (from.z + to.z) / 2));
-    const path = B.Curve3.CreateCatmullRomSpline(pts, 8, false).getPoints();
-    for (const p of path) p.y = Math.max(low, p.y);
-    return tube(path, radius, mat(colour, { rough: 0.6 }));
+  /* the rubber ring a lead comes out of a tool through */
+  function grommet(at, out, white) {
+    const path = Array.from({ length: 9 }, (_, i) => at.add(out.scale(i * 0.1)));
+    return fit(B.MeshBuilder.CreateTube("boot", { path, radiusFunction: (i) => 0.34 - i * 0.012 + (i % 2) * 0.03, tessellation: 14, cap: B.Mesh.CAP_ALL }, scene), white ? mat("#e4e1d8", { rough: 0.6 }) : mat("#0e0e10", { rough: 0.6 }));
+  }
+  const CORD = 0.19;
+  const cordSkin = (white) => (white ? mat("#eceae3", { rough: 0.42 }) : mat("#1d1d21", { rough: 0.42 }));
+  /* a round cord through these points, bending gently, never under the table */
+  function cord(pts, white) {
+    const path = smooth(pts, 8);
+    for (const p of path) p.y = Math.max(CORD + 0.02, p.y);
+    return tube(path, CORD, cordSkin(white));
+  }
+  /* A lead from a tool to its plug: it starts inside the tool's grommet and ends inside the
+     plug's boot, leaves both straight, drops to the table and follows `way` along it. */
+  const landing = (end, out, far) => V(end.x + out.x * far, CORD + 0.02, end.z + out.z * far);
+  function lead(a, b, way, white) {
+    const low = CORD + 0.02, A = landing(a.end, a.out, a.far || 1.9), Z = landing(b.end, b.out, b.out.y < -0.5 ? 0 : 1.7);
+    if (b.out.y < -0.5) Z.z -= 1.5; // hanging from the wall, it curls forward on to the table
+    const far = (w, p) => Math.hypot(w.x - p.x, w.z - p.z) > 1.4;
+    const mid = way.filter((w) => far(w, A) && far(w, Z)).filter((w, i, l) => w.over || i % 3 === 1 || i === l.length - 1);
+    return cord([a.end, a.end.add(a.out.scale(0.9)), A, ...mid.map((w) => V(w.x, w.over ? low + CORD * 2.1 : low, w.z)), Z, b.end.add(b.out.scale(b.out.y < -0.5 ? Math.max(0.3, b.end.y - 1.1) : 0.7)), b.end], white);
+  }
+  const leadSpots = (a, b) => { const A = landing(a.end, a.out, a.far || 1.9), Z = landing(b.end, b.out, b.out.y < -0.5 ? 0 : 1.7); if (b.out.y < -0.5) Z.z -= 1.5; return [A, Z]; };
+  /* the lead of a plug being carried: it hangs between the tool and the hand */
+  function slack(a, b, white) {
+    const A = landing(a.end, a.out, a.far || 1.9), mid = A.add(b.end).scale(0.5);
+    return cord([a.end, a.end.add(a.out.scale(0.9)), A, V(mid.x, Math.max(0.2, b.end.y * 0.3), mid.z), b.end.add(b.out.scale(0.8)), b.end], white);
   }
   /* a length of solder wire, from where it is held to the joint */
   const solderWire = (from, to) => tube([from, from.add(to).scale(0.5).add(V(0, 0.25, 0)), to], 0.08, solderGrey());
@@ -2689,17 +2768,29 @@ export function createModels(scene, B) {
     for (const o of OUTLETS) {
       out.push(box(3.8, 0.08, 3.8, V(o.x, h + 0.04, 0), mat("#faf9f5", { rough: 0.4 })));
       // the three slots of a square-pin outlet: earth at the back, live and neutral in front
-      out.push(box(0.3, 0.1, 1.0, V(o.x, h + 0.06, 0.8), black()));
-      for (const sx of [-0.75, 0.75]) out.push(box(1.0, 0.1, 0.3, V(o.x + sx, h + 0.06, -0.55), black()));
+      out.push(box(0.34, 0.1, 0.86, V(o.x, h + 0.06, 0.72), black()));
+      for (const sx of [-0.62, 0.62]) out.push(box(0.68, 0.1, 0.34, V(o.x + sx, h + 0.06, -0.5), black()));
     }
-    // the switch for the block: lit red when it is on
-    const on = !!f.on;
-    const rocker = box(1.3, 0.5, 2.0, V(w / 2 - 1.5, h + 0.2, 0), mat(on ? "#ff3b2f" : "#7a1712", on ? { glow: 0.9 } : { rough: 0.4 }), on ? { lit: true, act: "switch" } : { act: "switch" });
+    // the switch for the block
+    const on = !!f.on, lit = on && !!f.live; // pressed is one thing, lit another: the lamp in it needs the mains
+    const rocker = box(1.3, 0.5, 2.0, V(w / 2 - 1.5, h + 0.2, 0), mat(lit ? "#ff3b2f" : "#7a1712", lit ? { glow: 0.9 } : { rough: 0.4 }), lit ? { lit: true, act: "switch" } : { act: "switch" });
     rocker.rotation.x = on ? -0.22 : 0.22;
     out.push(rocker);
-    // its own lead, away to the wall behind the table
-    out.push(tube([V(-w / 2, 1, 0), V(-w / 2 - 1.2, 0.25, 0.4), V(-w / 2 - 3.5, 0.25, 1.6), V(-w / 2 - 6, 0.25, 1.2)], 0.22, mat("#f1efe9", { rough: 0.6 })));
-    out.push(box(1.6, 1.2, 1.2, V(-w / 2 - 6.6, 0.6, 1.2), mat("#f1efe9", { rough: 0.6 }))); // its own plug, in the wall that is off the table
+    return out;
+  }
+
+  /* a piece of wall with a double outlet: the house's own supply, always live */
+  function wall() {
+    const { w, h, d } = WALL, out = [], white = mat("#faf9f5", { rough: 0.35 });
+    out.push(box(w, h, d, V(0, h / 2, 0), mat("#cfd8cf", { rough: 0.9 })));
+    out.push(box(w, 1, 0.16, V(0, 0.5, -d / 2 - 0.08), mat("#f1efe9", { rough: 0.6 }))); // the skirting board
+    out.push(box(8.6, 4.3, 0.1, V(0, 4, -d / 2 - 0.05), white));
+    for (const o of OUTLETS_OF.wall) {
+      const z = o.z - 0.02;
+      out.push(box(0.34, 0.86, 0.06, V(o.x, o.y + 0.72, z), black()));
+      for (const sx of [-0.62, 0.62]) out.push(box(0.68, 0.34, 0.06, V(o.x + sx, o.y - 0.5, z), black()));
+    }
+    for (const sx of [-3.9, 3.9]) out.push(box(0.22, 0.22, 0.06, V(sx, 4, -d / 2 - 0.12), chrome())); // the screws
     return out;
   }
 
@@ -2761,13 +2852,10 @@ export function createModels(scene, B) {
       aim(iron.node, u);
       out.push(iron.node, ...iron.meshes);
       const back = iron.node.position.add(u.scale(iron.length));
-      out.push(tube([back, back.add(u.scale(1)).add(V(0, -1, 0)), V(-11, 0.2, -3.2), V(-2, 0.2, -4.4), V(5.2, 0.2, -3.6), V(5.02, 1.2, -1.8)], 0.15, black()));
+      const tail = back.add(u.scale(1.6));
+      out.push(cord([back.subtract(u.scale(0.3)), back.add(u.scale(0.6)), V(tail.x - 0.5, tail.y - 1.2, tail.z - 0.6), V(tail.x, 0.2, tail.z - 2.2), V(-6.5, 0.2, -4.2), V(0, 0.2, -4.4), V(3, 0.2, -3.2), V(4.2, 0.95, -2), V(5.15, 1.2, -1.8)]), grommet(V(5.05, 1.2, -1.8), V(-1, 0, 0), false));
     } else {
-      out.push(tube([V(5.02, 1.2, -1.8), V(4, 0.2, -3.6), V(0, 0.2, -5.3)], 0.15, black())); // the lead, off toward the hand
-    }
-    if (!f.plugged) {
-      const c = CABLE_AT.station;
-      out.push(tube([V(c.x, c.y, c.z), V(c.x, 0.2, c.z + 1), V(c.x + 2.2, 0.2, c.z + 1.6)], 0.17, black()), ...plug(V(c.x + 3.6, 0, c.z + 1.6), true));
+      out.push(cord([V(5.15, 1.2, -1.8), V(4.2, 0.95, -2), V(3, 0.2, -3.2), V(0, 0.2, -5.3)]), grommet(V(5.05, 1.2, -1.8), V(-1, 0, 0), false)); // the lead, off toward the hand
     }
     return out;
   }
@@ -2794,8 +2882,6 @@ export function createModels(scene, B) {
       iron.node.rotation.z = -Math.PI / 2;
       out.push(iron.node, ...iron.meshes);
     }
-    const c = CABLE_AT.cordless;
-    if (!f.plugged) out.push(tube([V(c.x, c.y, c.z), V(c.x, 0.2, c.z + 0.8), V(c.x - 1.6, 0.2, c.z + 1.4)], 0.14, black()), ...plug(V(c.x - 3, 0, c.z + 1.4), true));
     return out;
   }
 
@@ -2813,8 +2899,6 @@ export function createModels(scene, B) {
       out.push(iron.node, ...iron.meshes);
     }
     const c = CABLE_AT.feeder;
-    if (!f.plugged) out.push(tube([V(4.6, 2.7, 0), V(c.x, 0.4, c.z), V(c.x + 0.6, 0.2, c.z + 2.4)], 0.17, black()), ...plug(V(c.x + 2, 0, c.z + 2.4), true));
-    else out.push(tube([V(4.6, 2.7, 0), V(c.x, c.y, c.z)], 0.17, black()));
     return out;
   }
   /* ── weather: a shower and a hair dryer ─────────────────────── */
@@ -2894,14 +2978,11 @@ export function createModels(scene, B) {
     const end = B.Vector3.TransformCoordinates(V(0, 0, 5.5), grip.getWorldMatrix()), away = toUnit(end.subtract(B.Vector3.TransformCoordinates(V(0, 0, 0), grip.getWorldMatrix())));
     const path = arm(V(0, 3.2, 0), end, away, out);
     // its flex, clipped along the arm and into the foot
-    out.push(tube(path.filter((_, i) => i % 5 === 0).map((v, i) => v.add(V(Math.cos(i * 0.9) * 0.46, 0, Math.sin(i * 0.9) * 0.46))), 0.11, black()));
-    if (!f.plugged) {
-      const c = CABLE_AT.dryer;
-      out.push(tube([V(c.x - 0.6, c.y, c.z), V(c.x + 0.6, 0.2, c.z), V(4.2, 0.2, 0.6)], 0.17, black()), ...plug(V(5.4, 0, 0.2), true));
-    }
+    const flex = path.filter((_, i) => i % 5 === 0).map((v, i, l) => v.add(V(Math.cos(i * 0.9), 0, Math.sin(i * 0.9)).scale(i === l.length - 1 ? 0.1 : 0.5)));
+    out.push(tube(B.Curve3.CreateCatmullRomSpline([V(0.95, 0.55, 0), V(0.78, 1.5, 0), ...flex], 4, false).getPoints(), 0.15, cordSkin(false)));
     return out;
   }
-  const tool = (kind, f) => ({ socket: socketBlock, station, cordless, feeder, shower, dryer })[kind](f);
+  const tool = (kind, f) => ({ socket: socketBlock, wall, station, cordless, feeder, shower, dryer })[kind](f);
 
-  return { psuScreen, mat, box, table, tool, pen, plug, lead, solderWire, aim, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, wirePath, setWet, water, lcd, painted, slab };
+  return { psuScreen, mat, box, table, tool, pen, plug, grommet, slack, lead, leadSpots, solderWire, aim, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, wirePath, setWet, water, lcd, painted, slab };
 }

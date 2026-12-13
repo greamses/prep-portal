@@ -8,7 +8,7 @@ import { run } from "./program.js";
 import { LANGS, toBlocks, CodeError } from "./languages.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset, spot } from "./bench.js";
-import { FIXTURES, MAINS, AIR, SHOWER_Y, headOf } from "./models.js";
+import { FIXTURES, PLUGS, LOOSE, OUTLETS_OF, AIR, SHOWER_Y, headOf } from "./models.js";
 import { FLOWS } from "./weather.js";
 import { drawDiagram, drawSchematic } from "./diagram.js";
 
@@ -449,13 +449,12 @@ function pick(name, value = {}) {
     swapped = "Your board is now a perfboard, every part in the same holes. ";
   }
   if (name === "iron" && bench && !ironsOn().length) {
-    for (const kind of [sockets().length ? null : "socket", "station"].filter(Boolean)) {
-      const free = freeSpot(kind);
-      if (free) fixtures.push({ id: String(nextFx++), kind, dx: free.dx, dz: free.dz });
-    }
+    power();
+    setDown("station");
+    layPlugs();
     bench.setFixtures(fixtures);
     fitStage();
-    swapped += "A soldering station and a socket are on the table. Tap the station to plug it in, tap the socket's red switch to turn it on, and wait for the station's light to turn green. ";
+    swapped += "A soldering station is on the table. Drag the extension's white plug into the wall outlet and the station's black plug into the extension, tap the red switch, and wait for the station's light to turn green. ";
   }
   // the iron in use leaves its stand while it is in the hand
   const hand = name === "iron" ? ironInHand() : null;
@@ -534,6 +533,26 @@ const clash = (f) => fixtures.some((o) => fxKey(o) !== fxKey(f) && (() => {
   const a = room(f), b = room(o), gap = 0.4;
   return a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.z0 < b.z1 + gap && b.z0 < a.z1 + gap;
 })());
+/* can all these points be seen (and so tapped) from where the bench is looked at? */
+const seen = (pts) => pts.every((p) => bench.clearView(p.x, p.y, p.z));
+/* a plug set down where it can be seen and picked up: near its tool, on nothing, behind
+   nothing. One the learner has put down somewhere stays there. */
+function layPlug(f) {
+  if (f.plugged || !LOOSE[f.kind] || (f.loose && !f.loose.auto)) return;
+  const bare = ({ x, z }) => { const X = f.dx + x, Z = f.dz + z; return !fixtures.some((o) => { if (o === f) return false; const r = room(o); return X > r.x0 - 1.8 && X < r.x1 + 1.8 && Z > r.z0 - 1.8 && Z < r.z1 + 1.8; }); };
+  const shown = ({ x, z }) => seen([[0, 0], [-1.2, 0], [1.2, 0], [0, 1.2], [0, -1.2]].map(([a, b]) => ({ x: f.dx + x + a, y: 1.3, z: f.dz + z + b })));
+  const first = LOOSE[f.kind], F = FIXTURES[f.kind];
+  if (f.loose && bare(f.loose) && shown(f.loose)) return;
+  delete f.loose;
+  if (bare(first) && shown(first)) return;
+  const spots = [];
+  for (let x = -26; x <= 26; x += 1) for (let z = -16; z <= 16; z += 1) if (Math.abs(x - F.x) > F.w / 2 + 2 || Math.abs(z - F.z) > F.d / 2 + 2) spots.push({ x, z });
+  spots.sort((p, q) => Math.hypot(p.x, p.z) - Math.hypot(q.x, q.z));
+  const at = spots.filter(bare).slice(0, 250).find(shown);
+  if (at) f.loose = { ...at, auto: true };
+}
+/* what has to be in sight of an extension or a wall for it to be any use */
+const FACES = { socket: [...OUTLETS_OF.socket.flatMap((o) => [o, { ...o, z: -2 }, { ...o, z: 2 }]), { x: 4.5, y: 2.9, z: 0 }, { x: 4.5, y: 2.9, z: -1 }], wall: OUTLETS_OF.wall.flatMap((o) => [o, { ...o, x: o.x - 1.2 }, { ...o, x: o.x + 1.2 }, { ...o, y: 2.4 }]) };
 /* the free place nearest the middle of what is already on the table */
 function freeSpot(kind) {
   const F = FIXTURES[kind], all = fixtures.map(room);
@@ -542,36 +561,66 @@ function freeSpot(kind) {
   const tries = [];
   for (let x = -90; x <= 90; x += 1) for (let z = -70; z <= 70; z += 1) tries.push([x, z]);
   // a tall stand goes behind things, where it hides nothing
-  const tall = kind === "shower" || kind === "dryer", far = ([x, z]) => Math.hypot(x - cx, (z - cz) * 1.4) + (tall && z < cz + 4 ? 40 : 0);
+  const tall = kind === "shower" || kind === "dryer" || kind === "wall", far = ([x, z]) => Math.hypot(x - cx, (z - cz) * 1.4) + (tall && z < cz + 4 ? 40 : 0);
   tries.sort((p, q) => far(p) - far(q));
+  let spare = null, looks = 0; // the nearest place of all, if none is in plain sight
   for (const [x, z] of tries) {
     const f = { id: "?", kind, dx: x - F.x, dz: z - F.z };
-    if (!clash(f)) return f;
+    if (clash(f)) continue;
+    if (!FACES[kind] || !bench || seen(FACES[kind].map((p) => ({ x: p.x + f.dx, y: p.y, z: p.z + f.dz })))) return f;
+    spare ||= f;
+    if (++looks > 500) break;
   }
-  return null;
+  return spare;
+}
+/* put one in the nearest free place */
+function setDown(kind, more = {}) {
+  const free = freeSpot(kind);
+  if (!free) return null;
+  const f = { id: String(nextFx++), kind, dx: free.dx, dz: free.dz, ...more };
+  fixtures.push(f);
+  return f;
+}
+/* loose plugs, laid out in sight (the bench is drawn first, so that it can look) */
+function layPlugs() {
+  if (!bench) return;
+  bench.setFixtures(fixtures);
+  fitStage();
+  bench.look();
+  fixtures.forEach(layPlug);
+  bench.setFixtures(fixtures);
+  fitStage();
+}
+/* the mains on the table: an extension socket, and a wall outlet for its plug */
+function power() {
+  if (!sockets().length) { setDown("socket"); bench?.setFixtures(fixtures); bench?.look(); }
+  if (walls().length * 2 < sockets().length) setDown("wall");
 }
 function addFixture(kind, dx, dz) {
   const f = { id: String(nextFx), kind, dx, dz };
   if (clash(f)) return say("There is something there already. Put it in an empty space on the table.", "warn");
   nextFx++;
   fixtures.push(f);
-  if (kind === "dryer" && !sockets().length) {
-    const free = freeSpot("socket"); // it works on the mains
-    if (free) fixtures.push({ id: String(nextFx++), kind: "socket", dx: free.dx, dz: free.dz });
-  }
   bench.setFixtures(fixtures);
   if (kind === "shower" || kind === "dryer") hang(f);
+  if (familyOf(kind) === "tool") {
+    fitStage();
+    bench.look();
+    if (kind === "dryer" || kind === "socket") power(); // it works on the mains
+    layPlugs(); // all of it in view, the plugs too
+  }
   update({ quiet: true });
   say({ shower: "A shower is on the table. Tap its tap for a drizzle, again for a steady shower, again for a downpour, and once more to turn it off. Drag its head to aim the rain. Only the rain sensor is made to get wet.",
-    dryer: "A hair dryer is on the table. Tap its foot to plug it in and the socket's red switch to turn the power on; then tap the dryer for cool air, and again for hot. Drag it to aim.", board: "Another breadboard is on the table. Its holes work just like the first one's.",
+    dryer: "A hair dryer is on the table. Drag the extension's white plug into the wall outlet and the dryer's black plug into the extension, and tap the red switch. Then tap the dryer for cool air, and again for hot.", board: "Another breadboard is on the table. Its holes work just like the first one's.",
     strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own. Solder the legs with the soldering iron and bridge the pads.",
     pcb: "A printed circuit board is on the table: its + rails are VCC, its − rails GND.", snap: "A peg board is on the table.", spring: "A spring-terminal board is on the table.",
     logic: "A logic trainer is on the table: 5 V on its rails, four switches and four lamps.", fgen: "A function generator is on the table, making a 1 Hz sine wave. Wire its + and − posts to a board, with a resistor and an LED. Tap it to change the wave.", psu: "A bench power supply is on the table, set to 5 V. Tap it to turn the knob; wire its red + and black − posts to a board.", cells: "A holder of four AA cells (6 V) is on the table. Tap it to take cells out.", battery: "Another battery is on the table. Wire its + and − to a board to use it.", uno: "Another controller is on the table. Your code runs on it too.",
     esp: "A 3.3 V controller is on the table. Your code runs on it too: its pins switch to 3.3 V.", aa3: "A 4.5 V pack of AA cells is on the table. Wire its + and − to a board to use it.", coin: "A 3 V coin cell is on the table. Wire its + and − to a board to use it.",
-    socket: "A socket is on the table: 230 volts from the mains, for a soldering iron, never for the circuit. Tap its red switch to turn it on. It has two outlets.",
-    station: "A soldering station is on the table: about 48 watts from the mains. A 9 V battery holds about half a watt-hour, so it would run this iron for under a minute; that is why it plugs into the wall. Tap it to put its plug in a socket.",
+    socket: "An extension socket is on the table, with two outlets for tools. It has no power of its own: drag its white plug into the wall outlet, then tap its red switch.",
+    wall: "A piece of wall with two outlets is on the table: 230 volts from the mains, always live. Drag a plug into it. It is for tools, never for the circuit.",
+    station: "A soldering station is on the table: about 48 watts from the mains. A 9 V battery holds about half a watt-hour, so it would run this iron for under a minute; that is why it plugs into the wall. Drag its plug into an outlet.",
     cordless: "A cordless iron is on the table, in its dock, with its own battery. Tap the button on its handle to switch it on. When the battery runs flat, plug the dock into a socket to charge it.",
-    feeder: "An auto-feed iron is on the table: it carries its own reel of solder, and a trigger feeds the wire down to the tip, so one hand holds the iron and the other is free. It works on the mains: tap it to plug it in." }[kind]);
+    feeder: "An auto-feed iron is on the table: it carries its own reel of solder, and a trigger feeds the wire down to the tip, so one hand holds the iron and the other is free. It works on the mains: drag its plug into an outlet." }[kind]);
 }
 /* the shower's head or the dryer hung over what it is for: a rain plate (or, for the
    dryer, a thermistor), else the middle of the board; a little aside if something is in the way */
@@ -625,7 +674,7 @@ function weatherStep() {
       if (Math.abs(p.wet - was) > 1e-5) bench.wetPlate(p.id, p.wet);
       if (Math.round(p.wet * 10) !== Math.round(was * 10)) changed.push(p.id);
       const word = rainWord(p.wet);
-      if (envSaid.get(p.id) !== word) { if (envSaid.has(p.id) && !running) say(`The rain sensor is ${word} now.`); envSaid.set(p.id, word); }
+      if (envSaid.get(p.id) !== word) { keep(); if (envSaid.has(p.id) && !running) say(`The rain sensor is ${word} now.`); envSaid.set(p.id, word); }
     } else if (p.type === "ntc" || p.type === "ptc") {
       const { air, hot } = windOn(p), was = tempOfPart(p);
       if (!air && p.c == null) continue;
@@ -709,19 +758,34 @@ function swapBoard(kind) {
    temperature and falls back to the room's, each the way a real one does (a curve that
    slows as it gets near). */
 const IRON_KINDS = ["station", "cordless", "feeder"];
-const IRON_NAMES = { station: "soldering station", cordless: "cordless iron", feeder: "auto-feed iron", socket: "socket", shower: "shower", dryer: "hair dryer" };
+const IRON_NAMES = { station: "soldering station", cordless: "cordless iron", feeder: "auto-feed iron", socket: "extension socket", wall: "wall outlet", shower: "shower", dryer: "hair dryer" };
 const HEATS = { station: { set: 350, tau: 3 }, feeder: { set: 330, tau: 4 }, cordless: { set: 320, tau: 1.6 } };
 const ROOM = 25, MELTS = 190, GOOD = 250, READY = 300;
 const heat = new Map(); // a fixture's key → { T, at, on }: its heat when last it changed
 const ironsOn = () => fixtures.filter((f) => IRON_KINDS.includes(f.kind));
-const mainsOn = () => fixtures.filter((f) => MAINS.includes(f.kind)); // all that can be plugged in
 const sockets = () => fixtures.filter((f) => f.kind === "socket");
-/* the outlet a plugged-in iron is in: they fill the sockets' outlets in table order, two to a socket */
-function socketOf(f) {
-  const i = mainsOn().filter((x) => x.plugged).indexOf(f);
-  return i < 0 ? null : sockets()[Math.floor(i / 2)] || null;
+const walls = () => fixtures.filter((f) => f.kind === "wall");
+/* what a plug is in: `at` is the fixture's id and which of its outlets, "3|0" */
+const holderOf = (f) => (f.plugged && f.at && fixtures.find((s) => s.id === f.at.split("|")[0] && OUTLETS_OF[s.kind])) || null;
+/* the outlets this plug could go in: any free one, but an extension goes only in the wall */
+function freeOutlets(f) {
+  const taken = new Set(fixtures.filter((x) => x !== f && x.plugged && x.at).map((x) => x.at));
+  return (f.kind === "socket" ? walls() : [...sockets(), ...walls()]).flatMap((s) => OUTLETS_OF[s.kind].map((_, i) => `${s.id}|${i}`)).filter((at) => !taken.has(at));
 }
-const socketLive = (f) => !!socketOf(f)?.on; // plugged into a socket that is on
+/* power comes from the wall: straight, or through an extension that is plugged in and switched on */
+const socketLive = (f) => { const s = holderOf(f); return !!s && (s.kind === "wall" || (!!s.on && holderOf(s)?.kind === "wall")); };
+/* why a plug in an outlet has no power, in a few words */
+const noPower = (f) => { const s = holderOf(f); return s && !holderOf(s) ? "the extension's own plug is not in the wall. Drag its white plug into the wall outlet" : "the extension is switched off. Tap its red switch"; };
+/* plugs whose outlet has gone are out; a bench saved before plugs had a place gets its wall and its places */
+function settlePlugs() {
+  for (const s of sockets()) if (s.plugged === undefined && s.on !== undefined) { if (walls().length * 2 < sockets().length) setDown("wall"); s.plugged = true; }
+  if (sockets().length) power();
+  for (const f of fixtures) {
+    if (!PLUGS.includes(f.kind) || !f.plugged) continue;
+    if (!f.at) f.at = freeOutlets(f)[0];
+    if (!holderOf(f)) { f.plugged = false; delete f.at; }
+  }
+}
 const ironPowered = (f) => (f.kind === "cordless" ? !!f.on && (f.charge ?? 100) > 0 : !!f.plugged && socketLive(f));
 function tempOf(f, now = performance.now()) {
   const h = heat.get(fxKey(f)) || { T: ROOM, at: now, on: false }, spec = HEATS[f.kind];
@@ -752,8 +816,8 @@ function heatStep() {
     if ([f.state, f.charging, Math.ceil((f.charge ?? 100) / 25)].join() !== look) redraw = true;
   }
   for (const f of fixtures) {
-    if (f.kind !== "dryer") continue;
-    const live = !!f.plugged && socketLive(f);
+    if (f.kind !== "dryer" && f.kind !== "socket") continue;
+    const live = socketLive(f);
     if (!!f.live !== live) { f.live = live; redraw = true; }
   }
   if (redraw && bench) { bench.setFixtures(fixtures); keep(); }
@@ -770,25 +834,46 @@ function ironNotReady() {
     if ((f.charge ?? 100) <= 0) return `${cold}: the cordless iron's battery is flat. Plug its dock into a socket that is switched on, and let it charge.`;
     if (!f.on) return `${cold}: the cordless iron is switched off. Tap the black button on its handle to switch it on; it heats on its own battery.`;
   } else {
-    if (!sockets().length) return `${cold}: the ${name} works on mains electricity, so it needs a socket. Put one on the table (Soldering, in the parts).`;
-    if (!f.plugged) return `${cold}: the ${name} is not plugged in. Tap it to put its plug in the socket.`;
-    if (!socketOf(f)) return "Both outlets of the socket are in use. Put another socket on the table, or unplug something.";
-    if (!socketLive(f)) return `${cold}: the ${name} is plugged in, but the socket is switched off. Tap the socket's red switch.`;
+    if (!sockets().length && !walls().length) return `${cold}: the ${name} works on mains electricity, so it needs a socket. Put one on the table (Soldering, in the parts).`;
+    if (!f.plugged) return `${cold}: the ${name} is not plugged in. Drag its plug into an outlet.`;
+    if (!socketLive(f)) return `${cold}: the ${name} is plugged in, but ${noPower(f)}.`;
   }
   return `The ${name} is heating: ${T} °C. Solder melts at about ${MELTS} °C, and a good joint needs the iron at about ${READY} °C: wait for its light to turn green.`;
 }
+/* a plug put in an outlet (`at`), or pulled out and left lying at `loose` (from its tool) */
+function plugInto(f, at, loose = null) {
+  const was = f.plugged ? f.at : null;
+  f.plugged = !!at;
+  if (at) { f.at = at; delete f.loose; } else {
+    delete f.at;
+    // not on top of anything: then it goes back to where it lay at first
+    const x = loose && f.dx + loose.x, z = loose && f.dz + loose.z;
+    if (loose && Math.hypot(loose.x, loose.z) < 34 && !fixtures.some((o) => { const r = room(o); return x > r.x0 - 1.6 && x < r.x1 + 1.6 && z > r.z0 - 1.2 && z < r.z1 + 1.2; })) f.loose = { x: snapHalf(loose.x), z: snapHalf(loose.z) };
+    else { delete f.loose; layPlug(f); }
+  }
+  heatStep();
+  bench.setFixtures(fixtures);
+  keep();
+  const what = f.kind === "cordless" ? "The dock" : f.kind === "socket" ? "The extension" : `The ${IRON_NAMES[f.kind]}`;
+  if (!at) return say(was ? `${what} is unplugged.` : "The plug is not in an outlet yet. Drag it onto one of the green rings.", was ? "info" : "warn");
+  if (f.kind === "socket") return say(f.on ? "The extension is plugged into the wall and switched on: its light is lit, and its outlets have power." : "The extension is plugged into the wall. Tap its red switch to turn it on.");
+  if (!socketLive(f)) return say(`${what} is plugged in, but ${noPower(f)}.`);
+  say(`${what} is plugged in and has power${f.kind === "cordless" ? ": the iron charges in it while it is switched off." : f.kind === "dryer" ? ". Tap the dryer to blow cool air, and again for hot." : ": it is heating. Wait for its light to turn green."}`);
+}
 /* a tap on a socket or an iron on the table */
 function workTool(f, act) {
-  if (f.kind === "socket") {
+  if (f.kind === "wall") return say("The wall outlet is the house's own supply: 230 volts, always live. Drag a plug into it. Mains electricity can kill, so it only ever goes to tools, never to the circuit on the board.");
+  if (f.kind === "socket" && act !== "plug") {
     f.on = !f.on;
-    const n = mainsOn().filter((x) => socketOf(x) === f).length;
-    say(f.on ? `The socket is on: 230 volts from the mains${n ? `, and ${n === 1 ? "what is plugged in has" : "both plugs have"} power` : ". Plug something into it"}. Mains electricity can kill, so it only ever goes to tools like these, never to the circuit on the board.` : "The socket is off: nothing plugged into it has power.");
+    const n = fixtures.filter((x) => holderOf(x) === f).length;
+    if (f.on && !socketLive(f)) say("The switch is pressed, but its light stays off: no power reaches the extension. Drag its white plug into the wall outlet.", "warn");
+    else say(f.on ? `The extension is on, and its light shows it: 230 volts from the wall${n ? `, and ${n === 1 ? "what is plugged in has" : "both plugs have"} power` : ". Drag a plug into it"}. Mains electricity can kill, so it only ever goes to tools like these, never to the circuit on the board.` : "The extension is off: nothing plugged into it has power.");
   } else if (f.kind === "shower") {
     f.flow = ((f.flow || 0) + 1) % FLOWS.length;
     stir();
     say(f.flow ? `The tap is open: ${FLOWS[f.flow].name}. Drag the shower head to move the rain; tap the tap again to ${f.flow === FLOWS.length - 1 ? "turn it off" : "open it further"}.` : "The tap is off. Water left on things dries slowly by itself, or quickly under the hair dryer.");
   } else if (f.kind === "dryer" && act === "head") {
-    if (!f.plugged || !socketLive(f)) return say(!f.plugged ? "The hair dryer is not plugged in. Tap its foot to put its plug in a socket." : "The hair dryer is plugged in, but the socket is switched off. Tap the socket's red switch.", "warn");
+    if (!f.plugged || !socketLive(f)) return say(!f.plugged ? "The hair dryer is not plugged in. Drag its black plug into an outlet." : `The hair dryer is plugged in, but ${noPower(f)}.`, "warn");
     f.air = ((f.air || 0) + 1) % 3;
     stir();
     say(["The hair dryer is off.", "The hair dryer blows cool air: moving air carries the water away, so things dry faster. Drag it to point it somewhere else; tap it again for heat.", "The hair dryer blows hot air, about 80 °C: heat and wind together dry a wet plate in seconds. Point it at a thermistor and that warms up too. Tap it again to switch it off."][f.air]);
@@ -797,14 +882,10 @@ function workTool(f, act) {
     f.on = !f.on;
     say(f.on ? `The cordless iron is on, heating on its own battery (${Math.round(f.charge ?? 100)}% full; the lamps on the dock show how full). It is small, so it is hot within a few seconds, but the battery runs down while it works.` : "The cordless iron is off, and cooling.");
   } else {
-    if (!f.plugged) {
-      if (!sockets().length) return say(`There is no socket to plug the ${f.kind === "cordless" ? "dock" : IRON_NAMES[f.kind]} into. Put one on the table: it is in Soldering, in the parts.`, "warn");
-      const taken = mainsOn().filter((x) => x.plugged).length;
-      if (taken >= sockets().length * 2) return say("Every outlet is in use. Put another socket on the table, or unplug something.", "warn");
-    }
-    f.plugged = !f.plugged;
-    const what = f.kind === "cordless" ? "The dock" : `The ${IRON_NAMES[f.kind]}`;
-    say(!f.plugged ? `${what} is unplugged.` : socketLive(f) ? `${what} is plugged in, and the socket is on${f.kind === "cordless" ? ": the iron charges in it while it is switched off." : f.kind === "dryer" ? ". Tap the dryer to blow cool air, and again for hot." : ": it is heating. Wait for its light to turn green."}` : `${what} is plugged in. Now switch the socket on: tap its red switch.`);
+    // a tap on a plug (or the tool's own body) does what dragging it would: into the first free outlet, or out
+    const at = f.plugged ? null : freeOutlets(f)[0];
+    if (!f.plugged && !at) return say(f.kind === "socket" ? "There is no free wall outlet. Put another on the table: it is in Soldering, in the parts." : "There is no free outlet. Put another socket on the table (Soldering, in the parts), or pull a plug out.", "warn");
+    return plugInto(f, at);
   }
   heatStep();
   bench.setFixtures(fixtures);
@@ -876,7 +957,9 @@ function dropFixture(key) {
   fixtures = fixtures.filter((x) => x !== f);
   bench.setFixtures(fixtures);
   update({ quiet: true });
-  if (f.kind === "socket") { const slots = sockets().length * 2; mainsOn().filter((x) => x.plugged).forEach((x, i) => { if (i >= slots) x.plugged = false; }); bench.setFixtures(fixtures); }
+  for (const x of fixtures) if (x.plugged && !holderOf(x)) { x.plugged = false; delete x.at; } // its plugs are out
+  heatStep();
+  bench.setFixtures(fixtures);
   if (familyOf(f.kind) === "tool") { heat.delete(key); return say(`The ${IRON_NAMES[f.kind]} is off the table.`); }
   say({ board: "The board is off the table, with everything that was on it.", uno: "The controller is off the table." }[familyOf(f.kind)] || "The battery is off the table.");
 }
@@ -963,6 +1046,7 @@ function pointerDown(e) {
   down = { x: e.clientX, y: e.clientY, hit, moved: false };
   // the soldering iron works on the hole, whatever is in it: a tap solders, a drag to the next hole bridges
   if (tool === "iron" && hit.hole && !isPost(hit.hole)) { down.iron = hit.hole; bench.hold(true); bench.handIron(ironInHand()?.kind || null, hit.hole); return; }
+  if (hit.act === "plug" && hit.fixture) { down.plug = hit.fixture; bench.hold(true); return; }
   if (!hit.part && hit.fixture) {
     // a board, battery or controller is picked up to be moved
     const f = fixtures.find((x) => fxKey(x) === hit.fixture), g = bench.ground(e.clientX, e.clientY);
@@ -1001,6 +1085,11 @@ function pointerMove(e) {
   const slack = down.button ? (e.pointerType === "touch" ? 24 : 14) : 8;
   if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > slack) { down.moved = true; clearTimeout(down.lift); }
   if (down.iron) return;
+  if (down.plug) {
+    const f = down.moved && fixtures.find((x) => fxKey(x) === down.plug);
+    if (f) down.into = bench.holdPlug(down.plug, e.clientX, e.clientY, freeOutlets(f));
+    return;
+  }
   if (down.fixture && down.moved) {
     const F = down.fixture, f = fixtures.find((x) => fxKey(x) === F.key), g = bench.ground(e.clientX, e.clientY, F.head?.y);
     if (!f || !g) return;
@@ -1032,12 +1121,18 @@ function pointerMove(e) {
 
 function pointerUp(e) {
   if (!down) return;
-  const { hit, moved: dragged, fixture: carried, iron } = down;
+  const { hit, moved: dragged, fixture: carried, iron, plug, into } = down;
   clearTimeout(down.lift);
   down = null;
   bench.hold(false);
   bench.preview(null);
   $("parts").classList.remove("is-home");
+  if (plug) {
+    const f = fixtures.find((x) => fxKey(x) === plug), g = bench.ground(e.clientX, e.clientY);
+    bench.dropPlug();
+    if (f) return dragged ? plugInto(f, into || null, g && { x: g.x - f.dx, z: g.z - f.dz }) : workTool(f, "plug");
+    return;
+  }
   if (iron) {
     const to = dragged ? bench.at(e.clientX, e.clientY).hole : iron;
     const why = ironNotReady();
@@ -1364,10 +1459,10 @@ function stepWords(pj, st) {
   }
   if (st.kind === "tools") {
     const rain = "Put the shower on the table (in Weather, in the parts): its head hangs over the rain sensor. Tap its tap to open it";
-    const wind = `Put the hair dryer on the table${pj.tools.length > 1 ? " too" : " (in Weather, in the parts)"}. Tap its foot to plug it in, tap the socket's red switch, then tap the dryer for cool air and again for hot. Drag it to aim it at the ${pj.parts.some((p) => p.type === "ntc" || p.type === "ptc") ? "thermistor" : "sensor"}`;
+    const wind = `Put the hair dryer on the table${pj.tools.length > 1 ? " too" : " (in Weather, in the parts)"}. An extension socket and a wall outlet come with it. Drag the extension's white plug into the wall and the dryer's black plug into the extension, tap the red switch, then tap the dryer for cool air and again for hot. Drag it to aim it at the ${pj.parts.some((p) => p.type === "ntc" || p.type === "ptc") ? "thermistor" : "sensor"}`;
     return `${[pj.tools.includes("shower") && rain, pj.tools.includes("dryer") && wind].filter(Boolean).join(". ")}.`;
   }
-  if (st.kind === "iron") return "Pick up the soldering iron. Tap the station to plug it in, tap the socket's red switch, and wait for the station's light to turn green.";
+  if (st.kind === "iron") return "Pick up the soldering iron. Drag the extension's white plug into the wall outlet and the station's black plug into the extension, tap the red switch, and wait for the station's light to turn green.";
   if (st.kind === "solder") return `Solder every hole with a leg or a wire end in it: tap ${perf.joints.join(", ")} with the iron. Each gets a bead of solder.`;
   if (st.kind === "bridge") return `Join the pads with solder bridges: drag the iron from ${perf.bridges.map((b) => b.replace("|", " to ")).join(", from ")}.`;
   return `Press Simulate (the play key), then ${pj.tryIt}.`;
@@ -1718,6 +1813,7 @@ script.src = BABYLON_URL;
 script.onload = async () => {
   await document.fonts.ready; // the letters on the board are drawn once
   bench = createBench(canvas, window.BABYLON);
+  settlePlugs();
   bench.setFixtures(fixtures);
   bench.onTick(live);
   canvas.addEventListener("pointerdown", pointerDown);
@@ -1725,11 +1821,13 @@ script.onload = async () => {
   window.addEventListener("pointerup", pointerUp);
   window.addEventListener("pointercancel", () => {
     const wasFixture = down?.fixture;
+    if (down?.plug) bench.dropPlug();
     down = null; bench.hold(false); bench.preview(null); $("parts").classList.remove("is-home");
     if (wasFixture) update({ quiet: true });
   });
   $("loading").hidden = true;
   update({ quiet: true });
+  if (fixtures.some((f) => PLUGS.includes(f.kind) && !f.plugged)) layPlugs();
   fitStage();
   await paintTray();
 };

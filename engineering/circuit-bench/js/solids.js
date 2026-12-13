@@ -67,7 +67,8 @@ export function wayRound(from, to, rooms, soft, used = new Set()) {
   soft.forEach((r) => paint(r, 0, 6));
   for (const k of used) { const [x, z] = k.split(",").map(Number); if (x >= x0 && z >= z0 && x < x0 + w && z < z0 + d) cost[at(x, z)] += 5; }
   const start = at(Math.round(from.x), Math.round(from.z)), end = at(Math.round(to.x), Math.round(to.z));
-  const best = new Float32Array(w * d).fill(Infinity), came = new Int32Array(w * d).fill(-1);
+  // (whole doubles: rounded ones let a square be queued again and again, for ever)
+  const shut = new Uint8Array(w * d), best = new Float64Array(w * d).fill(Infinity), came = new Int32Array(w * d).fill(-1);
   best[start] = 0;
   const heap = [[0, start]]; // a small binary heap
   const push = (it) => { let i = heap.push(it) - 1; while (i && heap[(i - 1) >> 1][0] > it[0]) { heap[i] = heap[(i - 1) >> 1]; i = (i - 1) >> 1; } heap[i] = it; };
@@ -83,7 +84,8 @@ export function wayRound(from, to, rooms, soft, used = new Set()) {
   while (heap.length) {
     const [g, n] = pop();
     if (n === end) break;
-    if (g > best[n]) continue;
+    if (shut[n] || g > best[n]) continue;
+    shut[n] = 1;
     const x = Math.floor(n / d), z = n % d;
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
       const u = x + dx, v = z + dz;

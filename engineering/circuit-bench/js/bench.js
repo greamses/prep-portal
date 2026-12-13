@@ -2,7 +2,7 @@
    is under the finger. models.js says what things look like; nothing here knows
    anything about electricity. */
 import { COLS, isPost, fxOf, localOf, inFx, legsOf, familyOf } from "./circuit.js";
-import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf, PANEL, TRAINER_LAMP_X, OUTLETS, CABLE_AT, MAINS, SHOWER_Y, AIR, headOf } from "./models.js";
+import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf, PANEL, TRAINER_LAMP_X, OUTLETS_OF, BODY, CABLE_AT, LOOSE, SHOWER_Y, AIR, headOf } from "./models.js";
 import { solidOf, boxInto, shared, shiftBy, keyAt, wayRound } from "./solids.js";
 import { createWeather } from "./weather.js";
 
@@ -99,7 +99,7 @@ export function createBench(canvas, B) {
     if (shadeFor-- > 0) glow.isEnabled = scene.meshes.some((m) => m.metadata?.lit && m.isEnabled());
   }
 
-  const V = (x, y, z) => new B.Vector3(x, y, z);
+  const V = (x, y, z) => new B.Vector3(x, y, z), V3 = B.Vector3;
   const models = createModels(scene, B);
   models.table();
 
@@ -168,26 +168,89 @@ export function createBench(canvas, B) {
     stirred();
     wake();
   }
-  /* the mains leads: each plugged-in iron (or the cordless one's dock) to an outlet of a
-     socket, in the order they come on the table; a plug sits in each outlet used */
-  let leads = [];
+  /* the mains leads: from each thing with a plug to the outlet it is in (`at`: the fixture's id
+     and which outlet, "3|0"), or to where its plug lies loose. A plug can be picked up (act
+     "plug"); the lead cannot. */
+  let leadNodes = [];
+  const cableOf = (f) => { const c = CABLE_AT[f.kind]; return { end: V(c.x + f.dx, c.y, c.z + f.dz), out: V(...c.out), far: c.far }; };
+  let leads = [], carried = null; // carried: the plug in the hand, { key, at, pos }
+  const outletAt = (at) => {
+    const [id, n] = String(at).split("|"), s = fixtures.find((x) => x.id === id && OUTLETS_OF[x.kind]), o = s && OUTLETS_OF[s.kind][+n];
+    return o ? { pos: V(o.x + s.dx, o.y, o.z + s.dz), front: !!o.front, of: s } : null;
+  };
+  const roomOf = (f) => { const F = FIXTURES[f.kind]; return { x0: F.x + f.dx - F.w / 2, x1: F.x + f.dx + F.w / 2, z0: F.z + f.dz - F.d / 2, z1: F.z + f.dz + F.d / 2 }; };
+  const asPlug = (meshes, key) => { for (const m of meshes) m.metadata = { fixture: key, act: "plug" }; return meshes; };
   function drawLeads() {
     leads.forEach((m) => m.dispose());
+    leadNodes.forEach((n) => n.dispose());
     leads = [];
-    const outlets = fixtures.filter((f) => f.kind === "socket").flatMap((s) => OUTLETS.map((o) => V(o.x + s.dx, o.y, o.z + s.dz)));
-    const room = (f) => { const F = FIXTURES[f.kind]; return { x0: F.x + f.dx - F.w / 2, x1: F.x + f.dx + F.w / 2, z0: F.z + f.dz - F.d / 2, z1: F.z + f.dz + F.d / 2 }; };
+    leadNodes = [];
     const used = new Set();
-    fixtures.filter((f) => MAINS.includes(f.kind) && f.plugged).forEach((f, i) => {
-      const to = outlets[i], c = CABLE_AT[f.kind];
-      if (!to) return;
-      const from = V(c.x + f.dx, c.y, c.z + f.dz);
+    for (const f of fixtures) {
+      const key = fxKey(f);
+      if (!CABLE_AT[f.kind] || carried?.key === key) continue;
+      const white = f.kind === "socket", into = f.plugged ? outletAt(f.at) : null, a = cableOf(f), l = f.loose || LOOSE[f.kind];
+      const x = l.x + f.dx, z = l.z + f.dz;
+      const plug = into ? models.plug(into.pos, into.front ? "front" : "up", white) : models.plug(V(x, 0, z), "lying", white, Math.atan2(a.end.x + a.out.x * (a.far || 2) - x, a.end.z + a.out.z * (a.far || 2) - z));
+      asPlug(plug.meshes, key);
       // along the table, round whatever is standing on it
-      const socket = fixtures.filter((x) => x.kind === "socket")[Math.floor(i / 2)];
-      const way = wayRound(from, to, fixtures.filter((x) => x !== f && x !== socket).map(room), [room(f), room(socket)], used);
-      leads.push(...models.plug(to), models.lead(from, to.add(V(0, 0.75, 0)), way.map((w) => ({ ...w, over: used.has(`${w.x},${w.z}`) }))));
+      const [from, to] = models.leadSpots(a, plug);
+      const way = wayRound(from, to, [...fixtures.filter((q) => q !== f && q !== into?.of).map(roomOf), ...[f, into?.of].filter((q) => q && BODY[q.kind]).map((q) => { const [x0, x1, z0, z1] = BODY[q.kind]; return { x0: q.dx + x0 - 0.4, x1: q.dx + x1 + 0.4, z0: q.dz + z0 - 0.4, z1: q.dz + z1 + 0.4 }; })], [roomOf(f), ...(into ? [roomOf(into.of)] : [])], used);
+      leadNodes.push(plug.node);
+      leads.push(...plug.meshes, models.grommet(a.end, a.out, white), models.lead(a, plug, way.map((w) => ({ ...w, over: used.has(`${w.x},${w.z}`) })), white));
       way.forEach((w) => used.add(`${w.x},${w.z}`));
-    });
-    for (const m of leads) { cast(m); m.isPickable = false; }
+    }
+    for (const m of leads) { cast(m); if (!m.metadata?.act) m.isPickable = false; }
+  }
+  /* a plug being carried: it follows the pointer, green rings on the outlets it could go in,
+     and sits in the one it is near. Gives that outlet back, or null. */
+  let inHand = [], rings = new Map();
+  function holdPlug(key, clientX, clientY, free) {
+    const f = fixtures.find((x) => fxKey(x) === key);
+    if (!f) return null;
+    if (!carried) {
+      carried = { key };
+      drawLeads();
+      for (const at of free) {
+        const o = outletAt(at);
+        if (!o) continue;
+        const ring = B.MeshBuilder.CreateTorus("outlet", { diameter: 3, thickness: 0.22, tessellation: 32 }, scene);
+        ring.material = models.mat("#2f9e6e", { glow: 0.7 });
+        ring.position = o.pos.add(o.front ? V(0, 0, -0.1) : V(0, 0.1, 0));
+        if (o.front) ring.rotation.x = Math.PI / 2;
+        ring.isPickable = false;
+        rings.set(at, ring);
+      }
+    }
+    const rect = canvas.getBoundingClientRect(), k = rect.width / engine.getRenderWidth();
+    const view = camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight());
+    let near = null, best = 44;
+    for (const at of rings.keys()) {
+      const q = V3.Project(rings.get(at).position, B.Matrix.Identity(), scene.getTransformMatrix(), view);
+      const d = Math.hypot(q.x * k + rect.left - clientX, q.y * k + rect.top - clientY);
+      if (d < best) { best = d; near = at; }
+    }
+    inHand.forEach((m) => m.dispose());
+    const white = f.kind === "socket", o = near && outletAt(near), g = o ? null : ground(clientX, clientY, 2.5);
+    if (!o && !g) { inHand = []; return null; }
+    const pos = o ? o.pos : V(g.x, 2, g.z);
+    const a = cableOf(f), plug = models.plug(pos, o?.front ? "front" : "up", white);
+    inHand = [plug.node, ...plug.meshes, models.grommet(a.end, a.out, white), models.slack(a, plug, white)];
+    inHand.forEach((m) => { m.isPickable = false; });
+    for (const [at, ring] of rings) ring.scaling.setAll(at === near ? 1.25 : 1);
+    stirred();
+    wake();
+    return near;
+  }
+  function dropPlug() {
+    carried = null;
+    inHand.forEach((m) => m.dispose());
+    inHand = [];
+    rings.forEach((r) => r.dispose());
+    rings.clear();
+    drawLeads();
+    stirred();
+    wake();
   }
   /* the iron in the hand: over the hole the pointer is on, tip down on it */
   const hands = new Map();
@@ -600,6 +663,16 @@ export function createBench(canvas, B) {
   }
 
   /** where on the table (y = 0) a point of the screen is */
+  /* from here, is there nothing standing between the eye and this point? (look() first:
+     a thing just put down has not been placed yet) */
+  const look = () => scene.render();
+  function clearView(x, y, z) {
+    const w = engine.getRenderWidth(), h = engine.getRenderHeight(), k = engine.getHardwareScalingLevel();
+    const q = V3.Project(V(x, y, z), B.Matrix.Identity(), scene.getTransformMatrix(), camera.viewport.toGlobal(w, h));
+    if (q.x < 0 || q.y < 0 || q.x > w || q.y > h) return false;
+    const hit = scene.pick(q.x * k, q.y * k, (m) => m.isPickable && !!m.metadata && m.isEnabled());
+    return !hit?.hit || V3.Distance(hit.pickedPoint, camera.globalPosition) > V3.Distance(V(x, y, z), camera.globalPosition) - 0.6;
+  }
   function ground(clientX, clientY, y = 0) {
     const rect = canvas.getBoundingClientRect();
     const ray = scene.createPickingRay(clientX - rect.left, clientY - rect.top, B.Matrix.Identity(), camera);
@@ -643,7 +716,7 @@ export function createBench(canvas, B) {
         node.position.z = 200;
         node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
         const F = FIXTURES[fixture];
-        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], fgen: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13], socket: [1.2, 19], station: [2.5, 26], cordless: [1.2, 15], feeder: [1.5, 18], shower: [7, 30], dryer: [5.5, 27] }[fixture];
+        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], fgen: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13], socket: [1.2, 19], wall: [3.8, 17], station: [2.5, 26], cordless: [1.2, 15], feeder: [1.5, 18], shower: [7, 30], dryer: [5.5, 27] }[fixture];
         lens.target = V(F.x + (fixture === "shower" ? 3.5 : 0), up, F.z + 200 - (["shower", "dryer"].includes(fixture) ? 4 : 0));
         lens.radius = radius;
         await scene.whenReadyAsync();
@@ -699,6 +772,10 @@ export function createBench(canvas, B) {
       const F = FIXTURES[f.kind];
       x0 = Math.min(x0, F.x + f.dx - F.w / 2); x1 = Math.max(x1, F.x + f.dx + F.w / 2);
       z0 = Math.min(z0, F.z + f.dz - F.d / 2); z1 = Math.max(z1, F.z + f.dz + F.d / 2);
+    }
+    for (const f of fixtures) if (LOOSE[f.kind] && !f.plugged) { // and the plugs lying loose
+      const l = f.loose || LOOSE[f.kind];
+      x0 = Math.min(x0, f.dx + l.x - 1.5); x1 = Math.max(x1, f.dx + l.x + 1.5); z0 = Math.min(z0, f.dz + l.z - 1.5); z1 = Math.max(z1, f.dz + l.z + 1.5);
     }
     if (!fixtures.length) [x0, x1, z0, z1] = [-16.5, 16.5, -9.2, 9.2];
     const hw = (x1 - x0) / 2 + 1.8, hd = (z1 - z0) / 2 + 1.8;
@@ -760,7 +837,7 @@ export function createBench(canvas, B) {
   frame();
 
   return {
-    show, relight, bump, fixtureBump, wires, weather, wetPlate, at, mark, glow: hoverGlow, handIron, feedWire, frame, preview, pictures, ground, setFixtures, moveFixture, ghostFixture,
+    show, relight, bump, fixtureBump, wires, weather, wetPlate, at, mark, glow: hoverGlow, handIron, feedWire, frame, preview, pictures, ground, setFixtures, holdPlug, dropPlug, look, clearView, moveFixture, ghostFixture,
     /** id → { digits, unit }: what each multimeter's window shows, without redrawing the bench */
     display: (next) => {
       let changed = false;
