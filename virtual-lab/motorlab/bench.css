@@ -1,0 +1,112 @@
+select.native,select[hidden]+.picker{display:none!important}
+button.picker,#angles .picker,#mixer .picker,#lab .picker{font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:11px;height:35px;padding:0 10px;border:0;background:#ffffff15;color:inherit;border-radius:7px;min-width:0}
+button.picker:after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);flex:none;margin:-3px 2px 0 0}
+#angles .picker{padding:0 5px}#angles .picker:hover{background:#f4f4f2}
+.choices{position:fixed;z-index:50;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:5px;border-radius:14px;box-shadow:0 12px 36px #14171e33;background:#fff;border:1px solid #17181b1a;width:max-content}
+.choices button,#mixer .choices button{color:#20232a;background:white;width:100%;height:40px;padding:0 12px;justify-content:space-between;font-weight:500}
+.choices button:hover,.choices button:focus,#mixer .choices button:focus{background:#eff1f4;outline:none}
+.choices button[aria-selected=true],#mixer .choices button[aria-selected=true]{background:#fff0ed;color:#c62c20;font-weight:bold}
+.choices button[aria-selected=true]:after{content:'✓';margin-left:12px}
+#benchTop,#benchBottom,#pins,#practice{display:none}
+body[data-mode="1"] #practice,body[data-mode="0"] #practice{display:flex;position:absolute;left:var(--pad);top:calc(clamp(28px,6vh,78px) + clamp(41px,4.6vw,85px) + 134px);background:#20232a;color:white;font-weight:bold;padding:13px 15px;border-radius:12px}
+body.study #practice,.study .title,.study #mobile,.study #state,.study #console,.study #info{display:none!important}
+.study #benchTop,.study #benchBottom{display:flex;position:absolute;align-items:center;gap:12px}
+.study #benchTop{left:var(--pad);top:23px;max-width:calc(100% - 330px)}
+.study #angles{top:23px}
+#benchTop h2{margin:0 0 4px;letter-spacing:-.7px;font-size:22px}
+#benchTop small{color:#525965;font:13px Arial}
+#upLevel{background:white;box-shadow:0 1px 5px #2222;color:#191c21;font-size:15px;font-weight:bold;padding:13px}
+#benchBottom{bottom:18px;left:50%;transform:translateX(-50%);border-radius:17px;background:#191c21;color:white;padding:13px 15px;box-shadow:0 7px 24px #15172020;width:max-content;max-width:96%;flex-wrap:wrap;justify-content:center}
+#benchBottom button{color:#fff;background:#ffffff18;font-weight:bold;padding:10px 13px}
+#benchBottom button.primary{background:#dc3427}
+#benchBottom button:disabled{opacity:.45}
+#benchBottom label{display:flex;align-items:center;gap:10px;font-size:12px}
+#benchBottom input{accent-color:#ff503a;max-width:25vw}
+#benchBottom p{margin:0;color:#c4cad1;max-width:400px}
+#benchBottom b{display:block;margin-bottom:3px}
+#benchBottom .picker{max-width:240px;overflow:hidden}
+.study #pins{display:block;pointer-events:none;position:absolute;inset:0;overflow:hidden}
+#pins button{pointer-events:auto;position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;font:bold 12px Arial;border-radius:100%;background:#171b22;color:white;box-shadow:0 1px 5px #1012154d;border:2px solid white}
+#pins button.hint{background:#de3023;box-shadow:0 0 0 6px #de302340}
+body.study section>canvas{top:78px;height:calc(100% - 178px);width:calc(100% - 100px);left:50px}
+.study section:before{display:none}
+.study .tools{right:15px}
+#benchBottom .prompt{min-width:200px}
+@media(max-width:740px) and (orientation:portrait){
+ body[data-mode] #practice{top:109px;font-size:11px;padding:9px 11px}
+ #angles .picker,#lab #readout .picker{font-size:11px;height:29px;gap:6px}
+ .study #benchTop{top:10px;left:12px;max-width:95%;gap:9px}
+ #benchTop h2{font-size:17px;margin-bottom:2px}
+ #benchTop small{font-size:11px}
+ #upLevel{font-size:12px;padding:10px}
+ .study #angles{top:71px;left:12px;right:auto;height:33px}
+ .study .tools{top:71px;right:10px;left:auto;transform:none;bottom:auto;gap:0;padding:0}
+ .study .tools button{padding:7px}
+ body.study section>canvas{top:112px;left:0;width:100%;height:calc(100% - 261px)}
+ #benchBottom{bottom:8px;padding:10px;gap:7px;width:94%}
+ #benchBottom .prompt{text-align:center;width:100%}#benchBottom p{font-size:12px}
+ #benchBottom button{padding:9px;font-size:12px}#benchBottom .picker{max-width:155px}
+ #benchBottom label{width:100%;justify-content:center}#benchBottom input{max-width:60%;flex:1}
+ #pins button{width:23px;height:23px;font-size:11px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ body[data-mode] #practice{top:107px;padding:9px;font-size:11px}
+ .study #benchTop,.study #angles{top:7px}
+ .study #benchTop{max-width:calc(100% - 210px)}
+ #benchTop h2{font-size:16px}#benchTop small{font-size:10px}
+ #upLevel{font-size:11px;padding:9px}
+ body.study section>canvas{top:46px;height:calc(100% - 114px)}
+ #benchBottom{bottom:4px;padding:7px 10px;gap:6px}
+ #benchBottom p{font-size:11px;max-width:240px}#benchBottom b{font-size:12px}
+ #benchBottom button{font-size:11px;padding:8px}
+ #benchBottom .picker{max-width:140px}
+ #pins button{height:21px;width:21px;font-size:10px}
+}
+#dropSpot{position:absolute;display:flex;justify-content:center;align-items:center;width:58px;height:58px;transform:translate(-50%,-50%);border:2px dashed #d53021;border-radius:50%;background:#fff9;box-shadow:0 0 0 5px #ffffffa8,0 2px 12px #191e2630;color:#b22016;font:bold 12px Arial;letter-spacing:1px;touch-action:none;transition:background .12s}
+#dropSpot.armed{background:#e43527;color:#fff;border-style:solid}
+#dropSpot.near{background:#008758e3;color:white;border-color:#fff;box-shadow:0 0 0 8px #00875830}
+#pins button{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#pins button.picked{background:#e53624}
+#handGrip{position:absolute;pointer-events:none;transform:translate(-27%,-48%);width:clamp(82px,10vw,148px);z-index:3;filter:drop-shadow(0 4px 3px #10141b4d)}
+#handGrip svg,.toolScene svg,.toolPair svg{width:100%;height:auto;display:block;stroke:none;stroke-width:1;fill:none;overflow:visible}
+#handGrip.released{animation:loosen .48s ease-out forwards}
+@keyframes loosen{to{transform:translate(40%,-75%) rotate(-16deg);opacity:0}}
+.carrying section,.carrying section *{cursor:grabbing!important;user-select:none}
+.seating #benchBottom,.seating .tools,.seating #angles,.seating #benchTop .picker{pointer-events:none;opacity:.6}
+#benchTop .picker{background:#fff;border:1px solid #dfe1e2;color:#252830;box-shadow:0 2px 6px #0001}
+#torque{padding:18px;background:#191d23;color:white;width:min(440px,94vw);max-height:96dvh;overflow:auto;box-shadow:0 20px 60px #0005}
+#torque::backdrop{background:#0c111995;backdrop-filter:blur(6px)}
+.toolTitle,.toolPair{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.toolTitle h2{font-size:22px;margin:5px 0 0;letter-spacing:-.6px}
+.toolTitle small{font:bold 10px monospace;letter-spacing:1px;color:#ff846f}
+.toolScene{overflow:hidden;background:radial-gradient(#454f5a,#222833);margin:14px 0 0;border-radius:12px 12px 0 0}
+.toolLine{height:4px;background:#505864}.toolLine i{display:block;height:100%;background:#65deb1;width:0}
+#torque #advice{font-size:14px;color:#f6f7fa;margin:13px 0}
+#torque .caption{font-size:11px;color:#b5bcc6;margin:12px 0 0}
+#torque button{margin:0;font-size:13px;user-select:none;-webkit-user-select:none;touch-action:none;-webkit-touch-callout:none}
+#torque .toolPair button{display:flex;flex:1;flex-direction:column;gap:4px;background:#323944;font-weight:bold;cursor:grab}
+.toolPair button svg{width:116px}
+#torque #turnFastener{background:#e23729;color:white;font-weight:bold;width:100%;height:62px;font-size:16px;box-shadow:inset 0 1px 2px #ffffff40}
+#torque #turnFastener:active{background:#b52b20}
+#torque .ghostTool{pointer-events:none;position:absolute;transform:translate(-15%,-50%) rotate(-16deg);width:140px;height:auto;stroke:none;filter:drop-shadow(0 6px 5px #0005)}
+@media(max-width:740px) and (orientation:portrait){
+ #benchTop:has(.picker){width:calc(100% - 24px);gap:5px}
+ #benchTop:has(.picker) h2{font-size:15px}
+ #benchTop:has(.picker) small{font-size:10px}
+ #benchTop .picker{margin-left:auto;flex:none;padding:0 7px;font-size:11px;gap:7px}
+ #dropSpot{width:44px;height:44px;font-size:10px}
+ #benchBottom:has(.prompt) .picker{font-size:11px;padding:0 6px;gap:6px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #torque{width:min(92vw,720px);padding:14px}
+ #torque[open]{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto auto auto 1fr;column-gap:16px;align-items:center}
+ .toolScene{grid-column:1;grid-row:1/5;margin:0}
+ .toolLine{grid-column:1;grid-row:5}
+ #torque #advice{margin:7px 0;font-size:12px}
+ #torque .caption{margin-top:5px;font-size:10px}
+ .toolPair button svg{width:85px}
+ #torque button{font-size:11px}
+ .toolTitle h2{font-size:17px}
+ #dropSpot{width:42px;height:42px;font-size:10px}
+}
+@media(prefers-reduced-motion:reduce){#handGrip.released{animation:none;opacity:0}}

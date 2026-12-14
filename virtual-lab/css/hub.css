@@ -121,7 +121,7 @@ body {
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: clamp(1.5rem, 3vw, 2rem);
   max-width: 1080px;
   margin: clamp(2rem, 5vw, 3.5rem) auto clamp(3rem, 6vw, 5rem);
@@ -284,3 +284,9 @@ body {
 }
 .lab-note--available { background: #c9f7c5; transform: rotate(4deg); }
 .lab-note--soon      { background: #bfe3ff; transform: rotate(-3deg); }
+
+.lab-card--motorlab { --tile: var(--accent-primary); }
+.lab-card--motorlab img { width: 100%; max-width: 320px; height: 182px; object-fit: contain; }
+@media (max-width: 700px) {
+  .lab-grid { grid-template-columns: minmax(0, 1fr); }
+}
