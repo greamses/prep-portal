@@ -1132,7 +1132,7 @@ export function createModels(scene, B) {
   }
 
   function wire(p, i, A, Z, parent, path = wirePath(i, A, Z)) {
-    const ends = [p.a, p.b];
+    const ends = [p.a, p.b].map((h) => h.slice(h.indexOf("/") + 1)); // whichever board or battery it is on
     const colour = ends.some((e) => e === "bat+" || e === "u5v" || /^[tb]p/.test(e)) ? "#d62828"
       : ends.some((e) => e === "bat-" || e === "ugnd" || /^[tb]n/.test(e)) ? "#232126" : WIRES[i % WIRES.length];
     const H = PLUG_H;

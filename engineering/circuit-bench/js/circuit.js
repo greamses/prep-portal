@@ -93,8 +93,11 @@ export const thermOhms = (type, c) => (type === "ntc" ? 10000 * Math.exp(3950 * 
 export const RAIN = { ohms: [1e7, 20000, 2000], words: ["dry", "wet with a few drops", "soaked"] };
 /* a plate's `wet` runs from 0 (dry) through 1 (a few drops) to 2 (soaked), anywhere between */
 export const rainOhms = (wet = 0) => {
-  const k = Math.max(0, Math.min(2, wet)), i = k >= 1 ? 1 : 0;
-  return RAIN.ohms[i] * (RAIN.ohms[i + 1] / RAIN.ohms[i]) ** (k - i);
+  // the first drop to bridge two combs changes it most: at 0.2, where the plate counts as
+  // "wet with a few drops", it already passes enough to turn a transistor on
+  const k = Math.max(0, Math.min(2, wet)), at = [[0, RAIN.ohms[0]], [0.2, 45000], [1, RAIN.ohms[1]], [2, RAIN.ohms[2]]];
+  const i = k < 0.2 ? 0 : k < 1 ? 1 : 2, [[x0, r0], [x1, r1]] = [at[i], at[i + 1]];
+  return r0 * (r1 / r0) ** ((k - x0) / (x1 - x0));
 };
 export const rainWord = (wet = 0) => RAIN.words[wet < 0.2 ? 0 : wet < 1.5 ? 1 : 2];
 /* A hobby servo (SG90 size): it takes 4 to 7 V between + and −, and turns its arm to the
@@ -1464,7 +1467,7 @@ export const PROJECTS = [
     works: (parts, burnt, pins) => parts.some((p) => p.type === "ldr") && (([dark, light]) => lit(dark).length > 0 && !lit(light).length)(flipped(parts, burnt, pins, (p) => p.type === "ldr", (dark) => ({ dark }))),
   },
   {
-    id: "rainalarm",
+    id: "rainalarm", tools: ["shower", "dryer"],
     tryIt: "put the shower (in Weather, in the parts) over the rain plate and open its tap, or just tap the plate to wet it: the buzzer sounds. The hair dryer dries it again",
     draw: switched({ type: "rain" }, { type: "resistor", ohms: 10000 }, { type: "buzzer" }), title: "A rain alarm",
     does: "The buzzer sounds when rain falls on the sensor. Water joins its copper combs, current reaches the transistor's base, and the transistor turns the buzzer on.",
@@ -1473,7 +1476,7 @@ export const PROJECTS = [
     works: (parts, burnt, pins) => parts.some((p) => p.type === "rain") && (([wet, dry]) => sounds(wet) && !sounds(dry))(flipped(parts, burnt, pins, (p) => p.type === "rain", (v) => ({ wet: v ? 2 : 0 }))),
   },
   {
-    id: "firealarm",
+    id: "firealarm", tools: ["dryer"],
     tryIt: "point the hot hair dryer (in Weather, in the parts) at the thermistor, or just tap it to heat it: the buzzer sounds",
     draw: switched({ type: "ntc" }, { type: "resistor", ohms: 330 }, { type: "buzzer" }), title: "A fire alarm",
     does: "The buzzer sounds when the thermistor gets hot. Heat lowers an NTC thermistor's resistance, so the volts at the transistor's base rise and it turns the buzzer on.",

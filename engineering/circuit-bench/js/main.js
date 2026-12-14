@@ -407,7 +407,9 @@ function update({ quiet = false, only = null } = {}) {
     const isLit = [...leds.values()].some((l) => l.brightness);
     if (wasLit && !isLit && Object.keys(pins).length && ++blinks >= 2) done.add("blink");
     wasLit = isLit;
-    const note = explain(parts, res, burnt, pins);
+    const note = explain(parts, res, burnt, pins), sky = fixtures.filter((f) => f.kind === "shower");
+    if (sky.length) note.text = note.text.replace("Put the shower over it and open the tap, or just tap the plate to put water on it.", sky.some((f) => f.flow)
+      ? "The rain is on: if none lands on the sensor, drag the shower's head over it." : "The shower's tap is shut: tap the brass tap on its stand to open it, or just tap the plate to put water on it.");
     const text = note.text + (res.short ? "" : meterWords(res)), figures = /[\d.]+/g, shown = $("message");
     if (only && shown.dataset.tone === note.tone && shown.textContent.replace(figures, "") === text.replace(figures, "")) shown.textContent = text; // only a figure has moved: no nudge
     else say(text, note.tone);
@@ -660,10 +662,16 @@ function windOn(p) {
   return best;
 }
 function weatherStep() {
-  const now = performance.now(), dt = Math.min(0.1, (now - envAt) / 1000);
+  const now = performance.now(), dt = Math.min(0.4, (now - envAt) / 1000); // a slow computer draws fewer pictures, but its rain falls no slower
   envAt = now;
   if (dt <= 0) return false;
-  const { hits, moving } = bench.weather(Math.min(dt, 0.05), parts);
+  const hits = new Map(), goes = Math.ceil(dt / 0.05);
+  let moving = false;
+  for (let k = 0; k < goes; k++) {
+    const w = bench.weather(dt / goes, parts);
+    w.hits.forEach((v, id) => hits.set(id, (hits.get(id) || 0) + v));
+    moving = w.moving;
+  }
   const changed = [];
   for (const p of parts) {
     if (p.type === "rain") {
@@ -1436,8 +1444,9 @@ function holesOf(pj) {
 /* the guide: one step at a time, with a picture of the build so far and a tick when the bench matches it */
 const guideAt = new Map(); // a project's id → the step it is on
 const sameLegs = (p, q) => p.type === q.type && (() => {
-  const a = legHoles(p).join(), b = legHoles(q).join();
-  return a === b || (p.type === "wire" && legHoles(q).reverse().join() === a);
+  // on whichever board, from whichever battery: the hole's own name is what counts
+  const a = legHoles(p).map(localOf).join(), b = legHoles(q).map(localOf);
+  return a === b.join() || (p.type === "wire" && b.reverse().join() === a);
 })();
 function stepWords(pj, st) {
   const p = st.add && pj.parts.find((x) => x.id === st.add);
@@ -1458,7 +1467,7 @@ function stepWords(pj, st) {
     return plus ? `Another wire from the battery's + (the red stud), to ${hole}.` : `A wire from ${hole} to the battery's − (the black stud).`;
   }
   if (st.kind === "tools") {
-    const rain = "Put the shower on the table (in Weather, in the parts): its head hangs over the rain sensor. Tap its tap to open it";
+    const rain = "Put the shower on the table (in Weather, in the parts): its head hangs over the rain sensor. Tap its brass tap to let the rain fall, and again for more";
     const wind = `Put the hair dryer on the table${pj.tools.length > 1 ? " too" : " (in Weather, in the parts)"}. An extension socket and a wall outlet come with it. Drag the extension's white plug into the wall and the dryer's black plug into the extension, tap the red switch, then tap the dryer for cool air and again for hot. Drag it to aim it at the ${pj.parts.some((p) => p.type === "ntc" || p.type === "ptc") ? "thermistor" : "sensor"}`;
     return `${[pj.tools.includes("shower") && rain, pj.tools.includes("dryer") && wind].filter(Boolean).join(". ")}.`;
   }
