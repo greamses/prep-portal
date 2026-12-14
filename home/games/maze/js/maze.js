@@ -1,3 +1,4 @@
+import { stoneTexture } from "./engine.js";
 /* ============================================================================
    3D Maze — generation + build
    ----------------------------------------------------------------------------
@@ -55,43 +56,6 @@ export function generateMaze(cols, rows) {
   return grid;
 }
 
-/** Procedural brick texture drawn onto a canvas (no external image assets). */
-function makeBrickTexture(scene) {
-  const S = 256;
-  const tex = new B.DynamicTexture("bricks", { width: S, height: S }, scene, true);
-  const ctx = tex.getContext();
-
-  const base = B.Color3.FromHexString("#b7ad9b"); // neutral stone (tinted per theme)
-  // mortar
-  ctx.fillStyle = "#cdc6b8";
-  ctx.fillRect(0, 0, S, S);
-
-  const rows = 6;
-  const cols = 3;
-  const bh = S / rows;
-  const bw = S / cols;
-  const gap = 4;
-  for (let r = 0; r < rows; r++) {
-    const off = r % 2 ? bw / 2 : 0; // running bond
-    for (let c = -1; c <= cols; c++) {
-      const x = c * bw + off + gap / 2;
-      const y = r * bh + gap / 2;
-      // slight per-brick shade variation for texture
-      const v = 0.82 + Math.random() * 0.3;
-      ctx.fillStyle = `rgb(${Math.min(255, base.r * 255 * v) | 0}, ${Math.min(255, base.g * 255 * v) | 0}, ${Math.min(255, base.b * 255 * v) | 0})`;
-      ctx.fillRect(x, y, bw - gap, bh - gap);
-    }
-  }
-  // faint top highlight on each course for depth
-  ctx.fillStyle = "rgba(255,255,255,0.06)";
-  for (let r = 0; r < rows; r++) ctx.fillRect(0, r * bh + gap / 2, S, 2);
-
-  tex.update();
-  tex.wrapU = B.Texture.WRAP_ADDRESSMODE;
-  tex.wrapV = B.Texture.WRAP_ADDRESSMODE;
-  return tex;
-}
-
 /** Build wall meshes for a grid. Returns { root, startPos, goalPos }. */
 export function buildMaze(scene, grid) {
   const { cell, wallH, wallT } = CFG;
@@ -100,14 +64,17 @@ export function buildMaze(scene, grid) {
   const root = new B.TransformNode("maze", scene);
 
   const mat = new B.StandardMaterial("wall", scene);
-  mat.diffuseTexture = makeBrickTexture(scene);
-  mat.diffuseTexture.uScale = 1.6;
-  mat.diffuseTexture.vScale = 1.2;
-  mat.diffuseColor = B.Color3.FromHexString(CFG.theme().wallTint); // theme tint
+  mat.diffuseTexture = stoneTexture(scene, true, CFG.theme().wallTint);
   mat.specularColor = new B.Color3(0.06, 0.06, 0.08);
 
   const wall = (x, z, w, d) => {
-    const m = B.MeshBuilder.CreateBox("wall", { width: w, height: wallH, depth: d }, scene);
+    const front = new B.Vector4(0, 0, w / cell, 1);
+    const side = new B.Vector4(0, 0, d / cell, 1);
+    const cap = new B.Vector4(0, 0, w / cell, d / wallH);
+    const m = B.MeshBuilder.CreateBox("wall", {
+      width: w, height: wallH, depth: d,
+      faceUV: [front, front, side, side, cap, cap],
+    }, scene);
     m.position.set(x, wallH / 2, z);
     m.material = mat;
     m.checkCollisions = true;
@@ -142,7 +109,7 @@ export function buildMaze(scene, grid) {
   const door = B.MeshBuilder.CreateBox("door", { width: cell - 0.1, height: wallH, depth: wallT * 1.3 }, scene);
   door.position.set(0, wallH / 2, doorZ);
   const dmat = new B.StandardMaterial("doorMat", scene);
-  dmat.diffuseColor = B.Color3.FromHexString("#6b4a2b"); // wood
+  dmat.diffuseTexture = makeWoodTexture(scene);
   dmat.specularColor = new B.Color3(0.08, 0.08, 0.08);
   door.material = dmat;
   door.parent = root;
@@ -175,10 +142,10 @@ function makeWoodTexture(scene) {
   const ctx = tex.getContext();
   ctx.fillStyle = "#4a3119";
   ctx.fillRect(0, 0, S, S);
-  const planks = 4, pw = S / planks;
+  const planks = 8, pw = S / planks;
   for (let i = 0; i < planks; i++) {
     const v = 0.8 + Math.random() * 0.35;
-    ctx.fillStyle = `rgb(${Math.min(255, 96 * v) | 0}, ${Math.min(255, 66 * v) | 0}, ${Math.min(255, 38 * v) | 0})`;
+    ctx.fillStyle = `rgb(${Math.min(255, 153 * v) | 0}, ${Math.min(255, 93 * v) | 0}, ${Math.min(255, 49 * v) | 0})`;
     ctx.fillRect(i * pw + 1, 0, pw - 2, S);
     ctx.strokeStyle = "rgba(0,0,0,0.18)";
     ctx.lineWidth = 1;
@@ -195,7 +162,7 @@ function makeWoodTexture(scene) {
   ctx.fillStyle = "#26262b";
   ctx.fillRect(0, S * 0.16, S, 11);
   ctx.fillRect(0, S * 0.74, S, 11);
-  ctx.fillStyle = "#5a5a63";
+  ctx.fillStyle = "#d5ab68";
   for (let i = 0; i < planks; i++) {
     const cx = i * pw + pw / 2;
     [S * 0.16 + 5.5, S * 0.74 + 5.5].forEach((cy) => { ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill(); });

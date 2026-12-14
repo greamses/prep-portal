@@ -38,7 +38,7 @@ export const CFG = {
   // scene / theme
   scene: "dungeon",
   themes: {
-    dungeon: { sky: "#2a3550", fog: "#161d30", fogD: 0.012, ground: "#cfc6b4", wallTint: "#9aa6c8", name: "Dungeon" },
+    dungeon: { sky: "#344b68", fog: "#425978", fogD: 0.033, ground: "#747987", wallTint: "#aabbd4", name: "Dungeon" },
     grass:   { sky: "#bfe6ff", fog: "#cfeaff", fogD: 0.009, ground: "#6faa4c", wallTint: "#a9cf86", name: "Grass" },
     forest:  { sky: "#7e9472", fog: "#67805d", fogD: 0.022, ground: "#5a4a32", wallTint: "#7c6a48", name: "Forest" },
     ice:     { sky: "#dff1ff", fog: "#eaf6ff", fogD: 0.016, ground: "#cfe6f2", wallTint: "#bcd9ec", name: "Ice" },

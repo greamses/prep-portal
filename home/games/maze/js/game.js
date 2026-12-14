@@ -166,6 +166,17 @@ async function start() {
   prewarmGuide(); // load Erika; she leads once the player is inside
   closeRiddle();
   if (map) map.setMaze(grid, CFG.cell);
+  if (CFG.scene === "dungeon") {
+    const lantern = new B.PointLight("lantern", new B.Vector3(0, 1.7, 0), scene);
+    lantern.diffuse = new B.Color3(1, 0.59, 0.26);
+    lantern.intensity = 0.85;
+    lantern.range = 6;
+    scene.onBeforeRenderObservable.add(() => {
+      lantern.position.x = player.body.position.x;
+      lantern.position.z = player.body.position.z;
+    });
+  }
+
   // NOTE: do NOT build a selection octree here. It snapshots only the meshes that
   // exist at call time, and every enemy (chaser + ambushers) loads asynchronously
   // AFTER this — an octree would exclude them from active-mesh selection and they
