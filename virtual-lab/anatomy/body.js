@@ -66,7 +66,6 @@ for(let k of [-1,1])tube([P(6.36,164.54,.06),P(6.2,164.54,.06+.11*k),P(6.05,164.
 egg(P(6.05,164.54,.06),[.029,.078,.15])
 }
 path(1,'Mandible','Your lower jaw moves as you speak and chew.',[[-6,163,2],[-5.5,158.7,5],[0,156.9,8],[5.5,158.7,5],[6,163,2]],1.15,bone,'bone')
-for(let i=-6;i<=6;i++)for(let j=0;j<2;j++)organ(5,(j?'Upper':'Lower')+' tooth sample '+(i+7),'Teeth break food into smaller pieces. This row shows a selection of teeth.',[i*.79,158.66+j*1.17,8.5-i*i*.064],[.42,.63,.5],'fff6da')
 for(let i=0;i<24;i++){
 let y=i<7?156-i*1.5:i<19?145-(i-7)*2.45:115.5-(i-19)*3.17,z=-4.65-2.6*sin((i-5)*.21),r=i<7?1.53:i<19?2.1:2.82
 start(1,'Vertebra '+(i<7?'C'+(i+1):i<19?'T'+(i-6):'L'+(i-18)),'This bone supports the '+(i<7?'neck':i<19?'chest':'lower back')+' and helps protect the spinal canal.','bone')
