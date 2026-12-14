@@ -98,6 +98,20 @@ export function createStage(canvas, B, { view, turn = true }) {
     return [e.clientX - r.left, e.clientY - r.top];
   };
 
+  /* stands a lens so that what is under `node` just fills its picture */
+  function fill(lens, node, alpha, beta, aspect, wide, tall = wide) {
+    const f = V(-Math.cos(alpha) * Math.sin(beta), -Math.cos(beta), -Math.sin(alpha) * Math.sin(beta)), x = B.Vector3.Cross(V(0, 1, 0), f).normalize(), y = B.Vector3.Cross(f, x), half = Math.tan(lens.fov / 2), dot = B.Vector3.Dot;
+    node.computeWorldMatrix(true);
+    const all = node.getChildMeshes().filter((m) => m.visibility > 0.05 && m.getTotalVertices()).flatMap((m) => { m.computeWorldMatrix(true); return m.getBoundingInfo().boundingBox.vectorsWorld.map((c) => c.clone()); });
+    if (!all.length) return;
+    const span = (d) => { const l = all.map((c) => dot(c, d)); return (Math.min(...l) + Math.max(...l)) / 2; };
+    const mid = x.scale(span(x)).add(y.scale(span(y))).add(f.scale(span(f)));
+    lens.target = mid;
+    lens.alpha = alpha; // (a new target swings it round)
+    lens.beta = beta;
+    lens.radius = Math.max(...all.map((c) => { const q = c.subtract(mid); return Math.max(Math.abs(dot(q, x)) / (half * aspect * wide), Math.abs(dot(q, y)) / (half * tall)) - dot(q, f); }));
+  }
+
   return {
     B, scene, V, models, table, camera, frame, wake,
     cast: (node) => node.getChildMeshes().forEach((m) => { if (m.isPickable) shadows.addShadowCaster(m); }),
@@ -118,7 +132,26 @@ export function createStage(canvas, B, { view, turn = true }) {
       return t > 0 ? ray.origin.add(ray.direction.scale(t)) : null;
     },
     hold: (held) => { if (turn) { if (held) camera.detachControl(); else attach(); } },
-    /** samples: [{ build(parent), up, radius }] → a picture of each */
+    /** One large picture of whatever build(parent) makes, and where `marks` (points on it) fall in the picture, 0 to 1. */
+    async portrait({ build, alpha = -Math.PI / 2, beta = 0.9, width = 900, height = 620, marks = [], wide = 0.92, tall = 0.9 }) {
+      const LAYER = 0x10000000, node = new B.TransformNode("portrait", scene), lens = new B.ArcRotateCamera("lens", alpha, beta, 10, V(0, 0, 600), scene);
+      lens.layerMask = LAYER;
+      lens.maxZ = 2000;
+      build(node);
+      node.position.z = 600;
+      node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
+      fill(lens, node, alpha, beta, width / height, wide, tall);
+      await scene.whenReadyAsync();
+      const src = await B.Tools.CreateScreenshotUsingRenderTargetAsync(engine, lens, { width, height });
+      const look = lens.getViewMatrix(true), half = Math.tan(lens.fov / 2);
+      const at = marks.map((p) => { const q = B.Vector3.TransformCoordinates(V(p[0], p[1], p[2] + 600), look); return [0.5 + q.x / (q.z * half * (width / height)) / 2, 0.5 - q.y / (q.z * half) / 2]; });
+      node.dispose(false, false);
+      lens.dispose();
+      scene.activeCamera = camera;
+      wake();
+      return { src, at };
+    },
+    /** samples: [{ build(parent), up, radius, beta, fit }] → a picture of each; fit: as big as the picture allows */
     async pictures(samples) {
       const LAYER = 0x10000000;
       const lens = new B.ArcRotateCamera("lens", -Math.PI / 2, 0.8, 8, V(0, 0, 0), scene);
@@ -132,6 +165,7 @@ export function createStage(canvas, B, { view, turn = true }) {
         lens.target = V(0, s.up, 300);
         lens.beta = s.beta ?? 0.8;
         lens.radius = s.radius;
+        if (s.fit) fill(lens, node, -Math.PI / 2, s.beta ?? 0.8, 1.2, 0.94);
         await scene.whenReadyAsync();
         out.push(await B.Tools.CreateScreenshotUsingRenderTargetAsync(engine, lens, { width: 240, height: 200 }));
         node.dispose(false, false);

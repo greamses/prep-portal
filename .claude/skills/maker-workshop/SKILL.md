@@ -1,21 +1,22 @@
 ---
 name: maker-workshop
-description: How the Maker Workshop (engineering/maker) is built, and how to add the next thing to make in it (crane, robot, drone). Use for any work on that page, its cardboard, tools, steps, test track or physics.
+description: How the Maker Workshop (engineering/maker) is built, and how to add a tool, a part, a machine it can recognise, or a picture map (robot, drone). Use for any work on that page, its cardboard, tools, parts, picture maps, test track or physics.
 ---
 
 # Maker Workshop
 
-Build a thing with tools, one step at a time, then test it. Made so far: the cardboard truck and the crane (2026-12-14). Agreed order after them: robot (two motors, sensors, code), drone (lift, four motors), then free building.
+A FREE bench (rebuilt 2026-12-14 at the user's word: "We can use tools from there to build any project we want whether given a template or not"). All DIY tools are in ONE flyout, all parts in another, and any tool works on anything at any time. A project is only a picture map to follow or ignore. Never bring back a fixed track of steps.
 
-- `js/main.js` is the bench and runs ANY project: tools, the project shelf, saving, and one entry in `begin` and one in `press` for each kind of step (draw, cut, punch, place, glue, screw, choose, strip, wire, fold, test). PROJECTS lists them.
-- A project is two files. `truck.js` / `crane.js`: the rules, no screen in them (PIECES, PLACES, SPOTS, TERMINALS, WIRES, `drive`, `judge`, STEPS, TESTS and the physics: `roll`, `work`); check them in node first. `truck-bench.js` / `crane-bench.js`: `create(k)` gives `make`, `assemble`, `choices`, `floor`, `start`, `tick`, `keys` (its panel is `console`), and any kind of step only it has (the crane's `thread`). `k` is what main lends.
-- Every piece is DRAWN before it is cut: a `draw` step, then a `cut` step with the same `piece`. The maker draws the lines; only the stroke itself is automatic. `js/draft.js` (no screen) says whether strokes match a piece wherever it was drawn and however it is turned (`check`), gives the lines to cut (`edgesToCut`) and a perfect drawing for old saves (`perfect`). `js/drafting.js` is the instruments and what pencil, compass, rubber and tape do; `js/plan.js` draws the plan with sizes; `js/solid.js` makes a solid of any outline (cut pieces, offcut, gears, set squares). A piece with `free: true` is a shape of the maker's own (the truck's fin), kept in `state.shapes`.
-- Finished things are worked from a control panel of their own: the project's `console(host)` builds it from `js/console.js` (ignition, pedal, stick, dial, screen, button; keyboard included). Truck: key, speedometer, two pedals. Crane: two sticks and a load gauge. The drone should get twin sticks and the robot a keypad; never reuse one project's panel for another.
-- `js/sound.js`: all sounds are made on the spot and quiet.
-- Steps are saved by INDEX. A step put in later must carry `added: true`, so that `brought()` in main.js can find the place of older saves (they have no `v: 2`). If steps are added AGAIN after this is live, raise `v` and tell the two lots apart.
-- `js/cut.js`: shapes to cut (flat, net, tube, two circles) and fold lines. `js/things.js`: the looks. Cardboard is `cardBox`; `net` and `tube4` fold; tools stand with their tip at the origin. One unit is a centimetre. `js/hand.js`: the chemistry lab's hand.glb; its CC BY credit on the page must stay.
-- Saved as { now, truck: {…}, crane: {…} }; a save from before the shelf (no `now`) is a truck.
-- Everything runs by the clock, not by the frame: slow computers are common.
-- Mistakes have consequences instead of being blocked: too little glue and the bumps shake a piece off, the motor's wires swapped and it drives backwards, fast gears stall under load. Each has a key that takes you back to mend it (`mend(step)`) and returns you.
-- `stage` views take HALF the width and depth to be seen. `T.ringAt`, screws and wires carry an invisible fat pad for fingers.
-- Saved like the Circuit Bench: My projects, key "maker-workshop" in NOT_BOOKS.
+- State (`v: 3`): `items` `{id, kind, p, q, piece?, up?, tyre?}`, `joints` `{a, b, k: glue|screw|bolt, at: [places in a's own terms]}`, one `sheet`. An axle in a straw, a wheel on an axle and meshing gears are READ from where things are each time, never stored. Undo is whole snapshots.
+- No screen in these; test in node: `world.js` (KINDS = the parts: shape, hole or rod, terminals, screw holes, mass; putting down, threading, resting, touching), `cuts.js` (drawn lines → what can be cut → what comes free, with its folds), `machine.js` (`study(w)` says truck, crane, plain motor or why not; then `roll` and `work` are the physics), `projects.js` (picture maps: `model()`, `apart`, `map`, `steps` with `done`), `draft.js` (does a drawing match a plan).
+- The screen: `main.js` (the maker's hands: tools in `USE`, carrying, wires, keys, flyouts), `drafting.js` (instruments and pencil on the mat), `things.js` + `tools.js` (looks), `look.js` (items → meshes; bench and maps share it), `maps.js` (the card, its pictures taken live from `model()`), `trial.js` + `console.js` (trying out, each machine with its OWN controls: truck pedals, crane sticks; the drone should get twin sticks, the robot a keypad).
+- New tool: TOOLS + TOOL_SAY + `USE` in main.js, its look in tools.js (tip at the origin), LEAN if it is held at a slant.
+- New part: KINDS in world.js, PARTS in main.js, `thing()` in things.js. It stands on its -y side, middle at the origin.
+- New map: an entry in projects.js. `steps[].done` looks only at what is on the bench, however it was made.
+- New machine: teach `study` to recognise it, then a branch in trial.js.
+- Two places: the mat (looking straight down, drawing and cutting) and the table. Picking a tool goes to the right one.
+- Mistakes have consequences and are explained, not blocked. The maker draws every line; only motion is automatic.
+- `touch` and `along` are slow if asked of everything about everything (it was 240 ms for a lift): ask the few that were picked up first.
+- One unit is a centimetre. Everything runs by the clock, not by the frame. Sounds are made on the spot. The hand's CC BY credit must stay on the page.
+- On localhost `window.__maker` gives the state, `study()` and `onScreen()` for browser tests.
+- Saved through My projects, key "maker-workshop". Saves from before v3 are refused with a message (the user did not want the old work kept).

@@ -36,7 +36,7 @@ export function createDrafting(k) {
 
   const strokes = () => k.strokes();
   const paint = () => {
-    sheet?.draw({ strokes: temp ? [...strokes(), temp] : strokes(), bad, tape, ghost: ghost && piece ? (piece.free ? [samples(perfect(piece)[0]), samples(perfect(piece)[1])] : [...outlinesOf(piece).map((l) => [...l, l[0]]), ...foldsOf(piece)]) : null });
+    sheet?.draw({ strokes: temp ? [...strokes(), temp] : strokes(), bad, tape, ...k.extra(), ghost: ghost && piece ? (piece.free ? [samples(perfect(piece)[0]), samples(perfect(piece)[1])] : [...outlinesOf(piece).map((l) => [...l, l[0]]), ...foldsOf(piece)]) : null });
     k.stage.wake();
   };
   const toLocal = (o, p) => { const [x, z] = posed([[p[0] - o.x, p[1] - o.z]], { x: 0, z: 0, a: -o.a })[0]; return [x, z]; };
@@ -84,10 +84,10 @@ export function createDrafting(k) {
   /** Does it match the plan? quiet: only speak up if it does. */
   function look(quiet = false) {
     if (!sheet || !piece || (quiet && pass)) return;
-    const r = check(strokes(), piece);
+    const r = check(k.uncut(), piece);
     bad = quiet ? [] : r.bad || [];
     paint();
-    if (r.ok) { drew = true; return k.finish(piece.free ? "That will look good on the roof. Now cut it out." : r.neat > 0.8 ? "It matches the plan, to the millimetre. Now it can be cut." : "It matches the plan, near enough. Now it can be cut.", r); }
+    if (r.ok) { if (quiet && drew) return; drew = true; return k.say(`It matches the plan, ${r.neat > 0.8 ? "to the millimetre" : "near enough"}. Take the knife or the scissors and cut it out.`, "good"); }
     if (!quiet) k.say(r.why, "warn");
   }
 
@@ -102,7 +102,7 @@ export function createDrafting(k) {
       click(900);
       k.say(id === "protractor" ? "The protractor is on the card. Drag it so that its middle mark is on the corner; the pencil near its edge marks the angle." : id === "french" ? "The French curve is on the card. Drag it about, turn it by its orange knob, and run the pencil along any part of its edge." : `The ${NAMES[id]} is on the card. Drag it into place, turn it by its orange knob, and run the pencil along its edge.`);
     },
-    look, paint,
+    look, paint, plan(p) { piece = p; ghost = false; bad = []; drew = false; paint(); },
     get ghost() { return ghost; },
     showGhost() { ghost = !ghost; paint(); k.say(ghost ? "A faint copy of the plan is on the card. Line your ruler up with it, and draw the lines yourself." : "The faint plan is off."); },
     undo() { if (!strokes().length) return k.say("There is nothing to take back."); strokes().pop(); bad = []; k.keep(); paint(); k.redrawCard(); k.say("The last mark is rubbed out."); },
@@ -110,7 +110,6 @@ export function createDrafting(k) {
 
     /** The finger goes down at p = [x, z]. Returns true if it took hold of something. */
     down(p, tool, touch) {
-      if (drew) return false;
       const reach = touch ? 0.75 : 0.5, knob = knobAt(p);
       bad = [];
       if (knob) { const o = knob, c = toSheet(o, o.shape.pivot), from = Math.atan2(p[1] - c[1], p[0] - c[0]); pass = { what: "turn", o, c, from, a0: o.a }; return true; }

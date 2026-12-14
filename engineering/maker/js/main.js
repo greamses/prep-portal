@@ -1,737 +1,923 @@
-/* Maker Workshop: build something out of cardboard, motors and batteries with real tools, one
-   step at a time, then try it out. This file is the maker's hands: picking up tools, and what
-   every KIND of step asks for (cut, punch, place, glue, screw, choose, strip, wire, fold).
+/* Maker Workshop: a free bench. One flyout holds all the tools, another all the parts, and any
+   tool can be used on anything at any time. Draw on card, cut whatever the lines close in, fold
+   it, put things together, fix them, wire them up, and try out whatever has been built.
 
-   What is being made comes from a project (truck-bench.js, crane-bench.js), which brings
-     rules    its pieces, places, steps, wiring and tests: no screen in it (truck.js, crane.js)
-     create(k) how it goes together out of its things, any kind of step only it has, and the
-              trying out. `k` is what this file lends it. */
+   What is on the table is a plain list (world.js); what it does is worked out from that list
+   (machine.js), so nothing has to be built from a plan. This file is the maker's hands. */
 import { UI } from "/utils/components/ui-icons.js";
 import { createStage } from "../../shared/stage.js";
-import { $, say, face, startShell, paintTray } from "../../shared/shell.js";
+import { $, say, face, startShell } from "../../shared/shell.js";
 import { createThings } from "./things.js";
+import { createLook } from "./look.js";
+import { createTrial } from "./trial.js";
+import { createMaps } from "./maps.js";
 import { loadHand } from "./hand.js";
-import { CARD, outlinesOf, foldsOf } from "./cut.js";
-import { check, edgesToCut, perfect, posed } from "./draft.js";
+import { CARD } from "./cut.js";
+import { samples } from "./draft.js";
 import { createDrafting, INSTRUMENTS, DRAW_TOOLS } from "./drafting.js";
-import { planOf } from "./plan.js";
+import { faces, freed, nearest, pieceFrom, ringDist, toCut, within } from "./cuts.js";
 import { rub, click } from "./sound.js";
-import { truck } from "./truck-bench.js";
-import { crane } from "./crane-bench.js";
+import { study } from "./machine.js";
+import { KINDS, STILL, about, along, back, dot, drop, facesOf, go, hang, holesOf, hung, inside, into, join, lay, len, lowest, meshes, nameOf, out, reach, room, roundOf, seam, settle, shift, spin, sub, thread, threaded, touches, turn, under, unit } from "./world.js";
 
-const PROJECTS = { truck, crane };
-const KEY = "maker-workshop";
-const TOOL_NAMES = { hand: "your hand", knife: "the craft knife", scissors: "the scissors", punch: "the hole punch", glue: "the glue gun", screwdriver: "the screwdriver", spanner: "the spanner", strippers: "the wire strippers", pencil: "the pencil", compass: "the compass", eraser: "the rubber", tape: "the measuring tape" };
-const fresh = (id) => ({ v: 2, lines: {}, shapes: {}, at: 0, top: 0, neat: {}, glue: {}, wires: [], done: [], ...PROJECTS[id].fresh });
+const KEY = "maker-workshop", LIFT = 0.14, HALF = Math.PI / 2;
+const LIE = about([1, 0, 0], -HALF); // something round, lying flat
 
-/* every project keeps its own place: { now: "truck", truck: {…}, crane: {…} } */
-let all = { now: "truck" };
-try {
-  const was = JSON.parse(localStorage.getItem(KEY));
-  if (was?.now && PROJECTS[was.now]) all = was;
-  else if (was?.at !== undefined) all = { now: "truck", truck: was }; // from when there was only the truck
-} catch { /* a new workshop */ }
-let project = PROJECTS[all.now], R = project.rules;
-/* steps have been added since the first projects were saved: find the same step in the new list */
-function brought(id, s) {
-  if (!s || s.v === 2 || s.at === undefined) return s;
-  const all_ = PROJECTS[id].rules.STEPS, then = all_.filter((q) => !q.added), to = (n) => (then[n] ? all_.indexOf(then[n]) : 0);
-  const q = { ...s, v: 2, at: s.at ? to(s.at) : 0, top: s.top ? to(s.top) : 0 };
-  if (s.back !== undefined) q.back = to(s.back);
-  return q;
-}
-const known = (id) => { const s = brought(id, all[id]); return s && PROJECTS[id].rules.STEPS[s.at] ? { ...fresh(id), ...s } : fresh(id); };
-let state = known(project.id);
-const keep = () => { all[project.id] = state; all.now = project.id; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* not kept */ } };
+/* ── the two flyouts ── */
+const TOOLS = [
+  ["Draw and measure", [["pencil", "Pencil"], ["ruler", "Ruler"], ["set45", "45° square"], ["set60", "60° square"], ["protractor", "Protractor"], ["compass", "Compass"], ["french", "Curve"], ["tape", "Tape"], ["eraser", "Rubber"]]],
+  ["Cut", [["knife", "Knife"], ["scissors", "Scissors"], ["punch", "Punch"]]],
+  ["Fold and fix", [["folder", "Folder"], ["glue", "Glue gun"], ["screwdriver", "Screwdriver"], ["spanner", "Spanner"]]],
+  ["Wires", [["strippers", "Strippers"]]],
+];
+const PARTS = [
+  ["Wheels and gears", [["skewer", "Skewer"], ["straw", "Straw"], ["band", "Tyre"], ["gear8", "8 teeth"], ["gear16", "16 teeth"], ["gear24", "24 teeth"]]],
+  ["Electric", [["motor", "Motor"], ["battery", "Battery"], ["switch", "Switch"], ["rocker", "Up-down"], ["bulb", "Bulb"], ["wire", "Wire"]]],
+  ["Lifting", [["spool", "Spool"], ["pulley", "Pulley"], ["hook", "Hook"], ["hook2", "Pulley hook"], ["string", "String"]]],
+  ["Weights", [["block", "100 g"], ["coin", "50 g"]]],
+];
+const TOOL_SAY = {
+  hand: "Your hand picks things up. Drag a thing to move it; tap it to turn it or tip it over.",
+  pencil: "Run the pencil along the edge of an instrument for a true line. A tap makes a mark to measure from.",
+  compass: "Press where the needle goes and drag outward. Let go and it swings round.",
+  eraser: "Touch a line to rub it out.", tape: "Drag from one place to another to measure between them.",
+  knife: "Press on a pencil line and the knife runs along the steel rule. Whatever your cuts close in comes free.",
+  scissors: "Press on a pencil line and the scissors follow it round. Whatever your cuts close in comes free.",
+  punch: "Press on a piece of card to punch a hole in it. It finds the middle of a round piece by itself.",
+  folder: "Press on the side you want to fold up. Press it again to flatten it.",
+  glue: "Press where two things touch to glue them together.",
+  screwdriver: "Press on a motor, a switch or a pulley to screw it to what it stands on. Two pieces of card can be screwed together too.",
+  spanner: "Lay two pieces of card hole over hole, and press on them to put a bolt through. They can still turn.",
+  strippers: "Press on the end of a wire to bare the copper.",
+  string: "Tap the spool, then the pulley, then the hook.", band: "Tap a round piece of card to stretch a rubber band on it for a tyre.",
+};
+const MAT_TOOLS = new Set([...DRAW_TOOLS.filter((t) => t !== "hand" && t !== "tape"), ...INSTRUMENTS, "knife", "scissors"]);
+const TESTS = [
+  { id: "bumps", title: "Drive something over the bumps in one piece" }, { id: "flag", title: "Climb the ramp to the flag" }, { id: "load", title: "Carry 400 g up to the flag" }, { id: "quick", title: "Go faster than 45 cm a second" },
+  { id: "lift", title: "Lift a crate off the table" }, { id: "placed", title: "Swing a crate round and set it on the platform" }, { id: "heavy", title: "Lift 400 g" },
+];
 
-let stage = null, T = null, B, V;
-let tool = "hand", held = null; // the tool in the hand, and its model
-let floor = null, rig = null, body = null; // what this step stands on, and the thing being made
-let now = {}; // this step's own things
-let controls = null; // the panel it is driven from
-let hooks = null; // the project's own part of the bench
-let busy = false; // a step has just been finished: hands off for a moment
-const step = () => R.STEPS[state.at];
-const stepAt = (id) => R.STEPS.findIndex((s) => s.id === id);
-const has = (id) => stepAt(id) < state.at; // that step is behind us
-const testing = () => step().kind === "test";
-const count = (j) => { const b = state.glue[j] || []; return [b.filter(Boolean).length, b.length || 1]; };
+/* ── what is kept ── */
+const fresh = () => ({ v: 3, items: [], joints: [], sheet: null, n: 0, project: null, plan: null, passed: [] });
+const sound = (s) => s?.v === 3 && Array.isArray(s.items) && Array.isArray(s.joints) && s.items.every((t) => t && typeof t.id === "string" && (KINDS[t.kind] || t.kind === "wire" || t.kind === "string"));
+let state = fresh();
+try { const was = JSON.parse(localStorage.getItem(KEY)); if (sound(was)) state = { ...fresh(), ...was }; } catch { /* a clear bench */ }
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* not kept */ } };
+let past = []; // to take back
+const snap = () => JSON.stringify({ items: state.items, joints: state.joints, sheet: state.sheet, n: state.n });
+const before = () => { past.push(snap()); if (past.length > 40) past.shift(); };
+const of = (id) => state.items.find((t) => t.id === id);
+const newId = (kind) => `${kind}-${(state.n += 1)}`;
+
+let stage = null, T = null, look = null, B, V, maps = null, trial = null;
+let tool = "hand", held = null, where = "table", trying = false;
+let floor = null, root = null, sheet = null; // the mat (and the card on it); the things on the table
+const nodes = new Map(); // thing → { node, sig, … }
+let bits = { joints: [], wires: [], strings: [], rings: [] };
+let picked = null, busy = false, threading = [], down = null;
 
 /* ── small movements ── */
 let tweens = [];
-const move = (secs, go, end) => { tweens.push({ t: 0, secs, go, end }); go(0); stage.wake(); };
+const move = (secs, step, end) => { tweens.push({ t: 0, secs, step, end }); step(0); stage.wake(); };
 const ease = (k) => 1 - (1 - k) ** 3;
-const glide = (node, to, secs = 0.35, end) => {
-  const from = node.position.clone();
-  move(secs, (k) => { node.position = B.Vector3.Lerp(from, to, ease(k)); }, end);
-};
-/* something comes off and lands: to(from) says where */
-function toss(x, to, i = 0, secs = 0.7) {
-  x.setParent(null);
-  const q = x.rotationQuaternion ? x.rotationQuaternion.toEulerAngles() : x.rotation.clone(), from = x.position.clone(), end = to(from), side = i % 2 ? 1 : -1;
-  x.rotationQuaternion = null;
-  move(secs, (k) => {
-    x.position = B.Vector3.Lerp(from, end, k);
-    x.position.y += Math.sin(k * Math.PI) * 2.5;
-    x.rotation = V(q.x + side * k * 1.3, q.y, q.z + k * 0.5);
-  });
-}
 
 /* ── the view: half of what must be seen, across and deep ── */
-const CUT = { target: [0, 0, 0], alpha: -Math.PI / 2, beta: 0.06, across: 12.4, deep: 9.6 };
-const BUILD = { target: [0, 0.6, -2.4], alpha: -Math.PI / 2, beta: 0.72, across: 11, deep: 8 };
-const onMat = () => ["draw", "cut", "punch"].includes(step().kind); // the camera looks straight down
-const view = () => (onMat() ? CUT : hooks?.view(step()) || BUILD);
-
-/* ── the thing, as far as it is built ── */
-const frameOf = () => hooks.frame?.() || body; // what things are put on
-function make(id, parent, meta = null) { return { ...hooks.make(id, parent, meta), id, at: V(...R.PLACES[id]) }; }
-const put = (id, parent = body) => { const t = make(id, parent); t.node.position = t.at; return t; };
-const onto = (world) => B.Vector3.TransformCoordinates(world, B.Matrix.Invert(frameOf().computeWorldMatrix(true)));
-const inWorld = (at) => B.Vector3.TransformCoordinates(at, frameOf().computeWorldMatrix(true));
-const flips = () => R.STEPS.some((s) => s.up); // some things are worked on lying on their backs first
-const isUp = () => !flips() || !!step().up;
-function pose(up) {
-  body.rotation.x = up ? 0 : Math.PI;
-  body.position.set(0, (up ? hooks.tall : CARD / 2) + 0.14, 0);
+function view() {
+  if (where === "mat" && !trying) return { target: [0, 0, 0], alpha: -HALF, beta: 0.06, across: 12.4, deep: 9.6 };
+  const special = trying && trial?.view();
+  if (special) return special;
+  let high = 2, wide = 12;
+  for (const t of state.items) if (t.p) { const r = reach(t); high = Math.max(high, t.p[1] + r * 0.7); wide = Math.max(wide, Math.abs(t.p[0]) + r * 0.6); }
+  if (trying) wide = Math.max(wide, 15);
+  return { target: [0, high * 0.38, high > 8 ? 0 : -0.8], alpha: -HALF + (trying ? 0.3 : 0.12), beta: high > 8 ? 1.02 : 0.8, across: Math.min(wide, 19), deep: Math.max(8.5, high * 0.72 + 2.5) };
 }
+let framed = 0;
+const refit = () => { framed = Math.max(0, ...state.items.filter((t) => t.p).map((t) => t.p[1])); $("view").click(); };
 
-function build() {
-  tweens = [];
-  now = {};
-  drafting.end();
-  T.compassSet(null);
-  blade = null;
-  drawing = false;
-  // whatever was being held is let go: the step it belonged to is over
-  if (down) { down = null; stage.hold(false); }
-  line?.dispose();
-  line = null;
-  floor?.dispose(false, false);
-  rig?.dispose(false, false);
-  floor = T.group("floor");
-  rig = T.group("rig");
-  body = T.group("body", rig);
-  Object.assign(k, { now, floor, rig, body, state });
-  const s = step();
-  document.querySelector(".cb").classList.toggle("is-driving", testing()); // the tools are put away
-  controls?.letGo();
-  $("console").innerHTML = "";
-  $("console").hidden = !testing();
-  controls = testing() ? hooks.console?.($("console")) : null;
-  if (testing()) hooks.floor(floor); else T.cuttingMat(floor);
-  rig.setEnabled(!onMat());
-  if (!onMat()) {
-    pose(isUp());
-    hooks.assemble(s);
-    if (has("wire")) now.cords = state.wires.map((w, i) => cordFor(w, i, null));
-    now.blobs = {};
-    for (const joint of Object.keys(R.SPOTS)) {
-      if (!hooks.glueOn(joint) && s.joint !== joint) continue;
-      now.blobs[joint] = (state.glue[joint] || []).flatMap((is, i) => (is ? [T.blob(V(...R.SPOTS[joint][i]), jointFrame(joint))] : []));
-    }
+/* ── drawing the table ── */
+const sigOf = (t) => (t.kind === "card" ? `${JSON.stringify(t.piece)}${t.up.map(Number).join("")}${t.tyre ? "t" : ""}` : t.kind);
+function sync() {
+  for (const [id, e] of nodes) { const t = of(id); if (!t?.p || e.sig !== sigOf(t)) { e.node.dispose(false, false); nodes.delete(id); } }
+  for (const t of state.items) if (t.p) {
+    let e = nodes.get(t.id);
+    if (!e) { e = { ...T.thing(t, root), sig: sigOf(t) }; nodes.set(t.id, e); stage.cast(e.node); }
+    look.seat(e.node, t);
   }
-  (begin[s.kind] || hooks.begin?.[s.kind])?.(s);
-  stage.cast(floor);
-  stage.cast(rig);
-  $("view").click(); // everything in view, round whatever is on the screen now
-}
-const jointFrame = (joint) => (joint === "base" ? body : frameOf()); // the crane's base does not turn
-/* a wire between two terminals: the project may lead it round things */
-function cordFor(w, i, meta) {
-  const a = V(...R.TERMINALS[w[0]].at), b = V(...R.TERMINALS[w[1]].at), via = hooks.cordVia?.(w[0], w[1], i);
-  return T.cord(a, b, T.WIRES[i], frameOf(), meta, hooks.cordSag(i), via?.map((p) => V(...p)), hooks.cordOut);
-}
-
-/* ── what each kind of step lays out ── */
-const begin = {
-  draw(s) {
-    now.sheet = T.sheet(floor);
-    state.lines[s.piece] ||= [];
-    drafting.begin(now.sheet, R.PIECES[s.piece]);
-    if (state.lines[s.piece].length) setTimeout(() => step() === s && drafting.look(true), 400); // it may be right already
-  },
-  cut(s) {
-    const p = R.PIECES[s.piece];
-    let marks = state.lines[s.piece], found = marks?.length ? check(marks, p) : null;
-    if (!found?.ok) { marks = perfect(p); found = check(marks, p); } // a project from before there was any drawing
-    now.sheet = T.sheet(floor);
-    now.marks_ = marks;
-    now.found = found;
-    now.segs = edgesToCut(marks, p, found).map((e) => ({ ...e, deep: new Uint8Array(e.p.length) }));
-    now.folds = p.free || p.two ? [] : foldsOf(p).map((f) => posed(f, found.poses[0]));
-    now.loops = p.free ? [found.loop] : p.two ? now.segs.map((q) => q.p.slice(0, -1)) : [posed(outlinesOf(p)[0], found.poses[0])];
-    now.sheet.draw({ strokes: marks, segs: now.segs });
-  },
-  punch(s) {
-    now.punched = Array(s.count).fill(false);
-    const gap = s.count > 2 ? 5 : 8.6;
-    now.blanks = now.punched.map((_, i) => {
-      const flat = T.group("flat", floor, V((i - (s.count - 1) / 2) * gap, 0.14 + CARD, 0));
-      flat.rotation.x = Math.PI / 2;
-      hooks.blank(flat, { punch: i }, { hole: false, cross: true });
-      return flat;
-    });
-  },
-  place(s) {
-    const n = s.things.length, on = frameOf();
-    now.loose = s.things.map((id, i) => {
-      const t = make(id, on, { thing: id }), big = id === "bed" || id === "cab";
-      t.home = onto(V((i - (n - 1) / 2) * hooks.gap(id), hooks.lies(id), hooks.frontOf?.(id) ?? (big ? -9.2 : -7.4)));
-      t.node.position = t.home.clone();
-      return t;
-    });
-    // where each belongs, faintly
-    now.marks = s.things.map((id) => {
-      const g = put(id, on);
-      g.node.getChildMeshes().forEach((x) => { x.isPickable = false; if (x.visibility > 0.1) x.visibility = 0.22; });
-      return g.node;
-    });
-  },
-  glue(s) {
-    const blobs = state.glue[s.joint] ||= R.SPOTS[s.joint].map(() => false);
-    now.rings = R.SPOTS[s.joint].map((p, i) => (blobs[i] ? null : T.ringAt(V(...p), jointFrame(s.joint), { spot: i })));
-  },
-  screw(s) {
-    now.screws = Array.from({ length: hooks.screws(s.at) }, (_, i) => {
-      const q = hooks.screw(s.at, i), home = q.node.position.clone();
-      q.node.position = home.add(V(0, q.out, 0)); // not in yet
-      return { ...q, home };
-    });
-    now.turns = now.screws.map(() => 0);
-  },
-  choose: () => hooks.choices(),
-  strip(s) {
-    now.bare = Array.from({ length: s.count }, () => [false, false]);
-    now.loose = now.bare.map((b, i) => { const n = T.looseWire(i, rig, b); n.position = V(0, 0.14, s.count > 3 ? -6.9 - i * 1.5 : -5.8 - i * 2.2); return n; });
-  },
-  wire() {
-    for (const [id, t] of Object.entries(R.TERMINALS)) {
-      const red = /\+|red/.test(t.name), black = /−|black/.test(t.name);
-      const ring = T.ringAt(V(...t.at).add(hooks.cordOut ? V(0, 0, -0.2) : V(0, -0.25, 0)), frameOf(), { term: id }, 0.62, red ? "#d62828" : black ? "#343a40" : "#1c6fd1", hooks.cordOut);
-      ring.getChildMeshes().forEach((m) => { m.renderingGroupId = 1; }); // seen even when something stands in front of it
-    }
-    drawWires();
-  },
-  fold(s) {
-    body.setEnabled(false); // the mat to itself
-    const p = R.PIECES[s.piece];
-    now.net = (p.tube ? T.tube4 : T.net)(s.piece, rig, (i) => ({ flap: i }));
-    if (p.tube) { // lying on its back, to be folded round
-      now.net.node.rotation.x = Math.PI / 2;
-      now.net.node.position = V(-p.w * 1.5, 0.35, -2.2);
-    } else now.net.node.position = V(0, 0.35, -1);
-    now.up = Array(now.net.count).fill(false);
-  },
-  test: () => hooks.start(),
-};
-function drawWires() {
-  now.cords?.forEach((c) => c.dispose());
-  now.cords = state.wires.map((w, i) => cordFor(w, i, { wire: i }));
+  trim();
+  glow();
   stage.wake();
 }
-
-/* ── from step to step ── */
-function finish(words) {
-  if (busy) return;
-  busy = true;
-  say(words, "good");
-  drawCard();
-  setTimeout(() => { busy = false; next(); }, 1100);
+/* what joins things: glue and screws ride on the things; wires and strings are drawn again */
+function trim() {
+  for (const n of [...bits.joints, ...bits.wires, ...bits.strings]) n.dispose(false, false);
+  let i = 0;
+  bits.joints = look.joints(state, (id) => nodes.get(id)?.node);
+  bits.wires = state.items.filter((t) => t.kind === "wire").map((t) => look.wire(state, t, root, i++));
+  bits.strings = state.items.filter((t) => t.kind === "string").map((t) => look.string(state, t, root));
 }
-function next() {
-  state.at = Math.max(state.at + 1, state.back ?? 0); // after going back to mend something, straight to where we were
-  delete state.back;
-  state.top = Math.max(state.top, state.at);
+function glow() {
+  const set = picked && of(picked)?.p ? new Set([picked]) : new Set();
+  for (const [id, e] of nodes) for (const m of e.node.getChildMeshes()) { m.renderOverlay = set.has(id) && !m.metadata?.pad; m.overlayColor = new B.Color3(1, 0.72, 0.1); m.overlayAlpha = 0.28; }
+}
+/* something has been changed: everything loose comes to rest, and it is kept */
+function settled(redraw = true) {
+  drop(state);
+  hang(state);
   keep();
-  go();
-}
-/* back to a step to do it again, and then return to here */
-function mend(id) {
-  state.back = state.at;
-  state.at = stepAt(id);
-  keep();
-  go();
-}
-let wasUp = null; // which way up it was last seen
-function go() {
-  const was = wasUp, s = step();
-  build();
-  if (rig.isEnabled() && body.isEnabled()) wasUp = isUp();
-  if ((s.tool === "hand" || s.kind === "draw" || DRAW_TOOLS.includes(tool)) && tool !== "hand") pickTool("hand", true); // the last tool is put down by itself
-  drawTray();
-  // it is turned over in front of you
-  if (flips() && was !== null && !onMat() && !testing() && body.isEnabled() && was !== isUp()) {
-    const to = isUp() ? 0 : Math.PI, h = body.position.y;
-    move(0.8, (t) => {
-      const e = ease(t);
-      body.rotation.x = Math.PI - to + (2 * to - Math.PI) * e;
-      body.position.y = h * e + Math.sin(e * Math.PI) * 5;
-    }, () => pose(isUp()));
-  }
-  say(tool === s.tool || testing() ? s.say : `Pick up ${TOOL_NAMES[s.tool]}. ${s.say}`);
-  held?.setEnabled(false);
-  drawCard();
+  if (redraw) sync();
   drawKeys();
-}
-function wrongTool() {
-  const s = step();
-  if (tool === s.tool) return false;
-  say(`This needs ${TOOL_NAMES[s.tool]}. Pick it up from the tools.`, "warn");
-  return true;
-}
-/* another project off the shelf: this one keeps its place */
-function take(id) {
-  if (id === project.id || !stage) return;
-  hooks.sweep();
-  keep();
-  project = PROJECTS[id];
-  R = project.rules;
-  state = known(id);
-  wasUp = null;
-  busy = false;
-  keep();
-  k.state = state;
-  hooks = project.create(k);
-  drawTests();
-  go();
+  maps?.follow();
 }
 
-/* ── cutting ──
-   The blade follows the maker's own lines. A knife is drawn along a steel rule and goes
-   through at the second stroke; scissors go through at once. A press does the whole line. */
-const sheetPoint = (e) => stage.onPlane(e, V(0, 1, 0), V(0, 0.14 + CARD, 0));
-const flat = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const needs = () => (step().tool === "knife" ? 2 : 1);
-const through = (q) => q.deep.every((d) => d >= needs());
-let blade = null; // while a line is being cut by itself
-function drawCuts() { now.sheet.draw({ strokes: now.marks_, segs: now.segs }); stage.wake(); }
-function bladeAt(q, i) {
-  if (!held) return;
-  const p = q.p[i], o = q.p[Math.min(q.p.length - 1, i + 1)], b = q.p[Math.max(0, i - 1)];
-  held.setEnabled(true);
-  held.position.set(p[0], 0.14 + CARD * 0.4, p[1]);
-  held.rotation.y = Math.atan2(-(o[1] - b[1]), o[0] - b[0]) * (step().tool === "scissors" ? 1 : 0.35);
+/* ── the mat and the table ── */
+function build() {
+  floor?.dispose(false, false);
+  floor = T.group("floor");
+  T.cuttingMat(floor);
+  sheet = null;
+  drafting.end();
+  T.compassSet(null);
+  if (where === "mat") {
+    if (!state.sheet) state.sheet = { strokes: [], cuts: [], gone: [] };
+    sheet = T.sheet(floor);
+    lines = null;
+    drafting.begin(sheet, maps.pieceOf(state.plan));
+  }
+  root.setEnabled(where === "table");
+  stage.cast(floor);
+  rings();
 }
-function cutFrom(e, start) {
-  const w = sheetPoint(e), p = w && [w.x, w.z], reach = e.pointerType === "touch" ? 0.95 : 0.65;
-  if (!p) return;
+function goTo(place) {
+  if (where === place) return;
+  where = place;
+  picked = null;
+  document.querySelector(".cb").classList.toggle("is-drafting", place === "mat");
+  build();
+  sync();
+  drawKeys();
+  refit();
+}
+
+/* ── marking out ── */
+let drawing = false, blade = null, lines = null, hot = null; // the lines that could be cut now; the one under the pointer
+const done2 = (p) => ({ p, deep: new Uint8Array(p.length).fill(2) });
+const drafting = createDrafting({
+  get T() { return T; }, get V() { return V; }, get stage() { return stage; },
+  floor: () => floor, say, keep: () => { lines = null; keep(); }, strokes: () => (state.sheet ||= { strokes: [], cuts: [], gone: [] }).strokes, move: (...a) => move(...a),
+  uncut: () => state.sheet.strokes.filter((s) => { const q = s.c || s.p[Math.floor(s.p.length / 2)]; return !state.sheet.gone.some((g) => within(g, q) || ringDist(g, q) < 0.1); }),
+  extra: () => ({ gone: state.sheet.gone, hot, segs: [...state.sheet.cuts.map(done2), ...(blade ? [blade.q] : [])] }),
+  redrawCard: () => drawKeys(), busy: (b) => { drawing = b; },
+});
+const sheetPoint = (e) => { const p = stage.onPlane(e, V(0, 1, 0), V(0, LIFT + CARD, 0)); return p && [p.x, p.z]; };
+
+/* ── cutting: the blade follows the maker's own line ── */
+const cuttable = () => (lines ||= toCut(state.sheet));
+function lineAt(p, touch) {
   let best = null;
-  for (const q of now.segs) if (!through(q) && q !== blade?.q) q.p.forEach((v, i) => { const d = flat(v, p); if (d < reach && (!best || d < best.d)) best = { d, q, i }; });
-  const onFold = now.folds.some(([a, b]) => { const L = flat(a, b), t = ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / (L * L); return t > 0.06 && t < 0.94 && Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / L < Math.min(0.4, best?.d ?? 1); });
-  if (onFold) return say("That is a fold line. Cut it and that side comes off: cut round the outside only.", "warn");
-  if (!best) return say("There is no line to cut there. Press on one of your pencil lines.", "warn");
-  if (blade) { if (!blade.next.includes(best.q)) blade.next.push(best.q); return; } // that one is next
-  start({ cut: best.q, i: best.i, x: e.clientX, y: e.clientY, seen: new Set() });
-  bladeAt(best.q, best.i);
+  for (const q of cuttable()) { const n = nearest(q.p, p); if (n.d < (touch ? 0.95 : 0.6) && (!best || n.d < best.d)) best = { d: n.d, q }; }
+  return best?.q || null;
 }
-function cutOn(e) {
-  const d = down, w = sheetPoint(e), q = d.cut, n = q.p.length;
-  if (!w || Math.hypot(e.clientX - d.x, e.clientY - d.y) < 7) return;
-  d.moved = true;
-  // the blade keeps to the rule: it goes as far along the line as the finger has gone
-  let to = d.i, best = 1e9;
-  for (let k = -24; k <= 24; k++) { const i = q.ring ? (d.i + k + n) % n : d.i + k; if (i < 0 || i >= n) continue; const far = flat(q.p[i], [w.x, w.z]); if (far < best) { best = far; to = i; } }
-  if (best > 2.2) return;
-  const way = q.ring ? (((to - d.i + n) % n) < n / 2 ? 1 : -1) : Math.sign(to - d.i);
-  let did = false;
-  for (let i = d.i; ; i = (i + way + n) % n) { if (!d.seen.has(i)) { d.seen.add(i); if (q.deep[i] < needs()) { q.deep[i]++; did = true; } } if (i === to || !way) break; }
-  d.i = to;
-  bladeAt(q, to);
-  if (did) { if (performance.now() - (d.heard || 0) > 160) { d.heard = performance.now(); rub(needs() === 2 ? "knife" : "snip", 0.16); } drawCuts(); }
-  if (through(q)) { down = null; stage.hold(false); lineDone(); }
+/* would this cut go through the middle of a shape, and not round the outside of one? */
+let warned = null;
+function splits(q) {
+  const all = faces([...state.sheet.cuts, ...cuttable().map((s) => s.p)]), L = q.p.length, i = Math.max(1, Math.floor(L / 2)), [a, b] = [q.p[i - 1], q.p[i]], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+  const rest = all.find((f) => f.some((v) => Math.abs(Math.abs(v[0]) - 10.5) < 0.05)) || null;
+  return !q.ring && [1, -1].every((s) => { const w = [m[0] + n[0] * 0.2 * s, m[1] + n[1] * 0.2 * s]; return all.some((f) => f !== rest && within(f, w)); });
 }
-/* the whole line, at one press: the rule is laid, and the blade drawn along it */
-function cutWhole(q, next = []) {
-  const n = q.p.length, L = q.p.reduce((sum, v, i) => (i ? sum + flat(v, q.p[i - 1]) : 0), 0), knife = needs() === 2;
+function bladeAt(p, i) {
+  if (!held) return;
+  const at = p[i], o = p[Math.min(p.length - 1, i + 1)], b = p[Math.max(0, i - 1)];
+  held.setEnabled(true);
+  held.position.set(at[0], LIFT + CARD * 0.4, at[1]);
+  held.rotation.y = Math.atan2(-(o[1] - b[1]), o[0] - b[0]) * (tool === "scissors" ? 1 : 0.35);
+}
+const same = (a, b) => a.length === b.length && a.every((q, i) => Math.hypot(q[0] - b[i][0], q[1] - b[i][1]) < 0.01);
+function cutAlong(q) {
+  if (blade) { if (!blade.next.some((x) => same(x.p, q.p)) && !same(blade.from.p, q.p)) blade.next.push(q); return; } // that one is next
+  const p = samples({ t: "path", p: q.p }, 0.3), n = p.length, L = p.reduce((s, v, i) => (i ? s + Math.hypot(v[0] - p[i - 1][0], v[1] - p[i - 1][1]) : 0), 0), knife = tool === "knife", straight = !q.ring && Math.hypot(p[n - 1][0] - p[0][0], p[n - 1][1] - p[0][1]) > L * 0.995;
+  blade = { from: q, q: { p, deep: new Uint8Array(n) }, next: [] };
+  hot = null;
+  before();
   let rule = null;
-  if (knife) {
-    let [a, b] = [q.p[0], q.p[n - 1]];
-    const c = now.loops[0].reduce((m, v) => [m[0] + v[0] / now.loops[0].length, m[1] + v[1] / now.loops[0].length], [0, 0]);
-    if ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0) [a, b] = [b, a]; // it lies on the piece, to guard it
+  if (knife && straight) {
     rule = T.steelRule(floor, L);
-    rule.position = V((a[0] + b[0]) / 2, 0.14 + CARD + 0.02, (a[1] + b[1]) / 2);
-    rule.rotation.y = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+    rule.position = V((p[0][0] + p[n - 1][0]) / 2, LIFT + CARD + 0.02, (p[0][1] + p[n - 1][1]) / 2);
+    rule.rotation.y = Math.atan2(-(p[n - 1][1] - p[0][1]), p[n - 1][0] - p[0][0]);
     stage.cast(rule);
     click(1900);
   }
-  blade = { q, next };
-  stage.hold(true);
+  const passes = knife ? 2 : 1; // a knife goes through at the second stroke
   const stroke = (pass) => {
-    const secs = knife ? Math.max(0.45, L / 20) : Math.max(1.1, L / 11);
+    const secs = knife ? Math.max(0.35, L / 24) : Math.max(0.6, L / 13);
     rub(knife ? "knife" : "snip", secs);
     let was = 0;
     move(secs, (t) => {
       const to = Math.round(t * (n - 1));
-      for (let i = was; i <= to; i++) q.deep[i] = Math.max(q.deep[i], pass);
+      for (let i = was; i <= to; i++) blade.q.deep[i] = knife ? pass : 2;
       was = to;
-      bladeAt(q, to);
+      bladeAt(p, to);
       if (!knife && held) held.rotation.x = Math.abs(Math.sin(t * L * 1.6)) * 0.14; // snip, snip
-      drawCuts();
+      drafting.paint();
     }, () => {
-      if (pass < needs()) return stroke(pass + 1);
+      if (pass < passes) return stroke(pass + 1);
       rule?.dispose(false, false);
+      const { next } = blade;
       blade = null;
-      stage.hold(false);
       if (held) { held.rotation.y = 0; held.rotation.x = 0; held.setEnabled(false); }
-      lineDone();
-      if (next.length) cutWhole(next[0], next.slice(1));
+      state.sheet.cuts.push(q.p);
+      lines = null;
+      free();
+      if (next.length) { const again = cuttable().find((s) => next.some((x) => nearest(s.p, x.p[Math.floor(x.p.length / 2)]).d < 0.1 && nearest(x.p, s.p[Math.floor(s.p.length / 2)]).d < 0.1)); if (again) cutAlong(again); if (blade) blade.next.push(...next.filter((x) => !same(x.p, again.p))); }
     });
   };
   stroke(1);
 }
-function lineDone() {
-  const left = now.segs.filter((q) => !through(q)).length;
-  drawCard();
-  if (left) return say(left === 1 ? "Through. One line left." : `Through. ${left} lines left.`, "good");
-  // it comes away: the waste slides off, and the piece lifts out
-  const s = step(), neat = now.found.neat, { offcut, lines, pieces } = now.sheet.part(now.loops);
-  state.neat[s.piece] = neat;
-  now.sheet.draw({ strokes: now.folds.map((f) => ({ t: "line", p: f })) }); // the fold lines go with the piece
-  lines.parent = pieces[0];
-  rub("card", 0.5);
-  stage.cast(now.sheet.node);
-  move(1, (t) => {
-    const q = ease(t);
-    offcut.position.set(-30 * q * q, 0.5 * Math.sin(q * Math.PI), 4 * q * q);
-    offcut.rotation.y = 0.25 * q;
-    pieces.forEach((p, i) => { p.position.y = Math.sin(Math.min(1, t * 1.3) * Math.PI / 2) * 1.3; p.rotation.z = Math.sin(t * Math.PI) * 0.05 * (i ? -1 : 1); });
-  });
-  finish(neat > 0.8 ? "A lovely clean piece. It lifts straight out." : "It is cut out. The lines were a little off, but it will do.");
-}
-
-/* ── marking out ── */
-const drafting = createDrafting({
-  get T() { return T; }, get V() { return V; }, get stage() { return stage; },
-  floor: () => floor, say, keep, strokes: () => (state.lines[step().piece] ||= []), move: (...a) => move(...a),
-  redrawCard: () => drawCard(), busy: (b) => { drawing = b; },
-  finish(words, found) { if (found.shape) { state.shapes[step().piece] = found.shape; keep(); } drafting.end(); finish(words); },
-});
-
-/* ── putting a thing on ── */
-const kindOf = (id) => id.replace(/\d$/, "");
-function carryThing(t, e) {
-  const p = stage.onPlane(e, V(0, 1, 0), inWorld(t.at));
-  if (p) { t.node.position = onto(p); stage.wake(); }
-}
-function dropThing(t) {
-  // any empty place of the same kind will do: a wheel is a wheel
-  const at = t.node.position, away = (id) => Math.hypot(R.PLACES[id][0] - at.x, R.PLACES[id][2] - at.z);
-  const free = step().things.filter((id) => kindOf(id) === kindOf(t.id) && !now.loose.some((o) => o.on === id)).sort((a, b) => away(a) - away(b));
-  if (!free.length || away(free[0]) > (hooks.near?.(t.id) ?? (t.id === "bed" || t.id === "cab" ? 4 : 2.6))) {
-    glide(t.node, t.home);
-    return say(`Not there. Drag the ${project.names[kindOf(t.id)]} onto its faint mark.`, "warn");
+/* whatever the cuts have closed in comes free, and is on the table */
+function free() {
+  const list = freed(state.sheet);
+  for (const f of list) {
+    const { piece, at } = pieceFrom(f, state.sheet), t = { id: newId("card"), kind: "card", piece, up: piece.folds.map(() => false), q: STILL };
+    const [x, z] = room(state, reach({ ...t, p: [0, 0, 0] }));
+    t.p = [Math.round(x * 2) / 2, CARD / 2, Math.round(z * 2) / 2];
+    state.sheet.gone.push(f);
+    state.items.push(t);
+    const g = T.thing({ ...t, id: "flying" }, floor).node; // it lifts out
+    g.getChildMeshes().forEach((m) => { m.isPickable = false; });
+    move(0.9, (k) => { const e = ease(k); g.position = V(at[0] + e * e * 22, LIFT + CARD / 2 + e * 4, at[1] - e * e * 3); g.rotation.y = e * 0.6; }, () => g.dispose(false, false));
+    rub("card", 0.3);
   }
-  t.on = free[0];
-  const to = V(...R.PLACES[t.on]);
-  t.node.position = to.add(V(0, isUp() ? 1.2 : -1.2, 0));
-  glide(t.node, to, 0.25);
-  now.marks[step().things.indexOf(t.on)].setEnabled(false);
-  drawCard();
-  if (now.loose.every((o) => o.on)) finish(project.done[step().id]);
+  lines = null;
+  keep();
+  drafting.paint();
+  maps.follow();
+  drawKeys();
+  if (list.length) say(`${list.length > 1 ? `${list.length} pieces come` : "A piece comes"} free${list.length === 1 && state.items[state.items.length - 1].piece.folds.length ? ", with its fold lines on it" : ""}. ${list.length > 1 ? "They are" : "It is"} on the table.`, "good");
+  else if (!blade) say("Through. Cut the other lines round the shape and it comes free.");
 }
 
-/* ── glue ── */
-function glueAt(i) {
-  const s = step(), blobs = state.glue[s.joint];
-  if (blobs[i]) return;
-  blobs[i] = true;
-  now.rings[i]?.dispose(false, false);
-  const b = T.blob(V(...R.SPOTS[s.joint][i]), jointFrame(s.joint)), full = b.scaling.clone();
-  move(0.3, (t) => { b.scaling = full.scale(0.15 + 0.85 * ease(t)); });
-  keep();
-  drawCard();
-  if (blobs.every(Boolean)) finish("Glued all the way along. That will hold.");
+/* ── pointing at things ── */
+const ray = (e) => { const r = $("bench").getBoundingClientRect(), q = stage.scene.createPickingRay(e.clientX - r.left, e.clientY - r.top, B.Matrix.Identity(), stage.camera); return { o: [q.origin.x, q.origin.y - LIFT, q.origin.z], d: [q.direction.x, q.direction.y, q.direction.z] }; };
+/** What is under the finger: { id, face, end, at (place on the table), n (which way the surface faces) } */
+function pointed(e, not = null) {
+  const r = $("bench").getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  for (const pads of [false, true]) for (const [dx, dy] of pads && e.pointerType === "touch" ? [[0, 0], [0, -12], [0, 12], [-12, 0], [12, 0]] : [[0, 0]]) {
+    const hit = stage.scene.pick(x + dx, y + dy, (m) => m.isPickable && m.isEnabled() && m.metadata?.id && (pads || !m.metadata.pad) && !not?.has(m.metadata.id));
+    if (!hit?.hit) continue;
+    const p = hit.pickedPoint, d = ray(e).d, h = hit.getNormal(true, false) || V(0, 1, 0);
+    let n = unit([h.x, h.y, h.z]);
+    if (dot(n, d) > 0) n = n.map((v) => -v);
+    return { ...hit.pickedMesh.metadata, at: [p.x, p.y - LIFT, p.z], n };
+  }
+  return null;
+}
+/* a surface to put something on: a thing's flat side, or the table */
+function surface(e, not) {
+  const h = pointed(e, not), t = h && of(h.id);
+  if (t?.p) {
+    const prim = t.kind === "card" ? null : KINDS[t.kind].prims[0];
+    let { n } = h;
+    if (prim?.t === "rod" || t.kind.startsWith("hook")) n = [0, 1, 0];
+    else { const q = t.kind === "card" ? facesOf(t)[h.face || 0].q : STILL, l = into({ p: [0, 0, 0], q: t.q }, n), f = turn(back(q), l), i = f.map(Math.abs).indexOf(Math.max(...f.map(Math.abs))), a = [0, 0, 0]; a[i] = Math.sign(f[i]); n = turn(t.q, turn(q, a)); }
+    if (n[1] > -0.5) return { at: h.at, n, host: t };
+  }
+  const g = stage.onPlane(e, V(0, 1, 0), V(0, LIFT, 0));
+  return g && Math.abs(g.x) < 22 && Math.abs(g.z) < 18 ? { at: [g.x, 0, g.z], n: [0, 1, 0], host: null } : null;
+}
+
+/* a weight held over an open box is meant to go in it, and not on the outside of its wall */
+function inBox(e, not) {
+  const { o, d } = ray(e);
+  let best = null;
+  for (const t of state.items) if (t.kind === "card" && t.up.some(Boolean) && !not.has(t.id) && turn(t.q, [0, 1, 0])[1] > 0.95) {
+    const y = t.p[1] + CARD / 2, k = (y - o[1]) / d[1], at = o.map((v, i) => v + d[i] * k), l = into(t, at);
+    if (k > 0 && within(t.piece.faces[0].poly, [l[0], l[2]]) && (!best || k < best.k)) best = { k, at, n: [0, 1, 0], host: t };
+  }
+  return best;
+}
+
+/* ── carrying ── */
+const cm = (v) => `${Math.round(Math.abs(v) * 10) / 10} cm`;
+function lift(t, e, at) { // pick a thing up, with everything that goes with it
+  before();
+  const set = along(state, t.id);
+  return { carry: t, set, home: set.map((x) => ({ p: x.p, q: x.q })), off: at ? sub(t.p, at) : [0, 0, 0] };
+}
+function carryTo(d, e, last = false) {
+  d.set.forEach((t, i) => { t.p = d.home[i].p; t.q = d.home[i].q; });
+  const to = thread(state, d.set, d.carry, ray(e));
+  d.result = null;
+  if (to) { go(d.set, d.carry, to); d.result = { on: to.with }; } else {
+    const mine = new Set(d.set.map((t) => t.id)), s = (/block|coin/.test(d.carry.kind) && inBox(e, mine)) || surface(e, mine);
+    if (s) { if (last || d.set.length < 4) d.result = { ...lay(state, d.set, d.carry, s, d.off), host: s.host }; else { const w = { items: d.set, joints: state.joints }; d.result = { ...lay(w, d.set, d.carry, s, d.off), host: s.host }; } }
+  }
+  for (const t of d.set) { const n = nodes.get(t.id); if (n) look.seat(n.node, t); }
+  for (const n of [...bits.wires, ...bits.strings]) n.setEnabled(false);
+  const host = d.result?.host;
+  if (host) { const l = into(host, d.carry.p), flat = Math.abs(turn(host.q, [0, 1, 0])[1]) > 0.9; say(flat ? `${cm(l[0])} along and ${cm(l[2])} across from the middle of it.` : `On the side of it, ${cm(d.carry.p[1])} up.`); }
+  stage.wake();
+}
+function putDown(d) {
+  const t = d.carry, r = d.result || {};
+  settled();
+  if (r.on) {
+    const o = of(r.on), rods = threaded(state), mine = rods.find((x) => x.rod === t.id || x.on === t.id), teeth = meshes(state).find((m) => m.a === t.id || m.b === t.id);
+    click(1200);
+    if (KINDS[t.kind].teeth && teeth) return say(Math.abs(teeth.gap) < 0.13 ? "Its teeth meet the other gear's." : teeth.gap > 0 ? "It does not quite reach the other gear." : "It is too big to sit beside that gear.", Math.abs(teeth.gap) < 0.13 ? "good" : "warn");
+    return say(t.kind === "skewer" ? (mine?.how === "free" ? "The skewer is through, and it can turn." : `The skewer is through the ${nameOf(o)}. They turn together.`) : `The ${nameOf(t)} is on the ${o.kind === "motor" ? "motor's shaft" : "skewer"}, and turns with it.`, "good");
+  }
+  if (r.gears) { click(1200); return say("The gears meet, tooth to tooth.", "good"); }
+  if (r.hole) return say("Hole over hole. A bolt would hold them together and let them turn.", "good");
+  if (r.host?.kind === "skewer" && t.kind === "card" && !t.piece.holes.length) return say("It only rests on the skewer: there is no hole in it. Punch one first, and it will slide on.", "warn");
+  if (r.host) { const l = into(r.host, t.p); return say(`On the ${nameOf(r.host)}, ${cm(l[0])} along and ${cm(l[2])} across from its middle. It is only lying there until you fix it.`); }
 }
 
 /* ── wires ── */
-let line = null; // the one being stretched from a terminal
-function joinWire(from, to) {
-  if (!to || to === from) return say(to ? "Drag it to a different terminal." : "Let go on another terminal to join them.", "warn");
-  if (state.wires.some(([a, b]) => (a === from && b === to) || (a === to && b === from))) return say("Those two are joined already.");
-  if (state.wires.length >= R.WIRES) return say(`All ${R.WIRES} wires are used. Tap one to take it off first.`, "warn");
-  state.wires.push([from, to]);
-  keep();
-  drawWires();
-  drawCard();
-  const j = R.judge(state.wires);
-  if (j.short) return say("Short circuit! The battery's + runs straight to its −, past the motor. It gets hot and goes flat. Tap that wire to take it off.", "warn");
-  if (j.why) return say(j.why, "warn");
-  if (j.ok) return say("A complete loop, with the switch in it. Press the arrow to go on.", "good");
-  const stuck = state.wires.length === R.WIRES;
-  say(`Joined ${R.TERMINALS[from].name} to ${R.TERMINALS[to].name}.${stuck ? " But it is not a whole loop yet. Follow it round from + to −." : ""}`, stuck ? "warn" : "info");
+const terms = () => state.items.flatMap((t) => (t.p && KINDS[t.kind].terms ? Object.keys(KINDS[t.kind].terms).map((k) => ({ t, k, ...look.term(state, [t.id, k]) })) : []));
+function onScreen(p) { const c = stage.camera, e = stage.scene.getEngine(), r = $("bench").getBoundingClientRect(), q = B.Vector3.Project(V(p[0], p[1] + LIFT, p[2]), B.Matrix.Identity(), stage.scene.getTransformMatrix(), c.viewport.toGlobal(e.getRenderWidth(), e.getRenderHeight())); return [(q.x / e.getRenderWidth()) * r.width + r.left, (q.y / e.getRenderHeight()) * r.height + r.top]; }
+const termAt = (e) => { let best = null; for (const x of terms()) { const [a, b] = onScreen(x.at), d = Math.hypot(a - e.clientX, b - e.clientY); if (d < (e.pointerType === "touch" ? 34 : 24) && (!best || d < best.d)) best = { ...x, d }; } return best; };
+function rings() { // the terminals show themselves while there are wires about
+  for (const n of bits.rings) n.dispose(false, false);
+  bits.rings = [];
+  if (where !== "table" || trying || !(down?.end || tool === "strippers" || state.items.some((t) => t.kind === "wire" && t.ends.some((x) => !x.t)))) return;
+  for (const x of terms()) { const plus = /\+|red/.test(KINDS[x.t.kind].terms[x.k][0]), minus = /−|black/.test(KINDS[x.t.kind].terms[x.k][0]), m = T.ball(0.34, V(x.at[0], x.at[1] + LIFT, x.at[2]), T.mat(plus ? "#d62828" : minus ? "#343a40" : "#1c6fd1", { glow: 0.6 }), null); m.isPickable = false; m.renderingGroupId = 1; bits.rings.push(m); }
+  stage.wake();
+}
+/* taken hold of near one end, it is that end which moves; in the middle, the whole wire */
+function endNear(t, at) {
+  const l = t.ends.map((x, k) => ({ k, d: len(sub(x.t ? look.term(state, x.t).at : x.p, at)) })).sort((a, b) => a.d - b.d);
+  return l[0].d < 1.6 || t.ends.some((x) => x.t) ? { k: l[0].k } : null;
+}
+function endTo(d, e) {
+  const t = of(d.wire), x = t.bare[d.end.k] ? termAt(e) : null;
+  let p = null;
+  if (!x) { const s = surface(e, new Set([t.id])); p = s ? [s.at[0], s.at[1] + 0.15, s.at[2]] : t.ends[d.end.k].p || [0, 0.15, -7]; }
+  t.ends[d.end.k] = x ? { t: [x.t.id, x.k] } : { p };
+  d.on = x;
+  const i = state.items.filter((q) => q.kind === "wire").indexOf(t);
+  bits.wires[i]?.dispose(false, false);
+  bits.wires[i] = look.wire(state, t, root, i);
+  stage.wake();
+}
+function wireDown(d) {
+  const t = of(d.wire), x = d.on;
+  settled();
+  rings();
+  if (x) { click(1500); const other = t.ends[1 - d.end.k], name = `${nameOf(x.t)}: ${KINDS[x.t.kind].terms[x.k][0]}`; return say(`On the ${name}. ${other.t ? "Both ends are joined." : t.bare[1 - d.end.k] ? "Now take the other end to where it goes." : "The other end still needs stripping."}`, "good"); }
+  if (!t.bare[d.end.k] && d.near) say("That end still has plastic on it, so it would not make contact. Strip it first with the wire strippers.", "warn");
 }
 
-function takeOff(i) {
-  state.wires.splice(i, 1);
-  keep();
-  drawWires();
-  drawCard();
-  say("That wire is off.");
-}
-
-/* ── the pointer on the bench ── */
-let down = null, drawing = false;
-/* a terminal can be reached even when a wire lies over it */
-function terminalAt(e) {
-  const r = $("bench").getBoundingClientRect();
-  return stage.scene.pick(e.clientX - r.left, e.clientY - r.top, (m) => !!m.metadata?.term && m.isEnabled())?.pickedMesh?.metadata.term || null;
-}
-const press = {
-  punch(hit) {
-    if (hit.punch === undefined || wrongTool() || now.punched[hit.punch]) return;
-    now.punched[hit.punch] = true;
-    const was = now.blanks[hit.punch], n = T.group("flat", floor, was.position.clone());
-    was.dispose(false, false);
-    n.rotation.x = Math.PI / 2;
-    hooks.blank(n, null, {});
-    stage.cast(n);
-    stage.wake();
-    drawCard();
-    if (now.punched.every(Boolean)) finish(project.done[step().id]);
+/* ── the tools, on the table ── */
+function tipTo(at, n = [0, 1, 0]) { if (!held) return; held.setEnabled(true); held.position = V(at[0], at[1] + LIFT, at[2]); void n; }
+const USE = {
+  glue(h) {
+    const t = of(h.id);
+    if (!t?.p) return;
+    const s = seam(state, t, h.at);
+    if (!s || s.d > 3.4) return say(s ? "Press nearer to where the two things touch." : `The ${nameOf(t)} is not touching anything. Put it where it goes first.`, "warn");
+    before();
+    const o = of(s.b), j = join(state, t.id, s.b, "glue", s.at), rods = threaded(state), stuck = rods.some((r) => r.how === "free" && [t.id, o.id].includes(r.rod) && [t.id, o.id].includes(r.on));
+    settled();
+    say(stuck ? "That glues the skewer to the straw, so it cannot turn any more. Take it back if you want it to spin." : `The ${nameOf(t)} is glued to the ${nameOf(o)}${j.at.length > 1 ? `, with ${j.at.length} blobs` : ""}.`, stuck ? "warn" : "good");
   },
-  place(hit, start) {
-    const t = hit.thing && now.loose.find((o) => o.id === hit.thing);
-    if (t && !t.on && !wrongTool()) start({ thing: t });
+  screwdriver(h) {
+    const t = of(h.id);
+    if (!t?.p) return;
+    const sites = KINDS[t.kind]?.screws, used = state.joints.filter((j) => j.a === t.id && j.k === "screw").flatMap((j) => j.at), spare = sites?.filter((s) => !used.some((u) => len(sub(u, s)) < 0.1)), s = seam(state, t, h.at);
+    if (!sites && t.kind !== "card") return say(`There is no hole for a screw in a ${nameOf(t)}. Glue would hold it.`, "warn");
+    if (!s || (t.kind === "card" && s.d > 2.5)) return say(`The ${nameOf(t)} is not touching anything there to be screwed to.`, "warn");
+    if (sites && !spare.length) return say("Its screws are all in, and tight.");
+    const w = t.kind === "card" ? h.at : out(t, spare.reduce((a, b) => (len(sub(out(t, b), h.at)) < len(sub(out(t, a), h.at)) ? b : a)));
+    // the thing it goes into is whatever lies under the screw
+    const up = turn(t.q, [0, 1, 0]), deep = w.map((v, i) => v - up[i] * 0.4), bite = touches(state, t).find((o) => inside(o, into(o, deep), 0.15));
+    if (!bite) return say(`There is nothing under that screw for it to bite into. Put the ${nameOf(t)} flat on some card.`, "warn");
+    busy = true;
+    const q = T.screw(null, null), tilt = up[1] < -0.5;
+    if (tilt) q.rotation.x = Math.PI;
+    rub("card", 0.2);
+    if (held) { held.rotation.set(tilt ? Math.PI : 0, 0, 0); tipTo(w, up); }
+    move(1.1, (k) => { const r = 0.8 * (1 - k); q.position = V(w[0] + up[0] * r, w[1] + LIFT + up[1] * r, w[2] + up[2] * r); q.rotation.y = k * 25; if (held) { held.setEnabled(true); held.position = q.position.add(V(up[0] * 0.05, up[1] * 0.05, up[2] * 0.05)); held.rotation.y = k * 25; } }, () => {
+      q.dispose(false, false);
+      busy = false;
+      if (held) pickTool(tool, true);
+      before();
+      join(state, t.id, bite.id, "screw", w);
+      click(700);
+      settled();
+      say(`Tight. The ${nameOf(t)} is screwed to the ${nameOf(bite)}.`, "good");
+    });
   },
-  glue(hit, start) {
-    if (hit.spot === undefined || wrongTool()) return;
-    start({ glue: true });
-    glueAt(hit.spot);
+  spanner(h) {
+    const t = of(h.id);
+    if (!t?.p) return;
+    const u = [t, ...touches(state, t)].map((x) => ({ x, u: under(state, x) })).find((x) => x.u);
+    if (!u) return say(t.kind === "card" && !t.piece.holes.length ? "A bolt needs a hole to go through. Punch one in each piece first." : "There is no second hole under that one. Lay two pieces hole over hole.", "warn");
+    if (state.joints.some((j) => j.k === "bolt" && [j.a, j.b].includes(u.x.id) && [j.a, j.b].includes(u.u.b))) return say("They are bolted together already.");
+    before();
+    join(state, u.x.id, u.u.b, "bolt", u.u.at);
+    click(600);
+    settled();
+    say("Bolted. They stay together, and one can still turn on the other.", "good");
   },
-  screw(hit, start) { if (hit.screw !== undefined && !wrongTool()) start({ screw: hit.screw }); },
-  choose(hit) {
-    if (!hit.choice || wrongTool()) return;
-    state[step().pick] = hit.choice;
-    hooks.choose(hit.choice);
-    keep();
-    stage.wake();
-    say(`${hooks.says(hit.choice)} Happy with that? Press the arrow.`, "good");
-    drawCard();
+  punch(h) {
+    const t = of(h.id);
+    if (t?.kind !== "card") return say("The punch is for card.", "warn");
+    const f = facesOf(t)[h.face || 0], l = turn(back(f.q), sub(into(t, h.at), f.o));
+    let x = Math.round(l[0] * 2) / 2, z = Math.round(l[2] * 2) / 2;
+    const mark = (h.face || 0) === 0 && [...t.piece.marks, ...(Math.abs(l[0]) < 0.9 && Math.abs(l[2]) < 0.9 ? [[0, 0]] : []), ...(roundOf(t) && !t.piece.marks.length ? [[0, 0]] : [])].sort((a, b) => Math.hypot(a[0] - l[0], a[1] - l[2]) - Math.hypot(b[0] - l[0], b[1] - l[2]))[0];
+    if (mark && (Math.hypot(mark[0] - l[0], mark[1] - l[2]) < 0.9 || (roundOf(t) && Math.hypot(l[0], l[2]) < 1.4))) [x, z] = mark;
+    if (!within(f.poly, [x, z]) || ringDist(f.poly, [x, z]) < 0.35) return say("Too near the edge: the card would tear.", "warn");
+    if (t.piece.holes.some((q) => (q.f || 0) === (h.face || 0) && Math.hypot(q.x - x, q.z - z) < 0.5)) return say("There is a hole there already.");
+    before();
+    t.piece = { ...t.piece, holes: [...t.piece.holes, { x, z, f: h.face || 0 }] };
+    click(500);
+    settled();
+    say(!x && !z ? "A clean hole, right in the middle." : `A clean hole, ${cm(x)} along and ${cm(z)} across from the middle.`, "good");
   },
-  strip(hit) {
-    if (!hit.end || wrongTool()) return;
-    const [w, i] = hit.end.split(":").map(Number);
-    if (now.bare[w][i]) return;
-    now.bare[w][i] = true;
-    const at = now.loose[w].position.clone();
-    now.loose[w].dispose(false, false);
-    now.loose[w] = T.looseWire(w, rig, now.bare[w]);
-    now.loose[w].position = at;
-    stage.cast(now.loose[w]);
-    stage.wake();
-    drawCard();
-    if (now.bare.flat().every(Boolean)) finish("Bright bare copper at every end.");
+  folder(h) {
+    const t = of(h.id);
+    if (t?.kind !== "card") return say("Only card folds.", "warn");
+    if (!t.piece.folds.length) return say("There is no fold line on this piece. Draw one right across it before you cut it out.", "warn");
+    const i = t.piece.faces[h.face || 0].fold;
+    if (i < 0) return say("That is the middle. Press on one of the sides.");
+    const from = t.up[i] ? 1 : 0, e = nodes.get(t.id);
+    before();
+    busy = true;
+    rub("card", 0.3);
+    move(0.4, (k) => { t.up[i] = from ? 1 - ease(k) || 0.001 : ease(k) || 0.001; e.pose(); }, () => { t.up[i] = !from; busy = false; const set = along(state, t.id); if (Math.abs(lowest(set)) > 0.02) settle(state, set); settled(); say(t.up.every(Boolean) ? "Every side is folded up." : from ? "Flat again." : "Folded up."); });
   },
-  wire(hit, start, e) {
-    const term = terminalAt(e);
-    if ((!term && hit.wire === undefined) || wrongTool()) return;
-    if (term) return start({ term, x: e.clientX, y: e.clientY });
-    takeOff(hit.wire);
+  strippers(h) {
+    const t = of(h.id);
+    if (t?.kind !== "wire") return say("The strippers are for the ends of wires.", "warn");
+    const k = h.end ?? [0, 1].map((i) => ({ i, d: len(sub(look.term(state, t.ends[i].t || ["", ""])?.at || t.ends[i].p || [0, 0, 0], h.at)) })).sort((a, b) => a.d - b.d)[0].i;
+    if (t.bare[k]) return say("That end is bare already.");
+    before();
+    t.bare[k] = true;
+    rub("snip", 0.2);
+    settled();
+    rings();
+    say(t.bare.every(Boolean) ? "Bright bare copper at both ends. Drag each end to a terminal with your hand." : "Bare copper. Now the other end.", "good");
   },
-  fold(hit) {
-    if (!(hit.flap >= 0) || now.up[hit.flap] || wrongTool()) return;
-    now.up[hit.flap] = true;
-    move(0.45, (t) => now.net.fold(hit.flap, ease(t)));
-    drawCard();
-    if (now.up.every(Boolean)) finish(R.PIECES[step().piece].tube ? "Folded round into a tube." : "Folded into a box.");
+  band(h) {
+    const t = of(h.id);
+    if (!t || !roundOf(t)) return say("A rubber band needs something round to sit on.", "warn");
+    if (t.tyre) return say("It has one already.");
+    before();
+    t.tyre = true;
+    settled();
+    say("Now it has a tyre, and it will grip.", "good");
+  },
+  string(h) {
+    const t = of(h.id), n = threading.length, want = !n ? "spool" : "pulley";
+    if (!t?.p) return;
+    if (n && (t.kind === "hook" || t.kind === "hook2")) {
+      if (n < 2) return say("The string has to go over a pulley before it comes down to the hook.", "warn");
+      if (hung(state, t.id)) return say("That hook has a string already.", "warn");
+      before();
+      state.items = state.items.filter((x) => !(x.kind === "string" && x.path.some((id) => id === t.id || id === threading[0])));
+      state.items.push({ id: newId("string"), kind: "string", path: [...threading, t.id], drop: 5 });
+      threading = [];
+      settled();
+      pickTool("hand", true);
+      return say("Threaded. The hook hangs from the pulley.", "good");
+    }
+    if (t.kind !== want) return say(n ? "Next, tap the pulley, or the hook to finish." : "Start at the spool: tap it.", "warn");
+    if (threading.includes(t.id)) return;
+    threading.push(t.id);
+    say(n ? "Over the pulley. Now tap the hook." : "Tied to the spool. Now tap the pulley.", "good");
   },
 };
+
+/* ── the pointer ── */
 function pointerDown(e) {
-  if (!stage || e.button > 0 || busy) return;
-  const s = step(), start = (what) => { down = what; stage.hold(true); };
-  if (s.kind === "cut") { if (!wrongTool()) cutFrom(e, start); return; }
-  if (s.kind === "draw") { const p = sheetPoint(e); if (p && !drawing && drafting.down([p.x, p.z], tool, e.pointerType === "touch")) start({ draft: true }); return; }
-  (press[s.kind] || hooks.press?.[s.kind])?.(stage.under(e) || {}, start, e);
+  if (!stage || e.button > 0 || busy || trying) return;
+  const hold = (d) => { down = d; stage.hold(true); };
+  if (where === "mat") {
+    const p = sheetPoint(e), touch = e.pointerType === "touch";
+    if (!p) return;
+    if (tool === "knife" || tool === "scissors") {
+      const q = lineAt(p, touch);
+      hold({ cut: true });
+      if (!q) return say(state.sheet.strokes.length ? "There is no line to cut there. Press on one of your pencil lines." : "Draw something first: the blade follows your pencil lines.", "warn");
+      if (!blade && splits(q) && !(warned && same(warned, q.p))) { warned = q.p; hot = q.p; drafting.paint(); return say("That line is inside the shape: leave it, and it can be folded. Cut it, and the shape comes apart. Press it again to cut it.", "warn"); }
+      return cutAlong(q);
+    }
+    if (!drawing && !blade) { const was = snap(); if (drafting.down(p, tool, touch)) { if (tool !== "hand") { past.push(was); } hold({ draft: true, was }); } }
+    return;
+  }
+  if (tool === "tape") { const s = surface(e, null); if (s) hold({ tape: s.at }); return; }
+  const h = pointed(e);
+  if (!h) { if (picked && tool === "hand") { picked = null; glow(); drawKeys(); } return; }
+  if (tool !== "hand") { hold({ used: true }); if (e.pointerType === "touch") tipTo(h.at); return USE[tool]?.(h); }
+  const t = of(h.id);
+  if (t.kind === "wire") return hold({ wire: t.id, end: h.end === undefined ? endNear(t, h.at) : { k: h.end }, x: e.clientX, y: e.clientY });
+  if (t.kind === "string" || hung(state, t.id)) { picked = t.kind === "string" ? t.id : hung(state, t.id).id; drawKeys(); return say("The string, and the hook on it. Press the cross to take the string off."); }
+  hold({ grab: t.id, at: h.at, x: e.clientX, y: e.clientY });
 }
+let frame = 0, lastMove = null;
 function pointerMove(e) {
   if (!stage) return;
+  lastMove = e;
+  if (frame) return;
+  frame = requestAnimationFrame(() => { frame = 0; moved(lastMove); });
+}
+function moved(e) {
   followTool(e);
-  if (!down || busy) return;
-  if (down.cut) cutOn(e);
-  else if (down.draft) { const p = sheetPoint(e); if (p) drafting.move([p.x, p.z]); if (tool === "compass") held?.setEnabled(false); }
-  else if (down.thing) carryThing(down.thing, e);
-  else if (down.glue) { const h = stage.under(e); if (h?.spot !== undefined) glueAt(h.spot); }
-  else if (down.term) {
-    const from = V(...R.TERMINALS[down.term].at), w = inWorld(from), p = stage.onPlane(e, stage.camera.position.subtract(w).normalize(), w);
-    line?.dispose();
-    line = p ? T.cord(from, onto(p), T.WIRES[state.wires.length] || "#868e96", frameOf(), null, hooks.cordSag(0), null, hooks.cordOut) : null;
-    if (line) line.isPickable = false;
-    stage.wake();
+  if (!down) { if (where === "mat" && (tool === "knife" || tool === "scissors") && !blade && e.pointerType !== "touch") { const p = sheetPoint(e), q = p && e.target === $("bench") ? lineAt(p) : null; if ((q?.p || null) !== hot) { hot = q?.p || null; drafting.paint(); } } return; }
+  if (down.cut) { const p = sheetPoint(e), q = p && blade && lineAt(p); if (q && !splits(q)) cutAlong(q); return; } // drawn over the lines, they are cut one after the other
+  if (down.draft) { const p = sheetPoint(e); if (p) drafting.move(p); if (tool === "compass") held?.setEnabled(false); return; }
+  if (down.tape) { const s = surface(e, null); if (s) { down.line?.dispose(false, false); const [a, b] = [down.tape, s.at]; down.line = T.tube([V(a[0], a[1] + LIFT + 0.1, a[2]), V(b[0], b[1] + LIFT + 0.1, b[2])], 0.1, T.mat("#ffd43b", { rough: 0.4 }), null, null); down.line.isPickable = false; say(`The tape says ${cm(len(sub(a, b)))}.`); stage.wake(); } return; }
+  if (down.grab && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { const t = of(down.grab); down = { ...down, grab: null, ...lift(t, e, down.at) }; if (picked !== t.id) { picked = t.id; glow(); drawKeys(); } }
+  if (down.carry) { $("parts").classList.toggle("is-home", overRail(e)); return carryTo(down, e); }
+  if (down.wire && down.end && (down.going || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6)) { if (!down.going) { before(); down.going = true; rings(); } down.near = !!termAt(e); return endTo(down, e); }
+  if (down.wire && !down.end && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { // a loose wire, moved bodily
+    const t = of(down.wire), s = surface(e, new Set([t.id]));
+    if (!s || t.ends.some((x) => x.t)) return;
+    if (!down.going) { before(); down.going = true; }
+    const [a, b] = t.ends.map((x) => x.p), m = [(a[0] + b[0]) / 2, (a[2] + b[2]) / 2];
+    t.ends = t.ends.map((x) => ({ p: [x.p[0] - m[0] + s.at[0], 0.15, x.p[2] - m[1] + s.at[2]] }));
+    trim(); stage.wake();
   }
 }
+const overRail = (e) => !!document.elementFromPoint(e.clientX, e.clientY)?.closest?.(".cb-rail--left, .cb-fly");
 function pointerUp(e) {
-
+  if (frame) { cancelAnimationFrame(frame); frame = 0; if (down) moved(lastMove); }
   if (!down) return;
   const d = down;
   down = null;
   stage.hold(false);
-  if (d.draft) drafting.up();
-  if (d.cut && !d.moved && e.type === "pointerup") cutWhole(d.cut);
-  if (d.thing) dropThing(d.thing);
-  if (d.term) {
-    line?.dispose();
-    line = null;
-    stage.wake();
-    const to = e.type === "pointerup" ? terminalAt(e) : null, ends = state.wires.findLastIndex((w) => w.includes(d.term));
-    if (ends >= 0 && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8) takeOff(ends); // a tap on the end of a wire
-    else joinWire(d.term, to);
-  }
+  $("parts").classList.remove("is-home");
+  if (d.draft) { drafting.up(); if (past.length && past[past.length - 1] === snap()) past.pop(); drawKeys(); }
+  if (d.tape) { d.line?.dispose(false, false); stage.wake(); }
+  if (d.grab) { picked = picked === d.grab ? null : d.grab; glow(); drawKeys(); const t = of(d.grab); if (picked) say(`The ${nameOf(t)}. Turn it, tip it over, or take it away with the keys below.`); }
+  if (d.carry) { if (overRail(e) || e.type === "pointercancel") return e.type === "pointercancel" ? undo() : takeAway(d.carry.id, true); carryTo(d, e, true); putDown(d); if (Math.max(...state.items.filter((t) => t.p).map((t) => t.p[1])) > framed + 4) refit(); }
+  if (d.wire) { if (d.going && d.end) { endTo(d, e); wireDown(d); } else if (d.going) settled(); else { picked = d.wire; drawKeys(); say("A wire. Drag its bare ends to the terminals, or press the cross to take it away."); } rings(); }
 }
 /* the tool in the hand goes where the pointer is */
 function followTool(e) {
-  if (!held || blade || down?.cut) return;
-  const c = $("bench"), r = c.getBoundingClientRect();
-  const show = e.pointerType !== "touch" && (e.target === c || !!down) && !testing();
-  held.setEnabled(show);
-  if (!show) return;
-  if (tool === "hand") for (const m of held.getChildMeshes()) m.visibility = ["wire", "thread"].includes(step().kind) ? 0.4 : 1; // small things are not to be hidden behind it
-  const p = onMat() ? sheetPoint(e) : stage.scene.pick(e.clientX - r.left, e.clientY - r.top, (m) => m.isPickable && m.isEnabled())?.pickedPoint;
-  if (p) { held.position.copyFrom(p); stage.wake(); }
-}
-/* to draw with, or to build with: only the tools for the work in hand are out */
-function drawTray() {
-  const draft = step().kind === "draw";
-  document.querySelector(".cb").classList.toggle("is-drafting", draft);
-  for (const b of $("tray").querySelectorAll("[data-tool]")) {
-    const id = b.dataset.tool, out = INSTRUMENTS.includes(id);
-    b.closest(".cb-slot").hidden = id !== "hand" && draft !== (out || DRAW_TOOLS.includes(id));
-    b.setAttribute("aria-pressed", String(out ? !!drafting.isOut(id) : id === tool));
-  }
-}
-function pickTool(id, quiet = false) {
-  tool = id;
-  held?.dispose(false, false);
-  held = T.tool(id, null);
-  held?.setEnabled(false);
-  drawTray();
-  $("bench").style.cursor = held ? "none" : "";
-  const s = step();
-  if (!quiet && s.kind === "draw") { say({ hand: "Your hand moves the instruments about. Turn them by their orange knobs.", pencil: "Run the pencil along the edge of an instrument for a true line. A tap makes a mark to measure from.", compass: "Press where the needle goes and drag outward. Let go and it swings round.", eraser: "Touch a line to rub it out.", tape: "Drag from one place to another to measure between them." }[id]); return drawCard(); }
-  if (!quiet && !testing()) say(id === s.tool ? s.say : `You have ${TOOL_NAMES[id]}. This step needs ${TOOL_NAMES[s.tool]}.`, id === s.tool ? "info" : "warn");
-  drawCard();
+  if (!held || blade || busy) return;
+  const on = e.pointerType !== "touch" && (e.target === $("bench") || (!!down && !down.carry)) && !trying;
+  held.setEnabled(on);
+  if (!on) return;
+  if (tool === "hand") for (const m of held.getChildMeshes()) m.visibility = down ? 0.35 : 1; // what is being carried is not to be hidden behind it
+  if (where === "mat") { const p = sheetPoint(e); if (p) held.position.set(p[0], LIFT + CARD, p[1]); } else { const s = pointed(e) || surface(e, null); if (s) held.position.set(s.at[0], s.at[1] + LIFT, s.at[2]); }
+  stage.wake();
 }
 
-/* ── the card, the tests and the keys ── */
-function progress() {
-  const s = step(), of = (list) => [list?.filter(Boolean).length || 0, list?.length || 1];
-  switch (s.kind) {
-    case "cut": return of(now.segs?.map(through));
-    case "punch": return of(now.punched);
-    case "place": return of(now.loose?.map((o) => o.on) || s.things.map(() => 0));
-    case "glue": return of(state.glue[s.joint]);
-    case "screw": return of(now.turns?.map((t) => t >= 1));
-    case "strip": return of(now.bare?.flat());
-    case "fold": return of(now.up);
-    case "wire": return [state.wires.length, R.WIRES];
-    default: return hooks?.progress?.(s) || null;
+/* ── picking tools and parts up ── */
+function pickTool(id, quiet = false) {
+  if (INSTRUMENTS.includes(id)) { if (where !== "mat") goTo("mat"); drafting.toggle(id); if (!["pencil", "compass", "eraser"].includes(tool)) pickTool("pencil", true); drawTray(); return; }
+  tool = id;
+  threading = id === "string" ? threading : [];
+  if (MAT_TOOLS.has(id)) goTo("mat"); else if (id !== "hand" && id !== "tape") goTo("table");
+  held?.dispose(false, false);
+  held = id === "string" ? T.group("string") : id === "band" ? T.group("band") : T.tool(id, null);
+  if (id === "band") { const m = T.thing({ id: "band", kind: "gear8" }, null); m.node.dispose(false, false); }
+  held.setEnabled(false);
+  if (id !== "hand" && picked) { picked = null; glow(); }
+  hot = null;
+  $("bench").style.cursor = id === "string" || id === "band" ? "crosshair" : "none";
+  drawTray();
+  drawKeys();
+  rings();
+  if (!quiet) say(where === "mat" && id === "hand" ? "Your hand moves the instruments about. Turn them by their orange knobs." : TOOL_SAY[id]);
+}
+const START = { gear8: LIE, gear16: LIE, gear24: LIE, spool: LIE, hook: about([1, 0, 0], HALF), hook2: about([1, 0, 0], HALF) };
+function newPart(kind) {
+  if (kind === "wire") {
+    const k = state.items.filter((t) => t.kind === "wire").length, z = -5.5 - (k % 4) * 1.2;
+    return { id: newId("wire"), kind, hex: T.WIRES[k % T.WIRES.length], ends: [{ p: [-4, 0.15, z] }, { p: [4, 0.15, z] }], bare: [false, false] };
   }
+  const t = { id: newId(kind), kind, p: [0, 0, 0], q: START[kind] || STILL };
+  return t;
 }
-/* may we go on? Glue can be skimped (the test will tell); the rest must be done */
-function ready() {
-  const s = step();
-  if (s.kind === "glue") return (state.glue[s.joint] || []).some(Boolean);
-  if (s.kind === "choose") return !!state[s.pick];
-  if (s.kind === "wire") return !!R.judge(state.wires).ok;
-  return false;
+function addPart(kind) { // pressed, not dragged: it is put in a free place
+  if (kind === "band" || kind === "string") return pickTool(kind);
+  goTo("table");
+  if (tool !== "hand") pickTool("hand", true);
+  before();
+  const t = newPart(kind);
+  if (t.p) { const [x, z] = room(state, reach(t)); t.p = [Math.round(x * 2) / 2, 0, Math.round(z * 2) / 2]; state.items.push(t); settle(state, [t]); picked = t.id; } else state.items.push(t);
+  settled();
+  rings();
+  say(kind === "wire" ? "A wire, still in its plastic. Strip both ends, then drag them to the terminals." : `A ${nameOf(t)}. Drag it to where you want it.`);
 }
-function drawShelf() {
-  $("shelf").innerHTML = Object.values(PROJECTS).map((p) => `<button type="button" class="pp-plain mk-project" data-project="${p.id}" aria-pressed="${p === project}" aria-label="${p.title}" data-tip="${p.title}. ${p.what}">${p.svg}</button>`).join("");
+function takeAway(id, quiet = false) {
+  const t = of(id);
+  if (!t) return;
+  if (!quiet) before();
+  const gone = new Set([id]);
+  for (const s of state.items) if (s.kind === "string" && s.path.includes(id)) gone.add(s.id);
+  if (t.kind === "string") { const h = of(t.path[t.path.length - 1]); if (h) { h.q = START.hook; const [x, z] = room(state, 1.5); h.p = [x, 0, z]; settle(state, [h]); } }
+  for (const w of state.items) if (w.kind === "wire") w.ends = w.ends.map((x) => (x.t && x.t[0] === id ? { p: [out(t, KINDS[t.kind].terms[x.t[1]][1])[0], 0.15, -6.5] } : x));
+  state.items = state.items.filter((x) => !gone.has(x.id));
+  state.joints = state.joints.filter((j) => !gone.has(j.a) && !gone.has(j.b));
+  picked = null;
+  settled();
+  rings();
+  say(`The ${t.kind === "wire" ? "wire" : t.kind === "string" ? "string" : nameOf(t)} is put away.`);
 }
-function drawCard() {
-  const s = step(), p = progress(), test = testing();
-  $("card").innerHTML = `
-    <p class="mk-n"><b>${project.title}</b><span>${p && p[1] > 1 ? `${p[0]} of ${p[1]}` : ""}</span></p>
-    <h2 class="cb-sub">${s.title}</h2>
-    ${s.kind === "draw" ? planOf(R.PIECES[s.piece]) : ""}
-    <p>${s.say}</p>
-    ${s.why ? `<p class="mk-why">${s.why}</p>` : ""}
-    ${test ? `<p class="mk-dash" id="dash">&nbsp;</p>` : `<div class="mk-nav"><span class="mk-bar" role="img" aria-label="Step ${state.at + 1} of ${R.STEPS.length}"><i style="width:${Math.round((state.at / (R.STEPS.length - 1)) * 100)}%"></i></span><b>${state.at + 1}/${R.STEPS.length}</b><button type="button" class="pp-plain cb-pview" id="onward" aria-label="Next step" data-tip="Next step"${ready() && !busy ? "" : " disabled"}>${UI.arrowRight(18)}</button></div>`}`;
-  if (test && dashed) $("dash").textContent = dashed;
-  for (const b of $("tray").querySelectorAll("[data-tool]")) b.classList.toggle("is-wanted", !test && b.dataset.tool === s.tool && tool !== s.tool);
-  for (const b of $("shelf").querySelectorAll("[data-project]")) b.setAttribute("aria-pressed", String(b.dataset.project === project.id));
+function turnPicked(axis, a) {
+  const t = of(picked);
+  if (!t?.p || busy) return;
+  before();
+  const set = along(state, t.id, axis[1] === 1), at = [...t.p], from = set.map((x) => ({ p: x.p, q: x.q }));
+  const wide = set.length > 1 ? set.reduce((m, x) => [m[0] + x.p[0] / set.length, m[1] + x.p[1] / set.length, m[2] + x.p[2] / set.length], [0, 0, 0]) : at;
+  busy = true;
+  for (const n of [...bits.wires, ...bits.strings]) n.setEnabled(false);
+  move(0.35, (k) => { set.forEach((x, i) => { x.p = from[i].p; x.q = from[i].q; }); spin(set, axis[1] === 1 ? at : wide, about(axis, a * ease(k))); if (axis[1] !== 1) shift(set, [0, Math.max(0, -lowest(set)), 0]); for (const x of set) look.seat(nodes.get(x.id).node, x); }, () => {
+    busy = false;
+    const s = threaded(state).some((r) => set.some((x) => x.id === r.rod) !== set.some((x) => x.id === r.on));
+    if (!s) settle(state, set);
+    settled();
+  });
 }
-function drawTests() {
-  $("challenges").innerHTML = R.TESTS.map((c) => `<li class="${state.done.includes(c.id) ? "is-done" : ""}">${c.title}</li>`).join("");
+function copyPicked() {
+  const t = of(picked);
+  if (t?.kind !== "card") return;
+  before();
+  const c = { id: newId("card"), kind: "card", piece: t.piece, up: t.piece.folds.map(() => false), q: STILL, p: [0, 0, 0] }, [x, z] = room(state, reach(c));
+  c.p = [Math.round(x * 2) / 2, 0, Math.round(z * 2) / 2];
+  state.items.push(c);
+  settle(state, [c]);
+  picked = c.id;
+  settled();
+  say("You drew round it and cut out another just the same.", "good");
 }
-let dashed = "", keyList = [];
+function pullApart() {
+  const t = of(picked), n = state.joints.length;
+  before();
+  state.joints = state.joints.filter((j) => j.a !== t.id && j.b !== t.id);
+  if (state.joints.length === n) { past.pop(); return say("Nothing is fixed to it."); }
+  settled();
+  say(`The ${nameOf(t)} is free again.`);
+}
+function undo() {
+  const was = past.pop();
+  if (!was || busy || blade) return say("There is nothing to take back.");
+  const shown = JSON.stringify(state.sheet);
+  Object.assign(state, JSON.parse(was));
+  picked = null;
+  lines = null;
+  keep();
+  if (where === "mat" && shown !== JSON.stringify(state.sheet)) drafting.paint();
+  sync();
+  rings();
+  drawKeys();
+  maps.follow();
+  say("Taken back.");
+}
+
+/* ── trying it out ── */
+function tryOut() {
+  if (trying) return leave();
+  const s = study(state);
+  if (!s.type) return say(s.why[0], "warn");
+  goTo("table");
+  trying = true;
+  picked = null;
+  shutFlies();
+  held?.setEnabled(false);
+  document.querySelector(".cb").classList.add("is-driving");
+  $("console").hidden = false;
+  if (s.type === "truck") floor.setEnabled(false);
+  // only what is being tried stays on the table
+  if (s.set) { const on = new Set(s.set.map((t) => t.id)); if (s.hook) on.add(s.hook.id); for (const [id, e] of nodes) if (!on.has(id)) e.node.setEnabled(false); state.items.filter((t) => t.kind === "wire").forEach((t, i) => { if (!t.ends.every((x) => x.t && on.has(x.t[0]))) bits.wires[i].setEnabled(false); }); }
+  glow();
+  rings();
+  trial.start(s);
+  drawKeys();
+  refit();
+}
+function leave() {
+  trial.stop();
+  trying = false;
+  document.querySelector(".cb").classList.remove("is-driving");
+  $("console").hidden = true;
+  floor.setEnabled(true);
+  redraw();
+  drawKeys();
+  refit();
+  rings();
+  say("Back at the bench. Change whatever you like and try it again.");
+}
+function redraw() { for (const e of nodes.values()) e.node.dispose(false, false); nodes.clear(); sync(); }
+
+/* ── the keys ── */
+let keyList = [];
 function drawKeys() {
-  keyList = testing() && hooks ? hooks.keys() : step().kind === "draw" && stage ? [
-    { id: "check", icon: UI.check, name: "Check it against the plan", press: () => !busy && drafting.look() },
-    { id: "undo", icon: UI.undo, name: "Take back the last mark", press: () => !busy && drafting.undo() },
-    { id: "ghost", icon: UI.bulb, name: "Show the plan faintly on the card", pressed: drafting.ghost, press() { drafting.showGhost(); drawKeys(); } },
-  ] : [];
+  if (!stage || !trial) return;
+  const t = picked && of(picked), card = t?.kind === "card", tied = t && state.joints.some((j) => j.a === t.id || j.b === t.id);
+  keyList = trying ? [...trial.keys(), { id: "leave", icon: UI.close, name: "Back to the bench", press: leave }]
+    : where === "mat" ? [
+      ...(state.plan ? [{ id: "check", icon: UI.check, name: "Check it against the plan", press: () => drafting.look() }, { id: "ghost", icon: UI.bulb, name: "Show the plan faintly on the card", pressed: drafting.ghost, press() { drafting.showGhost(); drawKeys(); } }] : []),
+      { id: "undo", icon: UI.undo, name: "Take it back", press: undo, off: !past.length },
+      { id: "sheet", icon: UI.doc, name: "A new sheet of card", press: newSheet },
+      { id: "table", icon: UI.cube, name: "Go to the table", press() { pickTool("hand", true); goTo("table"); say(state.items.length ? "These are your pieces. Drag them, or tap one to turn it." : "The table is clear. Cut something out, or take a part."); } },
+    ] : [
+      ...(t?.p ? [
+        { id: "turn", icon: UI.rotateRight, name: "Turn it round", press: () => turnPicked([0, 1, 0], Math.PI / 4) }, { id: "tip", icon: UI.reflectX, name: "Tip it over, away from you", press: () => turnPicked([1, 0, 0], HALF) }, { id: "roll", icon: UI.reflectY, name: "Tip it over, sideways", press: () => turnPicked([0, 0, 1], -HALF) },
+        ...(card ? [{ id: "copy", icon: UI.copy, name: "Cut another the same", press: copyPicked }] : []), ...(tied ? [{ id: "apart", icon: UI.crossBadge, name: "Pull it free of what it is fixed to", press: pullApart }] : []),
+      ] : []),
+      ...(t ? [{ id: "away", icon: UI.close, name: "Put it away", press: () => takeAway(picked) }] : []),
+      { id: "undo", icon: UI.undo, name: "Take it back", press: undo, off: !past.length },
+      { id: "mat", icon: UI.draw, name: "Go to the sheet of card", press: () => pickTool("pencil") },
+      { id: "try", icon: UI.play, name: "Try it out", press: tryOut },
+    ];
   $("keys").innerHTML = keyList.map((q) => `<button type="button" class="pp-plain cb-key" id="${q.id}" data-key="${q.id}" aria-label="${q.name}" data-tip="${q.name}"${q.pressed !== undefined ? ` aria-pressed="${q.pressed}"` : ""}${q.off ? " disabled" : ""}>${q.icon(24)}</button>`).join("");
 }
-const keyOf = (e) => { const b = e.target.closest?.("[data-key]"); return b && !b.disabled ? keyList.find((q) => q.id === b.dataset.key) : null; };
-$("keys").addEventListener("click", (e) => { keyOf(e)?.press?.(); });
-/* the panel can be worked from the keyboard too */
+$("keys").addEventListener("click", (e) => { const b = e.target.closest("[data-key]"); if (b && !b.disabled) keyList.find((q) => q.id === b.dataset.key)?.press(); });
+function newSheet() {
+  if (blade || drawing) return;
+  before();
+  state.sheet = { strokes: [], cuts: [], gone: [] };
+  lines = null; hot = null;
+  keep();
+  if (where === "mat") { drafting.plan(maps.pieceOf(state.plan)); drawKeys(); } else pickTool("pencil", true);
+  say("A clean sheet of card, 21 by 17.4 cm.");
+}
+/* a piece to draw, chosen from a picture map */
+function choosePlan(project, piece) {
+  state.plan = project && !(state.plan?.project === project && state.plan.piece === piece) ? { project, piece } : null;
+  keep();
+  if (!state.plan) { if (where === "mat") drafting.plan(null); drawKeys(); return; }
+  if (state.sheet?.gone.length || (state.sheet?.strokes.length && where !== "mat")) { if (state.sheet.gone.length) newSheet(); }
+  if (where === "mat") drafting.plan(maps.pieceOf(state.plan)); else pickTool("pencil", true);
+  drawKeys();
+  say("Draw it from its plan: put the ruler on the card and run the pencil along its edge. The bulb key shows it faintly on the card.");
+}
+
+/* ── the rail and its flyouts ── */
+const slot = (id, name, kind) => `<div class="cb-slot"><button type="button" class="pp-plain cb-part" data-${kind}="${id}" aria-label="${name}" aria-pressed="false"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">${name}</span></div>`;
+for (const [id, name, groups, kind] of [["toolbox", "Tools", TOOLS, "tool"], ["partbox", "Parts", PARTS, "part"]]) {
+  const fly = document.createElement("div");
+  fly.id = id;
+  fly.className = "cb-fly pp-receipt mk-fly";
+  fly.hidden = true;
+  fly.innerHTML = `<div class="pp-receipt__paper mk-flypaper" role="toolbar" aria-label="${name}">${groups.map(([title, list]) => `<section><h2>${title}</h2><div class="mk-flyrow">${list.map(([q, n]) => slot(q, n, kind)).join("")}</div></section>`).join("")}</div>`;
+  document.querySelector(".cb").append(fly);
+}
+const FLY = { tools: "toolbox", parts: "partbox" };
+function shutFlies() { for (const [k, id] of Object.entries(FLY)) { $(id).hidden = true; document.querySelector(`[data-fly="${k}"]`).setAttribute("aria-expanded", "false"); } }
+function openFly(k) {
+  const fly = $(FLY[k]), opening = fly.hidden;
+  shutFlies();
+  if (!opening) return;
+  const key = document.querySelector(`[data-fly="${k}"]`), rail = $("parts").querySelector(".pp-receipt").getBoundingClientRect(), row = key.getBoundingClientRect();
+  fly.hidden = false;
+  key.setAttribute("aria-expanded", "true");
+  const size = fly.getBoundingClientRect(), narrow = window.innerWidth < 760;
+  fly.style.left = `${Math.round(narrow ? Math.max(6, (window.innerWidth - size.width) / 2) : rail.right + 8)}px`;
+  fly.style.top = `${Math.round(Math.max(8, Math.min(narrow ? rail.bottom + 6 : row.top - 10, window.innerHeight - size.height - 8)))}px`;
+  paintFly(k);
+}
+function drawTray() {
+  const name = TOOLS.flatMap((g) => g[1]).find(([id]) => id === tool);
+  for (const b of document.querySelectorAll("[data-tool]")) b.setAttribute("aria-pressed", String(INSTRUMENTS.includes(b.dataset.tool) ? !!drafting.isOut(b.dataset.tool) : b.dataset.tool === tool));
+  const key = document.querySelector('[data-fly="tools"]');
+  key.setAttribute("aria-pressed", String(!!name));
+  key.setAttribute("aria-label", name ? `Tools. In your hand: ${name[1].toLowerCase()}` : "Tools");
+  key.dataset.tip = key.getAttribute("aria-label");
+  const src = name && pics.get(name[0]);
+  key.querySelector("img").src = src || pics.get("tools") || "";
+}
+$("tray").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || !T) return;
+  if (b.dataset.fly) return openFly(b.dataset.fly);
+  shutFlies();
+  if (trying) leave();
+  if (b.dataset.tool) pickTool(b.dataset.tool);
+  if (b.dataset.sheet !== undefined) { pickTool("pencil", true); say("The sheet of card is on the mat. Take the ruler and the pencil, and draw what you want to cut out."); }
+});
+$("toolbox").addEventListener("click", (e) => { const b = e.target.closest("[data-tool]"); if (!b || !T) return; if (trying) leave(); pickTool(b.dataset.tool); if (!INSTRUMENTS.includes(b.dataset.tool)) shutFlies(); });
+/* a part is dragged out on to the table, or pressed to have it put there */
+let out_ = null;
+$("partbox").addEventListener("pointerdown", (e) => { const b = e.target.closest("[data-part]"); if (b && e.button <= 0 && T) { out_ = { kind: b.dataset.part, x: e.clientX, y: e.clientY, img: b.querySelector("img") }; } });
+$("partbox").addEventListener("gotpointercapture", (e) => e.target.releasePointerCapture(e.pointerId));
+$("partbox").addEventListener("click", (e) => { const b = e.target.closest("[data-part]"); if (!b || !T || out_?.gone) return; if (trying) leave(); addPart(b.dataset.part); if (window.innerWidth < 760 || ["band", "string"].includes(b.dataset.part)) shutFlies(); });
+window.addEventListener("pointermove", (e) => {
+  if (!out_) return;
+  if (!out_.gone) {
+    if (Math.hypot(e.clientX - out_.x, e.clientY - out_.y) < 10) return;
+    out_.gone = true;
+    out_.ghost = out_.img.cloneNode();
+    out_.ghost.className = "cb-ghost";
+    document.body.append(out_.ghost);
+  }
+  out_.ghost.style.left = `${e.clientX}px`; out_.ghost.style.top = `${e.clientY}px`;
+  if (down || document.elementFromPoint(e.clientX, e.clientY) !== $("bench")) return;
+  // over the table: it is a real one now
+  out_.ghost.remove();
+  const { kind } = out_;
+  out_ = null;
+  if (window.innerWidth < 760) shutFlies();
+  if (trying) leave();
+  if (kind === "band" || kind === "string" || kind === "wire") { addPart(kind); return; }
+  goTo("table");
+  if (tool !== "hand") pickTool("hand", true);
+  before();
+  const t = newPart(kind);
+  state.items.push(t);
+  picked = t.id;
+  sync();
+  drawKeys();
+  down = { carry: t, set: [t], home: [{ p: t.p, q: t.q }], off: [0, 0, 0] };
+  stage.hold(true);
+  carryTo(down, e);
+});
+for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => { out_?.ghost?.remove(); setTimeout(() => { out_ = null; }, 0); }); // (after the click that follows)
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".cb-fly, #tray, .cb-stage")) shutFlies(); else if (e.target === $("bench") && window.innerWidth < 760) shutFlies(); });
+
+/* their pictures: the rail's at once, a flyout's when it is first opened */
+const pics = new Map(), painting = new Set();
+const FAR = { eraser: [1.7, 7], tape: [1.6, 8], pencil: [3.8, 13], compass: [3.8, 13], screwdriver: [4.4, 15], spanner: [2.2, 13], folder: [2.8, 10], punch: [3, 10.5], scissors: [2.6, 10], knife: [3, 11], glue: [3, 11.5], strippers: [3, 11.5] };
+function sample(id) {
+  if (id === "tools") return { build: (n) => { for (const [q, x, a] of [["screwdriver", -2.4, 0.5], ["scissors", 1.2, 0.45], ["pencil", 3.4, 0.2]]) { const g = T.group("g", n, V(x, 0, 0)); T.tool(q, g); g.rotation.z = a; } }, up: 3.6, radius: 15, beta: 1.15 };
+  if (id === "partsbox") return { build: (n) => { for (const [kind, p] of [["gear24", [-1.7, 1.5, 0]], ["motor", [1.7, 1, 0.4]], ["battery", [0.6, 0.6, -2.6]]]) { const t = { id: kind, kind, p, q: about([0, 1, 0], kind === "battery" ? 0.2 : kind === "motor" ? 2.4 : 0.25) }; look.seat(T.thing(t, n).node, t); } }, up: 1, radius: 11, beta: 1 };
+  if (id === "sheet") return { build: (n) => { const b = T.box(9, 0.35, 7, V(0, 0, 0), T.mat("#b58a5c", { rough: 0.95 }), n); b.rotation.y = 0.4; T.box(5, 0.02, 0.1, V(0.4, 0.2, 0.6), T.mat("#3a3634"), b); T.box(0.1, 0.02, 4, V(-2, 0.2, 0), T.mat("#3a3634"), b); T.box(5, 0.02, 0.1, V(0.4, 0.2, -1.4), T.mat("#3a3634"), b); }, up: 0, radius: 13, beta: 0.7 };
+  if (id === "hand") return { build: (n) => { T.tool(id, n).position = V(-1.3, 0, 2.6); }, up: 1, radius: 9, beta: 0.55 };
+  if (INSTRUMENTS.includes(id)) return { build: (n) => { const q = T.instrument(id, n).node; if (id === "ruler") { q.rotation.y = -0.5; q.scaling.setAll(0.62); } if (id === "protractor") q.position.z = -2.4; }, up: 0, radius: id === "ruler" ? 15 : id === "french" ? 12 : 14, beta: 0.2 };
+  if (FAR[id]) return { build: (n) => { T.tool(id, n); }, up: FAR[id][0], radius: FAR[id][1], beta: 1.15 };
+  if (id === "band") return { build: (n) => { const q = T.group("q", n); q.rotation.x = -1; T.tube(Array.from({ length: 41 }, (_, i) => V(Math.cos((i / 20) * Math.PI) * 1.9, Math.sin((i / 20) * Math.PI) * 1.9, 0)), 0.24, T.mat("#222226", { rough: 0.85 }), q, null, 10); }, up: 0, radius: 8, beta: 1 };
+  if (id === "wire") return { build: (n) => { look.wire({ items: [] }, { id: "w", kind: "wire", hex: "#d62828", ends: [{ p: [-3, 0, -0.6] }, { p: [3, 0, 0.6] }], bare: [true, true] }, n); }, up: 0, radius: 9, beta: 0.7 };
+  if (id === "string") return { build: (n) => { T.tube(Array.from({ length: 160 }, (_, i) => V(Math.cos(i * 0.5) * (1.3 + (i % 7) * 0.05), Math.sin(i * 0.13) * 0.6, Math.sin(i * 0.5) * 1.3)), 0.1, T.string(), n, null, 6); }, up: 0, radius: 6.5, beta: 1 };
+  const lie = { skewer: about([0, 1, 0], 0.9), straw: about([0, 1, 0], 0.9), motor: about([0, 1, 0], 2.4), battery: about([0, 1, 0], 0.5), rocker: about([1, 0, 0], -0.5), pulley: about([0, 1, 0], 0.4) };
+  const t = { id, kind: id, p: [0, 0, 0], q: lie[id] || STILL };
+  return { build: (n) => { look.seat(T.thing(t, n).node, t); }, up: id === "hook" ? 0.6 : id === "hook2" ? 1.2 : id === "bulb" ? 0.4 : 0, radius: Math.max(4, reach({ ...t }) * (id.startsWith("hook") ? 3.4 : 3)) + 0.6, beta: KINDS[id].hole ? 1.3 : 0.95 };
+}
+async function paint(ids) {
+  const want = ids.filter((id) => !pics.has(id) && !painting.has(id));
+  want.forEach((id) => painting.add(id));
+  for (let i = 0; i < want.length; i += 4) {
+    const some = want.slice(i, i + 4), shots = await stage.pictures(some.map((id) => ({ ...sample(id), fit: true })));
+    some.forEach((id, n) => { pics.set(id, shots[n]); for (const b of document.querySelectorAll(`[data-tool="${id}"] img, [data-part="${id}"] img`)) b.src = shots[n]; });
+  }
+}
+const paintFly = (k) => paint((k === "tools" ? TOOLS : PARTS).flatMap((g) => g[1].map(([id]) => id)));
+
+/* ── the keyboard ── */
 const pressed = new Map();
 window.addEventListener("keydown", (e) => {
-  if (!testing() || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.getElementById("wb-mw")) return;
+  if (e.repeat || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.getElementById("wb-mw")) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !trying) { e.preventDefault(); return undo(); }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if ([" ", "Enter"].includes(e.key) && e.target.closest?.("button, a")) return; // that is the button's own
-  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key, q = controls?.keys[key];
-  if (!q) return;
-  e.preventDefault();
-  pressed.set(key, q);
-  q.down();
+  const key = e.key.length === 1 ? e.key.toLowerCase() : e.key, q = trying && trial.panel?.keys[key];
+  if (q) { e.preventDefault(); pressed.set(key, q); return q.down(); }
+  if (key === "Escape") { if (!$("toolbox").hidden || !$("partbox").hidden) return shutFlies(); if (trying) return leave(); if (tool !== "hand") return pickTool("hand"); }
+  if (trying || where !== "table" || !picked) return;
+  const to = { r: "turn", t: "tip", y: "roll", Delete: "away", Backspace: "away" }[key];
+  if (to) keyList.find((x) => x.id === to)?.press();
 });
 const letGo = (e) => { const key = e.key.length === 1 ? e.key.toLowerCase() : e.key; pressed.get(key)?.up(); pressed.delete(key); };
 window.addEventListener("keyup", letGo);
-window.addEventListener("blur", () => { pressed.forEach((h) => h.up()); pressed.clear(); controls?.letGo(); });
+window.addEventListener("blur", () => { pressed.forEach((h) => h.up()); pressed.clear(); trial?.panel?.letGo(); });
 
-$("card").addEventListener("click", (e) => { if (e.target.closest("#onward") && ready() && !busy) next(); });
-$("shelf").addEventListener("click", (e) => { const b = e.target.closest("[data-project]"); if (b) take(b.dataset.project); });
-$("tray").addEventListener("click", (e) => { const b = e.target.closest("[data-tool]"); if (!b || !T) return; if (INSTRUMENTS.includes(b.dataset.tool)) { drafting.toggle(b.dataset.tool); drawTray(); } else pickTool(b.dataset.tool); });
 $("clear").addEventListener("click", () => {
-  if (!stage || (state.top && !confirm(`Start a new one? This ${project.title.toLowerCase()} will be taken apart.`))) return;
-  hooks.sweep();
-  state = { ...fresh(project.id), done: state.done };
-  keep();
-  go();
+  if (!stage || busy || blade) return;
+  if (trying) leave();
+  if (!state.items.length && !state.sheet?.strokes.length) return say("The bench is clear already.");
+  before();
+  Object.assign(state, { items: [], joints: [], sheet: null });
+  picked = null;
+  if (where === "mat") { build(); }
+  settled();
+  rings();
+  refit();
+  say("A clear bench. The back arrow key brings it all back if you did not mean it.");
 });
-
-/* ── what the project is lent ── */
-const k = {
-  has, put, count, move, toss, frame: () => frameOf(), say, keep, mend, finish, wrongTool, drawCard, drawKeys,
-  rebuild: () => { build(); drawCard(); drawKeys(); },
-  wake: () => stage.wake(),
-  cast: () => { stage.cast(rig); stage.cast(floor); stage.wake(); },
-  /* the camera goes along: x and y from where it stood */
-  look(x, y) { const v = view().target; stage.camera.target.x = v[0] + x; stage.camera.target.y = v[1] + y; },
-  dash(text) { if (text === dashed) return; dashed = text; const d = $("dash"); if (d) d.textContent = text; },
-  pass(id) { if (state.done.includes(id)) return; state.done.push(id); keep(); drawTests(); },
-};
+const drawTests = () => { $("challenges").innerHTML = TESTS.map((c) => `<li class="${state.passed.includes(c.id) ? "is-done" : ""}">${c.title}</li>`).join(""); };
 
 /* ── My projects ── */
-let warned = "", savedAs = "";
+let doubted = "", savedAs = "";
 $("mine").addEventListener("click", async () => {
-  const { openMyWorkbooks } = await import("/utils/components/workbook/myworkbooks.js");
-  const { done, ...mine } = state, me = JSON.stringify({ project: project.id, ...mine }); // the tests passed belong to the maker, not the thing
-  void done;
-  const idOf = (f) => /[?]make=([a-z]+)$/.exec(f.url || "")?.[1];
+  if (trying) leave();
+  const { openMyWorkbooks } = await import("/utils/components/workbook/myworkbooks.js"), { PROJECTS } = await import("./projects.js");
+  const { passed, ...mine } = state, me = JSON.stringify(mine), map = PROJECTS.find((p) => p.id === state.project); // the tests passed belong to the maker, not the thing
+  void passed;
+  const svg = (f) => (PROJECTS.find((p) => p.id === /[?]make=([a-z]+)$/.exec(f?.url || "")?.[1]) || PROJECTS[0]).svg;
   openMyWorkbooks({
-    wb: "maker-workshop", wbName: "Maker Workshop", store: KEY, settings: () => me, count: () => state.top + 1,
+    wb: "maker-workshop", wbName: "Maker Workshop", store: KEY, settings: () => me, count: () => state.items.length,
     as: {
-      title: "My projects", one: "project", many: "projects", counts: ["step", "steps"], icon: truck.svg, name: testing() ? project.saved : "",
-      url: () => `/engineering/maker/?make=${project.id}`,
-      iconOf: (f) => (PROJECTS[idOf(f)] || truck).svg,
+      title: "My projects", one: "project", many: "projects", counts: ["part", "parts"], icon: svg(null), name: map ? `My ${map.title.toLowerCase()}` : "",
+      url: () => `/engineering/maker/${map ? `?make=${map.id}` : ""}`,
+      iconOf: svg,
       saved: () => { savedAs = me; },
       open(file) {
         let was;
         try { was = JSON.parse(file.settings); } catch { was = null; }
-        const id = was?.project || "truck";
-        if (!PROJECTS[id]?.rules.STEPS[brought(id, was)?.at]) return "That project could not be read.";
-        was = { project: id, ...brought(id, was) };
-        const there = id === project.id ? state : known(id), same = id === project.id && savedAs === me;
-        if (there.top && !same && warned !== file.id) {
-          warned = file.id;
-          return `You have a ${PROJECTS[id].title.toLowerCase()} on the table, and this would replace it. Save that one first, or open this one again to go ahead.`;
-        }
-        const { project: _, ...rest } = was;
-        all[id] = { ...fresh(id), ...rest, done: there.done };
-        if (id === project.id) { hooks.sweep(); state = all[id]; keep(); go(); } else take(id);
+        if (!sound(was)) return "That project is from the old workshop, which worked another way, so it cannot be opened here.";
+        if (state.items.length && savedAs !== me && doubted !== file.id) { doubted = file.id; return "What is on your bench now has not been saved, and this would replace it. Save it first, or open this one again to go ahead."; }
+        before();
+        state = { ...fresh(), ...was, passed: state.passed };
+        picked = null;
         savedAs = file.settings;
+        where = "";
+        goTo("table");
+        pickTool("hand", true);
+        settled();
+        maps.draw();
+        refit();
         return "";
       },
     },
@@ -748,32 +934,14 @@ function tick() {
   for (const t of [...tweens]) {
     alive = true;
     t.t += dt / t.secs;
-    t.go(Math.min(1, t.t));
+    t.step(Math.min(1, t.t));
     if (t.t >= 1) { tweens = tweens.filter((x) => x !== t); t.end?.(); }
   }
-  if (down?.screw !== undefined && now.turns && !busy) {
-    alive = true;
-    const i = down.screw, q = now.screws[i];
-    if (now.turns[i] < 1) {
-      now.turns[i] = Math.min(1, now.turns[i] + dt / 1.1);
-      q.node.position.y = q.home.y + q.out * (1 - now.turns[i]);
-      q.node.rotation.y += dt * 9;
-      if (held) held.rotation.y += dt * 9;
-      if (now.turns[i] >= 1) {
-        drawCard();
-        if (now.turns.every((t) => t >= 1)) finish(project.done[step().id]);
-        else say("Tight. Now the other one.", "good");
-      }
-    }
-  }
-  if (testing() && hooks?.tick(dt)) alive = true;
+  if (trying && trial.tick(dt)) alive = true;
   return alive;
 }
 face("mine", UI.folder, "My projects");
-drawShelf();
 drawTests();
-drawCard();
-drawKeys();
 stage = await startShell(KEY, (Babylon) => {
   B = Babylon;
   const s = createStage($("bench"), B, { view });
@@ -781,21 +949,34 @@ stage = await startShell(KEY, (Babylon) => {
   return s;
 });
 if (stage) {
-  face("clear", UI.trash, "Start a new one");
+  face("clear", UI.trash, "Clear the bench");
   T = createThings(stage);
   T.useHand(await loadHand());
-  Object.assign(k, { T, V, B, stage, state });
-  hooks = project.create(k);
+  look = createLook(stage, T);
+  root = T.group("things", null, V(0, LIFT, 0));
+  maps = createMaps({ stage, look, group: T.group, world: () => state, state: () => state, keep, plan: choosePlan });
+  trial = createTrial({
+    stage, T, look, root, nodes, say, move, host: $("console"), world: () => state, drawKeys: () => drawKeys(), redraw,
+    wires: () => bits.wires.filter((n) => n.isEnabled()), strings: () => bits.strings,
+    follow(x, y) { const v = trial.view().target; stage.camera.target.x = v[0] + x; stage.camera.target.y = v[1] + y; },
+    pass(id) { if (state.passed.includes(id)) return; state.passed.push(id); keep(); drawTests(); maps.follow(); },
+  });
   stage.onTick(tick);
   $("bench").addEventListener("pointerdown", pointerDown);
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);
   window.addEventListener("pointercancel", pointerUp);
+  const wanted = /[?&]make=([a-z]+)/.exec(location.search)?.[1];
+  if (wanted) state.project = wanted;
+  build();
+  settled();
   pickTool("hand", true);
-  go();
-  await paintTray(stage, (id) => (id === "hand"
-    ? { build: (n) => { T.tool(id, n).position = V(-1.3, 0, 2.6); }, up: 1, radius: 9, beta: 0.55 }
-    : INSTRUMENTS.includes(id) ? { build: (n) => { const q = T.instrument(id, n).node; if (id === "ruler") { q.rotation.y = -0.5; q.scaling.setAll(0.62); } if (id === "protractor") q.position.z = -2.4; }, up: 0, radius: id === "ruler" ? 15 : id === "french" ? 12 : 14, beta: 0.2 }
-    : { build: (n) => { T.tool(id, n); }, up: id === "pencil" || id === "compass" ? 3.8 : id === "eraser" || id === "tape" ? 1.7 : 3, radius: id === "eraser" || id === "tape" ? 7 : id === "pencil" || id === "compass" ? 13 : 10, beta: 1.15 }));
+  maps.draw();
+  refit();
+  say(state.items.length ? "Everything is where you left it." : "A clear bench. Take the card to draw and cut a piece, or open Parts and take what you need.");
+  await paint(["hand", "tools", "partsbox", "sheet"]);
+  for (const [sel, id] of [['[data-fly="parts"]', "partsbox"], ["[data-sheet]", "sheet"]]) document.querySelector(`${sel} img`).src = pics.get(id);
+  drawTray();
+  if (location.hostname === "localhost") window.__maker = { get state() { return state; }, set state(s) { state = { ...fresh(), ...s }; redraw(); maps.draw(); refit(); drawKeys(); }, study: () => study(state), onScreen, out, kinds: KINDS };
   document.body.dataset.ready = "1";
 }

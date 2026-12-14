@@ -3,10 +3,10 @@
 import { CARD } from "./cut.js";
 import { extrude } from "./solid.js";
 import { samples, SHEET as SIZE } from "./draft.js";
-import { WHEEL, PIECES as TRUCK, toothR, AXLE, TRACK, rise } from "./truck.js";
-import { PIECES as CRANE, SPOOL, TROLLEY, CRATE, PLATFORM, LINE_Z } from "./crane.js";
-
-const PIECES = { ...CRANE, ...TRUCK };
+import { within } from "./cuts.js";
+import { TRACK, rise, CRATE, PLATFORM } from "./machine.js";
+import { KINDS, facesOf, roundOf, toothR } from "./world.js";
+import { createTools, LEAN } from "./tools.js";
 
 export function createThings(stage) {
   const { B, scene, V, models } = stage, { mat } = models;
@@ -72,7 +72,7 @@ export function createThings(stage) {
       node: n,
       /* strokes: pencil marks (draft.js); segs: what the blade has done: [{ p, deep: 0 | 1 | 2 for each point }];
          ghost: faint lines of the plan; bad: points to show in red; tape: [from, to] */
-      draw({ strokes = [], segs = [], ghost = null, bad = [], tape = null } = {}) {
+      draw({ strokes = [], segs = [], gone = [], hot = null, ghost = null, bad = [], tape = null } = {}) {
         const g = tex.getContext();
         g.clearRect(0, 0, SHEET.w * SHEET.px, SHEET.d * SHEET.px);
         g.lineCap = "round"; g.lineJoin = "round";
@@ -88,6 +88,12 @@ export function createThings(stage) {
           const run = (style, width, dx = 0) => { g.strokeStyle = style; g.lineWidth = width; g.beginPath(); for (let i = 1; i < q.p.length; i++) if (Math.min(q.deep[i], q.deep[i - 1]) >= d) { g.moveTo(X(q.p[i - 1][0]) + dx, Y(q.p[i - 1][1]) + dx); g.lineTo(X(q.p[i][0]) + dx, Y(q.p[i][1]) + dx); } g.stroke(); };
           if (d === 1) { run("rgba(232,203,164,0.9)", 6, 1.5); run("rgba(70,44,22,0.85)", 2.6); } else { run("rgba(226,196,156,0.95)", 11, 2); run("#140c06", 6.5); }
         }
+        if (hot) { follow(g, hot); g.strokeStyle = "rgba(255,176,32,0.7)"; g.lineWidth = 13; g.stroke(); }
+        for (const l of gone) { // a hole, with the mat to be seen through it
+          g.save(); follow(g, l); g.closePath(); g.fillStyle = "#1f7a5c"; g.fill(); g.clip();
+          g.strokeStyle = "rgba(255,255,255,0.2)"; g.lineWidth = 1.5; g.beginPath(); for (let i = -12; i <= 12; i++) { g.moveTo(X(i), 0); g.lineTo(X(i), SHEET.d * SHEET.px); g.moveTo(0, Y(i)); g.lineTo(SHEET.w * SHEET.px, Y(i)); } g.stroke();
+          follow(g, l); g.closePath(); g.strokeStyle = "rgba(10,30,22,0.5)"; g.lineWidth = 16; g.stroke(); g.strokeStyle = "#6f4b2b"; g.lineWidth = 5; g.stroke(); g.restore();
+        }
         for (const q of bad) { g.fillStyle = "rgba(214,40,40,0.75)"; g.beginPath(); g.arc(X(q[0]), Y(q[1]), 6, 0, 7); g.fill(); }
         if (tape) {
           const [a, b] = tape, x = X(a[0]), y = Y(a[1]), L = Math.hypot(X(b[0]) - x, Y(b[1]) - y);
@@ -98,13 +104,6 @@ export function createThings(stage) {
           g.restore();
         }
         tex.update();
-      },
-      /* it comes apart: loops are the pieces' edges → { pieces: [node], offcut } */
-      part(loops) {
-        whole.setEnabled(false);
-        const half = [SHEET.w / 2, SHEET.d / 2], offcut = cut("offcut", [[-half[0], -half[1]], [half[0], -half[1]], [half[0], half[1]], [-half[0], half[1]]], loops, CARD, n);
-        offcut.receiveShadows = true;
-        return { offcut, lines: over, pieces: loops.map((l) => { const c = cut("cut", l, [], CARD, n); c.receiveShadows = true; return c; }) };
       },
     };
   }
@@ -200,86 +199,44 @@ export function createThings(stage) {
     pair.top.position = V(c[0] + (ux * r) / 2, y + high, c[1] + (uz * r) / 2);
   }
   /* a shape of the maker's own, standing on its straight side, its thickness along z */
-  function fin(pts, parent, meta) {
-    const n = group("fin", parent), c = cut("fin", pts, [], CARD, n, meta);
-    c.rotation.x = -Math.PI / 2;
-    c.position.z = CARD / 2;
-    const line = tube([...pts, pts[0]].map(([x, y]) => V(x * 0.8, y * 0.8 + 0.12, -CARD / 2 - 0.01)), 0.045, red(), n, null, 6), line2 = tube([...pts, pts[0]].map(([x, y]) => V(x * 0.8, y * 0.8 + 0.12, CARD / 2 + 0.01)), 0.045, red(), n, null, 6);
-    line.isPickable = line2.isPickable = false;
-    return n;
-  }
-
-  /* ── the pieces ── */
-  const flat = (id, parent, meta) => { const n = group(id, parent); cardBox(PIECES[id].w, CARD, PIECES[id].d, V(0, 0, 0), n, meta); return n; };
-  /* a net: its middle, and four sides on hinges. Up is the inside. flaps[i].rotation is set by `fold(i, 0..1)` */
-  function net(id, parent, metaOf = () => null) {
-    const { w, d, h } = PIECES[id], n = group(id, parent), flaps = [];
-    cardBox(w, CARD, d, V(0, 0, 0), n, metaOf(-1));
-    for (let i = 0; i < 4; i++) {
-      const along = i % 2 === 0, hinge = group("hinge", n, along ? V(0, 0, (i ? 1 : -1) * d / 2) : V((i === 1 ? 1 : -1) * w / 2, 0, 0)), s = i === 0 || i === 3 ? -1 : 1;
-      const size = along ? [w - 0.06, h] : [h, d - 0.06];
-      cardBox(size[0], CARD, size[1], along ? V(0, 0, s * h / 2) : V(s * h / 2, 0, 0), hinge, metaOf(i));
-      const crease = box(along ? w : 0.1, 0.03, along ? 0.1 : d, V(0, CARD / 2 + 0.01, 0), mat("#8a5f33", { rough: 0.9 }), n);
-      crease.position = hinge.position.add(V(0, CARD / 2 + 0.01, 0));
-      crease.isPickable = false;
-      // what is drawn on the outside (the underneath, until it is folded)
-      if (id === "cab") {
-        const y = -CARD / 2 - 0.02, paint = (a, b, at, hex, o) => { const q = box(a, 0.03, b, at, mat(hex, o), hinge); q.isPickable = false; };
-        const glass = ["#39566a", { rough: 0.06, metal: 0.35 }], mid = s * h * 0.4;
-        if (along) { paint(2.6, 1.7, V(0.2, y, mid - s * 0.1), ...glass); paint(2.9, 0.1, V(0.2, y, s * (h - 1.1)), "#6b4a28"); paint(0.5, 0.14, V(-0.9, y, s * (h - 1.6)), "#3c342b"); }
-        else if (i === 1) { paint(1.9, 4.6, V(mid, y, 0), ...glass); for (const z of [-2, 2]) { const l = cyl(0.95, 0.08, V(h - 0.95, y - 0.02, z), mat("#ffe27a", { rough: 0.3, glow: 0.35 }), hinge); l.isPickable = false; } paint(0.5, 2, V(h - 0.95, y, 0), "#3c342b"); }
-        else paint(1.4, 2.6, V(mid, y, 0), ...glass);
-      }
-      flaps.push(hinge);
-    }
-    return {
-      node: n, flaps, count: 4,
-      fold(i, k) { const a = k * Math.PI / 2; if (i % 2 === 0) flaps[i].rotation.x = (i ? -1 : 1) * a; else flaps[i].rotation.z = (i === 1 ? 1 : -1) * a; },
-    };
-  }
-  /* four panels in a row, each on a hinge at the edge of the last; folded they close into a
-     square tube standing up (its panels stand in the x-y plane, the first facing the near side) */
-  function tube4(id, parent, metaOf = () => null) {
-    const { w, h } = PIECES[id], n = group(id, parent), hinges = [];
-    let on = group("panel", n, V(-w / 2, 0, -w / 2));
-    for (let i = 0; i < 4; i++) {
-      if (i) { on = group("hinge", on, V(w, 0, 0)); hinges.push(on); }
-      const size = w - (i % 2 ? CARD : 0);
-      cardBox(size, h, CARD, V(w / 2, 0, 0), on, metaOf(i - 1));
-      if (i < 3) { const c = box(0.1, h, 0.03, V(w, 0, -CARD / 2 - 0.01), mat("#8a5f33", { rough: 0.9 }), on); c.isPickable = false; }
-      for (let k = 0; k < 3; k++) for (const s of [-1, 1]) { // a lattice, drawn on
-        const b = box(0.12, h / 3 + 0.9, 0.02, V(w / 2, (k - 1) * (h / 3), -CARD / 2 - 0.015), mat("#8a5f33", { rough: 0.9 }), on);
-        b.rotation.z = s * 0.68; b.isPickable = false;
-      }
-    }
-    return { node: n, count: 3, fold(i, k) { hinges[i].rotation.y = -k * Math.PI / 2; } };
-  }
-  function wheel(parent, meta, { hole = true, cross = false, r = WHEEL } = {}) { // lying along z, like its axle
-    const n = group("wheel", parent), m = B.MeshBuilder.CreateCylinder("wheel", { diameter: r * 2, height: CARD * 2, tessellation: 48, faceUV: [face, edge(30), face] }, scene);
-    fit(m, card, n, null, meta);
-    m.rotation.x = Math.PI / 2;
-    if (hole && r === WHEEL) { // a wide rubber band round the rim, for grip
-      const t = cyl(r * 2 + 0.16, 0.44, V(0, 0, 0), mat("#26262b", { rough: 0.85 }), n, meta, undefined, 48); t.rotation.x = Math.PI / 2;
-      for (const z of [-0.1, 0.1]) { const e = fit(B.MeshBuilder.CreateTorus("tread", { diameter: r * 2 + 0.17, thickness: 0.045, tessellation: 48 }, scene), black(), n, V(0, 0, z)); e.rotation.x = Math.PI / 2; e.isPickable = false; }
-    }
-    for (const z of [-1, 1]) {
-      const at = z * (CARD + 0.012);
-      if (hole) { const c = cyl(0.42, 0.02, V(0, 0, at), black(), n); c.rotation.x = Math.PI / 2; c.isPickable = false; }
-      if (cross) for (const [a, b] of [[0.9, 0.09], [0.09, 0.9]]) box(a, b, 0.02, V(0, 0, at), mat("#2b5fa8", { rough: 0.8 }), n, meta);
-      const ring = fit(B.MeshBuilder.CreateTorus("ring", { diameter: r * 1.32, thickness: 0.07, tessellation: 36 }, scene), mat("#2b5fa8", { rough: 0.8 }), n, V(0, 0, at));
-      ring.rotation.x = Math.PI / 2; ring.isPickable = false;
-    }
-    return n;
-  }
-  const straw = (parent, meta, short = false) => {
-    const n = group("straw", parent), L = short ? 5.4 : 5.8;
-    const path = [V(0, 0, -2.9), V(0, 0, -2.9 + L)];
-    tube(path, 0.3, mat("#f8f9fa", { rough: 0.35 }), n, meta, 16);
+  const pad = (d, l, parent, meta) => { const c = cyl(d, l, V(0, 0, 0), mat("#ffffff", { alpha: 0.01 }), parent, { ...meta, pad: true }); c.rotation.x = Math.PI / 2; c.visibility = 0.01; }; // thin things are easier to get hold of
+  const straw = (parent, meta) => {
+    const n = group("straw", parent);
+    tube([V(0, 0, -2.9), V(0, 0, 2.9)], 0.3, mat("#f8f9fa", { rough: 0.35 }), n, meta, 16);
     for (let k = 0; k < 6; k++) tube([V(0, 0, -2.6 + k * 0.95), V(0, 0, -2.3 + k * 0.95)], 0.307, mat("#e64980", { rough: 0.35 }), n, meta, 16);
-    for (const z of [-2.905, -2.895 + L]) { const c = cyl(0.42, 0.01, V(0, 0, z), black(), n); c.rotation.x = Math.PI / 2; c.isPickable = false; }
+    for (const z of [-2.905, 2.905]) { const c = cyl(0.42, 0.01, V(0, 0, z), black(), n); c.rotation.x = Math.PI / 2; c.isPickable = false; }
+    pad(1, 5.8, n, meta);
     return n;
   };
-  const skewer = (parent, meta) => { const n = group("axle", parent); const c = cyl(0.34, AXLE.half * 2, V(0, 0, 0), mat("#e3bd84", { rough: 0.7 }), n, meta); c.rotation.x = Math.PI / 2; return n; };
+  const skewer = (parent, meta) => {
+    const n = group("axle", parent), wood = mat("#e3bd84", { rough: 0.7 }), c = cyl(0.34, 8.7, V(0, 0, 0), wood, n, meta); c.rotation.x = Math.PI / 2;
+    for (const s of [-1, 1]) { const t = cyl(0.34, 0.15, V(0, 0, s * 4.425), wood, n, meta, 0.2); t.rotation.x = s * Math.PI / 2; }
+    pad(0.9, 9, n, meta);
+    return n;
+  };
+
+  /* ── a piece of card of any shape, each face on its fold ── */
+  function cardPiece(t, parent, meta) {
+    const n = group("card", parent), { piece } = t, dot = (x, z, r, k = 18) => Array.from({ length: k }, (_, i) => [x + Math.cos((i / k) * Math.PI * 2) * r, z + Math.sin((i / k) * Math.PI * 2) * r]);
+    const nodes = piece.faces.map((f, i) => {
+      const g = group("face", n), holes = [...piece.holes.filter((h) => (h.f || 0) === i).map((h) => dot(h.x, h.z, 0.19)), ...piece.cutouts.filter((c) => c.every((q) => within(f.poly, q)))];
+      const m = cut("card", f.poly, holes, CARD, g, { ...meta, face: i });
+      m.position = V(0, -CARD / 2, 0);
+      m.receiveShadows = true;
+      return g;
+    });
+    piece.folds.forEach(({ a, b }, i) => { const on = piece.faces.find((f) => f.fold === i), L = Math.hypot(b[0] - a[0], b[1] - a[1]), c = box(L, 0.02, 0.09, V((a[0] + b[0]) / 2, CARD / 2 + 0.01, (a[1] + b[1]) / 2), mat("#8a5f33", { rough: 0.9 }), nodes[on?.up ?? 0]); c.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); c.isPickable = false; });
+    const o = roundOf(t);
+    if (o) for (const s of [-1, 1]) { const g = fit(B.MeshBuilder.CreateTorus("ring", { diameter: o.r * 1.3, thickness: 0.06, tessellation: 36 }, scene), mat("#2b5fa8", { rough: 0.8 }), nodes[0], V(o.c[0], (s * CARD) / 2, o.c[1])); g.isPickable = false; }
+    if (t.tyre && o) { // a wide rubber band round the rim
+      const { r } = o;
+      fit(B.MeshBuilder.CreateLathe("tyre", { shape: [[r - 0.06, -0.24], [r + 0.06, -0.25], [r + 0.12, -0.16], [r + 0.12, 0.16], [r + 0.06, 0.25], [r - 0.06, 0.24]].map(([x, y]) => V(x, y, 0)), tessellation: 48, sideOrientation: B.Mesh.DOUBLESIDE }, scene), mat("#222226", { rough: 0.88 }), nodes[0], V(o.c[0], 0, o.c[1]), { ...meta, face: 0 });
+      for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, b = box(0.05, 0.3, 0.1, V(o.c[0] + Math.cos(a) * (r + 0.12), 0, o.c[1] + Math.sin(a) * (r + 0.12)), black(), nodes[0]); b.rotation.y = -a; b.isPickable = false; }
+    }
+    const pose = () => facesOf(t).forEach((f) => { const g = nodes[f.i]; g.position = V(...f.o); g.rotationQuaternion = new B.Quaternion(...f.q); });
+    pose();
+    return { node: n, pose };
+  }
 
   function gear(teeth, parent, hex, meta) { // in the x-y plane
     const n = group("gear", parent), r = toothR(teeth), m = mat(hex, { rough: 0.4 });
@@ -291,7 +248,6 @@ export function createThings(stage) {
     return n;
   }
   const PAIR = { 8: "#f2b705", 16: "#1c6fd1", 24: "#2f9e44" };
-  const gearOf = (teeth, parent, meta) => gear(teeth, parent, PAIR[teeth], meta);
 
   /* the motor in its bracket; its shaft runs out along +z */
   function motor(parent, meta) {
@@ -301,9 +257,9 @@ export function createThings(stage) {
     for (const a of [0.5, 2.64]) box(0.5, 0.06, 1.1, V(Math.cos(a) * 0.94, -Math.sin(a) * 0.94, 0.3), black(), n, meta).rotation.z = Math.PI / 2 - a; // the slots it cools through
     const band = cyl(1.93, 0.9, V(0, 0, -0.55), mat("#9aa1a9", { metal: 0.9, rough: 0.5 }), n, meta); band.rotation.x = Math.PI / 2;
     const bush = cyl(0.42, 0.2, V(0, 0, 1.66), mat("#e0b550", { metal: 0.9, rough: 0.3 }), n, meta); bush.rotation.x = Math.PI / 2;
-    const strap = box(0.5, 0.1, 3.6, V(-0.1, 1.15 - CARD / 2 - 0.06, 0), black(), n, meta);
-    void strap;
-    for (const z of [-1, 1]) box(1.9, 0.16, 0.5, V(0, 0.94, z * 1.0), black(), n, meta);
+    const strap = mat("#3b3f45", { metal: 0.7, rough: 0.45 }); // the bracket it is held by, with an ear at each end for a screw
+    box(1.5, 0.1, 4.25, V(0, 0.97, -0.175), strap, n, meta);
+    for (const z of [-0.95, 0.75]) { const b = cyl(2, 0.42, V(0, 0, z), strap, n, meta); b.rotation.x = Math.PI / 2; box(1.94, 0.95, 0.42, V(0, 0.48, z), strap, n, meta); }
     for (const [x, m] of [[-0.4, red()], [0.4, black()]]) { box(0.26, 0.5, 0.06, V(x, -0.15, -1.85), copper(), n, meta); box(0.3, 0.16, 0.12, V(x, 0.12, -1.8), m, n, meta); }
     const shaft = group("shaft", n, V(0, 0, 0));
     const rod = cyl(0.2, 1.3, V(0, 0, 1.9), steel(), shaft, meta); rod.rotation.x = Math.PI / 2;
@@ -338,9 +294,9 @@ export function createThings(stage) {
     return { node: n, set: (on) => { lever.rotation.y = on ? 0.5 : -0.5; } };
   }
   /* a wire from one tag to another. It bows upward by `sag` (or toward the near side, with
-     `out`), or is led through the points in `via` */
-  function cord(from, to, hex, parent, meta, sag = 0.9, via = null, out = false) {
-    const bow = (n) => (out ? V(0, 0, -Math.abs(n)) : V(0, n, 0)), far = B.Vector3.Distance(from, to);
+     it bows along `way`, or up */
+  function cord(from, to, hex, parent, meta, sag = 0.9, way = null) {
+    const via = null, bow = (n) => (way ? way.scale(n) : V(0, n, 0)), far = B.Vector3.Distance(from, to);
     const pts = [from, from.add(bow(sag * 0.6)), ...(via || [from.add(to).scale(0.5).add(bow(sag * (1 + far * 0.06)))]), ...(via ? [] : [to.add(bow(sag * 0.6))]), to];
     const path = B.Curve3.CreateCatmullRomSpline(pts, 8, false).getPoints();
     const c = tube(path, 0.13, mat(hex, { rough: 0.32 }), parent, meta, 12);
@@ -384,7 +340,7 @@ export function createThings(stage) {
   function spool(parent, meta) { // its axle along z
     const n = group("spool", parent), turn = group("turn", n);
     for (const z of [-0.45, 0.45]) { const f = cyl(1.9, 0.14, V(0, 0, z), red(), turn, meta); f.rotation.x = Math.PI / 2; }
-    const core = cyl(SPOOL * 2, 0.8, V(0, 0, 0), string(), turn, meta); core.rotation.x = Math.PI / 2;
+    const core = cyl(1.1, 0.8, V(0, 0, 0), string(), turn, meta); core.rotation.x = Math.PI / 2;
     for (const z of [-0.53, 0.53]) box(1.1, 0.16, 0.04, V(0, 0, z), black(), turn, meta); // to see it turn by
     const pad = cyl(2.8, 1.6, V(0, 0, 0), mat("#ffffff", { alpha: 0.01 }), n, meta); pad.rotation.x = Math.PI / 2; pad.visibility = 0.01;
     return { node: n, turn };
@@ -396,32 +352,32 @@ export function createThings(stage) {
     const pin = cyl(0.24, 0.7, V(0, 0, 0), steel(), turn, meta); pin.rotation.x = Math.PI / 2;
     return turn;
   }
-  function trolley(parent, meta) { // rides on top of the arm; its pulley hangs out over the near side
-    const n = group("trolley", parent), blue = mat("#1c6fd1", { rough: 0.4 });
-    box(1.8, 0.4, 4.9, V(0, 0.3, 0), blue, n, meta);
-    for (const z of [-2.35, 2.35]) box(1.8, 1, 0.16, V(0, -0.1, z), blue, n, meta);
-    box(0.5, 0.9, 0.3, V(0, 0.75, LINE_Z + 0.45), blue, n, meta);
-    box(0.5, 0.3, 0.5, V(0, 0.4, LINE_Z + 0.3), blue, n, meta);
-    return { node: n, sheave: pulley(n, V(0, 0.95, LINE_Z), TROLLEY.r, meta) };
-  }
-  function tray(parent, meta) {
-    const n = group("tray", parent), g = mat("#868e96", { rough: 0.5 });
-    box(2.2, 0.14, 4, V(0, 0, 0), g, n, meta);
-    for (const x of [-1.05, 1.05]) box(0.12, 1.2, 4, V(x, 0.6, 0), g, n, meta);
-    for (const z of [-1.95, 1.95]) box(2.2, 1.2, 0.12, V(0, 0.6, z), g, n, meta);
+  /* a pulley on a bracket, its wheel sticking out over the end of it */
+  function bracket(parent, meta) {
+    const n = group("pulley", parent), blue = mat("#1c6fd1", { rough: 0.4 });
+    box(1.8, 0.3, 1.2, V(-0.5, 0, 0), blue, n, meta);
+    for (const z of [-0.36, 0.36]) { const a = box(1.5, 0.4, 0.14, V(0.85, 0.6, z), blue, n, meta); a.rotation.z = 0.5; box(0.5, 0.75, 0.14, V(0.1, 0.35, z), blue, n, meta); }
+    pulley(n, V(1.4, 0.95, 0), 0.75, meta);
     return n;
   }
-  const coin = (parent, k) => { const c = cyl(1.7, 0.3, V(0, 0.22 + Math.floor(k / 2) * 0.32, k % 2 ? 0.95 : -0.95), mat("#d6a93c", { metal: 0.85, rough: 0.3 }), parent, null, undefined, 24); return c; };
+  const coin = (parent, meta) => { const n = group("coin", parent); cyl(1.7, 0.3, V(0, 0, 0), mat("#d6a93c", { metal: 0.85, rough: 0.3 }), n, meta); for (const s of [-1, 1]) { const g = fit(B.MeshBuilder.CreateTorus("rim", { diameter: 1.5, thickness: 0.07, tessellation: 28 }, scene), mat("#b98a24", { metal: 0.85, rough: 0.35 }), n, V(0, s * 0.15, 0)); g.isPickable = false; } return n; };
+  function bulb(parent, meta) { // a torch bulb in a holder; light(k) for how brightly it burns
+    const n = group("bulb", parent), clear = mat("#eef6fb", { rough: 0.04, alpha: 0.35 }), cold = mat("#8a7a52", { rough: 0.5 });
+    box(1.6, 0.4, 1.2, V(0, 0, 0), black(), n, meta); cyl(0.62, 0.4, V(0, 0.36, 0), mat("#d6a93c", { metal: 0.9, rough: 0.3 }), n, meta);
+    const glass = ball(0.86, V(0, 0.86, 0), clear, n, meta), fire = ball(0.3, V(0, 0.86, 0), cold, n);
+    for (const x of [-0.95, 0.95]) box(0.4, 0.08, 0.3, V(x, 0, 0), copper(), n, meta);
+    fire.isPickable = false;
+    return { node: n, light(k) { glass.material = k > 0.05 ? mat("#ffe9a8", { glow: 0.9, alpha: 0.75 }) : clear; fire.material = k > 0.05 ? mat("#fff6d8", { glow: 1.8 }) : cold; } };
+  }
   /* the hook, with a pulley of its own or without; y = 0 is where a crate's ring sits */
   function hook(two, parent, meta) {
     const n = group("hook", parent), path = [];
     for (let i = 0; i <= 14; i++) { const a = Math.PI * 0.5 - (i / 14) * Math.PI * 1.35; path.push(V(Math.cos(a) * 0.5, Math.sin(a) * 0.5 + 0.1, 0)); }
     tube([V(0, 1.2, 0), V(0, 0.62, 0), ...path], 0.1, steel(), n, meta);
     box(0.7, 0.7, 0.4, V(0, 1.3, 0), red(), n, meta);
-    const sheave = two ? pulley(n, V(0, 2.15, 0), 0.6, meta) : null;
-    if (two) for (const z of [-0.3, 0.3]) box(0.4, 1.4, 0.08, V(0, 1.8, z), red(), n, meta);
-    const pad = cyl(2.6, 3.4, V(0, 1.2, 0), mat("#ffffff", { alpha: 0.01 }), n, meta); pad.visibility = 0.01;
-    return { node: n, sheave, top: two ? 2.15 : 1.65 };
+    if (two) { pulley(n, V(0, 2.15, 0), 0.6, meta); for (const z of [-0.3, 0.3]) box(0.4, 1.4, 0.08, V(0, 1.8, z), red(), n, meta); }
+    const p = cyl(2.2, 3.2, V(0, 1.2, 0), mat("#ffffff", { alpha: 0.01 }), n, { ...meta, pad: true }); p.visibility = 0.01;
+    return { node: n, top: two ? 2.75 : 1.65 };
   }
   /* a cardboard crate with a ring to lift it by; y = 0 is its underside */
   function crate(blocks, parent) {
@@ -434,8 +390,8 @@ export function createThings(stage) {
     const r = fit(B.MeshBuilder.CreateTorus("ring", { diameter: 0.75, thickness: 0.14, tessellation: 20 }, scene), steel(), n, V(0, CRATE.ring - 0.1, 0)); r.rotation.z = Math.PI / 2;
     return n;
   }
-  function platform(parent) {
-    const n = group("platform", parent, V(PLATFORM.at[0], 0, PLATFORM.at[1])), w = PLATFORM.half * 2, h = PLATFORM.tall;
+  function platform(parent, at) {
+    const n = group("platform", parent, V(at[0], 0, at[1])), w = PLATFORM.half * 2, h = PLATFORM.tall;
     cardBox(w, 0.3, w, V(0, h - 0.15, 0), n);
     for (const x of [-1, 1]) for (const z of [-1, 1]) cardBox(0.8, h - 0.3, 0.8, V(x * (w / 2 - 0.6), (h - 0.3) / 2, z * (w / 2 - 0.6)), n);
     const x = mat("#e8590c", { rough: 0.7 });
@@ -464,32 +420,7 @@ export function createThings(stage) {
   const HAND = 5.4, BACK = 1;
   const plainHand = (p) => { const g = group("hand", p); const skin = mat("#8d5a3a", { rough: 0.6 }); box(2.3, 2.4, 0.9, V(0, 2.2, 0), skin, g); [[-0.9, 4.1, 1.6], [-0.3, 4.4, 2.1], [0.3, 4.3, 2], [0.9, 4, 1.5]].forEach(([x, y, h]) => cyl(0.52, h, V(x, y, 0), skin, g)); const t = cyl(0.58, 1.7, V(1.5, 2.6, 0), skin, g); t.rotation.z = -0.7; };
   const TOOLS = {
-    knife(p) { // a snap-off knife: its blade is a row of slanted pieces
-      const g = group("knife", p); g.rotation.z = -0.6; g.rotation.y = 0.5;
-      const blade = fit(extrude(B, scene, "blade", [[-0.32, 0.5], [0.32, -0.02], [0.32, 2.6], [-0.32, 2.6]], [], 0.06), steel(), g, V(0, 0, 0.03)); blade.rotation.x = -Math.PI / 2;
-      for (let i = 1; i < 4; i++) { const l = box(0.74, 0.03, 0.07, V(0, 0.3 + i * 0.58, 0), mat("#7d858e", { metal: 0.8, rough: 0.4 }), g); l.rotation.z = -0.68; }
-      box(0.8, 0.5, 0.42, V(0, 2.2, 0), steel(), g); box(0.92, 5.4, 0.5, V(0, 5, 0), mat("#f2b705", { rough: 0.45 }), g);
-      box(0.5, 4.4, 0.54, V(0, 5.2, 0), black(), g); box(0.6, 0.9, 0.7, V(0, 4.2, 0), mat("#e8590c", { rough: 0.4 }), g);
-      for (let i = 0; i < 5; i++) box(0.96, 0.08, 0.56, V(0, 2.8 + i * 0.2, 0), black(), g);
-    },
-    pencil(p) {
-      const g = group("pencil", p); g.rotation.z = -0.62; g.rotation.y = 0.5;
-      cyl(0.05, 0.35, V(0, 0.17, 0), black(), g, null, 0.2, 12); cyl(0.2, 0.75, V(0, 0.72, 0), mat("#e3bd84", { rough: 0.7 }), g, null, 0.58, 24);
-      cyl(0.6, 5.6, V(0, 3.9, 0), mat("#f2b705", { rough: 0.3 }), g, null, undefined, 6); cyl(0.6, 0.5, V(0, 6.95, 0), steel(), g); cyl(0.56, 0.6, V(0, 7.5, 0), mat("#f08ca0", { rough: 0.8 }), g);
-    },
-    compass(p) {
-      const g = group("compass", p);
-      for (const s of [-1, 1]) { const l = group("leg", g, V(s * 1.3, 0, 0)); l.rotation.z = s * 0.22; cyl(0.34, 5, V(0, 3.2, 0), steel(), l, null, 0.46); if (s > 0) cyl(0.04, 0.8, V(0, 0.4, 0), mat("#f2b705", { rough: 0.5 }), l, null, 0.5, 8); else cyl(0.02, 0.8, V(0, 0.4, 0), steel(), l, null, 0.2, 8); }
-      cyl(0.95, 0.6, V(0, 5.9, 0), mat("#1c6fd1", { rough: 0.35 }), g); cyl(0.4, 1.3, V(0, 6.8, 0), steel(), g);
-    },
-    eraser(p) { const g = group("eraser", p); g.rotation.z = -0.35; box(1.5, 1.1, 1, V(0, 0.6, 0), mat("#f8f9fa", { rough: 0.85 }), g); box(1.56, 2.2, 1.06, V(0, 2.2, 0), mat("#1c6fd1", { rough: 0.5 }), g); box(1.58, 0.3, 1.08, V(0, 1.6, 0), mat("#f8f9fa", { rough: 0.6 }), g); },
-    tape(p) { const g = group("tape", p); box(2.6, 2.6, 1.3, V(1.2, 1.5, 0), mat("#f2b705", { rough: 0.4 }), g); const c = cyl(1.9, 1.34, V(1.2, 1.5, 0), black(), g); c.rotation.x = Math.PI / 2; box(1.6, 0.06, 0.9, V(-0.7, 0.3, 0), mat("#ffe066", { rough: 0.4 }), g); box(0.08, 0.5, 0.95, V(-1.5, 0.2, 0), steel(), g); },
-    scissors(p) { const g = group("scissors", p); g.rotation.z = -0.5; for (const s of [-1, 1]) { const a = group("arm", g, V(0, 2.8, s * 0.06)); a.rotation.z = s * 0.14; box(0.42, 3, 0.08, V(0, -1.3, 0), steel(), a); box(0.34, 1.6, 0.14, V(0, 0.9, 0), red(), a); const o = fit(B.MeshBuilder.CreateTorus("o", { diameter: 1.4, thickness: 0.34, tessellation: 24 }, scene), red(), a, V(s * 0.35, 2.3, 0)); o.rotation.x = Math.PI / 2; } const c = cyl(0.4, 0.3, V(0, 2.8, 0), steel(), g); c.rotation.x = Math.PI / 2; },
-    punch(p) { const g = group("punch", p); cyl(0.36, 1.2, V(0, 0.6, 0), steel(), g, null, 0.5); cyl(0.9, 2.6, V(0, 2.4, 0), mat("#7048e8", { rough: 0.4 }), g); cyl(1.2, 0.5, V(0, 3.9, 0), black(), g); },
-    glue(p) { const g = group("glue", p); g.rotation.z = -0.75; cyl(0.12, 0.9, V(0, 0.45, 0), mat("#e0a64b", { metal: 0.8, rough: 0.3 }), g, null, 0.7); cyl(1.1, 0.5, V(0, 1.1, 0), black(), g); box(1.5, 4, 1.1, V(0, 3.2, 0), mat("#0b7285", { rough: 0.4 }), g); const h = box(1.2, 3.4, 1, V(1.6, 4.4, 0), mat("#0b7285", { rough: 0.4 }), g); h.rotation.z = 1.2; box(0.3, 0.9, 0.5, V(1.1, 3.2, 0), red(), g); cyl(0.55, 1.6, V(0, 5.8, 0), mat("#fff3d6", { rough: 0.2, alpha: 0.85 }), g); },
-    screwdriver(p) { const g = group("driver", p); cyl(0.3, 3.4, V(0, 1.7, 0), steel(), g); cyl(1, 2.8, V(0, 4.7, 0), red(), g, null, 0.85); cyl(1.04, 0.3, V(0, 3.5, 0), black(), g); },
-    spanner(p) { const g = group("spanner", p); g.rotation.z = -1.1; box(0.8, 5.4, 0.35, V(0, 3.6, 0), steel(), g); for (const s of [-1, 1]) { const j = box(0.45, 1.5, 0.35, V(s * 0.62, 0.35, 0), steel(), g); j.rotation.z = -s * 0.12; } cyl(1.5, 0.36, V(0, 1.2, 0), steel(), g).rotation.x = Math.PI / 2; cyl(1.3, 0.36, V(0, 6.3, 0), steel(), g).rotation.x = Math.PI / 2; },
-    strippers(p) { const g = group("strippers", p); g.rotation.z = -0.7; for (const s of [-1, 1]) { const a = group("arm", g, V(0, 1.7, 0)); a.rotation.z = s * 0.16; box(0.5, 1.7, 0.3, V(0, -0.8, s * 0.1), steel(), a); const h = box(0.62, 4.2, 0.6, V(s * 0.35, 2.1, 0), mat("#2f9e44", { rough: 0.4 }), a); h.rotation.z = -s * 0.1; } const c = cyl(0.6, 0.7, V(0, 1.7, 0), steel(), g); c.rotation.x = Math.PI / 2; },
+    ...createTools({ B, scene, V, mat, group, fit, box, cyl, tube }),
     hand(p) {
       if (!sculpted) return plainHand(p);
       const m = new B.Mesh("hand", scene);
@@ -502,7 +433,7 @@ export function createThings(stage) {
       m.rotationQuaternion = B.Quaternion.RotationQuaternionFromAxis(x, y, B.Vector3.Cross(x, y));
     },
   };
-  const tool = (id, parent) => { const n = group(`tool-${id}`, parent); TOOLS[id](n); n.getChildMeshes().forEach((m) => { m.isPickable = false; }); return n; };
+  const tool = (id, parent) => { const n = group(`tool-${id}`, parent); TOOLS[id](n); if (LEAN[id]) [n.rotation.x, n.rotation.z] = LEAN[id]; n.getChildMeshes().forEach((m) => { m.isPickable = false; }); return n; };
 
   /* ── the test track ── */
   function track(parent) {
@@ -530,6 +461,27 @@ export function createThings(stage) {
     return n;
   }
 
-  return { instrument, steelRule, compassSet, fin, useHand: (shape) => { sculpted = shape; }, group, cuttingMat, sheet, flat, net, tube4, wheel, straw, skewer, gear: gearOf, motor, battery, toggle, cord, WIRES, looseWire, blob, ringAt, screw, bolt, block,
-    spool, trolley, tray, coin, hook, crate, platform, rocker, tool, track, box, tube, mat, string };
+  /* ── anything on the table ── each stands as world.js says: its middle at the origin, its foot
+     toward -y. The motor and the switch were modelled the other way up. → { node, pose?, set?, light? } */
+  function thing(t, parent, meta = { id: t.id }) {
+    const turned = (m) => { const n = group(t.kind, parent); m.node.parent = n; m.node.rotation.z = Math.PI; return { ...m, node: n }; };
+    if (t.kind === "card") return cardPiece(t, parent, meta);
+    const { teeth } = KINDS[t.kind];
+    if (teeth) return { node: gear(teeth, parent, PAIR[teeth], meta) };
+    switch (t.kind) {
+      case "skewer": return { node: skewer(parent, meta) };
+      case "straw": return { node: straw(parent, meta) };
+      case "motor": return turned(motor(null, meta));
+      case "battery": return { node: battery(parent, meta) };
+      case "switch": { const s = toggle(null, meta); s.set(false); return turned(s); }
+      case "rocker": { const n = group("rocker", parent), s = rocker(n, meta); s.node.rotation.x = Math.PI / 2; s.set(0); return { ...s, node: n }; }
+      case "bulb": return bulb(parent, meta);
+      case "pulley": return { node: bracket(parent, meta) };
+      case "spool": return spool(parent, meta);
+      case "hook": case "hook2": return hook(t.kind === "hook2", parent, meta);
+      case "block": { const n = group("block", parent); block([...t.id].reduce((a, c) => a + c.charCodeAt(0), 0), n).metadata = meta; return { node: n }; }
+      default: return { node: coin(parent, meta) };
+    }
+  }
+  return { instrument, steelRule, compassSet, useHand: (shape) => { sculpted = shape; }, group, cuttingMat, sheet, thing, cord, WIRES, looseWire, blob, screw, bolt, crate, platform, tool, track, box, tube, cyl, ball, mat, string };
 }
