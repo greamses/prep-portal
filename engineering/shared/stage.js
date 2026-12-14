@@ -1,6 +1,7 @@
 /* The table every machine bench stands on: camera, light, shadows, picking, the
    pictures for the parts rail. It draws only while something is changing. */
 import { createModels } from "../circuit-bench/js/models.js";
+import { createPace } from "./pace.js";
 
 /* turn: true   drag turns the bench round (pinch and wheel zoom)
          "pan"  drag slides the view about, wheel and pinch zoom, and it never turns
@@ -47,6 +48,7 @@ export function createStage(canvas, B, { view, turn = true }) {
 
   let busy = 120, last = 0, moving = null;
   const wake = () => { busy = 60; };
+  const pace = createPace(engine);
   engine.runRenderLoop(() => {
     const now = performance.now();
     const step = Math.min(0.05, (now - last) / 1000);
@@ -54,6 +56,7 @@ export function createStage(canvas, B, { view, turn = true }) {
     if (!alive && busy <= 0 && now - last < 600) return;
     busy--;
     last = now;
+    pace(alive || busy > 25);
     scene.render();
   });
   camera.onViewMatrixChangedObservable.add(() => { wake(); panPace(); });

@@ -58,7 +58,7 @@ export function createWeather(scene, B, { surfaceAt, filled, dim, water }) {
       if (py <= floor) return { t, x: px, y: floor, z: pz, who: null };
       const who = solid.get(keyAt(px, py, pz));
       // (not the shower it has just left)
-      if (who !== undefined && !(py > 10.5 && String(who).startsWith("fx:shower"))) return { t, x: px, y: py, z: pz, who };
+      if (who !== undefined && !(py > y - 1.8 && String(who).startsWith("fx:shower"))) return { t, x: px, y: py, z: pz, who };
       t += 0.2 / Math.max(4, Math.hypot(vx, vy - G * t, vz));
     }
     return { t: 3, x, y: 0, z, who: null };
@@ -96,15 +96,15 @@ export function createWeather(scene, B, { surfaceAt, filled, dim, water }) {
       for (; owed >= 1 && F.rate; owed--) {
         // out of one of the holes in its face, leaning outward a little more toward the rim
         const a = rnd(0, 6.283), r = Math.sqrt(Math.random()) * 1.9, out = F.spread * (r / 1.9) + rnd(-0.5, 0.5);
-        letGo(sh.x + Math.cos(a) * r, sh.y - 0.1, sh.z + Math.sin(a) * r, Math.cos(a) * out, -rnd(13, 17), Math.sin(a) * out, F.size * rnd(0.75, 1.2));
+        letGo(sh.x + Math.cos(a) * r, sh.y - 0.1, sh.z + Math.sin(a) * r, Math.cos(a) * out + (sh.wx || 0) * rnd(0.7, 1.3), -rnd(13, 17), Math.sin(a) * out + (sh.wz || 0) * rnd(0.7, 1.3), F.size * rnd(0.75, 1.2));
       }
     }
     for (const w of winds) {
       const go = w.to.subtract(w.from), len = go.length();
       go.scaleInPlace(1 / len);
       owedAir += 60 * dt;
-      for (; owedAir >= 1; owedAir--) if (airs.length < breeze.max) airs.push({ at: w.from.add(V(rnd(-0.6, 0.6), rnd(-0.4, 0.4), rnd(-0.6, 0.6))), go, t: 0, end: len / 34 });
-      for (const o of spots) if (Math.hypot(o.x - w.to.x, o.z - w.to.z) < 5) o.r -= dt * (w.hot ? 0.22 : 0.09);
+      for (; owedAir >= 1; owedAir--) if (airs.length < breeze.max) airs.push({ at: w.from.add(V(rnd(-0.6, 0.6), rnd(-0.4, 0.4), rnd(-0.6, 0.6)).scale(w.wide || 1)), go, t: 0, end: len / 34 });
+      for (const o of spots) if (Math.hypot(o.x - w.to.x, o.z - w.to.z) < 5 * (w.wide ? 1.6 : 1)) o.r -= dt * (w.hot ? 0.22 : 0.09);
       // the wind drives drops off a wet plate, away from the dryer
       const flat = Math.hypot(go.x, go.z) || 1;
       for (const pl of plates) {

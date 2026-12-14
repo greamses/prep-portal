@@ -48,22 +48,27 @@ export const WALL = { w: 12, h: 7.6, d: 1 }; // a piece of wall at the back of t
 /* every kind that has outlets: where a plug goes in (`front`: the outlet faces the room, not the ceiling) */
 export const OUTLETS_OF = { socket: OUTLETS, wall: [{ x: -2.1, y: 4, z: -WALL.d / 2 - 0.1, front: true }, { x: 2.1, y: 4, z: -WALL.d / 2 - 0.1, front: true }] };
 /* where each one's plug lies while it is in no outlet, until somebody moves it */
-export const LOOSE = { station: { x: 12.1, z: 4.65 }, cordless: { x: 3.6, z: 3.45 }, feeder: { x: 10.2, z: 3 }, dryer: { x: 5.4, z: 0.2 }, socket: { x: -11.6, z: 1.2 } };
+export const LOOSE = { station: { x: 12.1, z: 4.65 }, cordless: { x: 3.6, z: 3.45 }, feeder: { x: 10.2, z: 3 }, dryer: { x: 5.4, z: 0.2 }, fan: { x: 5.6, z: 0.2 }, socket: { x: -11.6, z: 1.2 } };
 export const CABLE_AT = { // just inside the tool's skin, and the way the lead comes out of it
   socket: { x: -SOCKET.w / 2 + 0.15, y: 1, z: 0, out: [-1, 0, 0] }, station: { x: 8.5, y: 1, z: 2.85, out: [0, 0, 1] }, cordless: { x: 5, y: 0.6, z: 2.35, out: [0, 0, 1] },
-  feeder: { x: 4.4, y: 2.7, z: 0, out: [1, 0, 0], far: 4.2 }, dryer: { x: 2.3, y: 0.3, z: 1.36, out: [0.86, 0, 0.51] } };
+  feeder: { x: 4.4, y: 2.7, z: 0, out: [1, 0, 0], far: 4.2 }, dryer: { x: 2.3, y: 0.3, z: 1.36, out: [0.86, 0, 0.51] }, fan: { x: 2.3, y: 0.3, z: 1.36, out: [0.86, 0, 0.51] } };
 export const IRONS = ["station", "cordless", "feeder"];
-export const MAINS = [...IRONS, "dryer"]; // the tools that work on the mains
+export const MAINS = [...IRONS, "dryer", "fan"]; // the tools that work on the mains
 /* what a lead on the table must go round: the solid foot of each thing it runs between */
-export const BODY = { socket: [-6, 6, -2.7, 2.7], wall: [-6, 6, -0.6, 0.6], station: [5, 12, -3, 3], cordless: [-6.4, 7, -1.7, 2.5], dryer: [-3.1, 3.1, -3.1, 3.1] };
+export const BODY = { socket: [-6, 6, -2.7, 2.7], wall: [-6, 6, -0.6, 0.6], station: [5, 12, -3, 3], cordless: [-6.4, 7, -1.7, 2.5], dryer: [-3.1, 3.1, -3.1, 3.1], fan: [-3.3, 3.3, -3.3, 3.3] };
 export const PLUGS = [...MAINS, "socket"]; // everything with a plug of its own: the extension socket has one too
 /* The weather: a shower and a hair dryer, each on a stand with a bendy arm. `hx`, `hz`:
    where the head is (the shower) or where the air lands (the dryer), from the stand. */
 export const SHOWER_Y = 12; // the face the water comes out of
-export const AIR = { reach: 24, u: { x: 0.36, y: 0.78, z: 0.51 }, off: 4.6, y: TOP + 1.6 }; // the dryer leans back along u
+export const AIR = { reach: 36, u: { x: 0.36, y: 0.78, z: 0.51 }, off: 4.6, y: TOP + 1.6 }; // the dryer leans back along u
 /* The clothes line: its cord runs the length of it, the left part under a clear roof. The
    washing hangs on a runner that slides `slide` from out in the open (0) to under the roof (1). */
-export const LINE = { slide: 10.2, y: 7.3, wash: [2.2, 5.5, 8.8], fall: 4.6 };
+/* All of it is drawn `k` times this size. */
+export const LINE = { k: 1.9, slide: 10.2, y: 7.3, wash: [2.2, 5.5, 8.8], fall: 4.6 };
+/* A standing fan: its head stays at the top of the pole and turns to blow toward (hx, hz). */
+export const FAN = { y: 11, aim: 8, reach: 46 };
+/* how high a head hangs: it is raised over whatever is under it (main.js reach) */
+export const headY = (f) => f.hy ?? (f.kind === "shower" ? SHOWER_Y : f.kind === "fan" ? FAN.aim : AIR.y);
 export const headOf = (f) => ({ x: f.hx ?? 0, z: f.hz ?? (f.kind === "shower" ? -9 : -8) });
 export const FIXTURES = {
   board: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
@@ -86,7 +91,8 @@ export const FIXTURES = {
   uno: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
   esp: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
   socket: { x: -3.7, z: 0.4, w: SOCKET.w + 7.8, d: SOCKET.d + 0.4, family: "tool", posts: {} },
-  airer: { x: 0, z: -0.6, w: 24.4, d: 7.6, family: "tool", posts: { mp: { x: -10.2, z: -3.2, y: 1.75 }, mn: { x: -7.8, z: -3.2, y: 1.75 } } },
+  airer: { x: 0, z: -0.9, w: 47, d: 15, family: "tool", posts: { mp: { x: -19.4, z: -7.3, y: 1.75 }, mn: { x: -17, z: -7.3, y: 1.75 } } },
+  fan: { x: 1.2, z: 0, w: 10, d: 7.6, family: "tool", posts: {} },
   wall: { x: 0, z: -0.7, w: WALL.w + 0.4, d: 3.2, family: "tool", posts: {} },
   station: { x: 0, z: 0, w: 25, d: 11, family: "tool", posts: {} },
   cordless: { x: 0, z: 0, w: 15, d: 6.4, family: "tool", posts: {} },
@@ -2835,8 +2841,24 @@ export function createModels(scene, B) {
     }
     B.VertexData.ComputeNormals(positions, indices, normals);
     const sheet = new B.Mesh("cloth", scene);
-    Object.assign(new B.VertexData(), { positions, indices, uvs, normals }).applyToMesh(sheet);
+    Object.assign(new B.VertexData(), { positions, indices, uvs, normals }).applyToMesh(sheet, true);
+    sheet.still = { positions: positions.slice(), indices, n: N, h }; // how it hangs when nothing blows
     return fit(sheet, skin, null, parent);
+  }
+  /* The wind in a cloth. lean: how far it is blown out to the front or back; gust: how much it
+     flaps; t: the time. Its top edge is pegged, and each row below moves more than the last. */
+  function flutter(sheet, lean, gust, t) {
+    const { positions: P, indices, n, h } = sheet.still, out = new Float32Array(P.length), normals = [];
+    for (let i = 0; i < P.length; i += 3) {
+      const v = -P[i + 1] / h, u = (i / 3) % (n + 1) / n, free = v ** 1.4;
+      const wave = Math.sin(u * 7 - t * 10 + v * 5) * 0.34 + Math.sin(u * 12 + t * 16 - v * 3) * 0.16;
+      out[i] = P[i] + gust * free * 0.16 * Math.sin(t * 8 + v * 6);
+      out[i + 1] = P[i + 1] + Math.min(1.3, Math.abs(lean)) * free * v * 0.7; // blown out, it also lifts
+      out[i + 2] = P[i + 2] * (1 - 0.5 * Math.min(1, gust)) + lean * free * 2.1 + gust * free * wave;
+    }
+    B.VertexData.ComputeNormals(out, indices, normals);
+    sheet.updateVerticesData(B.VertexBuffer.PositionKind, out);
+    sheet.updateVerticesData(B.VertexBuffer.NormalKind, normals);
   }
   function airer(f = {}) {
     const out = [], wood = mat("#a9744a", { rough: 0.7 }), steel = chrome(), grey = mat("#3b4046", { rough: 0.5 }), { y } = LINE;
@@ -2848,6 +2870,15 @@ export function createModels(scene, B) {
     const at = (z, yy) => ribs.map((p) => V(p.x, p.y + yy, z));
     const sheet = B.MeshBuilder.CreateRibbon("roof", { pathArray: [at(-3.3, 8.66), at(3.3, 9.98)], sideOrientation: B.Mesh.DOUBLESIDE }, scene);
     out.push(fit(sheet, mat("#cfe8f2", { rough: 0.15, alpha: 0.3 })));
+    // a planked wall at the back, with a window in it, and a half wall at the motor's end
+    const plank = (n) => mat(["#c08a58", "#b98252", "#c79264"][n % 3], { rough: 0.8 });
+    for (let r = 0; r < 11; r++) {
+      const y0 = 0.6 + r * 0.8, pane = r >= 5 && r <= 8;
+      if (!pane) out.push(box(12.5, 0.74, 0.16, V(-5.35, y0, 2.62), plank(r)));
+      else for (const [x, w] of [[-9.6, 4], [-1.1, 4]]) out.push(box(w, 0.74, 0.16, V(x, y0, 2.62), plank(r)));
+      if (r < 5) out.push(box(0.16, 0.74, 5, V(-11.72, y0, 0), plank(r + 1)));
+    }
+    out.push(box(4.6, 3.3, 0.05, V(-5.35, 5.8, 2.62), mat("#bfe3f2", { rough: 0.1, alpha: 0.35 })), box(0.16, 3.4, 0.22, V(-5.35, 5.8, 2.6), wood), box(4.7, 0.16, 0.22, V(-5.35, 5.8, 2.6), wood));
     // the far pole, its pulley, and a foot under each end
     out.push(box(0.5, 8.2, 0.5, V(11.4, 4.1, 0), wood), box(1.2, 0.35, 4.6, V(11.4, 0.18, 0), wood));
     for (const x of [-11.6, 0.9]) out.push(box(0.6, 0.35, 6, V(x, 0.18, 0), wood));
@@ -2869,12 +2900,13 @@ export function createModels(scene, B) {
     const string = mat("#f4f1ea", { rough: 0.8 });
     out.push(tube([V(-10.7, y + 0.1, -0.1), V(11.4, y + 0.1, -0.1)], 0.06, string), tube([V(-10.7, y - 0.7, 0.5), V(11.4, y - 0.7, 0.5)], 0.05, string));
     // its two terminals, at the front, and their wires up to the motor
-    out.push(box(4.6, 1, 1.7, V(-9, 0.5, -3.2), grey));
+    const ends = []; // these stay the size of the plugs that go on them
+    ends.push(box(4.6, 1, 1.7, V(-18.2, 0.5, -7.3), grey));
     for (const [id, p] of Object.entries(FIXTURES.airer.posts)) {
       const red = id === "mp", m = red ? mat("#c92a2a", { rough: 0.4 }) : black();
-      out.push(cyl(1.15, 0.2, V(p.x, 1.1, p.z), m, { hole: id }), cyl(0.6, p.y - 1.1, V(p.x, (p.y + 1.1) / 2, p.z), steel, { hole: id }), cyl(0.85, 0.16, V(p.x, p.y - 0.05, p.z), steel, { hole: id }));
-      const z = red ? -2.2 : -2, x = red ? -11.3 : -11.1;
-      out.push(tube(smooth([V(p.x, 0.6, -2.4), V(p.x - 0.4, 0.4, -2), V(x, 0.8, z), V(x, 4, z), V(x, y - 0.5, -1), V(-11, y - 0.4, 0.8)], 6), 0.1, red ? mat("#d62828", { rough: 0.35 }) : black()));
+      ends.push(cyl(1.15, 0.2, V(p.x, 1.1, p.z), m, { hole: id }), cyl(0.6, p.y - 1.1, V(p.x, (p.y + 1.1) / 2, p.z), steel, { hole: id }), cyl(0.85, 0.16, V(p.x, p.y - 0.05, p.z), steel, { hole: id }));
+      const z = red ? -4.2 : -3.8, x = red ? -21.5 : -21.1, K = LINE.k;
+      ends.push(tube(smooth([V(p.x, 0.6, -6.6), V(p.x - 0.4, 0.4, -6), V(x, 0.8, z), V(x, 7.6, z), V(x, (y - 0.5) * K, -1.9), V(-11 * K, (y - 0.4) * K, 1.5)], 8), 0.13, red ? mat("#d62828", { rough: 0.35 }) : black()));
     }
     // the weight that pulls the washing out again: it rises as the cord is wound in
     const weight = new B.TransformNode("weight", scene);
@@ -2899,7 +2931,12 @@ export function createModels(scene, B) {
       }
       cloth(kind, g).position = V(0, kind === "towel" ? -0.1 : -0.35, 0);
     });
-    return out;
+    // the rest is one big thing: twice a person's reach beside the breadboard
+    const house = new B.TransformNode("house", scene);
+    for (const q of out) if (!q.parent) q.parent = house;
+    house.scaling.setAll(LINE.k);
+    house.metadata = { house: true };
+    return [house, ...ends];
   }
   /* a piece of wall with a double outlet: the house's own supply, always live */
   function wall() {
@@ -3059,7 +3096,7 @@ export function createModels(scene, B) {
     end.rotation.x = Math.PI / 2;
     out.push(end);
     // the head: a chrome bell, its face full of little holes
-    const at = V(h.x, SHOWER_Y, h.z), head = { act: "head" };
+    const at = V(h.x, headY({ ...f, kind: "shower" }), h.z), head = { act: "head" };
     arm(V(0, 4.2, 0), at.add(V(0, 1.7, 0)), V(0, 1, 0), out);
     const bell = group(at, null);
     out.push(bell);
@@ -3071,7 +3108,7 @@ export function createModels(scene, B) {
   function dryer(f = {}) {
     const out = [], h = headOf({ ...f, kind: "dryer" }), on = f.live ? f.air || 0 : 0, u = toUnit(V(AIR.u.x, AIR.u.y, AIR.u.z));
     stand(out, 2.4);
-    const tip = V(h.x, AIR.y, h.z).add(u.scale(AIR.off)), gun = group(tip, null), head = { act: "head" };
+    const tip = V(h.x, headY({ ...f, kind: "dryer" }), h.z).add(u.scale(AIR.off)), gun = group(tip, null), head = { act: "head" };
     aim(gun, u);
     out.push(gun);
     const shell = mat("#0b7285", { rough: 0.3 }), dark = black();
@@ -3104,7 +3141,58 @@ export function createModels(scene, B) {
     out.push(tube(B.Curve3.CreateCatmullRomSpline([V(0.95, 0.55, 0), V(0.78, 1.5, 0), ...flex], 4, false).getPoints(), 0.15, cordSkin(false)));
     return out;
   }
-  const tool = (kind, f) => ({ airer, socket: socketBlock, wall, station, cordless, feeder, shower, dryer })[kind](f);
+  /* a standing fan: a round foot, a pole, and a caged head that turns to face where it blows */
+  function fan(f = {}) {
+    const out = [], h = headOf({ ...f, kind: "fan" }), on = f.live ? f.air || 0 : 0, head = { act: "head" }, white = mat("#f1f3f5", { rough: 0.35 }), dark = black();
+    out.push(lathe([[0, 0], [3.3, 0], [3.3, 0.4], [2.9, 0.75], [0.9, 0.95], [0, 0.95]], white, null));
+    out.push(cyl(0.9, FAN.y - 2.4, V(0, 0.9 + (FAN.y - 2.4) / 2, 0), chrome()), cyl(1.3, 1.2, V(0, 5.2, 0), white));
+    out.push(cyl(0.62, 2, V(0, FAN.y - 1, 0), white));
+    const aimAt = V(h.x, headY({ ...f, kind: "fan" }) - FAN.y, h.z), flat = Math.hypot(aimAt.x, aimAt.z) || 1;
+    const turn = group(V(0, FAN.y, 0), null);
+    turn.rotation.y = Math.atan2(aimAt.x, aimAt.z);
+    turn.rotation.x = Math.max(-0.5, Math.min(0.5, -Math.atan2(aimAt.y, flat)));
+    out.push(turn);
+    // blowing along its own +z: the motor behind, the blades, and the cage round them
+    const can = cyl(2, 2.4, V(0, 0, -1.6), white, head, turn); can.rotation.x = Math.PI / 2;
+    const cap = cyl(1.2, 0.5, V(0, 0, -3), dark, head, turn); cap.rotation.x = Math.PI / 2;
+    const blades = group(V(0, 0, 0.1), turn);
+    blades.metadata = { fan: on };
+    const hub = cyl(1.2, 0.8, V(0, 0, 0), mat("#1c7ed6", { rough: 0.35 }), head, blades); hub.rotation.x = Math.PI / 2;
+    for (let k = 0; k < 4; k++) {
+      const arm2 = group(V(0, 0, 0), blades); arm2.rotation.z = (k / 4) * Math.PI * 2;
+      const blade = B.MeshBuilder.CreateSphere("blade", { diameterX: 1.7, diameterY: 2.5, diameterZ: 0.12, segments: 12 }, scene);
+      blade.position = V(0.25, 1.6, 0); blade.rotation.y = 0.5;
+      fit(blade, mat("#4dabf7", { rough: 0.25, alpha: 0.78 }), head, arm2);
+    }
+    for (const [d, z] of [[6.4, 0.55], [6.8, 0.05], [6.4, -0.5], [4.4, 0.85], [2.2, 1], [4.4, -0.8]]) {
+      const r = fit(B.MeshBuilder.CreateTorus("cage", { diameter: d, thickness: d > 6.5 ? 0.2 : 0.09, tessellation: 40 }, scene), chrome(), head, turn);
+      r.position = V(0, 0, z); r.rotation.x = Math.PI / 2;
+    }
+    for (let k = 0; k < 18; k++) { const a = (k / 18) * Math.PI * 2, at = (r, z) => V(Math.cos(a) * r, Math.sin(a) * r, z); tube([at(0.5, 1.02), at(2.2, 0.85), at(3.2, 0.55), at(3.4, 0.05), at(3.2, -0.5), at(1, -0.9)], 0.035, chrome(), head, turn); }
+    const plate = cyl(1.3, 0.12, V(0, 0, 1.06), white, head, turn); plate.rotation.x = Math.PI / 2;
+    // its speeds, on the pole: the one it is at is lit
+    for (let k = 0; k < 3; k++) { const b = cyl(0.42, 0.16, V((k - 1) * 0.42, 5.2, -0.72), mat(on === k + 1 ? "#39ff6a" : "#495057", on === k + 1 ? { glow: 1 } : { rough: 0.4 }), on === k + 1 ? { lit: true } : null); b.rotation.x = Math.PI / 2; out.push(b); }
+    const pad = fit(B.MeshBuilder.CreateCylinder("patch", { diameter: 6.8, height: 1.6, tessellation: 24 }, scene), mat("#ffffff", { alpha: 0.01 }), head, turn); pad.rotation.x = Math.PI / 2; pad.visibility = 0.01;
+    return out;
+  }
+  /* ── leads: a part stood away from the board, on two wires with a clip at one end and a plug
+     at the other ── */
+  function leadEnd(id, end, hole, foot, path, parent) {
+    const meta = { part: id, end }, colour = end === "a" ? "#d62828" : "#232126", H = PLUG_H, at = hole;
+    const shell = slab(0.8, 0.8, H, 0.14, { side: black(), at: V(at.x, at.y + 0.18, at.z), bevel: 0.1 });
+    for (const q of [shell.sides, shell.cap]) { q.parent = parent; q.metadata = meta; }
+    box(0.22, 0.4, 0.22, V(at.x, at.y + 0.05, at.z), chrome(), meta, parent);
+    const neck = B.MeshBuilder.CreateCylinder("neck", { diameterBottom: 0.66, diameterTop: 0.5, height: 0.5, tessellation: 20 }, scene);
+    neck.position = V(at.x, at.y + H + 0.4, at.z);
+    fit(neck, black(), meta, parent);
+    // the clip: two jaws biting the leg, and a soft coloured cover
+    const own = { part: id };
+    for (const s of [-1, 1]) { const jaw = box(0.14, 0.8, 0.3, V(foot.x + s * 0.12, foot.y + 0.42, foot.z), chrome(), own, parent); jaw.rotation.z = s * 0.12; }
+    const cover = cyl(0.62, 1.1, V(foot.x, foot.y + 1.3, foot.z), mat(colour, { rough: 0.5 }), own, parent, 14);
+    cover.scaling.z = 0.7;
+    tube(path, 0.17, mat(colour, { rough: 0.35 }), own, parent);
+  }
+  const tool = (kind, f) => ({ airer, fan, socket: socketBlock, wall, station, cordless, feeder, shower, dryer })[kind](f);
 
-  return { psuScreen, mat, box, table, tool, pen, plug, grommet, slack, lead, leadSpots, solderWire, aim, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, wirePath, setWet, water, lcd, painted, slab };
+  return { flutter, leadEnd, psuScreen, mat, box, table, tool, pen, plug, grommet, slack, lead, leadSpots, solderWire, aim, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, wirePath, setWet, water, lcd, painted, slab };
 }

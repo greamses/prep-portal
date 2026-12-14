@@ -61,7 +61,7 @@ export const CELLS = {
 export const LOGIC = { uno: 5, esp: 3.3 };
 const FAMILY = { board: "board", strip: "board", perf: "board", pcb: "board", snap: "board", spring: "board", logic: "board",
   battery: "battery", aa3: "battery", coin: "battery", cells: "battery", psu: "battery", fgen: "battery", uno: "uno", esp: "uno",
-  airer: "tool", socket: "tool", wall: "tool", station: "tool", cordless: "tool", feeder: "tool", shower: "tool", dryer: "tool" };
+  airer: "tool", fan: "tool", socket: "tool", wall: "tool", station: "tool", cordless: "tool", feeder: "tool", shower: "tool", dryer: "tool" };
 /* the bench power supply: the volts its knob steps through, and its current limit */
 export const PSU = { steps: [0, 1.5, 3, 4.5, 5, 6, 9, 12], limit: 1, ohms: 0.02 };
 /* The function generator: an AC output, +5 V to −5 V, behind 50 ohms as a real one has.
@@ -1620,10 +1620,10 @@ export const PROJECTS = [
   },
   {
     id: "clothesline", stand: "airer", tools: ["shower"],
-    tryIt: "open the shower's tap over the sensor: the motor winds the washing in under the roof. Shut the tap and dry the sensor (with the hair dryer, or tap it until it is dry): the weight pulls the washing out again",
+    tryIt: "open the shower's tap over the sensor: the motor winds the washing in under the roof. Shut the tap and dry the sensor (with the hair dryer, or tap it until it is dry): the weight pulls the washing out again. For a real one, clip the leads onto the sensor and stand it on the roof, and let the fan blow on the washing",
     draw: switched({ type: "rain" }, { type: "resistor", ohms: 10000 }, { type: "motor", note: "line motor" }), title: "Washing that comes in from the rain",
     does: "A clothes line that looks after itself. Rain on the sensor lets current reach the transistor's base, the transistor switches the line's motor on, and the motor winds the washing in under a roof. When the sensor is dry the motor stops, and a weight on the cord draws the washing back out into the sun.",
-    fixtures: [{ id: "", kind: "board" }, { id: "", kind: "battery" }, { id: "9", kind: "airer", dx: 9, dz: 16 }],
+    fixtures: [{ id: "", kind: "board" }, { id: "", kind: "battery" }, { id: "9", kind: "airer", dx: 13, dz: 18.5 }],
     parts: [W("w1", "bat+", "d2"), { id: "S", type: "rain", a: "a2", b: "a5", wet: 0 }, { id: "R1", type: "resistor", a: "d5", b: "d9", ohms: 10000 }, W("w2", "a9", "bat-"),
       W("b", "e5", "f11"), ...NPN_AT, W("p", "bat+", "9/mp"), W("z", "9/mn", "f10")],
     works: (parts, burnt, pins) => parts.some((p) => p.type === "rain") && (([wet, dry]) => winds(wet) && !winds(dry))(flipped(parts, burnt, pins, (p) => p.type === "rain", soak)),

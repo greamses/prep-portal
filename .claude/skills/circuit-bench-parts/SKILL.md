@@ -140,3 +140,11 @@ Update this list as batches land.
 ## My projects (2026-12-14)
 - The folder key (`#mine`) and the save key on a finished project's card (`#psave`) open the ONE saved-files window, utils/components/workbook/myworkbooks.js, with `as` (words, pictures, how to open). Same server shelf as the workbooks (/api/wbfiles) with wb "circuit-bench"; its NOT_BOOKS list keeps the two apart. Another page can keep its own things the same way: add its key there.
 - A save is main `snapshot()`; anything new that belongs to the bench must go in there. Opening writes it to localStorage and reloads (`leaving` stops keep() writing over it).
+
+## Leads, wind and the fan (2026-12-14)
+- A part may carry `far: { x, y, z, n, on, span }`: it stands away from the board on two leads, still joined to its `a` and `b` (the solver never looks at `far`). `on` is the key of the fixture it stands on and x/z are measured from that fixture, so it moves with it. `LEADABLE` (main.js) lists the two-legged parts that can; `clipOn(p)` puts it on and back. Never use `spot(p.a)` for where a part IS: use `bench.whereIs(p)`.
+- `bench.surface(clientX, clientY)` is what the finger is on, with its slope; `bench.topAt(x, z, wide, key)` is how high things stand there (a shower or dryer head is raised over it: `hy`).
+- Wind is one function, `windAt(x, y, z)` in main.js, from dryers and fans. It moves the cloth (`bench.blow` then `models.flutter`), dries things and pushes the rain sideways.
+- `LINE.k` is how big the clothes line is drawn; its posts stay plug-sized. Everything in LINE is before that scale.
+- `joinUp` (bench.js) merges what never moves into one mesh for each material: give moving pieces a node of their own, and names "roof", "cloth" or "patch" to be left alone.
+- `shared/pace.js` draws coarser on slow graphics chips while things move. `frame()` fits the corners of everything at its real height.
