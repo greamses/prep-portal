@@ -136,3 +136,7 @@ Update this list as batches land.
 - main `linesStep` moves `f.in` (0 out, 1 in) from the motor's spin; bench `moveLine` slides it. Washing is solid to rain only where it is (`clothAt`), and its whole way is closed to other things (`metadata.way`). Hits arrive as `cloth:<n>:<key>` and fill `f.wet`.
 - A project with a big thing of its own on the table sets `stand` and `fixtures` (with dx, dz): its guide starts with that step.
 - A rain plate counts as wet from 0.2, and at that it must already run a transistor AND a motor (28 kΩ): do not raise that resistance.
+
+## My projects (2026-12-14)
+- The folder key (`#mine`) and the save key on a finished project's card (`#psave`) open the ONE saved-files window, utils/components/workbook/myworkbooks.js, with `as` (words, pictures, how to open). Same server shelf as the workbooks (/api/wbfiles) with wb "circuit-bench"; its NOT_BOOKS list keeps the two apart. Another page can keep its own things the same way: add its key there.
+- A save is main `snapshot()`; anything new that belongs to the bench must go in there. Opening writes it to localStorage and reloads (`leaving` stops keep() writing over it).

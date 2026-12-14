@@ -33,6 +33,7 @@
 .pp-fx__item.is-drag { opacity: 0.5; }
 .pp-fx__item.is-drop { background: rgba(255, 229, 0, 0.35); border-color: #d8b21a; border-style: dashed; }
 .pp-fx__ico svg { display: block; width: 100%; height: 100%; }
+.pp-fx__ico img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pp-fx__name { min-width: 0; overflow-wrap: anywhere; font-weight: 700; }
 .pp-fx__name small { display: block; font-weight: 400; font-size: 0.68rem; color: var(--text-tertiary); }
 .pp-fx__date, .pp-fx__type, .pp-fx__meta { font-size: 0.7rem; color: var(--text-tertiary); }
@@ -85,3 +86,23 @@
 .pp-fx__ask { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 0.7rem; margin-bottom: 0.8rem; padding: 0.6rem 0.8rem; background: #fff1ef; font-size: 0.82rem; }
 .pp-fx__ask > span { flex: 1 1 14rem; }
 
+/* ── the window it opens in: My workbooks, My projects (utils/components/workbook/myworkbooks.js) ── */
+.wb-mw { position: fixed; inset: 0; z-index: 10020; display: grid; place-items: center; padding: 1rem; background: rgba(29, 27, 24, 0.45); }
+.wb-mw__card { width: min(56rem, 100%); }
+.wb-mw .wb-mw__paper { display: flex; flex-direction: column; gap: 0.8rem; height: min(44rem, calc(100vh - 3rem)); padding: 1.3rem 1.4rem 1.1rem; overflow: hidden; color: #2a2723; font-family: var(--font-mono, "JetBrains Mono"), monospace; }
+.wb-mw__head { display: flex; align-items: center; gap: 0.6rem; flex: none; }
+.wb-mw__head h2 { flex: 1; margin: 0; font: 800 1.2rem/1.2 var(--font-display, "Unbounded"), sans-serif; }
+.wb-mw__icon { display: inline-grid; place-items: center; width: 34px; height: 34px; padding: 0; color: inherit; cursor: pointer; }
+.wb-mw__icon .wb-btn__ico { display: grid; place-items: center; }
+.wb-mw__icon .wb-btn__name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wb-mw__save[hidden] { display: none; }
+.wb-mw__icon:disabled { opacity: 0.35; }
+.wb-mw__icon svg { width: 18px; height: 18px; display: block; }
+.wb-mw__save { display: flex; align-items: center; gap: 0.7rem; flex: none; }
+.wb-mw__save .pp-fx__line { flex: 1; font-size: 0.9rem; }
+.wb-mw__msg { margin: -0.3rem 0 0; min-height: 1em; font-size: 0.74rem; color: #6f675b; flex: none; }
+.wb-mw__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.2rem 0.3rem 0.6rem 0.1rem; }
+.wb-mw__none { color: #8a8174; font-size: 0.8rem; }
+html.wb-mw-on { overflow: hidden; }
+@media (max-width: 640px) { .wb-mw .wb-mw__paper { height: calc(100vh - 2rem); padding: 1rem; } }
+.wb-mw__in { display: inline-block; margin-top: 0.4rem; padding: 0.5rem 0.9rem; background: #fde68a; color: #2a2723; font-weight: 700; text-decoration: none; }

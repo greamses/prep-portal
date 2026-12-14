@@ -115,6 +115,7 @@ const tray = $("tray");
 
 let parts = [], burnt = new Set(), done = new Set();
 let project = null; // the project being built, if one is picked
+try { project = sessionStorage.getItem("circuit-bench:project"); sessionStorage.removeItem("circuit-bench:project"); } catch { /* the list, then */ }
 let pview = "circuit"; // its card shows the circuit diagram, a picture of it built, or the guide
 /* the boards, batteries and controllers on the table: the first of each has no name ("") */
 const HOME = () => ["board", "battery", "uno"].map((kind) => ({ id: "", kind, dx: 0, dz: 0 }));
@@ -213,9 +214,13 @@ function listen(res) {
   heard.relays = new Set(now);
 }
 
+/* all that is on the bench (what has been ticked off belongs to the learner, not the bench) */
+const snapshot = () => ({ parts, burnt: [...burnt], nextId, program, blocks, lang, typing, fixtures, nextFx });
+let leaving = false; // a saved project is being opened: what is on the bench now is not to be kept over it
 const keep = () => {
+  if (leaving) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ parts, burnt: [...burnt], done: [...done], nextId, program, blocks, lang, typing, fixtures, nextFx }));
+    localStorage.setItem(KEY, JSON.stringify({ ...snapshot(), done: [...done] }));
   } catch { /* storage full or off */ }
 };
 
@@ -1581,7 +1586,7 @@ function drawProjects() {
     : `<svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>`}
     <p>You need ${pj.parts.some((p) => [p.a, p.b].some((h) => h && isPost(h))) ? "the 9 V battery, " : ""}wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${[...(pj.stand ? [`the ${IRON_NAMES[pj.stand]}`] : []), ...list].join(", ")}${pj.tools ? `; and to try it, ${pj.tools.map((k) => `the ${IRON_NAMES[k]}`).join(" and ")}` : ""}.</p>
     ${pj.steps ? `<ol class="cb-psteps">${pj.steps.map((s) => `<li>${s}</li>`).join("")}</ol>` : ""}
-    <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : `Build it from the ${pview === "photo" ? "picture" : pview === "guide" ? "steps" : "diagram"}, then press Simulate and try it.`}</p>
+    <div class="cb-pstate${built ? " is-done" : ""}"><p>${built ? `Built, and it works.${finished() ? " Save it in your folders to keep it." : ""}` : `Build it from the ${pview === "photo" ? "picture" : pview === "guide" ? "steps" : "diagram"}, then press Simulate and try it.`}</p>${finished() ? `<button type="button" class="pp-plain cb-pview" id="psave" aria-label="Save it in My projects" data-tip="Save it in My projects">${UI.savePlus(18)}</button>` : ""}</div>
   </div>`;
   if (pview === "guide") guideSeen = buildSteps(pj).map((s) => +stepDone(pj, s)).join("");
   if (pview !== "circuit") return;
@@ -1596,11 +1601,57 @@ $("projects").addEventListener("click", (e) => {
   else if (e.target.closest("#pback")) project = null;
   else if (e.target.closest("[data-gstep]")) guideAt.set(project, Math.max(0, (guideAt.get(project) || 0) + +e.target.closest("[data-gstep]").dataset.gstep));
   else if (e.target.closest("[data-pview]")) pview = e.target.closest("[data-pview]").dataset.pview;
+  else if (e.target.closest("#psave")) return myProjects(true);
   else if (e.target.closest(".cb-pphoto")) return showBig(e.target.closest(".cb-pphoto"));
   else return;
   drawProjects();
 });
 drawProjects();
+/* ── My projects: what is on the bench, kept under a name, in folders ──
+   The same window and the same shelf as My workbooks. A finished project shows its own
+   picture; anything else the learner has made, a little board. */
+const BENCH_SVG = `<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M3 9h42v24H3z" fill="#fffdf6" stroke="#9fb8d8" stroke-width="2"/><path d="M6 13h36" stroke="#e05252" stroke-width="1.6"/><path d="M6 29h36" stroke="#4d8fd6" stroke-width="1.6"/><path d="M8 18h32M8 24h32" stroke="#6f675b" stroke-width="2" stroke-dasharray="2 2.6"/><path d="M14 18V8a6 6 0 0 1 12 0v10" fill="none" stroke="#2f9e44" stroke-width="2.4"/><circle cx="34" cy="17" r="4.4" fill="#f4cf6b" stroke="#d79b1e" stroke-width="1.6"/></svg>`;
+function finished() { // the project whose card is open, if it stands on the bench and works
+  const pj = PROJECTS.find((x) => x.id === project);
+  return pj && parts.length && done.has(`pj:${pj.id}`) && pj.works(wired(), burnt, pins) ? pj : null;
+}
+const bare = () => JSON.stringify(parts.map(({ wet, c, ...p }) => p)); // the bench but for its weather
+let savedAs = null, openTwice = ""; // what was last saved or opened; a file pressed once already
+async function myProjects(focusSave) {
+  const pj = finished(), { openMyWorkbooks } = await import("/utils/components/workbook/myworkbooks.js");
+  openMyWorkbooks({
+    wb: "circuit-bench", wbName: "Circuit Bench", store: KEY, focusSave,
+    settings: () => JSON.stringify(snapshot()),
+    count: () => parts.length,
+    as: {
+      title: "My projects", one: "project", many: "projects", counts: ["part", "parts"], icon: BENCH_SVG, name: pj?.title || "",
+      url: () => `/engineering/circuit-bench/${pj ? `?project=${pj.id}` : ""}`,
+      iconOf: (f) => { const id = /[?]project=([a-z]+)$/.exec(f.url || "")?.[1]; return PROJECTS.some((x) => x.id === id) ? `<img src="img/projects/${id}.jpg" alt="" draggable="false" />` : BENCH_SVG; },
+      saved: () => { savedAs = bare(); },
+      open(file) {
+        let was;
+        try { was = JSON.parse(file.settings); } catch { was = null; }
+        if (!Array.isArray(was?.parts) || !Array.isArray(was?.fixtures)) return "That project could not be read.";
+        if (parts.length && savedAs !== bare() && openTwice !== file.id) {
+          openTwice = file.id;
+          return "What is on your bench now has not been saved, and this would replace it. Save it first, or open this one again to go ahead.";
+        }
+        // the page starts afresh with it, its code and all
+        leaving = true;
+        try {
+          localStorage.setItem(KEY, JSON.stringify({ ...was, done: [...done] }));
+          const id = /[?]project=([a-z]+)$/.exec(file.url || "")?.[1];
+          if (id) sessionStorage.setItem("circuit-bench:project", id);
+          sessionStorage.setItem("circuit-bench:opened", file.name);
+        } catch { leaving = false; return "This browser will not keep the project."; }
+        location.reload();
+        return "";
+      },
+    },
+  });
+}
+$("mine").addEventListener("click", () => myProjects(false));
+
 /* the picture of a project, as big as the screen allows, to copy from */
 function showBig(img) {
   const box = document.createElement("div");
@@ -1851,6 +1902,7 @@ face("codeShut", UI.close, "Close the code");
 face("drawing", UI.circuit, "Show the circuit diagram");
 face("view", UI.recentre, "Look at the whole bench again");
 face("clear", UI.trash, "Clear the board");
+face("mine", UI.folder, "My projects");
 face("full", UI.expand, "Full screen");
 document.querySelector(".cb-back").innerHTML = UI.arrowLeft(22);
 pick(null);
@@ -1883,6 +1935,12 @@ script.onload = async () => {
   update({ quiet: true });
   if (fixtures.some((f) => PLUGS.includes(f.kind) && !f.plugged)) layPlugs();
   fitStage();
+  {
+    // a saved project has just been opened
+    let name = null;
+    try { name = sessionStorage.getItem("circuit-bench:opened"); sessionStorage.removeItem("circuit-bench:opened"); } catch { /* no matter */ }
+    if (name) { savedAs = bare(); say(`"${name}" is open. Press Simulate to run it.`, "good"); }
+  }
   await paintTray();
 };
 script.onerror = () => { $("loading").textContent = "The 3D bench could not load. Check your connection and reload."; };

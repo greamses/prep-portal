@@ -60,7 +60,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* not kept */ } },
 };
 let cssIn = false;
-function needCss() {
+export function needCss() {
   if (cssIn || document.querySelector('link[href*="/utils/components/file-explorer.css"]')) { cssIn = true; return; }
   const l = document.createElement("link");
   l.rel = "stylesheet"; l.href = "/utils/components/file-explorer.css";

@@ -114,7 +114,9 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
 .cb-pholes li { margin-bottom: 0.15rem; }
 .cb-psteps { margin: 0 0 0.5rem; padding-left: 1.2rem; font: 0.74rem/1.5 var(--font-mono); }
 .cb-psteps li { margin-bottom: 0.3rem; }
-.cb-pstate { padding: 0.35rem 0.5rem; background: rgba(42, 39, 35, 0.06); }
+.cb-pstate { display: flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.5rem; background: rgba(42, 39, 35, 0.06); }
+.cb-pstate p { flex: 1; margin: 0; }
+.cb-pstate .cb-pview { flex: none; }
 .cb-pstate.is-done { background: #dcf3d8; color: #17301a; }
 .cb-challenges li { position: relative; padding: 0.3rem 0 0.3rem 1.5rem; font-size: 0.8rem; line-height: 1.45; }
 .cb-challenges li::before { content: ""; position: absolute; left: 0; top: 0.5rem; width: 0.7rem; height: 0.7rem; border: 2px solid var(--ink); box-sizing: border-box; }
