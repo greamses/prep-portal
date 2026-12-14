@@ -32,29 +32,57 @@ export async function createScene(engine) {
 
   // ── lights + sun shadows ──────────────────────────────────────────────────
   const hemi = new B.HemisphericLight("hemi", new B.Vector3(0, 1, 0), scene);
-  hemi.intensity = 0.85;
+  hemi.intensity = 0.52;
   hemi.diffuse = new B.Color3(1, 0.99, 0.95);
   hemi.groundColor = new B.Color3(0.42, 0.5, 0.4);
 
   const sun = new B.DirectionalLight("sun", new B.Vector3(-0.55, -1, -0.4), scene);
   sun.position = new B.Vector3(120, 200, 90);
-  sun.intensity = 1.5;
+  sun.intensity = 1.14;
   sun.diffuse = new B.Color3(1, 0.94, 0.83);
 
   const shadowGen = new B.ShadowGenerator(2048, sun);
   shadowGen.useBlurExponentialShadowMap = true;
-  shadowGen.blurKernel = 24;
+  shadowGen.blurKernel = 6;
   shadowGen.darkness = 0.42;
   sun.shadowMinZ = 10;
   sun.shadowMaxZ = 700;
 
   // ── grass ground ──────────────────────────────────────────────────────────
-  const span = CFG.worldSize;
-  const ground = B.MeshBuilder.CreateGround("ground", { width: span, height: span }, scene);
+  // Poly Haven, CC0 https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky
+  const sky = new B.HDRCubeTexture("/home/games/drone/assets/sky.hdr", scene, 256);
+  scene.environmentTexture = sky;
+  scene.environmentIntensity = 0.45;
+  const dome = scene.createDefaultSkybox(sky, true, 900, 0);
+  dome.applyFog = false;
+  dome.material.reflectionTexture.level = 0.65;
+  const image = scene.imageProcessingConfiguration;
+  image.toneMappingEnabled = true;
+  image.toneMappingType = B.ImageProcessingConfiguration.TONEMAPPING_ACES;
+  image.exposure = 1.15;
+
+  // Flat flight area blending into ridges beyond the navigation boundary.
+  const span = 1200;
+  const ground = B.MeshBuilder.CreateGround("ground", { width: span, height: span, subdivisions: 180 }, scene);
+  const points = ground.getVerticesData(B.VertexBuffer.PositionKind);
+  const colors = [];
+  for (let i = 0; i < points.length; i += 3) {
+    const x = points[i], z = points[i + 2];
+    const edge = Math.max(Math.abs(x), Math.abs(z)) - 225;
+    const ridge = Math.sin(x / 49 + z / 55) + Math.cos(z / 29 - x / 63);
+    points[i + 1] = Math.min(1, Math.max(0, edge / 175)) ** 2 * (54 + 21 * ridge + Math.random() * 6);
+    const shade = 0.82 + ridge * 0.07 + Math.sin(x / 15) * Math.cos(z / 12) * 0.1;
+    colors.push(shade, shade, shade, 1);
+  }
+  const normals = [];
+  B.VertexData.ComputeNormals(points, ground.getIndices(), normals);
+  ground.setVerticesData(B.VertexBuffer.PositionKind, points);
+  ground.setVerticesData(B.VertexBuffer.NormalKind, normals);
+  ground.setVerticesData(B.VertexBuffer.ColorKind, colors);
   const gmat = new B.StandardMaterial("groundMat", scene);
   const grass = makeGrassTexture(scene);
-  grass.uScale = span / 12;
-  grass.vScale = span / 12;
+  grass.uScale = span / 48;
+  grass.vScale = span / 48;
   gmat.diffuseTexture = grass;
   gmat.specularColor = new B.Color3(0, 0, 0);
   ground.material = gmat;
@@ -216,7 +244,7 @@ function buildTree(scene, shadowGen, x, z) {
   trunk.material = makeTexMat(scene, makeWoodTexture(scene));
   shadowGen.addShadowCaster(trunk);
 
-  const leafHexes = ["#2f7a3a", "#3a8a3f", "#256d33", "#1f5c28", "#3d9140"];
+  const leafHexes = ["#486332", "#62783e", "#385638", "#344c2b", "#798444"];
   const leafMat = flatMat(scene, leafHexes[(Math.random() * leafHexes.length) | 0], 0.06);
   const clusters = [
     [0, trunkH * 0.95, 0, 1.0], [0.5, trunkH * 1.15, 0.4, 0.8],
@@ -226,6 +254,8 @@ function buildTree(scene, shadowGen, x, z) {
   for (const [lx, ly, lz, s] of clusters) {
     const leaf = B.MeshBuilder.CreateSphere("leaf", { diameter: s * scale * 2.2, segments: 7 }, scene);
     leaf.position.set(x + lx * scale, ly, z + lz * scale);
+    leaf.scaling.y = 1.25;
+    leaf.receiveShadows = true;
     leaf.material = leafMat;
     shadowGen.addShadowCaster(leaf);
   }
@@ -268,15 +298,26 @@ function numberMat(scene, n, bg, fg, billboard) {
 /* ── procedural textures (canvas → DynamicTexture) ───────────────────────────*/
 
 function makeGrassTexture(scene) {
-  const S = 256;
+  const S = 512;
   const tex = new B.DynamicTexture("grass", { width: S, height: S }, scene, true);
   const ctx = tex.getContext();
-  ctx.fillStyle = "#4a7c36";
-  ctx.fillRect(0, 0, S, S);
-  for (let i = 0; i < 9000; i++) {
-    ctx.fillStyle = Math.random() > 0.5 ? "rgba(55,100,40,0.5)" : "rgba(96,150,66,0.5)";
-    ctx.fillRect(Math.random() * S, Math.random() * S, 1.5, 4 + Math.random() * 5);
+  // Periodic multi-scale colour variation, from coarse pasture to individual blades.
+  const pixels = ctx.createImageData(S, S);
+  const noise = new Float32Array(S * S);
+  for (let n = 4; n <= S; n *= 2) {
+    const grid = Float32Array.from({ length: n * n }, () => Math.random() - 0.5);
+    const at = (x, y) => grid[(y % n) * n + x % n];
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = x * n / S, v = y * n / S;
+      const a = Math.floor(u), b = Math.floor(v);
+      const row = j => at(a, j) * (1 - u + a) + at(a + 1, j) * (u - a);
+      noise[y * S + x] += (row(b) * (1 - v + b) + row(b + 1) * (v - b)) * (n === S ? 52 : 23);
+    }
   }
+  noise.forEach((v, i) => {
+    pixels.data.set([110 + v, 125 + v * 0.78, 69 + v * 0.56, 255], i * 4);
+  });
+  ctx.putImageData(pixels, 0, 0);
   return wrap(tex);
 }
 

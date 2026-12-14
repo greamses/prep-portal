@@ -54,61 +54,51 @@ export async function createDrone(scene) {
   cam.maxZ = CFG.worldSize * 2;
   scene.activeCamera = cam;
 
-  // Physics state
-  const vel = new B.Vector3(0, 0, 0);
+  const vel = B.Vector3.Zero();
+  let yawSpeed = 0;
+  const blend = (rate, dt) => -Math.expm1(-rate * dt);
 
-  function update(intent) {
-    // Yaw integration
-    root.rotation.y += (intent.turn * CFG.yawRate * Math.PI) / 180;
+  // Resolve momentum along the current heading. Lateral damping provides
+  // turn grip while the speed controller brakes to a hover on release.
+  function step({ turn, thrust, climb }, dt) {
+    const targetYaw = turn * CFG.yawRate * Math.PI / 180;
+    yawSpeed += (targetYaw - yawSpeed) * blend(turn ? 8 : 16, dt);
+    root.rotation.y += yawSpeed * dt;
+    const x = Math.sin(root.rotation.y), z = Math.cos(root.rotation.y);
+    let forward = vel.x * x + vel.z * z;
+    const slip = (vel.x * z - vel.z * x) * Math.exp(-5 * dt);
+    const desired = thrust * CFG.maxSpeed * (thrust < 0 ? 0.45 : 1);
+    forward += (desired - forward) * blend(thrust * forward > 0 ? 2.6 : 5, dt);
+    vel.x = forward * x + slip * z;
+    vel.z = forward * z - slip * x;
+    vel.y += (climb * CFG.climbRate - vel.y) * blend(6, dt);
 
-    const fwd = new B.Vector3(
-      Math.sin(root.rotation.y),
-      0,
-      Math.cos(root.rotation.y),
-    );
-
-    // Thrust calculation
-    vel.addInPlace(fwd.scale(intent.thrust * CFG.accel));
-    vel.scaleInPlace(CFG.drag);
-    const speed = Math.hypot(vel.x, vel.z);
-    if (speed > CFG.maxSpeed) {
-      const k = CFG.maxSpeed / speed;
-      vel.x *= k;
-      vel.z *= k;
+    const limit = CFG.worldSize / 2 - CFG.aircraftSize / 2;
+    for (const axis of ["x", "y", "z"]) {
+      const p = root.position[axis] + vel[axis] * dt;
+      root.position[axis] = axis === "y"
+        ? clamp(p, CFG.minAlt, CFG.maxAlt) : clamp(p, -limit, limit);
+      if (p !== root.position[axis]) vel[axis] = 0;
     }
 
-    // Horizontal bounds clamp
-    const half = CFG.worldSize / 2 - 4;
-    root.position.x = clamp(root.position.x + vel.x, -half, half);
-    root.position.z = clamp(root.position.z + vel.z, -half, half);
+    const bank = -Math.atan(yawSpeed * forward / 100);
+    const pitch = -Math.atan2(vel.y, Math.max(24, Math.abs(forward)));
+    body.rotation.z += (bank - body.rotation.z) * blend(6, dt);
+    body.rotation.x += (clamp(pitch, -CFG.tiltMax, CFG.tiltMax) - body.rotation.x) * blend(7, dt);
 
-    // Altitude clamp
-    root.position.y = clamp(
-      root.position.y + intent.climb * CFG.climbRate,
-      CFG.minAlt,
-      CFG.maxAlt,
-    );
+    const distance = CFG.camDist + Math.abs(forward) * 0.07;
+    const follow = blend(10, dt);
+    cam.position.x += (root.position.x - x * distance - cam.position.x) * follow;
+    cam.position.z += (root.position.z - z * distance - cam.position.z) * follow;
+    cam.position.y += (root.position.y + CFG.camHeight - cam.position.y) * follow;
+  }
 
-    // Banking and pitching
-    const targetBank = -intent.turn * CFG.tiltMax * 1.5;
-    body.rotation.z += (targetBank - body.rotation.z) * 0.15;
-
-    const targetPitch = intent.climb * CFG.tiltMax * 0.7;
-    body.rotation.x += (targetPitch - body.rotation.x) * 0.15;
-
-    const localFwdSpeed = vel.x * fwd.x + vel.z * fwd.z;
-    const speedPitch =
-      clamp(localFwdSpeed / CFG.maxSpeed, -0.5, 0.5) * CFG.tiltMax * 0.3;
-    body.rotation.x += speedPitch * 0.1;
-
-    // Smooth chase camera trailing
-    const behind = new B.Vector3(
-      root.position.x - fwd.x * CFG.camDist,
-      root.position.y + CFG.camHeight,
-      root.position.z - fwd.z * CFG.camDist,
-    );
-    cam.position = B.Vector3.Lerp(cam.position, behind, CFG.camLerp);
-    cam.setTarget(root.position.clone());
+  function update(intent, elapsed) {
+    // Bound catch-up after a hidden tab or a long shader compilation.
+    const dt = Math.min(elapsed, 0.15);
+    const steps = Math.ceil(dt * 120);
+    for (let i = 0; i < steps; i++) step(intent, dt / steps);
+    cam.setTarget(root.position);
   }
 
   return {
@@ -132,6 +122,9 @@ export async function createDrone(scene) {
       root.rotation.y = 0;
       body.rotation.set(0, 0, 0);
       vel.set(0, 0, 0);
+      yawSpeed = 0;
+      cam.position.set(0, CFG.startAlt + CFG.camHeight, -CFG.camDist);
+      cam.setTarget(root.position);
     },
   };
 }

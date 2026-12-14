@@ -41,7 +41,7 @@ export async function startGame() {
     score: 0,
     startedAt: 0,
     over: false,
-    cooldown: 0, // frames to ignore pickup/drop right after one happens
+    cooldown: 0, // earliest next delivery or pickup (ms)
     phase: "toDrop", // "toDrop" (carrying to a pad) | "toBase" (returning)
   };
 
@@ -51,7 +51,7 @@ export async function startGame() {
     state.phase = "toDrop";
     drone.setCarrying(true);
     hud.setCard(state.score + 1, CFG.target, "DELIVER TO", "#" + houseNumber);
-    state.cooldown = 30;
+    state.cooldown = performance.now() + 500;
   }
 
   // Drop the carton at the pad; then send the pilot back to base.
@@ -63,7 +63,7 @@ export async function startGame() {
     if (state.score >= CFG.target) { end(true); return; }
     state.phase = "toBase";
     hud.setCard(state.score + 1, CFG.target, "RETURN TO BASE", "BASE 1");
-    state.cooldown = 30;
+    state.cooldown = performance.now() + 500;
   }
 
   function begin() {
@@ -87,7 +87,7 @@ export async function startGame() {
 
     if (!state.over) {
       const intent = controls.sample();
-      drone.update(intent);
+      drone.update(intent, engine.getDeltaTime() / 1000);
       mission.pulse(now);
 
       // distance + LIVE homing bearing to this leg's target (drop pad, or base)
@@ -98,8 +98,7 @@ export async function startGame() {
       const overTarget = dist <= radius;
       const lowEnough = drone.position.y <= CFG.landAlt;
 
-      if (state.cooldown > 0) state.cooldown--;
-      else if (overTarget && lowEnough) {
+      if (now >= state.cooldown && overTarget && lowEnough) {
         if (state.phase === "toDrop") deliver();
         else pickUp();
       }

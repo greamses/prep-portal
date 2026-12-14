@@ -22,7 +22,7 @@ export function createControls(sticks = {}) {
 
   const onDown = (e) => { if (CODES.has(e.code)) { keys[e.code] = true; e.preventDefault(); } };
   const onUp = (e) => { if (CODES.has(e.code)) { keys[e.code] = false; e.preventDefault(); } };
-  const onBlur = () => { for (const k in keys) keys[k] = false; };
+  const onBlur = () => { left?.reset(); right?.reset(); for (const k in keys) keys[k] = false; };
 
   window.addEventListener("keydown", onDown, { passive: false });
   window.addEventListener("keyup", onUp, { passive: false });
@@ -31,7 +31,7 @@ export function createControls(sticks = {}) {
   const clamp1 = (v) => (v < -1 ? -1 : v > 1 ? 1 : v);
 
   function sample() {
-    const kbTurn = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+    const kbTurn = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
     const kbThrust = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
     const kbClimb = (keys.ArrowUp ? 1 : 0) - (keys.ArrowDown ? 1 : 0);
 
@@ -39,7 +39,7 @@ export function createControls(sticks = {}) {
     const ly = left ? left.value.y : 0;
     const ry = right ? right.value.y : 0;
 
-    intent.turn = clamp1(kbTurn + lx);
+    intent.turn = clamp1(kbTurn + lx * (0.45 + 0.55 * lx * lx));
     intent.thrust = clamp1(kbThrust - ly); // stick up (−y) = forward
     intent.climb = clamp1(kbClimb - ry); // stick up (−y) = ascend
     return intent;

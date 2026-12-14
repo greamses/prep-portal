@@ -11,12 +11,10 @@ export const CFG = {
   worldSize: 400, // ground is worldSize × worldSize (Babylon units)
   metresPerUnit: 5, // 1 unit = 5 m, so distances read like a real map
 
-  // ── drone flight (per-frame, tuned around 60fps) ──────────────────────────
-  yawRate: 1.7, // deg per frame while holding A/D  (turn speed)
-  accel: 0.018, // forward/back thrust
-  maxSpeed: 0.85, // top horizontal speed (units/frame)
-  drag: 0.94, // velocity retained each frame (air resistance)
-  climbRate: 0.35, // altitude change per frame on ↑/↓
+  // Assisted flight in world units per second
+  yawRate: 135,
+  maxSpeed: 39,
+  climbRate: 11,
   minAlt: 3, // hard floor (drone can't sink into the ground)
   maxAlt: 60, // ceiling
   startAlt: 14,
@@ -26,7 +24,6 @@ export const CFG = {
   // ── camera (chase) ────────────────────────────────────────────────────────
   camDist: 22, // distance behind the drone (pulled back to suit the larger aircraft)
   camHeight: 9, // camera height above the drone
-  camLerp: 0.08, // how snappily the camera follows (0..1)
 
   // ── mission ─────────────────────────────────────────────────────────────
   target: 6, // packages to deliver to win
@@ -42,7 +39,7 @@ export const CFG = {
   // ── look ──────────────────────────────────────────────────────────────────
   sky: "#bfe4ff",
   fog: "#d6ecff",
-  fogD: 0.0016,
+  fogD: 0.0036,
   ground: "#5c6b7a",
   grid: "#7f93a6",
   depot: "#f0a868",

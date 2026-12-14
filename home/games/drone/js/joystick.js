@@ -12,12 +12,12 @@ export function createJoystick(ring, knob) {
   const RADIUS = 40; // px the knob can travel from centre
   const DEAD = 5; // px before movement registers
   const vec = { x: 0, y: 0 };
-  let active = false;
+  let pointer = null;
 
   const recenter = () => { knob.style.transform = "translate(0px, 0px)"; };
 
   const reset = () => {
-    active = false;
+    pointer = null;
     vec.x = 0;
     vec.y = 0;
     ring.classList.remove("dr-dragging");
@@ -25,7 +25,7 @@ export function createJoystick(ring, knob) {
   };
 
   const onMove = (e) => {
-    if (!active) return;
+    if (pointer !== e.pointerId) return;
     const r = ring.getBoundingClientRect();
     const vx = e.clientX - (r.left + r.width / 2);
     const vy = e.clientY - (r.top + r.height / 2);
@@ -33,23 +33,26 @@ export function createJoystick(ring, knob) {
     const k = Math.min(1, RADIUS / (dist || 1));
     knob.style.transform = `translate(${vx * k}px, ${vy * k}px)`;
     if (dist < DEAD) { vec.x = 0; vec.y = 0; return; }
-    vec.x = Math.max(-1, Math.min(1, vx / RADIUS));
-    vec.y = Math.max(-1, Math.min(1, vy / RADIUS));
+    const amount = Math.min(1, (dist - DEAD) / (RADIUS - DEAD));
+    vec.x = amount * vx / dist;
+    vec.y = amount * vy / dist;
   };
 
   const onDown = (e) => {
     e.preventDefault();
-    active = true;
+    if (pointer !== null) return;
+    pointer = e.pointerId;
     ring.classList.add("dr-dragging");
     ring.setPointerCapture?.(e.pointerId);
     onMove(e);
   };
 
+  const release = (e) => { if (pointer === e.pointerId) reset(); };
   ring.addEventListener("pointerdown", onDown);
   ring.addEventListener("pointermove", onMove);
-  ring.addEventListener("pointerup", reset);
-  ring.addEventListener("pointercancel", reset);
-  ring.addEventListener("lostpointercapture", reset);
+  ring.addEventListener("pointerup", release);
+  ring.addEventListener("pointercancel", release);
+  ring.addEventListener("lostpointercapture", release);
 
   return { value: vec, reset };
 }
