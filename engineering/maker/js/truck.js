@@ -14,6 +14,7 @@ export const PIECES = {
   bed: box(9.4, 6, 2.6),
   cab: box(4.6, 6, 4.8),
   wheels: { r: WHEEL, two: true },
+  fin: { w: 6.5, h: 4, foot: 3, free: true }, // a shape of your own
 };
 
 /* ── where everything goes, on the truck ─────────────────────────
@@ -30,12 +31,15 @@ export const PLACES = {
   axle0: [AXLE.x[0], AXLE.y, 0], axle1: [AXLE.x[1], AXLE.y, 0],
   wheel0: [AXLE.x[0], AXLE.y, -4.15], wheel1: [AXLE.x[0], AXLE.y, 4.15], wheel2: [AXLE.x[1], AXLE.y, -4.15], wheel3: [AXLE.x[1], AXLE.y, 4.15],
   motor: [MOTOR.x, MOTOR.y, MOTOR.z], battery: [1.2, -CARD / 2 - 0.85, -0.6], switch: [1.2, -CARD / 2 - 0.3, 2.4],
-  bed: [-3.6, CARD, 0], cab: [5.7, CARD / 2 + 4.8, 0],
+  bed: [-3.6, CARD, 0], cab: [5.7, CARD / 2 + 4.8, 0], fin: [5.5, CARD + 4.85, 0],
 };
 /* glue goes on in blobs: where each joint wants them */
+/* the fin, if somebody has an old truck without one of their own */
+export const FIN = [[-2.4, 0], [2.4, 0], [1.4, 1.3], [0.2, 2.3], [-0.8, 2.4], [-1.8, 1.5]];
 export const SPOTS = {
   straws: [-5.5, 5.5].flatMap((x) => [-2, 0, 1.7].map((z) => [x + 0.35, -CARD / 2 - 0.12, z])),
   bed: [[-8.3, 0.2, -2.6], [1.1, 0.2, -2.6], [-8.3, 0.2, 2.6], [1.1, 0.2, 2.6]],
+  fin: [[4.6, 5.2, -0.3], [6.4, 5.2, -0.3]],
   cab: [[3.4, 0.2, -2.7], [8, 0.2, -2.7], [3.4, 0.2, 2.7], [8, 0.2, 2.7]],
 };
 export const SCREWS = [[MOTOR.x - 0.1, -CARD / 2 - 0.1, -0.55], [MOTOR.x - 0.1, -CARD / 2 - 0.1, 2.65]];
@@ -69,10 +73,14 @@ export function judge(wires) {
    kind: cut · punch · place (things dragged on) · glue · screw · choose · strip · wire · fold · test
    up: the truck stands on its wheels (false: on its back, to work underneath) */
 export const STEPS = [
-  { id: "cut-chassis", kind: "cut", piece: "chassis", tool: "knife", title: "Cut the chassis", say: "Run the craft knife along the pencil line, all the way round. Keep your other hand behind the blade.", why: "The chassis is the flat base that everything else is fixed to." },
-  { id: "cut-bed", kind: "cut", piece: "bed", tool: "knife", title: "Cut out the load bed", say: "Cut round the cross shape. Do not cut the dashed lines: those are for folding.", why: "A flat shape that folds up into a box is called a net." },
-  { id: "cut-cab", kind: "cut", piece: "cab", tool: "knife", title: "Cut out the cab", say: "Another net, taller this time. Cut the outside line only.", why: "Five faces and no bottom: the chassis will be its floor." },
-  { id: "cut-wheels", kind: "cut", piece: "wheels", tool: "scissors", title: "Cut the wheels", say: "Cut round both circles with the scissors. The card is doubled, so two cuts make four wheels.", why: "Scissors follow a curve better than a knife. The rounder the wheel, the smoother the ride." },
+  { id: "draw-chassis", added: true, kind: "draw", piece: "chassis", tool: "pencil", title: "Mark out the chassis", say: "Draw the rectangle on the plan. Put the ruler on the card and run the pencil along its edge; a set square gives you true corners.", why: "Measure twice, cut once. Draw the lines a little too long if you like: only what they close in is cut out." },
+  { id: "cut-chassis", kind: "cut", piece: "chassis", tool: "knife", title: "Cut the chassis", say: "Press on a pencil line and the knife runs along the steel rule, or pull the blade along it yourself. The first stroke scores the card, the second goes through.", why: "The chassis is the flat base that everything else is fixed to." },
+  { id: "draw-bed", added: true, kind: "draw", piece: "bed", tool: "pencil", title: "Mark out the load bed", say: "Draw this net: the middle first, then a side on each edge. The dashed lines are drawn too, but they will be folded.", why: "A flat shape that folds up into a box is called a net. Long lines that run right across save you measuring twice." },
+  { id: "cut-bed", kind: "cut", piece: "bed", tool: "knife", title: "Cut out the load bed", say: "Press on a pencil line and the knife runs along the steel rule, or pull the blade along it yourself. The first stroke scores the card, the second goes through. Leave the fold lines alone.", why: "Cut a fold line and that side falls off." },
+  { id: "draw-cab", added: true, kind: "draw", piece: "cab", tool: "pencil", title: "Mark out the cab", say: "Another net, taller this time. Draw its middle, its four sides and the folds.", why: "Five faces and no bottom: the chassis will be its floor." },
+  { id: "cut-cab", kind: "cut", piece: "cab", tool: "knife", title: "Cut out the cab", say: "Press on a pencil line and the knife runs along the steel rule, or pull the blade along it yourself. The first stroke scores the card, the second goes through. Cut the outside lines only." },
+  { id: "draw-wheels", added: true, kind: "draw", piece: "wheels", tool: "compass", title: "Mark out the wheels", say: "Put the compass needle on the card and drag outward until it is open 1.9 cm. Draw two circles that do not touch.", why: "The distance from the middle to the edge is the radius. A compass keeps it the same all the way round." },
+  { id: "cut-wheels", kind: "cut", piece: "wheels", tool: "scissors", title: "Cut the wheels", say: "Press on a circle and the scissors follow it round, or lead them yourself. The card is doubled, so two cuts make four wheels.", why: "Scissors follow a curve better than a knife. The rounder the wheel, the smoother the ride." },
   { id: "punch", kind: "punch", count: 4, tool: "punch", title: "Punch the axle holes", say: "Press the hole punch on the cross in the middle of each wheel.", why: "If the hole is off the centre, the wheel goes up and down as it turns." },
   { id: "straws", kind: "place", things: ["straw0", "straw1"], tool: "hand", title: "Lay the straws", say: "The chassis is on its back. Drag the two straws onto the marks.", why: "The axles turn inside the straws: smooth plastic makes a good bearing." },
   { id: "glue-straws", kind: "glue", joint: "straws", tool: "glue", title: "Glue the straws", say: "Put a blob of hot glue on each ring. The tip is hot, so fingers off.", why: "Three blobs hold much better than one." },
@@ -89,8 +97,12 @@ export const STEPS = [
   { id: "glue-bed", kind: "glue", joint: "bed", tool: "glue", up: true, title: "Glue the bed", say: "A blob of glue on each corner.", why: "The bed carries the load, so it needs a good joint." },
   { id: "fold-cab", kind: "fold", piece: "cab", tool: "hand", up: true, title: "Fold the cab", say: "Tap each side to fold it." },
   { id: "cab", kind: "place", things: ["cab"], tool: "hand", up: true, title: "Put the cab on", say: "Drag the cab onto the front." },
-  { id: "glue-cab", kind: "glue", joint: "cab", tool: "glue", up: true, title: "Glue the cab", say: "A blob on each corner, and your truck is built.", why: "The bumps on the track will find out any weak joint." },
-  { id: "test", kind: "test", tool: "hand", up: true, title: "Drive it", say: "Press the switch and watch it go. Load it up, change the gears, and try the ramp again." },
+  { id: "glue-cab", kind: "glue", joint: "cab", tool: "glue", up: true, title: "Glue the cab", say: "A blob on each corner.", why: "The bumps on the track will find out any weak joint." },
+  { id: "draw-fin", added: true, kind: "draw", piece: "fin", tool: "pencil", up: true, title: "Design a roof fin", say: "This one is yours to design. Draw a straight side to glue it by, and curve the rest with the French curve.", why: "A French curve holds many bends in one shape. Slide it round until a part of it fits the curve you want." },
+  { id: "cut-fin", added: true, kind: "cut", piece: "fin", tool: "scissors", up: true, title: "Cut out your fin", say: "Press on your line and the scissors follow it round." },
+  { id: "fin", added: true, kind: "place", things: ["fin"], tool: "hand", up: true, title: "Fit your fin", say: "Drag the fin onto the roof of the cab." },
+  { id: "glue-fin", added: true, kind: "glue", joint: "fin", tool: "glue", up: true, title: "Glue the fin", say: "A blob at each end, and your truck is built." },
+  { id: "test", kind: "test", tool: "hand", up: true, title: "Drive it", say: "Turn the key, then press the right-hand pedal to go and the left one to stop. Load it up, change the gears, and try the ramp again.", why: "The pedal switches the motor on and off many times a second. The longer it is on each time, the faster it turns." },
 ];
 export const stepAt = (id) => STEPS.findIndex((s) => s.id === id);
 
@@ -108,7 +120,7 @@ export const LOAD = { each: 0.1, most: 6 };
 const BODY = 0.25, G = 9.8, STALL = 0.95, FREE = 64; // the motor's push at the wheels (N) standing still, and its speed (cm/s) with no load, 1:1
 export const newRun = () => ({ x: 0, v: 0, turned: 0, lost: {}, slipped: false, stuck: 0 });
 /**
- * One moment of driving. t: { spin (−1..1), gear, load (blocks), glue: { bed, cab, straws } (share of blobs), round (0..1) }
+ * One moment of driving. t: { spin (−1..1, already less for a pedal half pressed), brake (0..1), gear, load (blocks), glue: { bed, cab, straws } (share of blobs), round (0..1) }
  * r is changed. → what happened: "bed", "cab" (came off), "stall", "flag", "back", or null.
  */
 export function roll(r, dt, t) {
@@ -118,7 +130,7 @@ export function roll(r, dt, t) {
   // a motor pushes hardest when it is held still, and not at all at its top speed
   const free = (FREE / ratio) * push, engine = push ? STALL * ratio * (push - r.v / (FREE / ratio)) : 0;
   const hill = -m * G * Math.sin(lean);
-  const rub = m * G * (0.035 + (1 - t.round) * 0.05) + (push ? 0 : 0.12 * ratio ** 0.5); // switched off, the motor drags on the wheels
+  const rub = m * G * (0.035 + (1 - t.round) * 0.05) + (push ? 0 : 0.12 * ratio ** 0.5 + 0.006 * ratio * Math.abs(r.v)) + (t.brake || 0) * 1.6; // switched off, the motor drags on the wheels
   let f = engine + hill;
   if (Math.abs(r.v) < 0.4 && Math.abs(f) <= rub) { r.v = 0; f = 0; } else f -= Math.sign(r.v || f) * rub;
   r.v += (f / m) * 100 * dt;

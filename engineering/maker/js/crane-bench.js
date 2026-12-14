@@ -3,6 +3,8 @@
 import { UI } from "/utils/components/ui-icons.js";
 import { holds } from "./cut.js";
 import * as R from "./crane.js";
+import { panel } from "./console.js";
+import { hum } from "./sound.js";
 
 const SVG = `<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M8 34h22v4H8z" fill="#8a5f33"/><path d="M15 12h8v22h-8z" fill="#c9995f" stroke="#8a5f33" stroke-width="2"/><path d="M15 12l8 11M23 12l-8 11M15 23l8 11M23 23l-8 11" stroke="#8a5f33" stroke-width="1.4"/><path d="M4 6h40v6H4z" fill="#dfb783" stroke="#8a5f33" stroke-width="2"/><path d="M3 12h8v7H3z" fill="#868e96"/><circle cx="39" cy="12" r="2.6" fill="#f2b705"/><path d="M39 14v8" stroke="#2a2723" stroke-width="1.8"/><path d="M34 24h10v9H34z" fill="#e8590c"/></svg>`;
 
@@ -17,7 +19,7 @@ export const crane = {
   create(k) {
     const { T, V, B } = k;
     const now = () => k.now, state = () => k.state;
-    let c = null, held = {}, litter = [], upright = true, shown = 0;
+    let c = null, sticks = { turn: 0, slide: 0, wind: 0 }, cab = null, litter = [], upright = true, shown = 0;
 
     /* ── the string: from the spool, along the arm, over the trolley's pulley and down ── */
     const spoolTop = () => V(R.PLACES.spool[0], R.PLACES.spool[1] + R.SPOOL, R.LINE_Z);
@@ -51,10 +53,10 @@ export const crane = {
     /* ── working it ── */
     const share = (j) => k.count(j)[0] / k.count(j)[1];
     const setup = () => ({ rig: state().rig || "one", blocks: state().blocks, coins: state().coins, glue: { tower: share("tower"), jib: share("jib") } });
-    const sweep = () => { litter.forEach((n) => n.dispose(false, false)); litter = []; };
+    const sweep = () => { hum(0); litter.forEach((n) => n.dispose(false, false)); litter = []; };
     function start() {
       const n = now();
-      held = {};
+      sticks = { turn: 0, slide: 0, wind: 0 };
       if (n.fallen) { sweep(); k.rebuild(); return; }
       c = R.newLift();
       upright = R.drive(state().wires, 1).spin > 0;
@@ -86,6 +88,8 @@ export const crane = {
       k.body.rotationQuaternion = q;
       k.body.position = V(0, R.STAND, 0).add(pivot).subtract(rotate(q, pivot));
       const grams = Math.round(state().blocks * R.CRATE.each * 1000);
+      cab?.screen.set([`${grams} g`, `${Math.round(c.trolley + R.TROLLEY.r)} cm`, `${Math.max(0, c.held ? c.crate[2] : c.hook - 0.6).toFixed(0)} cm`], c.strain || 0);
+      cab?.let.set(c.held);
       k.dash(`${grams} g   ${c.strain ? `${Math.min(199, Math.round(c.strain * 100))}% to tipping` : c.held ? "on the hook" : "hook empty"}`);
     }
     const rotate = (q, v) => { const out = new B.Vector3(); v.rotateByQuaternionToRef(q, out); return out; };
@@ -98,11 +102,12 @@ export const crane = {
       jib: ["The arm has come off! Its joint had too little glue for that load. Take it back and glue it properly.", "warn"],
     };
     function work(dt) {
-      const n = now(), on = { wind: held.up ? 1 : held.down ? -1 : 0, turn: (held.left ? 1 : 0) - (held.right ? 1 : 0), slide: (held.out ? 1 : 0) - (held.in ? 1 : 0) };
-      n.rocker.set(on.wind);
-      const spin = on.wind ? n.spins[on.wind] ??= R.drive(state().wires, on.wind).spin : 0;
+      const n = now(), on = sticks, way = Math.sign(on.wind);
+      n.rocker.set(way);
+      const raw = way ? (n.spins[way] ??= R.drive(state().wires, way).spin) : 0, spin = Math.sign(raw) * Math.min(0.8, Math.abs(raw)) * Math.abs(on.wind); // a little push, a little speed
       const what = R.work(c, dt, { ...on, wind: spin }, setup());
       show();
+      hum(spin ? 0.25 + 0.6 * Math.abs(on.wind) : on.turn || on.slide ? 0.12 : 0, spin > 0 && c.held ? state().blocks / 8 : 0);
       Object.keys(c.done).forEach(k.pass);
       if (what === "tip") topple();
       if (what === "jib") loseJib();
@@ -113,7 +118,7 @@ export const crane = {
     function topple() {
       const n = now(), from = c.tip, [hx, hz] = R.hookAt(c), far = Math.hypot(hx, hz), ux = hx / far, uz = hz / far, edge = Math.min(7.5 / Math.max(Math.abs(ux), 1e-6), 6 / Math.max(Math.abs(uz), 1e-6)), pivot = V(ux * edge, -R.STAND, uz * edge), top = n.crate.position.clone();
       n.fallen = true;
-      held = {};
+      sticks = { turn: 0, slide: 0, wind: 0 };
       k.move(0.8, (t) => {
         const q = B.Quaternion.RotationAxis(V(uz, 0, -ux), from + (1.35 - from) * t * t);
         k.body.rotationQuaternion = q;
@@ -124,7 +129,7 @@ export const crane = {
     function loseJib() {
       const n = now();
       n.fallen = true;
-      held = {};
+      sticks = { turn: 0, slide: 0, wind: 0 };
       n.string?.dispose();
       const loose = [n.jib.node, n.motor.node, n.spool.node, n.trolley.node, n.tray.node, n.hook.node];
       loose.forEach((x, i) => { litter.push(x); k.toss(x, (p) => V(p.x * 0.8 + i * 0.8, i ? 1.1 : 1, p.z + (i % 2 ? 6 : -7) - i * 0.4), i, 0.5); });
@@ -132,7 +137,19 @@ export const crane = {
       n.screwNodes?.forEach((x) => x.setEnabled(false));
       n.blobs?.jib?.forEach((x) => x.setEnabled(false));
     }
-    const hold = (id) => ({ down() { if (!c || c.over) return k.say("Stand it up again first.", "warn"); held[id] = true; k.wake(); }, up() { delete held[id]; } });
+    const push = (which) => {
+      if (c && c.over && Object.values(which).some(Boolean)) return k.say("Stand it up again first.", "warn");
+      Object.assign(sticks, which);
+      k.wake();
+    };
+    function unhook() {
+      if (!c?.held) return k.say("There is nothing on the hook. Let it down onto the crate.", "warn");
+      if (!R.unhook(c)) return k.say("Set it down on something first.", "warn");
+      show();
+      k.wake();
+      Object.keys(c.done).forEach(k.pass);
+      k.say(c.crate[2] > 1 ? "Delivered! The crate stands on the platform." : "The crate is off the hook.", "good");
+    }
 
     const LOW = { target: [0, 1.4, -2.2], alpha: -Math.PI / 2, beta: 0.78, across: 11.5, deep: 8 };
     const HIGH = { target: [1.5, 8.2, -1.5], alpha: -Math.PI / 2 + 0.16, beta: 1.08, across: 13.5, deep: 11 };
@@ -231,29 +248,23 @@ export const crane = {
       start, sweep,
       tick(dt) {
         if (!c || c.over || !now().crate) return false;
-        const busy = Object.keys(held).length || c.tip > 0 || (c.strain > 1);
-        if (!busy) { if (now().resting !== true) { now().resting = true; now().rocker?.set(0); } return false; }
+        const busy = Object.values(sticks).some(Boolean) || c.tip > 0 || (c.strain > 1);
+        if (!busy) { if (now().resting !== true) { now().resting = true; now().rocker?.set(0); hum(0); } return false; }
         now().resting = false;
         for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.025)); i < n && !c.over; i++) work(dt / n);
         return true;
       },
-      hotkeys: { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" },
+      /* a crane driver's cab: a stick for each hand and the load's own gauge between them */
+      console(host) {
+        const p = panel(host, "Crane controls");
+        sticks = { turn: 0, slide: 0, wind: 0 };
+        p.stick({ name: "Left stick: turn the crane, and run the trolley out and in", label: "turn + trolley", keys: { a: "left", d: "right", w: "up", s: "down" }, on: (x, y) => push({ turn: -x, slide: y }) });
+        cab = { screen: p.screen({ rows: ["load", "reach", "height"], bar: true }) };
+        cab.let = p.button({ name: "Let go of the crate", label: "let go", icon: UI.dropPoint, key: " ", press: unhook });
+        p.stick({ name: "Right stick: hook up and down", label: "hook", x: false, keys: { ArrowUp: "up", ArrowDown: "down" }, on: (x, y) => push({ wind: y }) });
+        return p;
+      },
       keys: () => [
-        { id: "up", icon: UI.arrowUp, name: "Wind up (hold)", hold: hold("up") },
-        { id: "down", icon: UI.arrowDown, name: "Let down (hold)", hold: hold("down") },
-        { id: "left", icon: UI.rotateLeft, name: "Turn left (hold)", hold: hold("left") },
-        { id: "right", icon: UI.rotateRight, name: "Turn right (hold)", hold: hold("right") },
-        { id: "in", icon: UI.arrowLeft, name: "Trolley in (hold)", hold: hold("in") },
-        { id: "out", icon: UI.arrowRight, name: "Trolley out (hold)", hold: hold("out") },
-        { id: "unhook", icon: UI.dropPoint, name: "Unhook the crate", off: !c?.held, press() {
-          if (!c.held) return;
-          if (!R.unhook(c)) return k.say("Set it down on something first.", "warn");
-          show();
-          k.wake();
-          Object.keys(c.done).forEach(k.pass);
-          k.drawKeys();
-          k.say(c.crate[2] > 1 ? "Delivered! The crate stands on the platform." : "The crate is off the hook.", "good");
-        } },
         { id: "load", icon: UI.box, name: "Change the load", press() {
           const s = state();
           s.blocks = s.blocks >= R.CRATE.most ? 1 : s.blocks + 1;

@@ -903,10 +903,11 @@ export const PAGES = [
     section: "engineering",
     name: "Maker Workshop",
     title: "Build a Cardboard Truck or Crane: 3D Maker Workshop",
-    desc: "Cut and fold cardboard, glue, screw and wire the parts, and build a motor truck or a working crane. Then drive it up a ramp or lift a load with pulleys.",
+    desc: "Measure, draw, cut and fold cardboard, then glue, screw and wire a motor truck or a working crane. Drive it with pedals or work it from the crane's cab.",
     intro:
-      "A workshop on the screen, with a cutting mat and real tools. Follow the pencil lines with the craft knife, fold the nets into boxes, glue, screw and wire the parts together, and test what you have made. A weak joint comes apart, the wrong gears stall on the ramp, and a crane without a counterweight tips over, so you can find out why and mend it.",
+      "A workshop on the screen, with a cutting mat and real tools. Draw each piece from its plan with a ruler, set squares, a protractor, a compass and a French curve, cut along your own lines, fold the nets into boxes, glue, screw and wire the parts together, and test what you have made. A weak joint comes apart, the wrong gears stall on the ramp, and a crane without a counterweight tips over, so you can find out why and mend it.",
     points: [
+      "Measuring and marking out from a plan, in centimetres",
       "Nets: how a flat shape folds up into a box",
       "Axles and bearings that let wheels turn freely",
       "Gear ratios: trading speed for pulling power",
