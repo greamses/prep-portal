@@ -206,37 +206,48 @@ function qualityMenu(a){
 let requestMesh,heartFallback=false
 async function requestLayer(key){
  if(!requestMesh)return
- if(!await requestMesh(key)&&key==='heart'&&!heartFallback){
+ const result=await requestMesh(key)
+ if(result===false&&key==='heart'&&!heartFallback){
   heartFallback=true
-  try{heart(await loadModel('whole'));updateGeometry([by('Heart')])}catch{}
+  try{
+   const data=await loadModel('whole')
+   if(!requestMesh.ready?.('heart')){heart(data);updateGeometry([by('Heart')])}
+  }catch{heartFallback=false}
  }
 }
 function demand(){
  if(!requestMesh)return
- if(mode==='foot'||sel?.foot||region.endsWith(' foot')||sys===2)requestLayer('feet')
- if(mode==='foot'){requestLayer('body');requestLayer('systems');return}
- if(mode==='hand'||sel?.hand||region.endsWith(' hand')||sys===2)requestLayer('hands')
- if(mode==='hand'){requestLayer('body');requestLayer('systems');return}
- if(mode==='face'||sel?.face){requestLayer('pinna');requestLayer('face')}
- if(mode==='hearing'||mode==='earDetail'||sel?.name.endsWith('outer ear'))requestLayer('pinna')
- if(['mouth','tooth','ocular','hearing','earDetail'].includes(mode))requestLayer('studies')
- if(sel?.mode==='heart'||sys===3)requestLayer('heart')
- if(sys===2||sel?.bundle)requestLayer('systems')
- if(sys&&![2,3].includes(sys)&&!['hearing','earDetail','ocular','mouth','tooth'].includes(mode))requestLayer('body')
+ const keys=new Set()
+ const add=(...names)=>names.forEach(name=>keys.add(name))
+ if(mode==='foot'||mode==='hand')add('body','systems',mode==='foot'?'feet':'hands')
+ else if(mode==='face')add('face','pinna')
+ else if(mode==='hearing'||mode==='earDetail')add('pinna','studies')
+ else if(['mouth','tooth','ocular'].includes(mode))add('studies')
+ else if(mode==='focus'||mode==='body'||mode==='motion'){
+  if(mode==='body'&&!sys&&!lite)add('body','systems')
+  const visible=mode==='body'&&sys?shown:sel?[sel]:[]
+  for(const p of visible){
+   if(p.name.endsWith('outer ear')||p.name.endsWith('auricle'))add('pinna')
+   else if(p.face)add('face')
+   else if(p.mode==='heart')add('heart')
+   else if(p.hand||p.foot)add('body','systems',p.hand?'hands':'feet')
+   else if(p.bundle)add('systems')
+   else add('body')
+  }
+  if(mode==='motion')add('body')
+ }
+ requestMesh.retain?.(keys)
+ return Promise.all(Array.from(keys,requestLayer))
 }
 async function enhance(){
  try{
   if(typeof DecompressionStream!=='undefined'){
-   const {loader}=await import('./blender.js?v=4')
-   requestMesh=loader(parts,ears,updateGeometry)
+   const {loader}=await import('./blender.js?v=5')
+   requestMesh=loader(parts,ears,updateGeometry,lite?0:quality==='Ultra'?4:1)
   }
  }catch(error){console.warn('Blender assets unavailable',error)}
  requestMesh??=async()=>false
- demand()
- if(!lite){
-  for(const key of ['body','systems','hands','feet','pinna','face','heart'])await requestLayer(key)
-  if(quality==='Ultra')await requestLayer('studies')
- }
+ await demand()
 }
 let targets=[],target=0,isolated=false
 function buildStudy(){
@@ -424,6 +435,7 @@ if(mode!=='mouth'&&mode!=="ocular"&&sys===2&&!sel){button(a,"Try elbow movement"
 if(mode!=="ocular"&&(sys===1||sys===2))regionMenu(a)
 if(mode==='body'&&[0,1,2].includes(sys)&&!sel)button(a,'Hands & wrists',()=>openHand(region.startsWith('Left')?'Left':'Right'))
 if(mode==='body'&&[0,1,2].includes(sys)&&!sel)button(a,'Feet & ankles',()=>openFoot(region.startsWith('Left')?'Left':'Right'))
+if(sel?.mode==='bone'||(!sel&&mode==='body'&&[0,1].includes(sys))){let link=document.createElement('a');link.href='micro/index.html';link.textContent='Compact bone microscope';a.append(link)}
 if(mode==='body'&&!sys&&!sel)qualityMenu(a)
 demand()
 let list=$('index');list.replaceChildren()
