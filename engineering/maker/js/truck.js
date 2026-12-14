@@ -2,8 +2,8 @@
    build, what is joined to what, and how it drives. Nothing here knows about the screen, so
    it can all be checked in node. Lengths are centimetres, masses kilograms. */
 import { simulate, setSupplies } from "../../circuit-bench/js/circuit.js";
+import { CARD } from "./cut.js";
 
-export const CARD = 0.3; // how thick the cardboard is
 export const WHEEL = 1.9;
 
 /* ── the pieces ──────────────────────────────────────────────────
@@ -13,62 +13,8 @@ export const PIECES = {
   chassis: { w: 17, d: 6.4 },
   bed: box(9.4, 6, 2.6),
   cab: box(4.6, 6, 4.8),
-  wheels: { r: WHEEL },
+  wheels: { r: WHEEL, two: true },
 };
-const rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-function netOutline({ w, d, h }) {
-  const x = w / 2, z = d / 2;
-  return [[-x, -z - h], [x, -z - h], [x, -z], [x + h, -z], [x + h, z], [x, z], [x, z + h], [-x, z + h], [-x, z], [-x - h, z], [-x - h, -z], [-x, -z]];
-}
-const ring = (cx, cz, r, n = 72) => Array.from({ length: n }, (_, i) => [cx + Math.cos((i / n) * Math.PI * 2) * r, cz + Math.sin((i / n) * Math.PI * 2) * r]);
-/** The lines to cut for a piece, each a closed loop of points on the sheet. */
-export function outlines(id) {
-  const p = PIECES[id];
-  if (id === "wheels") return [ring(-3.4, 0, p.r), ring(3.4, 0, p.r)];
-  return [p.net ? netOutline(p) : rect(-p.w / 2, -p.d / 2, p.w / 2, p.d / 2)];
-}
-/** Where a net is to be folded: [from, to]. */
-export function folds(id) {
-  const { w, d, net } = PIECES[id];
-  if (!net) return [];
-  const x = w / 2, z = d / 2;
-  return [[[-x, -z], [x, -z]], [[x, -z], [x, z]], [[x, z], [-x, z]], [[-x, z], [-x, -z]]];
-}
-
-/* ── cutting ─────────────────────────────────────────────────────
-   The line is a row of little marks. The blade cuts the marks it passes over while it keeps
-   near the line; how far it strays is remembered, and makes a rougher edge. */
-export function cutLine(points, gap = 0.2) {
-  const at = [];
-  points.forEach((p, i) => {
-    const q = points[(i + 1) % points.length], n = Math.max(1, Math.round(Math.hypot(q[0] - p[0], q[1] - p[1]) / gap));
-    for (let k = 0; k < n; k++) at.push([p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]);
-  });
-  return { at, cut: new Uint8Array(at.length), last: -1, strayed: 0, marks: 0 };
-}
-export const cutShare = (l) => l.cut.reduce((a, b) => a + b, 0) / l.cut.length;
-/** The blade is at (x, z). reach: how far from the line it may wander. → true if it cut something. */
-export function cutTo(l, x, z, reach) {
-  let best = -1, far = reach;
-  l.at.forEach((p, i) => { const d = Math.hypot(p[0] - x, p[1] - z); if (d < far) { far = d; best = i; } });
-  if (best < 0) { l.last = -1; return false; }
-  const n = l.at.length, was = l.last;
-  l.strayed += far;
-  l.marks++;
-  l.last = best;
-  let did = false;
-  const mark = (i) => { const k = (i + n) % n; if (!l.cut[k]) { l.cut[k] = 1; did = true; } };
-  mark(best);
-  if (was >= 0) {
-    // a quick stroke leaves gaps between two looks at the blade: all it passed is cut, the short way round
-    const on = (best - was + n) % n, back = (was - best + n) % n, most = Math.ceil(4 / 0.2);
-    if (on <= back && on <= most) for (let k = 1; k < on; k++) mark(was + k);
-    else if (back < on && back <= most) for (let k = 1; k < back; k++) mark(was - k);
-  }
-  return did;
-}
-/** 0 (ragged) to 1 (dead on the line). */
-export const neatness = (l, reach) => Math.max(0, Math.min(1, 1 - (l.marks ? l.strayed / l.marks : 0) / reach));
 
 /* ── where everything goes, on the truck ─────────────────────────
    x runs to the front, y up, z to the right-hand side; y = 0 is the middle of the chassis. */
@@ -100,6 +46,7 @@ export const TERMINALS = { // name, where it is, and the hole it stands for in t
   s1: { name: "one leg of the switch", at: [0.6, -0.95, 2.4], node: "a2" }, s2: { name: "the other leg of the switch", at: [1.8, -0.95, 2.4], node: "a4" },
   m1: { name: "the motor's red tag", at: [MOTOR.x - 0.4, MOTOR.y - 0.15, -0.75], node: "a10" }, m2: { name: "the motor's black tag", at: [MOTOR.x + 0.4, MOTOR.y - 0.15, -0.75], node: "a14" },
 };
+export const WIRES = 3;
 /** How the motor turns with these wires: 0 not at all, + forward, − backward; and whether the battery is shorted. */
 export function drive(wires, on = true) {
   setSupplies([{ id: "", kind: "board" }, { id: "", kind: "battery" }]);
@@ -110,24 +57,32 @@ export function drive(wires, on = true) {
   return { spin: r.short ? 0 : r.loads.get("M")?.spin || 0, short: !!r.short };
 }
 
+/** What is to be said of these wires: { ok, short, why } */
+export function judge(wires) {
+  const run = drive(wires), off = drive(wires, false);
+  if (run.short || off.short) return { short: true };
+  if (run.spin && off.spin) return { why: "The motor runs, but the switch cannot stop it: the current goes round without it. Put the switch in the loop." };
+  return { ok: !!run.spin };
+}
+
 /* ── the steps ───────────────────────────────────────────────────
-   kind: cut · punch · place (things dragged on) · glue · screw · gears · strip · wire · fold · test
+   kind: cut · punch · place (things dragged on) · glue · screw · choose · strip · wire · fold · test
    up: the truck stands on its wheels (false: on its back, to work underneath) */
 export const STEPS = [
   { id: "cut-chassis", kind: "cut", piece: "chassis", tool: "knife", title: "Cut the chassis", say: "Run the craft knife along the pencil line, all the way round. Keep your other hand behind the blade.", why: "The chassis is the flat base that everything else is fixed to." },
   { id: "cut-bed", kind: "cut", piece: "bed", tool: "knife", title: "Cut out the load bed", say: "Cut round the cross shape. Do not cut the dashed lines: those are for folding.", why: "A flat shape that folds up into a box is called a net." },
   { id: "cut-cab", kind: "cut", piece: "cab", tool: "knife", title: "Cut out the cab", say: "Another net, taller this time. Cut the outside line only.", why: "Five faces and no bottom: the chassis will be its floor." },
   { id: "cut-wheels", kind: "cut", piece: "wheels", tool: "scissors", title: "Cut the wheels", say: "Cut round both circles with the scissors. The card is doubled, so two cuts make four wheels.", why: "Scissors follow a curve better than a knife. The rounder the wheel, the smoother the ride." },
-  { id: "punch", kind: "punch", tool: "punch", title: "Punch the axle holes", say: "Press the hole punch on the cross in the middle of each wheel.", why: "If the hole is off the centre, the wheel goes up and down as it turns." },
+  { id: "punch", kind: "punch", count: 4, tool: "punch", title: "Punch the axle holes", say: "Press the hole punch on the cross in the middle of each wheel.", why: "If the hole is off the centre, the wheel goes up and down as it turns." },
   { id: "straws", kind: "place", things: ["straw0", "straw1"], tool: "hand", title: "Lay the straws", say: "The chassis is on its back. Drag the two straws onto the marks.", why: "The axles turn inside the straws: smooth plastic makes a good bearing." },
   { id: "glue-straws", kind: "glue", joint: "straws", tool: "glue", title: "Glue the straws", say: "Put a blob of hot glue on each ring. The tip is hot, so fingers off.", why: "Three blobs hold much better than one." },
   { id: "axles", kind: "place", things: ["axle0", "axle1"], tool: "hand", title: "Slide in the axles", say: "Drag a wooden skewer into each straw.", why: "The axle must turn freely, so no glue here." },
   { id: "wheels", kind: "place", things: ["wheel0", "wheel1", "wheel2", "wheel3"], tool: "hand", title: "Push on the wheels", say: "Drag a wheel onto each end of the axles.", why: "Wheel and axle turn together." },
   { id: "motor", kind: "place", things: ["motor"], tool: "hand", title: "Fit the motor", say: "Drag the motor onto its mark, beside the back axle.", why: "Its shaft has to lie alongside the axle for the gears to meet." },
-  { id: "screws", kind: "screw", tool: "screwdriver", title: "Screw the motor down", say: "Hold the screwdriver on each screw until it is tight.", why: "The motor pushes back on its bracket as it turns the wheels. Glue alone would let go." },
-  { id: "gears", kind: "gears", tool: "hand", title: "Choose the gears", say: "Tap the pair of gears you want on the motor and the axle. You can change them later.", why: "A small gear turning a big one is slower but stronger." },
+  { id: "screws", kind: "screw", at: "screws", tool: "screwdriver", title: "Screw the motor down", say: "Hold the screwdriver on each screw until it is tight.", why: "The motor pushes back on its bracket as it turns the wheels. Glue alone would let go." },
+  { id: "gears", kind: "choose", pick: "gears", tool: "hand", title: "Choose the gears", say: "Tap the pair of gears you want on the motor and the axle. You can change them later.", why: "A small gear turning a big one is slower but stronger." },
   { id: "power", kind: "place", things: ["battery", "switch"], tool: "hand", title: "Battery and switch", say: "Stick the battery and the switch onto their marks.", why: "The heavy battery sits low and in the middle, so the truck does not tip." },
-  { id: "strip", kind: "strip", tool: "strippers", title: "Strip the wires", say: "Nip both ends of each wire with the wire strippers.", why: "Plastic does not carry current. Only bare copper makes a joint." },
+  { id: "strip", kind: "strip", count: WIRES, tool: "strippers", title: "Strip the wires", say: "Nip both ends of each wire with the wire strippers.", why: "Plastic does not carry current. Only bare copper makes a joint." },
   { id: "wire", kind: "wire", tool: "hand", title: "Wire it up", say: "Drag from one terminal to another to join them. Battery + to the switch, the switch to the motor, and the motor back to battery −. Tap a wire to take it off.", why: "Current needs a whole loop to go round, with the switch in it." },
   { id: "fold-bed", kind: "fold", piece: "bed", tool: "hand", up: true, title: "Fold the load bed", say: "Tap each side to fold it up along the dashed line.", why: "Folded sides make thin card stiff." },
   { id: "bed", kind: "place", things: ["bed"], tool: "hand", up: true, title: "Put the bed on", say: "The truck is on its wheels now. Drag the bed onto the back." },
@@ -152,8 +107,6 @@ export function ground(x) {
 export const LOAD = { each: 0.1, most: 6 };
 const BODY = 0.25, G = 9.8, STALL = 0.95, FREE = 64; // the motor's push at the wheels (N) standing still, and its speed (cm/s) with no load, 1:1
 export const newRun = () => ({ x: 0, v: 0, turned: 0, lost: {}, slipped: false, stuck: 0 });
-/** How many blobs a joint needs before the bumps cannot shake it off. */
-export const holds = (blobs, all) => blobs >= Math.ceil(all * 0.6);
 /**
  * One moment of driving. t: { spin (−1..1), gear, load (blocks), glue: { bed, cab, straws } (share of blobs), round (0..1) }
  * r is changed. → what happened: "bed", "cab" (came off), "stall", "flag", "back", or null.

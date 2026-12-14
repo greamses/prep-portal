@@ -1,6 +1,10 @@
 /* What everything in the Maker Workshop looks like: the cutting mat, cardboard, the truck's
    pieces and parts, the tools, the test track. One unit is a centimetre. */
-import { CARD, WHEEL, PIECES, folds, GEARS, toothR, AXLE, MOTOR, TRACK, rise } from "./truck.js";
+import { CARD } from "./cut.js";
+import { WHEEL, PIECES as TRUCK, toothR, AXLE, TRACK, rise } from "./truck.js";
+import { PIECES as CRANE, SPOOL, TROLLEY, CRATE, PLATFORM, LINE_Z } from "./crane.js";
+
+const PIECES = { ...CRANE, ...TRUCK };
 
 export function createThings(stage) {
   const { B, scene, V, models } = stage, { mat } = models;
@@ -83,7 +87,7 @@ export function createThings(stage) {
   }
 
   /* ── the pieces ── */
-  const chassis = (parent, meta) => { const n = group("chassis", parent); cardBox(PIECES.chassis.w, CARD, PIECES.chassis.d, V(0, 0, 0), n, meta); return n; };
+  const flat = (id, parent, meta) => { const n = group(id, parent); cardBox(PIECES[id].w, CARD, PIECES[id].d, V(0, 0, 0), n, meta); return n; };
   /* a net: its middle, and four sides on hinges. Up is the inside. flaps[i].rotation is set by `fold(i, 0..1)` */
   function net(id, parent, metaOf = () => null) {
     const { w, d, h } = PIECES[id], n = group(id, parent), flaps = [];
@@ -106,19 +110,36 @@ export function createThings(stage) {
       flaps.push(hinge);
     }
     return {
-      node: n, flaps,
+      node: n, flaps, count: 4,
       fold(i, k) { const a = k * Math.PI / 2; if (i % 2 === 0) flaps[i].rotation.x = (i ? -1 : 1) * a; else flaps[i].rotation.z = (i === 1 ? 1 : -1) * a; },
     };
   }
-  function wheel(parent, meta, { hole = true, cross = false } = {}) { // lying along z, like its axle
-    const n = group("wheel", parent), m = B.MeshBuilder.CreateCylinder("wheel", { diameter: WHEEL * 2, height: CARD * 2, tessellation: 48, faceUV: [face, edge(30), face] }, scene);
+  /* four panels in a row, each on a hinge at the edge of the last; folded they close into a
+     square tube standing up (its panels stand in the x-y plane, the first facing the near side) */
+  function tube4(id, parent, metaOf = () => null) {
+    const { w, h } = PIECES[id], n = group(id, parent), hinges = [];
+    let on = group("panel", n, V(-w / 2, 0, -w / 2));
+    for (let i = 0; i < 4; i++) {
+      if (i) { on = group("hinge", on, V(w, 0, 0)); hinges.push(on); }
+      const size = w - (i % 2 ? CARD : 0);
+      cardBox(size, h, CARD, V(w / 2, 0, 0), on, metaOf(i - 1));
+      if (i < 3) { const c = box(0.1, h, 0.03, V(w, 0, -CARD / 2 - 0.01), mat("#8a5f33", { rough: 0.9 }), on); c.isPickable = false; }
+      for (let k = 0; k < 3; k++) for (const s of [-1, 1]) { // a lattice, drawn on
+        const b = box(0.12, h / 3 + 0.9, 0.02, V(w / 2, (k - 1) * (h / 3), -CARD / 2 - 0.015), mat("#8a5f33", { rough: 0.9 }), on);
+        b.rotation.z = s * 0.68; b.isPickable = false;
+      }
+    }
+    return { node: n, count: 3, fold(i, k) { hinges[i].rotation.y = -k * Math.PI / 2; } };
+  }
+  function wheel(parent, meta, { hole = true, cross = false, r = WHEEL } = {}) { // lying along z, like its axle
+    const n = group("wheel", parent), m = B.MeshBuilder.CreateCylinder("wheel", { diameter: r * 2, height: CARD * 2, tessellation: 48, faceUV: [face, edge(30), face] }, scene);
     fit(m, card, n, null, meta);
     m.rotation.x = Math.PI / 2;
     for (const z of [-1, 1]) {
       const at = z * (CARD + 0.012);
       if (hole) { const c = cyl(0.42, 0.02, V(0, 0, at), black(), n); c.rotation.x = Math.PI / 2; c.isPickable = false; }
       if (cross) for (const [a, b] of [[0.9, 0.09], [0.09, 0.9]]) box(a, b, 0.02, V(0, 0, at), mat("#2b5fa8", { rough: 0.8 }), n, meta);
-      const ring = fit(B.MeshBuilder.CreateTorus("ring", { diameter: 2.5, thickness: 0.07, tessellation: 36 }, scene), mat("#2b5fa8", { rough: 0.8 }), n, V(0, 0, at));
+      const ring = fit(B.MeshBuilder.CreateTorus("ring", { diameter: r * 1.32, thickness: 0.07, tessellation: 36 }, scene), mat("#2b5fa8", { rough: 0.8 }), n, V(0, 0, at));
       ring.rotation.x = Math.PI / 2; ring.isPickable = false;
     }
     return n;
@@ -175,9 +196,12 @@ export function createThings(stage) {
     const stick = cyl(0.22, 0.9, V(0, 0, 0.4), steel(), lever, meta); stick.rotation.x = Math.PI / 2;
     return { node: n, set: (on) => { lever.rotation.y = on ? 0.5 : -0.5; } };
   }
-  function cord(from, to, hex, parent, meta, sag = 0.9) {
-    const mid = from.add(to).scale(0.5), far = B.Vector3.Distance(from, to);
-    const path = B.Curve3.CreateCatmullRomSpline([from, from.add(V(0, sag * 0.6, 0)), mid.add(V(0, sag * (1 + far * 0.06), 0)), to.add(V(0, sag * 0.6, 0)), to], 8, false).getPoints();
+  /* a wire from one tag to another. It bows upward by `sag` (or toward the near side, with
+     `out`), or is led through the points in `via` */
+  function cord(from, to, hex, parent, meta, sag = 0.9, via = null, out = false) {
+    const bow = (n) => (out ? V(0, 0, -Math.abs(n)) : V(0, n, 0)), far = B.Vector3.Distance(from, to);
+    const pts = [from, from.add(bow(sag * 0.6)), ...(via || [from.add(to).scale(0.5).add(bow(sag * (1 + far * 0.06)))]), ...(via ? [] : [to.add(bow(sag * 0.6))]), to];
+    const path = B.Curve3.CreateCatmullRomSpline(pts, 8, false).getPoints();
     const c = tube(path, 0.1, mat(hex, { rough: 0.4 }), parent, meta, 8);
     if (meta) tube(path.slice(4, -4), 0.42, mat("#ffffff", { alpha: 0.01 }), c, meta, 6).visibility = 0.01; // easier to tap
     return c;
@@ -197,8 +221,9 @@ export function createThings(stage) {
   }
   const blob = (at, parent) => { const b = ball(0.62, at, mat("#f3e6c4", { rough: 0.16, alpha: 0.86 }), parent); b.scaling.y = 0.6; b.isPickable = false; return b; };
   /* a ring where something is wanted */
-  function ringAt(at, parent, meta, size = 0.9, hex = "#2f9e6e") {
+  function ringAt(at, parent, meta, size = 0.9, hex = "#2f9e6e", facing = false) {
     const n = group("ring", parent, at);
+    if (facing) n.rotation.x = Math.PI / 2; // on an upright face
     const r = fit(B.MeshBuilder.CreateTorus("ring", { diameter: size, thickness: size * 0.13, tessellation: 24 }, scene), mat(hex, { glow: 0.7 }), n, null, meta);
     void r;
     const pad = cyl(size * 1.5, 0.3, V(0, 0, 0), mat("#ffffff", { alpha: 0.01 }), n, meta); pad.visibility = 0.01;
@@ -212,15 +237,109 @@ export function createThings(stage) {
   }
   const block = (k, parent) => { const b = box(1.7, 1.7, 1.7, V(0, 0, 0), mat(["#e8590c", "#f2b705", "#2f9e44", "#1c6fd1", "#d62828", "#7048e8"][k % 6], { rough: 0.6 }), parent); return b; };
 
+  /* ── the crane's ── */
+  const yellow = () => mat("#f2b705", { rough: 0.45 }), string = () => mat("#f8f9fa", { rough: 0.7 });
+  function spool(parent, meta) { // its axle along z
+    const n = group("spool", parent), turn = group("turn", n);
+    for (const z of [-0.45, 0.45]) { const f = cyl(1.9, 0.14, V(0, 0, z), red(), turn, meta); f.rotation.x = Math.PI / 2; }
+    const core = cyl(SPOOL * 2, 0.8, V(0, 0, 0), string(), turn, meta); core.rotation.x = Math.PI / 2;
+    for (const z of [-0.53, 0.53]) box(1.1, 0.16, 0.04, V(0, 0, z), black(), turn, meta); // to see it turn by
+    const pad = cyl(2.8, 1.6, V(0, 0, 0), mat("#ffffff", { alpha: 0.01 }), n, meta); pad.rotation.x = Math.PI / 2; pad.visibility = 0.01;
+    return { node: n, turn };
+  }
+  function pulley(parent, at, r, meta) {
+    const turn = group("sheave", parent, at), w = cyl(r * 2, 0.3, V(0, 0, 0), yellow(), turn, meta); w.rotation.x = Math.PI / 2;
+    for (const z of [-0.17, 0.17]) { const f = cyl(r * 2.3, 0.07, V(0, 0, z), yellow(), turn, meta); f.rotation.x = Math.PI / 2; }
+    for (let k = 0; k < 3; k++) { const a = k * 2.1, h = cyl(r * 0.5, 0.44, V(Math.cos(a) * r * 0.58, Math.sin(a) * r * 0.58, 0), black(), turn, meta); h.rotation.x = Math.PI / 2; }
+    const pin = cyl(0.24, 0.7, V(0, 0, 0), steel(), turn, meta); pin.rotation.x = Math.PI / 2;
+    return turn;
+  }
+  function trolley(parent, meta) { // rides on top of the arm; its pulley hangs out over the near side
+    const n = group("trolley", parent), blue = mat("#1c6fd1", { rough: 0.4 });
+    box(1.8, 0.4, 4.9, V(0, 0.3, 0), blue, n, meta);
+    for (const z of [-2.35, 2.35]) box(1.8, 1, 0.16, V(0, -0.1, z), blue, n, meta);
+    box(0.5, 0.9, 0.3, V(0, 0.75, LINE_Z + 0.45), blue, n, meta);
+    box(0.5, 0.3, 0.5, V(0, 0.4, LINE_Z + 0.3), blue, n, meta);
+    return { node: n, sheave: pulley(n, V(0, 0.95, LINE_Z), TROLLEY.r, meta) };
+  }
+  function tray(parent, meta) {
+    const n = group("tray", parent), g = mat("#868e96", { rough: 0.5 });
+    box(2.2, 0.14, 4, V(0, 0, 0), g, n, meta);
+    for (const x of [-1.05, 1.05]) box(0.12, 1.2, 4, V(x, 0.6, 0), g, n, meta);
+    for (const z of [-1.95, 1.95]) box(2.2, 1.2, 0.12, V(0, 0.6, z), g, n, meta);
+    return n;
+  }
+  const coin = (parent, k) => { const c = cyl(1.7, 0.3, V(0, 0.22 + Math.floor(k / 2) * 0.32, k % 2 ? 0.95 : -0.95), mat("#d6a93c", { metal: 0.85, rough: 0.3 }), parent, null, undefined, 24); return c; };
+  /* the hook, with a pulley of its own or without; y = 0 is where a crate's ring sits */
+  function hook(two, parent, meta) {
+    const n = group("hook", parent), path = [];
+    for (let i = 0; i <= 14; i++) { const a = Math.PI * 0.5 - (i / 14) * Math.PI * 1.35; path.push(V(Math.cos(a) * 0.5, Math.sin(a) * 0.5 + 0.1, 0)); }
+    tube([V(0, 1.2, 0), V(0, 0.62, 0), ...path], 0.1, steel(), n, meta);
+    box(0.7, 0.7, 0.4, V(0, 1.3, 0), red(), n, meta);
+    const sheave = two ? pulley(n, V(0, 2.15, 0), 0.6, meta) : null;
+    if (two) for (const z of [-0.3, 0.3]) box(0.4, 1.4, 0.08, V(0, 1.8, z), red(), n, meta);
+    const pad = cyl(2.6, 3.4, V(0, 1.2, 0), mat("#ffffff", { alpha: 0.01 }), n, meta); pad.visibility = 0.01;
+    return { node: n, sheave, top: two ? 2.15 : 1.65 };
+  }
+  /* a cardboard crate with a ring to lift it by; y = 0 is its underside */
+  function crate(blocks, parent) {
+    const n = group("crate", parent), w = CRATE.half * 2, h = CRATE.tall;
+    cardBox(w, 0.2, w, V(0, 0.1, 0), n);
+    for (const s of [-1, 1]) { cardBox(w, h, 0.2, V(0, h / 2, s * (w / 2 - 0.1)), n); cardBox(0.2, h, w - 0.4, V(s * (w / 2 - 0.1), h / 2, 0), n); }
+    for (let k = 0; k < blocks; k++) { const b = block(k, n); b.scaling.setAll(0.86); b.position = V(k < 4 ? (k % 2 ? 0.78 : -0.78) : 0, k < 4 ? 0.95 : 2.2, k < 4 ? (k < 2 ? -0.78 : 0.78) : 0); }
+    const top = V(0, CRATE.ring - 0.45, 0);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) tube([V(x * (w / 2 - 0.1), h - 0.1, z * (w / 2 - 0.1)), top], 0.06, string(), n);
+    const r = fit(B.MeshBuilder.CreateTorus("ring", { diameter: 0.75, thickness: 0.14, tessellation: 20 }, scene), steel(), n, V(0, CRATE.ring - 0.1, 0)); r.rotation.z = Math.PI / 2;
+    return n;
+  }
+  function platform(parent) {
+    const n = group("platform", parent, V(PLATFORM.at[0], 0, PLATFORM.at[1])), w = PLATFORM.half * 2, h = PLATFORM.tall;
+    cardBox(w, 0.3, w, V(0, h - 0.15, 0), n);
+    for (const x of [-1, 1]) for (const z of [-1, 1]) cardBox(0.8, h - 0.3, 0.8, V(x * (w / 2 - 0.6), (h - 0.3) / 2, z * (w / 2 - 0.6)), n);
+    const x = mat("#e8590c", { rough: 0.7 });
+    for (const a of [Math.PI / 4, -Math.PI / 4]) { const b = box(w * 0.7, 0.03, 0.4, V(0, h + 0.02, 0), x, n); b.rotation.y = a; }
+    n.getChildMeshes().forEach((m) => { m.isPickable = false; });
+    return n;
+  }
+  /* the up-and-down switch: two tags below for the battery, two above for the motor */
+  function rocker(parent, meta) {
+    const n = group("rocker", parent);
+    box(2.2, 1.3, 0.6, V(0, 0, 0), mat("#343a40", { rough: 0.45 }), n, meta);
+    for (const x of [-0.6, 0.6]) for (const y of [-0.85, 0.85]) box(0.2, 0.5, 0.1, V(x, y, 0.02), copper(), n, meta);
+    for (const [x, y, m] of [[-0.6, -0.5, red()], [0.6, -0.5, black()], [-0.6, 0.5, red()], [0.6, 0.5, black()]]) box(0.26, 0.14, 0.05, V(x, y, -0.32), m, n, meta);
+    const lever = group("lever", n, V(0, 0, -0.3)), stick = cyl(0.3, 0.9, V(0, 0, -0.4), steel(), lever, meta); stick.rotation.x = Math.PI / 2;
+    return { node: n, set: (way) => { lever.rotation.x = way * 0.55; } };
+  }
+  function bolt(parent, meta) {
+    const n = group("bolt", parent);
+    cyl(1.1, 0.4, V(0, 0.1, 0), steel(), n, meta, undefined, 6); cyl(1.6, 0.1, V(0, -0.12, 0), steel(), n, meta);
+    const pad = cyl(2.4, 0.6, V(0, 0.1, 0), mat("#ffffff", { alpha: 0.01 }), n, meta); pad.visibility = 0.01;
+    return n;
+  }
+
   /* ── the tools: each stands with its working tip at the origin ── */
+  let sculpted = null; // the chemistry lab's hand, once it has been fetched
+  const HAND = 5.4, BACK = 1;
+  const plainHand = (p) => { const g = group("hand", p); const skin = mat("#8d5a3a", { rough: 0.6 }); box(2.3, 2.4, 0.9, V(0, 2.2, 0), skin, g); [[-0.9, 4.1, 1.6], [-0.3, 4.4, 2.1], [0.3, 4.3, 2], [0.9, 4, 1.5]].forEach(([x, y, h]) => cyl(0.52, h, V(x, y, 0), skin, g)); const t = cyl(0.58, 1.7, V(1.5, 2.6, 0), skin, g); t.rotation.z = -0.7; };
   const TOOLS = {
     knife(p) { const g = group("knife", p); g.rotation.z = -0.6; g.rotation.y = 0.5; const b = box(0.5, 1.5, 0.06, V(0, 0.8, 0), steel(), g); b.rotation.z = 0.12; box(0.7, 5.6, 0.45, V(0, 4.2, 0), mat("#f2b705", { rough: 0.4 }), g); box(0.74, 1.2, 0.5, V(0, 5.4, 0), black(), g); box(0.3, 0.6, 0.6, V(0, 3.2, 0), black(), g); },
     scissors(p) { const g = group("scissors", p); g.rotation.z = -0.5; for (const s of [-1, 1]) { const a = group("arm", g, V(0, 2.8, s * 0.06)); a.rotation.z = s * 0.14; box(0.42, 3, 0.08, V(0, -1.3, 0), steel(), a); box(0.34, 1.6, 0.14, V(0, 0.9, 0), red(), a); const o = fit(B.MeshBuilder.CreateTorus("o", { diameter: 1.4, thickness: 0.34, tessellation: 24 }, scene), red(), a, V(s * 0.35, 2.3, 0)); o.rotation.x = Math.PI / 2; } const c = cyl(0.4, 0.3, V(0, 2.8, 0), steel(), g); c.rotation.x = Math.PI / 2; },
     punch(p) { const g = group("punch", p); cyl(0.36, 1.2, V(0, 0.6, 0), steel(), g, null, 0.5); cyl(0.9, 2.6, V(0, 2.4, 0), mat("#7048e8", { rough: 0.4 }), g); cyl(1.2, 0.5, V(0, 3.9, 0), black(), g); },
     glue(p) { const g = group("glue", p); g.rotation.z = -0.75; cyl(0.12, 0.9, V(0, 0.45, 0), mat("#e0a64b", { metal: 0.8, rough: 0.3 }), g, null, 0.7); cyl(1.1, 0.5, V(0, 1.1, 0), black(), g); box(1.5, 4, 1.1, V(0, 3.2, 0), mat("#0b7285", { rough: 0.4 }), g); const h = box(1.2, 3.4, 1, V(1.6, 4.4, 0), mat("#0b7285", { rough: 0.4 }), g); h.rotation.z = 1.2; box(0.3, 0.9, 0.5, V(1.1, 3.2, 0), red(), g); cyl(0.55, 1.6, V(0, 5.8, 0), mat("#fff3d6", { rough: 0.2, alpha: 0.85 }), g); },
     screwdriver(p) { const g = group("driver", p); cyl(0.3, 3.4, V(0, 1.7, 0), steel(), g); cyl(1, 2.8, V(0, 4.7, 0), red(), g, null, 0.85); cyl(1.04, 0.3, V(0, 3.5, 0), black(), g); },
+    spanner(p) { const g = group("spanner", p); g.rotation.z = -1.1; box(0.8, 5.4, 0.35, V(0, 3.6, 0), steel(), g); for (const s of [-1, 1]) { const j = box(0.45, 1.5, 0.35, V(s * 0.62, 0.35, 0), steel(), g); j.rotation.z = -s * 0.12; } cyl(1.5, 0.36, V(0, 1.2, 0), steel(), g).rotation.x = Math.PI / 2; cyl(1.3, 0.36, V(0, 6.3, 0), steel(), g).rotation.x = Math.PI / 2; },
     strippers(p) { const g = group("strippers", p); g.rotation.z = -0.7; for (const s of [-1, 1]) { const a = group("arm", g, V(0, 1.7, 0)); a.rotation.z = s * 0.16; box(0.5, 1.7, 0.3, V(0, -0.8, s * 0.1), steel(), a); const h = box(0.62, 4.2, 0.6, V(s * 0.35, 2.1, 0), mat("#2f9e44", { rough: 0.4 }), a); h.rotation.z = -s * 0.1; } const c = cyl(0.6, 0.7, V(0, 1.7, 0), steel(), g); c.rotation.x = Math.PI / 2; },
-    hand(p) { const g = group("hand", p); const skin = mat("#8d5a3a", { rough: 0.6 }); box(2.3, 2.4, 0.9, V(0, 2.2, 0), skin, g); [[-0.9, 4.1, 1.6], [-0.3, 4.4, 2.1], [0.3, 4.3, 2], [0.9, 4, 1.5]].forEach(([x, y, h]) => cyl(0.52, h, V(x, y, 0), skin, g)); const t = cyl(0.58, 1.7, V(1.5, 2.6, 0), skin, g); t.rotation.z = -0.7; },
+    hand(p) {
+      if (!sculpted) return plainHand(p);
+      const m = new B.Mesh("hand", scene);
+      const data = Object.assign(new B.VertexData(), { positions: sculpted.positions, indices: sculpted.indices, normals: sculpted.normals });
+      data.applyToMesh(m);
+      fit(m, mat("#8d5a3a", { rough: 0.55 }), p, V(0, 0.15, 0));
+      m.scaling.setAll(HAND);
+      // reaching in from your side of the table, the back of the hand up
+      const x = V(0.42, 0.34, -0.84).normalize(), y = V(0, 1, 0).subtract(x.scale(x.y)).normalize().scale(BACK);
+      m.rotationQuaternion = B.Quaternion.RotationQuaternionFromAxis(x, y, B.Vector3.Cross(x, y));
+    },
   };
   const tool = (id, parent) => { const n = group(`tool-${id}`, parent); TOOLS[id](n); n.getChildMeshes().forEach((m) => { m.isPickable = false; }); return n; };
 
@@ -250,5 +369,6 @@ export function createThings(stage) {
     return n;
   }
 
-  return { group, cuttingMat, sheet, chassis, net, wheel, straw, skewer, gear: gearOf, motor, battery, toggle, cord, WIRES, looseWire, blob, ringAt, screw, block, tool, TOOLS: Object.keys(TOOLS), track, box, mat, SHEET, MOTOR, GEARS };
+  return { useHand: (shape) => { sculpted = shape; }, group, cuttingMat, sheet, flat, net, tube4, wheel, straw, skewer, gear: gearOf, motor, battery, toggle, cord, WIRES, looseWire, blob, ringAt, screw, bolt, block,
+    spool, trolley, tray, coin, hook, crate, platform, rocker, tool, track, box, tube, mat, string };
 }

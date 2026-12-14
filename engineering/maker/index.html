@@ -4,22 +4,22 @@
     <meta charset="UTF-8" />
     <!-- seo:head -->
     <!-- Written by scripts/seo.mjs from scripts/seo/pages.mjs. Edit the registry, not this block. -->
-    <title>Build a Cardboard Truck Online: 3D Maker Workshop | Prep Portal</title>
-    <meta name="description" content="Cut cardboard, glue on straws and axles, fit a motor and gears, and wire up a battery and switch. Then drive your truck over bumps and up a ramp." />
+    <title>Build a Cardboard Truck or Crane: 3D Maker Workshop | Prep Portal</title>
+    <meta name="description" content="Cut and fold cardboard, glue, screw and wire the parts, and build a motor truck or a working crane. Then drive it up a ramp or lift a load with pulleys." />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <link rel="canonical" href="https://www.prepportal.com.ng/engineering/maker/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Prep Portal" />
     <meta property="og:locale" content="en_NG" />
     <meta property="og:url" content="https://www.prepportal.com.ng/engineering/maker/" />
-    <meta property="og:title" content="Build a Cardboard Truck Online: 3D Maker Workshop" />
-    <meta property="og:description" content="Cut cardboard, glue on straws and axles, fit a motor and gears, and wire up a battery and switch. Then drive your truck over bumps and up a ramp." />
+    <meta property="og:title" content="Build a Cardboard Truck or Crane: 3D Maker Workshop" />
+    <meta property="og:description" content="Cut and fold cardboard, glue, screw and wire the parts, and build a motor truck or a working crane. Then drive it up a ramp or lift a load with pulleys." />
     <meta property="og:image" content="https://www.prepportal.com.ng/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Build a Cardboard Truck Online: 3D Maker Workshop" />
-    <meta name="twitter:description" content="Cut cardboard, glue on straws and axles, fit a motor and gears, and wire up a battery and switch. Then drive your truck over bumps and up a ramp." />
+    <meta name="twitter:title" content="Build a Cardboard Truck or Crane: 3D Maker Workshop" />
+    <meta name="twitter:description" content="Cut and fold cardboard, glue, screw and wire the parts, and build a motor truck or a working crane. Then drive it up a ramp or lift a load with pulleys." />
     <meta name="twitter:image" content="https://www.prepportal.com.ng/og-image.png" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/engineering/maker/#page","url":"https://www.prepportal.com.ng/engineering/maker/","name":"Build a Cardboard Truck Online: 3D Maker Workshop","description":"Cut cardboard, glue on straws and axles, fit a motor and gears, and wire up a battery and switch. Then drive your truck over bumps and up a ramp.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Engineering","teaches":["Nets: how a flat shape folds up into a box","Axles and bearings that let wheels turn freely","Gear ratios: trading speed for pulling power","A motor, a battery and a switch in one complete circuit","Testing, finding what went wrong and making it better"],"isAccessibleForFree":true,"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Engineering","item":"https://www.prepportal.com.ng/engineering/"},{"@type":"ListItem","position":3,"name":"Maker Workshop","item":"https://www.prepportal.com.ng/engineering/maker/"}]}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/engineering/maker/#page","url":"https://www.prepportal.com.ng/engineering/maker/","name":"Build a Cardboard Truck or Crane: 3D Maker Workshop","description":"Cut and fold cardboard, glue, screw and wire the parts, and build a motor truck or a working crane. Then drive it up a ramp or lift a load with pulleys.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Engineering","teaches":["Nets: how a flat shape folds up into a box","Axles and bearings that let wheels turn freely","Gear ratios: trading speed for pulling power","Pulleys that share a load, and balancing a crane with weights","A motor, a battery and a switch in one complete circuit","Testing, finding what went wrong and making it better"],"isAccessibleForFree":true,"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Engineering","item":"https://www.prepportal.com.ng/engineering/"},{"@type":"ListItem","position":3,"name":"Maker Workshop","item":"https://www.prepportal.com.ng/engineering/maker/"}]}]}</script>
     <link rel="stylesheet" href="/utils/components/about.css" />
     <!-- /seo:head -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -49,21 +49,16 @@
     <main class="cb is-long">
       <section class="cb-stage">
         <h1 class="cb-sr">Maker Workshop</h1>
-        <canvas id="bench" aria-label="A 3D work table with a cardboard truck to build"></canvas>
+        <canvas id="bench" aria-label="A 3D work table with things to make out of cardboard"></canvas>
         <a class="cb-back" href="/engineering/" aria-label="Back to Engineering" data-tip="Back to Engineering"></a>
         <p class="cb-loading" id="loading">Setting up the bench...</p>
         <p class="cb-message" id="message" role="status"></p>
         <div class="cb-actions pp-receipt" id="actions">
           <div class="pp-receipt__paper cb-keys">
-            <button type="button" class="pp-plain cb-key" id="run" aria-label="Switch it on" data-tip="Switch it on"></button>
-            <button type="button" class="pp-plain cb-key" id="again" aria-label="Back to the start line" data-tip="Back to the start line"></button>
-            <button type="button" class="pp-plain cb-key" id="load" aria-label="Put a block in the bed" data-tip="Put a block in the bed"></button>
-            <button type="button" class="pp-plain cb-key" id="swap" aria-label="Change the gears" data-tip="Change the gears"></button>
-            <button type="button" class="pp-plain cb-key" id="rewire" aria-label="Turn it over and change the wires" data-tip="Turn it over and change the wires"></button>
-            <button type="button" class="pp-plain cb-key" id="reglue" aria-label="Glue the body again" data-tip="Glue the body again"></button>
+            <span class="mk-keys" id="keys"></span>
             <button type="button" class="pp-plain cb-key" id="view" aria-label="Look at the whole bench again" data-tip="Look at the whole bench again"></button>
             <button type="button" class="pp-plain cb-key" id="mine" aria-label="My projects" data-tip="My projects"></button>
-            <button type="button" class="pp-plain cb-key" id="clear" aria-label="Start a new truck" data-tip="Start a new truck"></button>
+            <button type="button" class="pp-plain cb-key" id="clear" aria-label="Start a new one" data-tip="Start a new one"></button>
             <button type="button" class="pp-plain cb-key" id="full" aria-label="Full screen" data-tip="Full screen"></button>
           </div>
         </div>
@@ -79,6 +74,7 @@
               <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="punch" aria-pressed="false" aria-label="Hole punch" data-tip="Hole punch"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">punch</span></div>
               <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="glue" aria-pressed="false" aria-label="Hot glue gun" data-tip="Hot glue gun"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">glue</span></div>
               <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="screwdriver" aria-pressed="false" aria-label="Screwdriver" data-tip="Screwdriver"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">driver</span></div>
+              <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="spanner" aria-pressed="false" aria-label="Spanner" data-tip="Spanner"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">spanner</span></div>
               <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-tool="strippers" aria-pressed="false" aria-label="Wire strippers" data-tip="Wire strippers"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">strip</span></div>
             </div>
           </div>
@@ -90,9 +86,11 @@
         <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <div class="pp-receipt">
           <div class="pp-receipt__paper cb-paper">
+            <div class="mk-shelf" id="shelf" role="group" aria-label="What to make"></div>
             <div class="mk-card" id="card"></div>
             <h2 class="cb-sub">Tests</h2>
             <ol class="cb-challenges" id="challenges"></ol>
+            <p class="mk-credit"><a href="https://sketchfab.com/3d-models/hand-793cce8e3ffa4aa393f6ad0143ddffd9" target="_blank" rel="noopener nofollow">Hand model</a> by <a href="https://sketchfab.com/hotboom" target="_blank" rel="noopener nofollow">hotboom</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener nofollow">CC BY 4.0</a></p>
           </div>
         </div>
       </aside>
@@ -105,12 +103,13 @@
       <nav class="pp-about-crumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/engineering/">Engineering</a> <span aria-hidden="true">/</span> <span aria-current="page">Maker Workshop</span>
       </nav>
-      <h2 class="pp-about-title">Build a Cardboard Truck Online: 3D Maker Workshop</h2>
-      <p class="pp-about-intro">A workshop on the screen, with a cutting mat and real tools. Follow the pencil lines with the craft knife, fold the nets into boxes, glue, screw and wire the parts together, and test the truck you have made. A weak joint shakes off on the bumps, and the wrong gears stall on the ramp, so you can find out why and mend it.</p>
+      <h2 class="pp-about-title">Build a Cardboard Truck or Crane: 3D Maker Workshop</h2>
+      <p class="pp-about-intro">A workshop on the screen, with a cutting mat and real tools. Follow the pencil lines with the craft knife, fold the nets into boxes, glue, screw and wire the parts together, and test what you have made. A weak joint comes apart, the wrong gears stall on the ramp, and a crane without a counterweight tips over, so you can find out why and mend it.</p>
       <ul class="pp-about-points">
         <li>Nets: how a flat shape folds up into a box</li>
         <li>Axles and bearings that let wheels turn freely</li>
         <li>Gear ratios: trading speed for pulling power</li>
+        <li>Pulleys that share a load, and balancing a crane with weights</li>
         <li>A motor, a battery and a switch in one complete circuit</li>
         <li>Testing, finding what went wrong and making it better</li>
       </ul>

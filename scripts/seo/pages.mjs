@@ -902,14 +902,15 @@ export const PAGES = [
     access: "free",
     section: "engineering",
     name: "Maker Workshop",
-    title: "Build a Cardboard Truck Online: 3D Maker Workshop",
-    desc: "Cut cardboard, glue on straws and axles, fit a motor and gears, and wire up a battery and switch. Then drive your truck over bumps and up a ramp.",
+    title: "Build a Cardboard Truck or Crane: 3D Maker Workshop",
+    desc: "Cut and fold cardboard, glue, screw and wire the parts, and build a motor truck or a working crane. Then drive it up a ramp or lift a load with pulleys.",
     intro:
-      "A workshop on the screen, with a cutting mat and real tools. Follow the pencil lines with the craft knife, fold the nets into boxes, glue, screw and wire the parts together, and test the truck you have made. A weak joint shakes off on the bumps, and the wrong gears stall on the ramp, so you can find out why and mend it.",
+      "A workshop on the screen, with a cutting mat and real tools. Follow the pencil lines with the craft knife, fold the nets into boxes, glue, screw and wire the parts together, and test what you have made. A weak joint comes apart, the wrong gears stall on the ramp, and a crane without a counterweight tips over, so you can find out why and mend it.",
     points: [
       "Nets: how a flat shape folds up into a box",
       "Axles and bearings that let wheels turn freely",
       "Gear ratios: trading speed for pulling power",
+      "Pulleys that share a load, and balancing a crane with weights",
       "A motor, a battery and a switch in one complete circuit",
       "Testing, finding what went wrong and making it better",
     ],
