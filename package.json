@@ -1,7 +1,7 @@
 {
   "name": "prep-portal",
   "private": true,
-  "description": "Root manifest. The Vercel Edge middleware is dependency-free (verifies the Firebase session cookie with the built-in Web Crypto API), so no runtime deps are needed here.",
+  "description": "Root manifest. Vercel installs ONLY what is listed here, so the server's packages (server/package.json) are repeated here at the same versions: without them every /api request fails with \"Cannot find module\". The Edge middleware itself needs none.",
   "scripts": {
     "deploy": "bash scripts/deploy.sh",
     "purge": "bash scripts/purge-cache.sh",
@@ -11,5 +11,13 @@
     "check:rules": "node scripts/check-rules.mjs",
     "deploy:rules": "bash scripts/deploy-rules.sh"
   },
-  "dependencies": {}
+  "dependencies": {
+    "@anthropic-ai/sdk": "0.36.3",
+    "@google-cloud/text-to-speech": "6.4.1",
+    "cors": "2.8.6",
+    "dotenv": "16.6.1",
+    "express": "4.22.2",
+    "firebase-admin": "12.7.0",
+    "web-push": "3.6.7"
+  }
 }
