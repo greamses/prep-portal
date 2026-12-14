@@ -2,6 +2,7 @@
 <html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
+    <title>Ridgeline | Kestrel Valley</title>
     <!-- seo:head -->
     <meta name="robots" content="noindex, nofollow" />
     <!-- /seo:head -->
@@ -48,64 +49,26 @@
     <main class="drone-page">
       <div class="drone-stage" data-game-stage>
         <canvas id="dr-canvas" class="drone-canvas" touch-action="none"></canvas>
-
-        <!-- ── top HUD (title · compass · stats, one compact row) ───────── -->
-        <div class="drone-hud drone-hud--top">
-          <span class="dr-title">
-            <span class="dr-title-dot"></span>
-            BEARING COURIER
-          </span>
-          <div class="dr-compass-wrap">
-            <canvas id="dr-compass" class="dr-compass"></canvas>
-          </div>
-          <div class="dr-stats">
-            <div class="dr-stat">
-              <span class="dr-stat-k">TIME</span>
-              <span class="dr-stat-v" id="dr-timer">1:00</span>
-            </div>
-            <div class="dr-stat">
-              <span class="dr-stat-k">DELIVERED</span>
-              <span class="dr-stat-v" id="dr-score">0 / 6</span>
-            </div>
-          </div>
+        <canvas id="instruments" aria-hidden="true"></canvas>
+        <section class="flight-info">
+          <small>/// &nbsp; RIDGELINE</small>
+          <strong id="objective">Kestrel Valley</strong>
+          <span id="guide"></span>
+        </section>
+        <div id="notice" role="status" hidden></div>
+        <nav class="missions" aria-label="Flight mode">
+          <button data-flight="0"><i>01</i> Roam</button>
+          <button data-flight="1"><i>02</i> River rush</button>
+          <button data-flight="2"><i>03</i> Signal hunt</button>
+          <button data-flight="3"><i>04</i> Slipstream</button>
+          <button id="home-flight" title="Restart at runway (R)" aria-label="Restart at runway">&#8635;</button>
+        </nav>
+        <div class="telemetry">
+          <div><b id="velocity">0</b> M/S</div>
+          <button id="power" aria-label="Hold boost while flying forward">BOOST<span id="fuel"></span></button>
+          <div><b id="height">18</b> M AGL</div>
         </div>
-
-        <!-- ── HUD show/hide toggle (always visible, even when HUD is off) ─ -->
-        <button type="button" id="dr-hud-toggle" class="dr-hud-toggle" aria-pressed="false" aria-label="Hide flight HUD">
-          <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" id="dr-hud-toggle-icon" width="18" height="18"><path id="dr-hud-toggle-eye" d="M1.8 12S5.6 4.8 12 4.8 22.2 12 22.2 12 18.4 19.2 12 19.2 1.8 12 1.8 12z" fill="var(--accent-secondary)"/><circle cx="12" cy="12" r="4.4" fill="#fff"/><circle cx="12" cy="12" r="2.3" fill="var(--accent-danger)"/><rect id="dr-hud-toggle-slash" x="10.6" y="-0.4" width="2.8" height="24.8" rx="1.4" fill="var(--accent-danger)" transform="rotate(-45 12 12)" style="display:none"/></svg>
-        </button>
-
-        <!-- ── delivery card (left) ────────────────────────────────────── -->
-        <div class="dr-card" id="dr-card">
-          <div class="dr-card-head">
-            <span id="dr-card-num">PKG 1 / 6</span>
-            <span class="dr-card-tag" id="dr-card-tag">DELIVER TO</span>
-          </div>
-          <div class="dr-card-big">
-            <span class="dr-card-bearing" id="dr-card-bearing">000°</span>
-            <span class="dr-card-sub">bearing</span>
-          </div>
-          <div class="dr-card-row">
-            <span class="dr-card-k">house</span>
-            <span class="dr-card-v" id="dr-card-house">#2</span>
-          </div>
-          <div class="dr-card-row">
-            <span class="dr-card-k">distance</span>
-            <span class="dr-card-v" id="dr-card-dist">0 m</span>
-          </div>
-          <div class="dr-hint" id="dr-hint">line up the bearing</div>
-        </div>
-
-        <!-- ── flight readouts (right) — heading is already on the compass -->
-        <div class="dr-readouts">
-          <div class="dr-readout">
-            <span class="dr-readout-k">ALT</span>
-            <span class="dr-readout-v" id="dr-alt">0 m</span>
-          </div>
-          <canvas id="dr-radar" class="dr-radar"></canvas>
-        </div>
-
-        <!-- ── touch controls: two analog thumbsticks ──────────────────── -->
+        <div class="key-guide">W S &nbsp; Thrust &nbsp; / &nbsp; A D &nbsp; Turn &nbsp; / &nbsp; &uarr; &darr; &nbsp; Altitude &nbsp; / &nbsp; Shift &nbsp; Boost &nbsp; / &nbsp; H &nbsp; HUD</div>
         <div class="dr-joy dr-joy--left" id="dr-joy-l" aria-hidden="true">
           <div id="dr-joy-l-ring" class="dr-joy-ring">
             <span class="dr-joy-dish" aria-hidden="true"></span>
@@ -118,51 +81,34 @@
             <span class="dr-joy-dish" aria-hidden="true"></span>
             <div id="dr-joy-r-knob" class="dr-joy-knob"><span class="dr-joy-knob-cap"></span></div>
           </div>
-          <span class="dr-joy-label">ALTITUDE</span>
+          <span class="dr-joy-label">ALT &nbsp; / &nbsp; BOOST &rarr;</span>
         </div>
 
-        <!-- ── end overlay ─────────────────────────────────────────────── -->
-        <div class="dr-end" id="dr-end" hidden>
-          <div class="dr-end-card">
-            <h2 id="dr-end-title">TIME'S UP</h2>
-            <p id="dr-end-msg"></p>
-            <button id="dr-end-restart" class="dr-btn">FLY AGAIN</button>
+        <section id="dr-loader" aria-labelledby="ridgeline-title">
+          <div class="ridge-title">
+            <span><svg viewBox="0 0 60 24" aria-hidden="true"><path fill="currentColor" d="M0 23 20 2l8 9L39 0l21 23H49L39 11 28 23l-8-9-9 9z"/></svg> Kestrel Valley</span>
+            <h1 id="ridgeline-title">RIDGE<em>LINE</em></h1>
+            <p>Open-world drone flight</p>
           </div>
-        </div>
-
-        <!-- ── load screen ─────────────────────────────────────────────── -->
-        <div class="dr-loader" id="dr-loader">
-          <div class="dr-loader-card">
-            <div class="dr-load-head">
-              <span class="dr-load-tag">SYS</span>
-              <span class="dr-load-title">BEARING COURIER</span>
-              <span class="dr-load-blink">_</span>
+          <div class="ridge-footer">
+            <div id="preflight">
+              <div class="ridge-line"><span id="dr-loader-status" role="status">Preparing flight</span><b id="dr-loader-pct">00%</b></div>
+              <div id="dr-bar" role="progressbar" aria-label="Loading flight" aria-valuenow="0">
+                <div id="dr-bar-fill"><svg viewBox="0 0 40 32" aria-hidden="true"><path fill="currentColor" d="M0 6h4l5 7h9L12 0h5l11 13 8 1 4 2-4 2-8 1-11 13h-5l6-13H9l-5 7H0l3-10z"/></svg></div>
+              </div>
+              <button id="retry-flight" hidden>Retry loading</button>
             </div>
-            <div class="dr-bar" id="dr-bar" aria-hidden="true">
-              <svg class="dr-bar__plane" viewBox="0 0 32 16">
-                <path d="M2 8L10 6.4L23 6.7L31 8L23 9.3L10 9.6Z M12 8.8L20 8.8L9.5 14.5Z M5 7.4L3 1.6L9 6.9Z"/>
-              </svg>
-              <div class="dr-bar__track">
-                <div class="dr-bar__fill" id="dr-bar-fill"></div>
+            <div id="launch-menu" hidden>
+              <div class="ridge-line"><span>Choose your flight</span><b>Ready to fly</b></div>
+              <div class="flight-options">
+                <button data-launch="0"><small>01</small> Free flight<span>Explore at your pace</span></button>
+                <button data-launch="1"><small>02</small> River rush<span>Race the clock</span></button>
+                <button data-launch="2"><small>03</small> Signal hunt<span>Find five beacons</span></button>
+                <button data-launch="3"><small>04</small> Slipstream<span>Fly in formation</span></button>
               </div>
             </div>
-            <div class="dr-load-status">
-              <span id="dr-loader-pct">00%</span>
-              <span class="dr-load-sep">//</span>
-              <span id="dr-loader-status">booting…</span>
-            </div>
-            <div class="dr-log" id="dr-log" aria-hidden="true"></div>
-            <div class="dr-controls">
-              <div class="dr-controls-h">// MISSION</div>
-              <ul>
-                <li><b>READ</b><span>the bearing + house number</span></li>
-                <li><b>TURN</b><span>A / D or &larr; / &rarr; until your compass matches</span></li>
-                <li><b>FLY</b><span>W / S forward or reverse, ↑ / ↓ for height</span></li>
-                <li><b>DROP</b><span>at that house, then fly back</span></li>
-              </ul>
-            </div>
           </div>
-        </div>
+        </section>
       </div>
     </main>
 
@@ -171,16 +117,16 @@
     <!-- seo:about -->
     <section id="pp-about" class="pp-about" data-access="premium" hidden>
       <nav class="pp-about-crumbs" aria-label="Breadcrumb">
-        <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/home/games/">Learning games</a> <span aria-hidden="true">/</span> <span aria-current="page">Bearing Courier</span>
+        <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/home/games/">Learning games</a> <span aria-hidden="true">/</span> <span aria-current="page">Ridgeline</span>
       </nav>
-      <h1 class="pp-about-title">Bearing Courier: A 3D Drone Game for Learning Bearings</h1>
-      <p class="pp-about-intro">Bearings make sense once you have had to fly by them. In Bearing Courier each delivery comes with a three-figure bearing. Turn your drone until the compass matches, fly to the numbered house and drop the package, as many times as you can in a minute.</p>
+      <h1 class="pp-about-title">Ridgeline: A 3D Drone Game for Learning Bearings</h1>
+      <p class="pp-about-intro">Explore Kestrel Valley by drone. Follow the river through timed gates, search for signals or fly in formation with a glider.</p>
       <ul class="pp-about-points">
         <li>Three-figure bearings measured clockwise from north</li>
         <li>Compass reading and direction</li>
-        <li>A full 3D town to fly over</li>
+        <li>Terrain, altitude and route planning</li>
       </ul>
-      <p class="pp-about-note">Bearing Courier opens with a Prep Portal plan. Sign in to continue, or see what a plan includes.</p>
+      <p class="pp-about-note">Ridgeline opens with a Prep Portal plan. Sign in to continue, or see what a plan includes.</p>
       <p class="pp-about-actions">
         <a class="pp-about-btn pp-about-btn--main" data-pp-login href="/?login=1&amp;next=%2Fhome%2Fgames%2Fdrone%2F">Sign in or create an account</a>
         <a class="pp-about-btn" href="/subscribe.html#plans">See the plans</a>

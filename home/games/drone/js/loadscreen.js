@@ -1,66 +1,55 @@
-/* ============================================================================
-   Bearing Courier — load screen (progress percentage)
-   ----------------------------------------------------------------------------
-   One ribbon bar + status text driven by real load progress (Babylon is
-   streamed in main.js, then the scene builds). Progress only moves forward.
-   ========================================================================== */
-
-const $ = (s) => document.querySelector(s);
-let cur = 0;
+﻿const el = id => document.getElementById(id);
+let percent = -1;
 
 export function initLoader() {
-  cur = 0;
-  paint(0);
-  setStatus("booting…");
+  document.querySelectorAll(".missions, .telemetry").forEach(group => group.inert = true);
+  el("retry-flight").onclick = () => location.reload();
+  setProgress(0);
 }
 
-export function setProgress(frac) {
-  const pct = Math.max(0, Math.min(100, Math.round(frac * 100)));
-  if (pct <= cur) return;
-  cur = pct;
-  paint(cur);
-  if (cur < 88) setStatus("loading engine…");
-  else if (cur < 96) setStatus("building airspace…");
-  else setStatus("spinning up rotors…");
+export function setProgress(fraction) {
+  const next = Math.min(100, Math.round(fraction * 100));
+  if (next <= percent) return;
+  percent = next;
+  el("dr-bar-fill").style.width = percent + "%";
+  el("dr-bar").setAttribute("aria-valuenow", percent);
+  el("dr-loader-pct").textContent = String(percent).padStart(2, "0") + "%";
+  const status = percent < 62 ? "Loading flight engine" :
+    percent < 72 ? "Preparing 3D models" :
+    percent < 81 ? "Mapping Kestrel Valley" :
+    percent < 94 ? "Loading aircraft" :
+    percent < 100 ? "Preparing runway" : "Ready to fly";
+  if (el("dr-loader-status").textContent !== status) el("dr-loader-status").textContent = status;
 }
 
-function paint(pct) {
-  const fill = $("#dr-bar-fill");
-  if (fill) fill.style.width = pct + "%";
-  const t = $("#dr-loader-pct");
-  if (t) t.textContent = String(pct).padStart(2, "0") + "%";
-}
-
-function setStatus(msg) {
-  const s = $("#dr-loader-status");
-  if (s) s.textContent = msg;
-}
-
-export function logStep(msg) {
-  const log = $("#dr-log");
-  if (!log) return;
-  const line = document.createElement("div");
-  line.className = "dr-log-line";
-  line.textContent = "» " + msg;
-  log.appendChild(line);
-  while (log.childElementCount > 4) log.removeChild(log.firstChild);
-}
-
-export function finishLoader() {
-  cur = 100;
-  paint(100);
-  setStatus("ready");
-  const el = $("#dr-loader");
-  if (!el) return;
+export function finishLoader(launch) {
+  setProgress(1);
+  const splash = el("dr-loader");
+  const options = [...splash.querySelectorAll("[data-launch]")];
+  function start(index) {
+    if (splash.inert) return;
+    launch(index);
+    window.removeEventListener("keydown", shortcut);
+    splash.inert = true;
+    splash.classList.add("depart");
+    document.querySelectorAll(".missions, .telemetry").forEach(group => group.inert = false);
+    setTimeout(() => splash.remove(), 450);
+  }
+  function shortcut(event) {
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    if (/^Digit[1-4]$/.test(event.code)) start(Number(event.code.slice(-1)) - 1);
+    if (event.code === "Enter" && document.activeElement === document.body) start(0);
+  }
+  options.forEach((button, i) => button.onclick = () => start(i));
   setTimeout(() => {
-    el.classList.add("is-hidden");
-    setTimeout(() => (el.hidden = true), 450);
-  }, 300);
+    el("preflight").hidden = true;
+    el("launch-menu").hidden = false;
+    window.addEventListener("keydown", shortcut);
+  }, 260);
 }
 
-export function loaderError(msg) {
-  $("#dr-loader")?.classList.add("is-error");
-  setStatus(msg);
-  const t = $("#dr-loader-pct");
-  if (t) t.textContent = "ERR";
+export function loaderError(message) {
+  el("dr-loader-status").textContent = message;
+  el("dr-loader-pct").hidden = el("dr-bar").hidden = true;
+  el("retry-flight").hidden = false;
 }

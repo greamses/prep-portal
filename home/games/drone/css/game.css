@@ -1,11 +1,3 @@
-/* ============================================================================
-   Bearing Courier — page + HUD styling
-   ----------------------------------------------------------------------------
-   Self-contained flight-deck HUD over a full-bleed Babylon canvas. Translucent
-   "glass" chrome, flat colours (no gradients), monospace readouts. Sky-blue
-   world, amber accents for the drone/heading, green for the delivery target.
-   ========================================================================== */
-
 .drone-page {
   position: relative;
   --dr-text: #eef4fb;
@@ -35,167 +27,6 @@
   display: block;
   outline: none;
   touch-action: none;
-}
-
-/* shared glass surface */
-.dr-title,
-.dr-stat,
-.dr-card,
-.dr-readout,
-.dr-radar,
-.dr-compass-wrap {
-  background: var(--dr-glass);
-  -webkit-backdrop-filter: blur(13px) saturate(135%);
-  backdrop-filter: blur(13px) saturate(135%);
-  border: var(--dr-hairline);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 30px rgba(0, 20, 40, 0.28);
-}
-
-/* ── top HUD (title · compass · stats — one compact row) ────────────────────*/
-.drone-hud--top {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  right: 62px; /* leave room for the HUD toggle button */
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 10px;
-  pointer-events: none;
-}
-
-/* ── HUD show/hide toggle ─────────────────────────────────────────────────*/
-.dr-hud-toggle {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  z-index: 25;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0;
-  cursor: pointer;
-  color: var(--dr-text);
-  background: var(--dr-glass);
-  border: var(--dr-hairline);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 8px 30px rgba(0, 20, 40, 0.28);
-  -webkit-backdrop-filter: blur(13px) saturate(135%);
-  backdrop-filter: blur(13px) saturate(135%);
-  pointer-events: auto;
-}
-.dr-hud-toggle:hover { background: rgba(20, 36, 54, 0.62); }
-.dr-hud-toggle[aria-pressed="true"] { color: var(--dr-amber); border-color: rgba(240, 168, 104, 0.4); }
-
-/* informational HUD panels hidden by the toggle (controls stay put) */
-.drone-stage.dr-hud-hidden .dr-compass-wrap,
-.drone-stage.dr-hud-hidden .dr-card,
-.drone-stage.dr-hud-hidden .dr-readouts {
-  display: none;
-}
-
-.dr-title {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0.5rem 0.9rem;
-  border-radius: 0;
-  color: var(--dr-text);
-  font-family: "Oswald", var(--dr-font);
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  font-size: 0.95rem;
-}
-.dr-title-dot {
-  width: 9px; height: 9px; border-radius: 50%;
-  background: var(--dr-amber);
-  box-shadow: 0 0 10px var(--dr-amber);
-}
-
-.dr-stats { display: inline-flex; gap: 10px; }
-.dr-stat {
-  display: flex; flex-direction: column; align-items: center;
-  padding: 0.4rem 0.8rem;
-  border-radius: 0;
-  min-width: 74px;
-}
-.dr-stat-k { font: 600 0.6rem var(--dr-font); letter-spacing: 0.14em; color: var(--dr-muted); }
-.dr-stat-v { font: 700 1.15rem var(--dr-font); color: var(--dr-text); }
-#dr-timer.dr-low { color: var(--dr-red); }
-
-/* ── compass ribbon (centre column of the top row) ───────────────────────────
-   Shows the live numeric heading itself (drawn on-canvas), so the old separate
-   HEADING readout on the right was redundant and got folded in here. */
-.dr-compass-wrap {
-  grid-column: 2;
-  justify-self: center;
-  width: min(380px, 46vw);
-  height: 46px;
-  border-radius: 0;
-  padding: 2px 6px;
-}
-.dr-compass { width: 100%; height: 100%; display: block; }
-
-/* ── delivery card ─────────────────────────────────────────────────────────*/
-.dr-card {
-  position: absolute;
-  left: 16px;
-  top: 74px;
-  width: 190px;
-  padding: 0.75rem 0.9rem;
-  border-radius: 0;
-  color: var(--dr-text);
-  font-family: var(--dr-font);
-}
-.dr-card.dr-locked { border-color: var(--dr-green); box-shadow: 0 0 0 1px var(--dr-green), 0 8px 30px rgba(0, 40, 20, 0.3); }
-.dr-card.dr-return .dr-card-bearing,
-.dr-card.dr-return .dr-card-tag { color: #8fb8e6; } /* cool blue = fly home */
-.dr-card-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.35rem; }
-#dr-card-num { font: 700 0.72rem var(--dr-font); color: var(--dr-text); letter-spacing: 0.08em; }
-.dr-card-tag { font: 600 0.56rem var(--dr-font); letter-spacing: 0.14em; color: var(--dr-muted); }
-.dr-card-big { display: flex; align-items: baseline; gap: 8px; }
-.dr-card-bearing { font: 700 2.1rem "Oswald", var(--dr-font); color: var(--dr-amber); line-height: 1; }
-.dr-card-sub { font: 600 0.6rem var(--dr-font); letter-spacing: 0.12em; color: var(--dr-muted); }
-.dr-card-row { display: flex; justify-content: space-between; margin-top: 0.5rem; }
-.dr-card-k { font: 600 0.62rem var(--dr-font); letter-spacing: 0.1em; color: var(--dr-muted); }
-.dr-card-v { font: 700 0.82rem var(--dr-font); color: var(--dr-text); }
-.dr-hint {
-  margin-top: 0.55rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0;
-  background: rgba(255, 255, 255, 0.08);
-  font: 700 0.72rem var(--dr-font);
-  color: var(--dr-text);
-  text-align: center;
-}
-.dr-hint.dr-good { background: rgba(124, 196, 124, 0.22); color: #d6f5d6; }
-.dr-hint.dr-warn { background: rgba(240, 168, 104, 0.22); color: #ffe4c7; }
-
-/* ── right readouts + radar ────────────────────────────────────────────────*/
-.dr-readouts {
-  position: absolute;
-  right: 16px;
-  top: 74px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: stretch;
-  width: 150px;
-}
-.dr-readout {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 0.4rem 0.7rem;
-  border-radius: 0;
-  font-family: var(--dr-font);
-}
-.dr-readout-k { font: 600 0.6rem var(--dr-font); letter-spacing: 0.12em; color: var(--dr-muted); }
-.dr-readout-v { font: 700 0.95rem var(--dr-font); color: var(--dr-text); }
-.dr-radar {
-  width: 150px; height: 150px;
-  border-radius: 0;
-  padding: 4px;
 }
 
 /* ── touch thumbsticks (hidden on desktop, shown on coarse/narrow) ─────────*/
@@ -273,127 +104,132 @@
   .dr-joy { display: flex; }
 }
 
-/* ── end overlay ───────────────────────────────────────────────────────────*/
-.dr-end[hidden] { display: none; } /* author sheet must re-honour [hidden] */
-.dr-end {
-  position: absolute; inset: 0;
+.drone-stage { --ice: #64ffd0; --ink: #08171e; color: white; isolation: isolate; }
+#instruments, .drone-stage::after {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.drone-stage::after {
+  content: ""; z-index: 1;
+  background: linear-gradient(180deg, #07152199, transparent 23%, transparent 70%, #04151cd6);
+}
+#instruments, .flight-info, .telemetry, .missions, #notice, .key-guide { position: absolute; z-index: 3; }
+.flight-info, .telemetry, #notice, .key-guide { text-shadow: 0 2px 6px #02131ade; pointer-events: none; }
+.flight-info { display: grid; top: 4%; left: 2.5%; gap: 4px; font: 600 13px var(--dr-font); max-width: 32%; }
+.flight-info small { letter-spacing: .22em; color: var(--ice); font-weight: bold; }
+.flight-info strong, #notice, .telemetry b {
+  font: italic 700 clamp(22px, 2.6vw, 38px)/1.12 Oswald, sans-serif;
+  text-transform: uppercase; letter-spacing: .02em;
+}
+#notice { top: 24%; width: 100%; text-align: center; color: var(--ice); font-size: 24px; }
+.missions, .telemetry, .key-guide {
+  left: 50%; transform: translateX(-50%); white-space: nowrap;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(8, 18, 30, 0.55);
-  -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px);
-  z-index: 20;
 }
-.dr-end-card {
-  text-align: center;
-  padding: 1.8rem 2.2rem;
-  border-radius: 0;
-  background: var(--dr-glass);
-  border: var(--dr-hairline);
-  box-shadow: 0 20px 60px rgba(0, 20, 40, 0.5);
-  color: var(--dr-text);
-  max-width: 340px;
+.missions { bottom: 38px; gap: 3px; }
+.missions button, #power {
+  appearance: none; background: #071922dc; border: none; border-bottom: 2px solid #a1ece551;
+  color: white; padding: 11px 17px; font: 700 14px Oswald, sans-serif;
+  text-transform: uppercase; letter-spacing: .06em; cursor: pointer;
+  clip-path: polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);
+  touch-action: none; user-select: none;
 }
-.dr-end-card h2 { font: 700 1.5rem "Oswald", var(--dr-font); letter-spacing: 0.08em; margin: 0 0 0.6rem; color: var(--dr-amber); }
-.dr-end.dr-won .dr-end-card h2 { color: var(--dr-green); }
-.dr-end-card p { font: 500 0.9rem var(--dr-font); color: var(--dr-muted); margin: 0 0 1.3rem; line-height: 1.5; }
-.dr-btn {
-  font: 700 0.85rem "Oswald", var(--dr-font);
-  letter-spacing: 0.1em;
-  color: #0b1420;
-  background: var(--dr-amber);
-  border: none;
-  padding: 0.6rem 1.6rem;
-  border-radius: 0;
-  cursor: pointer;
+.missions i { color: #99b9be; font: 11px var(--dr-font); margin-right: 5px; }
+.missions button[aria-pressed=true], #power.active { background: var(--ice); color: var(--ink); }
+.missions button[aria-pressed=true] i { color: #176251; }
+.missions button:is(:hover,:focus-visible), #power:focus-visible { border-color: white; }
+.telemetry { bottom: 95px; gap: 16px; font: 700 11px var(--dr-font); }
+.telemetry div { width: 110px; }
+.telemetry div:first-child { text-align: right; }
+.telemetry b { font-size: 27px; }
+#power { position: relative; pointer-events: auto; width: 114px; padding: 6px 10px 10px; letter-spacing: .18em; }
+#fuel { position: absolute; bottom: 0; left: 6%; height: 5px; width: 88%; background: var(--ice); transform-origin: left; }
+#power.active #fuel { background: var(--ink); }
+.key-guide { bottom: 11px; font: 11px var(--dr-font); }
+.clean :is(.missions,.telemetry,.flight-info,.key-guide,#instruments,#notice) { display: none; }
+.clean::after { background: none; }
+.dr-joy-knob-cap { background: var(--ice); }
+.dr-joy-ring { background: #04181b66; border: 1px solid #dbfff699; box-shadow: none; }
+.dr-joy-knob { background: #10272dcc; border: 1px solid #64ffd0; }
+.dr-joy-dish { background: transparent; box-shadow: none; }
+@media (pointer:coarse), (max-width:850px), (max-height:480px) {
+  .key-guide, .missions i { display: none; }
+  .missions { bottom: 8px; gap: 1px; }
+  .missions button { padding: 7px 10px; font-size: clamp(9px,1.55vw,13px); letter-spacing: 0; }
+  .telemetry { bottom: 50px; font-size: 9px; gap: 8px; }
+  .telemetry div { width: 72px; }
+  .telemetry b { font-size: 18px; }
+  #power { width: 82px; font-size: 11px; }
+  .flight-info { font-size: 10px; max-width: 31%; }
+  .flight-info strong, #notice { font-size: 17px; }
+  .dr-joy { bottom: 41px; }
+  .dr-joy--left { left: 9px; }
+  .dr-joy--right { right: 9px; }
+  .dr-joy-ring { width: 100px; height: 100px; }
 }
-.dr-btn:hover { filter: brightness(1.06); }
-
-/* ── load screen ───────────────────────────────────────────────────────────*/
-.dr-loader {
-  position: absolute; inset: 0; z-index: 40;
-  display: flex; align-items: center; justify-content: center;
-  background: #0d1a28;
-  transition: opacity 0.4s ease;
-}
-.dr-loader.is-hidden { opacity: 0; pointer-events: none; }
-.dr-loader-card {
-  width: min(380px, 86vw);
-  padding: 1.5rem 1.6rem;
-  border-radius: 0;
-  background: rgba(20, 34, 50, 0.6);
-  border: var(--dr-hairline);
-  font-family: var(--dr-font);
-  color: var(--dr-text);
-}
-.dr-load-head { display: flex; align-items: center; gap: 8px; margin-bottom: 1rem; }
-.dr-load-tag { font: 700 0.62rem var(--dr-font); color: #0b1420; background: var(--dr-amber); padding: 2px 6px; border-radius: 0; }
-.dr-load-title { font: 700 0.95rem "Oswald", var(--dr-font); letter-spacing: 0.1em; }
-.dr-load-blink { animation: dr-blink 1s steps(2) infinite; color: var(--dr-amber); }
-@keyframes dr-blink { 0%, 50% { opacity: 1; } 51%, 100% { opacity: 0; } }
-/* ONE UNBROKEN RIBBON — not two dozen little teeth with gaps between them —
-   with a plane sitting at its tail end. The ribbon is standing in for the
-   runway it's about to take off down, so the fill opens from right where
-   the plane's own tail is and runs out ahead of it as loading finishes. */
-.dr-bar { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
-.dr-bar__plane { width: 24px; height: 12px; flex-shrink: 0; color: var(--dr-amber); }
-.dr-bar__plane path { fill: currentColor; }
-.dr-bar__track {
-  flex: 1; height: 10px; border-radius: 0;
-  background: rgba(255, 255, 255, 0.1);
-  overflow: hidden;
-}
-.dr-bar__fill { height: 100%; width: 0%; background: var(--dr-amber); transition: width 0.2s ease; }
-.dr-load-status { display: flex; gap: 8px; font: 600 0.72rem var(--dr-font); color: var(--dr-muted); margin-bottom: 0.8rem; }
-.dr-load-sep { color: rgba(255, 255, 255, 0.3); }
-.dr-loader.is-error .dr-load-status { color: var(--dr-red); }
-.dr-log { min-height: 3.4rem; font: 500 0.66rem var(--dr-font); color: rgba(255, 255, 255, 0.4); margin-bottom: 1rem; }
-.dr-log-line { line-height: 1.5; }
-.dr-controls-h { font: 700 0.6rem var(--dr-font); color: var(--dr-amber); letter-spacing: 0.14em; margin-bottom: 0.5rem; }
-.dr-controls ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
-.dr-controls li { display: flex; gap: 8px; font: 500 0.72rem var(--dr-font); }
-.dr-controls li b { color: var(--dr-amber); min-width: 42px; }
-.dr-controls li span { color: var(--dr-muted); }
-
-/* ── mobile ────────────────────────────────────────────────────────────────*/
-@media (max-width: 640px) {
-  .dr-card { width: 150px; top: 68px; }
-  .dr-card-bearing { font-size: 1.7rem; }
-  .dr-readouts { width: 120px; top: 68px; }
-  .dr-radar { width: 120px; height: 120px; }
-  .dr-compass-wrap { width: 54vw; height: 40px; }
-  .dr-stat { min-width: 60px; padding: 0.35rem 0.55rem; }
+@media (max-width:550px) {
+  .flight-info { max-width: 58%; }
+  .telemetry { bottom: 45px; }
+  .dr-joy { bottom: 85px; }
+  .dr-joy-label { display:none; }
 }
 
-/* Touch devices play in forced landscape (see game-viewport.js), where the
-   viewport is wide but short — max-width alone doesn't catch that, so this
-   also keys off pointer type and short heights, and shrinks harder than the
-   portrait rule above since three panels fight for very little vertical room. */
-@media (pointer: coarse), (max-height: 480px) {
-  .drone-hud--top { top: 8px; left: 8px; right: 54px; gap: 6px; }
-  .dr-title { padding: 0.32rem 0.6rem; font-size: 0.68rem; gap: 6px; }
-  .dr-title-dot { width: 7px; height: 7px; }
-  .dr-stats { gap: 6px; }
-  .dr-stat { min-width: 46px; padding: 0.22rem 0.4rem; }
-  .dr-stat-k { font-size: 0.48rem; }
-  .dr-stat-v { font-size: 0.78rem; }
-
-  .dr-hud-toggle { top: 8px; right: 8px; width: 32px; height: 32px; }
-
-  .dr-compass-wrap { width: min(260px, 42vw); height: 34px; padding: 1px 4px; }
-
-  .dr-card { top: 46px; left: 8px; width: 108px; padding: 0.4rem 0.5rem; border-radius: 0; }
-  .dr-card-head { margin-bottom: 0.2rem; }
-  #dr-card-num { font-size: 0.56rem; }
-  .dr-card-tag { font-size: 0.44rem; }
-  .dr-card-bearing { font-size: 1.15rem; }
-  .dr-card-sub { font-size: 0.46rem; }
-  .dr-card-row { margin-top: 0.3rem; }
-  .dr-card-k { font-size: 0.48rem; }
-  .dr-card-v { font-size: 0.6rem; }
-  .dr-hint { margin-top: 0.35rem; padding: 0.22rem 0.32rem; font-size: 0.56rem; }
-
-  .dr-readouts { top: 46px; right: 8px; width: 84px; gap: 5px; }
-  .dr-readout { padding: 0.22rem 0.4rem; }
-  .dr-readout-k { font-size: 0.46rem; }
-  .dr-readout-v { font-size: 0.68rem; }
-  .dr-radar { width: 84px; height: 84px; }
+/* The poster is sized to the game stage, including the rotated phone view. */
+#dr-loader {
+  position: absolute; inset: 0; z-index: 40; overflow: hidden;
+  background: #0a2635 url("../assets/ridgeline.svg") center / 100% 100% no-repeat;
+  color: #fff8e8; container-type: size; text-align: left;
+  transition: opacity .42s, transform .42s;
+}
+#dr-loader.depart { opacity: 0; transform: scale(1.05); pointer-events: none; }
+#dr-loader [hidden] { display: none; }
+.ridge-title, .ridge-footer { position: absolute; left: 6%; right: 6%; }
+.ridge-title { top: 22%; }
+.ridge-title span, .ridge-line, .ridge-title p {
+  display: flex; align-items: center; gap: 1em; text-transform: uppercase;
+  font: 700 clamp(10px, 1.28cqw, 22px)/1.3 var(--dr-font); letter-spacing: .18em;
+}
+.ridge-title span { color: var(--ice); }
+.ridge-title svg { width: 3.6em; }
+#ridgeline-title {
+  margin: .12em 0 .16em; padding: 0; font: 700 8.45cqw/1 Oswald, Arial, sans-serif;
+  letter-spacing: .005em; color: inherit; transform: skew(-10deg); width: fit-content;
+}
+#ridgeline-title em { font: inherit; color: var(--ice); }
+.ridge-title p { margin: 0; font-size: clamp(9px, 1.1cqw, 18px); }
+.ridge-footer { bottom: 8%; }
+.ridge-line { justify-content: space-between; font-size: clamp(10px, 1.13cqw, 20px); letter-spacing: .11em; }
+.ridge-line b { color: var(--ice); }
+#dr-loader-pct { font: italic 700 3.5cqw/1 Oswald, sans-serif; }
+#dr-loader-status { overflow-wrap: anywhere; max-height: 21cqh; overflow: auto; }
+#dr-bar { background: #d1fffa33; height: max(2px, .28cqw); margin: 2.6cqw 0 1cqw; }
+#dr-bar-fill { height: 100%; width: 0; position: relative; background: var(--ice); transition: width .22s; }
+#dr-bar-fill svg { position: absolute; width: 3.5cqw; right: 0; top: 50%; transform: translate(50%,-50%); color: var(--ice); }
+.flight-options { display: grid; grid-template-columns: repeat(4,1fr); gap: .75cqw; margin-top: 1.7cqw; }
+.flight-options button, #retry-flight {
+  text-align: left; color: #fff8e8; background: #193844ed; border: 0; border-top: 2px solid #75aba9;
+  padding: 1.5cqw; font: 700 1.7cqw/1.2 Oswald, sans-serif; text-transform: uppercase;
+  cursor: pointer; clip-path: polygon(0 0,100% 0,100% 81%,93% 100%,0 100%);
+}
+.flight-options small { font: 600 1.1cqw var(--dr-font); margin-right: .4em; }
+.flight-options span { display: block; margin-top: .7em; font: 500 1.12cqw var(--dr-font); text-transform: none; }
+.flight-options button:first-child, #retry-flight { background: var(--ice); color: #04262b; border-color: var(--ice); }
+.flight-options button:is(:hover,:focus-visible), #retry-flight:is(:hover,:focus-visible) {
+  background: #ffcc94; color: #09222e; border-color: #fff; outline: none;
+}
+#retry-flight { margin-top: 1em; }
+@container (max-aspect-ratio: 5/4) {
+  .flight-options { grid-template-columns: 1fr 1fr; gap: 1.5cqw; }
+  .flight-options button, #retry-flight { font-size: 3.3cqw; padding: 2.8cqw; }
+  .flight-options span, .flight-options small { font-size: 2.15cqw; }
+}
+@container (max-width: 780px) {
+  .flight-options span { font-size: max(1.12cqw, 9px); }
+  .flight-options small { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #launch-menu { animation: rise-in .32s ease-out; }
+  @keyframes rise-in { from { opacity: 0; transform: translateY(10px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dr-loader, #dr-bar-fill { transition: none; }
 }

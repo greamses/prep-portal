@@ -1,47 +1,7 @@
-/* ============================================================================
-   Bearing Courier — configuration
-   ----------------------------------------------------------------------------
-   One small place to tune the world, the drone's flight feel and the mission.
-   Bearings are measured CLOCKWISE FROM NORTH (000°–360°); the world uses
-   +Z = North and +X = East, so a drone's yaw (in degrees) equals its bearing.
-   ========================================================================== */
-
 export const CFG = {
-  // ── world ────────────────────────────────────────────────────────────────
-  worldSize: 400, // ground is worldSize × worldSize (Babylon units)
-  metresPerUnit: 5, // 1 unit = 5 m, so distances read like a real map
-
-  // Assisted flight in world units per second
-  yawRate: 135,
-  maxSpeed: 39,
-  climbRate: 11,
-  minAlt: 3, // hard floor (drone can't sink into the ground)
-  maxAlt: 60, // ceiling
-  startAlt: 14,
-  tiltMax: 0.35, // how far the body pitches/rolls with motion (radians)
-  aircraftSize: 14, // auto-fit: largest bounding-box dimension of the GLB, in world units
-
-  // ── camera (chase) ────────────────────────────────────────────────────────
-  camDist: 22, // distance behind the drone (pulled back to suit the larger aircraft)
-  camHeight: 9, // camera height above the drone
-
-  // ── mission ─────────────────────────────────────────────────────────────
-  target: 6, // packages to deliver to win
-  timeLimitMs: 60000, // one minute
-  baseRadius: 10, // depot pad radius (fly over it to pick up / land)
-  houseCount: 12, // number of big detailed houses in the suburb
-  padMinDist: 40, // nearest a new pad can spawn (units)
-  padMaxDist: 160, // farthest a new pad can spawn (units)
-  padRadius: 6, // horizontal distance for a successful drop
-  bearingSnap: 5, // within ±this many degrees the compass locks green
-  landAlt: 22, // must be below this altitude to drop / pick up (descend to it)
-
-  // ── look ──────────────────────────────────────────────────────────────────
-  sky: "#bfe4ff",
-  fog: "#d6ecff",
-  fogD: 0.0036,
-  ground: "#5c6b7a",
-  grid: "#7f93a6",
-  depot: "#f0a868",
-  pad: "#7cc47c",
+  worldSize: 960, metresPerUnit: 2,
+  yawRate: 118, maxSpeed: 36, climbRate: 17,
+  minAlt: 3, maxAlt: 155, startAlt: 9,
+  tiltMax: 0.46, aircraftSize: 11, camDist: 19, camHeight: 3.8,
+  sky: "#afcde3", fog: "#c6d4d8", fogD: 0.0022,
 };

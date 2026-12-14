@@ -1,5 +1,5 @@
 /* ============================================================================
-   Bearing Courier — bearing math
+   Ridgeline — bearing math
    ----------------------------------------------------------------------------
    Pure helpers. Bearings are clockwise from North, in the range [0, 360).
    World convention: +Z = North, +X = East, so a heading vector (dx, dz) has

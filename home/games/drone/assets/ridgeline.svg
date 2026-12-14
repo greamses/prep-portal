@@ -1,0 +1,53 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#174659"/><stop offset=".36" stop-color="#89b7ac"/>
+      <stop offset=".58" stop-color="#ffbf85"/><stop offset="1" stop-color="#f58a57"/>
+    </linearGradient>
+    <radialGradient id="light"><stop stop-color="#ffdda1"/><stop offset="1" stop-color="#ffc789" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shade"><stop stop-color="#071c2b" stop-opacity=".92"/><stop offset=".6" stop-color="#081d2b" stop-opacity="0"/></linearGradient>
+    <linearGradient id="fade" x2="0" y2="1"><stop offset=".56" stop-color="#041722" stop-opacity="0"/><stop offset=".9" stop-color="#041722"/></linearGradient>
+    <path id="fir" d="M0 0l-5 18 3-2-8 17 5-2-10 17 7-2-11 18 9-4-13 22 18-5-1 13H5L4 77l19 5-14-22 10 4L8 46l7 2L5 31l5 2-8-17 3 2Z"/>
+    <g id="copse">
+      <use href="#fir" transform="translate(0 14) scale(.76)"/><use href="#fir" x="22"/>
+      <use href="#fir" transform="translate(43 24) scale(.7)"/><use href="#fir" transform="translate(61 -15) scale(1.16)"/>
+      <use href="#fir" transform="translate(82 20) scale(.78)"/><use href="#fir" transform="translate(99 8) scale(.87)"/>
+      <path d="M-10 68h120v100H-10z"/>
+    </g>
+    <g id="forest"><use href="#copse"/><use href="#copse" x="110"/><use href="#copse" x="220"/><use href="#copse" x="330"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1600v900H0z"/>
+  <circle fill="url(#light)" cx="1190" cy="310" r="590"/>
+  <circle fill="#fff0c2" cx="1190" cy="310" r="146"/>
+  <g fill="none" stroke="#fff5d7" opacity=".5">
+    <circle cx="1190" cy="310" r="172"/><circle cx="1190" cy="310" r="201" stroke-dasharray="1 9" stroke-width="5"/>
+    <path d="M1190 88v40m-222 182h40m364 0h40"/>
+  </g>
+  <path fill="#fff5d7" opacity=".46" d="M530 197l310-20 88 9 125 1-202 7zm716 99 200-21 33 6 121-8v12zm-520 29 168-18 39 6 153 2zm639-185 235-24v14z"/>
+  <path fill="#ad9382" d="M0 478 345 316 510 427 756 358 934 458 1088 366 1142 401 1210 330 1278 368 1440 250 1600 386V900H0"/>
+  <path fill="#55777a" d="M0 458 342 240 416 321 477 313 663 447 867 294 947 369 984 355 1168 492 1362 363 1407 292 1442 316 1514 216 1600 300V900H0"/>
+  <path fill="#ffd7a2" d="m867 294-17 55-62 52 24-39-91 57zm647-78-22 84-46 64 9-37-95 72 82-83zm-107 76-11 55-56 44z"/>
+  <path fill="#305966" d="M0 386 196 298 377 449 487 422 696 518 820 458 925 511 1072 401 1116 438 1136 430 1210 495 1320 443 1390 468 1600 338V900H0"/>
+  <path fill="#638984" d="m1072 401-19 62-104 44zm528-63-79 116-143 41z"/>
+  <path fill="#eabb86" d="M960 522q375-10 197 22t70 30q241-9 291 46l-99 31q53-54-213-55t-87-57z"/>
+  <g fill="#1c454d">
+    <use href="#forest" transform="translate(1260 481) rotate(-13) scale(.86)"/>
+    <use href="#forest" transform="translate(520 418) rotate(12) scale(1.2)"/>
+    <path d="M0 380 614 487 1148 640 1600 526V900H0"/>
+  </g>
+  <g fill="#0b2a37">
+    <use href="#forest" transform="translate(1060 639) rotate(-17) scale(1.6)"/>
+    <use href="#forest" transform="translate(0 315) rotate(17) scale(2.2)"/>
+    <use href="#fir" transform="translate(1540 225) scale(5)"/>
+    <use href="#fir" transform="translate(1462 380) scale(3.5)"/>
+    <path d="M0 562 1140 746 1600 551V900H0"/>
+  </g>
+  <path fill="url(#shade)" d="M0 0h1600v900H0z"/>
+  <path fill="url(#fade)" d="M0 0h1600v900H0z"/>
+  <!-- Long-span survey aircraft banking toward the pass -->
+  <g transform="translate(1180 271) rotate(-14)">
+    <path fill="#102c38" d="M-308-43l18-3L-25-9Q-15-24 1-23L149-10Q185-8 192 1L162 9 25 13-173 105-202 104-41 13-130 6-179 34-190 32-157 1-192-42-177-43-127-10-68-9z"/>
+    <path fill="#29505a" d="M-202 104-41 13 25 13-173 105zm45-103-35-43 15-1 50 33zM-25-9Q-15-24 1-23L149-10l-62 1z"/>
+    <path fill="#f6a768" d="m-192-42 15-1 8 5-19 1zm-10 146 16-9 30 2-17 8zM-308-43l18-3 13 2-12 4z"/>
+  </g>
+</svg>

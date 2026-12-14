@@ -1,5 +1,5 @@
 /* ============================================================================
-   Bearing Courier — analog thumbstick
+   Ridgeline — analog thumbstick
    ----------------------------------------------------------------------------
    The same soft thumbstick used across our games (maze / Cartesian Art), here
    reused for touch flight. Reports a continuous vector { x, y } (each -1..1);

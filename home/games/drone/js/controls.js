@@ -1,5 +1,5 @@
 /* ============================================================================
-   Bearing Courier — controls
+   Ridgeline — controls
    ----------------------------------------------------------------------------
    Merges keyboard + two analog thumbsticks into one "intent" the drone
    integrates each frame:
@@ -16,7 +16,7 @@ export function createControls(sticks = {}) {
   const intent = { turn: 0, thrust: 0, climb: 0 };
 
   const CODES = new Set([
-    "KeyW", "KeyA", "KeyS", "KeyD",
+    "ShiftLeft", "ShiftRight", "KeyW", "KeyA", "KeyS", "KeyD",
     "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
   ]);
 
@@ -42,6 +42,7 @@ export function createControls(sticks = {}) {
     intent.turn = clamp1(kbTurn + lx * (0.45 + 0.55 * lx * lx));
     intent.thrust = clamp1(kbThrust - ly); // stick up (−y) = forward
     intent.climb = clamp1(kbClimb - ry); // stick up (−y) = ascend
+    intent.boost = !!(keys.ShiftLeft || keys.ShiftRight) || (right?.value.x ?? 0) > 0.6;
     return intent;
   }
 
