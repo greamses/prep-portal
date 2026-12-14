@@ -1,3 +1,28 @@
+import {mouth} from './mouth.js'
+let jaw=0,roots=false
+function oral(p=null,arch=0){
+ if(mode!=='mouth'){reset();jaw=arch;roots=false}
+ if(p&&jaw&&jaw!==p.jaw){jaw=p.jaw;pitch=-jaw*1.38}
+ if(p&&!p.tooth)roots=false
+ mode='mouth';sel=p;refresh()
+}
+function dentalView(a,list){
+ let items=mouth.filter(p=>(!jaw||p.jaw===jaw)&&(!roots||p.tooth))
+ mesh=merge(items)
+ mesh.portrait=true
+ $('category').textContent='DIGESTION · ADULT MOUTH'
+ $('title').textContent=sel?.name||(jaw===1?'Upper arch':jaw===-1?'Lower arch':'Mouth & teeth')
+ $('desc').textContent=sel?.text||'Select a tooth to learn its job. The arches are spaced apart for viewing. This example includes all four wisdom teeth. Root shapes and positions vary.'
+ let views=document.createElement('div');views.className='views'
+ for(let [title,j] of [['Both',0],['Upper',1],['Lower',-1]])button(views,title,()=>{jaw=j;sel=null;reset();pitch=-j*1.38;refresh()},jaw===j)
+ a.append(views)
+ button(a,roots?'Show gums & tongue':'Reveal roots',()=>{roots=!roots;if(!sel?.tooth)sel=null;reset();yaw=.45;pitch=-jaw*.3;refresh()})
+ if(sel?.tooth)button(a,'Inspect tooth',()=>{mode='tooth';reset();yaw=.38;refresh()})
+ button(a,'Back to face',()=>pick(face[0]))
+ button(a,'Whole body',()=>choose(0))
+ $('count').textContent=items.filter(p=>p.tooth).length+' TEETH'+(roots?' · ROOTS EXPOSED':' · SOFT TISSUE SHOWN')
+ for(let p of items)button(list,p.name,()=>oral(p),sel===p)
+}
 import {loadModel} from './heart/models.js'
 import {face,covered} from "./face.js"
 import * as T from './heart/lib/three.module.min.js'
@@ -101,20 +126,25 @@ svg.innerHTML+='<path d="M'+edge+' '+Y+' H'+(x+(edge-x)*.31)+' L'+x+' '+y+'" str
 }}
 function reset(){yaw=pitch=0;zoom=1;pan=[0,0];$('progress').value=20;invalidate()}
 function choose(i){region=i===2?'All muscles':'Full skeleton';sys=i;sel=null;mode='body';reset();refresh()}
-function pick(p){if(p.face){if(mode!=='face')reset();mode='face';sel=p;refresh();return}if(p.ocular)return cut(p);if((sys===1||sys===2)&&!sets()[region]?.includes(p))region=p.region;sel=p;mode='focus';reset();refresh()}
+function pick(p){if(p.oral)return oral(p);if(p.face){if(mode!=='face')reset();mode='face';sel=p;refresh();return}if(p.ocular)return cut(p);if((sys===1||sys===2)&&!sets()[region]?.includes(p))region=p.region;sel=p;mode='focus';reset();refresh()}
 function refresh(){
 side.classList.remove('open');article.scrollTop=0
-shown=(sys===1||sys===2)?sets()[region]:parts.filter(p=>sys?p.sys===sys&&!p.ocular:p.show&&!covered(p)||p===sel)
+shown=(sys===1||sys===2)?sets()[region]:parts.filter(p=>sys?p.sys===sys&&!p.ocular&&!p.oral:p.show&&!covered(p)||p===sel)
 let inside=mode==='inside',body=mode==='body'
-mesh=merge(mode==='face'?face:body?shown:mode==='detail'?[detail(sel)]:inside?[world(sel.mode)]:[sel],inside)
-mesh.faceStart=face[0].id;mesh.faceEnd=face.at(-1).id
+mesh=mode==="mouth"?null:merge(mode==='face'?face:body?shown:mode==='detail'?[detail(sel)]:inside?[world(sel.mode)]:[sel],inside)
+if(mesh){mesh.faceStart=face[0].id;mesh.faceEnd=face.at(-1).id}
 $('walk').hidden=!inside;$('dock').hidden=inside;$('labels').hidden=!body
 $('category').textContent=inside?'ILLUSTRATIVE INTERIOR':mode==='detail'?'GENERATED DETAIL':sel?systems[sel.sys].toUpperCase():'INTERACTIVE ATLAS'
 $('title').textContent=sel?.name||((sys===1||sys===2)?region:sys?systems[sys]:'Human body')
 $('desc').textContent=inside?notes[sel.mode]+' Drag to look around. Slide Travel to move.':mode==='detail'?(sel.tree?'4,094 airway segments and 2,048 air sacs in a simplified branching pattern.':'A teaching model of 72 muscle bundles. Rotate to see how they lie alongside one another.'):sel?.text||(sys===1?"Choose a region below or tap a bone. Shapes and positions are approximate. Blue cartilage is shown for context.":"")||'Select a structure to inspect it. Drag to rotate, then scroll or pinch to zoom.'
 let a=$('actions');a.replaceChildren()
 function view(title,m){button(a,title,()=>{mode=m;reset();refresh()})}
-if(mode==='face'){portrait(a)}else if(mode==="ocular"){}else if(sel){
+if(mode==='mouth'){}else if(mode==='tooth'){
+ $('category').textContent='TOOTH · ISOLATED'
+ $('desc').textContent+=' The pale crown sits above the gum. The darker root anchors the tooth in bone. Roots vary in number and shape.'
+ button(a,'Return to mouth',()=>{mode='mouth';reset();pitch=-jaw*1.38;refresh()})
+ button(a,'Whole body',()=>choose(0))
+}else if(mode==='face'){portrait(a)}else if(mode==="ocular"){}else if(sel){
 if(sel.mode==="eye")button(a,"Eye cutaway",()=>cut(eyes[sel.name.split(" ")[0]][0]))
 if(mode==='motion'){
 $('title').textContent='Bending the elbow'
@@ -128,12 +158,12 @@ if(sel.mode==='lung')button(a,'See airways',()=>{sel=by(sel.name.replace('lung',
 if(mode!=='focus')view('Isolate','focus')
 if(!body)view('Show in context','body')
 button(a,'All systems',()=>choose(0))
-}else if(sys>2||!sys){if(!sys)button(a,'Explore the face',()=>pick(face[0]));button(a,'Explore the heart',()=>pick(by('Heart')));button(a,'Explore the eye',()=>pick(by('Left eye')))}
-if(mode!=="ocular"&&sys===2&&!sel){button(a,"Try elbow movement",()=>{sel=by(region.startsWith("Left")?"Left biceps brachii":"Right biceps brachii");region=sel.region;mode="motion";reset();yaw=1.35;refresh()});$("desc").textContent="Choose a region or move the elbow. Muscle shapes and attachments are simplified."}
+}else if(sys>2||!sys){if(!sys)button(a,'Explore the face',()=>pick(face[0]));if(sys===5||!sys)button(a,'Mouth & teeth',()=>oral());button(a,'Explore the heart',()=>pick(by('Heart')));button(a,'Explore the eye',()=>pick(by('Left eye')))}
+if(mode!=='mouth'&&mode!=="ocular"&&sys===2&&!sel){button(a,"Try elbow movement",()=>{sel=by(region.startsWith("Left")?"Left biceps brachii":"Right biceps brachii");region=sel.region;mode="motion";reset();yaw=1.35;refresh()});$("desc").textContent="Choose a region or move the elbow. Muscle shapes and attachments are simplified."}
 if(mode!=="ocular"&&(sys===1||sys===2))regionMenu(a)
 let list=$('index');list.replaceChildren()
-$('count').textContent=sys?(sys===7?parts.filter(x=>x.sys===7).length:shown.length)+' ENTRIES':'FEATURED STRUCTURES'
-if(mode==='face'){$('count').textContent='FACIAL FEATURES';for(let p of face)button(list,p.name,()=>pick(p),sel===p)}else if(mode==="ocular")optics(a,list);else for(let p of sys===7?parts.filter(x=>x.sys===7):sys?shown:[...keyParts.map(by),by('Left eye'),by('Left kidney'),by('Right femur'),by('Left bronchial tree')])button(list,p.name,()=>pick(p),p===sel)
+$('count').textContent=sys?((sys===7||sys===5)?parts.filter(x=>x.sys===sys).length:shown.length)+' ENTRIES':'FEATURED STRUCTURES'
+if(mode==="mouth")dentalView(a,list);else if(mode==='face'){$('count').textContent='FACIAL FEATURES';for(let p of face)button(list,p.name,()=>pick(p),sel===p)}else if(mode==="ocular")optics(a,list);else for(let p of (sys===7||sys===5)?parts.filter(x=>x.sys===sys):sys?shown:[...keyParts.map(by),by('Left eye'),by('Left kidney'),by('Right femur'),by('Left bronchial tree')])button(list,p.name,()=>pick(p),p===sel)
 document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',sys===i))
 invalidate()}
 systems.forEach((name,i)=>{let b=button(document.querySelector('nav'),name,()=>{clear();choose(i)});b.innerHTML='<b style="background:#'+colors[i]+'"></b>'+name+'<small>'+(i?parts.filter(x=>x.sys===i).length:parts.length)+'</small>'})
@@ -165,12 +195,12 @@ if(old){scale(span()/old);pan[0]+=dx/2;pan[1]+=dy/2}
 else if(e.shiftKey){pan[0]+=dx;pan[1]+=dy}
 else{yaw+=dx*.01;pitch=Math.max(-1.53,Math.min(1.53,pitch+dy*.01))}
 invalidate()}
-cv.onpointerup=e=>{fingers.delete(e.pointerId);if(moved||(mode!=="body"&&mode!=="ocular"&&mode!=="face")||!mesh.hit)return
+cv.onpointerup=e=>{fingers.delete(e.pointerId);if(moved||(mode!=="body"&&mode!=="ocular"&&mode!=="face"&&mode!=="mouth")||!mesh.hit)return
 let id=mesh.hit[Math.floor(e.offsetY*cv.height/rect.height)*cv.width+Math.floor(e.offsetX*cv.width/rect.width)]
 if(id&&parts[id-1])pick(parts[id-1])}
 cv.onpointercancel=e=>fingers.delete(e.pointerId)
 $('guide').onclick=()=>{
-$('content').innerHTML='<h2>Atlas guide</h2><p>Choose a system or search by name. Choose Explore the face to rotate the head, identify features and open related anatomical views. Select an eye and choose Eye cutaway to follow light. Drag to turn, pinch to zoom, and use two fingers or Shift-drag to pan. Left and right refer to the person shown.</p><p>The overview removes some outer structures to reveal deeper ones. Use a system or search to see hidden parts. Heart Lab includes the four-chamber cutaway and blood flow.</p><h3>What the counts mean</h3><p>'+parts.length+' entries include individual bones, organ groups and samples. The two bronchial models generate 8,188 branches and 4,096 air sacs. '+muscles.filter(x=>x.bundle).length+' muscle models show '+(72*muscles.filter(x=>x.bundle).length).toLocaleString('en-US')+' fascicles. These are illustrative repetitions, with no claim to exact biological counts.</p><p>This early classroom model uses approximate shapes and positions. Interior scenes are enlarged examples shared by tissue type. Systems are incomplete, including the skin sample and selected female reproductive organs. No clinical review has been performed.</p><a href="https://www.ncbi.nlm.nih.gov/books/NBK535414/">Thoracic wall reference</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK482452/">Heart reference</a> · <a href="heart/lib/three-LICENSE.txt">Three.js</a>';dialog.showModal()}
+$('content').innerHTML='<h2>Atlas guide</h2><p>Choose a system or search by name. Open Mouth &amp; teeth to compare the arches and reveal tooth roots. Choose Explore the face to rotate the head, identify features and open related anatomical views. Select an eye and choose Eye cutaway to follow light. Drag to turn, pinch to zoom, and use two fingers or Shift-drag to pan. Left and right refer to the person shown.</p><p>The overview removes some outer structures to reveal deeper ones. Use a system or search to see hidden parts. Heart Lab includes the four-chamber cutaway and blood flow.</p><h3>What the counts mean</h3><p>'+parts.length+' entries include individual bones, organ groups and samples. The two bronchial models generate 8,188 branches and 4,096 air sacs. '+muscles.filter(x=>x.bundle).length+' muscle models show '+(72*muscles.filter(x=>x.bundle).length).toLocaleString('en-US')+' fascicles. These are illustrative repetitions, with no claim to exact biological counts.</p><p>This early classroom model uses approximate shapes and positions. Interior scenes are enlarged examples shared by tissue type. Systems are incomplete, including the skin sample and selected female reproductive organs. No clinical review has been performed.</p><a href="https://my.clevelandclinic.org/health/body/24655-teeth">Tooth anatomy</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK535414/">Thoracic wall reference</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK482452/">Heart reference</a> · <a href="heart/lib/three-LICENSE.txt">Three.js</a>';dialog.showModal()}
 let questions=[['Which vessel carries blood from the left ventricle?','Aorta','Venae cavae','Trachea'],['Where does oxygen enter blood from air?','Right lung','Stomach','Liver'],['Which organ makes bile?','Liver','Gallbladder','Heart'],['Which structure carries signals from the retina?','Left optic nerve','Left ear','Left radius'],['Which bone is in the thigh?','Right femur','Right humerus','Right tibia']]
 let qi=0
 function quiz(){
@@ -189,6 +219,7 @@ let angles=document.createElement('div')
 angles.className='views'
 for(let [label,value] of [['Front',0],['¾ view',.75],['Profile',1.57]])button(angles,label,()=>{yaw=value;pitch=0;invalidate()})
 a.append(angles)
+button(a,'Mouth & teeth',()=>oral())
 button(a,'Eye cutaway',()=>cut(eyes[sel.name.startsWith('Right')?'Right':'Left'][0]))
 button(a,'Facial muscles',()=>{sys=2;region='Head & neck';sel=null;mode='body';reset();refresh()})
 button(a,'Skull & hyoid',()=>{sys=1;region='Skull & hyoid';sel=null;mode='body';reset();refresh()})
