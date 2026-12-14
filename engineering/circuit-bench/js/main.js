@@ -2,13 +2,13 @@
    the bench says back. */
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
-import { simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, buildSteps, COLS, legHoles, legsOf as legPins, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, rainWord, tempOfPart, thermWord, thermOhms, setClock } from "./circuit.js";
+import { lineMotors, simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, buildSteps, COLS, legHoles, legsOf as legPins, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, rainWord, tempOfPart, thermWord, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 import { run } from "./program.js";
 import { LANGS, toBlocks, CodeError } from "./languages.js";
 import { createBlocks } from "./blocks.js";
 import { createBench, shift, offset, spot } from "./bench.js";
-import { FIXTURES, PLUGS, LOOSE, OUTLETS_OF, AIR, SHOWER_Y, headOf } from "./models.js";
+import { FIXTURES, LINE, PLUGS, LOOSE, OUTLETS_OF, AIR, SHOWER_Y, headOf } from "./models.js";
 import { FLOWS } from "./weather.js";
 import { drawDiagram, drawSchematic } from "./diagram.js";
 
@@ -292,15 +292,39 @@ function gather() {
     leds.set(p.id, look);
   }
 }
+/* everything the circuit is made of: the parts, and the motor in each clothes line */
+const wired = () => (fixtures.some((f) => f.kind === "airer") ? [...parts, ...lineMotors(fixtures)] : parts);
+/* The washing goes where its cord is pulled: the motor winds it in, and with the motor off
+   the weight draws it out again. Gives whether anything is still moving. */
+let lineAt = performance.now();
+function linesStep() {
+  const now = performance.now(), dt = Math.max(0.001, Math.min(0.25, (now - lineAt) / 1000)); // real time, however few pictures a second
+  lineAt = now;
+  let busy = false;
+  for (const f of fixtures) {
+    if (f.kind !== "airer") continue;
+    const spin = running ? dyn.spins.get(`airer:${f.id}`) || 0 : 0, was = f.in || 0;
+    const v = spin > 0.1 ? spin * 0.34 : spin < -0.1 ? spin * 0.34 : -0.2;
+    f.in = Math.max(0, Math.min(1, was + v * dt));
+    if (bench.moveLine(fxKey(f), f.in, f.wet, dt) || f.in !== was) busy = true;
+    if (f.in !== was && (f.in === 0 || f.in === 1)) {
+      keep();
+      const damp = Math.max(0, ...(f.wet || []));
+      if (f.in === 1) say(`The washing is in, under the roof, ${damp < 0.15 ? "and still dry" : "though some of it got wet first"}. The motor holds it there for as long as the sensor is wet.`, "good");
+      else if (running) say("The sensor is dry and the motor is off, so the weight has drawn the washing out into the sun again.");
+    }
+  }
+  return busy;
+}
 function live(dt) {
   if (!bench) return false;
-  const stormy = weatherStep();
+  const pulling = linesStep(), stormy = weatherStep() || pulling;
   const waving = running && (fixtures.some((f) => f.kind === "fgen") || parts.some((p) => TIMED.includes(p.type)));
   if (running && fixtures.some((f) => f.kind === "fgen")) setClock(clock += dt);
   dyn.dt = Math.min(dt, 0.05); // capacitors and coils step on with the frames
   for (const p of parts) if (p.type === "lamp" && !dyn.temps.has(p.id)) dyn.temps.set(p.id, 0); // a new bulb starts cold
-  const now = running ? simulate(parts, burnt, pins, dyn) : null;
-  const next = step(parts, now, dyn, dt);
+  const all = wired(), now = running ? simulate(all, burnt, pins, dyn) : null;
+  const next = step(all, now, dyn, dt);
   if (waving && now && !now.short) listen(now);
   scopesLook(now, dt);
   const probing = probesLook(now);
@@ -363,7 +387,7 @@ function powered(part) {
     const n = todo.pop();
     if (seen.has(n)) continue;
     seen.add(n);
-    if (isPost(n)) return true;
+    if (isPost(n) && kindOfHole(n) !== "tool") return true;
     todo.push(...(links.get(n) || []));
   }
   return false;
@@ -380,7 +404,7 @@ function update({ quiet = false, only = null } = {}) {
   leds = new Map();
   let res = null;
   if (running) {
-    res = simulate(parts, burnt, pins);
+    res = simulate(wired(), burnt, pins);
     trainerNow = res.short ? new Map() : res.trainer;
     psusNow = res.psus;
     listen(res);
@@ -400,14 +424,18 @@ function update({ quiet = false, only = null } = {}) {
     for (const [id, v] of res.meters) reading.set(id, v);
     dmmNow.clear();
     for (const [id, v] of res.dmms) dmmNow.set(id, v);
-    for (const c of CHALLENGES) if (!res.short && c.met(parts, res, burnt, pins)) done.add(c.id);
+    for (const c of CHALLENGES) if (!res.short && c.met(wired(), res, burnt, pins)) done.add(c.id);
     const pj = PROJECTS.find((x) => x.id === project);
-    if (pj && !res.short && !done.has(`pj:${pj.id}`) && pj.works(parts, burnt, pins)) { done.add(`pj:${pj.id}`); drawProjects(); }
+    if (pj && !res.short && !done.has(`pj:${pj.id}`) && pj.works(wired(), burnt, pins)) { done.add(`pj:${pj.id}`); drawProjects(); }
     // blinking: the light going out twice while the code is driving a pin
     const isLit = [...leds.values()].some((l) => l.brightness);
     if (wasLit && !isLit && Object.keys(pins).length && ++blinks >= 2) done.add("blink");
     wasLit = isLit;
-    const note = explain(parts, res, burnt, pins), sky = fixtures.filter((f) => f.kind === "shower");
+    const note = explain(wired(), res, burnt, pins), sky = fixtures.filter((f) => f.kind === "shower");
+    for (const f of fixtures) {
+      const l = f.kind === "airer" && res.loads.get(`airer:${f.id}`);
+      if (l && Math.abs(l.spin) > 0.1) note.text = note.text.replace(/^The motor spins!/, l.spin > 0 ? "The motor winds the washing in!" : "The line's motor turns the wrong way, and lets the cord out: swap the two wires on its terminals.");
+    }
     if (sky.length) note.text = note.text.replace("Put the shower over it and open the tap, or just tap the plate to put water on it.", sky.some((f) => f.flow)
       ? "The rain is on: if none lands on the sensor, drag the shower's head over it." : "The shower's tap is shut: tap the brass tap on its stand to open it, or just tap the plate to put water on it.");
     const text = note.text + (res.short ? "" : meterWords(res)), figures = /[\d.]+/g, shown = $("message");
@@ -563,7 +591,7 @@ function freeSpot(kind) {
   const tries = [];
   for (let x = -90; x <= 90; x += 1) for (let z = -70; z <= 70; z += 1) tries.push([x, z]);
   // a tall stand goes behind things, where it hides nothing
-  const tall = kind === "shower" || kind === "dryer" || kind === "wall", far = ([x, z]) => Math.hypot(x - cx, (z - cz) * 1.4) + (tall && z < cz + 4 ? 40 : 0);
+  const tall = kind === "shower" || kind === "dryer" || kind === "wall" || kind === "airer", far = ([x, z]) => Math.hypot(x - cx, (z - cz) * 1.4) + (tall && z < cz + 4 ? 40 : 0);
   tries.sort((p, q) => far(p) - far(q));
   let spare = null, looks = 0; // the nearest place of all, if none is in plain sight
   for (const [x, z] of tries) {
@@ -612,7 +640,8 @@ function addFixture(kind, dx, dz) {
     layPlugs(); // all of it in view, the plugs too
   }
   update({ quiet: true });
-  say({ shower: "A shower is on the table. Tap its tap for a drizzle, again for a steady shower, again for a downpour, and once more to turn it off. Drag its head to aim the rain. Only the rain sensor is made to get wet.",
+  say({ airer: "A clothes line is on the table. It has a motor of its own: wire the red terminal and the black one into a circuit. When the motor runs it winds the washing in under the roof; when it stops, the weight draws it out again.",
+    shower: "A shower is on the table. Tap its tap for a drizzle, again for a steady shower, again for a downpour, and once more to turn it off. Drag its head to aim the rain. Only the rain sensor is made to get wet.",
     dryer: "A hair dryer is on the table. Drag the extension's white plug into the wall outlet and the dryer's black plug into the extension, and tap the red switch. Then tap the dryer for cool air, and again for hot.", board: "Another breadboard is on the table. Its holes work just like the first one's.",
     strip: "A stripboard is on the table: each column is one long copper strip. Use the track cutter to break a strip.", perf: "A perfboard is on the table: every hole is on its own. Solder the legs with the soldering iron and bridge the pads.",
     pcb: "A printed circuit board is on the table: its + rails are VCC, its − rails GND.", snap: "A peg board is on the table.", spring: "A spring-terminal board is on the table.",
@@ -691,6 +720,19 @@ function weatherStep() {
       if (Math.round(was / 2) !== Math.round(tempOfPart(p) / 2) || p.c == null) changed.push(p.id);
     }
   }
+  // the washing: rain that lands on it soaks in, and it dries slowly, or quickly in the wind
+  for (const f of fixtures) {
+    if (f.kind !== "airer") continue;
+    f.wet ||= [0, 0, 0];
+    LINE.wash.forEach((x, k) => {
+      const got = hits.get(`cloth:${k}:${fxKey(f)}`) || 0;
+      if (!got && !f.wet[k]) return;
+      const at = { x: f.dx + x - LINE.slide * (f.in || 0), z: f.dz }, was = f.wet[k];
+      const wind = fixtures.some((d) => d.kind === "dryer" && d.live && d.air && Math.hypot(d.dx + headOf(d).x - at.x, d.dz + headOf(d).z - at.z) < 4.5);
+      f.wet[k] = Math.max(0, Math.min(1, was + got * 0.012 - dt * (wind ? 0.15 : 0.006)));
+      if (was < 0.15 && f.wet[k] >= 0.15) say(`The ${["shirt", "towel", "dress"][k]} on the line is getting wet!`, "warn");
+    });
+  }
   if (changed.length) follow(changed);
   whoosh();
   return moving || now < wakeEnv || fixtures.some((f) => f.flow || (f.live && f.air)) || parts.some((p) => p.c != null);
@@ -766,7 +808,7 @@ function swapBoard(kind) {
    temperature and falls back to the room's, each the way a real one does (a curve that
    slows as it gets near). */
 const IRON_KINDS = ["station", "cordless", "feeder"];
-const IRON_NAMES = { station: "soldering station", cordless: "cordless iron", feeder: "auto-feed iron", socket: "extension socket", wall: "wall outlet", shower: "shower", dryer: "hair dryer" };
+const IRON_NAMES = { airer: "clothes line", station: "soldering station", cordless: "cordless iron", feeder: "auto-feed iron", socket: "extension socket", wall: "wall outlet", shower: "shower", dryer: "hair dryer" };
 const HEATS = { station: { set: 350, tau: 3 }, feeder: { set: 330, tau: 4 }, cordless: { set: 320, tau: 1.6 } };
 const ROOM = 25, MELTS = 190, GOOD = 250, READY = 300;
 const heat = new Map(); // a fixture's key → { T, at, on }: its heat when last it changed
@@ -870,6 +912,7 @@ function plugInto(f, at, loose = null) {
 }
 /* a tap on a socket or an iron on the table */
 function workTool(f, act) {
+  if (f.kind === "airer") return say("The clothes line's motor winds the washing in under the roof while current goes in at its red terminal and out at its black one. With no current, the weight on the far end pulls the washing out again. Wire it like a motor.");
   if (f.kind === "wall") return say("The wall outlet is the house's own supply: 230 volts, always live. Drag a plug into it. Mains electricity can kill, so it only ever goes to tools, never to the circuit on the board.");
   if (f.kind === "socket" && act !== "plug") {
     f.on = !f.on;
@@ -1427,7 +1470,7 @@ const PART_NAMES = { nmos: "a MOSFET (2N7000)", ptc: "a PTC thermistor", solar: 
   buzzer: "a buzzer", motor: "a motor", pot: "a potentiometer", ldr: "an LDR (light sensor)", npn: "an NPN transistor", rain: "a rain sensor", ntc: "an NTC thermistor", spdt: "an SPDT switch", lamp: "a bulb" };
 /* a project's card shows its circuit diagram, or a picture of it built and working
    (img/projects/<id>.jpg, rendered from the reference build) with the holes each part goes in */
-const holeWords = (h) => (h === "bat+" ? "the battery's +" : h === "bat-" ? "the battery's −" : h);
+const holeWords = (h) => (localOf(h) === "mp" ? "the clothes line's red terminal" : localOf(h) === "mn" ? "the clothes line's black terminal" : h === "bat+" ? "the battery's +" : h === "bat-" ? "the battery's −" : h);
 function holesOf(pj) {
   const name = (p) => { const n = PART_NAMES[p.type]; const s = typeof n === "function" ? n(p) : n || p.type; return s.replace(/^an? /, ""); };
   const rows = pj.parts.map((p) => {
@@ -1458,14 +1501,15 @@ function stepWords(pj, st) {
     if (legs.length > 2 && legs.every((l) => l.pin)) return `Put the ${name(p)} in: ${legs.map((l) => `${l.pin} in ${l.hole}`).join(", ")}.`;
     return `Put the ${name(p)} in holes ${legs.map((l) => l.hole).join(" and ")}.`;
   }
-  if (st.kind === "wire") return `Run a wire from ${p.a} to ${p.b}.`;
+  if (st.kind === "wire") return `Run a wire from ${holeWords(p.a)} to ${holeWords(p.b)}.`;
   if (st.kind === "power") {
-    const plus = p.a === "bat+" || p.b === "bat+", hole = isPost(p.a) ? p.b : p.a;
+    const plus = p.a === "bat+" || p.b === "bat+", hole = holeWords(isPost(p.a) ? p.b : p.a);
     const power = buildSteps(pj).filter((x) => x.kind === "power").map((x) => x.add), at = power.indexOf(p.id);
     if (at === 0) return `Now the power. Run a wire from the battery's + (the red stud) to ${hole}. Power goes on last, once every part is in its place.`;
     if (at === power.length - 1) return `Last, a wire from ${hole} back to the battery's − (the black stud). That closes the loop.`;
     return plus ? `Another wire from the battery's + (the red stud), to ${hole}.` : `A wire from ${hole} to the battery's − (the black stud).`;
   }
+  if (st.kind === "stand") return `Put the ${IRON_NAMES[pj.stand]} on the table (in Weather, in the parts). It has a motor of its own, with a red terminal and a black one.`;
   if (st.kind === "tools") {
     const rain = "Put the shower on the table (in Weather, in the parts): its head hangs over the rain sensor. Tap its brass tap to let the rain fall, and again for more";
     const wind = `Put the hair dryer on the table${pj.tools.length > 1 ? " too" : " (in Weather, in the parts)"}. An extension socket and a wall outlet come with it. Drag the extension's white plug into the wall and the dryer's black plug into the extension, tap the red switch, then tap the dryer for cool air and again for hot. Drag it to aim it at the ${pj.parts.some((p) => p.type === "ntc" || p.type === "ptc") ? "thermistor" : "sensor"}`;
@@ -1478,6 +1522,7 @@ function stepWords(pj, st) {
 }
 function stepDone(pj, st) {
   if (st.kind === "try") return done.has(`pj:${pj.id}`);
+  if (st.kind === "stand") return fixtures.some((f) => f.kind === pj.stand);
   if (st.kind === "tools") return pj.tools.every((k) => fixtures.some((f) => f.kind === k));
   if (st.kind === "iron") return ironsOn().some((f) => f.state === "ready");
   const perfOn = fixtures.find((f) => f.kind === "perf"), want = pj.fixtures?.find((f) => f.kind === "perf");
@@ -1534,7 +1579,7 @@ function drawProjects() {
     ${pview === "guide" ? guideHtml(pj) : pview === "photo" ? `<img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}.jpg" width="1000" height="600" alt="${pj.title}, built on the ${pj.board === "perf" ? "perfboard" : "breadboard"} and working" />
     <ul class="cb-pholes">${holesOf(pj).map((r) => `<li>${r}</li>`).join("")}</ul>`
     : `<svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>`}
-    <p>You need ${pj.parts.some((p) => [p.a, p.b].some((h) => h && isPost(h))) ? "the 9 V battery, " : ""}wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${list.join(", ")}${pj.tools ? `; and to try it, ${pj.tools.map((k) => `the ${IRON_NAMES[k]}`).join(" and ")}` : ""}.</p>
+    <p>You need ${pj.parts.some((p) => [p.a, p.b].some((h) => h && isPost(h))) ? "the 9 V battery, " : ""}wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${[...(pj.stand ? [`the ${IRON_NAMES[pj.stand]}`] : []), ...list].join(", ")}${pj.tools ? `; and to try it, ${pj.tools.map((k) => `the ${IRON_NAMES[k]}`).join(" and ")}` : ""}.</p>
     ${pj.steps ? `<ol class="cb-psteps">${pj.steps.map((s) => `<li>${s}</li>`).join("")}</ol>` : ""}
     <p class="cb-pstate${built ? " is-done" : ""}">${built ? "Built, and it works." : `Build it from the ${pview === "photo" ? "picture" : pview === "guide" ? "steps" : "diagram"}, then press Simulate and try it.`}</p>
   </div>`;
@@ -1580,7 +1625,7 @@ function sketch() {
     if (p.type === "dmm" && dmmNow.has(p.id)) { const t = dmmText(p.mode || "V", dmmNow.get(p.id)); words.set(p.id, `${t.digits} ${t.unit}`); }
   }
   const svg = $("schematic");
-  drawDiagram(svg, { parts, fixtures, spot, leds, burnt, words });
+  drawDiagram(svg, { parts: wired().filter((p) => !p.id.startsWith("airer:") || parts.some((q) => [q.a, q.b].some((h) => h === p.a || h === p.b))), fixtures, spot, leds, burnt, words });
   // as big as fits: about 18 pixels to a hole's spacing, less if the window is small
   const [, , w, h] = svg.getAttribute("viewBox").split(" ").map(Number);
   const room = Math.min(window.innerWidth - 60, 46 * 16), tall = window.innerHeight * (narrow() ? 0.3 : 0.4);
@@ -1613,7 +1658,7 @@ function stopCode() {
 function startCode() {
   stopCode();
   if (!program.length) return;
-  const mine = (runner = run(program, pins, (pin) => simulate(parts, burnt, pins).high[pin], servos));
+  const mine = (runner = run(program, pins, (pin) => simulate(wired(), burnt, pins).high[pin], servos));
   const next = () => {
     if (runner !== mine) return;
     const step = mine.next();

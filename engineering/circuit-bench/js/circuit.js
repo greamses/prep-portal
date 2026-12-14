@@ -61,7 +61,7 @@ export const CELLS = {
 export const LOGIC = { uno: 5, esp: 3.3 };
 const FAMILY = { board: "board", strip: "board", perf: "board", pcb: "board", snap: "board", spring: "board", logic: "board",
   battery: "battery", aa3: "battery", coin: "battery", cells: "battery", psu: "battery", fgen: "battery", uno: "uno", esp: "uno",
-  socket: "tool", wall: "tool", station: "tool", cordless: "tool", feeder: "tool", shower: "tool", dryer: "tool" };
+  airer: "tool", socket: "tool", wall: "tool", station: "tool", cordless: "tool", feeder: "tool", shower: "tool", dryer: "tool" };
 /* the bench power supply: the volts its knob steps through, and its current limit */
 export const PSU = { steps: [0, 1.5, 3, 4.5, 5, 6, 9, 12], limit: 1, ohms: 0.02 };
 /* The function generator: an AC output, +5 V to −5 V, behind 50 ohms as a real one has.
@@ -95,7 +95,7 @@ export const RAIN = { ohms: [1e7, 20000, 2000], words: ["dry", "wet with a few d
 export const rainOhms = (wet = 0) => {
   // the first drop to bridge two combs changes it most: at 0.2, where the plate counts as
   // "wet with a few drops", it already passes enough to turn a transistor on
-  const k = Math.max(0, Math.min(2, wet)), at = [[0, RAIN.ohms[0]], [0.2, 45000], [1, RAIN.ohms[1]], [2, RAIN.ohms[2]]];
+  const k = Math.max(0, Math.min(2, wet)), at = [[0, RAIN.ohms[0]], [0.2, 28000], [1, RAIN.ohms[1]], [2, RAIN.ohms[2]]];
   const i = k < 0.2 ? 0 : k < 1 ? 1 : 2, [[x0, r0], [x1, r1]] = [at[i], at[i + 1]];
   return r0 * (r1 / r0) ** ((k - x0) / (x1 - x0));
 };
@@ -434,10 +434,14 @@ const BREAKS = new Set(["fuse", "chip", "npn", "pnp", "nmos", "breaker", "servo"
 export const fxOf = (hole) => { const i = hole.indexOf("/"); return i < 0 ? "" : hole.slice(0, i); };
 export const localOf = (hole) => hole.slice(hole.indexOf("/") + 1);
 export const inFx = (fx, local) => (fx ? `${fx}/${local}` : local);
-export const isPost = (hole) => /^(bat|u|l[sl]\d)/.test(localOf(hole));
+export const isPost = (hole) => /^(bat|u|l[sl]\d|m[pn]$)/.test(localOf(hole)); // (mp, mn: the terminals of the clothes line's motor)
 /** what a hole belongs to: "battery", "uno" or "board" (a logic trainer's posts are on its board) */
-export const kindOfHole = (hole) => (localOf(hole).startsWith("bat") ? "battery" : /^l[sl]\d/.test(localOf(hole)) || !isPost(hole) ? "board" : "uno");
+export const kindOfHole = (hole) => (/^m[pn]$/.test(localOf(hole)) ? "tool" : localOf(hole).startsWith("bat") ? "battery" : /^l[sl]\d/.test(localOf(hole)) || !isPost(hole) ? "board" : "uno");
 export const LED_MAX = 0.03; // amps; more than this and it burns out
+
+/* a clothes line has a motor of its own between its two terminals: to the circuit it is a
+   motor like any other */
+export const lineMotors = (fixtures) => fixtures.filter((f) => f.kind === "airer").map((f) => ({ id: `airer:${f.id}`, type: "motor", a: inFx(f.id, "mp"), b: inFx(f.id, "mn") }));
 
 export function nodeOf(hole) {
   if (hole.includes("~")) return `dry:${hole}`; // an unsoldered leg: on its own
@@ -473,7 +477,7 @@ export function nodeOf(hole) {
 /* the batteries and controllers the parts are wired to; the first of each is always there */
 function sources(parts) {
   const cells = new Set([""]), unos = new Set([""]);
-  for (const p of parts) for (const h of [p.a, p.b]) if (isPost(h) && kindOfHole(h) !== "board") (kindOfHole(h) === "battery" ? cells : unos).add(fxOf(h));
+  for (const p of parts) for (const h of [p.a, p.b]) if (isPost(h) && !["board", "tool"].includes(kindOfHole(h))) (kindOfHole(h) === "battery" ? cells : unos).add(fxOf(h));
   return { cells: [...cells], unos: [...unos] };
 }
 
@@ -1356,6 +1360,7 @@ const NPN_AT = [{ id: "T", type: "npn", a: "g10", b: "g12" }, W("e", "j12", "bat
 const BUZZ_ON_C = [W("p", "bat+", "j14"), { id: "Z", type: "buzzer", a: "h14", b: "h16" }, W("z", "f16", "f10")];
 const MOTOR_ON_C = [W("p", "bat+", "j14"), { id: "M", type: "motor", a: "i14", b: "i18" }, W("z", "f18", "f10")];
 const spins = (res) => working(res, "motor").length > 0;
+const winds = (res) => [...res.loads].some(([id, l]) => id.startsWith("airer:") && l.spin > 0.1); // the line's own motor, winding in
 const soak = (v) => ({ wet: v ? 2 : 0 }), warm = (v) => ({ temp: v ? 3 : 1, c: undefined });
 /* the diagrams, laid out by hand (diagram.js drawSchematic) */
 const P = (...path) => ({ path });
@@ -1379,11 +1384,12 @@ const switched = (upper, lower, ...load) => [
    joints and bridges are on. The card's guide and its pictures (img/projects/<id>/<n>.jpg)
    both come from this. */
 export function buildSteps(pj) {
-  const toBat = (p) => p.type === "wire" && (isPost(p.a) || isPost(p.b));
+  const toBat = (p) => p.type === "wire" && [p.a, p.b].some((h) => isPost(h) && kindOfHole(h) !== "tool");
   const plus = (p) => p.a === "bat+" || p.b === "bat+";
   const order = [...pj.parts.filter((p) => p.type !== "wire"), ...pj.parts.filter((p) => p.type === "wire" && !toBat(p)),
     ...pj.parts.filter((p) => toBat(p) && plus(p)), ...pj.parts.filter((p) => toBat(p) && !plus(p))];
   const steps = [], shown = [];
+  if (pj.stand) steps.push({ kind: "stand", show: [] }); // a big thing on the table, before the parts
   for (const p of order) {
     shown.push(p.id);
     steps.push({ kind: toBat(p) ? "power" : p.type === "wire" ? "wire" : "part", add: p.id, show: [...shown] });
@@ -1611,5 +1617,15 @@ export const PROJECTS = [
       const at = (wet, hot) => lit(simulate(parts.map((p) => (p.type === "rain" ? { ...p, ...soak(wet) } : p.type === "ntc" ? { ...p, ...warm(hot) } : p)), burnt, pins)).length;
       return at(false, false) === 0 && at(true, false) === 1 && at(false, true) === 1 && at(true, true) === 2;
     },
+  },
+  {
+    id: "clothesline", stand: "airer", tools: ["shower"],
+    tryIt: "open the shower's tap over the sensor: the motor winds the washing in under the roof. Shut the tap and dry the sensor (with the hair dryer, or tap it until it is dry): the weight pulls the washing out again",
+    draw: switched({ type: "rain" }, { type: "resistor", ohms: 10000 }, { type: "motor", note: "line motor" }), title: "Washing that comes in from the rain",
+    does: "A clothes line that looks after itself. Rain on the sensor lets current reach the transistor's base, the transistor switches the line's motor on, and the motor winds the washing in under a roof. When the sensor is dry the motor stops, and a weight on the cord draws the washing back out into the sun.",
+    fixtures: [{ id: "", kind: "board" }, { id: "", kind: "battery" }, { id: "9", kind: "airer", dx: 9, dz: 16 }],
+    parts: [W("w1", "bat+", "d2"), { id: "S", type: "rain", a: "a2", b: "a5", wet: 0 }, { id: "R1", type: "resistor", a: "d5", b: "d9", ohms: 10000 }, W("w2", "a9", "bat-"),
+      W("b", "e5", "f11"), ...NPN_AT, W("p", "bat+", "9/mp"), W("z", "9/mn", "f10")],
+    works: (parts, burnt, pins) => parts.some((p) => p.type === "rain") && (([wet, dry]) => winds(wet) && !winds(dry))(flipped(parts, burnt, pins, (p) => p.type === "rain", soak)),
   },
 ];

@@ -61,6 +61,9 @@ export const PLUGS = [...MAINS, "socket"]; // everything with a plug of its own:
    where the head is (the shower) or where the air lands (the dryer), from the stand. */
 export const SHOWER_Y = 12; // the face the water comes out of
 export const AIR = { reach: 24, u: { x: 0.36, y: 0.78, z: 0.51 }, off: 4.6, y: TOP + 1.6 }; // the dryer leans back along u
+/* The clothes line: its cord runs the length of it, the left part under a clear roof. The
+   washing hangs on a runner that slides `slide` from out in the open (0) to under the roof (1). */
+export const LINE = { slide: 10.2, y: 7.3, wash: [2.2, 5.5, 8.8], fall: 4.6 };
 export const headOf = (f) => ({ x: f.hx ?? 0, z: f.hz ?? (f.kind === "shower" ? -9 : -8) });
 export const FIXTURES = {
   board: { x: 0, z: 0, w: BOARD_W, d: BOARD_D, family: "board", posts: {} },
@@ -83,6 +86,7 @@ export const FIXTURES = {
   uno: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
   esp: { x: PCB.x - 0.3, z: PCB.z, w: PCB.w + 0.6, d: PCB.d, family: "uno", posts: unoPosts },
   socket: { x: -3.7, z: 0.4, w: SOCKET.w + 7.8, d: SOCKET.d + 0.4, family: "tool", posts: {} },
+  airer: { x: 0, z: -0.6, w: 24.4, d: 7.6, family: "tool", posts: { mp: { x: -10.2, z: -3.2, y: 1.75 }, mn: { x: -7.8, z: -3.2, y: 1.75 } } },
   wall: { x: 0, z: -0.7, w: WALL.w + 0.4, d: 3.2, family: "tool", posts: {} },
   station: { x: 0, z: 0, w: 25, d: 11, family: "tool", posts: {} },
   cordless: { x: 0, z: 0, w: 15, d: 6.4, family: "tool", posts: {} },
@@ -2779,6 +2783,124 @@ export function createModels(scene, B) {
     return out;
   }
 
+  /* ── the clothes line ── */
+  /* one thing hung out to dry: a thin cloth with folds in it, its shape and pattern painted
+     on and cut out. Its own material each time, so that each can darken as it gets wet. */
+  const WASH = {
+    shirt(g) { // an ankara shirt
+      const p = new Path2D("M78 22 Q128 58 178 22 L206 32 L250 104 L210 128 L196 104 L196 246 L60 246 L60 104 L46 128 L6 104 L50 32 Z");
+      g.save(); g.clip(p);
+      g.fillStyle = "#0b5fa5"; g.fillRect(0, 0, 256, 256);
+      for (let y = 0; y < 6; y++) for (let x = 0; x < 6; x++) {
+        const cx = x * 52 + (y % 2) * 26, cy = y * 48 + 10;
+        for (const [r, col] of [[22, "#f59f00"], [15, "#fff3bf"], [9, "#d9480f"], [3.5, "#1b1b1f"]]) { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); }
+      }
+      g.restore();
+      g.strokeStyle = "#f59f00"; g.lineWidth = 7; g.stroke(new Path2D("M78 22 Q128 58 178 22"));
+      g.lineWidth = 4; g.stroke(new Path2D("M128 42 V120"));
+    },
+    towel(g) {
+      g.fillStyle = "#e6f4f1"; g.fillRect(34, 8, 188, 232);
+      g.fillStyle = "#0c8599"; for (const y of [150, 168, 186, 204]) g.fillRect(34, y, 188, 9);
+      g.fillStyle = "#99d5dd"; g.fillRect(34, 8, 188, 14);
+      g.strokeStyle = "#e6f4f1"; g.lineWidth = 3; for (let x = 38; x < 222; x += 8) { g.beginPath(); g.moveTo(x, 238); g.lineTo(x, 252); g.stroke(); }
+    },
+    dress(g) {
+      const p = new Path2D("M88 18 L104 18 Q128 60 152 18 L168 18 L182 78 L172 108 L228 240 Q128 262 28 240 L84 108 L74 78 Z");
+      g.save(); g.clip(p);
+      g.fillStyle = "#e64980"; g.fillRect(0, 0, 256, 256);
+      g.fillStyle = "#fff0f6"; for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { g.beginPath(); g.arc(x * 24 + (y % 2) * 12, y * 22 + 6, 4.4, 0, 7); g.fill(); }
+      g.fillStyle = "#a61e4d"; g.fillRect(70, 98, 116, 13);
+      g.restore();
+    },
+  };
+  function cloth(kind, parent) {
+    const tex = new B.DynamicTexture(`wash-${kind}`, { width: 256, height: 256 }, scene, true), g = tex.getContext();
+    g.clearRect(0, 0, 256, 256);
+    WASH[kind](g);
+    // the folds' shade
+    g.globalCompositeOperation = "source-atop";
+    for (const [x, w, a] of [[70, 26, 0.16], [118, 18, 0.1], [160, 30, 0.17], [205, 16, 0.1]]) { const s = g.createLinearGradient(x - w, 0, x + w, 0); s.addColorStop(0, "rgba(0,0,30,0)"); s.addColorStop(0.5, `rgba(0,0,30,${a})`); s.addColorStop(1, "rgba(0,0,30,0)"); g.fillStyle = s; g.fillRect(x - w, 40, 2 * w, 216); }
+    g.globalCompositeOperation = "source-over";
+    tex.hasAlpha = true;
+    tex.update();
+    const skin = new B.PBRMetallicRoughnessMaterial(`wash-${kind}`, scene);
+    Object.assign(skin, { baseTexture: tex, metallic: 0, roughness: 0.9, transparencyMode: B.Material.MATERIAL_ALPHATEST, alphaCutOff: 0.5, backFaceCulling: false, doubleSided: true });
+    const N = 14, w = 3.2, h = 4.3, positions = [], indices = [], uvs = [], normals = [];
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      const u = i / N, v = j / N;
+      positions.push((u - 0.5) * w, -v * h, Math.sin(u * 13 + v * 1.5) * 0.17 * v + Math.sin(u * 5 + 1) * 0.1 * v);
+      uvs.push(u, 1 - v);
+      if (i < N && j < N) { const a = j * (N + 1) + i, b = a + 1, c = a + N + 1, d = c + 1; indices.push(a, b, c, b, d, c); }
+    }
+    B.VertexData.ComputeNormals(positions, indices, normals);
+    const sheet = new B.Mesh("cloth", scene);
+    Object.assign(new B.VertexData(), { positions, indices, uvs, normals }).applyToMesh(sheet);
+    return fit(sheet, skin, null, parent);
+  }
+  function airer(f = {}) {
+    const out = [], wood = mat("#a9744a", { rough: 0.7 }), steel = chrome(), grey = mat("#3b4046", { rough: 0.5 }), { y } = LINE;
+    // the shelter: four posts and a clear ribbed roof, higher at the back so that rain runs off the front
+    for (const x of [-11.6, 0.9]) for (const [z, h] of [[-2.5, 8.5], [2.5, 9.5]]) out.push(box(0.45, h, 0.45, V(x, h / 2, z), wood));
+    for (const [z, h] of [[-2.5, 8.6], [2.5, 9.6]]) out.push(box(13, 0.4, 0.4, V(-5.35, h, z), wood));
+    const ribs = []; // along x, the sheet goes up and down
+    for (let i = 0; i <= 84; i++) ribs.push(V(-12.1 + (i / 84) * 13.5, 0.11 * Math.sin(i * 0.95), 0));
+    const at = (z, yy) => ribs.map((p) => V(p.x, p.y + yy, z));
+    const sheet = B.MeshBuilder.CreateRibbon("roof", { pathArray: [at(-3.3, 8.66), at(3.3, 9.98)], sideOrientation: B.Mesh.DOUBLESIDE }, scene);
+    out.push(fit(sheet, mat("#cfe8f2", { rough: 0.15, alpha: 0.3 })));
+    // the far pole, its pulley, and a foot under each end
+    out.push(box(0.5, 8.2, 0.5, V(11.4, 4.1, 0), wood), box(1.2, 0.35, 4.6, V(11.4, 0.18, 0), wood));
+    for (const x of [-11.6, 0.9]) out.push(box(0.6, 0.35, 6, V(x, 0.18, 0), wood));
+    const wheel = cyl(1.1, 0.25, V(11.4, y - 0.3, -0.42), grey);
+    wheel.rotation.x = Math.PI / 2;
+    out.push(wheel);
+    // the winch: a geared motor and a drum the cord winds on
+    out.push(box(0.5, 1.6, 2.2, V(-11.35, y - 0.4, 0), grey));
+    const can = cyl(1.5, 1.5, V(-10.7, y - 0.35, 1.1), steel);
+    can.rotation.x = Math.PI / 2;
+    out.push(can);
+    const drum = new B.TransformNode("drum", scene);
+    drum.position = V(-10.7, y - 0.3, -0.1);
+    drum.metadata = { drum: true };
+    out.push(drum);
+    for (const [d, w, z, m] of [[1.3, 0.12, -0.35, mat("#e8590c", { rough: 0.45 })], [0.75, 0.6, 0, mat("#f1efe9", { rough: 0.7 })], [1.3, 0.12, 0.35, mat("#e8590c", { rough: 0.45 })]]) cyl(d, w, V(0, 0, z), m, null, drum).rotation.x = Math.PI / 2;
+    box(0.9, 0.16, 0.06, V(0, 0, -0.44), black(), null, drum); // a mark, to see it turn by
+    // the cord: along the top, and back underneath
+    const string = mat("#f4f1ea", { rough: 0.8 });
+    out.push(tube([V(-10.7, y + 0.1, -0.1), V(11.4, y + 0.1, -0.1)], 0.06, string), tube([V(-10.7, y - 0.7, 0.5), V(11.4, y - 0.7, 0.5)], 0.05, string));
+    // its two terminals, at the front, and their wires up to the motor
+    out.push(box(4.6, 1, 1.7, V(-9, 0.5, -3.2), grey));
+    for (const [id, p] of Object.entries(FIXTURES.airer.posts)) {
+      const red = id === "mp", m = red ? mat("#c92a2a", { rough: 0.4 }) : black();
+      out.push(cyl(1.15, 0.2, V(p.x, 1.1, p.z), m, { hole: id }), cyl(0.6, p.y - 1.1, V(p.x, (p.y + 1.1) / 2, p.z), steel, { hole: id }), cyl(0.85, 0.16, V(p.x, p.y - 0.05, p.z), steel, { hole: id }));
+      const z = red ? -2.2 : -2, x = red ? -11.3 : -11.1;
+      out.push(tube(smooth([V(p.x, 0.6, -2.4), V(p.x - 0.4, 0.4, -2), V(x, 0.8, z), V(x, 4, z), V(x, y - 0.5, -1), V(-11, y - 0.4, 0.8)], 6), 0.1, red ? mat("#d62828", { rough: 0.35 }) : black()));
+    }
+    // the weight that pulls the washing out again: it rises as the cord is wound in
+    const weight = new B.TransformNode("weight", scene);
+    weight.metadata = { weight: true };
+    out.push(weight);
+    cyl(1.1, 1.5, V(12, 1.6, -0.42), mat("#495057", { metal: 0.6, rough: 0.45 }), null, weight);
+    cyl(0.12, 0.5, V(12, 2.5, -0.42), steel, null, weight);
+    // the washing, on its runner
+    const wash = new B.TransformNode("wash", scene);
+    wash.metadata = { wash: true };
+    out.push(wash);
+    tube([V(LINE.wash[0] - 1.2, y + 0.1, -0.1), V(LINE.wash[2] + 1.2, y + 0.1, -0.1)], 0.1, mat("#ced4da", { rough: 0.4 }), null, wash);
+    ["shirt", "towel", "dress"].forEach((kind, k) => {
+      const g = new B.TransformNode("hung", scene);
+      g.parent = wash;
+      g.position = V(LINE.wash[k], y, -0.1);
+      g.metadata = { hung: k };
+      if (kind === "towel") for (const x of [-1, 1]) box(0.2, 0.7, 0.35, V(x, -0.05, 0), mat("#f59f00", { rough: 0.6 }), null, g);
+      else {
+        tube(smooth([V(0.28, 0.02, 0), V(0.2, 0.3, 0), V(-0.1, 0.32, 0), V(-0.2, 0.1, 0), V(0, -0.15, 0), V(0, -0.4, 0)], 5), 0.06, steel, null, g);
+        tube([V(-1, -0.95, 0), V(0, -0.4, 0), V(1, -0.95, 0), V(-1, -0.95, 0)], 0.07, mat(k ? "#7048e8" : "#2f9e44", { rough: 0.5 }), null, g);
+      }
+      cloth(kind, g).position = V(0, kind === "towel" ? -0.1 : -0.35, 0);
+    });
+    return out;
+  }
   /* a piece of wall with a double outlet: the house's own supply, always live */
   function wall() {
     const { w, h, d } = WALL, out = [], white = mat("#faf9f5", { rough: 0.35 });
@@ -2982,7 +3104,7 @@ export function createModels(scene, B) {
     out.push(tube(B.Curve3.CreateCatmullRomSpline([V(0.95, 0.55, 0), V(0.78, 1.5, 0), ...flex], 4, false).getPoints(), 0.15, cordSkin(false)));
     return out;
   }
-  const tool = (kind, f) => ({ socket: socketBlock, wall, station, cordless, feeder, shower, dryer })[kind](f);
+  const tool = (kind, f) => ({ airer, socket: socketBlock, wall, station, cordless, feeder, shower, dryer })[kind](f);
 
   return { psuScreen, mat, box, table, tool, pen, plug, grommet, slack, lead, leadSpots, solderWire, aim, board, anyBoard, solderBoard, cutMark, solderMark, bridgeMark, battery, controller, part, wirePath, setWet, water, lcd, painted, slab };
 }

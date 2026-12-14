@@ -130,3 +130,9 @@ Update this list as batches land.
 - A plug is `at: "fixtureId|outlet"`, or lies at `loose` (from its tool; default LOOSE). bench `drawLeads` draws every plug and lead; plugs carry act "plug" and are dragged with `holdPlug`/`dropPlug` (green rings on the free outlets). A new mains tool needs: PLUGS/MAINS, CABLE_AT (a point just inside its skin + the way out), LOOSE, and BODY (its solid foot).
 - Every wire and cord uses models `smooth()` (centripetal). Babylon's CreateCatmullRomSpline swings wide where a short piece meets a long one, so wires missed their plugs. Start and end cords INSIDE the boot or grommet.
 - `wayRound` keeps doubles and a closed list: with a Float32Array of costs it queued squares for ever and froze the page.
+
+## The clothes line (2026-12-13)
+- Fixture `airer` has posts of its own, `mp` and `mn`. circuit `lineMotors(fixtures)` gives a virtual motor between them, and main `wired()` (parts + those) goes to simulate, step, explain, works and the diagram; `parts` alone stays what the learner placed. A new fixture with a load in it can do the same.
+- main `linesStep` moves `f.in` (0 out, 1 in) from the motor's spin; bench `moveLine` slides it. Washing is solid to rain only where it is (`clothAt`), and its whole way is closed to other things (`metadata.way`). Hits arrive as `cloth:<n>:<key>` and fill `f.wet`.
+- A project with a big thing of its own on the table sets `stand` and `fixtures` (with dx, dz): its guide starts with that step.
+- A rain plate counts as wet from 0.2, and at that it must already run a transistor AND a motor (28 kΩ): do not raise that resistance.

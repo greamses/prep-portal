@@ -2,7 +2,7 @@
    is under the finger. models.js says what things look like; nothing here knows
    anything about electricity. */
 import { COLS, isPost, fxOf, localOf, inFx, legsOf, familyOf } from "./circuit.js";
-import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf, PANEL, TRAINER_LAMP_X, OUTLETS_OF, BODY, CABLE_AT, LOOSE, SHOWER_Y, AIR, headOf } from "./models.js";
+import { createModels, ROWS, ORDER, TOP, POSTS, BAT_Y, PIN_Y, FIXTURES, xOf, PANEL, TRAINER_LAMP_X, OUTLETS_OF, LINE, BODY, CABLE_AT, LOOSE, SHOWER_Y, AIR, headOf } from "./models.js";
 import { solidOf, boxInto, shared, shiftBy, keyAt, wayRound } from "./solids.js";
 import { createWeather } from "./weather.js";
 
@@ -115,6 +115,7 @@ export function createBench(canvas, B) {
     const node = new B.TransformNode(`fx-${kind}-${id}`, scene);
     const tag = (m) => {
       const was = m.metadata || {};
+      if (was.wash || was.weight || was.drum) return; // the moving pieces of a clothes line keep their names
       // a lamp keeps its glow, a switch on it says it is one (act)
       m.metadata = was.hole ? { hole: inFx(id, was.hole) } : { fixture: `${kind}:${id}`, ...(was.lit ? { lit: true } : {}), ...(was.act ? { act: was.act } : {}) };
     };
@@ -136,16 +137,63 @@ export function createBench(canvas, B) {
     for (const m of meshes) { m.parent = nodes.get(key); m.isPickable = false; }
     cutsDrawn.set(key, { said, meshes });
   }
+  /* A clothes line: what moves on it. The washing is solid to the rain wherever it has got
+     to (`clothAt`), and nothing else may be put anywhere along its way. */
+  const lines = new Map(); // key → { wash, weight, drum, hung: [{ node, cubes, skin }], at, tilt, swing }
+  let clothAt = new Map();
+  function hangOut(f, node) {
+    const of = (what) => node.getChildTransformNodes(false, (n) => n.metadata?.[what] !== undefined);
+    const hung = of("hung").map((n) => ({ node: n, cubes: solidOf(n.getChildMeshes(), B), skin: n.getChildMeshes().find((m) => m.name === "cloth").material }));
+    node.metadata.way = boxInto(new Set(node.metadata.cubes), LINE.wash[0] - 1.7 - LINE.slide, LINE.wash[2] + 1.7, LINE.y - 4.7, LINE.y, -0.4, 0.4);
+    lines.set(fxKey(f), { wash: of("wash")[0], weight: of("weight")[0], drum: of("drum")[0], hung, at: -1, tilt: 0, swing: 0 });
+    moveLine(fxKey(f), f.in || 0, f.wet || []);
+  }
+  /* the washing to `at` (0 out, 1 in); true while it still swings */
+  function moveLine(key, at, wet = [], dt = 0) {
+    const l = lines.get(key), f = fixtures.find((x) => fxKey(x) === key);
+    if (!l || !f) return false;
+    const went = l.at < 0 ? 0 : at - l.at;
+    if (went || l.at < 0) {
+      l.at = at;
+      l.wash.position.x = -LINE.slide * at;
+      l.weight.position.y = LINE.fall * at;
+      l.drum.rotation.z = at * 26;
+      stirred();
+    }
+    // the hangers lean back as they are pulled along, and swing when they stop
+    for (let k = 0, h = dt / 8; k < 8 && dt; k++) { l.swing += ((-(went / dt) * 1.3 - l.tilt) * 40 - l.swing * 4.5) * h; l.tilt += l.swing * h; }
+    l.hung.forEach((h, k) => { h.node.rotation.z = -l.tilt * (1 + k * 0.12); const c = 1 - 0.5 * Math.min(1, wet[k] || 0); if (h.skin.baseColor.r !== c) { h.skin.baseColor = new B.Color3(c, c, Math.min(1, c * 1.05)); h.skin.roughness = 0.5 + 0.4 * c; } });
+    const swinging = Math.abs(l.tilt) + Math.abs(l.swing) > 0.004;
+    if (swinging) { stirred(); wake(); }
+    layCloth();
+    return swinging;
+  }
+  let laid = "";
+  function layCloth() {
+    const now = [...lines].map(([k, l]) => { const f = fixtures.find((x) => fxKey(x) === k); return f ? `${k},${Math.round((f.dx - LINE.slide * l.at) * 2) / 2},${f.dz}` : ""; }).join(";");
+    if (now === laid) return;
+    laid = now;
+    clothAt = new Map();
+    for (const [k, l] of lines) {
+      const f = fixtures.find((x) => fxKey(x) === k);
+      if (!f) continue;
+      const by = shiftBy(Math.round((f.dx - LINE.slide * l.at) * 2) / 2, f.dz);
+      l.hung.forEach((h, n) => { for (const c of h.cubes) clothAt.set(c + by, `cloth:${n}:${k}`); });
+    }
+  }
   function setFixtures(list) {
     fixtures = list.map((f) => ({ ...f }));
     const keys = new Set(fixtures.map(fxKey));
+    for (const k of lines.keys()) if (!keys.has(k)) lines.delete(k);
     for (const [k, node] of nodes) if (!keys.has(k)) { node.dispose(false, false); nodes.delete(k); cutsDrawn.delete(k); }
     for (const f of fixtures) {
       const was = nodes.get(fxKey(f));
       if (was && was.metadata?.look !== lookOf(f)) { was.dispose(false, false); nodes.delete(fxKey(f)); cutsDrawn.delete(fxKey(f)); }
       if (!nodes.has(fxKey(f))) {
         const node = buildFixture(f.kind, f.id, f);
-        node.metadata = { look: lookOf(f), cubes: familyOf(f.kind) === "board" ? null : solidOf(node.getChildMeshes(), B) };
+        const loose = node.getChildTransformNodes(false, (n) => n.metadata?.wash || n.metadata?.weight), still = node.getChildMeshes().filter((m) => !loose.some((n) => m.isDescendantOf(n)));
+        node.metadata = { look: lookOf(f), cubes: familyOf(f.kind) === "board" ? null : solidOf(still, B) };
+        if (f.kind === "airer") hangOut(f, node);
         node.getChildMeshes().forEach(cast);
         nodes.set(fxKey(f), node);
       }
@@ -153,6 +201,7 @@ export function createBench(canvas, B) {
       cutMarks(f);
     }
     layHoles(fixtures);
+    layCloth();
     drawLeads();
     stirred();
     wake();
@@ -349,7 +398,7 @@ export function createBench(canvas, B) {
     return shapes.get(key);
   }
   /* what stands on the table beside the boards: its cubes where it was made, moved to where it is */
-  const standing = () => fixtures.filter((f) => familyOf(f.kind) !== "board").map((f) => ({ f, cubes: nodes.get(fxKey(f))?.metadata.cubes, by: shiftBy(f.dx, f.dz) })).filter((s) => s.cubes);
+  const standing = (all = true) => fixtures.filter((f) => familyOf(f.kind) !== "board").map((f) => ({ f, cubes: (all && nodes.get(fxKey(f))?.metadata.way) || nodes.get(fxKey(f))?.metadata.cubes, by: shiftBy(f.dx, f.dz) })).filter((s) => s.cubes);
   /** What `part` would pass through if it were put there: { part } or { fixture }, or null.
    *  `parts`: everything on the bench (itself left out by its id). */
   function bump(part, parts) {
@@ -400,7 +449,7 @@ export function createBench(canvas, B) {
   function fill(parts) {
     filled = new Map();
     const put = (cubes, who, by = 0) => { for (const k of cubes) filled.set(k + by, who); };
-    for (const { f, cubes, by } of standing()) put(cubes, `fx:${fxKey(f)}`, by);
+    for (const { f, cubes, by } of standing(false)) put(cubes, `fx:${fxKey(f)}`, by);
     for (const p of parts) put(shapeOf(p, parts, p.type === "wire" ? null : holders.get(p.id)), p.id);
   }
   /* the wires' ways, worked out together once everything solid is in its place */
@@ -515,7 +564,7 @@ export function createBench(canvas, B) {
   function weather(dt, parts) {
     const showers = fixtures.filter((f) => f.kind === "shower" && f.flow), winds = fixtures.filter((f) => f.kind === "dryer" && f.live && f.air);
     if (!clouds && !showers.length && !winds.length) return { hits: new Map(), moving: false };
-    clouds ||= createWeather(scene, B, { water: models.water, surfaceAt, filled: () => filled, dim: (m) => glow.addExcludedMesh(m) });
+    clouds ||= createWeather(scene, B, { water: models.water, surfaceAt, filled: () => (clothAt.size ? { get: (k) => clothAt.get(k) ?? filled.get(k) } : filled), dim: (m) => glow.addExcludedMesh(m) });
     const u = V(AIR.u.x, AIR.u.y, AIR.u.z).normalize();
     const out = clouds.step(dt, showers.map((f) => { const h = headOf(f); return { x: f.dx + h.x, y: SHOWER_Y, z: f.dz + h.z, flow: f.flow }; }),
       winds.map((f) => { const h = headOf(f), to = V(f.dx + h.x, AIR.y, f.dz + h.z); return { to, from: to.add(u.scale(AIR.off)), hot: f.air === 2 }; }),
@@ -716,7 +765,7 @@ export function createBench(canvas, B) {
         node.position.z = 200;
         node.getChildMeshes().forEach((m) => { m.layerMask = LAYER; m.isPickable = false; });
         const F = FIXTURES[fixture];
-        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], fgen: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13], socket: [1.2, 19], wall: [3.8, 17], station: [2.5, 26], cordless: [1.2, 15], feeder: [1.5, 18], shower: [7, 30], dryer: [5.5, 27] }[fixture];
+        const [up, radius] = { board: [0, 38], strip: [0, 38], perf: [0, 38], pcb: [0, 38], snap: [0, 38], spring: [0, 38], logic: [0, 44], cells: [1.2, 27], psu: [2.8, 21], fgen: [2.8, 21], battery: [3.6, 15], uno: [0.6, 16], esp: [0.6, 16], aa3: [1.2, 25], coin: [0.6, 13], socket: [1.2, 19], wall: [3.8, 17], airer: [5, 33], station: [2.5, 26], cordless: [1.2, 15], feeder: [1.5, 18], shower: [7, 30], dryer: [5.5, 27] }[fixture];
         lens.target = V(F.x + (fixture === "shower" ? 3.5 : 0), up, F.z + 200 - (["shower", "dryer"].includes(fixture) ? 4 : 0));
         lens.radius = radius;
         await scene.whenReadyAsync();
@@ -837,7 +886,7 @@ export function createBench(canvas, B) {
   frame();
 
   return {
-    show, relight, bump, fixtureBump, wires, weather, wetPlate, at, mark, glow: hoverGlow, handIron, feedWire, frame, preview, pictures, ground, setFixtures, holdPlug, dropPlug, look, clearView, moveFixture, ghostFixture,
+    show, relight, bump, fixtureBump, wires, weather, wetPlate, at, mark, glow: hoverGlow, handIron, feedWire, frame, preview, pictures, ground, setFixtures, moveLine, holdPlug, dropPlug, look, clearView, moveFixture, ghostFixture,
     /** id → { digits, unit }: what each multimeter's window shows, without redrawing the bench */
     display: (next) => {
       let changed = false;

@@ -24,7 +24,7 @@ function toolsOf(pj, on) {
   const over = (types) => { const q = pj.parts.find((x) => types.includes(x.type)), at = (h) => ({ x: +h.slice(1) - 15.5, z: ROW[h[0]] }); return q && { x: (at(q.a).x + at(q.b).x) / 2, z: at(q.a).z }; };
   const plate = over(['rain']), therm = over(['ntc', 'ptc']), half = (v) => Math.round(v * 2) / 2, now = WEATHER[pj.id] || { flow: 2, air: therm ? 2 : 0 };
   const put = (id, kind, dx, dz, to) => ({ id, kind, dx, dz, hx: half(to.x - dx), hz: half(to.z - dz) });
-  const side = plate && plate.x > 0 ? 6 : -3, out = [];
+  const side = pj.stand ? -12 : plate && plate.x > 0 ? 6 : -3, out = [];
   if (pj.tools.includes('shower')) out.push({ ...put('7', 'shower', side, 14.5, plate), flow: on ? now.flow : 0 });
   if (pj.tools.includes('dryer')) {
     const to = therm || plate; // it leans back, so both heads fit over the plate, as on the bench
@@ -60,7 +60,7 @@ async function take(file, parts, fixtures, frame, { run = false, glow = null, ta
   await p.evaluate(async ({ holes, glow, tall }) => {
     const { spot } = await import('/engineering/circuit-bench/js/bench.js');
     const xs = holes.map((h) => spot(h).x), zs = holes.map((h) => spot(h).z);
-    const x0 = Math.min(-25.5, ...xs), x1 = Math.max(...xs) + 2.5, z0 = Math.min(...zs) - 3, z1 = Math.max(...zs, 8) + (tall ? 17 : 2);
+    const x0 = Math.min(-25.5, ...xs), x1 = Math.max(...xs) + 2.5, z0 = Math.min(...zs) - 3, z1 = Math.max(...zs, 8) + (tall === true ? 17 : tall || 2);
     const sc = BABYLON.Engine.LastCreatedScene, cam = sc.activeCamera;
     cam.targetScreenOffset = new BABYLON.Vector2(0, 0);
     cam.target = new BABYLON.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2 + 0.5);
@@ -92,7 +92,7 @@ for (const pj of C.PROJECTS) {
     const working = pj.parts.map((q) => ({ ...q, ...(ON[q.type] || {}) }));
     if (pj.id === 'stairs') working.forEach((q) => { if (q.type === 'spdt') q.on = true; });
     for (const [id, ch] of Object.entries(SHOW[pj.id] || {})) Object.assign(working.find((q) => q.id === id), ch);
-    console.log(pj.id.padEnd(10), await shoot(whole.pathname.slice(1), working, [...fixturesOf({ joints: true, bridges: true }), ...(pj.tools ? toolsOf(pj, true) : [])], frame, { run: true, tall: !!pj.tools }));
+    console.log(pj.id.padEnd(10), await shoot(whole.pathname.slice(1), working, [...fixturesOf({ joints: true, bridges: true }), ...(pj.tools ? toolsOf(pj, true) : [])], frame, { run: true, tall: pj.stand ? 12 : !!pj.tools }));
   }
   const dir = new URL(`${pj.id}/`, OUT);
   fs.mkdirSync(dir, { recursive: true });
@@ -101,7 +101,7 @@ for (const pj of C.PROJECTS) {
     const file = new URL(`${i + 1}.jpg`, dir).pathname.slice(1);
     if (st.kind === 'try') { fs.copyFileSync(whole, file); continue; }
     if (st.kind === 'iron') { fs.copyFileSync(new URL(`${i}.jpg`, dir), file); continue; } // nothing new on the board yet
-    await shoot(file, pj.parts.filter((q) => st.show.includes(q.id)), [...fixturesOf(st), ...(st.kind === 'tools' ? toolsOf(pj, false) : [])], frame, { glow: st.add || null, tall: st.kind === 'tools' });
+    await shoot(file, pj.parts.filter((q) => st.show.includes(q.id)), [...fixturesOf(st), ...(st.kind === 'tools' ? toolsOf(pj, false) : [])], frame, { glow: st.add || null, tall: pj.stand ? 12 : st.kind === 'tools' });
   }
   console.log(pj.id.padEnd(10), steps.length, 'steps');
 }
