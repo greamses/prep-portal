@@ -31,12 +31,12 @@ export function createScene(engine) {
 
   // ── lights ──────────────────────────────────────────────────────────────
   const hemi = new B.HemisphericLight("hemi", new B.Vector3(0, 1, 0), scene);
-  hemi.intensity = 0.76;
+  hemi.intensity = CFG.scene === "dungeon" ? 0.43 : 0.76;
   hemi.groundColor = new B.Color3(0.32, 0.38, 0.52);
 
   const dir = new B.DirectionalLight("dir", new B.Vector3(-0.5, -1, -0.45), scene);
   dir.position = new B.Vector3(20, 40, 20);
-  dir.intensity = 0.46;
+  dir.intensity = CFG.scene === "dungeon" ? 0.23 : 0.46;
   dir.diffuse = new B.Color3(1, 0.91, 0.79);
 
   // ── ground (procedural flagstone texture) ────────────────────────────────
@@ -99,6 +99,7 @@ export function stoneTexture(scene, wall, color) {
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, size, size);
   }
+  tex.wrapU = tex.wrapV = B.Texture.WRAP_ADDRESSMODE;
   tex.update();
   return tex;
 }

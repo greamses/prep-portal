@@ -3,14 +3,14 @@
    ----------------------------------------------------------------------------
    Builds the engine, a random maze, the Mixamo character (third-person), the
    glowing exit and the hunters. COD-style controls: left stick / WASD move
-   relative to the camera, drag / right-stick orbits the camera, the character
+   relative to the camera, drag or Q/E orbits the camera, the character
    turns to face movement. Imported by main.js after Babylon + glTF loader exist.
    ========================================================================== */
 
 import { createEngine, createScene } from "./engine.js";
-import { generateMaze, buildMaze } from "./maze.js";
+import { generateMaze, buildMaze, moveGate } from "./maze.js";
 import { createPlayer } from "./player.js";
-import { loadCharacter, loadZombie, loadGuide, placeholderCharacter } from "./character.js";
+import { loadCharacter, loadHunters, loadGuide, placeholderCharacter } from "./character.js";
 import { createJoystick } from "./joystick.js";
 import { initMinimap } from "./minimap.js";
 import { createEnemies } from "./enemy.js";
@@ -24,13 +24,13 @@ const $ = (s) => document.querySelector(s);
 
 const canvas = $("#maze-canvas");
 let engine, scene, goal, goalPos, won, lost, joy, map, enemies, player;
-let graceUntil = Infinity, alerted = false, alertTimer = null, woke = false;
+let alerted = false, alertTimer = null;
 let door = null, doorState = "shut", doorBaseY = 0, entranceDoorZ = 0;
 let gates = [];
 // deferred zombie: pre-warmed in the background, spawned after she passes the
 // entrance AND makes her first turn
 let turned = false, initHeading = null, zombieRequested = false, prevX = null, prevZ = null;
-let zombieModel = null, zombieReady = false, zombieSpawned = false, chaserWakeAt = 0;
+let makeHunter = null, zombieReady = false, zombieSpawned = false, chaserWakeAt = 0;
 let playerChar = null;
 let guide = null, guidePath = []; // the Erika guide who leads to the exit
 let ready = false; // scene fully built (camera exists) — gate the render loop
@@ -48,7 +48,7 @@ function readInput() {
   if (joy) { x += joy.value.x; y += -joy.value.y; stickMag = Math.hypot(joy.value.x, joy.value.y); }
   x = Math.max(-1, Math.min(1, x));
   y = Math.max(-1, Math.min(1, y));
-  return { x, y, run: keys.has("ShiftLeft") || keys.has("ShiftRight"), stickMag };
+  return { x, y, turn: Number(keys.has("KeyE")) - Number(keys.has("KeyQ")), run: keys.has("ShiftLeft") || keys.has("ShiftRight"), stickMag };
 }
 
 /* ── grace-period HUD ─────────────────────────────────────────────────────── */
@@ -81,20 +81,25 @@ function endGame(overlayId) {
   closeRiddle();
 }
 
-/** Quietly load the zombie in the background (hidden) so spawning is instant. */
-function prewarmZombie() {
-  zombieModel = null;
+async function prepareHunters(world, spots) {
+  makeHunter = null;
   zombieReady = false;
-  if (!CFG.enemyCount) { zombieReady = true; return; }
-  const s = scene;
-  loadZombie(s)
-    .then((z) => {
-      if (s !== scene) { z.root?.dispose?.(); return; } // maze changed during load
-      z.root.setEnabled(false); // keep hidden until spawned
-      zombieModel = z;
-      zombieReady = true;
-    })
-    .catch(() => { zombieModel = null; zombieReady = true; }); // octahedron fallback
+  if (!CFG.enemyCount && !CFG.ambushCount) return;
+  try {
+    const make = await loadHunters(world);
+    if (world !== scene) return;
+    for (const cell of spots.slice(0, CFG.ambushCount)) {
+      enemies.spawn(make(), { cell, awake: false, ambush: true });
+    }
+    makeHunter = make;
+    zombieReady = true;
+  } catch (err) {
+    if (world !== scene) return;
+    console.warn("Hunter assets unavailable", err);
+    const hint = $("#maze-hint");
+    hint.textContent = "Hunters unavailable. Start a new maze to retry.";
+    hint.hidden = false;
+  }
 }
 
 /** Load the Erika guide in the background; she starts leading once loaded. */
@@ -118,26 +123,28 @@ function buildGoal(scn, pos) {
   mat.diffuseColor = c;
   mat.emissiveColor = c.scale(0.55);
   m.material = mat;
-  const glow = new B.GlowLayer("glow", scn);
-  glow.intensity = 0.9;
-  glow.addIncludedOnlyMesh(m);
+  // The emissive pillar uses the normal depth buffer. An isolated glow pass
+  // would reveal its location through every intervening wall.
   return m;
 }
 
 /* ── build / rebuild a maze ───────────────────────────────────────────────── */
 async function start() {
   ready = false;
+  clearTimeout(alertTimer);
+  closeRiddle();
+  keys.clear();
+  const stage = $(".maze-stage");
+  stage.classList.add("at-entrance");
   if (scene) scene.dispose();
   won = false;
   lost = false;
   alerted = false;
-  woke = false;
   turned = false;
   initHeading = null;
   zombieRequested = false;
   zombieSpawned = false;
   prevX = prevZ = null;
-  graceUntil = Infinity;
   $("#maze-win").hidden = true;
   $("#maze-lose").hidden = true;
   $("#maze-hint").hidden = true;
@@ -150,26 +157,26 @@ async function start() {
   goal = buildGoal(scene, goalPos);
   guidePath = info.path || [];
 
+  const world = scene;
   let character;
   try { character = await loadCharacter(scene); }
-  catch (e) { character = placeholderCharacter(scene); }
+  catch (e) { if (world !== scene) return; character = placeholderCharacter(scene); }
+  if (world !== scene) return;
   playerChar = character;
 
-  player = createPlayer(scene, canvas, info.startPos, character, grid, info.entrance, () => doorState);
+  player = createPlayer(scene, canvas, info.startPos, character, grid, info.entrance, () => doorState === "lifting" ? "shut" : doorState);
   enemies = createEnemies(scene, grid, { speed: CFG.enemySpeed }); // chaser spawned later
-  prewarmZombie(); // load the detailed chaser quietly in the background
-  // hide shadow zombies in random dead-ends — they wake when you run past
   const aspots = (info.deadEnds || []).slice();
   for (let i = aspots.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [aspots[i], aspots[j]] = [aspots[j], aspots[i]]; }
-  aspots.slice(0, CFG.ambushCount).forEach((cell) => enemies.spawnShadow(cell));
+  prepareHunters(world, aspots);
   gates = info.gates || [];
   prewarmGuide(); // load Erika; she leads once the player is inside
   closeRiddle();
   if (map) map.setMaze(grid, CFG.cell);
   if (CFG.scene === "dungeon") {
     const lantern = new B.PointLight("lantern", new B.Vector3(0, 1.7, 0), scene);
-    lantern.diffuse = new B.Color3(1, 0.59, 0.26);
-    lantern.intensity = 0.85;
+    lantern.diffuse = new B.Color3(1, 0.48, 0.25);
+    lantern.intensity = 0.64;
     lantern.range = 6;
     scene.onBeforeRenderObservable.add(() => {
       lantern.position.x = player.body.position.x;
@@ -177,11 +184,6 @@ async function start() {
     });
   }
 
-  // NOTE: do NOT build a selection octree here. It snapshots only the meshes that
-  // exist at call time, and every enemy (chaser + ambushers) loads asynchronously
-  // AFTER this — an octree would exclude them from active-mesh selection and they
-  // would never render (the long-standing "invisible zombies" bug). Default
-  // frustum selection + pickWithRay for camera occlusion are plenty for this maze.
   chaserWakeAt = 0;
 
   // one-way gate: shut until she reaches it, opens to enter, seals behind her
@@ -190,14 +192,20 @@ async function start() {
   doorBaseY = door ? door.position.y : 0;
   entranceDoorZ = info.entrance ? info.entrance.doorZ : 0;
 
+  let now = 0, safeUntil = 0;
   scene.registerBeforeRender(() => {
-    const over = won || lost;
-    const now = performance.now();
+    if (won || lost) return;
     const body = player.body;
-
-    const riddling = isRiddleOpen();
-    const input = (over || riddling) ? { x: 0, y: 0, run: false } : readInput();
-    if (!over) player.update(input);
+    if (isRiddleOpen() || !$("#maze-settings").hidden || document.hidden) {
+      playerChar.play("idle");
+      return;
+    }
+    const dt = Math.min(engine.getDeltaTime(), 50);
+    now += dt;
+    const step = dt * 0.06;
+    const input = readInput();
+    if (input.x || input.y || input.turn) stage.classList.remove("at-entrance");
+    player.update(input, step);
 
     // bring the zombie in only AFTER she passes the entrance and turns once
     if (!zombieRequested && CFG.enemyCount > 0) {
@@ -220,7 +228,7 @@ async function start() {
       zombieSpawned = true;
       alerted = false;
       chaserWakeAt = now + CFG.graceMs;
-      enemies.spawn(zombieModel, { cell: [0, 0], awake: false, wakeAt: chaserWakeAt });
+      enemies.spawn(makeHunter(), { cell: [0, 0], awake: false, wakeAt: chaserWakeAt });
     }
     // chaser wake countdown HUD
     if (zombieSpawned && chaserWakeAt) {
@@ -228,24 +236,26 @@ async function start() {
       else if (!alerted) { alerted = true; flashAlert(); }
     }
 
-    if (enemies) enemies.update(body.position); // ambushers wake on proximity
-    if (guide) guide.update(body.position, !over && doorState === "sealed"); // lead once inside
+    const hunting = doorState === "sealed" && now >= safeUntil &&
+      (!CFG.enemyCount || (zombieSpawned && now >= chaserWakeAt));
+    if (hunting) enemies.update(body.position, now, step);
+    if (guide) guide.update(body.position, doorState === "sealed"); // lead once inside
     if (map) {
       const pts = enemies ? enemies.enemies.map((e) => ({ x: e.mesh.position.x, z: e.mesh.position.z })) : [];
       map.update(body.position.x, body.position.z, body.rotation.y - CFG.modelYaw, pts);
     }
-    if (goal) goal.rotation.y += 0.012;
-    if (over) return;
+    if (goal) goal.rotation.y += 0.012 * step;
 
-    // riddle gates: walking up to a locked gate pops its wheel riddle
-    if (!riddling) {
-      for (const g of gates) {
-        if (g.solved || g.active) continue;
-        if (Math.hypot(body.position.x - g.pos.x, body.position.z - g.pos.z) < 1.7) {
-          g.active = true;
-          openRiddle(() => { g.open(); g.active = false; });
-          break;
-        }
+    for (const g of gates) {
+      if (g.solved || g.active) continue;
+      if (Math.hypot(body.position.x - g.pos.x, body.position.z - g.pos.z) < 1.7) {
+        g.active = true;
+        openRiddle(() => {
+          g.open();
+          g.active = false;
+          safeUntil = now + 2000;
+        });
+        return;
       }
     }
 
@@ -253,20 +263,26 @@ async function start() {
     if (door) {
       const z = body.position.z;
       if (doorState === "shut" && z > entranceDoorZ - 0.95) {
+        doorState = "lifting";
+        moveGate(door, doorBaseY + CFG.wallH * 1.3);
+      } else if (doorState === "lifting" && door.position.y > doorBaseY + 2.1) {
         doorState = "open";
-        B.Animation.CreateAndStartAnimation("doorOpen", door, "position.y", 60, 55, doorBaseY, doorBaseY + CFG.wallH * 1.3, 0);
       } else if (doorState === "open" && z > entranceDoorZ + 1.6) {
         doorState = "sealed";
-        B.Animation.CreateAndStartAnimation("doorClose", door, "position.y", 60, 55, door.position.y, doorBaseY, 0);
+        moveGate(door, doorBaseY);
       }
     }
 
     // caught → zombie bites, she plays her death, then the defeat screen
-    if (enemies && enemies.caught(body.position)) {
+    if (hunting && enemies.caught(body.position)) {
       lost = true;
       enemies.bite(body.position);
       if (playerChar) playerChar.play("death");
-      setTimeout(() => endGame("maze-lose"), 1400);
+      hideGrace();
+      const defeat = setTimeout(() => {
+        if (world === scene && lost) endGame("maze-lose");
+      }, 2200);
+      world.onDisposeObservable.addOnce(() => clearTimeout(defeat));
       return;
     }
     const dx = body.position.x - goalPos.x;

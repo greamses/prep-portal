@@ -12,7 +12,7 @@ export const CFG = {
 
   // world scale (Babylon units)
   cell: 4, // size of one maze cell
-  wallH: 3, // wall height
+  wallH: 3.8, // wall height
   wallT: 0.35, // wall thickness
 
   // player
@@ -29,16 +29,16 @@ export const CFG = {
 
   // enemies / gates (overridable in Settings)
   enemyCount: 1, // the detailed chaser that trails from behind (0/1)
-  ambushCount: 5, // shadow zombies hidden in dead-ends (wake when you pass)
-  enemySpeed: 0.07, // zombie move speed (< player walk)
-  graceMs: 3000, // countdown after the chaser appears before it hunts
+  ambushCount: 5, // hunters hidden in dead-ends (wake when you pass)
+  enemySpeed: 0.058, // zombie move speed (< player walk)
+  graceMs: 5000, // countdown after the chaser appears before it hunts
   gateCount: 3, // riddle gates on the solution path
   debugCollision: false,
 
   // scene / theme
   scene: "dungeon",
   themes: {
-    dungeon: { sky: "#344b68", fog: "#425978", fogD: 0.033, ground: "#747987", wallTint: "#aabbd4", name: "Dungeon" },
+    dungeon: { sky: "#10121b", fog: "#292839", fogD: 0.055, ground: "#747987", wallTint: "#aabbd4", name: "Dungeon" },
     grass:   { sky: "#bfe6ff", fog: "#cfeaff", fogD: 0.009, ground: "#6faa4c", wallTint: "#a9cf86", name: "Grass" },
     forest:  { sky: "#7e9472", fog: "#67805d", fogD: 0.022, ground: "#5a4a32", wallTint: "#7c6a48", name: "Forest" },
     ice:     { sky: "#dff1ff", fog: "#eaf6ff", fogD: 0.016, ground: "#cfe6f2", wallTint: "#bcd9ec", name: "Ice" },

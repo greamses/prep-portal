@@ -56,6 +56,15 @@ export function generateMaze(cols, rows) {
   return grid;
 }
 
+// Use explicit non-looping animations for both the entry and riddle doors.
+export function moveGate(mesh, height) {
+  const lift = new B.Animation("lift", "position.y", 60, B.Animation.ANIMATIONTYPE_FLOAT);
+  lift.setKeys([{ frame: 0, value: mesh.position.y }, { frame: 55, value: height }]);
+  const scene = mesh.getScene();
+  scene.stopAnimation(mesh);
+  scene.beginDirectAnimation(mesh, [lift], 0, 55, false);
+}
+
 /** Build wall meshes for a grid. Returns { root, startPos, goalPos }. */
 export function buildMaze(scene, grid) {
   const { cell, wallH, wallT } = CFG;
@@ -113,6 +122,7 @@ export function buildMaze(scene, grid) {
   dmat.specularColor = new B.Color3(0.08, 0.08, 0.08);
   door.material = dmat;
   door.parent = root;
+  buildEntrance(scene, door, backZ, doorZ, mat);
 
   const startPos = new B.Vector3(0, CFG.eyeH, backZ + cell * 0.7); // outside, facing the door
   const goalPos = new B.Vector3((cols - 1) * cell, 0, (rows - 1) * cell);
@@ -249,12 +259,85 @@ function placeGates(scene, grid, root, cell, wallH, wallT) {
       active: false,
       mesh,
       open() {
-        setWall(grid, A, B2, false); // carve the passage
+        // Keep the physical barrier until the panel clears the player's head.
+        const checkHeight = scene.onBeforeRenderObservable.add(() => {
+          if (mesh.position.y < wallH / 2 + 2.1) return;
+          setWall(grid, A, B2, false);
+          scene.onBeforeRenderObservable.remove(checkHeight);
+        });
         this.solved = true;
-        B.Animation.CreateAndStartAnimation("gateUp", mesh, "position.y", 60, 55, mesh.position.y, mesh.position.y + wallH * 1.3, 0);
+        moveGate(mesh, wallH * 1.8);
       },
     };
     gates.push(gate);
   }
   return gates;
+}
+
+// The portcullis trim moves with the door. The lamps and vault stay fixed.
+function buildEntrance(scene, door, back, front, stone) {
+  const iron = new B.StandardMaterial("iron", scene);
+  iron.diffuseColor = B.Color3.FromHexString("#332e32");
+  iron.specularColor = new B.Color3(0.32, 0.24, 0.2);
+  const hot = new B.StandardMaterial("coals", scene);
+  hot.disableLighting = true;
+  hot.emissiveColor = new B.Color3(1, 0.29, 0.045);
+  const box = (mat, x, y, z, width, height, depth, parent = null) => {
+    const m = B.MeshBuilder.CreateBox("trim", { width, height, depth }, scene);
+    m.material = mat;
+    m.parent = parent;
+    m.position.set(x, y, z);
+    m.isPickable = false;
+    return m;
+  };
+  const top = CFG.wallH;
+  box(stone, 0, top + 0.08, (front + back) / 2, 4, 0.16, front - back);
+  const ribs = [];
+  for (let z = front - 0.4; z > back; z -= 2.35) {
+    ribs.push(box(iron, 0, top - 0.1, z, 4, 0.2, 0.22));
+    for (const side of [-1, 1]) {
+      ribs.push(box(iron, side * 1.77, top / 2, z, 0.16, top, 0.22));
+      const brace = box(iron, side * 1.43, top - 0.47, z, 0.17, 1.16, 0.22);
+      brace.rotation.z = -side * Math.PI / 4;
+      ribs.push(brace);
+    }
+  }
+  B.Mesh.MergeMeshes(ribs, true);
+  for (const side of [-1, 1]) {
+    box(iron, side * 0.07, 0, -0.25, 0.14, top, 0.08, door);
+    const brace = box(iron, side * 0.88, 0, -0.26, 0.16, 2.68, 0.09, door);
+    brace.rotation.z = -side * 0.65;
+    box(hot, side * 0.022, 0, -0.3, 0.018, top, 0.02, door);
+  }
+  const ring = B.MeshBuilder.CreateTorus("seal", { diameter: 0.78, thickness: 0.055 }, scene);
+  ring.parent = door;
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(0, 0.48, -0.35);
+  ring.material = hot;
+  box(iron, 0, 0.48, -0.32, 0.51, 0.51, 0.05, door).rotation.z = Math.PI / 4;
+  box(hot, 0, 0.48, -0.37, 0.17, 0.17, 0.03, door).rotation.z = Math.PI / 4;
+  const fire = new B.PointLight("fire", new B.Vector3(0, 2.4, front - 1.5), scene);
+  fire.diffuse = new B.Color3(1, 0.22, 0.055);
+  fire.range = 5;
+  for (const side of [-1, 1]) {
+    const x = side * 1.59, z = front - 1.45;
+    box(iron, x, 1.65, z, 0.16, 0.6, 0.17);
+    box(iron, x, 1.92, z, 0.32, 0.12, 0.32);
+    const flame = B.MeshBuilder.CreateLathe("flame", {
+      shape: [[0, -0.13], [0.09, -0.09], [0.11, -0.03], [0.06, 0.05], [0, 0.18]]
+        .map(([r, y]) => new B.Vector3(r, y, 0)),
+      tessellation: 10, sideOrientation: B.Mesh.DOUBLESIDE,
+    }, scene);
+    flame.material = hot;
+    flame.position.set(x, 2.16, z);
+    scene.onBeforeRenderObservable.add(() => {
+      const t = performance.now() / 1000;
+      flame.scaling.y = 1.85 + Math.sin(18 * t + side) * 0.3;
+      flame.rotation.z = Math.sin(9 * t + side) * 0.17;
+    });
+  }
+  scene.onBeforeRenderObservable.add(() => {
+    const t = performance.now() / 1000;
+    fire.intensity = 2.1 + 0.18 * Math.sin(t * 7) + 0.07 * Math.sin(t * 17);
+  });
 }

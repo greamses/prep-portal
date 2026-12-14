@@ -21,7 +21,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Oswald:wght@500;600;700&family=Share+Tech+Mono&display=swap"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Oswald:wght@500;600;700&family=Metal+Mania&family=Share+Tech+Mono&display=swap"
       rel="stylesheet"
     />
 
@@ -54,10 +54,17 @@
           touch-action="none"
         ></canvas>
 
+        <div class="mz-intro">
+          <div class="mz-kicker">Survival mode</div>
+          <h1>Dread<br>Maze</h1>
+          <p>Outrun the hunters.<br>Reach the green exit.</p>
+          <strong>Move to enter</strong>
+        </div>
+
         <div class="maze-hud">
           <span class="maze-title">
             <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="20" height="20"><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="2" fill="var(--accent-secondary)"/><rect x="5.4" y="5.4" width="13.2" height="2" rx="1" fill="#fff"/><rect x="5.4" y="5.4" width="2" height="9" rx="1" fill="#fff"/><rect x="9.6" y="9.6" width="9" height="2" rx="1" fill="#fff"/><rect x="9.6" y="9.6" width="2" height="9" rx="1" fill="#fff"/><rect x="13.8" y="13.8" width="4.8" height="2" rx="1" fill="#fff"/><circle cx="16.4" cy="17.4" r="1.5" fill="var(--accent-danger)"/></svg>
-            3D Maze
+            Dread Maze
           </span>
           <div class="maze-hud-actions">
             <button type="button" id="maze-new" class="maze-btn">
@@ -195,14 +202,9 @@
         <!-- Game load screen — terminal boot style -->
         <div class="maze-loader" id="maze-loader">
           <div class="maze-loader-card">
-            <div class="mz-rule mz-rule--top"><i></i><i></i></div>
             <div class="mz-load-head">
-              <span class="mz-load-tag">SYS</span>
-              <span class="mz-load-title">MAZE RUNNER</span>
-              <span class="mz-load-blink">_</span>
+              <span class="mz-load-title">Dread Maze</span>
             </div>
-            <div class="mz-rule mz-rule--bottom"><i></i><i></i></div>
-
             <div class="mz-bar" id="mz-bar" aria-hidden="true"></div>
             <div class="mz-load-status">
               <span id="maze-loader-pct">00%</span>
@@ -216,10 +218,10 @@
               <div class="mz-controls-h">// CONTROLS</div>
               <ul>
                 <li><b>WASD / STICK</b><span>move</span></li>
-                <li><b>DRAG</b><span>turn the camera</span></li>
+                <li><b>DRAG / Q E</b><span>turn the camera</span></li>
                 <li><b>SHIFT</b><span>run</span></li>
                 <li><b>FIND</b><span>the green exit</span></li>
-                <li><b>AVOID</b><span>the red hunters</span></li>
+                <li><b>AVOID</b><span>the hunters</span></li>
               </ul>
             </div>
           </div>

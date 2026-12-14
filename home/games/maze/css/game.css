@@ -464,7 +464,7 @@
   z-index: 10;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at 50% 30%, #263c54, #090f1b 78%);
+  background: radial-gradient(ellipse at 50% 28%, #51170f, #10090a 56%, #040305);
   overflow: auto;
   padding: 16px;
   transition: opacity 0.4s ease, visibility 0.4s ease;
@@ -482,24 +482,6 @@
   gap: 9px;
   padding: 1.1rem 0;
 }
-.mz-load-tag {
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #0a0c12;
-  background: var(--mz-amber);
-  padding: 2px 7px;
-}
-.mz-load-title {
-  font-family: "Oswald", var(--mz-font);
-  font-weight: 700;
-  font-size: clamp(1.1rem, 5vw, 1.7rem);
-  letter-spacing: 0.26em;
-  text-indent: 0.26em;
-  text-transform: uppercase;
-  color: var(--mz-text);
-}
-.mz-load-blink { color: var(--mz-amber); animation: mz-blink 1s steps(1) infinite; }
 .maze-loader-card .mz-bar { margin-top: 18px; }
 @keyframes mz-blink { 50% { opacity: 0; } }
 
@@ -549,4 +531,101 @@
   .maze-map { width: 116px; height: 116px; top: 60px; right: 12px; }
   .mz-joy { left: 12px; bottom: 14px; }
   .mz-joy-ring { width: 108px; height: 108px; }
+}
+
+/* Entrance and title screen */
+.maze-stage {
+  --display: "Metal Mania", Impact, fantasy;
+  --mz-amber: #ffb363;
+  --accent-secondary: #e5934c;
+  --accent-danger: #b11e12;
+  isolation: isolate;
+}
+.maze-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse, transparent 49%, #0803058a);
+}
+.maze-hud, .maze-map, .mz-joy { z-index: 2; }
+.maze-btn .mz-fs-exit { display: none; }
+.maze-stage:fullscreen .mz-fs-exit { display: block; }
+.maze-stage:fullscreen .mz-fs-enter { display: none; }
+.mz-intro {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 0 6%;
+  background: linear-gradient(90deg, #080304f5, #130605bc 21%, transparent 48%);
+  color: #f6dfcc;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .4s, visibility .4s;
+}
+.at-entrance .mz-intro { opacity: 1; visibility: visible; }
+.at-entrance .maze-title, .at-entrance .maze-map { visibility: hidden; }
+.mz-kicker, .mz-intro strong {
+  font: 700 clamp(10px, 1.1vw, 15px) "Oswald", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .22em;
+}
+.mz-kicker { color: #ff9a63; }
+.mz-intro h1, .mz-load-title, .mz-result .mz-result-text h2 {
+  margin: .15em 0;
+  font: 400 clamp(48px, min(9vw, 14vh), 148px)/.87 var(--display);
+  text-transform: uppercase;
+  letter-spacing: -.025em;
+  background: linear-gradient(#ffeab3, #df803a 36%, #ffd67a 49%, #ff893c 52%, #c12713 89%, #660e0c);
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px #490f08) drop-shadow(0 6px 14px #000);
+}
+.mz-intro p {
+  margin: .65em 0 1.6em;
+  font: 500 clamp(14px, 1.4vw, 21px)/1.45 "Oswald", sans-serif;
+  color: #f2dbcd;
+}
+.mz-intro strong { border-left: 3px solid #e6451a; padding-left: .85em; }
+.maze-stage .maze-loader-card {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 12px;
+}
+.mz-load-title { font-size: clamp(36px, 7vw, 68px); text-align: center; }
+.mz-log { display: none; }
+.mz-result .mz-result-text h2 { font-size: clamp(42px, 10vw, 96px); text-indent: 0; }
+.maze-stage .maze-title, .maze-stage .maze-grace {
+  font: 400 1.25rem var(--display);
+  letter-spacing: .06em;
+}
+.maze-stage .maze-btn, .maze-stage .maze-title {
+  background: #120b0bd6;
+  border-color: #a26438;
+  color: #ffc986;
+}
+.maze-stage .maze-btn:hover { background: #5d180f; color: #fff; }
+@media (pointer: fine) and (min-width: 681px) {
+  .mz-joy { display: none; }
+}
+@media (any-pointer: coarse) {
+  .mz-joy { display: block; }
+}
+@media (max-width: 680px), (max-height: 540px) {
+  .mz-intro {
+    justify-content: flex-start;
+    padding: 70px 5% 0;
+    background: linear-gradient(#050305cb, transparent 55%);
+  }
+  .mz-intro h1 { font-size: clamp(36px, 10vw, 54px); }
+  .mz-intro p { margin: 10px 0; font-size: 13px; }
+  .maze-stage .maze-title { font-size: 1rem; padding: 6px; }
+  .maze-title svg, .mz-kicker { display: none; }
+  .maze-hud-actions { gap: 5px; }
+  .maze-btn { padding: .45rem; }
 }
