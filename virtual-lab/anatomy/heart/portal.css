@@ -1,0 +1,12 @@
+@import url('/utils/components/theme.css') layer(portal);
+@import url('/utils/components/components.css');
+body{background:var(--surface-primary);font-family:var(--font-mono)}
+body header{background:var(--surface-primary);color:var(--ink);border-bottom:var(--border-subtle)}
+header h1{font-family:var(--font-display);letter-spacing:-.04em}
+header h1 a{font-size:22px;text-decoration:none}
+header nav{background:none;border:0;gap:10px}
+header nav button.pp-sticky{display:flex;align-items:center;justify-content:center;color:#242124;padding:4px 10px;box-shadow:0 3px 5px #0002}
+header nav button[aria-pressed=true]{outline:2px solid #272122;outline-offset:-3px}
+header .links button{color:var(--ink)}
+#stage{background:#0a111f}
+@media(max-width:650px){header nav{gap:4px}header nav button.pp-sticky{padding:3px 6px;font-size:13px}}
