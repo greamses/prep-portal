@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Heart Explorer · Interactive 3D anatomy</title>
+<meta name="description" content="Rotate the human heart, explore its four chambers and trace the journey of blood through the heart.">
+<meta name="theme-color" content="#0a111f">
+<link rel="icon" href="/logo/logo-light.svg" type="image/svg+xml">
+<script type="module" src="/utils/auth/premium-guard.js"></script>
+<script>
+function applyPortalTheme(){
+  try {
+    const preference = localStorage.getItem('pp-theme')
+    document.documentElement.dataset.theme = preference === 'dark' || preference === 'light'
+      ? preference : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  } catch {}
+}
+applyPortalTheme()
+window.addEventListener('pageshow',applyPortalTheme)
+window.addEventListener('storage',e=>{if(e.key==='pp-theme')applyPortalTheme()})
+</script>
+
+
+
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="portal.css"></head>
+<body>
+<header>
+  <h1><a href="../index.html" aria-label="Return to anatomy atlas" style="color:inherit;text-decoration:none">←</a><img src="mark.svg" alt="" width="42" height="42">Heart Explorer</h1>
+  <nav aria-label="Heart display">
+    <button class="pp-sticky pp-sticky--tape pp-sticky--c0" data-mode="whole" aria-pressed="true"><i data-i="cube"></i>Exterior</button>
+    <button class="pp-sticky pp-sticky--tape pp-sticky--c1" data-mode="cut" aria-pressed="false"><i data-i="cut"></i>Cutaway</button>
+    <button class="pp-sticky pp-sticky--tape pp-sticky--c2" data-mode="flow" aria-pressed="false"><i data-i="flow"></i>Blood flow</button>
+  </nav>
+  <div class="links"><button id="guideBtn"><i data-i="book"></i><span>Guide</span></button><span class="divider"></span><button id="screen" aria-label="Enter full screen" title="Enter full screen"><i data-i="expand"></i></button></div>
+</header>
+<main>
+  <section id="stage" aria-label="Interactive 3D heart">
+    <div id="air"></div>
+    <div id="bed">
+      <div id="touch" tabindex="0" role="application" aria-label="Rotate the heart by dragging or using arrow keys. Pinch or press plus or minus to zoom. Press Home to reset.">
+        <div id="shadow"></div>
+        <div id="origin">
+          <div id="pulse"><img id="still" src="diagram.svg" alt="Simplified heart diagram" draggable="false"></div>
+        </div>
+        <canvas id="stream" hidden></canvas>
+      </div>
+      <div id="annotations"><svg id="wires" aria-hidden="true"></svg></div>
+    </div>
+    <div id="viewBox">
+      <button id="views" aria-expanded="false" aria-controls="angles" title="Choose a viewing angle"><i data-i="cube"></i><span id="viewName">Front view</span><i data-i="down"></i></button>
+      <div id="angles" hidden>
+        <button data-angle="0">Front view</button><button data-angle="90">Right view</button>
+        <button data-angle="180">Back view</button><button data-angle="-90">Left view</button>
+      </div>
+    </div>
+    <button id="labels" role="switch" aria-checked="true"><i data-i="tag"></i>Labels<span></span></button>
+    <div id="bottom">
+      <div id="legend"><span><b class="red"></b>Oxygen-rich</span><span><b class="blue"></b>Oxygen-poor</span></div>
+      <div id="center">
+        <div id="hint"><span><i data-i="drag"></i><span id="rotHint">Drag to rotate</span></span><span><i data-i="mouse"></i><span id="zoomHint">Scroll to zoom</span></span><span><i data-i="tap"></i><span id="tapHint">Select a label</span></span></div>
+        <div id="dock">
+          <button id="less" aria-label="Zoom out" title="Zoom out"><i data-i="minus"></i></button>
+          <output id="percent" aria-label="Zoom">100%</output>
+          <button id="more" aria-label="Zoom in" title="Zoom in"><i data-i="plus"></i></button>
+          <span class="divider"></span>
+          <button id="spin" aria-label="Auto-rotate" title="Auto-rotate" aria-pressed="false"><i data-i="orbit"></i></button>
+          <span class="divider"></span>
+          <button id="reset" title="Reset view" aria-label="Reset view"><i data-i="reset"></i><span>Reset</span></button>
+        </div>
+      </div>
+      <div id="beatBox">
+        <svg viewBox="0 0 83 35" aria-hidden="true"><path d="M0 19h13l4-6 4 6h7l4-16 7 29 5-19 4 6h9c6-11 9 0 14 0h12" stroke="currentColor" stroke-width="1.9" fill="none" stroke-linejoin="round" stroke-linecap="round"/></svg>
+        <span id="bpm">72 <small>BPM</small></span>
+        <button id="beat" title="Pause heartbeat" aria-label="Pause heartbeat"><i data-i="pause"></i></button>
+      </div>
+    </div>
+    <div id="status" role="status" hidden></div>
+    <noscript>Turn on JavaScript for rotation, labels and blood flow.</noscript>
+  </section>
+  <aside id="panel" hidden aria-label="Lesson details">
+    <div id="part" hidden></div>
+    <div id="journey" hidden>
+      <div class="panelTop"><span class="kicker"><i data-i="flow"></i>Circulation</span><button id="collapse" aria-label="Collapse explanation" title="Collapse explanation"><i data-i="down"></i></button></div>
+      <h2>Follow the blood</h2>
+      <div class="playback">
+        <button id="play"><i data-i="pause"></i><span>Pause</span></button>
+        <div id="speeds" aria-label="Animation speed"><button data-speed="0.5">0.5×</button><button data-speed="1" aria-pressed="true">1×</button><button data-speed="2">2×</button></div>
+      </div>
+      <div id="routeList">
+        <button data-route="-1" aria-pressed="true"><i data-i="loop"></i>Full journey</button>
+        <button data-route="0"><b class="blue">1</b>Body to heart</button>
+        <button data-route="1"><b class="blue">2</b>Heart to lungs</button>
+        <button data-route="2"><b class="red">3</b>Lungs to heart</button>
+        <button data-route="3"><b class="red">4</b>Heart to body</button>
+      </div>
+      <p id="story" aria-live="polite"></p>
+      <div class="note">The moving dots trace a simplified route. Blood is always a shade of red.</div>
+    </div>
+  </aside>
+  <button id="reopen" hidden><i data-i="flow"></i>Flow controls</button>
+</main>
+<dialog id="guide" aria-labelledby="guideTitle">
+  <div class="panelTop"><span class="kicker"><i data-i="book"></i>Classroom guide</span><button aria-label="Close guide" id="closeGuide"><i data-i="close"></i></button></div>
+  <h2 id="guideTitle">Explore the human heart</h2>
+  <p>Your heart is a muscle with four rooms called chambers. The two upper rooms receive blood. The two lower rooms squeeze it out.</p>
+  <div class="how">
+    <div><i data-i="cube"></i><p><strong>Exterior</strong>Drag to turn the heart. Scroll, pinch or use + and − to zoom. Select a label or tap the model to learn about a part. Use the view menu to see the back.</p></div>
+    <div><i data-i="cut"></i><p><strong>Cutaway</strong>Find the four chambers and the wall between them. Left and right belong to the person you are facing, so their right is on your left.</p></div>
+    <div><i data-i="flow"></i><p><strong>Blood flow</strong>Play the full journey or focus on one step. Watch blood return from the body, travel to the lungs for oxygen and leave for the body again.</p></div>
+  </div>
+  <details><summary>What the model simplifies</summary>
+    <p>The chamber order, the direction of flow and the thicker wall of the left ventricle follow human anatomy. This original model is a teaching illustration. Shapes, sizes, small branches and positions are approximate.</p>
+    <p>The cutaway moves some vessels and opens the chambers together so you can see all four. It shows simplified valve flaps between the upper and lower chambers. The two exit valves are described in the flow steps.</p>
+    <p>Red marks oxygen-rich blood. Blue stands for oxygen-poor blood, which is really dark red. In the exterior view, muscle keeps its natural reddish colour. The dots show routes through the heart, with the lungs and body off screen. Some route segments pass behind the heart and are hidden in front view. The dots do not show exact speed or timing.</p>
+    <p>The pulse and the line beside it illustrate a beat at 72 beats per minute. The animation simplifies how the muscle squeezes. It is not a heart recording.</p>
+  </details>
+  <details><summary>Controls and shortcuts</summary><p>Use the orbit icon for an automatic turn. Reset returns to the front at 100%. Pause the pulse beside the beat count. Tap Labels to hide or show names. On narrow screens, tap a numbered marker to read its name.</p><p>With the heart focused, use the arrow keys to rotate, + and − to zoom and Home to reset. When zoomed in, use two fingers or Shift and drag to move the heart. Tab reaches the controls. Escape closes an open panel or menu.</p></details>
+  <details><summary>Sources and credits</summary>
+    <p>Learn more from the US National Heart, Lung, and Blood Institute with <a href="https://www.nhlbi.nih.gov/health/heart/anatomy" target="_blank" rel="noopener">What the heart looks like</a> and <a href="https://www.nhlbi.nih.gov/health/heart/blood-flow" target="_blank" rel="noopener">How blood flows through the heart</a>.</p>
+    <p>Heart Explorer uses original geometry, illustrations and icons. Built with <a href="lib/three-LICENSE.txt" target="_blank">Three.js (MIT)</a>. Typography follows PrepPortal.</p>
+  </details>
+</dialog>
+<script src="lesson.js" defer></script>
+</body>
+</html>
