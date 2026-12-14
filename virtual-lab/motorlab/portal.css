@@ -1,0 +1,111 @@
+/* Keep the portal defaults below the simulator's positioning and interactions. */
+@import url("/utils/components/theme.css") layer(prep);
+body {
+  --ink: inherit;
+  --paper: var(--bg);
+  --hot: var(--accent-primary);
+  --red: var(--accent-primary);
+  --panel: var(--surface-primary);
+  --dim: var(--text-secondary);
+  --instruments: #242131;
+  min-height: 0;
+  line-height: normal;
+  font-family: var(--font-mono);
+  background: var(--bg);
+  color: var(--ink);
+}
+body header {background:var(--panel);border-bottom:var(--border);color:var(--ink)}
+header strong {font:900 17px var(--font-display);letter-spacing:-.055em;transform:rotate(-3deg);background:var(--accent-primary);color:var(--text-on-accent);padding:6px 11px;border-radius:8px}
+header .back-labs,header #sound,header #reset,header #full {color:var(--ink)}
+header .back-labs:hover,header button:hover,#angles button:hover,.tools button:hover,#mobile:hover {background:var(--surface-secondary);color:var(--ink)}
+header nav {gap:5px}
+header nav button,header nav button.chosen {
+  height:38px;padding:0 11px;border:2px solid transparent;border-radius:24px;
+  font:600 13px var(--font-mono);color:var(--dim);gap:6px
+}
+header nav button.chosen {background:var(--accent-primary);border:var(--border);color:var(--text-on-accent);box-shadow:var(--shadow-sm)}
+header nav button.chosen svg {color:currentColor}
+main section {background:var(--bg)}
+.lab-paint {position:absolute;inset:0;pointer-events:none;opacity:.27;z-index:-1}
+.lab-paint svg {width:100%;height:100%;stroke:none}
+[data-theme=dark] .lab-paint {opacity:.12}
+.title .mono {font-family:var(--font-mono);color:var(--ink);letter-spacing:1.6px}
+.title i {background:var(--accent-secondary);height:6px;border-radius:5px;transform:rotate(-5deg)}
+.title h1 {font-family:var(--font-display);font-style:normal;font-weight:900;letter-spacing:-.055em;font-size:clamp(32px,3.5vw,64px)}
+.title p,#benchTop small {font-family:var(--font-mono);color:var(--dim)}
+.tools,#angles,#mobile,#state,#upLevel,#benchTop .picker,.choices,#mixer .choices,main aside,#details,#mixer,dialog#guide {
+  background:var(--panel);color:var(--ink);border:var(--border);box-shadow:var(--shadow-md)
+}
+#angles,#mobile,#upLevel {border-radius:24px}
+#total {background:var(--accent-secondary);color:var(--text-on-accent);border-radius:12px;font-family:var(--font-mono)}
+#angles button {border-color:color-mix(in srgb,var(--ink) 20%,transparent)}
+.tools .active,#angles #pan.active,body[data-mode] #practice,#details #iso,#benchBottom button.primary,#console .bar .play {
+  background:var(--accent-primary);color:var(--text-on-accent)
+}
+body[data-mode] #practice {border:var(--border);border-radius:24px;box-shadow:var(--shadow-md);font-family:var(--font-mono)}
+body[data-mode] #practice:hover {background:var(--accent-success)}
+#console,#benchBottom,#phase3d,#readout {background:var(--instruments);color:#fffdf8;border:2px solid #14121d;box-shadow:var(--shadow-lg)}
+#console .bar input,#benchBottom input,#lab input {accent-color:var(--accent-primary)}
+#console .bar button,#console #ignition button span,#lab .drive button span {font-family:var(--font-mono)}
+#digits,#rpm {font-family:var(--font-mono);font-style:normal;letter-spacing:-.06em}
+#track i,#tach i {background-image:linear-gradient(90deg,var(--accent-success),var(--accent-primary) 68%,var(--accent-danger) 94%)}
+#console #signal,#console #dial {font-family:var(--font-mono);letter-spacing:0}
+#console #signal {font-size:9px;color:var(--accent-primary)}
+#console .bar .picker {color:white}
+#details p,#details small,#guide p,#guide li,#mixer p,main aside small,#tree small,main aside footer {color:var(--dim)}
+#details button,main aside button,#mixer button,#guide button,#benchTop .picker:hover {background:var(--surface-secondary);color:var(--ink)}
+#details h2,#benchTop h2,#guide h2,#head b {font-family:var(--font-display);letter-spacing:-.04em}
+#tree .row,main aside #head,main aside footer {border-color:color-mix(in srgb,var(--ink) 15%,transparent)}
+main aside .search,main aside #shut {background:var(--surface-secondary);color:var(--ink);border:var(--border-subtle)}
+main aside #query,#tree button {color:var(--ink);background:transparent}
+#tree .row:hover,#tree .chosen,.choices button:hover,.choices button:focus,#mixer .choices button:focus {background:var(--surface-secondary)}
+.choices button,#mixer .choices button {color:var(--ink);background:var(--panel)}
+.choices button[aria-selected=true],#mixer .choices button[aria-selected=true] {background:var(--accent-primary);color:var(--text-on-accent)}
+/* Keep the high-contrast cutaway and mechanical controls on their own dark surfaces. */
+#bench {background:radial-gradient(ellipse,#353246,#151321 80%);color:white}
+#lab .labtitle .mono {color:var(--accent-primary);font-family:var(--font-mono)}
+.labtitle h1 {font-family:var(--font-display);letter-spacing:-.04em}
+#deck {background:var(--bg);color:var(--ink);border-left:var(--border)}
+#lab .lesson {background:var(--panel);border:var(--border);box-shadow:var(--shadow-sm)}
+#deck .mono,#deck small,#deck #metrics,#deck #facts,#deck .note {color:var(--dim)}
+#deck #metrics b,#deck #facts b,#deck #explain,#deck #learn,#deck #stroke,#deck #ign {color:var(--ink)}
+#deck #facts span {border-bottom:var(--border-subtle)}
+#deck #stroke {font-family:var(--font-display);font-size:20px}
+#deck #steps button,#deck #special button,#lab #audioBtn {background:var(--surface-secondary);color:var(--ink);border:var(--border-subtle);border-radius:16px;font-family:Arial,sans-serif;font-weight:600}
+#deck #steps button.on {background:var(--tone);color:#1b1720;box-shadow:inset 0 0 0 1px #292330}
+#deck #learn {text-decoration:underline;text-underline-offset:3px}
+#deck #explain {font:15px/1.5 Arial,sans-serif}
+#deck #tach {background:color-mix(in srgb,var(--ink) 24%,var(--bg))}
+#deck #tach i {background-color:var(--accent-secondary)}
+#guide {font:15px/1.55 Arial,sans-serif}
+#guide a {color:var(--ink)}
+@media(max-width:1080px){
+ header nav button,header nav button.chosen {padding:0 8px;font-size:12px}
+ header strong {font-size:14px}
+}
+@media(max-width:950px){
+ header nav {gap:2px}
+ header nav button,header nav button.chosen {padding:0 6px;font-size:11px;height:34px}
+ .labtitle h1 {font-size:18px}
+}
+@media(max-width:740px){
+ .title h1 {font-size:clamp(23px,6.7vw,33px)}
+ header nav {padding:0 6px}
+ header nav button,header nav button.chosen {padding:0 1px;font-size:clamp(10px,2.8vw,12px)}
+ #deck {border-left:0;border-top:var(--border)}
+ #console .bar button {font-size:11px}
+ .labtitle h1 {font-size:clamp(13px,3.5vw,18px)}
+}
+@media(max-height:540px) and (orientation:landscape){
+ header nav {padding:0}
+ header nav button,header nav button.chosen {padding:0 4px;font-size:11px}
+}
+#guide #quiz output,#tree p {color:var(--ink)}
+#guide #quiz output:not(:empty) {background:var(--surface-secondary);border-left:4px solid var(--accent-primary)}
+#guide #quiz button:hover,#details button:hover,#tree button.chosen,#deck #special button:hover {background:var(--accent-secondary);color:var(--text-on-accent)}
+#torque #turnFastener,#torque #turnFastener:active {background:var(--accent-primary);color:var(--text-on-accent)}
+#torque .toolTitle small {color:var(--accent-primary)}
+#lab #steps button {min-width:0}
+@media(max-height:540px) and (orientation:landscape){
+ #console #ignition button span {font-family:Arial,sans-serif}
+}
