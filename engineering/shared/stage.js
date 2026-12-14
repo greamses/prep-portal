@@ -46,7 +46,7 @@ export function createStage(canvas, B, { view, turn = true }) {
   const models = createModels(scene, B);
   const table = models.table();
 
-  let busy = 120, last = 0, moving = null;
+  let busy = 120, last = 0, waits = 0, moving = null;
   const wake = () => { busy = 60; };
   const pace = createPace(engine);
   engine.runRenderLoop(() => {
@@ -58,6 +58,8 @@ export function createStage(canvas, B, { view, turn = true }) {
     last = now;
     pace(alive || busy > 25);
     scene.render();
+    if (busy > 1) return;
+    if (scene.isReady()) waits = 0; else if (waits++ < 30) busy = 20; // never go to sleep on a half-made picture
   });
   camera.onViewMatrixChangedObservable.add(() => { wake(); panPace(); });
   for (const type of ["pointerdown", "pointermove", "wheel"]) canvas.addEventListener(type, wake, { passive: true });

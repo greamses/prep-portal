@@ -123,7 +123,7 @@ const inside = (p) => { // a point that is surely in it
 /** The pieces that have just come free: → [polygon]. What is left of the sheet is not one of them. */
 export function freed(sheet) {
   const all = faces(sheet.cuts), rest = all.find((f) => f.some((q) => ringDist(EDGE.slice(0, 4), q) < 0.05)) || all[0];
-  return all.filter((f) => f !== rest && area(f) > 0.8 && inside(f).r > 0.15 && !sheet.gone.some((g) => within(g, inside(f).q)));
+  return all.filter((f) => f !== rest && area(f) > 0.8 && inside(f).r > 0.15 && !sheet.gone.some((g) => Math.abs(area(g)) > area(f) * 0.98 && within(g, inside(f).q))); // (a hole in the middle of it is not all of it)
 }
 
 /* ── a piece ─────────────────────────────────────────────────────

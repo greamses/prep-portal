@@ -1,6 +1,6 @@
 /* What everything in the Maker Workshop looks like: the cutting mat, cardboard, the truck's
    pieces and parts, the tools, the test track. One unit is a centimetre. */
-import { CARD } from "./cut.js";
+import { CARD, STUFF } from "./cut.js";
 import { extrude } from "./solid.js";
 import { samples, SHEET as SIZE } from "./draft.js";
 import { within } from "./cuts.js";
@@ -36,7 +36,23 @@ export function createThings(stage) {
   // a little less glare than the circuit bench: card and paper are dull things
   Object.assign(scene.imageProcessingConfiguration, { contrast: 1.18, exposure: 0.92 });
   // the same card, cut to any shape: its picture lies on it as it lies on the sheet
-  const cut = (name, outer, holes, tall, parent, meta = null) => fit(extrude(B, scene, name, outer, holes, tall, { face: (x, z) => [x / 14, 0.27 + ((((z + 9) / 18) % 1 + 1) % 1) * 0.72], rim: (s, up) => [s / 14, 0.005 + up * 0.24] }), card, parent, null, meta);
+  const cut = (name, outer, holes, tall, parent, meta = null, stuff = null) => fit(extrude(B, scene, name, outer, holes, tall, { face: (x, z) => [x / 14, 0.27 + ((((z + 9) / 18) % 1 + 1) % 1) * 0.72], rim: (s, up) => [s / 14, 0.005 + up * 0.24] }), stuffOf(stuff), parent, null, meta);
+  /* the other boards: a smooth coloured face over a paler middle, or foam between two papers */
+  const boards = new Map();
+  function stuffOf(id) {
+    const q = STUFF[id];
+    if (!q?.core) return card;
+    if (!boards.has(id)) boards.set(id, models.painted(`board-${id}`, 512, 512, (g, W, H) => {
+      let s = 7;
+      const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+      g.fillStyle = q.face; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 2400; i++) { g.fillStyle = `rgba(${rnd() < 0.5 ? "60,50,40" : "255,255,255"},${rnd() * 0.07})`; g.fillRect(rnd() * W, rnd() * 384, 1 + rnd() * 4, 1); }
+      g.fillStyle = q.core; g.fillRect(0, 384, W, 128);
+      if (q.foam) for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(120,130,140,${0.06 + rnd() * 0.12})`; g.beginPath(); g.arc(rnd() * W, 400 + rnd() * 96, 1.5 + rnd() * 3, 0, 7); g.fill(); }
+      g.fillStyle = q.face; g.fillRect(0, 384, W, 14); g.fillRect(0, 498, W, 14);
+    }, { rough: q.foam ? 0.6 : 0.82 }));
+    return boards.get(id);
+  }
   // (a picture's v runs upward: the face is the top three quarters)
   const face = new B.Vector4(0, 0.26, 1, 1), edge = (len) => new B.Vector4(0, 0.005, Math.max(0.1, len / 14), 0.245);
   const cardBox = (w, h, d, at, parent, meta) => box(w, h, d, at, card, parent, meta,
@@ -57,9 +73,10 @@ export function createThings(stage) {
     return n;
   }
   const SHEET = { ...SIZE, px: 48 };
-  function sheet(parent) {
+  function sheet(parent, stuff = "carton") {
     const n = group("sheet", parent, V(0, 0.14, 0));
     const whole = cardBox(SHEET.w, CARD, SHEET.d, V(0, CARD / 2, 0), n, { sheet: true });
+    whole.material = stuffOf(stuff);
     const tex = new B.DynamicTexture("lines", { width: SHEET.w * SHEET.px, height: SHEET.d * SHEET.px }, scene, true);
     tex.hasAlpha = true;
     const m = new B.StandardMaterial("lines", scene);
@@ -70,10 +87,10 @@ export function createThings(stage) {
     const X = (x) => (x + SHEET.w / 2) * SHEET.px, Y = (z) => (SHEET.d / 2 - z) * SHEET.px;
     const follow = (g, pts) => { g.beginPath(); pts.forEach((q, i) => (i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])))); };
     return {
-      node: n,
+      node: n, whole,
       /* strokes: pencil marks (draft.js); segs: what the blade has done: [{ p, deep: 0 | 1 | 2 for each point }];
          ghost: faint lines of the plan; bad: points to show in red; tape: [from, to] */
-      draw({ strokes = [], segs = [], gone = [], hot = null, ghost = null, bad = [], tape = null } = {}) {
+      draw({ strokes = [], segs = [], gone = [], hot = null, ghost = null, bad = [], tape = null, tapeMarks = [] } = {}) {
         const g = tex.getContext();
         g.clearRect(0, 0, SHEET.w * SHEET.px, SHEET.d * SHEET.px);
         g.lineCap = "round"; g.lineJoin = "round";
@@ -102,6 +119,7 @@ export function createThings(stage) {
           g.fillStyle = "#ffd43b"; g.fillRect(0, 0, L, 34); g.fillStyle = "#868e96"; g.fillRect(-7, -3, 8, 40);
           g.fillStyle = "#1b1b1f"; g.font = "700 17px 'JetBrains Mono', monospace"; g.textAlign = "center";
           for (let i = 0; i * SHEET.px <= L * 10; i++) { const at = (i * SHEET.px) / 10; if (at > L) break; g.fillRect(at - 0.6, 0, i % 10 ? 1 : 2, i % 10 ? (i % 5 ? 6 : 10) : 14); if (i && i % 10 === 0) g.fillText(String(i / 10), at, 30); }
+          for (const { s } of tapeMarks) { const at = s * SHEET.px; g.fillStyle = "#e8590c"; g.fillRect(at - 2, 0, 4, 34); g.beginPath(); g.moveTo(at, -2); g.lineTo(at - 9, -16); g.lineTo(at + 9, -16); g.fill(); }
           g.restore();
         }
         tex.update();
@@ -221,12 +239,12 @@ export function createThings(stage) {
     const n = group("card", parent), { piece } = t, dot = (x, z, r, k = 18) => Array.from({ length: k }, (_, i) => [x + Math.cos((i / k) * Math.PI * 2) * r, z + Math.sin((i / k) * Math.PI * 2) * r]);
     const nodes = piece.faces.map((f, i) => {
       const g = group("face", n), holes = [...piece.holes.filter((h) => (h.f || 0) === i).map((h) => dot(h.x, h.z, 0.19)), ...piece.cutouts.filter((c) => c.every((q) => within(f.poly, q)))];
-      const m = cut("card", f.poly, holes, CARD, g, { ...meta, face: i });
+      const m = cut("card", f.poly, holes, CARD, g, { ...meta, face: i }, piece.stuff);
       m.position = V(0, -CARD / 2, 0);
       m.receiveShadows = true;
       return g;
     });
-    piece.folds.forEach(({ a, b }, i) => { const on = piece.faces.find((f) => f.fold === i), L = Math.hypot(b[0] - a[0], b[1] - a[1]), c = box(L, 0.02, 0.09, V((a[0] + b[0]) / 2, CARD / 2 + 0.01, (a[1] + b[1]) / 2), mat("#8a5f33", { rough: 0.9 }), nodes[on?.up ?? 0]); c.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); c.isPickable = false; });
+    piece.folds.forEach(({ a, b }, i) => { const on = piece.faces.find((f) => f.fold === i), L = Math.hypot(b[0] - a[0], b[1] - a[1]), c = box(L, 0.02, 0.09, V((a[0] + b[0]) / 2, CARD / 2 + 0.01, (a[1] + b[1]) / 2), mat(STUFF[piece.stuff]?.core ? "#7a6f60" : "#8a5f33", { rough: 0.9 }), nodes[on?.up ?? 0]); c.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); c.isPickable = false; });
     const o = roundOf(t);
     if (o) for (const s of [-1, 1]) { const g = fit(B.MeshBuilder.CreateTorus("ring", { diameter: o.r * 1.3, thickness: 0.06, tessellation: 36 }, scene), mat("#2b5fa8", { rough: 0.8 }), nodes[0], V(o.c[0], (s * CARD) / 2, o.c[1])); g.isPickable = false; }
     if (t.tyre && o) { // a wide rubber band round the rim

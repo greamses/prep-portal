@@ -154,3 +154,12 @@
 .mk-panel:has(.mk-keypad) .mk-screen { min-width: 12.5rem; }
 @media (max-width: 759px), (max-height: 560px) { .mk-panel:has(.mk-keypad) .mk-screen { min-width: 9.6rem; } }
 @media (max-width: 430px) { .mk-panel:has(.mk-ign):has(.mk-stick) .mk-screen { display: none; } }
+
+/* the magnifying glass */
+.mk-glass { position: fixed; z-index: 15; width: 184px; height: 184px; border: 6px solid #2a2723; border-radius: 50%; background: #a9845c; box-shadow: 0 10px 24px rgba(20, 16, 10, 0.35), inset 0 0 0 2px #ffffff; pointer-events: none; }
+.mk-glass[hidden] { display: none; }
+.cb.is-drafting #clear { display: none; } /* (the bin on the mat is for the scrap) */
+.cb.is-drafting .cb-keys { flex-wrap: wrap; justify-content: center; }
+.mk-fly section[hidden] { display: none; }
+#stuffbox .mk-flyrow { grid-template-columns: repeat(4, 4.6rem); }
+#stuffbox .cb-part { background: #e4ddcf; } /* (or the white boards would not show) */

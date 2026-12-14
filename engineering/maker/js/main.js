@@ -13,8 +13,10 @@ import { createTrial } from "./trial.js";
 import { createMaps } from "./maps.js";
 import { createCourse, pinned } from "./badge.js";
 import { loadHand } from "./hand.js";
-import { CARD } from "./cut.js";
-import { samples } from "./draft.js";
+import { CARD, STUFF } from "./cut.js";
+import { perfect, samples } from "./draft.js";
+import { alike, drawnRound, flipped, levels, noRoom, onSheet, page, squared, toTable, topAt } from "./loose.js";
+import { createLoupe } from "./loupe.js";
 import { createDrafting, INSTRUMENTS, DRAW_TOOLS } from "./drafting.js";
 import { faces, freed, nearest, pieceFrom, ringDist, toCut, within } from "./cuts.js";
 import { rub, click } from "./sound.js";
@@ -26,7 +28,7 @@ const LIE = about([1, 0, 0], -HALF); // something round, lying flat
 
 /* ── the two flyouts ── */
 const TOOLS = [
-  ["Draw and measure", [["pencil", "Pencil"], ["ruler", "Ruler"], ["set45", "45° square"], ["set60", "60° square"], ["protractor", "Protractor"], ["compass", "Compass"], ["french", "Curve"], ["tape", "Tape"], ["eraser", "Rubber"]]],
+  ["Draw and measure", [["pencil", "Pencil"], ["marker", "Marker"], ["ruler", "Ruler"], ["set45", "45° square"], ["set60", "60° square"], ["protractor", "Protractor"], ["compass", "Compass"], ["french", "Curve"], ["tape", "Tape"], ["eraser", "Rubber"]]],
   ["Cut", [["knife", "Knife"], ["scissors", "Scissors"], ["punch", "Punch"]]],
   ["Fold and fix", [["folder", "Folder"], ["glue", "Glue gun"], ["screwdriver", "Screwdriver"], ["spanner", "Spanner"]]],
   ["Wires", [["strippers", "Strippers"]]],
@@ -41,10 +43,11 @@ const PARTS = [
 const TOOL_SAY = {
   hand: "Your hand picks things up. Drag a thing to move it; tap it to turn it or tip it over.",
   pencil: "Run the pencil along the edge of an instrument for a true line. A tap makes a mark to measure from.",
+  marker: "Press on the edge of a ruler, a set square, the protractor or the tape to mark it. The pencil and the compass then stop at the mark.",
   compass: "Press where the needle goes and drag outward. Let go and it swings round.",
-  eraser: "Touch a line to rub it out.", tape: "Drag from one place to another to measure between them.",
-  knife: "Press on a pencil line and the knife runs along the steel rule. Whatever your cuts close in comes free.",
-  scissors: "Press on a pencil line and the scissors follow it round. Whatever your cuts close in comes free.",
+  eraser: "Touch a line to rub it out.", tape: "Drag from one place to another to measure between them. On the card it stays out, to be marked and drawn along.",
+  knife: "Press on a pencil line and the knife runs along the steel rule. Whatever your cuts close in is free to push out.",
+  scissors: "Press on a pencil line and the scissors follow it round. Whatever your cuts close in is free to push out.",
   punch: "Press on a piece of card to punch a hole in it. It finds the middle of a round piece by itself.",
   folder: "Press on the side you want to fold up. Press it again to flatten it.",
   glue: "Press where two things touch to glue them together.",
@@ -56,13 +59,15 @@ const TOOL_SAY = {
 const MAT_TOOLS = new Set([...DRAW_TOOLS.filter((t) => t !== "hand" && t !== "tape"), ...INSTRUMENTS, "knife", "scissors"]);
 
 /* ── what is kept ── */
-const fresh = () => ({ v: 3, items: [], joints: [], sheet: null, n: 0, project: null, plan: null, badge: null });
+const fresh = () => ({ v: 3, items: [], joints: [], sheet: null, n: 0, project: null, plan: null, badge: null, marks: {} });
+/* a kept bench as it is now: older ones have no loose pieces and no choice of card */
+const revive = (s) => { const q = { ...fresh(), ...s }; if (q.sheet) q.sheet = { ...page(), ...q.sheet }; return q; };
 const sound = (s) => s?.v === 3 && Array.isArray(s.items) && Array.isArray(s.joints) && s.items.every((t) => t && typeof t.id === "string" && (KINDS[t.kind] || t.kind === "wire" || t.kind === "string"));
 let state = fresh();
-try { const was = JSON.parse(localStorage.getItem(KEY)); if (sound(was)) state = { ...fresh(), ...was }; } catch { /* a clear bench */ }
+try { const was = JSON.parse(localStorage.getItem(KEY)); if (sound(was)) state = revive(was); } catch { /* a clear bench */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* not kept */ } };
 let past = []; // to take back
-const snap = () => JSON.stringify({ items: state.items, joints: state.joints, sheet: state.sheet, n: state.n });
+const snap = () => JSON.stringify({ items: state.items, joints: state.joints, sheet: state.sheet, marks: state.marks, n: state.n });
 const before = () => { past.push(snap()); if (past.length > 40) past.shift(); };
 const of = (id) => state.items.find((t) => t.id === id);
 const newId = (kind) => `${kind}-${(state.n += 1)}`;
@@ -81,7 +86,7 @@ const ease = (k) => 1 - (1 - k) ** 3;
 
 /* ── the view: half of what must be seen, across and deep ── */
 function view() {
-  if (where === "mat" && !trying) return { target: [0, 0, 0], alpha: -HALF, beta: 0.06, across: 12.4, deep: 9.6 };
+  if (where === "mat" && !trying) return { target: [0, 0, 0], alpha: -HALF, beta: 0.06, ...(state.sheet?.loose.length || state.sheet?.off ? { across: 15.2, deep: 10.6 } : { across: 12.4, deep: 9.6 }) };
   const special = trying && trial?.view();
   if (special) return special;
   let high = 2, wide = 12;
@@ -136,20 +141,24 @@ function build() {
   sheet = null;
   drafting.end();
   T.compassSet(null);
+  flats.clear();
+  glass?.hide();
   if (where === "mat") {
-    if (!state.sheet) state.sheet = { strokes: [], cuts: [], gone: [] };
-    sheet = T.sheet(floor);
+    state.sheet ||= page();
+    sheet = T.sheet(floor, state.sheet.stuff);
+    sheet.whole.setEnabled(!state.sheet.off);
     lines = null;
     drafting.begin(sheet, maps.pieceOf(state.plan));
   }
   root.setEnabled(where === "table");
   stage.cast(floor);
+  if (where === "mat") layFlats();
   rings();
 }
 function goTo(place) {
   if (where === place) return;
   where = place;
-  picked = null;
+  picked = chosen = null;
   document.querySelector(".cb").classList.toggle("is-drafting", place === "mat");
   build();
   sync();
@@ -162,12 +171,178 @@ let drawing = false, blade = null, lines = null, hot = null; // the lines that c
 const done2 = (p) => ({ p, deep: new Uint8Array(p.length).fill(2) });
 const drafting = createDrafting({
   get T() { return T; }, get V() { return V; }, get stage() { return stage; },
-  floor: () => floor, say, keep: () => { lines = null; keep(); }, strokes: () => (state.sheet ||= { strokes: [], cuts: [], gone: [] }).strokes, move: (...a) => move(...a),
+  floor: () => floor, say, keep: () => { lines = null; keep(); }, strokes: () => (state.sheet ||= page()).strokes, marks: () => (state.marks ||= {}), move: (...a) => move(...a),
   uncut: () => state.sheet.strokes.filter((s) => { const q = s.c || s.p[Math.floor(s.p.length / 2)]; return !state.sheet.gone.some((g) => within(g, q) || ringDist(g, q) < 0.1); }),
   extra: () => ({ gone: state.sheet.gone, hot, segs: [...state.sheet.cuts.map(done2), ...(blade ? [blade.q] : [])] }),
   redrawCard: () => drawKeys(), busy: (b) => { drawing = b; },
 });
 const sheetPoint = (e) => { const p = stage.onPlane(e, V(0, 1, 0), V(0, LIFT + CARD, 0)); return p && [p.x, p.z]; };
+
+/* ── what has been cut out, lying on the mat ── */
+const flats = new Map(), loose = () => state.sheet?.loose || [], flat = (id) => loose().find((o) => o.id === id);
+let chosen = null, glass = null, magnify = true;
+try { magnify = localStorage.getItem("maker-glass") !== "off"; } catch { /* on */ }
+function layFlats(lift = null) { // lift: { id, y } the one in the hand, or on its way up
+  if (where !== "mat") return;
+  const list = loose(), high = levels(list);
+  for (const [id, e] of flats) { const o = flat(id); if (!o || e.piece !== o.piece) { e.node.dispose(false, false); flats.delete(id); } }
+  list.forEach((o, i) => {
+    let e = flats.get(o.id);
+    if (!e) { e = { node: T.thing({ id: o.id, kind: "card", piece: o.piece, up: o.piece.folds.map(() => false) }, floor).node, piece: o.piece }; flats.set(o.id, e); stage.cast(e.node); for (const m of e.node.getChildMeshes()) { m.isPickable = false; if (m.name === "card") { m.enableEdgesRendering(0.8); m.edgesWidth = 5; m.edgesColor = new B.Color4(0.16, 0.1, 0.05, 0.6); } } }
+    const base = o.home ? CARD / 2 + 0.04 : CARD / 2 + (!state.sheet.off && onSheet(o) ? CARD + 0.03 : 0) + high[i] * (CARD + 0.02);
+    e.node.position = V(o.x, LIFT + base + (lift?.id === o.id ? lift.y : 0), o.z);
+    e.node.rotationQuaternion = null;
+    e.node.rotation = V(0, -o.a, 0);
+    for (const m of e.node.getChildMeshes()) { m.renderOverlay = o.id === chosen; m.overlayColor = new B.Color3(1, 0.72, 0.1); m.overlayAlpha = 0.3; }
+  });
+  stage.wake();
+}
+const choose = (id) => { chosen = id; layFlats(); drawKeys(); };
+const changed = () => { keep(); layFlats(); drawKeys(); maps.follow(); };
+/** Slide one along: it comes to rest square on another of the same shape. */
+function slide(d, p) {
+  const o = flat(d.flat), list = loose();
+  if (!d.going) { d.going = true; before(); d.wide = !list.some((q) => !q.home); list.splice(list.indexOf(o), 1); list.push(o); o.home = false; chosen = o.id; rub("card", 0.15); drawKeys(); }
+  o.x = Math.max(-14, Math.min(14, p[0] - d.dx)); o.z = Math.max(-11, Math.min(11, p[1] - d.dz));
+  const on = [...list].reverse().find((q) => q !== o && !q.home && Math.hypot(q.x - o.x, q.z - o.z) < 0.45 && alike(q.piece, o.piece));
+  d.on = !!on;
+  if (on) Object.assign(o, { x: on.x, z: on.z });
+  layFlats({ id: o.id, y: 0.35 });
+}
+function setDown(d, e) {
+  const o = flat(d.flat);
+  if (!d.going) { const was = chosen; choose(was === o.id ? null : o.id); return say(chosen ? "Turn it, flip it over, copy it or draw round it with the keys below. Drag it to push it out." : "Let go of."); }
+  if (overRail(e)) return dropFlat();
+  o.x = Math.round(o.x * 100) / 100; o.z = Math.round(o.z * 100) / 100;
+  click(700);
+  changed();
+  const n = levels(loose())[loose().indexOf(o)];
+  say(d.on ? `Stacked square on the other${n > 1 ? "s" : ""}: ${n + 1} high.` : n ? `It is lying on ${n > 1 ? `a pile of ${n}` : "another piece"}.` : "Pushed out. Copy it, draw round it on another sheet, or take it to the table.", d.on ? "good" : undefined);
+}
+function dropFlat() {
+  if (!flat(chosen)) return;
+  if (!down?.going) before();
+  state.sheet.loose = loose().filter((o) => o.id !== chosen);
+  chosen = null;
+  rub("card", 0.2);
+  changed();
+  say("That piece is thrown away. The back arrow key brings it back.");
+}
+function turnFlat() {
+  const o = flat(chosen), from = o.a;
+  if (busy) return;
+  before();
+  busy = true; o.home = false;
+  move(0.2, (k) => { o.a = from + (ease(k) * Math.PI) / 12; layFlats({ id: o.id, y: 0.35 }); }, () => { busy = false; const deg = Math.round((o.a * 180) / Math.PI); o.a = (deg * Math.PI) / 180; changed(); say(`Turned to ${((deg % 360) + 360) % 360}°.`); });
+}
+function flipFlat() {
+  const o = flat(chosen);
+  before();
+  Object.assign(o, { piece: flipped(o.piece), home: false });
+  rub("card", 0.2);
+  changed();
+  say("Turned over, left for right.");
+}
+function copyFlat() {
+  const o = flat(chosen), q = { ...o, id: newId("card"), home: false };
+  before();
+  const off = loose().filter((x) => alike(x.piece, o.piece)).length * 0.6;
+  q.x = Math.min(13, o.x + off + 0.4); q.z = Math.max(-10, o.z - off * 0.6 - 0.4);
+  state.sheet.loose.push(q);
+  chosen = q.id;
+  click(900);
+  changed();
+  refit();
+  say("Another just the same. Drag it where you want it, or on to the first to stack them.", "good");
+}
+function pile() { // every copy of this shape, square on top of one another
+  const o = flat(chosen), same = loose().filter((q) => alike(q.piece, o.piece));
+  if (same.length < 2) return say("There is only one of these. Copy it first.", "warn");
+  before();
+  for (const q of same) Object.assign(q, { x: o.x, z: o.z, a: o.a, home: false });
+  state.sheet.loose = [...loose().filter((q) => !same.includes(q)), ...same];
+  click(700);
+  changed();
+  say(`Stacked: ${same.length} high.`, "good");
+}
+/* pencil lines that are made one after the other, as a hand would */
+function scribe(list, done) {
+  const all = [...list];
+  drawing = busy = true;
+  rub("pencil", 0.4 + list.length * 0.12);
+  let n = 0;
+  move(0.4 + list.length * 0.12, (k) => { const to = Math.round(k * all.length); if (to > n) { state.sheet.strokes.push(...all.slice(n, to)); n = to; drafting.paint(); } }, () => { drawing = busy = false; lines = null; keep(); drafting.paint(); drawKeys(); done(); });
+}
+function drawRound() {
+  const o = flat(chosen), no = noRoom(o, state.sheet);
+  if (no) return say(no, "warn");
+  before();
+  o.home = false;
+  scribe(drawnRound(o), () => { layFlats(); say(`Drawn round, with its folds and holes. Push the piece aside and cut the new one out of the ${STUFF[state.sheet.stuff].say}.`, "good"); });
+}
+function carbon() { // the plan, through carbon paper
+  if (state.sheet.off) return say("Take a new sheet first: press card.", "warn");
+  before();
+  scribe(perfect(maps.pieceOf(state.plan)).filter(Boolean), () => say("The plan is traced on to your sheet. Cut along it.", "good"));
+}
+/* what is left of the sheet is thrown away, and the cut-outs stay */
+function binRest() {
+  if (busy || blade || drawing) return;
+  before();
+  busy = true;
+  rub("card", 0.4);
+  const { node } = sheet;
+  for (const o of loose()) if (o.home) o.home = false;
+  move(0.45, (k) => { node.position.x = k * k * 34; node.rotation.y = k * 0.5; }, () => {
+    busy = false;
+    state.sheet = { ...page(state.sheet.stuff, loose()), off: true };
+    lines = null; hot = null;
+    build();
+    if (tool !== "hand") pickTool("hand", true);
+    changed();
+    refit();
+    say(loose().length ? "The scrap is gone, and your cut-outs are still here." : "The scrap is gone. Press card for a new sheet.", "good");
+  });
+}
+function carry(ids) { // to the table
+  const done = toTable(state, ids);
+  goTo("table");
+  settled();
+  if (done.length === 1) { picked = done[0].id; glow(); drawKeys(); }
+  refit();
+  return done.length;
+}
+/* a flat piece from the table goes back on the mat, to be drawn round or copied */
+function backToMat() {
+  const t = of(picked);
+  if (t.up.some(Boolean)) return say("Flatten it first: press its sides with the folder.", "warn");
+  if (t.tyre) return say("It has a rubber band on it. Cut another the same instead.", "warn");
+  before();
+  state.sheet ||= page();
+  state.sheet.loose.push({ id: t.id, piece: t.piece, x: 0, z: 0, a: 0, home: false });
+  state.items = state.items.filter((x) => x !== t);
+  const { id } = t;
+  settled();
+  pickTool("hand", true);
+  goTo("mat");
+  choose(id);
+  say("Back on the mat. Slide it into place, then draw round it.");
+}
+
+/* ── the magnifying glass ── */
+function lookThrough(e) {
+  if (!glass) return;
+  const over = e && magnify && !trying && !blade && !busy && (down || (e.target === $("bench") && e.pointerType !== "touch"));
+  if (!over) return glass.hide();
+  if (where === "table") { // the tape between two things
+    if (!down?.tape || !down.to) return glass.hide();
+    const L = len(sub(down.tape, down.to));
+    return glass.show(e, { at: [L, 0], text: cm(L), tape: { a: [0, 0], b: [L, 0] } });
+  }
+  const p = sheetPoint(e), f = p && !down?.flat && !down?.cut && drafting.focus(p, tool);
+  if (!f) return glass.hide();
+  glass.show(e, { ...f, ...drafting.shown, cuts: state.sheet.cuts, gone: state.sheet.gone, stuff: state.sheet.off ? null : state.sheet.stuff });
+}
 
 /* ── cutting: the blade follows the maker's own line ── */
 const cuttable = () => (lines ||= toCut(state.sheet));
@@ -231,26 +406,23 @@ function cutAlong(q) {
   };
   stroke(1);
 }
-/* whatever the cuts have closed in comes free, and is on the table */
+/* whatever the cuts have closed in is free: it stays in its hole until it is pushed out */
 function free() {
   const list = freed(state.sheet);
   for (const f of list) {
-    const { piece, at } = pieceFrom(f, state.sheet), t = { id: newId("card"), kind: "card", piece, up: piece.folds.map(() => false), q: STILL };
-    const [x, z] = room(state, reach({ ...t, p: [0, 0, 0] }));
-    t.p = [Math.round(x * 2) / 2, CARD / 2, Math.round(z * 2) / 2];
+    const { piece, at } = pieceFrom(f, state.sheet), o = { id: newId("card"), ...squared(piece, at), home: true };
+    if (state.sheet.stuff !== "carton") o.piece.stuff = state.sheet.stuff;
     state.sheet.gone.push(f);
-    state.items.push(t);
-    const g = T.thing({ ...t, id: "flying" }, floor).node; // it lifts out
-    g.getChildMeshes().forEach((m) => { m.isPickable = false; });
-    move(0.9, (k) => { const e = ease(k); g.position = V(at[0] + e * e * 22, LIFT + CARD / 2 + e * 4, at[1] - e * e * 3); g.rotation.y = e * 0.6; }, () => g.dispose(false, false));
-    rub("card", 0.3);
+    state.sheet.loose.push(o);
+    move(0.5, (k) => layFlats({ id: o.id, y: Math.sin(k * Math.PI) * 0.9 })); // it springs up a little
+    rub("card", 0.2);
   }
   lines = null;
   keep();
   drafting.paint();
   maps.follow();
   drawKeys();
-  if (list.length) say(`${list.length > 1 ? `${list.length} pieces come` : "A piece comes"} free${list.length === 1 && state.items[state.items.length - 1].piece.folds.length ? ", with its fold lines on it" : ""}. ${list.length > 1 ? "They are" : "It is"} on the table.`, "good");
+  if (list.length) say(`${list.length > 1 ? `${list.length} pieces are` : "A piece is"} cut free${list.length === 1 && loose()[loose().length - 1].piece.folds.length ? ", with its fold lines on it" : ""}. Push ${list.length > 1 ? "them" : "it"} out with your hand.`, "good");
   else if (!blade) say("Through. Cut the other lines round the shape and it comes free.");
 }
 
@@ -494,13 +666,22 @@ function pointerDown(e) {
     const p = sheetPoint(e), touch = e.pointerType === "touch";
     if (!p) return;
     if (tool === "knife" || tool === "scissors") {
-      const q = lineAt(p, touch);
+      const q = state.sheet.off ? null : lineAt(p, touch), o = !q && topAt(loose(), p);
+      if (o) return hold({ flat: o.id, dx: p[0] - o.x, dz: p[1] - o.z, x: e.clientX, y: e.clientY });
+      if (state.sheet.off) return noSheet();
       hold({ cut: true });
       if (!q) return say(state.sheet.strokes.length ? "There is no line to cut there. Press on one of your pencil lines." : "Draw something first: the blade follows your pencil lines.", "warn");
       if (!blade && splits(q) && !(warned && same(warned, q.p))) { warned = q.p; hot = q.p; drafting.paint(); return say("That line is inside the shape: leave it, and it can be folded. Cut it, and the shape comes apart. Press it again to cut it.", "warn"); }
       return cutAlong(q);
     }
-    if (!drawing && !blade) { const was = snap(); if (drafting.down(p, tool, touch)) { if (tool !== "hand") { past.push(was); } hold({ draft: true, was }); } }
+    if (tool === "hand" && !drafting.grips(p)) {
+      const o = topAt(loose(), p, touch ? 0.5 : 0.15);
+      if (o) return hold({ flat: o.id, dx: p[0] - o.x, dz: p[1] - o.z, x: e.clientX, y: e.clientY });
+      if (chosen) choose(null);
+      if (loose().length || state.sheet.off) return;
+    }
+    if (state.sheet.off && ["pencil", "compass", "eraser"].includes(tool)) return noSheet();
+    if (!drawing && !blade) { const was = snap(); if (drafting.down(p, tool, touch)) { if (tool !== "hand") { past.push(was); } hold({ draft: true, was }); lookThrough(e); } }
     return;
   }
   if (tool === "tape") { const s = surface(e, null); if (s) hold({ tape: s.at }); return; }
@@ -512,19 +693,21 @@ function pointerDown(e) {
   if (t.kind === "string" || hung(state, t.id)) { picked = t.kind === "string" ? t.id : hung(state, t.id).id; drawKeys(); return say("The string, and the hook on it. Press the cross to take the string off."); }
   hold({ grab: t.id, at: h.at, x: e.clientX, y: e.clientY });
 }
+function noSheet() { say("There is no sheet on the mat. Choose one to draw on.", "warn"); if ($("stuffbox").hidden) openFly("stuff"); }
 let frame = 0, lastMove = null;
 function pointerMove(e) {
   if (!stage) return;
   lastMove = e;
   if (frame) return;
-  frame = requestAnimationFrame(() => { frame = 0; moved(lastMove); });
+  frame = requestAnimationFrame(() => { frame = 0; moved(lastMove); lookThrough(lastMove); });
 }
 function moved(e) {
   followTool(e);
   if (!down) { if (where === "mat" && (tool === "knife" || tool === "scissors") && !blade && e.pointerType !== "touch") { const p = sheetPoint(e), q = p && e.target === $("bench") ? lineAt(p) : null; if ((q?.p || null) !== hot) { hot = q?.p || null; drafting.paint(); } } return; }
   if (down.cut) { const p = sheetPoint(e), q = p && blade && lineAt(p); if (q && !splits(q)) cutAlong(q); return; } // drawn over the lines, they are cut one after the other
+  if (down.flat) { const p = sheetPoint(e); if (p && (down.going || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5)) slide(down, p); $("parts").classList.toggle("is-home", !!down.going && overRail(e)); return; }
   if (down.draft) { const p = sheetPoint(e); if (p) drafting.move(p); if (tool === "compass") held?.setEnabled(false); return; }
-  if (down.tape) { const s = surface(e, null); if (s) { down.line?.dispose(false, false); const [a, b] = [down.tape, s.at]; down.line = T.tube([V(a[0], a[1] + LIFT + 0.1, a[2]), V(b[0], b[1] + LIFT + 0.1, b[2])], 0.1, T.mat("#ffd43b", { rough: 0.4 }), null, null); down.line.isPickable = false; say(`The tape says ${cm(len(sub(a, b)))}.`); stage.wake(); } return; }
+  if (down.tape) { const s = surface(e, null); if (s) { down.to = s.at; down.line?.dispose(false, false); const [a, b] = [down.tape, s.at]; down.line = T.tube([V(a[0], a[1] + LIFT + 0.1, a[2]), V(b[0], b[1] + LIFT + 0.1, b[2])], 0.1, T.mat("#ffd43b", { rough: 0.4 }), null, null); down.line.isPickable = false; say(`The tape says ${cm(len(sub(a, b)))}.`); stage.wake(); } return; }
   if (down.grab && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { const t = of(down.grab); down = { ...down, grab: null, ...lift(t, e, down.at) }; if (picked !== t.id) { picked = t.id; glow(); drawKeys(); } }
   if (down.carry) { $("parts").classList.toggle("is-home", overRail(e)); return carryTo(down, e); }
   if (down.wire && down.end && (down.going || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6)) { if (!down.going) { before(); down.going = true; rings(); } down.near = !!termAt(e); return endTo(down, e); }
@@ -545,6 +728,8 @@ function pointerUp(e) {
   down = null;
   stage.hold(false);
   $("parts").classList.remove("is-home");
+  glass?.hide();
+  if (d.flat) { setDown(d, e); if (d.wide) refit(); }
   if (d.draft) { drafting.up(); if (past.length && past[past.length - 1] === snap()) past.pop(); drawKeys(); }
   if (d.tape) { d.line?.dispose(false, false); stage.wake(); }
   if (d.grab) { picked = picked === d.grab ? null : d.grab; glow(); drawKeys(); const t = of(d.grab); if (picked) say(`The ${nameOf(t)}. Turn it, tip it over, or take it away with the keys below.`); }
@@ -564,7 +749,7 @@ function followTool(e) {
 
 /* ── picking tools and parts up ── */
 function pickTool(id, quiet = false) {
-  if (INSTRUMENTS.includes(id)) { if (where !== "mat") goTo("mat"); drafting.toggle(id); if (!["pencil", "compass", "eraser"].includes(tool)) pickTool("pencil", true); drawTray(); return; }
+  if (INSTRUMENTS.includes(id)) { if (where !== "mat") goTo("mat"); drafting.toggle(id); if (!["pencil", "marker", "compass", "eraser", "tape"].includes(tool)) pickTool("pencil", true); drawTray(); return; }
   tool = id;
   threading = id === "string" ? threading : [];
   if (MAT_TOOLS.has(id)) goTo("mat"); else if (id !== "hand" && id !== "tape") goTo("table");
@@ -578,7 +763,7 @@ function pickTool(id, quiet = false) {
   drawTray();
   drawKeys();
   rings();
-  if (!quiet) say(where === "mat" && id === "hand" ? "Your hand moves the instruments about. Turn them by their orange knobs." : TOOL_SAY[id]);
+  if (!quiet) say(where === "mat" && id === "hand" ? (loose().length ? "Your hand pushes out what you have cut, slides it about and stacks it." : "Your hand moves the instruments about. Turn them by their orange knobs.") : TOOL_SAY[id]);
 }
 const START = { mini: LIE, prop: LIE, prop2: LIE, gear8: LIE, gear16: LIE, gear24: LIE, spool: LIE, hook: about([1, 0, 0], HALF), hook2: about([1, 0, 0], HALF) };
 function newPart(kind) {
@@ -653,12 +838,16 @@ function pullApart() {
 function undo() {
   const was = past.pop();
   if (!was || busy || blade) return say("There is nothing to take back.");
-  const shown = JSON.stringify(state.sheet);
+  const shown = JSON.stringify(state.sheet), lay = loose().length, stood = state.items.length;
   Object.assign(state, JSON.parse(was));
+  const back = loose().length > lay && state.items.length < stood ? "mat" : loose().length < lay && state.items.length > stood ? "table" : where; // cut-outs that went from one to the other
   picked = null;
   lines = null;
   keep();
-  if (where === "mat" && shown !== JSON.stringify(state.sheet)) drafting.paint();
+  if (!flat(chosen)) chosen = null;
+  drafting.repin();
+  if (back !== where) goTo(back);
+  else if (where === "mat" && shown !== JSON.stringify(state.sheet)) { state.sheet ||= page(); if (sheet && state.sheet.stuff === JSON.parse(shown)?.stuff && !!state.sheet.off === !!JSON.parse(shown)?.off) { drafting.paint(); layFlats(); } else build(); }
   sync();
   rings();
   drawKeys();
@@ -713,14 +902,20 @@ function drawKeys() {
   const t = picked && of(picked), card = t?.kind === "card", tied = t && state.joints.some((j) => j.a === t.id || j.b === t.id);
   keyList = trying ? [...trial.keys(), { id: "leave", icon: UI.close, name: "Back to the bench", press: leave }]
     : where === "mat" ? [
-      ...(state.plan ? [{ id: "check", icon: UI.check, name: "Check it against the plan", press: () => drafting.look() }, { id: "ghost", icon: UI.bulb, name: "Show the plan faintly on the card", pressed: drafting.ghost, press() { drafting.showGhost(); drawKeys(); } }] : []),
+      ...(flat(chosen) ? [
+        { id: "turn", icon: UI.rotateRight, name: "Turn it 15°", press: turnFlat }, { id: "tip", icon: UI.reflectX, name: "Flip it over", press: flipFlat }, { id: "copy", icon: UI.copy, name: "Make another the same", press: copyFlat },
+        { id: "pile", icon: UI.layers, name: "Stack all of this shape here", press: pile }, { id: "round", icon: UI.draw, name: "Draw round it on the sheet under it", press: drawRound },
+        { id: "away", icon: UI.trash, name: "Throw this piece away", press: dropFlat },
+      ] : state.sheet?.gone.length ? [{ id: "bin", icon: UI.trash, name: "Throw away what is left of the sheet", press: binRest }] : []),
+      ...(state.plan && !flat(chosen) ? [{ id: "check", icon: UI.check, name: "Check it against the plan", press: () => drafting.look() }, { id: "ghost", icon: UI.bulb, name: "Show the plan faintly on the card", pressed: drafting.ghost, press() { drafting.showGhost(); drawKeys(); } }, { id: "carbon", icon: UI.draw, name: "Trace the plan on to the sheet", press: carbon }] : []),
+      { id: "glass", icon: UI.zoomIn, name: "Magnifying glass over the scales", pressed: magnify, press() { magnify = !magnify; try { localStorage.setItem("maker-glass", magnify ? "on" : "off"); } catch { /* not kept */ } glass.hide(); drawKeys(); say(magnify ? "The magnifying glass comes out when you are near a scale." : "The magnifying glass is put away."); } },
       { id: "undo", icon: UI.undo, name: "Take it back", press: undo, off: !past.length },
-      { id: "sheet", icon: UI.doc, name: "A new sheet of card", press: newSheet },
-      { id: "table", icon: UI.cube, name: "Go to the table", press() { pickTool("hand", true); goTo("table"); say(state.items.length ? "These are your pieces. Drag them, or tap one to turn it." : "The table is clear. Cut something out, or take a part."); } },
+      { id: "sheet", icon: UI.doc, name: "A new sheet: carton, cardboard or art board", press: () => openFly("stuff") },
+      { id: "table", icon: UI.cube, name: flat(chosen) ? "Take this piece to the table" : loose().length ? "Take the cut-outs to the table" : "Go to the table", press() { if (busy || blade || drawing) return; const one = flat(chosen); pickTool("hand", true); if (loose().length) { before(); const n = carry(one ? [one.id] : loose().map((o) => o.id)); return say(n > 1 ? `${n} pieces are on the table. Anything you stacked is still stacked.` : "It is on the table. Drag it, or tap it to turn it.", "good"); } goTo("table"); say(state.items.length ? "These are your pieces. Drag them, or tap one to turn it." : "The table is clear. Cut something out, or take a part."); } },
     ] : [
       ...(t?.p ? [
         { id: "turn", icon: UI.rotateRight, name: "Turn it round", press: () => turnPicked([0, 1, 0], Math.PI / 4) }, { id: "tip", icon: UI.reflectX, name: "Tip it over, away from you", press: () => turnPicked([1, 0, 0], HALF) }, { id: "roll", icon: UI.reflectY, name: "Tip it over, sideways", press: () => turnPicked([0, 0, 1], -HALF) },
-        ...(card ? [{ id: "copy", icon: UI.copy, name: "Cut another the same", press: copyPicked }] : []), ...(tied ? [{ id: "apart", icon: UI.crossBadge, name: "Pull it free of what it is fixed to", press: pullApart }] : []),
+        ...(card ? [{ id: "copy", icon: UI.copy, name: "Cut another the same", press: copyPicked }, ...(tied ? [] : [{ id: "flat", icon: UI.draw, name: "Lay it on the sheet, to draw round it", press: backToMat }])] : []), ...(tied ? [{ id: "apart", icon: UI.crossBadge, name: "Pull it free of what it is fixed to", press: pullApart }] : []),
       ] : []),
       ...(t ? [{ id: "away", icon: UI.close, name: "Put it away", press: () => takeAway(picked) }] : []),
       { id: "undo", icon: UI.undo, name: "Take it back", press: undo, off: !past.length },
@@ -730,14 +925,19 @@ function drawKeys() {
   $("keys").innerHTML = keyList.map((q) => `<button type="button" class="pp-plain cb-key" id="${q.id}" data-key="${q.id}" aria-label="${q.name}" data-tip="${q.name}"${q.pressed !== undefined ? ` aria-pressed="${q.pressed}"` : ""}${q.off ? " disabled" : ""}>${q.icon(24)}</button>`).join("");
 }
 $("keys").addEventListener("click", (e) => { const b = e.target.closest("[data-key]"); if (b && !b.disabled) keyList.find((q) => q.id === b.dataset.key)?.press(); });
-function newSheet() {
-  if (blade || drawing) return;
+/* stuff: what it is made of; same: with the lines that are on this one drawn on it too */
+function newSheet(stuff = state.sheet?.stuff || "carton", same = false) {
+  if (blade || drawing || busy) return;
   before();
-  state.sheet = { strokes: [], cuts: [], gone: [] };
-  lines = null; hot = null;
+  const was = state.sheet || page(), kept = was.loose;
+  for (const o of kept) o.home = false;
+  state.sheet = { ...page(stuff, kept), strokes: same ? was.strokes : [] };
+  lines = null; hot = null; chosen = null;
   keep();
-  if (where === "mat") { drafting.plan(maps.pieceOf(state.plan)); drawKeys(); } else pickTool("pencil", true);
-  say("A clean sheet of card, 21 by 17.4 cm.");
+  rub("card", 0.3);
+  if (where === "mat") { build(); if (tool === "hand" && !kept.length) pickTool("pencil", true); drawKeys(); refit(); } else pickTool("pencil", true);
+  const { say: name } = STUFF[stuff];
+  say(same ? `Your drawing is copied on to ${name}. Cut it out again.` : `A clean sheet of ${name}, 21 by 17.4 cm.${kept.length ? " Slide a cut-out on to it to draw round it." : ""}`);
 }
 /* a piece to draw, chosen from a picture map */
 function choosePlan(project, piece) {
@@ -752,7 +952,8 @@ function choosePlan(project, piece) {
 
 /* ── the rail and its flyouts ── */
 const slot = (id, name, kind) => `<div class="cb-slot"><button type="button" class="pp-plain cb-part" data-${kind}="${id}" aria-label="${name}" aria-pressed="false"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">${name}</span></div>`;
-for (const [id, name, groups, kind] of [["toolbox", "Tools", TOOLS, "tool"], ["partbox", "Parts", PARTS, "part"]]) {
+const SHEETS = ["A clean sheet", "The same drawing, on"].map((t) => [t, Object.entries(STUFF).map(([id, q]) => [id, q.name])]);
+for (const [id, name, groups, kind] of [["toolbox", "Tools", TOOLS, "tool"], ["partbox", "Parts", PARTS, "part"], ["stuffbox", "Sheets", SHEETS, "stuff"]]) {
   const fly = document.createElement("div");
   fly.id = id;
   fly.className = "cb-fly pp-receipt mk-fly";
@@ -760,13 +961,14 @@ for (const [id, name, groups, kind] of [["toolbox", "Tools", TOOLS, "tool"], ["p
   fly.innerHTML = `<div class="pp-receipt__paper mk-flypaper" role="toolbar" aria-label="${name}">${groups.map(([title, list]) => `<section><h2>${title}</h2><div class="mk-flyrow">${list.map(([q, n]) => slot(q, n, kind)).join("")}</div></section>`).join("")}</div>`;
   document.querySelector(".cb").append(fly);
 }
-const FLY = { tools: "toolbox", parts: "partbox" };
+const FLY = { tools: "toolbox", parts: "partbox", stuff: "stuffbox" };
 function shutFlies() { for (const [k, id] of Object.entries(FLY)) { $(id).hidden = true; document.querySelector(`[data-fly="${k}"]`).setAttribute("aria-expanded", "false"); } }
 function openFly(k) {
   const fly = $(FLY[k]), opening = fly.hidden;
   shutFlies();
   if (!opening) return;
   const key = document.querySelector(`[data-fly="${k}"]`), rail = $("parts").querySelector(".pp-receipt").getBoundingClientRect(), row = key.getBoundingClientRect();
+  if (k === "stuff") fly.querySelectorAll("section")[1].hidden = !state.sheet?.strokes.length; // nothing to copy
   fly.hidden = false;
   key.setAttribute("aria-expanded", "true");
   const size = fly.getBoundingClientRect(), narrow = window.innerWidth < 760;
@@ -791,9 +993,9 @@ $("tray").addEventListener("click", (e) => {
   shutFlies();
   if (trying) leave();
   if (b.dataset.tool) pickTool(b.dataset.tool);
-  if (b.dataset.sheet !== undefined) { pickTool("pencil", true); say("The sheet of card is on the mat. Take the ruler and the pencil, and draw what you want to cut out."); }
 });
 $("toolbox").addEventListener("click", (e) => { const b = e.target.closest("[data-tool]"); if (!b || !T) return; if (trying) leave(); pickTool(b.dataset.tool); if (!INSTRUMENTS.includes(b.dataset.tool)) shutFlies(); });
+$("stuffbox").addEventListener("click", (e) => { const b = e.target.closest("[data-stuff]"); if (!b || !T) return; if (trying) leave(); shutFlies(); newSheet(b.dataset.stuff, b.closest("section") !== $("stuffbox").querySelector("section")); });
 /* a part is dragged out on to the table, or pressed to have it put there */
 let out_ = null;
 $("partbox").addEventListener("pointerdown", (e) => { const b = e.target.closest("[data-part]"); if (b && e.button <= 0 && T) { out_ = { kind: b.dataset.part, x: e.clientX, y: e.clientY, img: b.querySelector("img") }; } });
@@ -830,14 +1032,15 @@ window.addEventListener("pointermove", (e) => {
   carryTo(down, e);
 });
 for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => { out_?.ghost?.remove(); setTimeout(() => { out_ = null; }, 0); }); // (after the click that follows)
-document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".cb-fly, #tray, .cb-stage")) shutFlies(); else if (e.target === $("bench") && window.innerWidth < 760) shutFlies(); });
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".cb-fly, #tray, .cb-stage, #keys")) shutFlies(); else if (e.target === $("bench") && window.innerWidth < 760) shutFlies(); });
 
 /* their pictures: the rail's at once, a flyout's when it is first opened */
 const pics = new Map(), painting = new Set();
-const FAR = { eraser: [1.7, 7], tape: [1.6, 8], pencil: [3.8, 13], compass: [3.8, 13], screwdriver: [4.4, 15], spanner: [2.2, 13], folder: [2.8, 10], punch: [3, 10.5], scissors: [2.6, 10], knife: [3, 11], glue: [3, 11.5], strippers: [3, 11.5] };
+const FAR = { eraser: [1.7, 7], tape: [1.6, 8], pencil: [3.8, 13], compass: [3.8, 13], marker: [3.2, 11.5], screwdriver: [4.4, 15], spanner: [2.2, 13], folder: [2.8, 10], punch: [3, 10.5], scissors: [2.6, 10], knife: [3, 11], glue: [3, 11.5], strippers: [3, 11.5] };
 function sample(id) {
   if (id === "tools") return { build: (n) => { for (const [q, x, a] of [["screwdriver", -2.4, 0.5], ["scissors", 1.2, 0.45], ["pencil", 3.4, 0.2]]) { const g = T.group("g", n, V(x, 0, 0)); T.tool(q, g); g.rotation.z = a; } }, up: 3.6, radius: 15, beta: 1.15 };
   if (id === "partsbox") return { build: (n) => { for (const [kind, p] of [["gear24", [-1.7, 1.5, 0]], ["motor", [1.7, 1, 0.4]], ["battery", [0.6, 0.6, -2.6]]]) { const t = { id: kind, kind, p, q: about([0, 1, 0], kind === "battery" ? 0.2 : kind === "motor" ? 2.4 : 0.25) }; look.seat(T.thing(t, n).node, t); } }, up: 1, radius: 11, beta: 1 };
+  if (id.startsWith("stuff-")) return { build: (n) => { const q = id.slice(6), s = T.thing({ id, kind: "card", piece: { faces: [{ poly: [[-3, -2.2], [3, -2.2], [3, 2.2], [-3, 2.2]], up: -1, fold: -1 }], folds: [], cutouts: [], holes: [], marks: [], stuff: q }, up: [] }, n).node; s.rotation.y = 0.35; }, up: 0, radius: 9, beta: 0.75 };
   if (id === "sheet") return { build: (n) => { const b = T.box(9, 0.35, 7, V(0, 0, 0), T.mat("#b58a5c", { rough: 0.95 }), n); b.rotation.y = 0.4; T.box(5, 0.02, 0.1, V(0.4, 0.2, 0.6), T.mat("#3a3634"), b); T.box(0.1, 0.02, 4, V(-2, 0.2, 0), T.mat("#3a3634"), b); T.box(5, 0.02, 0.1, V(0.4, 0.2, -1.4), T.mat("#3a3634"), b); }, up: 0, radius: 13, beta: 0.7 };
   if (id === "hand") return { build: (n) => { T.tool(id, n).position = V(-1.3, 0, 2.6); }, up: 1, radius: 9, beta: 0.55 };
   if (INSTRUMENTS.includes(id)) return { build: (n) => { const q = T.instrument(id, n).node; if (id === "ruler") { q.rotation.y = -0.5; q.scaling.setAll(0.62); } if (id === "protractor") q.position.z = -2.4; }, up: 0, radius: id === "ruler" ? 15 : id === "french" ? 12 : 14, beta: 0.2 };
@@ -854,10 +1057,10 @@ async function paint(ids) {
   want.forEach((id) => painting.add(id));
   for (let i = 0; i < want.length; i += 4) {
     const some = want.slice(i, i + 4), shots = await stage.pictures(some.map((id) => ({ ...sample(id), fit: true })));
-    some.forEach((id, n) => { pics.set(id, shots[n]); for (const b of document.querySelectorAll(`[data-tool="${id}"] img, [data-part="${id}"] img`)) b.src = shots[n]; });
+    some.forEach((id, n) => { pics.set(id, shots[n]); for (const b of document.querySelectorAll(`[data-tool="${id}"] img, [data-part="${id}"] img, [data-stuff="${id.replace("stuff-", "")}"] img`)) b.src = shots[n]; });
   }
 }
-const paintFly = (k) => paint((k === "tools" ? TOOLS : PARTS).flatMap((g) => g[1].map(([id]) => id)));
+const paintFly = (k) => paint(k === "stuff" ? Object.keys(STUFF).map((id) => `stuff-${id}`) : (k === "tools" ? TOOLS : PARTS).flatMap((g) => g[1].map(([id]) => id)));
 
 /* ── the keyboard ── */
 const pressed = new Map();
@@ -869,8 +1072,8 @@ window.addEventListener("keydown", (e) => {
   if ([" ", "Enter"].includes(e.key) && e.target.closest?.("button, a")) return; // that is the button's own
   const key = e.key.length === 1 ? e.key.toLowerCase() : e.key, q = trying && trial.panel?.keys[key];
   if (q) { e.preventDefault(); pressed.set(key, q); return q.down(); }
-  if (key === "Escape") { if (!$("toolbox").hidden || !$("partbox").hidden) return shutFlies(); if (trying) return leave(); if (tool !== "hand") return pickTool("hand"); }
-  if (trying || where !== "table" || !picked) return;
+  if (key === "Escape") { if (Object.values(FLY).some((id) => !$(id).hidden)) return shutFlies(); if (trying) return leave(); if (tool !== "hand") return pickTool("hand"); }
+  if (trying || !(where === "table" ? picked : flat(chosen))) return;
   const to = { r: "turn", t: "tip", y: "roll", Delete: "away", Backspace: "away" }[key];
   if (to) keyList.find((x) => x.id === to)?.press();
 });
@@ -881,10 +1084,10 @@ window.addEventListener("blur", () => { pressed.forEach((h) => h.up()); pressed.
 $("clear").addEventListener("click", () => {
   if (!stage || busy || blade) return;
   if (trying) leave();
-  if (!state.items.length && !state.sheet?.strokes.length) return say("The bench is clear already.");
+  if (!state.items.length && !state.sheet?.strokes.length && !loose().length) return say("The bench is clear already.");
   before();
-  Object.assign(state, { items: [], joints: [], sheet: null, badge: null });
-  picked = null;
+  Object.assign(state, { items: [], joints: [], sheet: null, badge: null, marks: {} });
+  picked = chosen = null;
   if (where === "mat") { build(); }
   settled();
   rings();
@@ -912,8 +1115,8 @@ $("mine").addEventListener("click", async () => {
         if (!sound(was)) return "That project is from the old workshop, which worked another way, so it cannot be opened here.";
         if (state.items.length && savedAs !== me && doubted !== file.id) { doubted = file.id; return "What is on your bench now has not been saved, and this would replace it. Save it first, or open this one again to go ahead."; }
         before();
-        state = { ...fresh(), ...was };
-        picked = null;
+        state = revive(was);
+        picked = chosen = null;
         savedAs = file.settings;
         where = "";
         goTo("table");
@@ -956,7 +1159,7 @@ if (stage) {
   T.useHand(await loadHand());
   look = createLook(stage, T);
   root = T.group("things", null, V(0, LIFT, 0));
-  maps = createMaps({ stage, look, group: T.group, world: () => state, state: () => state, keep, plan: choosePlan });
+  maps = createMaps({ stage, look, group: T.group, world: () => (loose().length ? { ...state, items: [...state.items, ...loose().map((o) => ({ id: o.id, kind: "card", piece: o.piece, up: [], q: STILL }))] } : state), state: () => state, keep, plan: choosePlan });
   trial = createTrial({
     stage, T, look, root, nodes, say, move, host: $("console"), world: () => state, drawKeys: () => drawKeys(), redraw,
     wires: () => bits.wires.filter((n) => n.isEnabled()), strings: () => bits.strings,
@@ -973,6 +1176,7 @@ if (stage) {
     again: () => trial.again(), leave: () => trying && leave(), save: () => $("mine").click(), go: (to) => trial.go(to),
   });
   stage.onTick(tick);
+  glass = createLoupe(document.body);
   $("bench").addEventListener("pointerdown", pointerDown);
   window.addEventListener("pointermove", pointerMove);
   window.addEventListener("pointerup", pointerUp);
@@ -986,8 +1190,8 @@ if (stage) {
   refit();
   say(state.items.length ? "Everything is where you left it." : "A clear bench. Take the card to draw and cut a piece, or open Parts and take what you need.");
   await paint(["hand", "tools", "partsbox", "sheet"]);
-  for (const [sel, id] of [['[data-fly="parts"]', "partsbox"], ["[data-sheet]", "sheet"]]) document.querySelector(`${sel} img`).src = pics.get(id);
+  for (const [sel, id] of [['[data-fly="parts"]', "partsbox"], ['[data-fly="stuff"]', "sheet"]]) document.querySelector(`${sel} img`).src = pics.get(id);
   drawTray();
-  if (location.hostname === "localhost") window.__maker = { get state() { return state; }, set state(s) { state = { ...fresh(), ...s }; redraw(); maps.draw(); course.draw(); refit(); drawKeys(); }, trial, study: () => study(state), onScreen, out, kinds: KINDS };
+  if (location.hostname === "localhost") window.__maker = { get state() { return state; }, set state(s) { state = revive(s); redraw(); maps.draw(); course.draw(); refit(); drawKeys(); }, trial, study: () => study(state), onScreen, out, kinds: KINDS, drafting };
   document.body.dataset.ready = "1";
 }

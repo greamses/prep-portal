@@ -8,6 +8,17 @@
 
 export const CARD = 0.3; // how thick the cardboard is
 
+/* what a sheet can be made of. weight: kilograms for a square centimetre */
+export const STUFF = {
+  carton: { name: "Carton", say: "carton", weight: 0.0005, face: "#a9845c" },
+  white: { name: "White", say: "white cardboard", weight: 0.00045, face: "#d9d4c8", core: "#b3aa98" },
+  yellow: { name: "Yellow", say: "yellow art board", weight: 0.00045, face: "#d9a91f", core: "#f3e6bd" },
+  red: { name: "Red", say: "red art board", weight: 0.00045, face: "#c4402f", core: "#f1d6cf" },
+  blue: { name: "Blue", say: "blue art board", weight: 0.00045, face: "#4a8fd6", core: "#d5e2f0" },
+  green: { name: "Green", say: "green art board", weight: 0.00045, face: "#55a868", core: "#d6ebd9" },
+  foam: { name: "Foam", say: "foam board", weight: 0.00022, face: "#e3e5e6", core: "#c9ced2", foam: true },
+};
+
 const ring = (cx, cz, r, n = 72) => Array.from({ length: n }, (_, i) => [cx + Math.cos((i / n) * Math.PI * 2) * r, cz + Math.sin((i / n) * Math.PI * 2) * r]);
 const rect = (x, z) => [[-x, -z], [x, -z], [x, z], [-x, z]];
 

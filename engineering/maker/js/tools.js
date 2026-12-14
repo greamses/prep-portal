@@ -36,6 +36,11 @@ export function createTools(k) {
       cyl(0.05, 0.35, V(0, 0.17, 0), black(), g, null, 0.2, 12); cyl(0.2, 0.75, V(0, 0.72, 0), mat("#e3bd84", { rough: 0.7 }), g, null, 0.58, 24);
       cyl(0.6, 5.6, V(0, 3.9, 0), mat("#f2b705", { rough: 0.3 }), g, null, undefined, 6); cyl(0.6, 0.5, V(0, 6.95, 0), steel(), g); cyl(0.56, 0.6, V(0, 7.5, 0), mat("#f08ca0", { rough: 0.8 }), g);
     },
+    marker(p) {
+      const g = group("marker", p); g.rotation.z = -0.62; g.rotation.y = 0.5;
+      cyl(0.14, 0.4, V(0, 0.2, 0), mat("#e8590c", { rough: 0.8 }), g, null, 0.3, 16); cyl(0.42, 0.6, V(0, 0.68, 0), black(), g, null, 0.8, 24);
+      cyl(0.95, 4.6, V(0, 3.25, 0), mat("#f8f9fa", { rough: 0.35 }), g); cyl(0.97, 1.9, V(0, 3.4, 0), mat("#e8590c", { rough: 0.4 }), g); cyl(0.95, 0.5, V(0, 5.8, 0), mat("#e8590c", { rough: 0.35 }), g, null, 0.8);
+    },
     compass(p) {
       const g = group("compass", p);
       for (const s of [-1, 1]) { const l = group("leg", g, V(s * 1.3, 0, 0)); l.rotation.z = s * 0.22; cyl(0.34, 5, V(0, 3.2, 0), steel(), l, null, 0.46); if (s > 0) cyl(0.04, 0.8, V(0, 0.4, 0), mat("#f2b705", { rough: 0.5 }), l, null, 0.5, 8); else cyl(0.02, 0.8, V(0, 0.4, 0), steel(), l, null, 0.2, 8); }

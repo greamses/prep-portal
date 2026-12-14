@@ -19,6 +19,10 @@ A FREE bench (rebuilt 2026-12-14 at the user's word: "We can use tools from ther
 - Robot: a motor on the other side faces the other way, so its wires must be crossed. A wall bump is a program mistake (back to the last pad), not a fault in the design. Drone: orange propellers on A and C, black on B and D; each lifts 0.48 N, so a 100 g block is too much and 50 g earns gold; two knocks on a hoop are forgiven.
 - The badge (`state.badge`) belongs to the DESIGN: `sameDesign` drops it when a part, joint or wire changes; loads and moving the whole thing do not count. Saving is never blocked: unbadged work can be saved. A badge shows in My projects through the saved url (`&badge=truck-gold`).
 - A new hurdle must be winnable by the TRUCK map's truck and must fail for one clear reason, with advice in the maker's own measurements.
+- Cut-outs: what is cut free stays in its hole as `sheet.loose` `{id, piece, x, z, a, home}` until it is pushed out with the hand (`loose.js`, no screen: levels of a pile, drawing round a piece, flipping, taking to the table). Keys on the mat change with what is chosen. `sheet.off` means the scrap has been thrown away. `maps` count loose pieces as cut.
+- Materials: `STUFF` in cut.js (weight per square cm, colours); `piece.stuff` is missing for carton. The card key opens the sheets flyout: a clean sheet, or the same drawing on another material.
+- Marks: `state.marks[instrument] = [{e: edge, s: place}]`, made with the marker; the tape lying on the mat is an edge too, with its own passing marks. `points()` in drafting.js is everything the pencil and compass stop at.
+- `loupe.js` is the magnifying glass: it redraws the scale cleanly in 2D from `drafting.shown`; it never enlarges the 3D picture.
 - Two places: the mat (looking straight down, drawing and cutting) and the table. Picking a tool goes to the right one.
 - Mistakes have consequences and are explained, not blocked. The maker draws every line; only motion is automatic.
 - `touch` and `along` are slow if asked of everything about everything (it was 240 ms for a lift): ask the few that were picked up first.

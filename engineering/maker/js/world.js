@@ -6,7 +6,7 @@
    A joint is { a, b, k: "glue" | "screw" | "bolt", at: place in a's own frame, n: blobs }.
    Everything else (an axle in a straw, a wheel on an axle, gears that meet) is read from
    where the things are, so it can never disagree with the picture. */
-import { CARD } from "./cut.js";
+import { CARD, STUFF } from "./cut.js";
 import { area, ringDist, within } from "./cuts.js";
 
 /* ── vectors and turning ── */
@@ -88,7 +88,7 @@ export function roundOf(t) {
   const c = h ? [h.x, h.z] : [0, 0], far = poly.map((q) => Math.hypot(q[0] - c[0], q[1] - c[1]));
   return { r: far.reduce((a, b) => a + b, 0) / far.length, c, rough: (Math.max(...far) - Math.min(...far)) / 2 };
 }
-export const massOf = (t) => (t.kind === "card" ? areaOf(t.piece) * 0.0005 + (t.tyre ? 0.002 : 0) : KINDS[t.kind]?.mass || 0);
+export const massOf = (t) => (t.kind === "card" ? areaOf(t.piece) * (STUFF[t.piece.stuff] || STUFF.carton).weight + (t.tyre ? 0.002 : 0) : KINDS[t.kind]?.mass || 0);
 
 /* ── its solid parts, and places all over its outside ── */
 export const primsOf = (t) => (t.kind === "card" ? facesOf(t).map((f) => ({ t: "card", ...f })) : KINDS[t.kind]?.prims || []);
@@ -101,7 +101,7 @@ const spots = (p) => {
     p.poly.forEach((a, i) => { const b = p.poly[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / 1)); for (let k = 0; k < m; k++) flat.push([a[0] + ((b[0] - a[0]) * k) / m, a[1] + ((b[1] - a[1]) * k) / m]); });
     const xs = p.poly.map((q) => q[0]), zs = p.poly.map((q) => q[1]);
     for (let x = Math.ceil(Math.min(...xs)); x < Math.max(...xs); x += 1) for (let z = Math.ceil(Math.min(...zs)); z < Math.max(...zs); z += 1) if (within(p.poly, [x, z])) flat.push([x, z]);
-    for (const [x, z] of flat) for (const y of [-CARD / 2, CARD / 2]) l.push(add(p.o, turn(p.q, [x, y, z])));
+    for (const [x, z] of flat) for (const y of [-CARD / 2, 0, CARD / 2]) l.push(add(p.o, turn(p.q, [x, y, z])));
   }
   return l;
 };
