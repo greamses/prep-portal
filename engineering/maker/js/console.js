@@ -80,6 +80,21 @@ export function panel(host, name) {
       return { set };
     },
 
+    /** A steering wheel that comes back to straight on. on(−1 to the left … 1 to the right) */
+    wheel(o) {
+      const b = el("mk-wheel", `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="41" fill="none" stroke="#0c0d0e" stroke-width="14"/><circle cx="50" cy="50" r="41" fill="none" stroke="#3a3d42" stroke-width="9"/><path d="M16 48c20-8 48-8 68 0l-2 10c-14-3-21 2-25 24H43c-4-22-11-27-25-24z" fill="#54585e" stroke="#17181b" stroke-width="1.5"/><circle cx="50" cy="55" r="10" fill="#2a2c30" stroke="#868d95" stroke-width="1.5"/><path d="M46 5h8v9h-8z" fill="#ffd43b"/></svg>`);
+      let want = 0, v = 0, timer = 0, from = 0;
+      b.tabIndex = 0;
+      b.setAttribute("role", "application");
+      b.setAttribute("aria-label", o.name);
+      const go = () => { v += clamp(want - v, -0.09, 0.09); b.firstChild.style.transform = `rotate(${v * 110}deg)`; o.on(v); timer = v === want ? 0 : requestAnimationFrame(go); };
+      const to = (w) => { want = w; if (!timer) timer = requestAnimationFrame(go); };
+      held(b, (e) => { const r = b.getBoundingClientRect(); from = e.clientX; const a = (e.clientX - r.left) / r.width - 0.5; if (Math.abs(a) > 0.22) { from -= Math.sign(a) * 34; to(Math.sign(a) * 0.6); } }, (e) => to(clamp((e.clientX - from) / 56)), () => to(0));
+      add(b, o.label);
+      for (const [q, w] of Object.entries(o.keys || {})) keys[q] = { down: () => to(w), up: () => { if (want === w) to(0); } };
+      return { set: to };
+    },
+
     /** A round dial with a needle: { max, unit, step } */
     dial(o) {
       const A0 = Math.PI * 0.75, A1 = Math.PI * 2.25, at = (v) => A0 + (A1 - A0) * clamp(v / o.max, 0, 1);

@@ -4,7 +4,7 @@ import { CARD } from "./cut.js";
 import { extrude } from "./solid.js";
 import { samples, SHEET as SIZE } from "./draft.js";
 import { within } from "./cuts.js";
-import { TRACK, rise, CRATE, PLATFORM } from "./machine.js";
+import { CRATE, PLATFORM } from "./machine.js";
 import { KINDS, facesOf, roundOf, toothR } from "./world.js";
 import { createTools, LEAN } from "./tools.js";
 
@@ -435,32 +435,6 @@ export function createThings(stage) {
   };
   const tool = (id, parent) => { const n = group(`tool-${id}`, parent); TOOLS[id](n); if (LEAN[id]) [n.rotation.x, n.rotation.z] = LEAN[id]; n.getChildMeshes().forEach((m) => { m.isPickable = false; }); return n; };
 
-  /* ── the test track ── */
-  function track(parent) {
-    const n = group("track", parent), road = models.painted("road", 512, 512, (g, W, H) => { let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647; g.fillStyle = "#3d3c3a"; g.fillRect(0, 0, W, H); for (let i = 0; i < 5200; i++) { const v = 34 + rnd() * 70; g.fillStyle = `rgba(${v + 2},${v},${v - 3},0.75)`; g.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 2, 1 + rnd() * 2); } }, { rough: 0.95 }), white = mat("#f8f9fa", { rough: 0.8 });
-    for (let x = -14; x < TRACK.foot; x += 13) box(Math.min(13, TRACK.foot - x), 0.06, 13, V(x + Math.min(13, TRACK.foot - x) / 2, 0.03, 0), road, n);
-    for (let x = -8; x < TRACK.foot - 2; x += 6) box(2.6, 0.02, 0.35, V(x, 0.07, 0), white, n);
-    box(0.7, 0.03, 13, V(8.6, 0.075, 0), white, n);
-    for (const b of TRACK.bumps) {
-      const path = [];
-      for (let i = 0; i <= 12; i++) { const x = (i / 12 - 0.5) * TRACK.wide; path.push(V(b + x, 0.06 + TRACK.bump * Math.cos((x / TRACK.wide) * Math.PI) ** 2, 0)); }
-      const hump = B.MeshBuilder.CreateRibbon("bump", { pathArray: [path.map((q) => V(q.x, q.y, -6.5)), path.map((q) => V(q.x, q.y, 6.5))], sideOrientation: B.Mesh.DOUBLESIDE }, scene);
-      fit(hump, mat("#f2b705", { rough: 0.6 }), n);
-    }
-    const L = Math.hypot(TRACK.run, rise), ramp = cardBox(L, 0.3, 13, V(TRACK.foot + TRACK.run / 2, rise / 2 - 0.1, 0), n);
-    ramp.rotation.z = TRACK.slope;
-    const deck = TRACK.end - TRACK.foot - TRACK.run;
-    cardBox(deck, 0.3, 13, V(TRACK.foot + TRACK.run + deck / 2, rise - 0.13, 0), n);
-    for (const x of [TRACK.foot + TRACK.run + 1, TRACK.end - 1]) for (const z of [-5.6, 5.6]) cardBox(0.9, rise - 0.28, 0.9, V(x, (rise - 0.28) / 2, z), n);
-    for (const z of [-5.6, 5.6]) cardBox(0.5, rise * 0.5 - 0.2, 0.5, V(TRACK.foot + TRACK.run * 0.5, rise * 0.25 - 0.1, z), n);
-    cyl(0.28, 8, V(TRACK.flag, rise + 4, 5.4), mat("#e3bd84", { rough: 0.7 }), n);
-    const flag = models.painted("flag", 160, 96, (g) => { for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) { g.fillStyle = (i + j) % 2 ? "#17161a" : "#ffffff"; g.fillRect(i * 16, j * 16, 16, 16); } }, { rough: 0.8 });
-    const f = fit(B.MeshBuilder.CreatePlane("flag", { width: 4.4, height: 2.6, sideOrientation: B.Mesh.DOUBLESIDE }, scene), flag, n, V(TRACK.flag + 2.2, rise + 6.6, 5.4));
-    f.metadata = { flag: true };
-    n.getChildMeshes().forEach((m) => { m.isPickable = false; });
-    return n;
-  }
-
   /* ── anything on the table ── each stands as world.js says: its middle at the origin, its foot
      toward -y. The motor and the switch were modelled the other way up. → { node, pose?, set?, light? } */
   function thing(t, parent, meta = { id: t.id }) {
@@ -483,5 +457,5 @@ export function createThings(stage) {
       default: return { node: coin(parent, meta) };
     }
   }
-  return { instrument, steelRule, compassSet, useHand: (shape) => { sculpted = shape; }, group, cuttingMat, sheet, thing, cord, WIRES, looseWire, blob, screw, bolt, crate, platform, tool, track, box, tube, cyl, ball, mat, string };
+  return { instrument, steelRule, compassSet, useHand: (shape) => { sculpted = shape; }, group, cuttingMat, sheet, thing, cord, WIRES, looseWire, blob, screw, bolt, crate, platform, tool, cardBox, box, tube, cyl, ball, mat, string };
 }

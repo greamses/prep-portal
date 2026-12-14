@@ -1,15 +1,20 @@
-/* TRYING IT OUT. machine.js has said what was built; this puts it on the test track or by its
-   crate, gives it the right controls, and moves it. A truck gets a key and pedals, a crane two
-   sticks, and anything else with a motor just a switch. */
+/* TRYING IT OUT. machine.js has said what was built; this puts it on the hurdle course or by its
+   crate, gives it the right controls, and moves it. A truck gets a key and pedals (and in the yard
+   a steering wheel), a crane two sticks, and anything else with a motor just a switch. course.js
+   has the hurdles; what happens at them is reported through k.course(event). */
 import { UI } from "/utils/components/ui-icons.js";
 import { panel } from "./console.js";
 import { hum } from "./sound.js";
 import * as M from "./machine.js";
-import { sub, turn } from "./world.js";
+import * as C from "./course.js";
+import { createScenery, DECK, SHIFT } from "./scenery.js";
+import { along, sub, turn, whole } from "./world.js";
 
-/* k: { stage, T, look, root, nodes (id → entry), say, dash, pass, host (the panel's element), drawKeys, redraw } */
+/* k: { stage, T, look, root, nodes (id → entry), say, host (the panel's element), drawKeys, redraw,
+        course({ start | pass | done | fail: … }) } */
 export function createTrial(k) {
-  let run = null;
+  let run = null, place = "course"; // a truck runs the course or drives about in the yard
+  const scenery = createScenery(k.stage, k.T);
   const V3 = (a) => k.stage.V(a[0], a[1], a[2]);
   const pivot = (name, at, parent) => k.T.group(name, parent, V3(at));
   /* things go along with `parent`, which stands at the place `from` on the table */
@@ -27,11 +32,10 @@ export function createTrial(k) {
     });
   }
 
-  /* ── on the track ── */
+  /* ── on the road ── */
   function truck(s) {
-    const { T, stage } = k, floor = T.group("track");
-    T.track(floor);
-    const rig = T.group("rig"), hold = T.group("hold", rig), from = [s.at[0], s.low, s.at[2]]; // the middle of its weight stands over the rig, and it looks along the track
+    const { T, stage } = k, yard = place === "yard", floor = T.group("floor"), scene = yard ? scenery.yard(floor) : scenery.course(floor);
+    const rig = T.group("rig"), hold = T.group("hold", rig), from = [s.at[0], s.low, s.at[2]]; // the middle of its weight stands over the rig, and it looks along the road
     take(s.set, hold, from);
     bring([...k.wires(), ...k.strings()], hold, from);
     about(hold, [0, 1, 0], Math.atan2(s.ahead[2], s.ahead[0]));
@@ -42,53 +46,76 @@ export function createTrial(k) {
     const done = new Set();
     for (const a of s.axles) { done.add(a.b); spinner(a.b, a.c, way, () => -run.r.turned / a.r - (s.drive?.axle === a ? (run.r.spun || 0) * s.drive.sign : 0)); }
     if (s.drive) { const { speed, axis } = s.drive.motor, d = s.drive, same = axis[0] * way[0] + axis[2] * way[2] > 0 ? 1 : -1; for (const [b, v] of speed) if (!done.has(b)) { const t = (s.A.bodies.get(b) || [])[0]; if (t) spinner(b, t.p, axis, () => ((-run.r.turned / d.axle.r - (run.r.spun || 0) * d.sign) * same * v) / d.each); } }
-    const p = panel(k.host, "Truck controls");
-    run = { kind: "truck", s, r: M.newRun(), floor, rig, turns, on: false, gas: 0, brake: 0, panel: p, still: false };
+    const p = panel(k.host, "Truck controls"), m = C.measure(s);
+    run = { kind: "truck", yard, s, m, r: yard ? C.newDrive() : C.newRun(), floor, scene, rig, turns, on: false, gas: 0, brake: 0, steer: 0, back: false, panel: p, still: false, arm: 0 };
     run.key = p.ignition({ on: "Turn the key on", off: "Turn the key off", key: "k", turn: turnKey });
+    if (yard) p.wheel({ name: "Steering wheel: drag left and right", label: "steer", keys: { ArrowLeft: -1, ArrowRight: 1, a: -1, d: 1 }, on: (v) => { if (run) { run.steer = v; wake(); } } });
     run.speed = p.dial({ max: 80, unit: "cm/s", step: 20 });
-    run.screen = p.screen({ rows: ["gone", "slope", "load"] });
+    run.screen = p.screen({ rows: yard ? ["driven", "cones hit", "load"] : ["hurdle", "slope", "load"] });
+    if (yard && s.drive?.motor.rocker) p.button({ name: "Forward or backward: the up-and-down switch", label: "reverse", key: "r", icon: UI.reflectX, press() { run.back = !run.back; if (run.on) switches(run.back ? -1 : 1); k.say(run.back ? "The switch is down: it drives the other way." : "The switch is up again."); wake(); } });
     p.pedal({ kind: "stop", name: "Brake (hold)", label: "brake", key: ["ArrowDown", "s"], on: (v) => { run && ((run.brake = v), wake()); } });
-    p.pedal({ kind: "go", name: "Accelerator (hold)", label: "go", key: ["ArrowUp", "w"], on: (v) => { if (!run) return; run.gas = v; if (v > 0.2 && !run.on && !run.nagged) { run.nagged = true; k.say("Nothing happens: turn the key first.", "warn"); } wake(); } });
-    stage.cast(rig); stage.cast(floor);
-    ride(0);
-    k.say(s.why[0] || "Turn the key, then press the right-hand pedal to go and the left one to stop.", s.why.length ? "warn" : "info");
+    p.pedal({ kind: "go", name: "Accelerator (hold)", label: "go", key: ["ArrowUp", "w"], on: (v) => { if (!run) return; run.gas = v; if (v > 0.2) pressed(); wake(); } });
+    stage.cast(rig);
+    if (yard) scene.cones.forEach((c) => { c.getChildMeshes().forEach((x) => { x.isPickable = true; }); stage.cast(c); c.getChildMeshes().forEach((x) => { x.isPickable = false; }); });
+    stand();
+    k.course({ start: "truck", yard });
+    k.say(s.why[0] || (yard ? "The yard is yours. Turn the key, press the right-hand pedal, and steer with the wheel." : "Nine hurdles, one clean run. Turn the key, then press the right-hand pedal to go and the left one to stop."), s.why.length ? "warn" : "info");
   }
   const wake = () => { if (run) run.still = false; k.stage.wake(); };
-  const spin = () => (run.on && run.gas && run.s.drive ? (run.s.drive.motor.spin || 0) * run.gas : 0);
+  const going = () => { const m = run.s.drive?.motor; return m && !m.why ? (run.back ? m.back : m.spin) || 0 : 0; };
+  const spin = () => (run.on && run.gas && !run.over ? going() * run.gas : 0);
+  function pressed() {
+    if (run.over) return;
+    if (!run.on) { if (!run.nagged) { run.nagged = true; k.say("Nothing happens: turn the key first.", "warn"); } return; }
+    if (!going()) fail("still");
+  }
   function turnKey() {
+    if (run.over && !run.on) again(true);
     run.on = !run.on;
     run.key.set(run.on);
-    switches(run.on ? 1 : 0);
+    switches(run.on ? (run.back ? -1 : 1) : 0);
     run.nagged = true;
     wake();
     if (!run.on) { hum(0); return k.say("Switched off."); }
-    if (run.r.home || run.r.x <= -8 || run.lost) again(true);
     const { drive } = run.s;
-    k.say(!drive ? run.s.why[0] || "The motor is not driving the wheels." : !drive.motor.spin ? drive.motor.why : drive.motor.spin * drive.sign < 0 ? "The key is on. The current goes through the motor the other way, so it will drive backwards." : "The key is on. Press the right-hand pedal to go.", drive?.motor.spin * drive?.sign > 0 ? "info" : "warn");
+    k.say(!going() ? run.s.why[0] || "The motor is not driving the wheels." : going() * drive.sign < 0 ? "The key is on. The current goes through the motor the other way, so it will drive backwards." : "The key is on. Press the right-hand pedal to go.", going() && going() * drive.sign > 0 ? "info" : "warn");
+  }
+  const off = () => { if (run.on) { run.on = false; run.key.set(false); switches(0); } hum(0); };
+  /* it has gone as far as it can: say why, and what to change */
+  function fail(kind) {
+    const { s, r, m } = run, tip = C.advice(kind, s, r, m);
+    run.over = true;
+    off();
+    if (kind === "loose") { run.lost = true; shed(s.loose); }
+    k.say(tip.title + ".", "warn");
+    k.course({ fail: tip, at: r.at });
+  }
+  function stand() {
+    const { r, s, yard } = run, bob = Math.max(...s.roll.map((a) => a.rough)) * Math.sin(r.turned / s.roll[0].r), at = yard ? [r.x, 0.08, r.z] : [r.x - SHIFT, DECK + 0.02 + r.up, 0];
+    run.rig.position = V3([at[0], at[1] + bob * 0.5 + (s.one ? 0.2 : 0), at[2]]);
+    run.rig.rotation.y = yard ? -r.way : 0;
+    run.rig.rotation.z = (yard ? 0 : r.lean) - (s.one ? 0.12 : 0);
+    run.turns.forEach((t) => about(t.n, t.axis, t.of()));
+    k.follow(yard ? r.way : null);
+    run.speed.set(Math.abs(r.v));
+    run.screen.set(yard ? [`${(r.far / 100).toFixed(1)} m`, `${r.down.length}`, `${s.load * 100} g`] : [`${Math.min(r.at + 1, C.HURDLES.length)} of ${C.HURDLES.length}`, `${Math.round((r.lean * 180) / Math.PI)}°`, `${s.load * 100} g`]);
   }
   function ride(dt) {
-    const { r, s } = run, what = dt ? M.roll(r, dt, s, spin(), run.brake) : (M.roll(r, 0, s, 0, 0), null);
-    const bob = Math.max(...s.roll.map((a) => a.rough)) * Math.sin(r.turned / s.roll[0].r);
-    run.rig.position = V3([r.x, 0.16 + r.up + bob * 0.5 + (s.one ? 0.2 : 0), 0]);
-    run.rig.rotation.z = r.lean - (s.one ? 0.12 : 0);
-    run.turns.forEach((t) => about(t.n, t.axis, t.of()));
-    k.follow(r.x, (r.up || 0) / 2);
-    run.speed.set(Math.abs(r.v));
-    run.screen.set([`${Math.max(0, r.x).toFixed(0)} cm`, `${Math.round((r.lean * 180) / Math.PI)}°`, `${s.load * 100} g`]);
-    if (!dt) return;
-    const pw = spin();
+    const { r, s, m, yard } = run, pw = spin();
+    const what = yard ? C.cruise(r, dt, s, pw, run.brake, run.steer, m) : C.roll(r, dt, s, pw, run.brake, m);
+    stand();
+    if (r.open && run.arm < 1.35) { run.arm = Math.min(1.35, run.arm + dt * 2.2); run.scene.arm(run.arm); }
     hum(pw ? 0.15 + 0.85 * Math.min(1, Math.abs(r.v) / 60) * Math.max(run.gas, 0.3) : 0, pw ? Math.max(0, 1 - Math.abs(r.v) / 40) : 0);
-    if (r.x > M.TRACK.bumps[1] + 8 && !run.lost) k.pass("bumps");
-    if (r.v > 45) k.pass("quick");
-    if (what === "loose") { run.lost = true; shed(s.loose); k.say(`The ${k.look.nameOf(s.loose[0])}${s.loose.length > 1 ? " and more" : ""} shook off: nothing was holding ${s.loose.length > 1 ? "them" : "it"}. Glue or screw everything that matters, and carry loads in a box with sides.`, "warn"); }
-    if (what === "back") { turnKey(); k.say("It has run backwards to the end of the road. Swap the motor's two wires over and it will go the other way.", "warn"); }
-    if (what === "stall") k.say(s.drive.ratio < 2.5 ? "It has stalled: the motor is not strong enough for this slope. Let a small gear turn a big one: slower, but stronger." : "It has stalled: the load is too heavy. Take some blocks off.", "warn");
-    if (what === "slip") k.say(s.drive.axle.tyre ? "The wheels are slipping: there is not enough weight on them." : "The wheels are slipping on the card. Give them rubber bands for tyres.", "warn");
-    if (what === "flag") {
-      turnKey();
-      if (!run.lost) { k.pass("flag"); if (s.load >= 4) k.pass("load"); }
-      k.say(run.lost ? "It reached the flag, but not in one piece. Fix it better and go again." : `It is at the flag${s.load ? `, carrying ${s.load * 100} g` : ""}! ${s.load >= 4 ? "That is a proper truck." : "Now put some blocks in it and try again."}`, run.lost ? "warn" : "good");
-    }
+    if (!what) return;
+    if (what.fail) return fail(what.fail);
+    if (what.open) return k.say("Well stopped. The barrier is up: on to the finish.", "good");
+    if (what.done) { run.over = true; off(); k.course({ pass: what.pass, at: r.at }); return k.course({ done: "truck", time: r.time, gold: s.load >= C.GOLD, load: s.load }); }
+    if (what.pass) { k.course({ pass: what.pass, at: r.at }); const next = C.HURDLES[r.at]; return k.say(`${what.pass.name}: done. Next, the ${next.name.toLowerCase()}${next.id === "stop" ? ". Let go of the pedal and brake inside the white box" : ""}.`, "good"); }
+    // the yard
+    if (what.loose) { r.place = "bend"; return fail("loose"); }
+    if (what.cone !== undefined) { const c = run.scene.cones[what.cone], a = r.way, over = V3([Math.sin(a), 0, -Math.cos(a)]), x = c.position.x, z = c.position.z; k.move(0.5, (t) => { c.rotationQuaternion = k.stage.B.Quaternion.RotationAxis(over, -t * 1.75); c.position.x = x + Math.cos(a) * t * 3; c.position.z = z + Math.sin(a) * t * 3; c.position.y = 0.08 + t * 0.9 + Math.sin(t * Math.PI) * 1.2; }); k.say("There goes a cone. A long truck needs a wide turn.", "warn"); }
+    if (what.parked) k.say(r.down.length ? "Parked. Now try it without touching a cone." : "Parked, and every cone still standing. That is good driving.", "good");
+    if (what.wall && !run.bumped) { run.bumped = true; k.say("That is the wall. Keep the wheel turned and it will come round.", "warn"); }
   }
 
   /* ── at the crate ── */
@@ -106,7 +133,8 @@ export function createTrial(k) {
     hook.parent = floor;
     if (c.platform) T.platform(floor, c.platform).position.y = 0.1;
     const p = panel(k.host, "Crane controls");
-    run = { kind: "crane", s, c, floor, rig: all, head, shaft, fall, fall2, hook, wind: 0, swing: 0, blocks: 2, panel: p, axis: turn(s.spool.q, [0, 0, 1]), wound: 0 };
+    run = { kind: "crane", s, c, floor, rig: all, head, shaft, fall, fall2, hook, wind: 0, swing: 0, blocks: 2, panel: p, axis: turn(s.spool.q, [0, 0, 1]), wound: 0, job: 0 };
+    run.blocks = C.JOBS[0].blocks;
     if (s.pin) p.stick({ name: "Turn the crane: left and right", label: "turn", y: false, keys: { ArrowLeft: "left", ArrowRight: "right", a: "left", d: "right" }, on: (x) => { if (run) { run.swing = x; wake(); } } });
     run.screen = p.screen({ rows: ["load", "height", "tipping"], bar: true });
     run.off = p.button({ name: "Let go of the crate", label: "let go", key: " ", icon: UI.arrowDown, press: letGo });
@@ -114,9 +142,31 @@ export function createTrial(k) {
     crate();
     stage.cast(all); stage.cast(floor);
     lift(0);
-    k.say(s.why[0] || (s.pin ? "Lower the hook to the crate, lift it, and swing it over to the platform." : "Lower the hook to the crate and lift it. Nothing lets this one turn: a bolt through two discs would."), s.why.length ? "warn" : "info");
+    k.course({ start: "crane" });
+    k.say(s.why[0] || `${C.JOBS.length} jobs. First: lower the hook to the crate and lift it clear of the table.`, s.why.length ? "warn" : "info");
   }
   function crate() { run.crate?.dispose(false, false); run.crate = k.T.crate(run.blocks, run.floor); k.stage.cast(run.crate); lift(0); }
+  const wrong = (kind) => { const tip = C.craneAdvice(kind, run.s, run.blocks); hum(0); k.say(tip.title + ".", "warn"); k.course({ fail: tip, at: run.job }); };
+  /* has that finished the job in hand? Then the next crate is brought */
+  function did(what) {
+    const job = C.JOBS[run.job];
+    if (!job || !(job.want === what || (job.want === "off" && what === "placed")) || !run.lifted) return false;
+    k.course({ pass: job, at: run.job += 1 });
+    const next = C.JOBS[run.job];
+    if (!next) { k.course({ done: "crane", load: job.blocks }); return true; }
+    k.say(`${job.name}: done. ${next.say}`, "good");
+    run.next = next;
+    if (!run.c.held) bringNext();
+    return true;
+  }
+  function bringNext() {
+    const { next, s, c } = run;
+    if (!next) return;
+    run.next = null;
+    if (next.want === "placed" && !s.pin) return wrong("pin");
+    if (next.want === "placed" && !c.platform) return wrong("short");
+    k.move(0.9, () => {}, () => { if (!run || run.c !== c || c.held) return; run.blocks = next.blocks; run.lifted = false; c.crate = [s.at[0], s.at[2], 0]; c.let = true; crate(); wake(); });
+  }
   function winding() {
     const m = run.s.motor, y = run.wind;
     if (!y || !m || m.why) return 0;
@@ -125,8 +175,8 @@ export function createTrial(k) {
   }
   function lift(dt) {
     const { c, s } = run, pw = winding(), was = c.hook, what = dt ? M.work(c, dt, s, pw, run.swing, run.blocks) : null, at = M.hookAt(c, s), B = k.stage.B;
-    if (run.wind && s.motor?.why && !run.told) { run.told = true; k.say(s.motor.why, "warn"); }
-    if (run.wind < 0 && s.motor && !s.motor.why && !s.motor.rocker && !run.told) { run.told = true; k.say("This switch can only turn the motor one way, so the hook only winds up. An up-and-down switch would let it down again.", "warn"); }
+    if (run.wind && (!s.motor || s.motor.why) && !run.told) { run.told = true; wrong("still"); }
+    if (run.wind < 0 && s.motor && !s.motor.why && !s.motor.rocker && !run.told) { run.told = true; wrong("oneway"); }
     run.wound += (was - c.hook) * s.falls;
     run.head.rotation.y = c.turn;
     about(run.shaft, run.axis, run.wound / 0.6);
@@ -142,11 +192,12 @@ export function createTrial(k) {
     if (!dt) return;
     hum(pw ? 0.5 : 0, c.held ? 0.5 : 0);
     if (what === "hooked") k.say("The hook has caught the crate. Lift it.", "good");
-    if (what === "up") { k.pass("lift"); if (run.blocks >= 4) k.pass("heavy"); k.say("Up it comes."); }
-    if (what === "stall") k.say("The motor cannot lift that much on one string. Use a hook with a pulley of its own, and two strings share the load.", "warn");
+    if (what === "up") run.lifted = true;
+    if (what === "up" && !did("up")) k.say("Up it comes.");
+    if (what === "stall") wrong("stall");
     if (what === "bump") k.say("Mind out: lift it higher before you swing it round.", "warn");
     if (what === "down") k.say("It is on the platform. Let go of it.", "good");
-    if (what === "tip") { hum(0); k.say("It has tipped over! Make the base wider, put weights behind the tower, or lift less.", "warn"); k.move(0.9, (t) => { if (run) { run.fallen = 0.3 + t * t * 1.05; lift(0); } }); }
+    if (what === "tip") { wrong("tip"); k.move(0.9, (t) => { if (run) { run.fallen = 0.3 + t * t * 1.05; lift(0); } }); }
   }
   function tip(a) {
     const { a: p, b: q } = run.c.edge, d = [q[0] - p[0], 0, q[1] - p[1]], L = Math.hypot(...d), u = d.map((x) => x / L), B = k.stage.B;
@@ -156,17 +207,40 @@ export function createTrial(k) {
     run.rig.position = e.subtract(moved);
     run.tipped = true;
   }
-  function letGo() { const what = M.unhook(run.c); if (!what) return k.say("Put it down on something first.", "warn"); if (what === "placed") k.pass("placed"); k.say(what === "placed" ? "Set down on the platform. That is what cranes are for." : "Let go.", "good"); wake(); lift(0); }
+  function letGo() { const what = M.unhook(run.c); if (!what) return k.say("Put it down on something first.", "warn"); if (!(run.next && (bringNext(), true)) && !did(what)) k.say(what === "placed" ? "Set down on the platform." : "Let go.", "good"); wake(); lift(0); }
 
   /* ── anything else with a motor ── */
   function motor(s) {
-    const { T, stage } = k, turns = [], done = new Set();
-    for (const m of s.motors) for (const [b, v] of m.speed) if (!done.has(b)) { done.add(b); const set = (s.A?.bodies.get(b) || []).filter((t) => t.kind !== "motor"), t = set[0]; if (!t) continue; const n = pivot("turning", t.p, k.root); take(set, n, t.p); turns.push({ n, axis: m.axis, v, m, a: 0 }); }
-    const p = panel(k.host, "Switch");
-    run = { kind: "motor", s, turns, on: false, panel: p, rig: T.group("rig"), floor: T.group("floor") };
-    run.key = p.ignition({ on: "Switch it on", off: "Switch it off", key: "k", turn() { run.on = !run.on; run.key.set(run.on); switches(run.on ? 1 : 0); hum(run.on && s.motors.some((m) => m.spin) ? 0.6 : 0); wake(); const bad = s.motors.find((m) => m.why); k.say(run.on ? (bad ? bad.why : turns.length ? "Round it goes." : "The motor runs, but there is nothing on its shaft.") : "Switched off.", run.on && bad ? "warn" : "info"); } });
+    const { T, stage } = k, w = k.world(), turns = [], done = new Set(), root = T.group("rig"), set = along(w, s.motors[0].id), fast = new Set(whole(w, s.motors[0].id).map((t) => t.id));
+    take(set, root); bring([...k.wires(), ...k.strings()], root);
+    for (const m of s.motors) for (const [b, v] of m.speed) if (!done.has(b)) { done.add(b); const on = (s.A?.bodies.get(b) || []).filter((t) => t.kind !== "motor"), t = on[0]; if (!t) continue; const n = pivot("turning", t.p, root); take(on, n, t.p); turns.push({ n, axis: m.axis, v, m, a: 0 }); }
+    const p = panel(k.host, "Switch"), bad = s.motors.find((m) => m.why);
+    run = { kind: "motor", s, turns, on: false, panel: p, rig: root, floor: T.group("floor"), loose: w.items.filter((t) => t.p && !fast.has(t.id)), job: 0, ran: 0 };
+    run.key = p.ignition({ on: "Switch it on", off: "Switch it off", key: "k", turn() {
+      run.on = !run.on; run.key.set(run.on); switches(run.on ? 1 : 0); hum(run.on && s.motors.some((m) => m.spin) ? 0.6 : 0); wake();
+      if (run.on && bad) return wrongly({ title: "It does not run", why: bad.why, fix: [] });
+      if (!run.on && s.motors.some((m) => m.always)) return wrongly({ title: "It will not switch off", why: "The current has a way round that misses the switch.", fix: ["Run the battery's + to the switch, and the switch to the motor. Take any other wire from the battery to the motor off."] });
+      if (!run.on && run.job === 1) { step(); if (!turns.length) return wrongly({ title: "It runs, but it does nothing", why: "Nothing is on the motor's shaft.", fix: ["Push a wheel, a gear or a fan cut from card onto the shaft."] }); step(); return; }
+      k.say(run.on ? (turns.length ? "Round it goes." : "The motor runs, but there is nothing on its shaft.") : "Switched off.");
+    } });
+    p.button({ name: "Shake it", label: "shake", key: " ", icon: UI.move, press() {
+      if (run.job < 3) return k.say(C.RUNS[run.job]?.say || "Do the other tests first.", "warn");
+      k.move(1.2, (t) => { if (run) { root.position.x = Math.sin(t * 40) * 0.5 * (1 - t); root.rotation.z = Math.sin(t * 34) * 0.05 * (1 - t); } }, () => {
+        if (!run || run.kind !== "motor") return;
+        if (!run.loose.length) return step();
+        shed(run.loose);
+        const names = [...new Set(run.loose.map((t) => k.look.nameOf(t)))].join(", the ");
+        wrongly({ title: "It fell to pieces", why: `The ${names} ${run.loose.length > 1 ? "were" : "was"} only lying there.`, fix: ["Glue or screw everything to one piece of card, the battery and the switch too."] });
+        run.over = true;
+      });
+    } });
+    const wrongly = (tip) => { k.say(tip.title + ".", "warn"); k.course({ fail: tip, at: run.job }); };
+    const step = () => { const job = C.RUNS[run.job]; run.job += 1; k.course({ pass: job, at: run.job }); const next = C.RUNS[run.job]; if (!next) return k.course({ done: "motor" }); k.say(`${job.name}: done. ${next.say || ""}`, "good"); };
+    run.step = step;
+    stage.cast(root);
     stage.wake();
-    k.say(s.why[0] || "Turn the key.", s.why.length ? "warn" : "info");
+    k.course({ start: "motor" });
+    k.say(s.why[0] || "Four tests. Turn the key and let it run.", s.why.length ? "warn" : "info");
   }
   /* the switches on the thing itself move, and its bulbs light */
   function switches(way) {
@@ -176,12 +250,16 @@ export function createTrial(k) {
   }
   function again(quiet) {
     if (!run) return;
-    const { on } = run;
-    if (run.kind !== "truck" || run.lost) { stop(); k.redraw(); start(M.study(k.world())); if (on && run?.kind === "truck") { run.on = true; run.key.set(true); switches(1); } return; }
-    run.r = M.newRun();
-    ride(0);
-    if (!quiet) k.say("Back at the start line.");
+    if (run.kind !== "truck" || run.lost) { stop(); k.redraw(); start(M.study(k.world())); return; }
+    off();
+    if (run.yard) run.scene.cones.forEach((c, i) => { c.rotationQuaternion = null; c.position = V3([C.YARD.cones[i][0], 0.08, C.YARD.cones[i][1]]); }); else { run.arm = 0; run.scene.arm(0); }
+    Object.assign(run, { r: run.yard ? C.newDrive() : C.newRun(), over: false, bumped: false });
+    k.course({ start: "truck", yard: run.yard });
+    stand();
+    wake();
+    if (!quiet) k.say(run.yard ? "Back where you began, with the cones stood up." : "Back at the start line.");
   }
+  function go(where) { place = where; if (run) { stop(); k.redraw(); start(M.study(k.world())); } }
   function start(s) {
     if (s.type === "truck") truck(s); else if (s.type === "crane") crane(s); else if (s.type === "motor") motor({ ...s, A: M.anatomy(k.world()) });
     k.drawKeys();
@@ -192,17 +270,25 @@ export function createTrial(k) {
   return {
     start, stop, again,
     get kind() { return run?.kind; }, get panel() { return run?.panel; },
-    view: () => (run?.kind === "truck" ? { target: [2, 2.6, 0], alpha: -Math.PI / 2 + 0.42, beta: 1.12, across: 17, deep: 8 } : null),
+    go,
+    get place() { return place; },
+    /** Where to stand: beside the truck on the course, behind it in the yard. */
+    view() {
+      if (run?.kind !== "truck") return null;
+      const { x, z, way, up = 0 } = run.r;
+      return run.yard ? { target: [x, 2, z], alpha: way + Math.PI, beta: 1.06, across: 19, deep: 9 } : { target: [x - SHIFT + 3, DECK + 2.2 + up / 2, 0], alpha: -Math.PI / 2 - 0.42, beta: 1.12, across: 18, deep: 8.5 };
+    },
     keys: () => [
-      { id: "again", icon: UI.undo, name: run?.kind === "truck" ? "Back to the start line" : "Start again", press: () => again() },
-      ...(run?.kind === "crane" ? [{ id: "load", icon: UI.box, name: "Another block in the crate", press() { if (!run || run.c.held) return k.say("Put the crate down and let go of it first.", "warn"); run.blocks = run.blocks >= M.CRATE.most ? 1 : run.blocks + 1; crate(); k.say(`${run.blocks} block${run.blocks > 1 ? "s" : ""} in the crate: ${run.blocks * 100} g.`); } }] : []),
+      { id: "again", icon: UI.again, name: run?.kind === "truck" ? (run.yard ? "Start again" : "Back to the start line") : "Start again", press: () => again() },
+      ...(run?.kind === "truck" ? [run.yard ? { id: "course", icon: UI.trophy, name: "Run the hurdle course", press: () => go("course") } : { id: "yard", icon: UI.steer, name: "Drive anywhere you like, in the yard", press: () => go("yard") }] : []),
     ],
     tick(dt) {
       if (!run) return false;
       if (run.kind === "truck") {
         if (run.still) return false;
         for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.02)); i < n && run; i++) ride(dt / n);
-        if (run && Math.abs(run.r.v) < 0.05 && !(run.on && run.gas)) { run.still = true; hum(0); }
+        const q = run?.r, waits = q && ((q.wait && !q.open) || (q.open && run.arm < 1.35) || (q.parked && !q.bay)); // the barrier, or a parking place, is making up its mind
+        if (run && Math.abs(q.v) < 0.05 && !(run.on && run.gas) && !waits) { run.still = true; hum(0); }
         return true;
       }
       if (run.kind === "crane") {
@@ -210,7 +296,8 @@ export function createTrial(k) {
         for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.02)); i < n && run; i++) lift(dt / n);
         return true;
       }
-      const going = run.on && run.turns.some((t) => t.m.spin);
+      const going = run.on && run.s.motors.some((m) => m.spin);
+      if (going && run.job === 0 && (run.ran += dt) > 4) run.step();
       if (going) for (const t of run.turns) { t.a += (t.m.spin || 0) * t.v * 16 * dt; about(t.n, t.axis, t.a); }
       return going;
     },

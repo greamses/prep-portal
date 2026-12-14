@@ -13,7 +13,10 @@ A FREE bench (rebuilt 2026-12-14 at the user's word: "We can use tools from ther
 - New tool: TOOLS + TOOL_SAY + `USE` in main.js, its look in tools.js (tip at the origin), LEAN if it is held at a slant.
 - New part: KINDS in world.js, PARTS in main.js, `thing()` in things.js. It stands on its -y side, middle at the origin.
 - New map: an entry in projects.js. `steps[].done` looks only at what is on the bench, however it was made.
-- New machine: teach `study` to recognise it, then a branch in trial.js.
+- New machine: teach `study` to recognise it, then a branch in trial.js, a list in `COURSE` (course.js) and its advice, and a picture and words for it in badge.js.
+- `course.js` (no screen) has the truck's nine hurdles, the free yard's driving, the crane's JOBS, a motor's RUNS, all the advice on failures, and what counts as the same design. `scenery.js` draws the course and yard; `badge.js` the list, the report and the badge.
+- The badge (`state.badge`) belongs to the DESIGN: `sameDesign` drops it when a part, joint or wire changes; loads and moving the whole thing do not count. Saving is never blocked: unbadged work can be saved. A badge shows in My projects through the saved url (`&badge=truck-gold`).
+- A new hurdle must be winnable by the TRUCK map's truck and must fail for one clear reason, with advice in the maker's own measurements.
 - Two places: the mat (looking straight down, drawing and cutting) and the table. Picking a tool goes to the right one.
 - Mistakes have consequences and are explained, not blocked. The maker draws every line; only motion is automatic.
 - `touch` and `along` are slow if asked of everything about everything (it was 240 ms for a lift): ask the few that were picked up first.

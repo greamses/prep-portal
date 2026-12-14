@@ -74,7 +74,7 @@
 .mk-panel svg text { font-family: "JetBrains Mono", monospace; font-weight: 700; }
 .mk-panel button, .mk-stick { touch-action: none; cursor: pointer; }
 .mk-panel :focus-visible { outline: 2px solid #ffd43b; outline-offset: 3px; }
-.mk-ign { width: 3.4rem; height: 3.4rem; padding: 0; background: none; border-radius: 50%; }
+.mk-ign { width: 3.4rem; height: 3.4rem; padding: 0; background: none !important; box-shadow: none !important; border-radius: 50%; }
 .mk-ign__key { transform-origin: 30px 30px; transition: transform 0.18s ease-out; }
 .mk-ign[aria-pressed="true"] .mk-ign__key { transform: rotate(90deg); }
 .mk-dial { width: 6.4rem; height: 6.4rem; }
@@ -110,3 +110,37 @@
   .mk-screen { min-width: 6.2rem; padding: 0.3rem 0.4rem; font-size: 0.62rem; }
 }
 @media (max-width: 430px) { .mk-panel:has(.mk-dial) .mk-screen { display: none; } }
+
+/* the hurdles, the report and the badge */
+.mk-badge { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.6rem; }
+.mk-badge svg { flex: none; width: 3.6rem; }
+.mk-badge p, .mk-gold { margin: 0; font: 400 0.76rem/1.5 "JetBrains Mono", monospace; }
+.mk-badge b { display: block; }
+.mk-gold { margin-top: 0.4rem; }
+#course li span { color: #6f675b; }
+#course li.is-next { background: #fde68a; }
+.mk-report { position: absolute; z-index: 5; left: 50%; top: 3.6rem; transform: translateX(-50%); width: min(30rem, calc(100% - 1.4rem)); }
+.mk-report:focus { outline: none; }
+.mk-report[hidden] { display: none; }
+.mk-reportpaper { box-sizing: border-box; max-height: calc(100dvh - 18rem); overflow-y: auto; padding: 1.2rem 1.4rem 1.1rem; font: 400 0.84rem/1.55 "JetBrains Mono", monospace; color: #2a2723; }
+.mk-report h2 { margin: 0 0 0.4rem; font: 700 1.05rem/1.3 "Unbounded", sans-serif; letter-spacing: 0; }
+.mk-report h3 { margin: 0.7rem 0 0.25rem; font: 700 0.84rem "JetBrains Mono", monospace; letter-spacing: 0; }
+.mk-report p { margin: 0 0 0.4rem; }
+.mk-report ul { margin: 0; padding: 0.5rem 0.7rem 0.5rem 1.7rem; background: #fff1c2; }
+.mk-report li + li { margin-top: 0.35rem; }
+.mk-far { margin-top: 0.6rem !important; color: #6f675b; }
+.mk-report .cb-keys { justify-content: center; margin-top: 0.6rem; }
+.mk-won { display: flex; align-items: center; gap: 1.1rem; }
+.mk-won svg { flex: none; width: 7rem; animation: mk-stamp 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.25); }
+@keyframes mk-stamp { from { transform: scale(1.7) rotate(-14deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mk-won svg { animation: none; } }
+.mk-pinned { position: relative; display: block; width: 100%; height: 100%; }
+.mk-pinned i { position: absolute; right: -12%; bottom: -14%; width: 52%; }
+.mk-pinned i svg { display: block; width: 100%; height: auto; }
+.mk-wheel { width: 6.4rem; height: 6.4rem; touch-action: none; cursor: grab; border-radius: 50%; }
+.mk-wheel svg { transform-origin: 50% 50%; }
+@media (max-width: 759px), (max-height: 560px) {
+  .mk-wheel { width: 5rem; height: 5rem; }
+  .mk-panel:has(.mk-wheel) .mk-screen { display: none; }
+}
+@media (max-width: 430px) { .mk-panel:has(.mk-wheel) .mk-dial { display: none; } .mk-won { gap: 0.8rem; } .mk-won svg { width: 5rem; } .mk-reportpaper { font-size: 0.76rem; max-height: calc(100dvh - 22rem); } }

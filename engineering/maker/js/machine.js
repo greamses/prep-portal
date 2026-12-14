@@ -144,46 +144,7 @@ function isBoxed(w, set, t) {
 }
 const insideNear = (o, p) => inside(o, into(o, p), 0.05);
 
-/* ── driving along the track ─────────────────────────────────────
-   x from the start line: flat, two bumps, a ramp, a platform with the flag on it. */
-export const TRACK = { bumps: [30, 38], bump: 0.5, wide: 3, foot: 52, slope: (15 * Math.PI) / 180, run: 22, end: 98, flag: 88 };
-const top = TRACK.foot + TRACK.run;
-export const rise = Math.tan(TRACK.slope) * TRACK.run;
-export function ground(x) {
-  for (const b of TRACK.bumps) if (Math.abs(x - b) < TRACK.wide / 2) return TRACK.bump * Math.cos(((x - b) / TRACK.wide) * Math.PI) ** 2;
-  if (x <= TRACK.foot) return 0;
-  return x >= top ? rise : Math.tan(TRACK.slope) * (x - TRACK.foot);
-}
-const G = 9.8, STALL = 1.8, FREE = 34; // a motor's twist (N at 1 cm) held still, and how fast it turns (radians a second) with no load
-export const newRun = () => ({ x: 0, v: 0, turned: 0, lean: 0, stuck: 0 });
-/** One moment. t: what study() said; spin: −1..1; brake: 0..1. r is changed. → "loose" | "stall" | "slip" | "flag" | "back" | null */
-export function roll(r, dt, t, spin, brake) {
-  const b = t.roll[0], f = t.roll[t.roll.length - 1], back = ground(r.x + b.x), front = ground(r.x + (t.one ? b.x + 6 : f.x));
-  r.lean = Math.atan2(front - back, (t.one ? 6 : f.x - b.x));
-  r.up = back - Math.tan(r.lean) * b.x;
-  const D = t.drive, push = D ? Math.max(-1, Math.min(1, spin / 0.8)) * D.sign : 0, N = t.mass * G, rad = D?.axle.r || b.r;
-  let engine = 0;
-  if (push) { const free = (FREE * rad) / D.ratio; engine = (STALL * D.ratio / rad) * (push - r.v / free); }
-  // the wheels can only push as hard as they grip, and only with the weight that is on them
-  const grip = (D?.axle.tyre ? 0.95 : 0.4) * N * (t.one ? 0.6 : 0.55) * (t.roll.length > 2 ? 0.75 : 1), slips = Math.abs(engine) > grip;
-  if (slips) engine = Math.sign(engine) * grip * 0.9;
-  const rough = Math.max(...t.roll.map((a) => a.rough)), drag = N * (0.035 + Math.min(0.2, rough * 0.4) + (t.one ? 0.22 : 0) + (t.axles.length > t.roll.length ? 0.04 : 0)) + (push ? 0 : D ? 0.12 * D.ratio ** 0.5 + 0.006 * D.ratio * Math.abs(r.v) : 0) + (brake || 0) * Math.min(1.6, N * 0.6);
-  let F = engine - N * Math.sin(r.lean);
-  if (Math.abs(r.v) < 0.4 && Math.abs(F) <= drag) { r.v = 0; F = 0; } else F -= Math.sign(r.v || F) * drag;
-  r.v += (F / t.mass) * 100 * dt;
-  const dx = r.v * dt;
-  r.x = Math.max(-8, Math.min(TRACK.end - 10, r.x + dx));
-  if (r.x === -8 || r.x === TRACK.end - 10) r.v = 0;
-  r.turned += dx; // each wheel turns by this over its radius
-  r.spun = (r.spun || 0) + (slips ? push * FREE * 0.4 * dt : 0);
-  if (r.x === -8 && push < 0 && !r.told) { r.told = true; return "back"; }
-  r.stuck = push && Math.abs(r.v) < 1 ? r.stuck + dt : 0;
-  const shaken = Math.abs(r.v) > 4 && (TRACK.bumps.some((q) => Math.abs(r.x + b.x - q) < 1 || Math.abs(r.x + f.x - q) < 1) || r.lean > 0.15);
-  if (shaken && t.loose.length && !r.lost) { r.lost = true; return "loose"; }
-  if (r.stuck > 1.2 && !r.told) { r.told = true; return slips ? "slip" : "stall"; }
-  if (!r.home && r.x >= TRACK.flag - 8) { r.home = true; return "flag"; }
-  return null;
-}
+const G = 9.8;
 
 /* ── a winch, and a crane ────────────────────────────────────────── */
 export const CRATE = { tall: 2.2, ring: 3.3, half: 1.8, each: 0.1, most: 5 };

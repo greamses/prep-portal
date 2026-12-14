@@ -57,7 +57,7 @@ export function looker(w, pieces) {
     near: (x, y) => pick(x).some((a) => pick(y).some((b) => a !== b && touch(a, b).length)),
     wired: (n) => w.items.filter((t) => t.kind === "wire" && t.ends.every((e) => e.t) && t.bare.every(Boolean)).length >= n,
     strung: () => w.items.some((t) => t.kind === "string"),
-    done: (id) => w.passed?.includes(id),
+    done: (id) => w.badge?.kind === id,
   };
 }
 
@@ -110,7 +110,7 @@ const TRUCK = {
     { say: "Strip both ends of three wires. Join the battery's + to the switch, the switch to the motor's red tag, and the motor's black tag back to the battery's −.", under: true, show: ["w1", "w2", "w3"], done: (b) => b.wired(3) },
     { say: "Turn the truck over onto its wheels. Cut the load bed, fold its four sides up, and glue it on 3.5 cm behind the middle.", show: ["bed"], done: (b) => b.folded("bed") && b.fixed("bed", "chassis") > 0 },
     { say: "Cut and fold the cab. Tip it over so that its open side is down, and glue it on 5.5 cm ahead of the middle.", show: ["cab"], done: (b) => b.folded("cab") && b.fixed("cab", "chassis") > 0 },
-    { say: "Press the play key, turn the truck's own key and drive it to the flag.", show: [], done: (b) => b.done("flag") },
+    { say: "Press the play key, turn the truck's own key and drive it over every hurdle to the finish.", show: [], done: (b) => b.done("truck") },
   ],
 };
 
@@ -165,7 +165,7 @@ const CRANE = {
     { say: "Glue the battery and the up-and-down switch to the arm.", show: ["battery", "rocker"], done: (b) => b.fixed("battery", "jib") > 0 && b.fixed("rocker", "jib") > 0 },
     { say: "Strip four wires. Join the battery's + and − to one side of the switch, and the other side to the motor's two tags.", show: ["w1", "w2", "w3", "w4"], done: (b) => b.wired(4) },
     { say: "Cut and fold the tray, glue it behind the tower, and put some weights in it.", show: ["tray", "coin0", "coin1"], done: (b) => b.folded("tray") && b.fixed("tray", "jib") > 0 },
-    { say: "Press the play key. Lower the hook to the crate, lift it, and swing it round to the platform.", show: [], done: (b) => b.done("placed") },
+    { say: "Press the play key. Lower the hook to the crate, lift it, and do every job on the list.", show: [], done: (b) => b.done("crane") },
   ],
 };
 export const PROJECTS = [TRUCK, CRANE];

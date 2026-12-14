@@ -11,6 +11,7 @@ import { createThings } from "./things.js";
 import { createLook } from "./look.js";
 import { createTrial } from "./trial.js";
 import { createMaps } from "./maps.js";
+import { createCourse, pinned } from "./badge.js";
 import { loadHand } from "./hand.js";
 import { CARD } from "./cut.js";
 import { samples } from "./draft.js";
@@ -52,13 +53,9 @@ const TOOL_SAY = {
   string: "Tap the spool, then the pulley, then the hook.", band: "Tap a round piece of card to stretch a rubber band on it for a tyre.",
 };
 const MAT_TOOLS = new Set([...DRAW_TOOLS.filter((t) => t !== "hand" && t !== "tape"), ...INSTRUMENTS, "knife", "scissors"]);
-const TESTS = [
-  { id: "bumps", title: "Drive something over the bumps in one piece" }, { id: "flag", title: "Climb the ramp to the flag" }, { id: "load", title: "Carry 400 g up to the flag" }, { id: "quick", title: "Go faster than 45 cm a second" },
-  { id: "lift", title: "Lift a crate off the table" }, { id: "placed", title: "Swing a crate round and set it on the platform" }, { id: "heavy", title: "Lift 400 g" },
-];
 
 /* ── what is kept ── */
-const fresh = () => ({ v: 3, items: [], joints: [], sheet: null, n: 0, project: null, plan: null, passed: [] });
+const fresh = () => ({ v: 3, items: [], joints: [], sheet: null, n: 0, project: null, plan: null, badge: null });
 const sound = (s) => s?.v === 3 && Array.isArray(s.items) && Array.isArray(s.joints) && s.items.every((t) => t && typeof t.id === "string" && (KINDS[t.kind] || t.kind === "wire" || t.kind === "string"));
 let state = fresh();
 try { const was = JSON.parse(localStorage.getItem(KEY)); if (sound(was)) state = { ...fresh(), ...was }; } catch { /* a clear bench */ }
@@ -69,7 +66,7 @@ const before = () => { past.push(snap()); if (past.length > 40) past.shift(); };
 const of = (id) => state.items.find((t) => t.id === id);
 const newId = (kind) => `${kind}-${(state.n += 1)}`;
 
-let stage = null, T = null, look = null, B, V, maps = null, trial = null;
+let stage = null, T = null, look = null, B, V, maps = null, trial = null, course = null;
 let tool = "hand", held = null, where = "table", trying = false;
 let floor = null, root = null, sheet = null; // the mat (and the card on it); the things on the table
 const nodes = new Map(); // thing → { node, sig, … }
@@ -127,6 +124,7 @@ function settled(redraw = true) {
   if (redraw) sync();
   drawKeys();
   maps?.follow();
+  course?.draw();
 }
 
 /* ── the mat and the table ── */
@@ -668,6 +666,8 @@ function undo() {
 }
 
 /* ── trying it out ── */
+/* on an upright phone the hurdles would lie over the road */
+const narrowly = () => { if (window.innerWidth < 760 && !$("help").classList.contains("is-shut")) $("help").querySelector(".cb-rail__tab").click(); };
 function tryOut() {
   if (trying) return leave();
   const s = study(state);
@@ -680,16 +680,19 @@ function tryOut() {
   document.querySelector(".cb").classList.add("is-driving");
   $("console").hidden = false;
   if (s.type === "truck") floor.setEnabled(false);
+  narrowly();
   // only what is being tried stays on the table
   if (s.set) { const on = new Set(s.set.map((t) => t.id)); if (s.hook) on.add(s.hook.id); for (const [id, e] of nodes) if (!on.has(id)) e.node.setEnabled(false); state.items.filter((t) => t.kind === "wire").forEach((t, i) => { if (!t.ends.every((x) => x.t && on.has(x.t[0]))) bits.wires[i].setEnabled(false); }); }
   glow();
   rings();
+  trial.go("course");
   trial.start(s);
   drawKeys();
   refit();
 }
 function leave() {
   trial.stop();
+  course.stop();
   trying = false;
   document.querySelector(".cb").classList.remove("is-driving");
   $("console").hidden = true;
@@ -858,6 +861,7 @@ const paintFly = (k) => paint((k === "tools" ? TOOLS : PARTS).flatMap((g) => g[1
 /* ── the keyboard ── */
 const pressed = new Map();
 window.addEventListener("keydown", (e) => {
+  if (e.repeat && pressed.has(e.key.length === 1 ? e.key.toLowerCase() : e.key)) return e.preventDefault(); // a held arrow would scroll the page
   if (e.repeat || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.getElementById("wb-mw")) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !trying) { e.preventDefault(); return undo(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -878,7 +882,7 @@ $("clear").addEventListener("click", () => {
   if (trying) leave();
   if (!state.items.length && !state.sheet?.strokes.length) return say("The bench is clear already.");
   before();
-  Object.assign(state, { items: [], joints: [], sheet: null });
+  Object.assign(state, { items: [], joints: [], sheet: null, badge: null });
   picked = null;
   if (where === "mat") { build(); }
   settled();
@@ -886,21 +890,19 @@ $("clear").addEventListener("click", () => {
   refit();
   say("A clear bench. The back arrow key brings it all back if you did not mean it.");
 });
-const drawTests = () => { $("challenges").innerHTML = TESTS.map((c) => `<li class="${state.passed.includes(c.id) ? "is-done" : ""}">${c.title}</li>`).join(""); };
 
 /* ── My projects ── */
 let doubted = "", savedAs = "";
 $("mine").addEventListener("click", async () => {
   if (trying) leave();
   const { openMyWorkbooks } = await import("/utils/components/workbook/myworkbooks.js"), { PROJECTS } = await import("./projects.js");
-  const { passed, ...mine } = state, me = JSON.stringify(mine), map = PROJECTS.find((p) => p.id === state.project); // the tests passed belong to the maker, not the thing
-  void passed;
-  const svg = (f) => (PROJECTS.find((p) => p.id === /[?]make=([a-z]+)$/.exec(f?.url || "")?.[1]) || PROJECTS[0]).svg;
+  const won = course?.now(), me = JSON.stringify({ ...state, badge: won?.good ? state.badge : null }), map = PROJECTS.find((p) => p.id === (won?.good && won.kind !== "motor" ? won.kind : state.project));
+  const svg = (f) => { const url = f?.url || "", own = (PROJECTS.find((p) => p.id === /[?&]make=([a-z]+)/.exec(url)?.[1]) || PROJECTS[0]).svg, [, kind, gold] = /[?&]badge=([a-z]+?)(-gold)?$/.exec(url) || []; return ["truck", "crane", "motor"].includes(kind) ? pinned(own, kind, !!gold) : own; };
   openMyWorkbooks({
     wb: "maker-workshop", wbName: "Maker Workshop", store: KEY, settings: () => me, count: () => state.items.length,
     as: {
       title: "My projects", one: "project", many: "projects", counts: ["part", "parts"], icon: svg(null), name: map ? `My ${map.title.toLowerCase()}` : "",
-      url: () => `/engineering/maker/${map ? `?make=${map.id}` : ""}`,
+      url() { const q = [map && `make=${map.id}`, won?.good && `badge=${won.kind}${won.gold ? "-gold" : ""}`].filter(Boolean).join("&"); return `/engineering/maker/${q ? `?${q}` : ""}`; },
       iconOf: svg,
       saved: () => { savedAs = me; },
       open(file) {
@@ -909,7 +911,7 @@ $("mine").addEventListener("click", async () => {
         if (!sound(was)) return "That project is from the old workshop, which worked another way, so it cannot be opened here.";
         if (state.items.length && savedAs !== me && doubted !== file.id) { doubted = file.id; return "What is on your bench now has not been saved, and this would replace it. Save it first, or open this one again to go ahead."; }
         before();
-        state = { ...fresh(), ...was, passed: state.passed };
+        state = { ...fresh(), ...was };
         picked = null;
         savedAs = file.settings;
         where = "";
@@ -941,7 +943,6 @@ function tick() {
   return alive;
 }
 face("mine", UI.folder, "My projects");
-drawTests();
 stage = await startShell(KEY, (Babylon) => {
   B = Babylon;
   const s = createStage($("bench"), B, { view });
@@ -958,8 +959,17 @@ if (stage) {
   trial = createTrial({
     stage, T, look, root, nodes, say, move, host: $("console"), world: () => state, drawKeys: () => drawKeys(), redraw,
     wires: () => bits.wires.filter((n) => n.isEnabled()), strings: () => bits.strings,
-    follow(x, y) { const v = trial.view().target; stage.camera.target.x = v[0] + x; stage.camera.target.y = v[1] + y; },
-    pass(id) { if (state.passed.includes(id)) return; state.passed.push(id); keep(); drawTests(); maps.follow(); },
+    follow(way) { // beside it on the course, behind it in the yard
+      const v = trial.view(), c = stage.camera;
+      if (!v) return;
+      c.target.set(...v.target);
+      if (way !== null) { const d = v.alpha - c.alpha; c.alpha += Math.atan2(Math.sin(d), Math.cos(d)) * 0.045; }
+    },
+    course: (e) => { const yard = e.start && e.yard !== undefined; course.on(e); if (yard) requestAnimationFrame(refit); },
+  });
+  course = createCourse({
+    state: () => state, keep, say, changed: () => maps.follow(),
+    again: () => trial.again(), leave: () => trying && leave(), save: () => $("mine").click(), go: (to) => trial.go(to),
   });
   stage.onTick(tick);
   $("bench").addEventListener("pointerdown", pointerDown);
@@ -977,6 +987,6 @@ if (stage) {
   await paint(["hand", "tools", "partsbox", "sheet"]);
   for (const [sel, id] of [['[data-fly="parts"]', "partsbox"], ["[data-sheet]", "sheet"]]) document.querySelector(`${sel} img`).src = pics.get(id);
   drawTray();
-  if (location.hostname === "localhost") window.__maker = { get state() { return state; }, set state(s) { state = { ...fresh(), ...s }; redraw(); maps.draw(); refit(); drawKeys(); }, study: () => study(state), onScreen, out, kinds: KINDS };
+  if (location.hostname === "localhost") window.__maker = { get state() { return state; }, set state(s) { state = { ...fresh(), ...s }; redraw(); maps.draw(); course.draw(); refit(); drawKeys(); }, trial, study: () => study(state), onScreen, out, kinds: KINDS };
   document.body.dataset.ready = "1";
 }
