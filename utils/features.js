@@ -46,7 +46,7 @@ export const FEATURES = [
   {
     id: "virtual-lab",
     label: "Virtual Lab",
-    desc: "The 3D chemistry lab",
+    desc: "The 3D chemistry lab, the Anatomy Atlas and MotorLab",
     group: "Learning Labs",
     default: "premium",
     paths: ["/virtual-lab"],

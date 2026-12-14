@@ -1,0 +1,31 @@
+<!doctype html><html lang=en><head><meta charset=utf-8>    <!-- seo:head -->
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- /seo:head -->
+<meta name=viewport content="width=device-width,initial-scale=1"><title>PrepPortal | Anatomy Atlas</title><link rel="icon" href="/logo/logo-light.svg" type="image/svg+xml">
+<script type="module" src="/utils/auth/premium-guard.js"></script>
+<script>
+function applyPortalTheme(){
+  try {
+    const preference = localStorage.getItem('pp-theme')
+    document.documentElement.dataset.theme = preference === 'dark' || preference === 'light'
+      ? preference : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  } catch {}
+}
+applyPortalTheme()
+window.addEventListener('pageshow',applyPortalTheme)
+window.addEventListener('storage',e=>{if(e.key==='pp-theme')applyPortalTheme()})
+</script>
+
+<link rel=stylesheet href=style.css><link rel=stylesheet href=portal.css><script type=module src=portal.js></script>
+</head><body>
+<header><a id=home href="../index.html" aria-label="Back to Virtual Lab"></a><strong>Anatomy <em>Atlas</em></strong><button id=quiz class="pp-sticky pp-sticky--tape pp-sticky--c0">Quiz</button><button id=guide class="pp-sticky pp-sticky--tape pp-sticky--c1">Guide</button></header>
+<main><aside class="pp-receipt"><div class="pp-receipt__paper sheet"><input id=search type=search placeholder="Search anatomy" aria-label="Search anatomy"><div id=results hidden></div><section id=layers><label>BODY SYSTEMS</label><nav></nav></section></div></aside>
+<section id=stage><canvas tabindex=0 aria-label="Drag to rotate, scroll to zoom"></canvas><div id=pins></div>
+<div id=top><button id=menu>Systems</button><button id=front>Front</button><button id=back>Back</button><button id=labels>Labels</button></div>
+<div id=dock><button id=less aria-label="Zoom out">−</button><output id=percent>100%</output><button id=more aria-label="Zoom in">+</button><button id=reset>Reset</button></div>
+<div id=walk hidden><label>TRAVEL</label><input id=progress type=range min=0 max=100 value=20 aria-label="Travel"></div>
+<div id=status>Preparing the body view…</div></section>
+<article class="pp-receipt"><div class="pp-receipt__paper sheet"><label id=category>ATLAS</label><h2 id=title>Human body</h2><p id=desc></p><div id=actions></div><div id=directory><label id=count></label><div id=index></div></div></div></article></main>
+<dialog><button id=close>Close</button><div id=content></div></dialog>
+<script>window.onerror=()=>{let s=document.getElementById('status');s.hidden=false;s.innerHTML='View unavailable. <a href="./">Reload atlas</a>'};setTimeout(()=>{let s=document.getElementById('status');if(!s.hidden)s.innerHTML='Still preparing the atlas. <a href="heart/index.html">Open Heart Lab</a> or <a href="./">retry</a>'},9000)</script>
+<script type=module src=app.js></script></body></html>

@@ -1,0 +1,234 @@
+/* Keep the portal defaults below the simulator's positioning and interactions. */
+@import url("/utils/components/theme.css") layer(prep);
+@import url("/utils/components/components.css");
+@import url("/utils/components/select.css");
+body {
+  --ink: inherit;
+  --paper: var(--bg);
+  --hot: var(--accent-primary);
+  --red: var(--accent-primary);
+  --panel: var(--surface-primary);
+  --dim: var(--text-secondary);
+  --instruments: #242131;
+  min-height: 0;
+  line-height: normal;
+  font-family: var(--font-mono);
+  background: var(--bg);
+  color: var(--ink);
+}
+body header {background:var(--bg);border-bottom:var(--border-subtle);color:var(--ink)}
+header strong {font:900 19px var(--font-display);letter-spacing:-.055em}
+header strong span {color:#e47671}
+header .back-labs,header #sound,header #reset,header #full {color:var(--ink)}
+header .back-labs:hover,header button:hover,#angles button:hover,.tools button:hover {background:var(--surface-secondary);color:var(--ink)}
+header nav {gap:9px}
+header nav button.pp-sticky,header nav button.pp-sticky.chosen {
+  display:flex;height:40px;padding:0 15px;gap:7px;
+  border:0;border-radius:2px;font:700 14px "Shantell Sans",cursive;
+  background:var(--pp-note-bg);color:#201e18;
+  box-shadow:0 1px 1px #14130f12,4px 7px 10px -5px #14130f4a;
+}
+header nav button:nth-child(even){--pp-note-tilt:1.8deg}
+header nav button.pp-sticky.chosen svg {color:currentColor}
+header nav button.chosen:after {
+  content:"";position:absolute;bottom:5px;left:18%;right:13%;height:3px;
+  border-radius:50%;background:currentColor;transform:rotate(-2deg);opacity:.64
+}
+header nav button.pp-sticky:hover,button.pp-sticky:focus-visible,body[data-mode] #practice:hover,#mobile:hover{
+  transform:rotate(0) translateY(-2px)
+}
+main section {background:var(--bg)}
+.lab-paint {position:absolute;inset:0;pointer-events:none;opacity:.17;z-index:-1}
+.lab-paint svg {width:100%;height:100%;stroke:none}
+[data-theme=dark] .lab-paint {opacity:.1}
+.paper-skin.pp-receipt {position:absolute;inset:0;z-index:-1;pointer-events:none}
+.paper-skin .pp-receipt__paper {height:100%;padding:0;--tooth:11px}
+.paper-skin .pp-receipt__paper:before,.paper-skin .pp-receipt__paper:after {
+  background:radial-gradient(circle 2px,var(--bg) 0 1.8px,transparent 2px) center/6px 12px repeat-y
+}
+section .title {isolation:isolate;padding:19px 21px;--pp-paper:color-mix(in srgb,var(--accent-secondary) 15%,var(--panel))}
+.title .mono {font:600 11px var(--font-mono);color:var(--dim);letter-spacing:1.6px}
+.title h1 {font:900 clamp(28px,2.65vw,45px)/1.1 var(--font-display);letter-spacing:-.055em;margin:6px 0 9px}
+.title p,#benchTop small {font-family:var(--font-mono);color:var(--dim)}
+.title p {margin:0;padding-top:7px;border-top:1px dashed var(--dim);font-size:11px;letter-spacing:0;max-width:180px}
+#angles,#state,#upLevel,#benchTop .picker,main aside,#details,#mixer,dialog#guide {
+  background:var(--panel);color:var(--ink);border:var(--border-subtle);box-shadow:var(--shadow-md)
+}
+#angles,#upLevel {border-radius:9px}
+.tools {border:0;background:none;box-shadow:none;backdrop-filter:none;isolation:isolate;padding-block:10px}
+.tools .paper-skin .pp-receipt__paper:before,.tools .paper-skin .pp-receipt__paper:after {display:none}
+#angles button {border-color:color-mix(in srgb,var(--ink) 20%,transparent)}
+.tools .active,#angles #pan.active,#details #iso,#benchBottom button.primary,#console .bar .play {
+  background:var(--accent-primary);color:var(--text-on-accent)
+}
+body[data-mode] #practice,#mobile {
+  border:0;border-radius:2px;background:var(--pp-note-bg);color:#14130f;
+  box-shadow:0 1px 1px #14130f12,4px 7px 10px -4px #14130f40;
+  font:700 15px "Shantell Sans",cursive
+}
+#mobile {--pp-note-tilt:1.5deg}
+#total {background:#ffffff70;color:#231f1b;font-family:var(--font-mono);border-radius:2px}
+#benchBottom,#phase3d,#readout {background:var(--instruments);color:#fffdf8;border:0;box-shadow:var(--shadow-lg);border-radius:6px}
+#console {
+  background:none;color:var(--ink);box-shadow:none;isolation:isolate;
+  --pp-paper:color-mix(in srgb,var(--panel) 95%,var(--accent-warning));
+  padding-inline:24px
+}
+#console .paper-skin {inset:-4px 0}
+#console .bar {border-color:var(--text-tertiary);border-style:dashed;border-width:0 0 0 1px}
+#console .bar button,#console #digits,#console #ignition button,#console .bar .picker {color:var(--ink)}
+#console .bar button:hover {background:var(--surface-secondary)}
+#console #dial,#console .bar small,#console #signal {color:var(--dim)}
+#console #signal {font-size:9px}
+#console #track {background:color-mix(in srgb,var(--ink) 18%,transparent)}
+#console #ignition button:disabled {opacity:.64}
+#console .bar input,#benchBottom input,#lab input {accent-color:var(--accent-secondary)}
+#console .bar button,#console #ignition button span,#lab .drive button span {font-family:var(--font-mono)}
+#digits,#rpm {font-family:var(--font-mono);font-style:normal;letter-spacing:-.06em}
+#track i,#tach i {background-image:linear-gradient(90deg,var(--accent-success),var(--accent-primary) 68%,var(--accent-danger) 94%)}
+#console #signal,#console #dial {font-family:var(--font-mono);letter-spacing:0}
+#details p,#details small,#guide p,#guide li,#mixer p,main aside small,#tree small,main aside footer {color:var(--dim)}
+#details button,main aside button,#mixer button,#guide button,#benchTop .picker:hover {background:var(--surface-secondary);color:var(--ink)}
+#details h2,#benchTop h2,#guide h2,#head b {font-family:var(--font-display);letter-spacing:-.04em}
+#tree .row,main aside #head,main aside footer {border-color:color-mix(in srgb,var(--ink) 15%,transparent)}
+main aside .search,main aside #shut {background:var(--surface-secondary);color:var(--ink);border:var(--border-subtle)}
+main aside #query,#tree button {color:var(--ink);background:transparent}
+#tree .row:hover,#tree .chosen {background:var(--surface-secondary)}
+/* Keep the high-contrast cutaway and mechanical controls on their own dark surfaces. */
+#bench {background:radial-gradient(ellipse,#353246,#151321 80%);color:white}
+#lab .labtitle .mono {color:var(--accent-primary);font-family:var(--font-mono)}
+.labtitle h1 {font-family:var(--font-display);letter-spacing:-.04em}
+#deck {background:var(--bg);color:var(--ink);border-left:var(--border-subtle)}
+#lab .lesson {position:relative;isolation:isolate;background:none;padding:24px 20px;--pp-paper:color-mix(in srgb,var(--panel) 89%,var(--accent-secondary))}
+#deck #learn.pp-sticky {background:var(--pp-note-bg);color:#14130f;padding:6px 9px;border-radius:2px;text-decoration:none;font:600 13px "Shantell Sans",cursive}
+#deck .mono,#deck small,#deck #metrics,#deck #facts,#deck .note {color:var(--dim)}
+#deck #metrics b,#deck #facts b,#deck #explain,#deck #learn,#deck #stroke,#deck #ign {color:var(--ink)}
+#deck #facts span {border-bottom:var(--border-subtle)}
+#deck #stroke {font-family:var(--font-display);font-size:20px}
+#deck #steps button,#deck #special button,#lab #audioBtn {background:var(--surface-secondary);color:var(--ink);border:var(--border-subtle);border-radius:3px;font-family:"Shantell Sans",cursive;font-weight:600}
+#deck #steps button.on {background:var(--tone);color:#1b1720;box-shadow:var(--shadow-sm)}
+#deck #learn {text-decoration:underline;text-underline-offset:3px}
+#deck #explain {font:15px/1.5 Arial,sans-serif}
+#deck #tach {background:color-mix(in srgb,var(--ink) 24%,var(--bg))}
+#deck #tach i {background-color:var(--accent-secondary)}
+#guide {font:15px/1.55 Arial,sans-serif}
+#guide a {color:var(--ink)}
+@media(max-width:1080px){
+ header nav button.pp-sticky,header nav button.pp-sticky.chosen {padding:0 8px;font-size:12px}
+ header strong {font-size:14px}
+}
+@media(max-width:950px){
+ header nav {gap:2px}
+ header nav button.pp-sticky,header nav button.pp-sticky.chosen {padding:0 6px;font-size:11px;height:34px}
+ .labtitle h1 {font-size:18px}
+}
+@media(max-width:740px){
+ .title h1 {font-size:clamp(23px,6.7vw,33px)}
+ header nav {padding:0 6px}
+ header nav button.pp-sticky,header nav button.pp-sticky.chosen {padding:0 1px;font-size:clamp(10px,2.8vw,12px)}
+ #deck {border-left:0;border-top:var(--border-subtle)}
+ #console .bar button {font-size:11px}
+ .labtitle h1 {font-size:clamp(13px,3.5vw,18px)}
+}
+@media(max-height:540px) and (orientation:landscape){
+ header nav {padding:0}
+ header nav button.pp-sticky,header nav button.pp-sticky.chosen {padding:0 4px;font-size:11px}
+}
+#guide #quiz output,#tree p {color:var(--ink)}
+#guide #quiz output:not(:empty) {background:var(--surface-secondary);border-left:4px solid var(--accent-primary)}
+#guide #quiz button:hover,#details button:hover,#tree button.chosen,#deck #special button:hover {background:var(--accent-secondary);color:var(--text-on-accent)}
+#torque #turnFastener,#torque #turnFastener:active {background:var(--accent-primary);color:var(--text-on-accent)}
+#torque .toolTitle small {color:var(--accent-primary)}
+#lab #steps button {min-width:0}
+@media(max-height:540px) and (orientation:landscape){
+ #console #ignition button span {font-family:Arial,sans-serif}
+}
+@media(min-width:741px) and (min-height:541px){
+ #mobile {top:calc(clamp(28px,6vh,78px) + 151px);height:40px}
+ body[data-mode] #practice {top:calc(clamp(28px,6vh,78px) + 208px);padding:11px 14px}
+}
+@media(max-width:1050px){#console{padding-inline:16px}}
+@media(max-width:740px) and (min-height:541px), (max-width:740px) and (orientation:portrait){
+ section .title{top:11px;padding:13px 15px;max-width:45%}
+ .title p{padding-top:4px;font-size:9px}
+ .title h1{font-size:clamp(19px,5.6vw,26px);margin:4px 0}
+ .title .mono{font-size:9px}
+ #mobile,body[data-mode] #practice {font-size:12px}
+ body[data-mode] #practice {top:121px}
+ .tools {padding:7px 5px}
+ #console .bar {border-width:1px 0 0}
+ header nav {gap:6px;padding:0 10px}
+ header nav button.pp-sticky,header nav button.pp-sticky.chosen {font-size:clamp(11px,3.15vw,13px);height:32px}
+ header nav button.pp-sticky:before {width:31px;top:-6px;height:11px}
+ .pp-sticky--tape:before{height:12px;top:-6px}
+ #console{padding-inline:15px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ section .title{top:5px;padding:9px 15px}
+ .title .mono{font-size:8px}
+ .title h1{font-size:20px;margin:2px 0 0}
+ #mobile,body[data-mode] #practice{font-size:11px}
+ header nav button.pp-sticky:before,#mobile:before,#practice:before{height:10px;top:-5px;width:28px}
+ #console .paper-skin{inset:-1px 0}
+ #console .paper-skin .pp-receipt__paper{--tooth:7px}
+}
+#console #ignition #power span {color:var(--ink)}
+#console #ignition #boost:disabled {opacity:1;color:var(--dim)}
+#console #boost:disabled svg {opacity:.7}
+@media(max-width:360px){
+ body[data-mode] #practice {top:125px}
+ #mobile {gap:5px;padding-inline:8px}
+ .title p {font-size:8px}
+}
+@media(min-width:741px) and (min-height:541px){
+ body[data-mode="1"] .title p {max-width:none;font-size:10px}
+}
+
+/* Sticker artwork, scoped away from the physical key, pedal and hand tools. */
+svg.motor-icon {stroke:none;fill:none;pointer-events:none;width:20px;height:20px}
+.tools svg.motor-icon,header .row svg.motor-icon {width:23px;height:23px}
+#sound.muted svg {filter:grayscale(1);opacity:.6}
+.tools button.active,#angles #pan.active,#console .bar button.play {
+ background:color-mix(in srgb,var(--accent-secondary) 20%,var(--surface-primary))
+}
+#tree svg.motor-icon {width:16px;height:16px}
+#angles .motor-icon,header nav .motor-icon {display:block}
+@media(max-width:1090px){
+ header nav .motor-icon,#angles .motor-icon {display:none}
+}
+@media(min-width:1091px){
+ header nav button.pp-sticky {gap:5px;padding-inline:10px}
+}
+@media(max-width:740px),(max-height:540px){
+ .tools svg.motor-icon,header .row svg.motor-icon {width:19px;height:19px}
+}
+#upLevel {gap:4px}
+#upLevel .motor-icon {width:16px;height:16px}
+.pp-select {width:auto;min-width:0}
+select[hidden]+.pp-select {display:none}
+:is(#console,#angles,#mixer,#benchTop,#benchBottom,#readout) .pp-select button.pp-select-trigger {
+ font:var(--weight-bold) 12px var(--font-mono);
+ background:var(--bg);color:var(--ink);border:var(--border-subtle);
+ border-radius:var(--radius-sm);gap:6px;padding:6px 9px;min-height:30px;
+}
+.pp-select-trigger span {overflow:hidden;text-overflow:ellipsis}
+#angles .pp-select-chevron {display:block}
+:is(#console,#angles,#mixer,#benchTop,#benchBottom,#readout) .pp-select:is(.open,:hover) button.pp-select-trigger {
+ background:var(--surface-secondary)
+}
+.pp-select .pp-select-menu[popover] {
+ position:fixed;inset:auto;margin:0;width:max-content;max-width:calc(100vw - 16px);
+ overscroll-behavior:contain;white-space:normal;text-align:left;line-height:1.35
+}
+.pp-select .pp-select-item {flex:none;overflow-wrap:anywhere;font-size:14px}
+.pp-select .pp-select-item:focus-visible,.pp-select .pp-select-trigger:focus-visible {
+ outline:2px solid var(--ink);outline-offset:-2px
+}
+#benchBottom .pp-select {max-width:min(240px,43vw)}
+@media(max-width:850px),(max-height:540px){
+ :is(#console,#angles,#mixer,#benchTop,#benchBottom,#readout) .pp-select button.pp-select-trigger {
+  font-size:11px;padding:4px 6px;gap:4px;min-height:26px
+ }
+ #angles {padding-inline:5px}
+}
+#benchTop .pp-select {flex:none;max-width:34vw;margin-left:auto}

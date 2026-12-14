@@ -1,0 +1,80 @@
+<!doctype html><html lang=en><head><meta charset=utf-8>    <!-- seo:head -->
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- /seo:head -->
+<meta name=viewport content="width=device-width,initial-scale=1"><title>MotorLab · 4.5 L V8 Simulator | Prep Portal</title>
+<link rel="icon" href="/logo/logo-light.svg" type="image/svg+xml">
+<script type="module" src="/utils/auth/premium-guard.js"></script>
+<script>
+function applyPortalTheme(){
+  try {
+    const preference = localStorage.getItem('pp-theme')
+    document.documentElement.dataset.theme = preference === 'dark' || preference === 'light'
+      ? preference : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+  } catch {}
+}
+applyPortalTheme()
+window.addEventListener('pageshow',applyPortalTheme)
+window.addEventListener('storage',e=>{if(e.key==='pp-theme')applyPortalTheme()})
+</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111316;color:#f3f4f6;font:14px Arial,sans-serif;overflow:hidden;--line:#ffffff16;--grey:#a1a6b0;--red:#ff493c}header,nav,button,.row,.bar{display:flex;align-items:center}header{height:70px;background:#121417;border-bottom:1px solid var(--line);padding:0 24px;justify-content:space-between;position:relative;z-index:5}strong{font-size:19px;letter-spacing:-1px;font-style:italic;font-weight:1000}strong i{display:inline-block;background:var(--red);width:7px;height:19px;margin-right:3px;transform:skew(-24deg);vertical-align:bottom}strong i:last-child{margin-right:11px}
+button,input,select{font:inherit;color:inherit;background:none;border:0}button,select,input[type=range]{cursor:pointer}button{gap:8px;justify-content:center;border-radius:8px;padding:10px;color:#b8bcc4;font-size:13px;white-space:nowrap}button:hover,.chosen{background:#ffffff10;color:white}nav{padding:4px;background:#090a0c;border:1px solid var(--line);border-radius:12px;position:absolute;left:50%;transform:translateX(-50%)}nav button{padding:10px 17px}nav .chosen{background:#30343a;box-shadow:0 2px 5px #0006}nav .chosen svg,.active{color:var(--red)}svg{width:18px;height:18px;flex:none;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+main{height:calc(100dvh - 70px);display:flex}aside{width:290px;flex:none;display:flex;flex-direction:column;background:#16181c;border-right:1px solid var(--line);z-index:4}#head{padding:22px 17px 16px;border-bottom:1px solid var(--line)}.row{gap:9px}.spread{justify-content:space-between}b{font-size:15px}.search{border:1px solid #ffffff20;border-radius:8px;background:#101215;padding:11px;margin-top:14px;color:#868c96}.search input{width:100%;outline:none;color:white;font-size:13px}#tree{overflow:auto;flex:1;padding:9px;scrollbar-width:thin;scrollbar-color:#41444a transparent}#tree button{justify-content:flex-start;text-align:left;white-space:normal;flex:1;min-width:0;padding:10px 5px}#tree .eye{flex:none;padding:8px;color:#848b94}#tree .row{gap:0;border-radius:7px}#tree .row:hover{background:#ffffff08}#tree small{margin-left:auto}#tree .leaf{padding-left:25px;font-size:12px;width:100%}.dim{opacity:.42}small,.mono{font:11px monospace;color:var(--grey)}.mono{text-transform:uppercase;letter-spacing:1.4px}footer{border-top:1px solid var(--line);padding:13px 18px;color:var(--grey);font-size:12px}
+section{position:relative;flex:1;overflow:hidden;background:radial-gradient(ellipse at 53% 47%,#373c43,#1a1e23 58%,#111418)}section:before{content:'';position:absolute;inset:0;background-image:radial-gradient(#ffffff17 .85px,transparent 1px);background-size:21px 21px;mask-image:linear-gradient(#0006,#000)}canvas{width:100%;height:100%;position:absolute;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.title{position:absolute;left:32px;top:28px;pointer-events:none}.title .mono{color:#ff6056;font-weight:bold}.title h1{font-size:clamp(24px,2.6vw,42px);margin:6px 0;letter-spacing:-1.6px}p{color:var(--grey);font-size:13px;line-height:1.55;margin:6px 0}.tools,.bar,article{border:1px solid #ffffff1c;background:#14171bea;border-radius:13px;box-shadow:0 8px 22px #0003;position:absolute;backdrop-filter:blur(16px)}.tools{right:22px;top:45%;transform:translateY(-50%);padding:4px}.tools button{padding:12px}.bar{bottom:25px;left:50%;transform:translateX(-50%);padding:7px 12px;gap:12px;max-width:95%;white-space:nowrap;font-size:13px}.bar input{accent-color:var(--red);width:min(20vw,240px)}.bar button{color:white}.bar select{background:#292c32;padding:6px;border-radius:5px}.bar .play{background:#e3362b}article{bottom:98px;right:20px;width:285px;padding:17px}article h2{font-size:20px;margin:9px 0}article button{background:#ffffff10}#status{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center}#mobile{display:none}.hint{position:absolute;top:30px;right:27px;color:var(--grey);font-size:12px;pointer-events:none}#details{max-height:60%;overflow:auto}#details .row{flex-wrap:wrap}#details .row button{padding:8px}#details small{display:block;margin:10px 0}#details .close{position:absolute;right:10px;top:10px;background:none}#state{position:absolute;left:25px;bottom:98px;background:#131519cc;border:1px solid var(--line);border-radius:9px} [hidden]{display:none!important}
+@media(max-width:950px){aside{position:absolute;inset:70px auto 0 0;box-shadow:15px 0 35px #0006}aside:not(.open){display:none}#mobile{display:flex}.hint{display:none}header{padding:0 12px}nav button{padding:10px}.title{top:20px;left:19px}.tools{right:10px}.tools button{padding:9px}}
+@media(max-width:740px){header{height:102px;align-items:flex-start;padding:5px 10px}header>div{height:43px}nav{top:52px;width:96%;padding:3px}nav button{flex:1;font-size:12px;padding:8px 3px;gap:5px}aside{top:102px}main{height:calc(100dvh - 102px)}.bar{bottom:12px;gap:5px;padding:6px;font-size:12px}.bar button{padding:8px}.bar input{min-width:0;flex:1;width:25vw}.bar svg{width:16px}.tools{top:34%}article{bottom:75px;right:3%;width:94%;padding:13px}#state{bottom:auto;top:12px;right:9px;left:auto}.title p{font-size:11px}.title h1{font-size:26px}strong{font-size:17px}}
+@media(max-height:540px){header{height:49px}main{height:calc(100dvh - 49px)}aside{top:49px}.title p,.hint{display:none}.title h1{font-size:20px}.title{top:10px}.bar{bottom:5px;padding:2px}.tools{top:44%}article{bottom:55px;width:240px}nav{top:4px;width:auto}nav button{padding:6px}strong{display:none}}
+</style>
+<link rel=stylesheet href="./lab.css"><link rel=stylesheet href="./studio.css"><link rel=stylesheet href="./bench.css"><link rel=stylesheet href="./cockpit.css"><link rel="stylesheet" href="./portal.css"><body>
+</head><body><header><div class=row><a href="../index.html" class="back-labs" aria-label="Back to Virtual Lab" title="Back to Virtual Lab" data-i=back></a><strong>Motor<span>Lab</span></strong></div><nav><button data-i=cube class="pp-sticky pp-sticky--tape pp-sticky--c0 chosen">Assembly</button><button data-i=layers class="pp-sticky pp-sticky--tape pp-sticky--c1">Exploded</button><button data-i=gear class="pp-sticky pp-sticky--tape pp-sticky--c2">Mechanism</button><button data-i=cycle class="pp-sticky pp-sticky--tape pp-sticky--c3">Cycle lab</button></nav><div class=row><button id=sound popovertarget=mixer title="Sound settings" aria-label="Sound settings" data-i=sound></button>
+<div popover id=mixer><div class="row spread"><b>Engine audio</b><button id=mute>Mute</button></div><label class=row>Volume <input type=range id=volume value=50><output id=vol></output></label><label class="row spread">Listen from<select id=mix><option value=0>Exhaust</option><option value=1>Engine bay</option></select></label><p>Synthesised V8 · Start the engine to listen. Audio follows simulated RPM, even in slow motion.</p></div><button id=reset data-i=reset title="Reset all"></button><button id=full data-i=full title="Fullscreen"></button></div></header>
+<main><aside><div id=head><div class="row spread"><b>Parts explorer</b><small id=count></small><button id=collapse data-i=fold title="Collapse groups"></button><button id=shut data-i=x title="Close parts"></button></div><label class="search row"><span data-i=search></span><input type=search placeholder="Search parts or ID…" id=query></label></div><div id=tree></div><footer class="row spread"><span id=groups></span><button id=show data-i=eye>Show all</button></footer></aside>
+<section><div class="lab-paint" aria-hidden="true"></div><canvas></canvas><div id=pins></div><div id=benchTop></div><div id=benchBottom></div><button id=practice class="pp-sticky pp-sticky--tape pp-sticky--c0" data-i=cube>Assembly task</button><div class=title><span class="paper-skin pp-receipt" aria-hidden="true"><span class="pp-receipt__paper"></span></span><div class=mono>Flat-plane</div><h1>4.5 L V8</h1><p>90° V8 &nbsp; / &nbsp; 4,497 cc</p></div>
+<button id=mobile class="pp-sticky pp-sticky--tape pp-sticky--c3" data-i=layers>Parts <span id=total></span></button><div id=console><span class="paper-skin pp-receipt" aria-hidden="true"><span class="pp-receipt__paper"></span></span><div id=ignition><div id=dial><div><b id=digits>0</b> RPM <span id=signal>OFF</span></div><div id=track><i></i></div></div><button id=power></button><button id=boost disabled></button></div><div class=bar id=bar hidden></div></div>
+<div id=angles><span data-i=cam></span><select id=camera aria-label="Camera angle"><option value="hero">3D view</option><option value="front">Front drive</option><option value="side">Side</option><option value="rear">Flywheel</option><option value="top">Overhead</option><option value="low">Low angle</option></select><button id=pan data-i=hand>Pan</button></div>
+<div id=status>Preparing 3D engine…</div><div class=tools><span class="paper-skin pp-receipt" aria-hidden="true"><span class="pp-receipt__paper"></span></span><button data-i=plus id=zin title="Zoom in"></button><button data-i=minus id=zout title="Zoom out"></button><button data-i=fit id=fit title="Fit view"></button><button data-i=spin id=spin title="Auto rotate"></button><button data-i=info id=info title="About this model"></button></div>
+<button id=state hidden>Exit isolation ×</button><article id=details hidden></article></section></main>
+<div id="lab">
+<div id="bench">
+<div class="labtitle"><div class="mono">4.5 L &nbsp; / &nbsp; V8</div><h1>Four-stroke cycle</h1></div>
+<div class="labtools"><button id="labels">Labels</button><button id="zoomLab">Chamber +</button></div>
+<canvas id="cut" aria-label="Animated cylinder cross-section with piston, rod, crankshaft, intake and exhaust valves"></canvas>
+<div id="readout"><button id="back" title="Back 5 degrees">−5°</button><button id="pauseLab" title="Pause or resume the teaching view">▶</button><button id="forward" title="Forward 5 degrees">+5°</button><input aria-label="Cycle position in crankshaft degrees" id="phase" type="range" min="0" max="719" value="405"><output id="degrees">405°</output><select id="pace" aria-label="Teaching speed"><option value="20">Slow</option><option value="60" selected>Study</option><option value="150">Fast</option><option value="0">RPM linked</option></select></div>
+</div>
+<div id="deck">
+<div class="row spread"><span class="mono">Engine controls</span><button id="audioBtn">Sound off</button></div>
+<div class="row spread"><div><span id="rpm">0</span> <small>RPM</small></div><span class="mono" id="ign">OFF</span></div>
+<div id="tach"><i></i></div><div class="row spread ticks"><small>0</small><small>3,000</small><small>6,000</small><small>9,000</small></div>
+<div class="row drive"><button id="start"></button><button id="rev" disabled></button></div>
+<div id="metrics"><div><b id="fires">0</b> V8 firings/s</div><div><b id="speed">0</b> m/s mean piston speed</div></div>
+<div class="lesson"><span class="paper-skin pp-receipt" aria-hidden="true"><span class="pp-receipt__paper"></span></span>
+<div class="row spread"><div class="mono">One cycle · 720°</div><button id="learn" class="pp-sticky pp-sticky--tape pp-sticky--c0">Study guide</button></div>
+<div id="steps"><button>Intake</button><button>Compression</button><button>Power</button><button>Exhaust</button></div>
+<div class="row spread"><h2 id="stroke">Power</h2><small id="range"></small></div><p id="explain"></p>
+<div id="facts"></div>
+<div class="row spread" id="special"><button id="fuel">Fuel spray</button><button id="spark">Spark</button><button id="flame">Combustion</button></div>
+<p class="note" id="note"></p>
+</div>
+</div>
+</div>
+<dialog id="guide"><button id="dismiss">Close ×</button><div class=mono>Motorlab / Study guide</div><h2>From fuel to rotation</h2>
+<p>Start the engine to simulate cranking, ignition and idle. Turn the key to II, then press ENGINE START. Hold the accelerator to rev, slide up to ease off and release to return to idle. Turn the key back to 0 to stop. The simulator shares one control between the ignition key and the steering-wheel starter. Select a stroke or event to freeze the teaching view. The engine can keep running while you inspect a moment.</p>
+<h3>What moves what?</h3>
+<p>The starter turns the crankshaft before combustion takes over. Each connecting rod links a piston to an offset crankpin. Gas pressure drives the piston down and the rod turns the crankshaft. The flywheel and the other cylinders help carry the piston through the other strokes.</p>
+<p>Each camshaft turns once per two crankshaft turns. A cam pushes a valve open, then a spring closes it. This section shows one valve of each type to represent the pairs. Open Mechanism to see the eight pistons and 32 valves.</p>
+<h3>Two turns, four strokes</h3><ol>
+<li><b>0–180° · Intake</b> — The piston moves down from top dead centre (TDC). The pressure difference draws in air. A separate injector sprays petrol directly into the cylinder.</li>
+<li><b>180–360° · Compression</b> — The piston rises from bottom dead centre (BDC). With the valves shut, volume falls and pressure and temperature rise. Near TDC the plug ignites the mixture.</li>
+<li><b>360–540° · Power</b> — A flame spreads from the spark. Rapidly heating gases expand, pushing the piston down and doing work.</li>
+<li><b>540–720° · Exhaust</b> — The piston travels up with the exhaust valve open, expelling burnt gases. The next cycle starts at TDC.</li></ol>
+<h3>Read the instruments</h3>
+<p>This simulated 90° flat-plane V8 has a displacement of 4,497 cm³, a 94 mm bore, an 81 mm stroke and a 12.5:1 compression ratio. Each cylinder sweeps about 562 cm³. Its volume at BDC is 12.5 times the volume at TDC. That ratio describes volume, not pressure.</p>
+<p>At 6,000 rpm the crank turns 100 times a second. Each cylinder fires 50 times per second. The V8 produces 400 power events per second, one every 90° in this evenly spaced simulation. Mean piston speed equals twice the stroke in metres times rpm divided by 60. Road speed depends on gearing and tyre size.</p>
+<p>Starting selects RPM linked. Study speed shows one cycle in 12 seconds. RPM linked runs at real crank speed. At high RPM, the screen can skip revolutions or make rotation appear reversed. Pause or select Study to see individual ignition and flame effects. The numbers above the lesson use simulated crank rpm. Audio is synthesised. Idle, rev response, firing phases, injection, ignition advance, flame and flow are illustrative. The drawing exaggerates clearances and uses ideal valve timing without overlap. It is not a factory calibration.</p>
+<h3>Check your understanding</h3><div id="quiz"></div>
+<p>Independent educational simulation. Dimensions and operating values describe this model.</p></dialog>
+<script type="module">
+import {heroPaint} from '/utils/components/nav-icons.js'
+document.querySelector('.lab-paint').innerHTML=heroPaint()
+</script>
+<script type=module src="./app.js"></script></body></html>

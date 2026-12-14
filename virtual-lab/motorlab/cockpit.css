@@ -1,0 +1,39 @@
+#console #power,#console #boost,#lab .drive #start,#lab .drive #rev{
+ --size:78px;position:relative;flex:none;display:flex;flex-direction:column;justify-content:center;gap:0;align-items:center;
+ width:84px;height:auto;padding:0;color:#f4f5f7;background:none;border:0;box-shadow:none;
+ touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+ font:600 11px/14px Arial;letter-spacing:.1px;
+}
+#lab .drive #start,#lab .drive #rev{--size:90px;width:45%}
+#lab .drive{justify-content:space-around;gap:0;background:repeating-linear-gradient(125deg,#ffffff03 0 2px,transparent 2px 5px),linear-gradient(110deg,#0d1016,#25282d 52%,#0f1116);padding:8px 0 10px;border-radius:15px;border:1px solid #ffffff18;box-shadow:inset 0 1px 8px #0006}
+#ignition button svg,#lab .drive button svg{display:block;width:var(--size);height:var(--size);stroke:none;fill:none;overflow:visible;filter:drop-shadow(1px 4px 3px #0008)}
+#ignition button span,#lab .drive button span{padding-top:3px}
+:is(#ignition,.drive) button:focus-visible{outline:2px solid #ffcf89;outline-offset:3px}
+#console #boost:disabled,#lab .drive #rev:disabled{opacity:.72;cursor:default}
+.keyturn{transform-origin:50px 46px;transform:rotate(-52deg);transition:transform .36s cubic-bezier(.35,0,.15,1.2)}
+:is(.turning,.armedKey,.running) .keyturn{transform:rotate(52deg)}
+.starterface,.keyface{transform-origin:50px 46px;transition:opacity .18s,transform .18s}
+.starterface{opacity:0;transform:scale(.8)}
+.armedKey .starterface{opacity:1;transform:scale(1)}
+.armedKey .keyface{opacity:0}
+.armedKey button:active .starterface{transform:translateY(2px) scale(.94)}
+.armedKey :is(#start,#power) span{color:#ff9182}
+.footplate{transform-origin:50px 90px;transform:perspective(170px) rotateX(var(--tilt,0deg));transition:transform .12s ease-out}
+#console{bottom:13px;padding:8px 18px 11px}
+main section{--base:136px}
+#lab .throttle{display:none}
+@media(max-width:1050px){#console #power,#console #boost{--size:67px;width:70px}#console{padding:7px 11px}}
+@media(max-width:740px) and (orientation:portrait),(max-width:740px) and (min-height:541px){
+ main section{--base:177px}
+ #console{bottom:8px;padding:8px 12px;gap:7px}
+ #console #power,#console #boost{--size:69px;width:74px}
+ #lab .drive #start,#lab .drive #rev{--size:74px}
+}
+@media(max-height:540px) and (orientation:landscape){
+ main section{--base:84px}
+ #console{bottom:4px;padding:4px 9px}
+ #console #power,#console #boost{--size:52px;width:60px;font-size:10px;line-height:11px}
+ #lab .drive #start,#lab .drive #rev{--size:64px}
+ #ignition{gap:3px}
+}
+@media(prefers-reduced-motion:reduce){.keyturn,.starterface,.keyface,.footplate{transition:none}}
