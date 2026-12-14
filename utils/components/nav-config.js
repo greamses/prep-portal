@@ -187,6 +187,7 @@ const NAV_CONFIG = [
         icon: I.tools,
         description: "Smart study helpers",
         children: [
+          { text: "Anatomy Atlas", href: "/virtual-lab/anatomy/index.html", description: "Explore the human body in 3D" },
           { text: "MotorLab", href: "/virtual-lab/motorlab/index.html", description: "Assemble and run a 3D V8 engine" },
           { text: "Writing Evaluator", href: "/writing/index.html", description: "Grade essays with red pen feedback" },
           { text: "Theory Practice", href: "/theory-page/index.html", description: "AI-marked theory & essay questions" },
