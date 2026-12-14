@@ -2,8 +2,7 @@ const chunks={"feet":["feet0.txt"],"hands":["hands0.txt"],"body": ["body0.txt", 
 import * as T from './heart/lib/three.module.min.js'
 
 // Each collection is installed atomically. The procedural version stays usable on slow connections.
-async function decode(files,targets){
- const controller=new AbortController()
+async function decode(files,targets,controller){
  const timer=setTimeout(()=>controller.abort(),45000)
  let encoded
  try{
@@ -47,19 +46,48 @@ async function decode(files,targets){
  }
  return result
 }
-export function loader(parts,ears,update){
+// The two large overview upgrades replace their procedural geometry permanently.
+// Optional studies return to their original geometry when evicted.
+export function loader(parts,ears,update,spares=1){
  const targets=new Map(parts.map(p=>[p.name,p]))
  for(const p of Object.values(ears).flat())targets.set('ear:'+p.name,p)
- const pending=new Map()
- return function request(key){
-  if(!pending.has(key))pending.set(key,decode(chunks[key],targets).then(list=>{
+ const pending=new Map(),active=new Map()
+ const permanent=key=>key==='body'||key==='systems'
+ function request(key){
+  if(active.has(key)){
+   const saved=active.get(key)
+   active.delete(key);active.set(key,saved)
+   return Promise.resolve(true)
+  }
+  if(pending.has(key))return pending.get(key).promise
+  const job={controller:new AbortController()}
+  pending.set(key,job)
+  job.promise=decode(chunks[key],targets,job.controller).then(list=>{
+   if(pending.get(key)!==job)return null
+   const restore=permanent(key)?[]:list.map(([p])=>[p,p.geo])
    for(const [part,geo,rgb] of list)part.geo=[[geo,part.geo[0]?.[1]||'ffffff',rgb]]
+   active.set(key,restore)
    update(list.map(entry=>entry[0]),key)
    return true
   }).catch(error=>{
+   if(pending.get(key)!==job)return null
    console.warn('Keeping procedural anatomy',key,error)
    return false
-  }))
-  return pending.get(key)
+  }).finally(()=>{if(pending.get(key)===job)pending.delete(key)})
+  return job.promise
  }
+ request.ready=key=>active.has(key)
+ request.retain=keys=>{
+  for(const [key,job] of pending)if(!keys.has(key)){
+   pending.delete(key);job.controller.abort()
+  }
+  const unused=[...active.keys()].filter(key=>!keys.has(key)&&!permanent(key))
+  for(const key of unused.slice(0,Math.max(0,unused.length-spares))){
+   const removed=active.get(key)
+   for(const [part,geo] of removed){part.geo[0][0].dispose();part.geo=geo}
+   active.delete(key)
+   update(removed.map(([p])=>p),key)
+  }
+ }
+ return request
 }
