@@ -30,7 +30,7 @@ import { UI } from "/utils/components/ui-icons.js";
 import { mountExplorer, needCss, BOOK_SVG } from "/utils/components/file-explorer.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const NOT_BOOKS = ["circuit-bench"]; // kept on the same shelf, but not workbooks
+const NOT_BOOKS = ["circuit-bench", "maker-workshop"]; // kept on the same shelf, but not workbooks
 
 /** This page's workbook key: the folder the page lives in ("maths-workbook"). */
 export function workbookId() {

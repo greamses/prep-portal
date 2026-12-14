@@ -147,6 +147,7 @@ const NAV_CONFIG = [
           {
             text: "Machines",
             children: [
+              { text: "Maker Workshop", href: "/engineering/maker/" },
               { text: "Gears", href: "/engineering/gears/" },
               { text: "Levers", href: "/engineering/levers/" },
               { text: "Pulleys", href: "/engineering/pulleys/" },

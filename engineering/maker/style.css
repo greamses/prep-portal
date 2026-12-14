@@ -1,0 +1,20 @@
+/* Maker Workshop: the bench is the Circuit Bench's; these are its own few things. */
+.mk-card { margin-bottom: 1rem; }
+.mk-card p { margin: 0 0 0.5rem; font: 400 0.8rem/1.5 "JetBrains Mono", monospace; letter-spacing: 0; }
+.mk-card .cb-sub { font-size: 0.95rem; }
+.mk-card .mk-n { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.72rem; }
+.mk-why { padding: 0.45rem 0.55rem; background: #fff3c9; color: #2a2723; }
+.mk-card .mk-dash { padding: 0.4rem 0.55rem; background: #2a2723; color: #d8f5a2; font-weight: 700; white-space: pre; }
+.mk-nav { display: flex; align-items: center; gap: 0.6rem; }
+.mk-bar { flex: 1; height: 0.5rem; background: rgba(42, 39, 35, 0.12); }
+.mk-bar i { display: block; height: 100%; background: #69b96f; }
+.mk-nav .cb-pview:disabled { opacity: 0.3; }
+.mk-nav .cb-pview:not(:disabled) { background: #fde68a; }
+.cb-key[hidden] { display: none; }
+.cb-part[aria-pressed="true"] { background: #fde68a; }
+.cb-part.is-wanted { outline: 2px dashed #e8590c; outline-offset: 1px; animation: mk-want 1.2s ease-in-out infinite alternate; }
+@keyframes mk-want { to { outline-offset: 4px; } }
+@media (prefers-reduced-motion: reduce) { .cb-part.is-wanted { animation: none; } }
+.cb.is-driving .cb-rail--left { display: none; }
+@media (max-width: 759px) { .cb.is-driving .cb-key { width: 2rem; } }
+@media (max-width: 759px) { #tray.cb-tray { grid-template-columns: repeat(4, auto); } }
