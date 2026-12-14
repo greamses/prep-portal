@@ -1,50 +1,75 @@
-// Keep the original form values and change events, including keyboard navigation.
-let dismiss=()=>{}
+import {enhanceSelect} from '/utils/components/pp-select.js'
+
+// Keep the shared select in the top layer above transformed toolbars.
 export function enhance(s){
- if(s.dataset.enhanced)return
- s.dataset.enhanced='yes'
- const b=document.createElement('button')
- b.type='button';b.className='picker';b.setAttribute('aria-haspopup','listbox')
- const name=s.getAttribute('aria-label')||({mix:'Listen from',pace:'Teaching speed'})[s.id]
- s.after(b);s.classList.add('native')
+ const root=enhanceSelect(s)
+ if(!root)return
+ const trigger=root.querySelector('button'),menu=root.querySelector('.pp-select-menu')
+ const name=s.getAttribute('aria-label')||'Listen from'
+ trigger.setAttribute('aria-haspopup','listbox')
+ trigger.setAttribute('aria-expanded','false')
+ menu.setAttribute('role','listbox')
+ menu.setAttribute('aria-label',name)
+ menu.setAttribute('popover','manual')
  function sync(){
- b.textContent=s.selectedOptions[0]?.textContent||name
- b.setAttribute('aria-label',name===b.textContent?name:name+' · '+b.textContent);b.disabled=s.disabled
- b.setAttribute('aria-expanded','false')
+   trigger.setAttribute('aria-label',name===trigger.textContent?name:name+' · '+trigger.textContent)
+   if(trigger.disabled!==s.disabled)trigger.disabled=s.disabled
  }
- s.addEventListener('change',sync);s.sync=sync;sync()
- b.onclick=e=>{
- e.preventDefault();dismiss()
- const menu=document.createElement('div');menu.className='choices';menu.setAttribute('role','listbox');menu.setAttribute('aria-label',name)
- const host=s.closest('#mixer')||document.body;host.append(menu)
- b.setAttribute('aria-expanded','true')
- const close=()=>{menu.remove();document.removeEventListener('pointerdown',outside,true);window.removeEventListener('resize',close);document.removeEventListener('scroll',scroll,true);sync();dismiss=()=>{}}
- function scroll(e){if(!menu.contains(e.target))close()}
- function outside(e){if(!menu.contains(e.target))close()}
- dismiss=close
- for(let opt of s.options){
- const item=document.createElement('button');item.type='button';item.textContent=opt.textContent
- item.setAttribute('role','option');item.setAttribute('aria-selected',String(opt.selected))
- item.onclick=()=>{s.selectedIndex=opt.index;close();b.focus({preventScroll:true});s.dispatchEvent(new Event('change',{bubbles:true}))}
- menu.append(item)
+ s.sync=()=>{if(trigger.textContent!==s.selectedOptions[0]?.textContent.trim())s.value=s.value;sync()}
+ sync()
+ new MutationObserver(sync).observe(trigger,{childList:true,subtree:true})
+ new MutationObserver(sync).observe(s,{attributes:true,attributeFilter:['disabled']})
+ const close=()=>root.classList.remove('open')
+ let listeners
+ function place(){
+   const rect=trigger.getBoundingClientRect()
+   const above=rect.top>innerHeight-rect.bottom
+   const w=Math.min(innerWidth-16,Math.max(168,rect.width,menu.scrollWidth+12))
+   Object.assign(menu.style,{
+     width:w+'px',left:Math.max(8,Math.min(innerWidth-w-8,rect.right-w))+'px',
+     maxHeight:Math.min(260,(above?rect.top:innerHeight-rect.bottom)-12)+'px',
+     top:above?'auto':rect.bottom+5+'px',bottom:above?innerHeight-rect.top+5+'px':'auto'
+   })
  }
- const r=b.getBoundingClientRect(),w=Math.min(innerWidth-20,Math.max(176,r.width,menu.scrollWidth+18))
- menu.style.width=w+'px';menu.style.left=Math.max(10,Math.min(innerWidth-w-10,r.right-w))+'px'
- const above=r.top>innerHeight-r.bottom
- menu.style.maxHeight=Math.max(80,Math.min(330,(above?r.top:innerHeight-r.bottom)-18))+'px'
- menu.style[above?'bottom':'top']=(above?innerHeight-r.top+7:r.bottom+7)+'px'
- menu.onkeydown=e=>{
- if(!['ArrowDown','ArrowUp','Escape','Tab','Home','End'].includes(e.key))return
- e.stopPropagation()
- if(e.key==='Escape'||e.key==='Tab'){close();b.focus();return}
- e.preventDefault()
- const n=menu.children.length,i=[...menu.children].indexOf(document.activeElement)
- menu.children[e.key==='Home'?0:e.key==='End'?n-1:(i+(e.key==='ArrowDown'?1:n-1))%n].focus()
- }
- menu.children[Math.max(0,s.selectedIndex)]?.focus({preventScroll:true})
- menu.scrollTop=Math.max(0,s.selectedIndex*40-80)
- document.addEventListener('pointerdown',outside,true);window.addEventListener('resize',close);document.addEventListener('scroll',scroll,true)
- }
+ new MutationObserver(()=>{
+   const open=root.classList.contains('open')&&root.isConnected
+   trigger.setAttribute('aria-expanded',String(open))
+   listeners?.abort()
+   if(!open){menu.hidePopover();return}
+   for(const item of menu.children){
+     item.tabIndex=-1
+     item.setAttribute('role','option')
+     item.setAttribute('aria-selected',String(item.classList.contains('active')))
+   }
+   menu.showPopover()
+   place()
+   const selected=menu.querySelector('.active')||menu.firstElementChild
+   selected?.focus({preventScroll:true})
+   selected?.scrollIntoView({block:'nearest'})
+   listeners=new AbortController()
+   const options={signal:listeners.signal}
+   window.addEventListener('resize',close,options)
+   document.addEventListener('pointerdown',e=>{if(!root.contains(e.target))close()},{...options,capture:true})
+   document.addEventListener('scroll',e=>{if(!menu.contains(e.target))close()},{...options,capture:true})
+ }).observe(root,{attributes:true,attributeFilter:['class']})
+ menu.addEventListener('click',()=>trigger.focus({preventScroll:true}))
+ root.addEventListener('keydown',e=>{
+   const open=root.classList.contains('open')
+   if(!open){
+     if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();trigger.click()}
+     return
+   }
+   e.stopPropagation()
+   if(e.key==='Tab'){close();trigger.focus();return}
+   e.preventDefault()
+   if(e.key==='Escape'){close();trigger.focus();return}
+   if(e.key==='Enter'||e.key===' '){if(menu.contains(e.target))e.target.click();return}
+   const items=[...menu.children],i=items.indexOf(document.activeElement),n=items.length
+   const next={Home:0,End:n-1,ArrowDown:(i+1)%n,ArrowUp:(i+n-1)%n}[e.key]
+   items[next]?.focus()
+ })
 }
 document.querySelectorAll('select').forEach(enhance)
-document.querySelector('#mixer').addEventListener('toggle',()=>dismiss())
+document.querySelector('#mixer').addEventListener('toggle',e=>{
+ if(e.newState==='closed')e.target.querySelector('.pp-select')?.classList.remove('open')
+})

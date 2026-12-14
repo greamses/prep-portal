@@ -1,3 +1,4 @@
+import {icon} from "./icons.js"
 import {installControls} from "./cockpit.js"
 import {clink,sound,quiet,tickSound} from './audio.js'
 import {advance} from './timing.js'
@@ -31,7 +32,7 @@ function sync(){
  $('#facts').innerHTML=''
  }
  $('#note').textContent=(paused?'Study frame paused':+$('#pace').value===0?'Crankshaft linked to live RPM':(720/+$('#pace').value).toFixed(1)+' s per teaching cycle')+' · '+(run?'Simulated RPM shown above.':'Engine off. Preview any stroke.')
- $('#pauseLab').textContent=paused?'▶':'Ⅱ'
+ $('#pauseLab').innerHTML=icon(paused?'play':'pause')
  $('#zoomLab').textContent=zoom?'Full stroke':'Chamber +'
  $('#labels').classList.toggle('lit',labels)
 }

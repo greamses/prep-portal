@@ -9,8 +9,7 @@ import {OrbitControls} from './orbit.js'
 import {RoomEnvironment} from './room.js'
 import {cylinders,parts,groups,moves,root,batches,vec,build} from './engine.js'
 const $=s=>document.querySelector(s),els=s=>[...document.querySelectorAll(s)],canvas=$('canvas'),aside=$('aside'),detail=$('#details'),bar=$('#bar'),tree=$('#tree'),query=$('#query'),status=$('#status')
-const icons={cam:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',hand:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',cycle:'M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6',cube:'M12 2 3 7v10l9 5 9-5V7L12 2M3 7l9 5 9-5M12 12v10',layers:'M12 2 2 7l10 5 10-5-10-5M2 12l10 5 10-5M2 17l10 5 10-5',gear:'M3 13h5l3-9 4 16 3-9h4',reset:'M3 4v6h6M3 10a9 9 0 1 1 2 8',full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',menu:'M3 5h18M3 12h18M3 19h18',fold:'M6 9l6-6 6 6M6 15l6 6 6-6',search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',eye:'M2 12Q12-3 22 12 12 27 2 12M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',off:'M3 3l18 18M3 10l-1 2q5 8 13 6M8 6q8-3 14 6l-3 4',plus:'M12 4v16M4 12h16',minus:'M4 12h16',fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',spin:'M17 9l4 4 2-5M21 13C22 4 2 4 2 12q0 6 13 6',info:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 11v5m0-9v.6',right:'M9 6l6 6-6 6',down:'M6 9l6 6 6-6',play:'M6 4l13 8-13 8z',pause:'M8 5v14M16 5v14',x:'M5 5l14 14M19 5 5 19'}
-const icon=n=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icons[n]+'"/></svg>'
+import {icon} from "./icons.js"
 els('[data-i]').forEach(b=>b.insertAdjacentHTML('afterbegin',icon(b.dataset.i)))
 let mode=0,spread=0,angle=0,scaleRPM=1,speed=12,playing=false,selected=null,isolated=null,hidden=new Set,expanded=new Set,dirty=true,style=true,renderer,controls,ready=false
 const scene=new T.Scene,camera=new T.PerspectiveCamera(31,1,1,18000),ray=new T.Raycaster,point=new T.Vector2,all=()=>Object.values(groups)
@@ -231,7 +230,7 @@ function enter(item,manual=false,fromBack=false){
  if(item===full)task.order=all().slice().sort((a,b)=>priority(a)-priority(b)).map(g=>tiles.find(t=>t.list===g.list||t.list[0].g===g))
  }
  study.amount=study.amount??1
- topBox.innerHTML='<button id=upLevel>← Back</button><div><h2></h2><small></small></div>'
+ topBox.innerHTML='<button id=upLevel>'+icon('back')+' Back</button><div><h2></h2><small></small></div>'
  topBox.querySelector('h2').textContent=item.name
  topBox.querySelector('small').textContent=task?'Drag to fit · Tighten fasteners':item.list.length===1?'Individual component':item.list.length+' parts · Zoom or tap to open a section'
  $('#upLevel').onclick=backLevel

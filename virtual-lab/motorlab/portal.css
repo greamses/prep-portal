@@ -1,6 +1,7 @@
 /* Keep the portal defaults below the simulator's positioning and interactions. */
 @import url("/utils/components/theme.css") layer(prep);
 @import url("/utils/components/components.css");
+@import url("/utils/components/select.css");
 body {
   --ink: inherit;
   --paper: var(--bg);
@@ -50,7 +51,7 @@ section .title {isolation:isolate;padding:19px 21px;--pp-paper:color-mix(in srgb
 .title h1 {font:900 clamp(28px,2.65vw,45px)/1.1 var(--font-display);letter-spacing:-.055em;margin:6px 0 9px}
 .title p,#benchTop small {font-family:var(--font-mono);color:var(--dim)}
 .title p {margin:0;padding-top:7px;border-top:1px dashed var(--dim);font-size:11px;letter-spacing:0;max-width:180px}
-#angles,#state,#upLevel,#benchTop .picker,.choices,#mixer .choices,main aside,#details,#mixer,dialog#guide {
+#angles,#state,#upLevel,#benchTop .picker,main aside,#details,#mixer,dialog#guide {
   background:var(--panel);color:var(--ink);border:var(--border-subtle);box-shadow:var(--shadow-md)
 }
 #angles,#upLevel {border-radius:9px}
@@ -92,9 +93,7 @@ body[data-mode] #practice,#mobile {
 #tree .row,main aside #head,main aside footer {border-color:color-mix(in srgb,var(--ink) 15%,transparent)}
 main aside .search,main aside #shut {background:var(--surface-secondary);color:var(--ink);border:var(--border-subtle)}
 main aside #query,#tree button {color:var(--ink);background:transparent}
-#tree .row:hover,#tree .chosen,.choices button:hover,.choices button:focus,#mixer .choices button:focus {background:var(--surface-secondary)}
-.choices button,#mixer .choices button {color:var(--ink);background:var(--panel)}
-.choices button[aria-selected=true],#mixer .choices button[aria-selected=true] {background:var(--accent-primary);color:var(--text-on-accent)}
+#tree .row:hover,#tree .chosen {background:var(--surface-secondary)}
 /* Keep the high-contrast cutaway and mechanical controls on their own dark surfaces. */
 #bench {background:radial-gradient(ellipse,#353246,#151321 80%);color:white}
 #lab .labtitle .mono {color:var(--accent-primary);font-family:var(--font-mono)}
@@ -184,3 +183,52 @@ main aside #query,#tree button {color:var(--ink);background:transparent}
 @media(min-width:741px) and (min-height:541px){
  body[data-mode="1"] .title p {max-width:none;font-size:10px}
 }
+
+/* Sticker artwork, scoped away from the physical key, pedal and hand tools. */
+svg.motor-icon {stroke:none;fill:none;pointer-events:none;width:20px;height:20px}
+.tools svg.motor-icon,header .row svg.motor-icon {width:23px;height:23px}
+#sound.muted svg {filter:grayscale(1);opacity:.6}
+.tools button.active,#angles #pan.active,#console .bar button.play {
+ background:color-mix(in srgb,var(--accent-secondary) 20%,var(--surface-primary))
+}
+#tree svg.motor-icon {width:16px;height:16px}
+#angles .motor-icon,header nav .motor-icon {display:block}
+@media(max-width:1090px){
+ header nav .motor-icon,#angles .motor-icon {display:none}
+}
+@media(min-width:1091px){
+ header nav button.pp-sticky {gap:5px;padding-inline:10px}
+}
+@media(max-width:740px),(max-height:540px){
+ .tools svg.motor-icon,header .row svg.motor-icon {width:19px;height:19px}
+}
+#upLevel {gap:4px}
+#upLevel .motor-icon {width:16px;height:16px}
+.pp-select {width:auto;min-width:0}
+select[hidden]+.pp-select {display:none}
+:is(#console,#angles,#mixer,#benchTop,#benchBottom,#readout) .pp-select button.pp-select-trigger {
+ font:var(--weight-bold) 12px var(--font-mono);
+ background:var(--bg);color:var(--ink);border:var(--border-subtle);
+ border-radius:var(--radius-sm);gap:6px;padding:6px 9px;min-height:30px;
+}
+.pp-select-trigger span {overflow:hidden;text-overflow:ellipsis}
+#angles .pp-select-chevron {display:block}
+:is(#console,#angles,#mixer,#benchTop,#benchBottom,#readout) .pp-select:is(.open,:hover) button.pp-select-trigger {
+ background:var(--surface-secondary)
+}
+.pp-select .pp-select-menu[popover] {
+ position:fixed;inset:auto;margin:0;width:max-content;max-width:calc(100vw - 16px);
+ overscroll-behavior:contain;white-space:normal;text-align:left;line-height:1.35
+}
+.pp-select .pp-select-item {flex:none;overflow-wrap:anywhere;font-size:14px}
+.pp-select .pp-select-item:focus-visible,.pp-select .pp-select-trigger:focus-visible {
+ outline:2px solid var(--ink);outline-offset:-2px
+}
+#benchBottom .pp-select {max-width:min(240px,43vw)}
+@media(max-width:850px),(max-height:540px){
+ :is(#console,#angles,#mixer,#benchTop,#benchBottom,#readout) .pp-select button.pp-select-trigger {
+  font-size:11px;padding:4px 6px;gap:4px;min-height:26px
+ }
+ #angles {padding-inline:5px}
+}
+#benchTop .pp-select {flex:none;max-width:34vw;margin-left:auto}
