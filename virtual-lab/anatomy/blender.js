@@ -1,4 +1,4 @@
-const chunks={"body": ["body0.txt", "body1.txt"], "systems": ["systems0.txt", "systems1.txt", "systems2.txt"], "pinna": ["pinna0.txt", "pinna1.txt"], "heart": ["heart0.txt", "heart1.txt", "heart2.txt"], "studies": ["studies0.txt", "studies1.txt"], "face": ["face0.txt"]}
+const chunks={"hands":["hands0.txt"],"body": ["body0.txt", "body1.txt"], "systems": ["systems0.txt", "systems1.txt", "systems2.txt"], "pinna": ["pinna0.txt", "pinna1.txt"], "heart": ["heart0.txt", "heart1.txt", "heart2.txt"], "studies": ["studies0.txt", "studies1.txt"], "face": ["face0.txt"]}
 import * as T from './heart/lib/three.module.min.js'
 
 // Each collection is installed atomically. The procedural version stays usable on slow connections.
