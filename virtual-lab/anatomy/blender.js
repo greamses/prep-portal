@@ -47,20 +47,19 @@ async function decode(files,targets){
  }
  return result
 }
-export async function install(parts,ears,update){
+export function loader(parts,ears,update){
  const targets=new Map(parts.map(p=>[p.name,p]))
  for(const p of Object.values(ears).flat())targets.set('ear:'+p.name,p)
- const ready=new Set()
- async function load(keys){
-  for(const key of keys){
-   try{
-    const list=await decode(chunks[key],targets)
-    for(const [part,geo,rgb] of list)part.geo=[[geo,part.geo[0]?.[1]||'ffffff',rgb]]
-    ready.add(key)
-    update(list.map(entry=>entry[0]),key)
-   }catch(error){console.warn('Keeping procedural anatomy',key,error)}
-  }
+ const pending=new Map()
+ return function request(key){
+  if(!pending.has(key))pending.set(key,decode(chunks[key],targets).then(list=>{
+   for(const [part,geo,rgb] of list)part.geo=[[geo,part.geo[0]?.[1]||'ffffff',rgb]]
+   update(list.map(entry=>entry[0]),key)
+   return true
+  }).catch(error=>{
+   console.warn('Keeping procedural anatomy',key,error)
+   return false
+  }))
+  return pending.get(key)
  }
- await Promise.all([load(['pinna','face','studies']),load(['body','systems','heart'])])
- return ready
 }
