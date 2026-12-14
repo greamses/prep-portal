@@ -91,7 +91,7 @@ $('count').textContent='EYE STRUCTURES'
 for(let p of group)button(list,p.name,()=>cut(p),sel===p)
 }
 import {areas,elbow,muscles,regions,parts,systems,colors,heart,V} from './body.js'
-import {merge,world,detail,notes} from './scenes.js'
+import {merge,world,detail,notes} from './scenes.js?v=2'
 import {raster} from './render.js'
 const $=id=>document.getElementById(id),cv=document.querySelector('canvas'),ctx=cv.getContext('2d'),side=document.querySelector('aside'),article=document.querySelector('article'),dialog=document.querySelector('dialog')
 let region='Full skeleton'
@@ -122,7 +122,7 @@ function invalidate(){if(!frame)frame=requestAnimationFrame(draw)}
 function draw(){
 frame=0
 rect=cv.getBoundingClientRect()
-let w=rect.width,h=rect.height,r=Math.min(devicePixelRatio,1.65,1200/Math.max(w,h))
+let w=rect.width,h=rect.height,r=Math.min(devicePixelRatio,lite?1:1.65,maxPixels/Math.max(w,h))
 let W=Math.round(w*r),H=Math.round(h*r)
 if(W<1||H<1)return
 if(!pic||W!==cv.width||H!==cv.height){cv.width=W;cv.height=H;depth=new Float32Array(W*H);pic=ctx.createImageData(W,H)}
@@ -138,11 +138,24 @@ M.multiply(new T.Matrix4().makeTranslation(0,0,-z))
 }else{
 M.multiply(new T.Matrix4().makeTranslation(-center.x,-center.y,-center.z))
 M.elements[12]+=pan[0]/k;M.elements[13]-=(pan[1]-5)/k}
-raster(mesh,M.elements,pic.data,depth,W,H,k*r,sel===face[0]||mode==='earDetail'?undefined:sel?.id)
+raster(mesh,M.elements,pic.data,depth,W,H,k*r,mode==='detail'?target:sel===face[0]||mode==='earDetail'?undefined:sel?.id)
 ctx.putImageData(pic,0,0)
 $('percent').textContent=Math.round(zoom*100)+'%'
 $('status').hidden=true
 let pins=$('pins');pins.replaceChildren()
+if(mode==='detail'){
+ const i=mesh.ids.indexOf(target)
+ if(i>=0){
+  let end=i+1
+  while(mesh.ids[end]===target)end++
+  const point=new T.Box3().setFromArray(mesh.xyz.subarray(i*3,end*3)).getCenter(new T.Vector3()).applyMatrix4(M)
+  const dot=document.createElement('span')
+  dot.style.cssText='position:absolute;pointer-events:none;width:13px;height:13px;border:3px solid white;border-radius:50%;background:#d03d21;box-shadow:0 0 0 2px #572110;transform:translate(-50%,-50%)'
+  dot.style.left=w/2+point.x*k+'px';dot.style.top=h/2-point.y*k+'px'
+  pins.append(dot)
+ }
+ return
+}
 if(!labels||mode!=='body'||Math.abs(yaw)>.48||Math.abs(pitch)>.45||zoom>1.75)return
 let svg=document.createElementNS('http://www.w3.org/2000/svg','svg');pins.append(svg)
 let rows=sys?shown.filter(x=>!x.name.includes('tooth')&&!x.name.includes('phalanx')&&!x.name.includes('thoracic nerve')&&!x.name.includes('Vertebra')):keyParts.map(by)
@@ -163,6 +176,98 @@ arr.push(Y);b.style.top=Y+'px';b.style[right?'right':'left']='13px'
 svg.innerHTML+='<path d="M'+edge+' '+Y+' H'+(x+(edge-x)*.31)+' L'+x+' '+y+'" stroke="var(--text-secondary)" fill="none"/><circle cx="'+x+'" cy="'+y+'" r="4" fill="#'+colors[p.sys]+'" stroke="white"/>'
 }}
 function reset(){yaw=pitch=0;zoom=1;pan=[0,0];$('progress').value=20;invalidate()}
+const qualityNames=['Auto','Lite','Standard','Ultra']
+let preference='Auto'
+try{
+ const saved=localStorage.getItem('atlas-quality')
+ if(qualityNames.includes(saved))preference=saved
+}catch{}
+const quality=preference==='Auto'?(navigator.deviceMemory<=4||navigator.hardwareConcurrency<=4?'Lite':'Standard'):preference
+const lite=quality==='Lite'
+const maxPixels=lite?760:quality==='Ultra'?1600:1200
+function qualityMenu(a){
+ const menu=document.createElement('select')
+ menu.setAttribute('aria-label','Drawing quality')
+ for(const q of qualityNames)menu.add(new Option('Quality · '+q+(q==='Auto'?' ('+quality+')':''),q,false,q===preference))
+ menu.onchange=()=>{
+  try{localStorage.setItem('atlas-quality',menu.value);location.reload()}
+  catch{menu.value=preference;alert('Enable site storage to save drawing quality.')}
+ }
+ a.append(menu)
+ const note=document.createElement('small')
+ note.textContent='Changing quality reloads the atlas. Lite uses a simpler overview and loads close-ups on demand.'
+ a.append(note)
+}
+let requestMesh,heartFallback=false
+async function requestLayer(key){
+ if(!requestMesh)return
+ if(!await requestMesh(key)&&key==='heart'&&!heartFallback){
+  heartFallback=true
+  try{heart(await loadModel('whole'));updateGeometry([by('Heart')])}catch{}
+ }
+}
+function demand(){
+ if(!requestMesh)return
+ if(mode==='face'||sel?.face){requestLayer('pinna');requestLayer('face')}
+ if(mode==='hearing'||mode==='earDetail'||sel?.name.endsWith('outer ear'))requestLayer('pinna')
+ if(['mouth','tooth','ocular','hearing','earDetail'].includes(mode))requestLayer('studies')
+ if(sel?.mode==='heart'||sys===3)requestLayer('heart')
+ if(sys===2||sel?.bundle)requestLayer('systems')
+ if(sys&&![2,3].includes(sys)&&!['hearing','earDetail','ocular','mouth','tooth'].includes(mode))requestLayer('body')
+}
+async function enhance(){
+ try{
+  if(typeof DecompressionStream!=='undefined'){
+   const {loader}=await import('./blender.js?v=2')
+   requestMesh=loader(parts,ears,updateGeometry)
+  }
+ }catch(error){console.warn('Blender assets unavailable',error)}
+ requestMesh??=async()=>false
+ demand()
+ if(!lite){
+  for(const key of ['body','systems','pinna','face','heart'])await requestLayer(key)
+  if(quality==='Ultra')await requestLayer('studies')
+ }
+}
+let targets=[],target=0,isolated=false
+function buildStudy(){
+ const entries=detail(sel,lite)
+ targets=entries.map(({id,kind,number,parent})=>({id,kind,number,parent}))
+ target=0;isolated=false
+ return merge(entries)
+}
+function studyControls(a){
+ const read=document.createElement('small')
+ read.setAttribute('aria-live','polite')
+ const range=document.createElement('input')
+ range.type='range';range.min=1;range.max=targets.length;range.value=1
+ range.style.cssText='grid-column:1/-1;width:100%;margin:8px 0;accent-color:#cb5644'
+ range.setAttribute('aria-label','Example number')
+ a.append(read,range)
+ button(a,'Previous',()=>selectExample(target>1?target-1:targets.length))
+ button(a,'Next',()=>selectExample(target%targets.length+1))
+ const isolate=button(a,sel.tree?'Trace route':'Isolate bundle',()=>{
+  isolated=!isolated;reset();selectExample(target||1,true)
+ })
+ const parent=sel.tree?button(a,'Up one branch',()=>selectExample(targets[target-1].parent)):null
+ range.oninput=()=>selectExample(+range.value)
+ function selectExample(id,rebuild=false){
+  target=id
+  const t=targets[id-1]
+  range.value=id
+  read.textContent=t.kind+' '+t.number+' · Example '+id+' of '+targets.length+' in '+sel.name+'. '+(t.kind==='Air sac'?'Oxygen passes through the thin wall into blood.':t.kind==='Airway'?'Air moves through branching tubes.':'A fascicle is a group of muscle fibres.')
+  range.setAttribute('aria-valuetext',t.kind+' '+t.number)
+  if(parent)parent.disabled=!t.parent
+  isolate.textContent=isolated?'Show all examples':sel.tree?'Trace route':'Isolate bundle'
+  if(isolated||rebuild){
+   const route=new Set()
+   for(let i=id;i;i=targets[i-1].parent)route.add(i)
+   mesh=merge(detail(sel,lite,i=>!isolated||route.has(i)))
+  }
+  invalidate()
+ }
+ selectExample(1)
+}
 function choose(i){region=i===2?'All muscles':'Full skeleton';sys=i;sel=null;mode='body';reset();refresh()}
 function pick(p){if(p.ear)return openEar(p);if(p.oral)return oral(p);if(p.face){if(mode!=='face')reset();mode='face';sel=p;refresh();return}if(p.ocular)return cut(p);if((sys===1||sys===2)&&!sets()[region]?.includes(p))region=p.region;sel=p;mode='focus';reset();refresh()}
 function refresh(){
@@ -170,12 +275,12 @@ if(earTimer&&(mode!=='hearing'||ears[sel.ear].indexOf(sel)>=8)){clearInterval(ea
 side.classList.remove('open');article.scrollTop=0
 shown=(sys===1||sys===2)?sets()[region]:parts.filter(p=>sys?p.sys===sys&&!p.ocular&&!p.oral&&!p.ear:p.show&&!covered(p)||p===sel)
 let inside=mode==='inside',body=mode==='body'
-mesh=mode==="mouth"||mode==="hearing"?null:merge(mode==='face'?face:body?shown:mode==='detail'?[detail(sel)]:inside?[world(sel.mode)]:[sel],inside)
+mesh=mode==='detail'?buildStudy():mode==="mouth"||mode==="hearing"?null:merge(mode==='face'?face:body?shown:inside?[world(sel.mode)]:[sel],inside)
 if(mesh){mesh.faceStart=face[0].id;mesh.faceEnd=face.at(-1).id}
 $('walk').hidden=!inside;$('dock').hidden=inside;$('labels').hidden=!body
 $('category').textContent=inside?'ILLUSTRATIVE INTERIOR':mode==='detail'?'GENERATED DETAIL':sel?systems[sel.sys].toUpperCase():'INTERACTIVE ATLAS'
 $('title').textContent=sel?.name||((sys===1||sys===2)?region:sys?systems[sys]:'Human body')
-$('desc').textContent=inside?notes[sel.mode]+' Drag to look around. Slide Travel to move.':mode==='detail'?(sel.tree?'4,094 airway segments and 2,048 air sacs in a simplified branching pattern.':'A teaching model of 72 muscle bundles. Rotate to see how they lie alongside one another.'):sel?.text||(sys===1?"Choose a region below or tap a bone. Shapes and positions are approximate. Blue cartilage is shown for context.":"")||'Select a structure to inspect it. Drag to rotate, then scroll or pinch to zoom.'
+$('desc').textContent=inside?notes[sel.mode]+' Drag to look around. Slide Travel to move.':mode==='detail'?(sel.tree?'4,094 airway segments and 2,048 air sacs in a simplified branching pattern. Tap or use the slider to trace one path.':'A teaching model of 72 muscle bundles. Tap a bundle or move the slider to inspect it.'):sel?.text||(sys===1?"Choose a region below or tap a bone. Shapes and positions are approximate. Blue cartilage is shown for context.":"")||'Select a structure to inspect it. Drag to rotate, then scroll or pinch to zoom.'
 let a=$('actions');a.replaceChildren()
 function view(title,m){button(a,title,()=>{mode=m;reset();refresh()})}
 if(mode==='mouth'||mode==='hearing'){}else if(mode==='earDetail'){
@@ -192,6 +297,7 @@ if(mode==='mouth'||mode==='hearing'){}else if(mode==='earDetail'){
 }else if(mode==='face'){portrait(a)}else if(mode==="ocular"){}else if(sel){
 if(/ (outer ear|malleus|incus|stapes)$/.test(sel.name))button(a,'Ear cutaway',()=>openEar(ears[sel.name.split(' ')[0]].find(p=>p.name===sel.name)))
 if(sel.mode==="eye")button(a,"Eye cutaway",()=>cut(eyes[sel.name.split(" ")[0]][0]))
+if(mode==='detail')studyControls(a)
 if(mode==='motion'){
 $('title').textContent='Bending the elbow'
 $('desc').textContent='Move the slider to bend the arm. The red biceps shortens as the blue triceps lengthens. Colours identify muscles. This simplified hinge shows approximate tendon paths and omits other muscles.'
@@ -207,6 +313,8 @@ button(a,'All systems',()=>choose(0))
 }else if(sys>2||!sys){if(!sys)button(a,'Explore the face',()=>pick(face[0]));if(sys===7||!sys)button(a,'Ear cutaway',()=>openEar(ears.Right[0]));if(sys===5||!sys)button(a,'Mouth & teeth',()=>oral());button(a,'Explore the heart',()=>pick(by('Heart')));button(a,'Explore the eye',()=>pick(by('Left eye')))}
 if(mode!=='mouth'&&mode!=="ocular"&&sys===2&&!sel){button(a,"Try elbow movement",()=>{sel=by(region.startsWith("Left")?"Left biceps brachii":"Right biceps brachii");region=sel.region;mode="motion";reset();yaw=1.35;refresh()});$("desc").textContent="Choose a region or move the elbow. Muscle shapes and attachments are simplified."}
 if(mode!=="ocular"&&(sys===1||sys===2))regionMenu(a)
+if(mode==='body'&&!sys&&!sel)qualityMenu(a)
+demand()
 let list=$('index');list.replaceChildren()
 $('count').textContent=sys?((sys===7||sys===5)?parts.filter(x=>x.sys===sys).length:shown.length)+' ENTRIES':'FEATURED STRUCTURES'
 if(mode==='earDetail'){$('count').textContent='EAR STRUCTURES';for(let p of ears[sel.ear])button(list,p.name,()=>{sel=p;reset();refresh()},sel===p)}else if(mode==="hearing")earView(a,list);else if(mode==="mouth")dentalView(a,list);else if(mode==='face'){$('count').textContent='FACIAL FEATURES';for(let p of face)button(list,p.name,()=>pick(p),sel===p)}else if(mode==="ocular")optics(a,list);else for(let p of (sys===7||sys===5)?parts.filter(x=>x.sys===sys):sys?shown:[...keyParts.map(by),by('Left eye'),by('Left kidney'),by('Right femur'),by('Left bronchial tree')])button(list,p.name,()=>pick(p),p===sel)
@@ -241,12 +349,16 @@ if(old){scale(span()/old);pan[0]+=dx/2;pan[1]+=dy/2}
 else if(e.shiftKey){pan[0]+=dx;pan[1]+=dy}
 else{yaw+=dx*.01;pitch=Math.max(-1.53,Math.min(1.53,pitch+dy*.01))}
 invalidate()}
-cv.onpointerup=e=>{fingers.delete(e.pointerId);if(moved||(mode!=="body"&&mode!=="ocular"&&mode!=="face"&&mode!=="mouth"&&mode!=="hearing")||!mesh.hit)return
+cv.onpointerup=e=>{fingers.delete(e.pointerId);if(moved||(mode!=="body"&&mode!=="ocular"&&mode!=="face"&&mode!=="mouth"&&mode!=="hearing"&&mode!=="detail")||!mesh.hit)return
 let id=mesh.hit[Math.floor(e.offsetY*cv.height/rect.height)*cv.width+Math.floor(e.offsetX*cv.width/rect.width)]
+if(mode==='detail'){
+ if(id){const slider=$('actions').querySelector('input[type=range]');slider.value=id;slider.oninput()}
+ return
+}
 if(id&&mode==="hearing")openEar(ears[sel.ear].find(p=>p.id===id));else if(id&&parts[id-1])pick(parts[id-1])}
 cv.onpointercancel=e=>fingers.delete(e.pointerId)
 $('guide').onclick=()=>{
-$('content').innerHTML='<h2>Atlas guide</h2><p>Choose a system or search by name. Open Mouth &amp; teeth to compare the arches and reveal tooth roots. Choose Explore the face to rotate the head, identify features and open related anatomical views. Select an eye and choose Eye cutaway to follow light. Drag to turn, pinch to zoom, and use two fingers or Shift-drag to pan. Left and right refer to the person shown.</p><p>The overview removes some outer structures to reveal deeper ones. Use a system or search to see hidden parts. Heart Lab includes the four-chamber cutaway and blood flow.</p><h3>What the counts mean</h3><p>'+parts.length+' entries include individual bones, organ groups and samples. The two bronchial models generate 8,188 branches and 4,096 air sacs. '+muscles.filter(x=>x.bundle).length+' muscle models show '+(72*muscles.filter(x=>x.bundle).length).toLocaleString('en-US')+' fascicles. These are illustrative repetitions, with no claim to exact biological counts.</p><p>The atlas loads Blender meshes in stages. If a download fails, the simpler model stays available. Choose Explore the face, then Inspect outer ear to study its folds.</p><p>This classroom model uses approximate shapes and positions. Interior scenes are enlarged examples shared by tissue type. Systems are incomplete, including the skin sample and selected female reproductive organs. No clinical review has been performed.</p><a href="https://www.nidcd.nih.gov/health/how-do-we-hear">Hearing reference</a> · <a href="https://my.clevelandclinic.org/health/body/24655-teeth">Tooth anatomy</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK535414/">Thoracic wall reference</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK482452/">Heart reference</a> · <a href="heart/lib/three-LICENSE.txt">Three.js</a>';dialog.showModal()}
+$('content').innerHTML='<h2>Atlas guide</h2><p>Choose a system or search by name. Open Mouth &amp; teeth to compare the arches and reveal tooth roots. Choose Explore the face to rotate the head, identify features and open related anatomical views. Select an eye and choose Eye cutaway to follow light. Drag to turn, pinch to zoom, and use two fingers or Shift-drag to pan. Left and right refer to the person shown.</p><p>The overview removes some outer structures to reveal deeper ones. Use a system or search to see hidden parts. Heart Lab includes the four-chamber cutaway and blood flow.</p><h3>What the counts mean</h3><p>'+parts.length+' entries include individual bones, organ groups and samples. The two bronchial models generate 8,188 branches and 4,096 air sacs. '+muscles.filter(x=>x.bundle).length+' muscle models show '+(72*muscles.filter(x=>x.bundle).length).toLocaleString('en-US')+' fascicles. Use the slider or tap a sample to inspect one example. Trace route follows the path back towards the main airway. The red dot marks the selected example, even behind other structures. These are illustrative repetitions, with no claim to exact biological counts.</p><p>The atlas loads Blender meshes in stages. If a download fails, the simpler model stays available. Choose Explore the face, then Inspect outer ear to study its folds.</p><p>This classroom model uses approximate shapes and positions. Interior scenes are enlarged examples shared by tissue type. Systems are incomplete, including the skin sample and selected female reproductive organs. No clinical review has been performed.</p><a href="https://www.nidcd.nih.gov/health/how-do-we-hear">Hearing reference</a> · <a href="https://my.clevelandclinic.org/health/body/24655-teeth">Tooth anatomy</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK535414/">Thoracic wall reference</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK482452/">Heart reference</a> · <a href="heart/lib/three-LICENSE.txt">Three.js</a>';dialog.showModal()}
 let questions=[['Which vessel carries blood from the left ventricle?','Aorta','Venae cavae','Trachea'],['Where does oxygen enter blood from air?','Right lung','Stomach','Liver'],['Which organ makes bile?','Liver','Gallbladder','Heart'],['Which structure carries signals from the retina?','Left optic nerve','Left ear','Left radius'],['Which bone is in the thigh?','Right femur','Right humerus','Right tibia']]
 let qi=0
 function quiz(){
@@ -273,16 +385,6 @@ function updateGeometry(changed){
  mesh.portrait=['face','mouth','hearing','earDetail'].includes(mode)
  mesh.faceStart=face[0].id;mesh.faceEnd=face.at(-1).id
  invalidate()
-}
-async function enhance(){
- try{
-  if(typeof DecompressionStream!=='undefined'){
-   const {install}=await import('./blender.js')
-   const ready=await install(parts,ears,updateGeometry)
-   if(ready.has('heart'))return
-  }
- }catch(error){console.warn('Blender assets unavailable',error)}
- try{heart(await loadModel('whole'));updateGeometry([by('Heart')])}catch{}
 }
 enhance()
 
