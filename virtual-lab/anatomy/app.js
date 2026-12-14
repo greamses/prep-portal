@@ -4,9 +4,10 @@ function openEar(item){
  if(mode!=='hearing')reset()
  sys=7;sel=item;mode='hearing';refresh()
 }
+function hearingMesh(group){return merge(group.map(p=>p===sel?{...p,geo:p.geo.map(([g])=>[g,'f35943'])}:p))}
 function earView(a,list){
  const group=ears[sel.ear],step=group.indexOf(sel)
- mesh=merge(group.map(p=>p===sel?{...p,geo:p.geo.map(([g])=>[g,'f35943'])}:p))
+ mesh=hearingMesh(group)
  mesh.portrait=true
  $('category').textContent=sel.zone.toUpperCase()+(step<9?' · HEARING '+(step+1)+' / 9':'')
  const sides=document.createElement('div');sides.className='views'
@@ -137,7 +138,7 @@ M.multiply(new T.Matrix4().makeTranslation(0,0,-z))
 }else{
 M.multiply(new T.Matrix4().makeTranslation(-center.x,-center.y,-center.z))
 M.elements[12]+=pan[0]/k;M.elements[13]-=(pan[1]-5)/k}
-raster(mesh,M.elements,pic.data,depth,W,H,k*r,sel===face[0]?undefined:sel?.id)
+raster(mesh,M.elements,pic.data,depth,W,H,k*r,sel===face[0]||mode==='earDetail'?undefined:sel?.id)
 ctx.putImageData(pic,0,0)
 $('percent').textContent=Math.round(zoom*100)+'%'
 $('status').hidden=true
@@ -245,7 +246,7 @@ let id=mesh.hit[Math.floor(e.offsetY*cv.height/rect.height)*cv.width+Math.floor(
 if(id&&mode==="hearing")openEar(ears[sel.ear].find(p=>p.id===id));else if(id&&parts[id-1])pick(parts[id-1])}
 cv.onpointercancel=e=>fingers.delete(e.pointerId)
 $('guide').onclick=()=>{
-$('content').innerHTML='<h2>Atlas guide</h2><p>Choose a system or search by name. Open Mouth &amp; teeth to compare the arches and reveal tooth roots. Choose Explore the face to rotate the head, identify features and open related anatomical views. Select an eye and choose Eye cutaway to follow light. Drag to turn, pinch to zoom, and use two fingers or Shift-drag to pan. Left and right refer to the person shown.</p><p>The overview removes some outer structures to reveal deeper ones. Use a system or search to see hidden parts. Heart Lab includes the four-chamber cutaway and blood flow.</p><h3>What the counts mean</h3><p>'+parts.length+' entries include individual bones, organ groups and samples. The two bronchial models generate 8,188 branches and 4,096 air sacs. '+muscles.filter(x=>x.bundle).length+' muscle models show '+(72*muscles.filter(x=>x.bundle).length).toLocaleString('en-US')+' fascicles. These are illustrative repetitions, with no claim to exact biological counts.</p><p>This early classroom model uses approximate shapes and positions. Interior scenes are enlarged examples shared by tissue type. Systems are incomplete, including the skin sample and selected female reproductive organs. No clinical review has been performed.</p><a href="https://www.nidcd.nih.gov/health/how-do-we-hear">Hearing reference</a> · <a href="https://my.clevelandclinic.org/health/body/24655-teeth">Tooth anatomy</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK535414/">Thoracic wall reference</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK482452/">Heart reference</a> · <a href="heart/lib/three-LICENSE.txt">Three.js</a>';dialog.showModal()}
+$('content').innerHTML='<h2>Atlas guide</h2><p>Choose a system or search by name. Open Mouth &amp; teeth to compare the arches and reveal tooth roots. Choose Explore the face to rotate the head, identify features and open related anatomical views. Select an eye and choose Eye cutaway to follow light. Drag to turn, pinch to zoom, and use two fingers or Shift-drag to pan. Left and right refer to the person shown.</p><p>The overview removes some outer structures to reveal deeper ones. Use a system or search to see hidden parts. Heart Lab includes the four-chamber cutaway and blood flow.</p><h3>What the counts mean</h3><p>'+parts.length+' entries include individual bones, organ groups and samples. The two bronchial models generate 8,188 branches and 4,096 air sacs. '+muscles.filter(x=>x.bundle).length+' muscle models show '+(72*muscles.filter(x=>x.bundle).length).toLocaleString('en-US')+' fascicles. These are illustrative repetitions, with no claim to exact biological counts.</p><p>The atlas loads Blender meshes in stages. If a download fails, the simpler model stays available. Choose Explore the face, then Inspect outer ear to study its folds.</p><p>This classroom model uses approximate shapes and positions. Interior scenes are enlarged examples shared by tissue type. Systems are incomplete, including the skin sample and selected female reproductive organs. No clinical review has been performed.</p><a href="https://www.nidcd.nih.gov/health/how-do-we-hear">Hearing reference</a> · <a href="https://my.clevelandclinic.org/health/body/24655-teeth">Tooth anatomy</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK535414/">Thoracic wall reference</a> · <a href="https://www.ncbi.nlm.nih.gov/books/NBK482452/">Heart reference</a> · <a href="heart/lib/three-LICENSE.txt">Three.js</a>';dialog.showModal()}
 let questions=[['Which vessel carries blood from the left ventricle?','Aorta','Venae cavae','Trachea'],['Where does oxygen enter blood from air?','Right lung','Stomach','Liver'],['Which organ makes bile?','Liver','Gallbladder','Heart'],['Which structure carries signals from the retina?','Left optic nerve','Left ear','Left radius'],['Which bone is in the thigh?','Right femur','Right humerus','Right tibia']]
 let qi=0
 function quiz(){
@@ -255,7 +256,36 @@ for(let name of [a,...rest].sort(()=>Math.random()-.5))button(box,name,()=>{repl
 box.append(reply);button(box,'Next question',quiz);if(!dialog.open)dialog.showModal()}
 $('quiz').onclick=quiz;$('close').onclick=()=>dialog.close()
 choose(0);new ResizeObserver(invalidate).observe(cv)
-loadModel('whole').then(buf=>{heart(buf);if(mode==='body'||sel?.mode==='heart')refresh()}).catch(()=>{})
+function updateGeometry(changed){
+ let list
+ if(mode==='body')list=shown
+ else if(mode==='face')list=face
+ else if(mode==='mouth')list=mouth.filter(p=>(!jaw||p.jaw===jaw)&&(!roots||p.tooth))
+ else if(mode==='hearing')list=ears[sel.ear]
+ else if(mode==='ocular')list=eyes[sel.ocular]
+ else if(['focus','tooth','earDetail'].includes(mode))list=[sel]
+ if(!list?.some(p=>changed.includes(p)))return
+ if(mode==='hearing')mesh=hearingMesh(list)
+ else if(mode==='ocular'){
+  mesh=merge([...list,rays(light/100)])
+  mesh.center.set(0,0,0);mesh.size.set(39,27,25)
+ }else mesh=merge(list)
+ mesh.portrait=['face','mouth','hearing','earDetail'].includes(mode)
+ mesh.faceStart=face[0].id;mesh.faceEnd=face.at(-1).id
+ invalidate()
+}
+async function enhance(){
+ try{
+  if(typeof DecompressionStream!=='undefined'){
+   const {install}=await import('./blender.js')
+   const ready=await install(parts,ears,updateGeometry)
+   if(ready.has('heart'))return
+  }
+ }catch(error){console.warn('Blender assets unavailable',error)}
+ try{heart(await loadModel('whole'));updateGeometry([by('Heart')])}catch{}
+}
+enhance()
+
 function portrait(a){
 mesh.portrait=true
 $('category').textContent='HEAD · SURFACE ANATOMY'
@@ -265,6 +295,10 @@ angles.className='views'
 for(let [label,value] of [['Front',0],['¾ view',.75],['Profile',1.57]])button(angles,label,()=>{yaw=value;pitch=0;invalidate()})
 a.append(angles)
 button(a,'Mouth & teeth',()=>oral())
+button(a,'Inspect outer ear',()=>{
+ sel=ears[sel.name.startsWith('Left')?'Left':'Right'][0]
+ sys=7;mode='earDetail';reset();refresh()
+})
 button(a,'Ear cutaway',()=>openEar(ears[sel.name.startsWith('Left')?'Left':'Right'][0]))
 button(a,'Eye cutaway',()=>cut(eyes[sel.name.startsWith('Right')?'Right':'Left'][0]))
 button(a,'Facial muscles',()=>{sys=2;region='Head & neck';sel=null;mode='body';reset();refresh()})
@@ -272,3 +306,4 @@ button(a,'Skull & hyoid',()=>{sys=1;region='Skull & hyoid';sel=null;mode='body';
 button(a,'Brain',()=>{sys=6;pick(by('Right cerebral hemisphere'))})
 button(a,'Whole body',()=>choose(0))
 }
+
