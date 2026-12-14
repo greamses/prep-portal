@@ -7,6 +7,7 @@ import { panel } from "./console.js";
 import { hum } from "./sound.js";
 import * as M from "./machine.js";
 import * as C from "./course.js";
+import { createBots } from "./bots.js";
 import { createScenery, DECK, SHIFT } from "./scenery.js";
 import { along, sub, turn, whole } from "./world.js";
 
@@ -32,6 +33,8 @@ export function createTrial(k) {
     });
   }
 
+  const bots = createBots(k, { V3, pivot, take, bring, about, shed, scenery, switches: (way) => switches(way) });
+
   /* ── on the road ── */
   function truck(s) {
     const { T, stage } = k, yard = place === "yard", floor = T.group("floor"), scene = yard ? scenery.yard(floor) : scenery.course(floor);
@@ -56,7 +59,7 @@ export function createTrial(k) {
     p.pedal({ kind: "stop", name: "Brake (hold)", label: "brake", key: ["ArrowDown", "s"], on: (v) => { run && ((run.brake = v), wake()); } });
     p.pedal({ kind: "go", name: "Accelerator (hold)", label: "go", key: ["ArrowUp", "w"], on: (v) => { if (!run) return; run.gas = v; if (v > 0.2) pressed(); wake(); } });
     stage.cast(rig);
-    if (yard) scene.cones.forEach((c) => { c.getChildMeshes().forEach((x) => { x.isPickable = true; }); stage.cast(c); c.getChildMeshes().forEach((x) => { x.isPickable = false; }); });
+    if (yard) scenery.castCones(scene.cones, stage);
     stand();
     k.course({ start: "truck", yard });
     k.say(s.why[0] || (yard ? "The yard is yours. Turn the key, press the right-hand pedal, and steer with the wheel." : "Nine hurdles, one clean run. Turn the key, then press the right-hand pedal to go and the left one to stop."), s.why.length ? "warn" : "info");
@@ -113,7 +116,7 @@ export function createTrial(k) {
     if (what.pass) { k.course({ pass: what.pass, at: r.at }); const next = C.HURDLES[r.at]; return k.say(`${what.pass.name}: done. Next, the ${next.name.toLowerCase()}${next.id === "stop" ? ". Let go of the pedal and brake inside the white box" : ""}.`, "good"); }
     // the yard
     if (what.loose) { r.place = "bend"; return fail("loose"); }
-    if (what.cone !== undefined) { const c = run.scene.cones[what.cone], a = r.way, over = V3([Math.sin(a), 0, -Math.cos(a)]), x = c.position.x, z = c.position.z; k.move(0.5, (t) => { c.rotationQuaternion = k.stage.B.Quaternion.RotationAxis(over, -t * 1.75); c.position.x = x + Math.cos(a) * t * 3; c.position.z = z + Math.sin(a) * t * 3; c.position.y = 0.08 + t * 0.9 + Math.sin(t * Math.PI) * 1.2; }); k.say("There goes a cone. A long truck needs a wide turn.", "warn"); }
+    if (what.cone !== undefined) { scenery.knock(run.scene.cones[what.cone], r.way, k.move); k.say("There goes a cone. A long truck needs a wide turn.", "warn"); }
     if (what.parked) k.say(r.down.length ? "Parked. Now try it without touching a cone." : "Parked, and every cone still standing. That is good driving.", "good");
     if (what.wall && !run.bumped) { run.bumped = true; k.say("That is the wall. Keep the wheel turned and it will come round.", "warn"); }
   }
@@ -261,29 +264,31 @@ export function createTrial(k) {
   }
   function go(where) { place = where; if (run) { stop(); k.redraw(); start(M.study(k.world())); } }
   function start(s) {
-    if (s.type === "truck") truck(s); else if (s.type === "crane") crane(s); else if (s.type === "motor") motor({ ...s, A: M.anatomy(k.world()) });
+    if (s.type === "robot" || s.type === "drone") run = bots[s.type](s, place === "yard"); else if (s.type === "truck") truck(s); else if (s.type === "crane") crane(s); else if (s.type === "motor") motor({ ...s, A: M.anatomy(k.world()) });
     k.drawKeys();
     return !!run;
   }
-  function stop() { if (!run) return; hum(0); const r = run; r.panel.letGo(); run = null; r.floor.dispose(false, false); r.rig.dispose(false, false); k.host.innerHTML = ""; }
+  function stop() { if (!run) return; hum(0); const r = run; r.gone = true; r.panel.letGo(); run = null; r.floor.dispose(false, false); r.rig.dispose(false, false); k.host.innerHTML = ""; }
 
   return {
     start, stop, again,
-    get kind() { return run?.kind; }, get panel() { return run?.panel; },
+    get kind() { return run?.kind; }, get state() { return run?.state || run?.r; }, get panel() { return run?.panel; },
     go,
     get place() { return place; },
     /** Where to stand: beside the truck on the course, behind it in the yard. */
     view() {
+      if (run?.view) return run.view();
       if (run?.kind !== "truck") return null;
       const { x, z, way, up = 0 } = run.r;
       return run.yard ? { target: [x, 2, z], alpha: way + Math.PI, beta: 1.06, across: 19, deep: 9 } : { target: [x - SHIFT + 3, DECK + 2.2 + up / 2, 0], alpha: -Math.PI / 2 - 0.42, beta: 1.12, across: 18, deep: 8.5 };
     },
     keys: () => [
       { id: "again", icon: UI.again, name: run?.kind === "truck" ? (run.yard ? "Start again" : "Back to the start line") : "Start again", press: () => again() },
-      ...(run?.kind === "truck" ? [run.yard ? { id: "course", icon: UI.trophy, name: "Run the hurdle course", press: () => go("course") } : { id: "yard", icon: UI.steer, name: "Drive anywhere you like, in the yard", press: () => go("yard") }] : []),
+      ...(run?.yard !== undefined ? [run.yard ? { id: "course", icon: UI.trophy, name: { truck: "Run the hurdle course", robot: "Run the maze", drone: "Fly the course" }[run.kind], press: () => go("course") } : { id: "yard", icon: UI.steer, name: run.kind === "drone" ? "Fly anywhere you like, in the yard" : "Drive anywhere you like, in the yard", press: () => go("yard") }] : []),
     ],
     tick(dt) {
       if (!run) return false;
+      if (run.tick) return run.tick(dt);
       if (run.kind === "truck") {
         if (run.still) return false;
         for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.02)); i < n && run; i++) ride(dt / n);

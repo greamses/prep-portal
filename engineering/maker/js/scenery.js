@@ -1,5 +1,6 @@
 /* What the hurdle course and the yard look like: roads, cobbles, sand, a low bridge, a ditch, a
    hill, a barrier, cones. course.js says where everything is; nothing here decides anything. */
+import { MAZE, SKY, mazeFloor, tileAt } from "./robotics.js";
 import { BUMPS, COBBLES, GATE, DITCH, SAND, KERB, HILL, STOP, FINISH, END, BEGIN, HURDLES, YARD, ground } from "./course.js";
 
 export const DECK = 1.2; // the road stands this high off the table, so that the ditch can be a ditch
@@ -97,5 +98,58 @@ export function createScenery({ B, scene, V, models }, T) {
     still(n);
     return { node: n, cones };
   }
-  return { course, yard };
+  /* the robot's maze: → { node, next(i) } */
+  function maze(parent) {
+    const n = group("maze", parent), T_ = MAZE.tile, W = MAZE.cols * T_, D = MAZE.rows * T_, yellow = mat("#f2b705", { rough: 0.6 });
+    cardBox(W + 2, 0.5, D + 2, V(0, -0.14, 0), n);
+    const tiles = once("tiles", () => models.painted("tiles", 1120, 800, (g, w, h) => { const r = dust(5), u = w / MAZE.cols; for (let i = 0; i < MAZE.cols; i++) for (let j = 0; j < MAZE.rows; j++) { g.fillStyle = (i + j) % 2 ? "#cfc8b8" : "#b9b09c"; g.fillRect(i * u, j * u, u, u); } for (let i = 0; i < 7000; i++) { g.fillStyle = `rgba(90,80,60,${r() * 0.12})`; g.fillRect(r() * w, r() * h, 2, 2); } g.strokeStyle = "#b3aa96"; g.lineWidth = 3; for (let i = 0; i <= MAZE.cols; i++) { g.beginPath(); g.moveTo(i * u, 0); g.lineTo(i * u, h); g.stroke(); } for (let j = 0; j <= MAZE.rows; j++) { g.beginPath(); g.moveTo(0, j * u); g.lineTo(w, j * u); g.stroke(); } }, { rough: 0.75 }));
+    { const f = B.MeshBuilder.CreateGround("tiles", { width: W, height: D }, scene); f.material = tiles; f.parent = n; f.position.y = 0.12; }
+    for (const s of [-1, 1]) { cardBox(W + 2, 5, 0.6, V(0, 2.5, s * (D / 2 + 0.4)), n); cardBox(0.6, 5, D + 1.4, V(s * (W / 2 + 0.4), 2.5, 0), n); }
+    for (const e of MAZE.walls) { const [a, b] = e.split("|").map((q) => tileAt(q.split(",").map(Number))), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; if (a[0] !== b[0]) cardBox(0.6, 5, T_ + 0.6, V(x, 2.6, z), n); else cardBox(T_ + 0.6, 5, 0.6, V(x, 2.6, z), n); }
+    const [sx, sz] = tileAt([4.5, 2]), [rx, rz] = tileAt(MAZE.ridge), [dx, dz] = tileAt([5, 3.5]);
+    const sill = group("sill", n, V(sx, 0.12, sz)), hump = group("hump", n, V(rx, 0.12, rz));
+    strip(-1.2, 1.2, yellow, sill, { half: T_ / 2 - 0.4, high: (x) => mazeFloor(sx + x, sz), step: 0.2 });
+    strip(-7.8, 7.8, tiled(road()), hump, { half: T_ / 2 - 0.4, high: (x) => mazeFloor(rx + x, rz) + 0.02, step: 0.6 });
+    for (const s of [-1, 1]) { const w = (T_ - MAZE.doorWide) / 2; cardBox(w, MAZE.doorTall, 1, V(dx + s * (MAZE.doorWide / 2 + w / 2), MAZE.doorTall / 2, dz), n); }
+    cardBox(T_, 1, 1, V(dx, MAZE.doorTall + 0.5, dz), n);
+    board(5, 1.4, V(dx, MAZE.doorTall + 1.8, dz - 0.6), words(`${MAZE.doorWide} cm`, { w: 512, h: 144, size: 100 }), n);
+    const disc = (i, at) => { const p = B.MeshBuilder.CreateDisc("pad", { radius: 5, tessellation: 40 }, scene); p.material = once(`pad${i}`, () => models.painted(`pad${i}`, 256, 256, (g) => { g.fillStyle = "#1864ab"; g.fillRect(0, 0, 256, 256); g.strokeStyle = "#ffffff"; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 108, 0, 7); g.stroke(); g.fillStyle = "#ffffff"; g.font = "700 150px 'JetBrains Mono', monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(i + 1), 128, 138); }, { rough: 0.7 })); p.rotation.x = Math.PI / 2; p.scaling.y = -1; p.parent = n; p.position = V(at[0], 0.15, at[1]); };
+    MAZE.pads.forEach((q, i) => disc(i, tileAt(q)));
+    const ring = B.MeshBuilder.CreateTorus("ring", { diameter: 11.5, thickness: 0.7, tessellation: 40 }, scene); ring.material = mat("#f76707", { rough: 0.4, glow: 0.35 }); ring.parent = n;
+    const next = (i) => { const q = MAZE.pads[i]; ring.setEnabled(!!q); if (q) { const [x, z] = tileAt(q); ring.position = V(x, 0.3, z); } };
+    next(0);
+    still(n);
+    return { node: n, next };
+  }
+  /* the drone's hoops: → { node, next(stage) } */
+  function sky(parent) {
+    const n = group("sky", parent), pole = mat("#e3bd84", { rough: 0.7 }), grey = mat("#adb5bd", { rough: 0.45 }), orange = mat("#f76707", { rough: 0.4, glow: 0.35 }), dark = mat("#343a40", { rough: 0.5 });
+    const round = (at, r, letter, colour) => { const p = B.MeshBuilder.CreateDisc("pad", { radius: r, tessellation: 48 }, scene); p.material = models.painted("pad", 512, 512, (g) => { g.fillStyle = colour; g.fillRect(0, 0, 512, 512); g.strokeStyle = "#ffffff"; g.lineWidth = 16; g.beginPath(); g.arc(256, 256, 226, 0, 7); g.stroke(); g.fillStyle = "#ffffff"; g.font = "700 270px 'JetBrains Mono', monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(letter, 256, 276); }, { rough: 0.7 }); p.rotation.x = Math.PI / 2; p.scaling.y = -1; p.parent = n; p.position = V(at[0], 0.14, at[1]); return p; };
+    round(SKY.start, SKY.padR, "S", "#495057"); round(SKY.pad, SKY.padR, "H", "#1864ab");
+    const hoops = SKY.hoops.map(({ at, n: face }, i) => {
+      const g = group("hoop", n, V(...at)), t = B.MeshBuilder.CreateTorus("hoop", { diameter: SKY.hoop * 2, thickness: 1.2, tessellation: 48 }, scene);
+      t.material = grey; t.parent = g; t.rotation.x = Math.PI / 2;
+      if (face === "x") g.rotation.y = Math.PI / 2;
+      const low = at[1] - SKY.hoop; if (low > 0.5) cyl(0.9, low, V(0, -SKY.hoop - low / 2, 0), pole, g);
+      box(9, 0.5, 5, V(0, -at[1] + 0.3, 0), dark, g);
+      for (const s of [-1, 1]) { const b = board(6, 6, V(0, SKY.hoop + 4, s * 0.2), words(String(i + 1), { w: 256, h: 256, size: 190 }), g); if (s > 0) b.rotation.y = Math.PI; }
+      return t;
+    });
+    // the fan that makes the wind
+    const fan = group("fan", n, V((SKY.wind.x[0] + SKY.wind.x[1]) / 2, 0, SKY.wind.z - 42));
+    cyl(1.6, 20, V(0, 10, 0), dark, fan); cyl(12, 1.2, V(0, 0.6, 0), dark, fan);
+    const cage = B.MeshBuilder.CreateTorus("cage", { diameter: 24, thickness: 0.8, tessellation: 40 }, scene); cage.material = grey; cage.parent = fan; cage.position.y = 28; cage.rotation.x = Math.PI / 2;
+    for (let i = 0; i < 4; i++) { const b = box(4, 10, 0.3, V(0, 28, 0), mat("#4dabf7", { rough: 0.4 }), fan); b.setPivotPoint(V(0, -5, 0)); b.position = V(0, 33, 0); b.rotation.z = (i * Math.PI) / 2; b.rotation.y = 0.2; }
+    const next = (stage) => hoops.forEach((t, i) => { t.material = i === stage - 2 ? orange : grey; });
+    next(0);
+    still(n);
+    return { node: n, next };
+  }
+  /* a cone goes over, the way it was pushed */
+  function knock(c, a, move) {
+    const over = V(Math.sin(a), 0, -Math.cos(a)), x = c.position.x, z = c.position.z;
+    move(0.5, (t) => { if (c.isDisposed()) return; c.rotationQuaternion = B.Quaternion.RotationAxis(over, -t * 1.75); c.position.x = x + Math.cos(a) * t * 3; c.position.z = z + Math.sin(a) * t * 3; c.position.y = 0.08 + t * 0.9 + Math.sin(t * Math.PI) * 1.2; });
+  }
+  const castCones = (cones, stage) => cones.forEach((c) => { const l = c.getChildMeshes(); l.forEach((x) => { x.isPickable = true; }); stage.cast(c); l.forEach((x) => { x.isPickable = false; }); });
+  return { course, yard, maze, sky, knock, castCones };
 }

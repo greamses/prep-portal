@@ -34,6 +34,7 @@ const TOOLS = [
 const PARTS = [
   ["Wheels and gears", [["skewer", "Skewer"], ["straw", "Straw"], ["band", "Tyre"], ["gear8", "8 teeth"], ["gear16", "16 teeth"], ["gear24", "24 teeth"]]],
   ["Electric", [["motor", "Motor"], ["battery", "Battery"], ["switch", "Switch"], ["rocker", "Up-down"], ["bulb", "Bulb"], ["wire", "Wire"]]],
+  ["Robot and drone", [["geared", "Geared"], ["caster", "Caster"], ["driver", "Robot board"], ["pilot", "Flight board"], ["mini", "Drone motor"], ["prop", "Propeller"], ["prop2", "Mirrored"]]],
   ["Lifting", [["spool", "Spool"], ["pulley", "Pulley"], ["hook", "Hook"], ["hook2", "Pulley hook"], ["string", "String"]]],
   ["Weights", [["block", "100 g"], ["coin", "50 g"]]],
 ];
@@ -321,7 +322,7 @@ function putDown(d) {
     const o = of(r.on), rods = threaded(state), mine = rods.find((x) => x.rod === t.id || x.on === t.id), teeth = meshes(state).find((m) => m.a === t.id || m.b === t.id);
     click(1200);
     if (KINDS[t.kind].teeth && teeth) return say(Math.abs(teeth.gap) < 0.13 ? "Its teeth meet the other gear's." : teeth.gap > 0 ? "It does not quite reach the other gear." : "It is too big to sit beside that gear.", Math.abs(teeth.gap) < 0.13 ? "good" : "warn");
-    return say(t.kind === "skewer" ? (mine?.how === "free" ? "The skewer is through, and it can turn." : `The skewer is through the ${nameOf(o)}. They turn together.`) : `The ${nameOf(t)} is on the ${o.kind === "motor" ? "motor's shaft" : "skewer"}, and turns with it.`, "good");
+    return say(t.kind === "skewer" ? (mine?.how === "free" ? "The skewer is through, and it can turn." : `The skewer is through the ${nameOf(o)}. They turn together.`) : `The ${nameOf(t)} is on the ${KINDS[o.kind].rod?.turns ? "motor's shaft" : "skewer"}, and turns with it.`, "good");
   }
   if (r.gears) { click(1200); return say("The gears meet, tooth to tooth.", "good"); }
   if (r.hole) return say("Hole over hole. A bolt would hold them together and let them turn.", "good");
@@ -579,7 +580,7 @@ function pickTool(id, quiet = false) {
   rings();
   if (!quiet) say(where === "mat" && id === "hand" ? "Your hand moves the instruments about. Turn them by their orange knobs." : TOOL_SAY[id]);
 }
-const START = { gear8: LIE, gear16: LIE, gear24: LIE, spool: LIE, hook: about([1, 0, 0], HALF), hook2: about([1, 0, 0], HALF) };
+const START = { mini: LIE, prop: LIE, prop2: LIE, gear8: LIE, gear16: LIE, gear24: LIE, spool: LIE, hook: about([1, 0, 0], HALF), hook2: about([1, 0, 0], HALF) };
 function newPart(kind) {
   if (kind === "wire") {
     const k = state.items.filter((t) => t.kind === "wire").length, z = -5.5 - (k % 4) * 1.2;
@@ -679,7 +680,7 @@ function tryOut() {
   held?.setEnabled(false);
   document.querySelector(".cb").classList.add("is-driving");
   $("console").hidden = false;
-  if (s.type === "truck") floor.setEnabled(false);
+  if (["truck", "robot", "drone"].includes(s.type)) floor.setEnabled(false);
   narrowly();
   // only what is being tried stays on the table
   if (s.set) { const on = new Set(s.set.map((t) => t.id)); if (s.hook) on.add(s.hook.id); for (const [id, e] of nodes) if (!on.has(id)) e.node.setEnabled(false); state.items.filter((t) => t.kind === "wire").forEach((t, i) => { if (!t.ends.every((x) => x.t && on.has(x.t[0]))) bits.wires[i].setEnabled(false); }); }
@@ -897,7 +898,7 @@ $("mine").addEventListener("click", async () => {
   if (trying) leave();
   const { openMyWorkbooks } = await import("/utils/components/workbook/myworkbooks.js"), { PROJECTS } = await import("./projects.js");
   const won = course?.now(), me = JSON.stringify({ ...state, badge: won?.good ? state.badge : null }), map = PROJECTS.find((p) => p.id === (won?.good && won.kind !== "motor" ? won.kind : state.project));
-  const svg = (f) => { const url = f?.url || "", own = (PROJECTS.find((p) => p.id === /[?&]make=([a-z]+)/.exec(url)?.[1]) || PROJECTS[0]).svg, [, kind, gold] = /[?&]badge=([a-z]+?)(-gold)?$/.exec(url) || []; return ["truck", "crane", "motor"].includes(kind) ? pinned(own, kind, !!gold) : own; };
+  const svg = (f) => { const url = f?.url || "", own = (PROJECTS.find((p) => p.id === /[?&]make=([a-z]+)/.exec(url)?.[1]) || PROJECTS[0]).svg, [, kind, gold] = /[?&]badge=([a-z]+?)(-gold)?$/.exec(url) || []; return ["truck", "crane", "motor", "robot", "drone"].includes(kind) ? pinned(own, kind, !!gold) : own; };
   openMyWorkbooks({
     wb: "maker-workshop", wbName: "Maker Workshop", store: KEY, settings: () => me, count: () => state.items.length,
     as: {

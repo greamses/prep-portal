@@ -47,6 +47,13 @@ export const KINDS = {
   spool: { name: "spool", mass: 0.004, prims: [rod([0, 0, 0], 0.95, 0.52)], hole: { c: [0, 0, 0], l: 0.5, grip: true }, up: "lie" },
   hook: { name: "hook", mass: 0.01, prims: [box([0, 0.5, 0], [0.5, 1.1, 0.3])], falls: 1, up: "flat" },
   hook2: { name: "hook with a pulley", mass: 0.015, prims: [box([0, 0.9, 0], [0.65, 1.9, 0.35])], falls: 2, up: "flat" },
+  geared: { name: "geared motor", mass: 0.03, prims: [box([0, 0, 0], [2.6, 0.9, 1.1])], rod: { c: [-1.7, 0, 1.65], l: 0.55, turns: true }, terms: { r: ["its red tag", [2.75, 0.15, -0.45]], k: ["its black tag", [2.75, 0.15, 0.45]] } },
+  caster: { name: "caster", mass: 0.006, prims: [box([0, -1.85, 0], [0.9, 0.1, 0.9]), box([0, -0.2, 0], [0.4, 1.6, 0.4]), rod([0, 1.3, 0], 0.65, 0.5)] },
+  driver: { name: "robot board", mass: 0.008, prims: [box([0, 0, 0], [1.6, 0.15, 1.9])], terms: { p: ["its +", [-1.35, 0.3, 0.5]], n: ["its −", [-1.35, 0.3, -0.5]], l1: ["its left side, +", [0.1, 0.3, 1.6]], l2: ["its left side, −", [1.1, 0.3, 1.6]], r1: ["its right side, +", [0.1, 0.3, -1.6]], r2: ["its right side, −", [1.1, 0.3, -1.6]] } },
+  mini: { name: "drone motor", mass: 0.005, prims: [rod([0, 0, 0], 0.5, 1)], rod: { c: [0, 0, 1.35], l: 0.4, turns: true }, terms: { j: ["its plug", [0, 0.55, -0.7]] } },
+  prop: { name: "orange propeller", mass: 0.001, prims: [rod([0, 0, 0], 3.1, 0.12)], hole: { c: [0, 0, 0], l: 0.25, grip: true } },
+  prop2: { name: "black propeller", mass: 0.001, prims: [rod([0, 0, 0], 3.1, 0.12)], hole: { c: [0, 0, 0], l: 0.25, grip: true } },
+  pilot: { name: "flight board", mass: 0.006, prims: [box([0, 0, 0], [1.3, 0.15, 1.3])], terms: { p: ["its +", [-1.1, 0.3, 0.35]], n: ["its −", [-1.1, 0.3, -0.35]], a: ["socket A, front left", [0.95, 0.3, 1.05]], b: ["socket B, front right", [0.95, 0.3, -1.05]], c: ["socket C, back right", [-0.95, 0.3, -1.05]], d: ["socket D, back left", [-0.95, 0.3, 1.05]] } },
   block: { name: "block, 100 g", mass: 0.1, prims: [box([0, 0, 0], [0.85, 0.85, 0.85])], load: true },
   coin: { name: "weight, 50 g", mass: 0.05, prims: [{ t: "box", c: [0, 0, 0], h: [0.85, 0.15, 0.85] }], load: true },
 };

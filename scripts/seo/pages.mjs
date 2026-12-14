@@ -902,10 +902,10 @@ export const PAGES = [
     access: "free",
     section: "engineering",
     name: "Maker Workshop",
-    title: "Build a Cardboard Truck or Crane: 3D Maker Workshop",
+    title: "Build a Robot, Drone, Truck or Crane in 3D",
     desc: "A free workbench with real tools: draw, cut and fold cardboard, then glue, screw and wire whatever you like. Follow a picture map or invent your own.",
     intro:
-      "A workshop on the screen where any tool can be used on anything. Draw a shape with a ruler, set squares, a compass or a French curve, cut along your own lines, fold it up, and glue, screw, bolt and wire it to wheels, gears, motors and pulleys. Follow the picture map of a truck or a crane, or build something of your own. Then drive it over a course of nine hurdles, or put a crane through its jobs, to earn a badge for the design. When a joint comes apart, the wrong gears stall or the crane tips over, a report says why and what to change. There is also a yard where you can steer a truck anywhere you like.",
+      "A workshop on the screen where any tool can be used on anything. Draw a shape with a ruler, set squares, a compass or a French curve, cut along your own lines, fold it up, and glue, screw, bolt and wire it to wheels, gears, motors, pulleys and propellers. Follow the picture map of a truck, a crane, a programmed robot or a drone, or build something of your own. Then drive the truck over nine hurdles, put the crane through its jobs, write a program that takes the robot through a maze, or fly the drone through hoops, to earn a badge for the design. When a joint comes apart, the crane tips over or the drone flips, a report says why and what to change. There is also a yard where you can drive or fly anywhere you like.",
     points: [
       "Measuring and marking out from a plan, in centimetres",
       "Nets: how a flat shape folds up into a box",
@@ -913,6 +913,8 @@ export const PAGES = [
       "Gear ratios: trading speed for pulling power",
       "Pulleys that share a load, and balancing a crane with weights",
       "A motor, a battery and a switch in one complete circuit",
+      "Programming a robot one step at a time",
+      "How a drone lifts off, keeps its balance and turns",
       "Testing, finding what went wrong and making it better",
     ],
   },

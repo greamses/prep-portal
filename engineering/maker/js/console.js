@@ -95,6 +95,26 @@ export function panel(host, name) {
       return { set: to };
     },
 
+    /** Square keys, three to a row. keys: { id, icon, name, key, loud } or null for a gap; down(id), up(id) */
+    keypad(o) {
+      const n = el("mk-keypad");
+      n.setAttribute("role", "group");
+      n.setAttribute("aria-label", o.name);
+      for (const q of o.keys) {
+        if (!q) { n.append(el("")); continue; }
+        const b = el(`mk-kkey pp-plain${q.loud ? " is-loud" : ""}`, q.icon(26), "button"), down = () => { click(q.loud ? 900 : 1500); o.down(q.id); }, up = () => o.up?.(q.id);
+        b.type = "button";
+        b.setAttribute("aria-label", q.name);
+        b.dataset.tip = q.name;
+        held(b, down, null, up);
+        b.addEventListener("click", (e) => { if (e.detail === 0) { down(); up(); } }); // pressed from the keyboard
+        for (const x of q.key || []) keys[x] = { down, up };
+        n.append(b);
+      }
+      add(n, o.label);
+      return n;
+    },
+
     /** A round dial with a needle: { max, unit, step } */
     dial(o) {
       const A0 = Math.PI * 0.75, A1 = Math.PI * 2.25, at = (v) => A0 + (A1 - A0) * clamp(v / o.max, 0, 1);

@@ -7,6 +7,7 @@ import { within } from "./cuts.js";
 import { CRATE, PLATFORM } from "./machine.js";
 import { KINDS, facesOf, roundOf, toothR } from "./world.js";
 import { createTools, LEAN } from "./tools.js";
+import { createGadgets } from "./gadgets.js";
 
 export function createThings(stage) {
   const { B, scene, V, models } = stage, { mat } = models;
@@ -437,9 +438,13 @@ export function createThings(stage) {
 
   /* ── anything on the table ── each stands as world.js says: its middle at the origin, its foot
      toward -y. The motor and the switch were modelled the other way up. → { node, pose?, set?, light? } */
+  let gadget = null;
   function thing(t, parent, meta = { id: t.id }) {
     const turned = (m) => { const n = group(t.kind, parent); m.node.parent = n; m.node.rotation.z = Math.PI; return { ...m, node: n }; };
     if (t.kind === "card") return cardPiece(t, parent, meta);
+    gadget ||= createGadgets(stage, { group, box, cyl, ball, tube, mat });
+    const made = gadget(t.kind, parent, meta);
+    if (made) return made;
     const { teeth } = KINDS[t.kind];
     if (teeth) return { node: gear(teeth, parent, PAIR[teeth], meta) };
     switch (t.kind) {

@@ -36,6 +36,15 @@ const cranePieces = {
   tray: { name: "Tray for weights", plan: { w: 3.5, d: 4, h: 1.2, net: true } },
 };
 
+const robotPieces = {
+  base: { name: "Base", plan: { w: 14, d: 8 } },
+  wheels: { name: "Wheels", plan: { r: 3, two: true }, count: 2 },
+  head: { name: "Head", plan: { w: 4.4, d: 6, h: 4, net: true } },
+};
+const dronePieces = {
+  arms: { name: "Arms", plan: { w: 18, d: 2.2 }, count: 2 },
+};
+
 /** Does a piece on the bench fit a plan? */
 export function fits(piece, plan) {
   if (plan.two) { const r = roundOf({ kind: "card", piece }); return !!r && Math.abs(r.r - plan.r) < 0.3; }
@@ -168,4 +177,92 @@ const CRANE = {
     { say: "Press the play key. Lower the hook to the crate, lift it, and do every job on the list.", show: [], done: (b) => b.done("crane") },
   ],
 };
-export const PROJECTS = [TRUCK, CRANE];
+const ROBOT = {
+  id: "robot", title: "Programmed robot", does: "Two motors, one for each side, and a board that follows your program. It finds its way through a maze.", tag: "robot",
+  svg: `<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M24 2v5" stroke="#2a2723" stroke-width="2"/><circle cx="24" cy="3" r="2" fill="#d62828"/><path d="M13 7h22v15H13z" fill="#dfb783" stroke="#8a5f33" stroke-width="2"/><circle cx="19" cy="14" r="3" fill="#fff" stroke="#2a2723" stroke-width="1.6"/><circle cx="29" cy="14" r="3" fill="#fff" stroke="#2a2723" stroke-width="1.6"/><path d="M7 24h34v5H7z" fill="#c9995f" stroke="#8a5f33" stroke-width="2"/><circle cx="14" cy="31" r="7" fill="#c9995f" stroke="#2a2723" stroke-width="2.4"/><circle cx="14" cy="31" r="1.5" fill="#2a2723"/><circle cx="36" cy="34" r="3.5" fill="#adb5bd" stroke="#2a2723" stroke-width="1.6"/></svg>`,
+  pieces: robotPieces,
+  needs: "2 geared motors, a caster, a robot board, 2 rubber bands for tyres, a battery, a switch and 7 wires",
+  model() {
+    const P = robotPieces, y = 4.05, under = y - 0.15 - 0.9, back = about([1, 0, 0], Math.PI), lie = about([1, 0, 0], HALF), wheel = (id, z) => card(id, P.wheels.plan, [-2.5, under, z], lie, { hole: true, tyre: true });
+    return {
+      items: [
+        card("base", P.base.plan, [0, y, 0]), part("motorL", "geared", [-4.2, under, 2.8], FLIP), part("motorR", "geared", [-0.8, under, -2.8], back),
+        wheel("wheelL", 4.45), wheel("wheelR", -4.45), part("caster", "caster", [5, y - 0.15 - 1.95, 0], FLIP),
+        part("battery", "battery", [0.9, y + 0.15 + 0.78, -2.5]), part("switch", "switch", [0.9, y + 0.15 + 0.28, 2.6]), part("board", "driver", [5.2, y + 0.3, 0]), card("head", P.head.plan, [-4.6, y + 0.15 + 4, 0], FLIP),
+        wire("w1", "#d62828", ["battery", "p"], ["switch", "b"]), wire("w2", "#d62828", ["switch", "a"], ["board", "p"]), wire("w3", "#232126", ["battery", "n"], ["board", "n"]),
+        wire("w4", "#f2b705", ["board", "l1"], ["motorL", "r"]), wire("w5", "#1c6fd1", ["board", "l2"], ["motorL", "k"]), wire("w6", "#f2b705", ["board", "r1"], ["motorR", "k"]), wire("w7", "#1c6fd1", ["board", "r2"], ["motorR", "r"]),
+      ],
+      joints: [
+        ...["motorL", "motorR"].map((a) => ({ a, b: "base", k: "glue", at: [[-1.8, -0.9, 0], [1.8, -0.9, 0]] })), { a: "caster", b: "base", k: "glue", at: [[0.6, -1.95, 0.6], [-0.6, -1.95, -0.6]] },
+        { a: "battery", b: "base", k: "glue", at: [[-2, -0.75, 1.2], [2, -0.75, 1.2]] }, { a: "switch", b: "base", k: "glue", at: [[0.8, -0.3, 0]] }, { a: "board", b: "base", k: "glue", at: [[-1.5, -0.15, 1.8], [-1.5, -0.15, -1.8]] }, { a: "head", b: "base", k: "glue", at: [[2.1, 4, -2.8], [2.1, 4, 2.8], [-2.1, 4, 0]] },
+      ],
+    };
+  },
+  apart: { motorL: [0, -4, 2], motorR: [0, -4, -3], wheelL: [0, -4, 5.5], wheelR: [0, -4, -6.5], caster: [2.5, -4.5, 0], battery: [0, 4, -1], switch: [0, 4, 1.5], board: [2, 4, 0], head: [-2, 5, 0] },
+  map: [
+    { of: "base", name: "Base", where: "A flat piece, 14 by 8 cm." },
+    { of: "motorL", name: "Left geared motor", where: "Glued underneath, its shaft out to the left, 2.5 cm behind the middle." },
+    { of: "motorR", name: "Right geared motor", where: "The same on the right. It faces the other way, so its two wires are changed over." },
+    { of: "wheelR", name: "2 wheels", where: "Rounds of 3 cm, a hole in the middle, a rubber band for a tyre, straight onto the motors' shafts." },
+    { of: "caster", name: "Caster", where: "Glued underneath at the front. It only holds that end up, and slides any way." },
+    { of: "battery", name: "Battery", where: "On top." },
+    { of: "switch", name: "Switch", where: "On top, between the battery's + and the board." },
+    { of: "board", name: "Robot board", where: "On top, its arrow to the front. It sends current to each motor, either way round." },
+    { of: "head", name: "Head", where: "On top at the back, open side down." },
+  ],
+  steps: [
+    { say: "Cut the base: a rectangle 14 by 8 cm. Lay it on the table.", show: ["base"], done: (b) => b.n("base") > 0 },
+    { say: "Glue the two geared motors on it, with one shaft out to each side, 2.5 cm from the middle.", under: true, show: ["motorL", "motorR"], done: (b) => b.fixed("geared", "base", "glue") > 1 },
+    { say: "Cut two rounds with a radius of 3 cm. Set the compass once for both. Punch each in the middle, stretch a rubber band round it, and push it onto a motor's shaft.", under: true, show: ["wheelL", "wheelR"], done: (b) => b.on("wheels", "geared") > 1 && b.tyres() > 1 },
+    { say: "Glue the caster at the other end, in the middle.", under: true, show: ["caster"], done: (b) => b.fixed("caster", "base", "glue") > 0 },
+    { say: "Turn it over onto its wheels. Glue the robot board on at the caster's end, its arrow pointing that way.", show: ["board"], done: (b) => b.fixed("driver", "base") > 0 },
+    { say: "Glue the battery and the switch on behind it.", show: ["battery", "switch"], done: (b) => b.fixed("battery", "base") > 0 && b.fixed("switch", "base") > 0 },
+    { say: "Strip three wires. Battery + to the switch, the switch to the board's +, and battery − to the board's −.", show: ["w1", "w2", "w3"], done: (b) => b.wired(3) },
+    { say: "Four more wires. Left side + to the left motor's red tag and − to its black one. On the right side it is the other way about: + to black, − to red.", show: ["w4", "w5", "w6", "w7"], done: (b) => b.wired(7) },
+    { say: "Cut and fold the head, tip it over, and glue it on at the back.", show: ["head"], done: (b) => b.folded("head") && b.fixed("head", "base") > 0 },
+    { say: "Press the play key. Use the keypad to write a program, and run it to each pad in turn.", show: [], done: (b) => b.done("robot") },
+  ],
+};
+
+const CORNER = 6; // how far each drone motor is from the middle, along and across
+const DRONE = {
+  id: "drone", title: "Cardboard drone", does: "Four motors, four propellers and a flight board that keeps it level. It flies through hoops.", tag: "drone",
+  svg: `<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M10 12l28 18M38 12L10 30" stroke="#8a5f33" stroke-width="5"/><path d="M10 12l28 18M38 12L10 30" stroke="#c9995f" stroke-width="2.5"/><path d="M17 15h14v12H17z" fill="#2f7d3b" stroke="#17301a" stroke-width="1.6"/><path d="M21 21h6M25 18l3 3-3 3" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M1 10h18M29 10h18" stroke="#f76707" stroke-width="3" stroke-linecap="round"/><path d="M1 31h18M29 31h18" stroke="#2a2723" stroke-width="3" stroke-linecap="round"/></svg>`,
+  pieces: dronePieces,
+  needs: "4 drone motors, 2 orange and 2 black propellers, a flight board, a battery and 6 wires",
+  model() {
+    const P = dronePieces, y0 = 1.56 + 0.15, up = about([1, 0, 0], -HALF), spot = { A: [1, 1, 0], B: [1, -1, 1], C: [-1, -1, 0], D: [-1, 1, 1] }; // (B and D are on the upper arm)
+    return {
+      items: [
+        part("battery", "battery", [0.15, 0.78, 0], FLIP), card("arm0", P.arms.plan, [0, y0, 0], about([0, 1, 0], -Math.PI / 4)), card("arm1", P.arms.plan, [0, y0 + 0.3, 0], about([0, 1, 0], Math.PI / 4)), part("board", "pilot", [0, y0 + 0.6, 0]),
+        ...Object.entries(spot).flatMap(([c, [x, z, top]]) => { const y = y0 + (top ? 0.3 : 0) + 0.15 + 1; return [part(`motor${c}`, "mini", [x * CORNER, y, z * CORNER], up), part(`prop${c}`, top ? "prop2" : "prop", [x * CORNER, y + 1.4, z * CORNER], up)]; }),
+        wire("w1", "#d62828", ["battery", "p"], ["board", "p"]), wire("w2", "#232126", ["battery", "n"], ["board", "n"]),
+        ...["A", "B", "C", "D"].map((c, i) => wire(`w${i + 3}`, ["#f2b705", "#1c6fd1", "#f2b705", "#1c6fd1"][i], ["board", c.toLowerCase()], [`motor${c}`, "j"])),
+      ],
+      joints: [
+        { a: "battery", b: "arm0", k: "glue", at: [[0.8, -0.78, 0.8], [-0.8, -0.78, -0.8]] }, { a: "arm1", b: "arm0", k: "glue", at: [[0.9, -0.15, 0], [-0.9, -0.15, 0]] }, { a: "board", b: "arm1", k: "glue", at: [[0.7, -0.15, -0.7], [-0.7, -0.15, 0.7]] },
+        ...Object.entries(spot).map(([c, [, , top]]) => ({ a: `motor${c}`, b: top ? "arm1" : "arm0", k: "glue", at: [[0.45, 0, -1], [-0.45, 0, -1]] })),
+      ],
+    };
+  },
+  apart: { battery: [0, -4, 0], arm1: [0, 2.5, 0], board: [0, 6, 0], motorA: [0, 5, 0], motorB: [0, 5, 0], motorC: [0, 5, 0], motorD: [0, 5, 0], propA: [0, 8, 0], propB: [0, 8, 0], propC: [0, 8, 0], propD: [0, 8, 0] },
+  map: [
+    { of: "arm0", name: "2 arms", where: "Flat strips, 18 by 2.2 cm, crossed in the middle and glued." },
+    { of: "battery", name: "Battery", where: "Glued underneath, right in the middle. It is the heaviest part, so it decides the balance." },
+    { of: "board", name: "Flight board", where: "On top of the crossing, its arrow to the front, between two arms." },
+    { of: "motorB", name: "4 drone motors", where: "Standing up, one at each end of the arms." },
+    { of: "propA", name: "2 orange propellers", where: "Front left (A) and back right (C)." },
+    { of: "propD", name: "2 black propellers", where: "Front right (B) and back left (D). They are shaped the other way round." },
+  ],
+  steps: [
+    { say: "Cut two strips, 18 by 2.2 cm. Keep them narrow: every gram has to be lifted.", show: ["arm0", "arm1"], done: (b) => b.n("arms") > 1 },
+    { say: "Cross them in the middle, square to each other, and glue them.", show: ["arm0", "arm1"], done: (b) => b.fixed("arms", "arms", "glue") > 0 },
+    { say: "Glue the flight board on the crossing. Its arrow points between two arms: that is the front.", show: ["board"], done: (b) => b.fixed("pilot", "arms", "glue") > 0 },
+    { say: "Stand a drone motor at each of the four ends, and glue it.", show: ["motorA", "motorB", "motorC", "motorD"], done: (b) => b.fixed("mini", "arms", "glue") > 3 },
+    { say: "Push the propellers on. Orange at the front left and back right, black at the front right and back left.", show: ["propA", "propB", "propC", "propD"], done: (b) => b.on("prop", "mini") > 1 && b.on("prop2", "mini") > 1 },
+    { say: "Turn it over and glue the battery to the middle, underneath.", under: true, show: ["battery"], done: (b) => b.fixed("battery", "arms", "glue") > 0 },
+    { say: "Strip six wires. Battery + to the board's +, and − to −. Then socket A to the front left motor, B to the front right, C to the back right and D to the back left.", show: ["w1", "w2", "w3", "w4", "w5", "w6"], done: (b) => b.wired(6) },
+    { say: "Press the play key. Switch it on and push the left stick up.", show: [], done: (b) => b.done("drone") },
+  ],
+};
+export const PROJECTS = [TRUCK, CRANE, ROBOT, DRONE];

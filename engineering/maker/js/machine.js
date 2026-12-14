@@ -5,6 +5,7 @@
    Lengths are centimetres, masses kilograms, forces newtons. */
 import { simulate, setSupplies } from "../../circuit-bench/js/circuit.js";
 import { KINDS, add, along, dot, extent, holesOf, inside, into, lowest, massOf, meshes, overPulley, roundOf, sub, threaded, turn, unit, whole } from "./world.js";
+import { drone, robot } from "./robotics.js";
 
 const of = (w, id) => w.items.find((t) => t.id === id);
 
@@ -56,7 +57,7 @@ export function judge(w, motor) {
 /* ── what turns with what ── */
 export function anatomy(w) {
   const boss = new Map(), find = (x) => { while (boss.has(x)) x = boss.get(x); return x; }, unite = (a, b) => { const [x, y] = [find(a), find(b)]; if (x !== y) boss.set(x, y); };
-  const rods = threaded(w), things = w.items.filter((t) => t.p), end = (r) => (of(w, r.rod).kind === "motor" ? `${r.rod}#` : r.rod); // a motor's shaft is apart from its can
+  const rods = threaded(w), things = w.items.filter((t) => t.p), end = (r) => (KINDS[of(w, r.rod).kind].rod.turns ? `${r.rod}#` : r.rod); // a motor's shaft is apart from its can
   for (const j of w.joints) if (j.k !== "bolt") unite(j.a, j.b);
   for (const r of rods) if (r.how === "grip") unite(end(r), r.on);
   const bodies = new Map();
@@ -79,7 +80,8 @@ export function study(w) {
   const things = w.items.filter((t) => t.p), A = anatomy(w), why = [];
   if (!things.length) return { type: null, why: ["There is nothing on the table yet."] };
   const motors = things.filter((t) => t.kind === "motor"), live = motors.map((m) => ({ id: m.id, ...judge(w, m.id), ...train(w, A, m.id) }));
-  return winch(w, A, live) || truck(w, A, live) || (motors.length ? { type: "motor", why: live.filter((m) => m.why).map((m) => m.why).concat(why), motors: live } : { type: null, why: [things.some((t) => roundOf(t) && t.piece.holes.length) ? "Nothing can roll yet. Wheels go on an axle, and the axle turns in a straw that is glued to something." : things.length < 3 ? "There is not much here to try out yet." : "Nothing here moves by itself. Wheels on axles will roll, and a motor with a battery will turn things."] });
+  const board = (make) => make(w, A, (t) => isBoxed(w, things, t));
+  return board(robot) || board(drone) || winch(w, A, live) || truck(w, A, live) || (motors.length ? { type: "motor", why: live.filter((m) => m.why).map((m) => m.why).concat(why), motors: live } : { type: null, why: [things.some((t) => roundOf(t) && t.piece.holes.length) ? "Nothing can roll yet. Wheels go on an axle, and the axle turns in a straw that is glued to something." : things.length < 3 ? "There is not much here to try out yet." : "Nothing here moves by itself. Wheels on axles will roll, and a motor with a battery will turn things."] });
 }
 
 function truck(w, A, live) {
