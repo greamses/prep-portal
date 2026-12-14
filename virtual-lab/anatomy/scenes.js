@@ -2,27 +2,35 @@ import * as T from './heart/lib/three.module.min.js'
 import {V,group,egg,rod,tube} from './body.js'
 export const notes={collagen:'Collagen bundles • Closely packed fibres resist pulling forces.',bone:'Spongy bone • Struts form a lattice with marrow spaces between them.',muscle:'Muscle fascicles • Follow the bundles of fibres that run through a muscle.',nerve:'Nerve fibres • The segmented coverings represent insulating myelin around axons.',blood:'Blood vessel • Red cells carry oxygen through the bloodstream.',heart:'Heart chamber • Look for the pale valve flaps and cords. Use Heart Lab for the four chambers.',eye:'Inside the eye • The lens faces the opening in the iris. Turn around to see the retina and branching vessels.',tube:'Hollow organ • Explore a stylised lining and its folds.',lung:'Air sacs • Thin walls separate the air from nearby capillaries.',airway:'Bronchial tree • The model divides regularly to show branching. Real airways vary in size and direction.',gut:'Intestinal lining • Finger-like villi provide more room for absorption.',kidney:'Renal corpuscle • A knot of small blood vessels filters fluid into a surrounding capsule.',skin:'Skin • Move from surface cells to deeper tissue and fat.',cells:'Tissue sample • See how cells pack together. The darker spots represent nuclei.'}
 const {sin,cos,PI}=Math
-export function detail(part){
+export function detail(part,lite=false,keep=()=>true){
+const entries=[]
+function add(kind,number,parent,draw){
+ const id=entries.length+1
+ const entry={id,kind,number,parent,geo:[]}
+ entries.push(entry)
+ if(keep(id)){draw();entry.geo.push(q.geo.pop())}
+ return id
+}
 let q=group(),m=part.mode
 if(part.tree){
-let s=part.tree
-function branch(a,b,d){
+let airway=0,sac=0
+function branch(a,b,d,parent=0){
 let mid=a.map((v,k)=>(v+b[k])/2),j=(d+1)%3
-if(d===11){egg(mid,[.24,.27,.27],'ffaaa0',0,5);return}
+if(d===11){add('Air sac',++sac,parent,()=>egg(mid,[.24,.27,.27],'ffaaa0',0,lite?4:6));return}
 for(let k=0;k<2;k++){
 let l=a.slice(),h=b.slice();(k?l:h)[j]=mid[j]
 let end=l.map((x,i)=>(x+h[i])/2)
-tube([mid,end],.51*Math.pow(.8,d),d<6?'77c6c5':'b8dfd4',5,1)
-branch(l,h,d+1)
+const id=add('Airway',++airway,parent,()=>tube([mid,end],.51*Math.pow(.8,d),d<6?'77c6c5':'b8dfd4',lite?4:7,1))
+branch(l,h,d+1,id)
 }}
 branch([-5,-9,-5],[5,9,5],0)
 }else if(part.bundle){
 let [a,b,w]=part.bundle,u=V(b).sub(V(a)).normalize(),v=u.clone().cross(V([0,0,1])).normalize(),z=u.clone().cross(v)
 for(let i=0;i<72;i++){
 let r=Math.sqrt((i+.5)/72)*w*.88,o=v.clone().multiplyScalar(r*cos(i*2.4)).addScaledVector(z,r*.8*sin(i*2.4))
-rod(V(a).add(o).toArray(),V(b).add(o).toArray(),w*.084,['e17563','bd493e','e6967c'][i%3],1,8)}
+add('Fascicle',i+1,0,()=>rod(V(a).add(o).toArray(),V(b).add(o).toArray(),w*.084,['e17563','bd493e','e6967c'][i%3],1,lite?5:8))}
 }
-return q}
+return entries}
 export function world(m){
 let q=group()
 if(m==='eye'){
@@ -93,3 +101,4 @@ a+=k}
 let box=new T.Box3().setFromArray(xyz)
 return {n,xyz,norm,color,ids,indices,inside,work:new Float32Array(n*6),center:box.getCenter(new T.Vector3()),size:box.getSize(new T.Vector3())}
 }
+
