@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /* ============================================================================
-   UPLOAD A RENDERED FILM TO THE PREPBOT YOUTUBE CHANNEL
+   UPLOAD A RENDERED FILM TO A YOUTUBE CHANNEL (prepbot by default)
    ----------------------------------------------------------------------------
    *"can you send the videos directly to my youtube" / "it can live there"*
 
      node scripts/render-film/youtube.mjs --meta out/<id>.json [--privacy private|unlisted|public]
                                           [--thumb tools/film-thumbnail/png/<id>.png]
+                                          [--channel prepbot|superbrains|mathetactics] [--check]
+     --check only prints which channel the key belongs to, and uploads nothing.
 
    YouTube Data API v3: a resumable upload (the file goes up in one stream,
    and the session survives a slow line), then the film's own thumbnail.
@@ -25,14 +27,24 @@ import path from "node:path";
 
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
 const metaPath = arg("meta");
-if (!metaPath) { console.error("usage: youtube.mjs --meta out/<id>.json [--privacy private] [--thumb file.png]"); process.exit(2); }
-const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
-const file = path.resolve(path.dirname(metaPath), meta.file);
+const checkOnly = process.argv.includes("--check");
+if (!metaPath && !checkOnly) { console.error("usage: youtube.mjs --meta out/<id>.json [--privacy private] [--thumb file.png] [--channel prepbot] | --check [--channel x]"); process.exit(2); }
+const meta = checkOnly ? {} : JSON.parse(fs.readFileSync(metaPath, "utf8"));
+const file = checkOnly ? "" : path.resolve(path.dirname(metaPath), meta.file);
 const privacy = arg("privacy", "private");
 const thumb = arg("thumb", "");
-const { YT_CLIENT_ID, YT_CLIENT_SECRET, YT_REFRESH_TOKEN } = process.env;
+/* which channel: one OAuth client, one refresh token per channel (each from its own Google account) */
+const CHANNELS = {
+  prepbot: "YT_REFRESH_TOKEN",                         // prepbot, @prepbotng (prepportalng@)
+  superbrains: "YT_REFRESH_TOKEN_SUPERBRAINS",         // Superbrain Elites, @supebrainelites (greamses@)
+  mathetactics: "YT_REFRESH_TOKEN_MATHETACTICS",       // Mathetacticsng (eemadanyel@) — upload permission only
+};
+const channel = arg("channel", "prepbot");
+if (!CHANNELS[channel]) { console.error(`unknown --channel "${channel}": use ${Object.keys(CHANNELS).join(", ")}`); process.exit(2); }
+const { YT_CLIENT_ID, YT_CLIENT_SECRET } = process.env;
+const YT_REFRESH_TOKEN = process.env[CHANNELS[channel]];
 if (!YT_CLIENT_ID || !YT_CLIENT_SECRET || !YT_REFRESH_TOKEN) {
-  console.error("YouTube is not set up: add YT_CLIENT_ID, YT_CLIENT_SECRET and YT_REFRESH_TOKEN as GitHub secrets.");
+  console.error(`YouTube is not set up for ${channel}: needs YT_CLIENT_ID, YT_CLIENT_SECRET and ${CHANNELS[channel]}.`);
   process.exit(3);
 }
 
@@ -46,6 +58,13 @@ const tj = await tok.json();
 if (!tok.ok || !tj.access_token) { console.error("Google sign-in failed:", tj.error_description || tj.error || tok.status); process.exit(4); }
 const auth = { Authorization: `Bearer ${tj.access_token}` };
 
+/* say out loud which channel this token really is, before anything goes up (a token with
+   upload permission only cannot read its channel; then say so) */
+const me = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", { headers: auth }).then((r) => r.json()).catch(() => ({}));
+const realName = me.items?.[0]?.snippet?.title;
+console.log(`channel: ${channel} -> ${realName || "(this key cannot read its channel name)"}`);
+if (process.argv.includes("--check")) process.exit(0);
+
 /* the upload: a session first (the details), then the file */
 const size = fs.statSync(file).size;
 const init = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", {
@@ -53,7 +72,8 @@ const init = await fetch("https://www.googleapis.com/upload/youtube/v3/videos?up
   headers: { ...auth, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Length": String(size), "X-Upload-Content-Type": "video/mp4" },
   body: JSON.stringify({
     snippet: { title: meta.title, description: meta.description, tags: meta.tags, categoryId: "27" },   // 27: Education
-    status: { privacyStatus: privacy, embeddable: true },
+    // made for kids by default, like every other PrepBot video (YouTube's rule for under-13 audiences); --kids no to turn it off
+    status: { privacyStatus: privacy, embeddable: true, selfDeclaredMadeForKids: arg("kids", "yes") !== "no" },
   }),
 });
 if (!init.ok) { console.error("YouTube refused the upload:", init.status, (await init.text()).slice(0, 400)); process.exit(5); }
