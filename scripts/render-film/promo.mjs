@@ -4,7 +4,7 @@
    ----------------------------------------------------------------------------
      node scripts/render-film/promo.mjs --film truck [--out out] [--fps 30]
 
-   The page's clock is Playwright's: it moves only when this script moves it,
+   The page runs in slow motion (--slow, 6 times by default) while Chrome films it,
    one frame at a time, and a picture is taken after each step. A slow machine
    (GitHub's, with no graphics card, drawing a 3D bench in software) then
    makes the same smooth film as a fast one, only more slowly.
@@ -65,55 +65,118 @@ await page.addInitScript(() => { try { localStorage.setItem("pp-film-sfx", "on")
 const sounds = [];
 await page.exposeFunction("__ppRenderSfx", (name, t) => { sounds.push({ name, t }); });
 
-/* the clock: frozen, moved by hand */
-await page.clock.install({ time: new Date("2026-12-15T09:00:00Z") });
+/* SLOW MOTION: every frame of the page (the film and the bench in its frame) lives K times slower
+   than the wall: its clocks, its timers, its animation frames and its CSS animations. The machine
+   then has K times as long to draw each moment, and the recording is played back K times faster.
+   E is the moment both clocks agree. */
+const K = Number(arg("slow", 6)), E = Date.now();
+await ctx.addInitScript(({ K, E }) => {
+  const pn = performance.now.bind(performance), origin = performance.timeOrigin, dn = Date.now;
+  const vAbs = (abs) => E + (abs - E) / K;                   // a wall moment → the page's moment
+  const vPerf = (p) => vAbs(origin + p) - origin;
+  performance.now = () => vPerf(pn());
+  const RD = Date;
+  function FD(...a) { if (!new.target) return new RD(vAbs(dn())).toString(); return a.length ? new RD(...a) : new RD(vAbs(dn())); }
+  FD.now = () => vAbs(dn()); FD.UTC = RD.UTC; FD.parse = RD.parse; FD.prototype = RD.prototype;
+  window.Date = FD;
+  const st = window.setTimeout.bind(window), si = window.setInterval.bind(window), raf = window.requestAnimationFrame.bind(window);
+  window.setTimeout = (f, d = 0, ...x) => st(f, (+d || 0) * K, ...x);
+  window.setInterval = (f, d = 0, ...x) => si(f, (+d || 0) * K, ...x);
+  window.requestAnimationFrame = (cb) => raf((ts) => cb(vPerf(ts)));
+}, { K, E });
+log(`slow motion: ${K} times`);
 log("opening", `${BASE}/tools/promo/?film=${FILM}`);
-await page.goto(`${BASE}/tools/promo/?film=${encodeURIComponent(FILM)}`, { waitUntil: "load", timeout: 120000 });
+await page.goto(`${BASE}/tools/promo/?film=${encodeURIComponent(FILM)}`, { waitUntil: "load", timeout: 180000 });
 const real = (ms) => new Promise((r) => setTimeout(r, ms));
+const cdp = await ctx.newCDPSession(page);
+await cdp.send("Animation.enable").catch(() => {});
+await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 / K }).catch(() => {});
 
-/* getting ready (the bench loads, the pictures are taken): the clock runs, nothing is filmed */
+/* PROGRESS, readable while it runs (GitHub shows a job's log only at the end): with PROMO_PROGRESS=1
+   a line and the latest picture go on the "films" release every minute or so, as
+   promo-progress.txt and promo-latest.jpg */
+const said = [];
+let sentAt = 0;
+function report(line, pic = null, force = false) {
+  said.push(`${new Date().toISOString().slice(11, 19)}  ${line}`);
+  if (process.env.PROMO_PROGRESS !== "1" || (!force && Date.now() - sentAt < 60000)) return;
+  sentAt = Date.now();
+  try {
+    fs.writeFileSync(path.join(OUT, "promo-progress.txt"), said.slice(-60).join("\n") + "\n");
+    const files = [path.join(OUT, "promo-progress.txt")];
+    if (pic) { fs.writeFileSync(path.join(OUT, "promo-latest.jpg"), pic); files.push(path.join(OUT, "promo-latest.jpg")); }
+    spawn("gh", ["release", "upload", "films", ...files, "--clobber"], { stdio: "ignore" }).on("error", () => {});
+  } catch { /* progress is a courtesy */ }
+}
+page.on("console", (m) => { const t = m.text(); if (/^\[truck\]/.test(t)) report(t.slice(0, 200)); });
+
+/* getting ready (the bench loads, the pictures are taken): nothing is filmed */
 const startedReady = Date.now();
 for (;;) {
   const s = await page.evaluate(() => ({ ready: !!window.__promoReady, done: !!window.__promoDone, err: window.__promoError || "" }));
   if (s.err) { log("STOPPED before the film:", s.err); break; }
   if (s.ready || s.done) break;
-  if (Date.now() - startedReady > 25 * 60000) throw new Error("the film never got ready");
-  await page.clock.runFor(100);
-  await real(15);
+  if (Date.now() - startedReady > 40 * 60000) throw new Error("the film never got ready");
+  await real(500);
+  report(`getting ready: ${((Date.now() - startedReady) / 1000).toFixed(0)} s`);
 }
 log(`ready after ${((Date.now() - startedReady) / 1000).toFixed(0)} s`);
+report(`ready after ${((Date.now() - startedReady) / 1000).toFixed(0)} s; filming starts`, null, true);
 
-/* ── the picture: one step of the clock, one frame ── */
-const cdp = await ctx.newCDPSession(page);
+/* ── the picture: Chrome's screencast, every frame it paints, with its wall time ── */
+const FR = path.join(OUT, "frames");
+fs.mkdirSync(FR, { recursive: true });
+const shots = []; // { f, v: the page's moment, ms }
+const vOf = (wallMs) => E + (wallMs - E) / K;
+const t0 = vOf(Date.now());
+const wall = Date.now();
+let lastPic = null, lastStill = -1;
+cdp.on("Page.screencastFrame", ({ data, metadata, sessionId }) => {
+  cdp.send("Page.screencastFrameAck", { sessionId }).catch(() => {});
+  const v = vOf((metadata.timestamp || Date.now() / 1000) * 1000) - t0;
+  if (v < 0) return;
+  const f = path.join(FR, `${String(shots.length).padStart(6, "0")}.jpg`), buf = Buffer.from(data, "base64");
+  fs.writeFileSync(f, buf);
+  shots.push({ f, v });
+  lastPic = buf;
+  const sec = Math.floor(v / 1000);
+  if (sec % 6 === 0 && sec !== lastStill) { lastStill = sec; fs.copyFileSync(f, path.join(OUT, "stills", `${String(sec).padStart(4, "0")}s.jpg`)); }
+});
+await cdp.send("Page.startScreencast", { format: "jpeg", quality: 88, maxWidth: W, maxHeight: H, everyNthFrame: 1 });
+let errSeen = false;
+for (;;) {
+  await real(1000);
+  const s = await page.evaluate(() => ({ done: !!window.__promoDone, err: window.__promoError || "" })).catch(() => ({ done: true, err: "page gone" }));
+  if (s.err && !errSeen) { errSeen = true; log("FILM ERROR:", s.err); report(`FILM ERROR: ${s.err.slice(0, 300)}`, lastPic, true); }
+  if (s.done) break;
+  const filmed = (vOf(Date.now()) - t0) / 1000;
+  if (Math.floor(filmed) % 10 === 0) { const l = `${filmed.toFixed(0)} s filmed, ${shots.length} pictures, ${((Date.now() - wall) / 60000).toFixed(1)} min of work`; log(l); report(l, lastPic); }
+  if (filmed > MAX_S) { log("too long: stopping"); break; }
+}
+await real(K * 600); // a breath at the end
+await cdp.send("Page.stopScreencast").catch(() => {});
+const tEnd = vOf(Date.now()) - t0;
+const secs = tEnd / 1000;
+
+/* a steady FPS from what was painted: each tick shows the latest picture painted by then */
 const video = path.join(OUT, `${FILM}.video.mp4`);
 const enc = spawn(FFMPEG, ["-y", "-loglevel", "error", "-f", "image2pipe", "-framerate", String(FPS), "-c:v", "mjpeg", "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-pix_fmt", "yuv420p", "-r", String(FPS), video], { stdio: ["pipe", "inherit", "inherit"] });
-const t0 = await page.evaluate(() => Date.now());
-let n = 0, lastAt = 0;
-const wall = Date.now();
-for (;;) {
-  const step = Math.round(((n + 1) * 1000) / FPS) - Math.round((n * 1000) / FPS);
-  await page.clock.runFor(step);
-  const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 90 });
-  const buf = Buffer.from(data, "base64");
-  if (!enc.stdin.write(buf)) await once(enc.stdin, "drain");
-  if (n % (FPS * 6) === 0) fs.writeFileSync(path.join(OUT, "stills", `${String(Math.round(n / FPS)).padStart(4, "0")}s.jpg`), buf);
-  n++;
-  if (n % 15 === 0) {
-    const s = await page.evaluate(() => ({ done: !!window.__promoDone, err: window.__promoError || "" }));
-    if (s.err && !lastAt) { log("FILM ERROR:", s.err); lastAt = n; }
-    if (s.done) break;
-  }
-  if (n % (FPS * 10) === 0) log(`${n / FPS} s filmed, ${((Date.now() - wall) / 1000).toFixed(0)} s of work`);
-  if (n > MAX_S * FPS) { log("too long: stopping"); break; }
+const total = Math.round(secs * FPS);
+let j = 0;
+for (let n = 0; n < total; n++) {
+  const at = (n * 1000) / FPS;
+  while (j + 1 < shots.length && shots[j + 1].v <= at) j++;
+  if (!shots.length) break;
+  if (!enc.stdin.write(fs.readFileSync(shots[j].f))) await once(enc.stdin, "drain");
 }
-for (let i = 0; i < FPS / 2; i++) { await page.clock.runFor(1000 / FPS); const { data } = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 90 }); enc.stdin.write(Buffer.from(data, "base64")); n++; } // a breath at the end
 enc.stdin.end();
 await once(enc, "exit");
-const secs = n / FPS;
-log(`${secs.toFixed(1)} s, ${n} frames, ${sounds.length} sounds, ${((Date.now() - wall) / 60000).toFixed(1)} min`);
+fs.rmSync(FR, { recursive: true, force: true });
+const n = total;
+log(`${secs.toFixed(1)} s, ${shots.length} pictures painted, ${sounds.length} sounds, ${((Date.now() - wall) / 60000).toFixed(1)} min`);
+report(`filmed ${secs.toFixed(1)} s from ${shots.length} pictures; mixing`, null, true);
 
 /* ── the sound ── */
-await page.clock.resume();
 const SFX = path.join(OUT, "sfx");
 fs.mkdirSync(SFX, { recursive: true });
 for (const name of new Set(sounds.map((s) => s.name))) {
@@ -149,4 +212,6 @@ const META = {
 }[FILM] || { title: FILM, description: "", tags: [] };
 fs.writeFileSync(path.join(OUT, `${FILM}.json`), JSON.stringify({ file: `${FILM}.mp4`, ...META }, null, 1));
 log("done:", final, `${(fs.statSync(final).size / 1048576).toFixed(1)} MB`);
+report(`done: ${secs.toFixed(1)} s of film`, null, true);
+await real(3000);
 process.exit(0);

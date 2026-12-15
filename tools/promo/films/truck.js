@@ -89,19 +89,21 @@ export default async function truck(P, { ready }) {
   const at = (p) => M.onScreen(p); // a place on the table → the frame
   const goal = (m, id) => m.items.find((t) => t.id === id);
 
-  /* ── the hands ── */
+  /* ── the hands ── a missing button is noted and passed over: one slip must not stop the film */
+  const click = (el, o) => (el ? P.click(el, o) : (log("nothing to click", new Error().stack.split("\n")[2]?.trim()), Promise.resolve()));
+
   const tool = async (id) => {
-    if (id === "hand") return P.click(P.$('#tray [data-tool="hand"]'), { ms: 500 });
-    await P.click(P.$('[data-fly="tools"]'), { ms: 500, after: 250 });
-    await P.click(P.$(`#toolbox [data-tool="${id}"]`), { ms: 450 });
+    if (id === "hand") return click(P.$('#tray [data-tool="hand"]'), { ms: 500 });
+    await click(P.$('[data-fly="tools"]'), { ms: 500, after: 250 });
+    await click(P.$(`#toolbox [data-tool="${id}"]`), { ms: 450 });
   };
   const part = async (kind) => {
-    if (P.$("#partbox").hidden) await P.click(P.$('[data-fly="parts"]'), { ms: 500, after: 250 });
-    await P.click(P.$(`#partbox [data-part="${kind}"]`), { ms: 450, sound: "pop" });
-    if (!P.$("#partbox").hidden) await P.click(P.$('[data-fly="parts"]'), { ms: 350, after: 150 });
+    if (P.$("#partbox").hidden) await click(P.$('[data-fly="parts"]'), { ms: 500, after: 250 });
+    await click(P.$(`#partbox [data-part="${kind}"]`), { ms: 450, sound: "pop" });
+    if (!P.$("#partbox").hidden) await click(P.$('[data-fly="parts"]'), { ms: 350, after: 150 });
     return last(kind);
   };
-  const key = (id, o) => P.click(P.$(`#keys #${id}`), o);
+  const key = (id, o) => click(P.$(`#keys #${id}`), o);
   /** carry a thing on the table from where it is to where it goes */
   async function carry(t, to, ms = 1100) { const a = at(t.p), b = at(to); await P.press(a[0], a[1], { on: bench, to: b, dragMs: ms, sound: "pop" }); await wait(450); }
   async function tap(p, sound = "tick") { const a = at(p); await P.press(a[0], a[1], { on: bench, sound }); await wait(380); }
@@ -160,11 +162,11 @@ export default async function truck(P, { ready }) {
   await P.caption("Open the truck's picture map.");
   const card = P.$("#card");
   await P.look(card, { s: 1.6, ms: 800 });
-  await P.click(P.$('[data-project="truck"]'));
+  await click(P.$('[data-project="truck"]'));
   await P.until(() => P.$("#picture img"), 60000);
   await wait(700);
   await P.caption("Each card piece has its own plan.");
-  await P.click(P.$('[data-pview="cards"]'));
+  await click(P.$('[data-pview="cards"]'));
   await wait(900);
 
   /* ── PART ONE: CUT THE PIECES ── */
@@ -189,15 +191,15 @@ export default async function truck(P, { ready }) {
     if (M.state.sheet && (M.state.sheet.gone?.length || M.state.sheet.strokes?.length)) {
       // a clean sheet: the old one has a hole in it
       await P.look(card, { s: 1.25, ms: 500 });
-      await P.click(P.$(`[data-plan="${name}"]`));
+      await click(P.$(`[data-plan="${name}"]`));
       await wait(600);
       await P.wide(600);
       await key("sheet");
-      await P.click(P.$("#stuffbox section [data-stuff='carton']"), { sound: "flip" });
+      await click(P.$("#stuffbox section [data-stuff='carton']"), { sound: "flip" });
       await wait(500);
     } else {
       await P.look(card, { s: 1.25, ms: 500 });
-      await P.click(P.$(`[data-plan="${name}"]`));
+      await click(P.$(`[data-plan="${name}"]`));
       await wait(600);
       await P.wide(600);
     }
@@ -228,33 +230,39 @@ export default async function truck(P, { ready }) {
     await P.until(() => M.state.sheet.loose.length > 0, 5000);
     if (words[2]) await P.caption(words[2]);
     await tool("hand");
-    for (const o of clone(M.state.sheet.loose)) {
+    /* pushing a piece out leaves it chosen: the Copy key is then on screen for it */
+    const pieces = clone(M.state.sheet.loose);
+    let made = 0;
+    for (const o of pieces) {
       const [x, y] = sheetAt(o.x, o.z), [x2, y2] = sheetAt(o.x + push[0], o.z + push[1]);
       await P.press(x, y, { on: bench, to: [x2, y2], dragMs: 700, sound: "flip" });
-      await wait(400);
-    }
-    if (copies) {
-      if (words[3]) await P.caption(words[3]);
-      for (const o of clone(M.state.sheet.loose).slice(0, copies)) {
-        const [x, y] = sheetAt(o.x + push[0], o.z + push[1]);
-        await P.press(x, y, { on: bench, sound: "tick" }); // pick it
-        await wait(350);
+      await wait(450);
+      if (made < copies && P.$("#keys #copy")) {
+        if (made === 0 && words[3]) await P.caption(words[3]);
         await P.focus(P.$("#keys #copy"));
         await key("copy", { sound: "pop" });
         await P.focus(null);
         await P.punch();
-        await wait(300);
+        made++;
+        await wait(400);
       }
-      // let go of the chosen one: press an empty part of the sheet
-      const [ex, ey] = sheetAt(-11, 8);
-      await P.press(ex, ey, { on: bench, sound: null });
-      await wait(300);
+    }
+    /* let go of the chosen one (a tap on it again), so every cut-out goes to the table */
+    if (P.$("#keys #copy")) {
+      const q = M.state.sheet.loose[M.state.sheet.loose.length - 1], [x, y] = sheetAt(q.x, q.z);
+      await P.press(x, y, { on: bench, sound: "tick" });
+      await wait(400);
     }
     await P.wide(600);
+    const had = M.state.items.length;
     await P.focus(P.$("#keys #table"));
-    await key("table", { sound: "whoosh" });
+    for (let i = 0; i < 3 && M.state.items.length === had; i++) {
+      await key("table", { sound: i ? null : "whoosh" });
+      await P.until(() => M.state.items.length > had, 2500).catch(() => {});
+    }
     await P.focus(null);
-    await wait(1100);
+    await wait(900);
+    log(name, "loose left", M.state.sheet?.loose?.length, "items", M.state.items.length);
     return M.state.items.filter((t) => !startItems.has(t.id)).map(clone);
   }
 
@@ -354,9 +362,9 @@ export default async function truck(P, { ready }) {
     await tool("punch");
     for (const w of wheels) await tap(w.p, "tick");
     await P.caption("Stretch a rubber band round each one: a tyre.");
-    if (P.$("#partbox").hidden) await P.click(P.$('[data-fly="parts"]'), { ms: 500, after: 250 });
-    await P.click(P.$('#partbox [data-part="band"]'), { ms: 450, sound: "pop" });
-    if (!P.$("#partbox").hidden) await P.click(P.$('[data-fly="parts"]'), { ms: 350, after: 150 });
+    if (P.$("#partbox").hidden) await click(P.$('[data-fly="parts"]'), { ms: 500, after: 250 });
+    await click(P.$('#partbox [data-part="band"]'), { ms: 450, sound: "pop" });
+    if (!P.$("#partbox").hidden) await click(P.$('[data-fly="parts"]'), { ms: 350, after: 150 });
     for (const w of wheels) await tap(w.p, "snip");
     await P.caption("Push a wheel on to each end of each axle.");
     await tool("hand");
@@ -498,7 +506,7 @@ export default async function truck(P, { ready }) {
     await P.until(() => P.$(".mk-ign"), 15000);
     await wait(1500);
     await P.caption("Turn the key.");
-    await P.click(P.$(".mk-ign"), { sound: "tick" });
+    await click(P.$(".mk-ign"), { sound: "tick" });
     await wait(800);
     await P.caption("Hold the pedal down. Over the bumps and up the ramp.");
     P.show(false);

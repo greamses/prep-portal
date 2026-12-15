@@ -45,7 +45,11 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Render
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROMO_PROGRESS: "1"
         run: |
+          gh release view films > /dev/null 2>&1 || gh release create films --title "PrepBot TV films" --notes "Rendered films. Each file: <id>.mp4" --latest=false
           case "$FILM" in *[!a-z0-9-]*|"") echo "not a promo id: $FILM"; exit 1;; esac
           node scripts/render-film/promo.mjs --film "$FILM" --out out
 
