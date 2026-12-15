@@ -304,11 +304,13 @@ function binRest() {
     say(loose().length ? "The scrap is gone, and your cut-outs are still here." : "The scrap is gone. Press card for a new sheet.", "good");
   });
 }
-function carry(ids) { // to the table
+function carry(ids, selected = null) { // to the table
   const done = toTable(state, ids);
   goTo("table");
   settled();
-  if (done.length === 1) { picked = done[0].id; glow(); drawKeys(); }
+  picked = done.find((t) => t.id === selected)?.id || (done.length === 1 ? done[0].id : null);
+  glow();
+  drawKeys();
   refit();
   return done.length;
 }
@@ -482,7 +484,6 @@ function carryTo(d, e, last = false) {
     if (s) { if (last || d.set.length < 4) d.result = { ...lay(state, d.set, d.carry, s, d.off), host: s.host }; else { const w = { items: d.set, joints: state.joints }; d.result = { ...lay(w, d.set, d.carry, s, d.off), host: s.host }; } }
   }
   for (const t of d.set) { const n = nodes.get(t.id); if (n) look.seat(n.node, t); }
-  for (const n of [...bits.wires, ...bits.strings]) n.setEnabled(false);
   const host = d.result?.host;
   if (host) { const l = into(host, d.carry.p), flat = Math.abs(turn(host.q, [0, 1, 0])[1]) > 0.9; say(flat ? `${cm(l[0])} along and ${cm(l[2])} across from the middle of it.` : `On the side of it, ${cm(d.carry.p[1])} up.`); }
   stage.wake();
@@ -911,7 +912,7 @@ function drawKeys() {
       { id: "glass", icon: UI.zoomIn, name: "Magnifying glass over the scales", pressed: magnify, press() { magnify = !magnify; try { localStorage.setItem("maker-glass", magnify ? "on" : "off"); } catch { /* not kept */ } glass.hide(); drawKeys(); say(magnify ? "The magnifying glass comes out when you are near a scale." : "The magnifying glass is put away."); } },
       { id: "undo", icon: UI.undo, name: "Take it back", press: undo, off: !past.length },
       { id: "sheet", icon: UI.doc, name: "A new sheet: carton, cardboard or art board", press: () => openFly("stuff") },
-      { id: "table", icon: UI.cube, name: flat(chosen) ? "Take this piece to the table" : loose().length ? "Take the cut-outs to the table" : "Go to the table", press() { if (busy || blade || drawing) return; const one = flat(chosen); pickTool("hand", true); if (loose().length) { before(); const n = carry(one ? [one.id] : loose().map((o) => o.id)); return say(n > 1 ? `${n} pieces are on the table. Anything you stacked is still stacked.` : "It is on the table. Drag it, or tap it to turn it.", "good"); } goTo("table"); say(state.items.length ? "These are your pieces. Drag them, or tap one to turn it." : "The table is clear. Cut something out, or take a part."); } },
+      { id: "table", icon: UI.cube, name: loose().length ? "Take the cut-outs to the table" : "Go to the table", press() { if (busy || blade || drawing) return; const selected = flat(chosen)?.id; pickTool("hand", true); if (loose().length) { before(); const n = carry(loose().map((o) => o.id), selected); return say(n > 1 ? `${n} pieces are on the table. Anything you stacked is still stacked.` : "It is on the table. Drag it, or tap it to turn it.", "good"); } goTo("table"); say(state.items.length ? "These are your pieces. Drag them, or tap one to turn it." : "The table is clear. Cut something out, or take a part."); } },
     ] : [
       ...(t?.p ? [
         { id: "turn", icon: UI.rotateRight, name: "Turn it round", press: () => turnPicked([0, 1, 0], Math.PI / 4) }, { id: "tip", icon: UI.reflectX, name: "Tip it over, away from you", press: () => turnPicked([1, 0, 0], HALF) }, { id: "roll", icon: UI.reflectY, name: "Tip it over, sideways", press: () => turnPicked([0, 0, 1], -HALF) },
