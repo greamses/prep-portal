@@ -5,6 +5,10 @@
 User-agent: *
 Allow: /
 Disallow: /dashboard.html
+Disallow: /admin/
+Disallow: /admin-cbt.html
+Disallow: /admin-cbt-edit.html
+Disallow: /admin-partners.html
 Disallow: /api/
 Disallow: /utils/auth/
 
