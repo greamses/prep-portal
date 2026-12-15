@@ -525,17 +525,45 @@ function buildMegaMenu() {
 
     // Apply toggle logic ONLY if it's a dropdown container
     if (hasChildren) {
-      label.addEventListener("click", (e) => {
-        e.stopPropagation();
+      // Keyboard access: the label is a div for styling, so give it button
+      // semantics, focusability and expanded state (no visual change).
+      label.tabIndex = 0;
+      label.setAttribute("role", "button");
+      label.setAttribute("aria-haspopup", "true");
+      label.setAttribute("aria-expanded", "false");
+      const toggle = () => {
         const isOpen = li.classList.contains("open");
         shutFlies(ul);
-        Array.from(ul.children).forEach((child) =>
-          child.classList.remove("open"),
-        );
+        Array.from(ul.children).forEach((child) => {
+          child.classList.remove("open");
+          child.querySelector(".nav-main-label")?.setAttribute("aria-expanded", "false");
+        });
         if (!isOpen) {
           li.classList.add("open");
+          label.setAttribute("aria-expanded", "true");
           li.querySelector(".mega-image")?.classList.remove("is-previewing");
           playOpenAnimation(li);
+        }
+      };
+      label.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggle();
+      });
+      label.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          toggle();
+        } else if (e.key === "Escape" && li.classList.contains("open")) {
+          e.preventDefault();
+          toggle();
+          label.focus();
+        }
+      });
+      li.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && li.classList.contains("open")) {
+          e.preventDefault();
+          toggle();
+          label.focus();
         }
       });
     }
@@ -936,6 +964,7 @@ function attachEvents() {
     openMegaMenus.forEach((li) => {
       if (!li.contains(e.target)) {
         li.classList.remove("open");
+        li.querySelector(".nav-main-label")?.setAttribute("aria-expanded", "false");
       }
     });
 
