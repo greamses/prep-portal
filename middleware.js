@@ -242,6 +242,13 @@ export default async function middleware(request) {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // Canonical host: www is used by canonical tags, sitemap and robots.txt.
+    if (url.hostname === "prepportal.com.ng") {
+      url.hostname = "www.prepportal.com.ng";
+      url.protocol = "https:";
+      return Response.redirect(url, 308);
+    }
+
     // The competition papers as files (server/papers/*.paper) are for the API only.
     if (path.startsWith("/server/papers")) return new Response("Not found", { status: 404 });
 
