@@ -1,0 +1,43 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Femur study · PrepPortal</title>
+<script type="module" src="/utils/auth/premium-guard.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui;color:#20353c;background:#f9f5eb}header{height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-weight:600}a{color:#156251}section{margin:12vh auto;max-width:430px;padding:20px}progress,iframe{width:100%;border:none}iframe{height:calc(100dvh - 46px);display:block}button{font:inherit;padding:10px}progress{accent-color:#207563}[hidden]{display:none}
+</style>
+<header><a href="../index.html" id=back>← Anatomy Atlas</a><small>PREPPORTAL</small></header>
+<section id=loader><h2>Femur study</h2><progress id=bar value=0></progress><p id=msg role=status>Opening the model…</p><button id=retry hidden>Retry</button></section>
+<iframe hidden id=viewer title="Interactive femur model"></iframe>
+<script>
+const files=[["423213302a2eb9.txt", 790017], ["9fc3b3daaad676.txt", 790000], ["1f46ce01b0a590.txt", 790008], ["ff5410a59f41a0.txt", 790000], ["6540122cbdcbb8.txt", 790000], ["d3b9204e359f20.txt", 790000], ["db360a80fc028e.txt", 790000], ["438a22c0f6c7dc.txt", 790000], ["479832535380bb.txt", 740058]], el=id=>document.getElementById(id)
+if(document.referrer.startsWith(location.origin+'/virtual-lab/anatomy/'))el('back').onclick=e=>{e.preventDefault();history.back()}
+const pieces=Array(files.length)
+async function loadStudy(){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),45000)
+ el('retry').hidden=true
+ let next=0
+ function count(){el('bar').max=files.length;el('bar').value=pieces.filter(Boolean).length;el('msg').textContent='Loading model · '+el('bar').value+' of '+files.length}
+ count()
+ async function fetchPart(){
+ while(next<files.length){
+ const i=next++,[url,length]=files[i]
+ if(pieces[i])continue
+ const r=await fetch(url,{signal:controller.signal})
+ if(!r.ok)throw Error('Download failed')
+ const b=await r.arrayBuffer()
+ if(b.byteLength!==length)throw Error('Incomplete model')
+ pieces[i]=new TextDecoder().decode(b);count()
+ }}
+ try{
+ await Promise.all([fetchPart(),fetchPart(),fetchPart()])
+ const view=el('viewer')
+ const stalled=setTimeout(()=>{el("msg").textContent="The viewer took too long to start.";el("retry").hidden=false},20000)
+ view.onload=()=>{
+ clearTimeout(stalled)
+ if(!view.contentDocument?.querySelector('#gt button')||view.contentWindow.femurReady!==true){el('msg').textContent='The model could not start. Please retry.';el('retry').hidden=false;return}
+ el('loader').hidden=true;view.hidden=false;pieces.fill(null)
+ }
+ view.srcdoc=pieces.join('').replace("globalThis.location?.hash==='#left'",String(location.hash==='#left'))
+ }catch(e){controller.abort();el('msg').textContent='The download stopped. Check your connection and retry.';el('retry').hidden=false}
+ finally{clearTimeout(timer)}
+}
+el('retry').onclick=loadStudy;loadStudy()
+</script></html>
