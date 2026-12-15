@@ -188,6 +188,14 @@ export default async function middleware(request) {
     const url = new URL(request.url);
     const path = url.pathname;
 
+    // Canonical host: www is the host used by canonical tags, sitemap and
+    // robots.txt, so send the apex domain there permanently.
+    if (url.hostname === "prepportal.com.ng") {
+      url.hostname = "www.prepportal.com.ng";
+      url.protocol = "https:";
+      return Response.redirect(url, 308);
+    }
+
     // Only gate real page navigations, never asset/data fetches.
     const accept = request.headers.get("accept") || "";
     if (!accept.includes("text/html")) return;

@@ -781,3 +781,18 @@ body {
     margin-right: auto;
   }
 }
+
+
+/* Page heading (SEO / clarity) */
+.sp-title {
+  margin: 0 auto 0.5rem;
+  text-align: center;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  line-height: 1.05;
+}
+.sp-intro {
+  max-width: 42rem;
+  margin: 0 auto 1.5rem;
+  text-align: center;
+  line-height: 1.6;
+}

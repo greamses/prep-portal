@@ -13,7 +13,7 @@
  * sends them to the partner page where anyone can generate a referral code.
  */
 (function () {
-  const DELAY_MS = 3500;
+  const DELAY_MS = 20000; // let visitors read / start before asking for referrals
   let shown = false; // guard against the timer + login event double-firing per page load
 
   // Make sure the shared component styles are present (they normally arrive via
@@ -69,6 +69,10 @@
 
   function build() {
     if (shown || document.getElementById("pp-promo")) return;
+    try {
+      const dismissedAt = Number(localStorage.getItem("pp_promo_dismissed_at") || 0);
+      if (dismissedAt && Date.now() - dismissedAt < 7 * 24 * 60 * 60 * 1000) return;
+    } catch (_) { /* storage unavailable: show once this load */ }
     shown = true;
     ensureComponents();
     injectStyles();
@@ -93,6 +97,7 @@
 
     let autoHide;
     const close = () => {
+      try { localStorage.setItem("pp_promo_dismissed_at", String(Date.now())); } catch (_) {}
       clearTimeout(autoHide);
       root.classList.remove("show");
       setTimeout(() => root.remove(), 250);
@@ -111,7 +116,5 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 
-  // Also greet an in-page login immediately (e.g. signing in via the modal
-  // before the timer fires); the guard prevents a duplicate.
-  window.addEventListener("pp:login", build);
+  // Do not interrupt sign-in with a referral ask; the delayed timer is enough.
 })();
