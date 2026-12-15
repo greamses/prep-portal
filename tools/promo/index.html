@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Promo film</title>
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;900&family=JetBrains+Mono:wght@500;700;800&display=block" />
+  <link rel="stylesheet" href="./promo.css" />
+</head>
+<body>
+  <div class="pm-stage" id="stage">
+    <div class="pm-cam"><iframe title="The page being filmed" width="1920" height="1080"></iframe></div>
+    <div class="pm-layer">
+      <div class="pm-spot"></div>
+      <div class="pm-bar"><i></i></div>
+      <p class="pm-cap"></p>
+      <svg class="pm-cursor" viewBox="0 0 32 32" width="44" height="44" aria-hidden="true"><path d="M5 3l20 11-9 2.6-4.4 9.4z" fill="#2a2723" stroke="#fffdf6" stroke-width="2.2" stroke-linejoin="round"/></svg>
+    </div>
+  </div>
+  <script type="module">
+    import { makePromo } from "./promo.js";
+    const id = new URLSearchParams(location.search).get("film") || "truck";
+    const P = makePromo(document.getElementById("stage"));
+    window.__promo = P;
+    const film = (await import(`./films/${id}.js`)).default;
+    try {
+      await film(P, {
+        ready() { window.__promoReady = true; },
+      });
+    } catch (e) {
+      console.error("film stopped:", e?.stack || e);
+      window.__promoError = String(e?.stack || e);
+    }
+    window.__promoDone = true;
+  </script>
+</body>
+</html>
