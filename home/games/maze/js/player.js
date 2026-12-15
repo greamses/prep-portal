@@ -80,7 +80,7 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
   cam.fov = 1.02;
   cam.inputs.clear();
   let yaw = 0, heading = 0, pitch = 0.12, distance = CFG.camDist;
-  let pointer = null, lastX, lastY;
+  let pointer = null, lastX, lastY, orbit = 0, pitchGoal = pitch;
   const controls = new AbortController();
   const listen = (event, fn) => canvas.addEventListener(event, fn, { signal: controls.signal });
   listen("pointerdown", e => {
@@ -94,8 +94,8 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
   listen("pointermove", e => {
     if (e.pointerId !== pointer) return;
     const sensitivity = Math.PI / Math.max(320, canvas.clientWidth * 0.65);
-    heading -= (e.clientX - lastX) * sensitivity;
-    pitch = clamp(pitch + (e.clientY - lastY) * sensitivity, -0.09, 0.38);
+    orbit -= (e.clientX - lastX) * sensitivity;
+    pitchGoal = clamp(pitchGoal + (e.clientY - lastY) * sensitivity, -0.09, 0.38);
     lastX = e.clientX;
     lastY = e.clientY;
   });
@@ -131,48 +131,71 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
   }
 
   const origin = new B.Vector3(), boom = new B.Vector3();
-  function followCamera(running, step) {
-    origin.set(body.position.x, 1.48, body.position.z);
-    const reach = CFG.camDist * (running && CFG.closeOnRun ? 0.86 : 1);
-    const tilt = Math.min(pitch, Math.asin(1.28 / reach));
-    boom.set(-Math.sin(heading) * Math.cos(tilt), Math.sin(tilt), -Math.cos(heading) * Math.cos(tilt));
+  let vx = 0, vz = 0, height = 1.9;
+
+  function followCamera(speed, step) {
+    const sprint = clamp((speed - CFG.moveSpeed) / (CFG.runSpeed - CFG.moveSpeed), 0, 1);
+    const reach = CFG.camDist * (1 - (CFG.closeOnRun ? 0.07 * sprint : 0));
+    origin.set(body.position.x, 1.08, body.position.z);
+    boom.set(-Math.sin(heading), 0, -Math.cos(heading));
     const safe = clearance(origin, boom, reach);
-    // Contract immediately and ease back out. At very close range the view
-    // becomes first person instead of rendering inside the character's head.
-    distance = Math.min(safe, distance + (safe - distance) * (1 - Math.exp(-0.14 * step)));
-    model.setEnabled(distance > 0.68);
-    boom.scaleToRef(distance, cam.position);
-    cam.position.addInPlace(origin);
-    cam.rotation.set(tilt + 0.09 * Math.min(1, distance / 2), heading, 0);
+    // Trade horizontal distance for height when backed into a corner. Keep
+    // the full avatar in view and stay below the 3.8-unit ceiling.
+    distance = Math.min(safe, distance + (safe - distance) * (1 - Math.exp(-0.115 * step)));
+    const minY = 1.08 + Math.sqrt(Math.max(0, 4.2 - distance * distance));
+    const wantedY = 1.47 + distance * Math.tan(pitch);
+    height = clamp(height + (Math.max(minY, wantedY) - height) * (1 - Math.exp(-0.18 * step)), minY, 3.26);
+    cam.position.set(origin.x + boom.x * distance, height, origin.z + boom.z * distance);
+    // Aim between the angular extents of the head and feet. A fixed pitch
+    // loses the player whenever a wall shortens the camera arm.
+    const head = Math.atan2(height - 1.94, distance);
+    const feet = Math.atan2(height + 0.04, distance);
+    cam.rotation.set((head + feet) / 2 - 0.07, heading, 0);
+    cam.fov = 1.02 + 0.06 * sprint + 0.12 * clamp(2.5 - distance, 0, 1);
   }
-  followCamera(false, 1);
+  followCamera(0, 1);
+
+  function stop() {
+    vx = vz = 0;
+    character.play("idle");
+  }
 
   function update(input, step) {
+    const dt = step / 60;
+    const response = 1 - Math.exp(-22 * dt);
+    orbit += (input.turn || 0) * 2.45 * dt;
+    pitch += (pitchGoal - pitch) * response;
+    heading = orbit + (heading - orbit) * Math.exp(-18 * dt);
     const mag = Math.hypot(input.x, input.y);
-    let moving = false, running = false;
-    heading += (input.turn || 0) * 0.042 * step;
-    if (mag >= 0.02) {
-      const move = new B.Vector3(
-        Math.sin(heading) * input.y + Math.cos(heading) * input.x, 0,
-        Math.cos(heading) * input.y - Math.sin(heading) * input.x
-      ).normalize();
-      running = input.run || (input.stickMag || 0) > CFG.runThreshold;
-      const speed = (running ? CFG.runSpeed : CFG.moveSpeed) * step;
-      const count = Math.ceil(speed / 0.2);
-      for (let i = 0; i < count; i++) {
-        body.position.x += move.x * speed / count;
-        body.position.z += move.z * speed / count;
-        clampWalls(body.position);
-      }
-      const facing = Math.atan2(move.x, move.z);
-      yaw = lerpAngle(yaw, facing + CFG.modelYaw, 1 - (1 - CFG.turnLerp) ** step);
-      body.rotation.y = yaw;
-      character.play(running ? "run" : "walk");
-      moving = true;
+    const sprint = input.run || input.stickMag > CFG.runThreshold;
+    const top = sprint ? CFG.runSpeed : CFG.moveSpeed;
+    const scale = mag < 0.04 ? 0 : top / Math.max(1, mag);
+    const dx = (Math.sin(heading) * input.y + Math.cos(heading) * input.x) * scale;
+    const dz = (Math.cos(heading) * input.y - Math.sin(heading) * input.x) * scale;
+    const braking = !scale || vx * dx + vz * dz < 0;
+    const gain = 1 - Math.exp(-(braking ? 20 : 11) * dt);
+    vx += (dx - vx) * gain;
+    vz += (dz - vz) * gain;
+    const p = body.position, x = p.x, z = p.z;
+    const count = Math.max(1, Math.ceil(Math.hypot(vx, vz) * dt / 0.12));
+    for (let i = 0; i < count; i++) {
+      p.x += vx * dt / count;
+      p.z += vz * dt / count;
+      clampWalls(p);
     }
-    if (!moving) character.play("idle");
-    followCamera(running, step);
+    // Use displacement after collision so pushing into a wall doesn't run in place.
+    const travel = Math.hypot(p.x - x, p.z - z);
+    const speed = dt ? travel / dt : 0;
+    if (speed > 0.12) {
+      const facing = Math.atan2(p.x - x, p.z - z);
+      yaw = lerpAngle(yaw, facing + CFG.modelYaw, 1 - Math.exp(-15 * dt));
+      body.rotation.y = yaw;
+      const running = speed > CFG.moveSpeed * 1.23;
+      character.play(running ? "run" : "walk", clamp(speed / (running ? 6 : 2.9), 0.48, 1.35));
+    } else character.play("idle");
+    followCamera(speed, step);
+    return travel;
   }
 
-  return { body, cam, model, update };
+  return { body, cam, model, update, stop };
 }

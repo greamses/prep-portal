@@ -21,7 +21,6 @@ export function initSettings(onApply) {
     $("#mz-set-gates").value = String(CFG.gateCount);
     $("#mz-set-zombies").value = String(CFG.ambushCount);
     $("#mz-set-cam").value = CFG.camKey || "Normal";
-    $("#mz-set-subject").value = CFG.subject || "all";
     $("#mz-set-scene").value = CFG.scene;
   };
 
@@ -34,16 +33,14 @@ export function initSettings(onApply) {
     const gates = +$("#mz-set-gates").value;
     const zombies = +$("#mz-set-zombies").value;
     const cam = $("#mz-set-cam").value;
-    const subject = $("#mz-set-subject").value;
     const scene = $("#mz-set-scene").value;
-    save({ size, gates, zombies, cam, subject, scene });
+    save({ size, gates, zombies, cam, scene });
     CFG.sizeKey = size;
     CFG.cols = CFG.rows = SIZES[size] || 12;
     CFG.gateCount = gates;
     CFG.ambushCount = zombies;
     CFG.camKey = cam;
     CFG.camDist = CAM[cam] || 3.6;
-    CFG.subject = subject;
     CFG.scene = scene;
     panel.hidden = true;
     onApply && onApply();

@@ -1,129 +1,73 @@
-/* ============================================================================
-   3D Maze — riddle gates (ancient wooden gate)
-   ----------------------------------------------------------------------------
-   A locked gate types out a riddle (typewriter) on an aged-wood panel; the
-   player TYPES the answer and presses OPEN GATE. Correct → onSolve() opens the
-   gate. The game keeps running behind the panel, so a slow answer lets the
-   zombies catch up.
-   ========================================================================== */
+import { cue } from "./audio.js";
 
-import { CFG } from "./config.js";
+const riddles = [
+  ["I have your shape but none of your bones. Put out the last flame and I am gone.", "shadow", "my shadow", "a shadow"],
+  ["I speak only after you do. In an empty crypt, I give your last words back to you.", "echo", "an echo"],
+  ["They bury me with teeth, yet I have never bitten. Turn me once and a locked door opens.", "key"],
+  ["A pale body, a blackened thread. The longer I keep the dark away, the shorter I grow.", "candle"],
+  ["I show you a stranger who blinks when you blink. Break me and a hundred strangers stare back.", "mirror", "reflection"],
+  ["I have a face and two hands. In a silent room you can hear my heart count down.", "clock", "watch"],
+  ["I am a room with no windows. My only tenant enters lying down and never leaves.", "coffin", "casket", "tomb", "grave"],
+  ["I am born of fire and rise without wings. I slip through cracks and sting the eyes.", "smoke"],
+  ["I mark a path through the dust. The more steps you take, the more of me you leave behind.", "footprints", "footprint", "tracks", "footsteps"],
+  ["I have a tongue of iron and no mouth to feed. Pull my rope and the whole village hears me.", "bell", "church bell"],
+  ["You can hold me without your hands. In the dark, fear makes you hold me until your lungs burn.", "breath", "my breath", "your breath"],
+  ["I am a net spun without a loom. My maker waits in the corner for a trembling thread.", "web", "spider web", "spiders web", "cobweb"],
+  ["I am carved with two dates and a name. I stand above someone who can no longer stand.", "gravestone", "headstone", "tombstone", "grave marker"],
+  ["My throat is glass, my blood is sand. Turn me over and my life begins again.", "hourglass", "sand timer"],
+  ["Speak my name and you break me. Wait long enough in the crypt and I return.", "silence"],
+  ["I have a spine but no bones. Open my covers to hear the voices of the long dead.", "book", "diary", "journal"],
+  ["I dance without feet and feed on wood. Give me air and I grow. Give me water and I die.", "fire", "flame"],
+  ["Dig me out of the earth. The more you take away from me, the larger I become.", "hole", "pit", "grave"],
+];
 
-const $ = (s) => document.querySelector(s);
-
-const BANKS = {
-  math: [
-    { q: "7 × 8 = ?", a: ["56"] },
-    { q: "15% of 200 = ?", a: ["30"] },
-    { q: "12 + 9 × 2 = ?", a: ["30"] },
-    { q: "Square root of 144 = ?", a: ["12"] },
-    { q: "Half of 250 = ?", a: ["125"] },
-    { q: "3 cubed (3³) = ?", a: ["27"] },
-    { q: "Perimeter of a 5 × 3 rectangle?", a: ["16"] },
-    { q: "The prime number right after 7?", a: ["11"] },
-    { q: "100 − 37 = ?", a: ["63"] },
-    { q: "A dozen plus a half-dozen?", a: ["18"] },
-  ],
-  english: [
-    { q: "Plural of 'mouse'?", a: ["mice"] },
-    { q: "Past tense of 'go'?", a: ["went"] },
-    { q: "Opposite of 'ancient'?", a: ["modern", "new"] },
-    { q: "Correct spelling — recieve or receive?", a: ["receive"] },
-    { q: "A synonym for 'happy'?", a: ["glad", "joyful", "cheerful", "merry"] },
-    { q: "Opposite of 'begin'?", a: ["end", "finish", "stop"] },
-    { q: "Plural of 'child'?", a: ["children"] },
-    { q: "Past tense of 'run'?", a: ["ran"] },
-  ],
-  science: [
-    { q: "What gas do plants take in?", a: ["carbon dioxide", "co2"] },
-    { q: "How many legs does an insect have?", a: ["6", "six"] },
-    { q: "Which planet is the Red Planet?", a: ["mars"] },
-    { q: "Water is hydrogen and ___?", a: ["oxygen"] },
-    { q: "Which organ pumps blood?", a: ["heart"] },
-    { q: "The centre of an atom is the ___?", a: ["nucleus"] },
-    { q: "What force pulls things to Earth?", a: ["gravity"] },
-    { q: "Solid, liquid and ___?", a: ["gas"] },
-  ],
-};
-const LABEL = { math: "MATH GATE", english: "ENGLISH GATE", science: "SCIENCE GATE" };
-
-/** Dynamic mental-maths question (generated fresh each time, no repeats). */
-function rnd(a, b) { return a + ((Math.random() * (b - a + 1)) | 0); }
-function genMath() {
-  const op = ["+", "−", "×"][(Math.random() * 3) | 0];
-  let a, b, ans;
-  if (op === "+") { a = rnd(8, 49); b = rnd(8, 49); ans = a + b; }
-  else if (op === "−") { a = rnd(20, 70); b = rnd(3, a - 1); ans = a - b; }
-  else { a = rnd(2, 12); b = rnd(2, 12); ans = a * b; }
-  return { q: `${a} ${op} ${b} = ?`, a: [String(ans)] };
-}
-
-let state = null;     // { answers:[], onSolve }
-let typeTimer = null;
-
-const norm = (s) => s.toLowerCase().trim().replace(/^(a|an|the)\s+/, "").replace(/[^a-z0-9 ]/g, "");
-
-function typeQuestion(text) {
-  const el = $("#mz-riddle-q");
-  if (!el) return;
-  el.textContent = "";
-  let i = 0;
-  clearInterval(typeTimer);
-  typeTimer = setInterval(() => {
-    el.textContent = text.slice(0, ++i);
-    if (i >= text.length) clearInterval(typeTimer);
-  }, 26);
-}
+const $ = selector => document.querySelector(selector);
+const norm = text => text.toLowerCase().trim().replace(/^(a|an|the)\s+/, "").replace(/[^a-z0-9]/g, "");
+let deck = [], state = null;
 
 function submit() {
   if (!state) return;
   const input = $("#mz-riddle-input");
-  const val = norm(input.value || "");
-  if (val && state.answers.some((a) => norm(a) === val)) {
-    const cb = state.onSolve;
-    state = null;
-    clearInterval(typeTimer);
-    $("#maze-riddle").hidden = true;
-    cb && cb();
-  } else {
-    $("#mz-riddle-fb").textContent = "The gate holds fast… try again.";
-    const card = $("#maze-riddle .mz-riddle-card");
-    card.classList.remove("shake");
-    void card.offsetWidth;
-    card.classList.add("shake");
+  if (state.answers.some(answer => norm(answer) === norm(input.value))) {
+    const solve = state.solve;
+    closeRiddle();
+    solve();
+    return;
   }
+  cue("wrong");
+  $("#mz-riddle-fb").textContent = "The seal rejects your answer.";
+  input.select();
+  const card = $(".mz-riddle-card");
+  card.classList.remove("shake");
+  void card.offsetWidth;
+  card.classList.add("shake");
 }
 
 export function initRiddles() {
-  if (!$("#maze-riddle")) return;
   $("#mz-riddle-go").addEventListener("click", submit);
-  $("#mz-riddle-input").addEventListener("keydown", (e) => {
-    e.stopPropagation(); // don't leak typing to game controls
-    if (e.key === "Enter") submit();
+  $("#mz-riddle-input").addEventListener("keydown", event => {
+    event.stopPropagation();
+    if (event.key === "Enter" && !event.isComposing) submit();
   });
 }
 
-export function openRiddle(onSolve) {
-  const subs = ["math", "english", "science"];
-  const sub = CFG.subject && BANKS[CFG.subject] ? CFG.subject : subs[(Math.random() * subs.length) | 0];
-  const bank = BANKS[sub];
-  const r = sub === "math" ? genMath() : bank[(Math.random() * bank.length) | 0];
-  state = { answers: r.a, onSolve };
-  const tag = $("#mz-riddle-tag");
-  if (tag) tag.textContent = "⚜ " + LABEL[sub] + " ⚜";
+export function openRiddle(solve, number = 1) {
+  if (!deck.length) deck = riddles.slice();
+  const [question, ...answers] = deck.splice(Math.floor(Math.random() * deck.length), 1)[0];
+  state = { answers, solve };
+  $("#mz-riddle-tag").textContent = "Seal " + String(number).padStart(2, "0");
+  $("#mz-riddle-q").textContent = question;
   $("#mz-riddle-fb").textContent = "";
+  $("#maze-riddle").hidden = false;
   const input = $("#mz-riddle-input");
   input.value = "";
-  $("#maze-riddle").hidden = false;
-  typeQuestion(r.q);
-  setTimeout(() => input.focus(), 60);
+  input.focus({ preventScroll: true });
+  cue("riddle");
 }
 
 export function isRiddleOpen() { return !!state; }
-
 export function closeRiddle() {
   state = null;
-  clearInterval(typeTimer);
-  const el = $("#maze-riddle");
-  if (el) el.hidden = true;
+  $("#maze-riddle").hidden = true;
+  $("#mz-riddle-input").blur();
 }

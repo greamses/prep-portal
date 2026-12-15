@@ -17,20 +17,18 @@ export const CFG = {
 
   // player
   eyeH: 1.7, // camera (eye) height
-  moveSpeed: 0.1, // walk speed (per frame)
-  runSpeed: 0.28, // run speed (per frame)
+  moveSpeed: 3.35, // world units per second
+  runSpeed: 6.8,
   runThreshold: 0.85, // stick magnitude above which the character runs
-  turnLerp: 0.2, // how fast the character turns to face movement (0..1)
   modelYaw: 0, // facing offset so the model points the right way
   camDist: 3.6, // third-person camera distance (closer behind)
   camKey: "Normal",
   closeOnRun: true, // pull the camera in close behind while running
-  lookSensitivity: 3500, // higher = slower mouse-look
 
   // enemies / gates (overridable in Settings)
   enemyCount: 1, // the detailed chaser that trails from behind (0/1)
   ambushCount: 5, // hunters hidden in dead-ends (wake when you pass)
-  enemySpeed: 0.058, // zombie move speed (< player walk)
+  enemySpeed: 0.049, // zombie move speed (< player walk)
   graceMs: 5000, // countdown after the chaser appears before it hunts
   gateCount: 3, // riddle gates on the solution path
   debugCollision: false,
@@ -44,7 +42,6 @@ export const CFG = {
     ice:     { sky: "#dff1ff", fog: "#eaf6ff", fogD: 0.016, ground: "#cfe6f2", wallTint: "#bcd9ec", name: "Ice" },
   },
   goalColor: "#7cc47c",
-  subject: "all", // gate question subject: all | math | english | science
 
   /** Current theme palette. */
   theme() { return this.themes[this.scene] || this.themes.dungeon; },
@@ -60,6 +57,5 @@ try {
   if (Number.isInteger(s.zombies)) CFG.ambushCount = s.zombies;
   if (s.scene && CFG.themes[s.scene]) CFG.scene = s.scene;
   if (s.cam && CAM[s.cam]) { CFG.camKey = s.cam; CFG.camDist = CAM[s.cam]; }
-  if (s.subject) CFG.subject = s.subject;
 } catch (e) {}
 if (!CFG.sizeKey) CFG.sizeKey = CFG.cols >= 22 ? "XL" : CFG.cols >= 16 ? "L" : CFG.cols >= 12 ? "M" : "S";

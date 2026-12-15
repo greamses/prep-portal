@@ -1,3 +1,4 @@
+import { setupAudio, cue, footfalls } from "./audio.js";
 /* ============================================================================
    3D Maze — game logic (third-person)
    ----------------------------------------------------------------------------
@@ -7,7 +8,7 @@
    turns to face movement. Imported by main.js after Babylon + glTF loader exist.
    ========================================================================== */
 
-import { createEngine, createScene } from "./engine.js";
+import { createEngine, createScene, addAsh } from "./engine.js";
 import { generateMaze, buildMaze, moveGate } from "./maze.js";
 import { createPlayer } from "./player.js";
 import { loadCharacter, loadHunters, loadGuide, placeholderCharacter } from "./character.js";
@@ -27,9 +28,6 @@ let engine, scene, goal, goalPos, won, lost, joy, map, enemies, player;
 let alerted = false, alertTimer = null;
 let door = null, doorState = "shut", doorBaseY = 0, entranceDoorZ = 0;
 let gates = [];
-// deferred zombie: pre-warmed in the background, spawned after she passes the
-// entrance AND makes her first turn
-let turned = false, initHeading = null, zombieRequested = false, prevX = null, prevZ = null;
 let makeHunter = null, zombieReady = false, zombieSpawned = false, chaserWakeAt = 0;
 let playerChar = null;
 let guide = null, guidePath = []; // the Erika guide who leads to the exit
@@ -140,11 +138,9 @@ async function start() {
   won = false;
   lost = false;
   alerted = false;
-  turned = false;
-  initHeading = null;
-  zombieRequested = false;
+  footfalls(0, Infinity);
   zombieSpawned = false;
-  prevX = prevZ = null;
+
   $("#maze-win").hidden = true;
   $("#maze-lose").hidden = true;
   $("#maze-hint").hidden = true;
@@ -165,6 +161,7 @@ async function start() {
   playerChar = character;
 
   player = createPlayer(scene, canvas, info.startPos, character, grid, info.entrance, () => doorState === "lifting" ? "shut" : doorState);
+  addAsh(scene, player.body);
   enemies = createEnemies(scene, grid, { speed: CFG.enemySpeed }); // chaser spawned later
   const aspots = (info.deadEnds || []).slice();
   for (let i = aspots.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [aspots[i], aspots[j]] = [aspots[j], aspots[i]]; }
@@ -196,49 +193,45 @@ async function start() {
   scene.registerBeforeRender(() => {
     if (won || lost) return;
     const body = player.body;
-    if (isRiddleOpen() || !$("#maze-settings").hidden || document.hidden) {
-      playerChar.play("idle");
+    if (!$("#maze-settings").hidden || document.hidden) {
+      player.stop();
       return;
     }
-    const dt = Math.min(engine.getDeltaTime(), 50);
+    const dt = Math.min(engine.getDeltaTime(), 80);
     now += dt;
     const step = dt * 0.06;
-    const input = readInput();
-    if (input.x || input.y || input.turn) stage.classList.remove("at-entrance");
-    player.update(input, step);
-
-    // bring the zombie in only AFTER she passes the entrance and turns once
-    if (!zombieRequested && CFG.enemyCount > 0) {
-      if (prevX !== null) {
-        const ddx = body.position.x - prevX, ddz = body.position.z - prevZ;
-        if (Math.hypot(ddx, ddz) > 0.02) {
-          const heading = Math.atan2(ddx, ddz);
-          if (initHeading === null) { if (doorState === "sealed") initHeading = heading; }
-          else {
-            const d = Math.abs(((heading - initHeading + Math.PI) % (Math.PI * 2)) - Math.PI);
-            if (d > 0.9) turned = true;
-          }
-        }
-      }
-      prevX = body.position.x; prevZ = body.position.z;
-      if (doorState === "sealed" && turned) zombieRequested = true;
+    const reading = isRiddleOpen();
+    let travel = 0;
+    if (reading) player.stop();
+    else {
+      const input = readInput();
+      if (input.x || input.y || input.turn) stage.classList.remove("at-entrance");
+      travel = player.update(input, step);
     }
-    // spawn the (pre-warmed) chaser once requested + loaded — it wakes after a countdown
-    if (zombieRequested && !zombieSpawned && zombieReady && enemies) {
+
+    // The sealed entrance starts the hunt even on a long straight corridor.
+    if (doorState === "sealed" && CFG.enemyCount && !zombieSpawned && zombieReady) {
       zombieSpawned = true;
-      alerted = false;
       chaserWakeAt = now + CFG.graceMs;
       enemies.spawn(makeHunter(), { cell: [0, 0], awake: false, wakeAt: chaserWakeAt });
     }
     // chaser wake countdown HUD
     if (zombieSpawned && chaserWakeAt) {
       if (now < chaserWakeAt) showGrace(Math.max(1, Math.ceil((chaserWakeAt - now) / 1000)));
-      else if (!alerted) { alerted = true; flashAlert(); }
+      else if (!alerted) { alerted = true; flashAlert(); cue("hunt"); }
     }
 
-    const hunting = doorState === "sealed" && now >= safeUntil &&
+    const hunting = doorState === "sealed" &&
       (!CFG.enemyCount || (zombieSpawned && now >= chaserWakeAt));
-    if (hunting) enemies.update(body.position, now, step);
+    // Hunters keep closing in while the seal protects a reader.
+    const protectedBySeal = reading || now < safeUntil;
+    if (hunting) enemies.update(body.position, now, step, protectedBySeal);
+    let nearest = Infinity;
+    for (const e of enemies.enemies) {
+      if (e.awake) nearest = Math.min(nearest, Math.hypot(e.mesh.position.x - body.position.x, e.mesh.position.z - body.position.z));
+    }
+    footfalls(travel, nearest);
+    stage.style.setProperty("--threat", String(Math.max(0, 1 - nearest / 6)));
     if (guide) guide.update(body.position, doorState === "sealed"); // lead once inside
     if (map) {
       const pts = enemies ? enemies.enemies.map((e) => ({ x: e.mesh.position.x, z: e.mesh.position.z })) : [];
@@ -246,15 +239,19 @@ async function start() {
     }
     if (goal) goal.rotation.y += 0.012 * step;
 
+    if (reading) return;
     for (const g of gates) {
       if (g.solved || g.active) continue;
       if (Math.hypot(body.position.x - g.pos.x, body.position.z - g.pos.z) < 1.7) {
         g.active = true;
+        keys.clear();
+        player.stop();
         openRiddle(() => {
+          cue("gate");
           g.open();
           g.active = false;
           safeUntil = now + 2000;
-        });
+        }, gates.indexOf(g) + 1);
         return;
       }
     }
@@ -264,18 +261,22 @@ async function start() {
       const z = body.position.z;
       if (doorState === "shut" && z > entranceDoorZ - 0.95) {
         doorState = "lifting";
+        cue("gate");
         moveGate(door, doorBaseY + CFG.wallH * 1.3);
       } else if (doorState === "lifting" && door.position.y > doorBaseY + 2.1) {
         doorState = "open";
       } else if (doorState === "open" && z > entranceDoorZ + 1.6) {
         doorState = "sealed";
+        cue("gate");
         moveGate(door, doorBaseY);
       }
     }
 
     // caught → zombie bites, she plays her death, then the defeat screen
-    if (hunting && enemies.caught(body.position)) {
+    if (hunting && !protectedBySeal && enemies.caught(body.position)) {
       lost = true;
+      footfalls(0, Infinity);
+      cue("death");
       enemies.bite(body.position);
       if (playerChar) playerChar.play("death");
       hideGrace();
@@ -289,6 +290,8 @@ async function start() {
     const dz = body.position.z - goalPos.z;
     if (Math.hypot(dx, dz) < CFG.cell * 0.55) {
       won = true;
+      footfalls(0, Infinity);
+      cue("win");
       endGame("maze-win");
     }
   });
@@ -324,6 +327,7 @@ export async function startGame() {
   engine = createEngine(canvas);
   joy = createJoystick($("#mz-joy-ring"), $("#mz-joy-knob"));
   map = initMinimap($("#maze-map"));
+  setupAudio();
   initRiddles();
   initSettings(() => start());
 

@@ -72,7 +72,7 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
       neighbours(grid, from.r, from.c).some(([r, c]) => r === to.r && c === to.c);
   }
 
-  function update(playerPos, now, step) {
+  function update(playerPos, now, step, warded) {
     const p = cellOf(playerPos.x, playerPos.z, rows, cols);
 
     for (const e of enemies) {
@@ -86,6 +86,11 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
         e.awake = true;
       }
 
+      if (warded && inReach(e, playerPos, 2.2)) {
+        e.play("idle");
+        e.target = null;
+        continue;
+      }
       // chase
       let moved = false;
       const ec = cellOf(e.mesh.position.x, e.mesh.position.z, rows, cols);

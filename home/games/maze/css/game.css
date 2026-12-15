@@ -328,63 +328,83 @@
 }
 
 /* ── riddle gate ──────────────────────────── */
+/* The ward appears over the gate, leaving the chase visible around it. */
 .maze-riddle {
   position: absolute;
+  bottom: clamp(12px, 6vh, 64px);
   left: 50%;
-  bottom: 18px;
   transform: translateX(-50%);
   z-index: 9;
-  width: min(94vw, 460px);
+  width: min(94%, 490px);
+  max-height: 94%;
+  overflow-y: auto;
+  filter: drop-shadow(0 14px 24px #000e);
 }
 .maze-riddle[hidden] { display: none; }
-.mz-riddle-card {
-  padding: 1rem 1.1rem 1.1rem;
+.maze-riddle .mz-riddle-card {
+  --cut: polygon(0 21px,21px 0,calc(100% - 21px) 0,100% 21px,100% calc(100% - 21px),calc(100% - 21px) 100%,21px 100%,0 calc(100% - 21px));
+  position: relative;
+  isolation: isolate;
+  clip-path: var(--cut);
+  padding: 16px clamp(20px, 5vw, 40px) 12px;
   text-align: center;
+  color: #f1dfbe;
+  border: 0;
+  border-radius: 0;
+  background: linear-gradient(125deg,#5c2e21,#efbd72 19%,#5a241d 40%,#ae5131 65%,#f0b36f 90%,#381718);
 }
+.mz-riddle-card::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  clip-path: var(--cut);
+  background:
+    radial-gradient(ellipse at 50% 9%, #ae210c4d, transparent 51%),
+    repeating-linear-gradient(107deg,#ffffff04 0 1px,transparent 1px 6px),
+    radial-gradient(ellipse,#271615,#0e0809 80%);
+  box-shadow: inset 0 0 36px #000;
+}
+.mz-ward { width: 182px; max-width: 68%; color: #da9854; filter: drop-shadow(0 0 7px #ef3008a8); }
 .mz-riddle-tag {
-  font-size: 0.66rem;
-  letter-spacing: 0.2em;
-  color: var(--mz-amber);
+  font: 400 1.55rem/1.1 var(--display);
+  color: #f0b673;
+  letter-spacing: .18em;
   text-transform: uppercase;
-  margin-bottom: 0.6rem;
 }
 .mz-riddle-q {
-  margin: 0 0 0.9rem;
-  font-size: 1rem;
-  line-height: 1.45;
-  min-height: 2.6em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+  margin: 14px auto 20px;
+  font: italic clamp(17px,2vw,21px)/1.36 Georgia, serif;
+  text-wrap: balance;
+  color: #ffe8c8;
 }
-.mz-riddle-q::after { content: "▮"; margin-left: 2px; color: var(--mz-amber); animation: mz-blink 0.9s steps(1) infinite; }
-.mz-riddle-row { display: flex; gap: 0.5rem; }
+.mz-riddle-row { display: flex; gap: 8px; }
+.mz-riddle-input, .mz-riddle-go {
+  min-height: 44px;
+  border: 1px solid #93523a;
+  border-radius: 2px;
+  font-size: 16px;
+}
 .mz-riddle-input {
-  flex: 1 1 auto;
+  flex: 1;
   min-width: 0;
-  padding: 0.55rem 0.75rem;
-  border-radius: 7px;
-  border: 1px solid #415066;
-  background: #09111e;
-  color: var(--mz-text);
-  font-family: var(--mz-font);
-  font-size: 0.95rem;
+  padding: 8px 12px;
+  background: #090505;
+  color: #ffebcd;
+  font-family: Georgia,serif;
 }
-.mz-riddle-input::placeholder { color: rgba(236, 217, 176, 0.45); }
-.mz-riddle-input:focus { outline: none; border-color: var(--mz-amber); }
+.mz-riddle-input::placeholder { color: #bb9c88; }
+.mz-riddle-input:focus { outline: 1px solid #df9057; }
 .mz-riddle-go {
-  flex-shrink: 0;
-  padding: 0.55rem 1rem;
-  border-radius: 7px;
-  border: 1px solid #415066;
-  background: var(--mz-amber);
-  color: #111927;
-  font-family: var(--mz-font);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  padding: 6px 15px;
+  color: #ffe1a1;
+  background: linear-gradient(#872b1b,#460b0b);
+  font: 400 20px var(--display);
+  letter-spacing: .05em;
   cursor: pointer;
 }
-.mz-riddle-go:hover { background: #ffc48d; }
-.mz-riddle-go:active { transform: scale(0.96); }
-.mz-riddle-fb { margin: 0.6rem 0 0; min-height: 1em; font-size: 0.78rem; color: #e88; }
+.mz-riddle-go:hover { background: #962512; }
+.mz-riddle-fb { margin: 8px 0 0; min-height: 1.25em; font: 14px Georgia,serif; color: #ffa18a; }
 .mz-riddle-card.shake { animation: mz-shake 0.4s ease; }
 @keyframes mz-shake {
   0%, 100% { transform: translateX(0); }
@@ -628,4 +648,19 @@
   .maze-title svg, .mz-kicker { display: none; }
   .maze-hud-actions { gap: 5px; }
   .maze-btn { padding: .45rem; }
+}
+#maze-audio[aria-pressed="true"] .sound-off,
+#maze-audio[aria-pressed="false"] .sound-waves { display:none; }
+.maze-stage::after {
+  box-shadow: inset 0 0 12vmin rgba(176, 9, 0, var(--threat, 0));
+}
+@media (max-width: 440px) {
+  .mz-new-text { display: none; }
+  .maze-stage .maze-title { font-size: .88rem; letter-spacing: .01em; }
+  .maze-hud { left: 8px; right: 8px; }
+  .maze-riddle:focus-within { bottom: auto; top: 5%; }
+}
+@media (max-height: 540px) {
+  .mz-ward { width: 108px; }
+  .mz-riddle-q { margin: 6px 0 10px; font-size: 16px; }
 }

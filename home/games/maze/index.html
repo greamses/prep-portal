@@ -67,9 +67,16 @@
             Dread Maze
           </span>
           <div class="maze-hud-actions">
-            <button type="button" id="maze-new" class="maze-btn">
+            <button type="button" class="maze-btn maze-btn--icon" id="maze-audio" aria-label="Mute sound" aria-pressed="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M3 9h4l5-5v16l-5-5H3z"/>
+                <path class="sound-waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/>
+                <path class="sound-off" d="m15 9 6 6m0-6-6 6"/>
+              </svg>
+            </button>
+            <button type="button" id="maze-new" aria-label="New maze" class="maze-btn">
               <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M19.6 12a7.6 7.6 0 1 1-2.3-5.4" fill="none" stroke="var(--accent-secondary)" stroke-width="3.2" stroke-linecap="round"/><path d="M13.6 7.2l6.4-3.4.4 6.8z" fill="var(--accent-danger)"/></svg>
-              New maze
+              <span class="mz-new-text">New maze</span>
             </button>
             <button
               type="button"
@@ -133,14 +140,21 @@
 
         <!-- riddle gate (ancient wooden panel) -->
         <div class="maze-riddle" id="maze-riddle" hidden>
-          <div class="mz-riddle-card">
+          <div class="mz-riddle-card" role="dialog" aria-labelledby="mz-riddle-tag" aria-describedby="mz-riddle-q">
+            <svg class="mz-ward" viewBox="0 0 220 62" aria-hidden="true" fill="none" stroke="currentColor">
+              <path d="M0 31h69l41-29 41 29h69M32 36h37l41 24 41-24h37M110 2v10m0 38v10"/>
+              <circle cx="110" cy="31" r="23" stroke-dasharray="1 3" stroke-width="3"/>
+              <path d="M81 31q29-29 58 0-29 29-58 0z" stroke-width="2"/>
+              <circle cx="110" cy="31" r="10" fill="#a32213"/>
+              <path d="M110 20q-6 11 0 22 6-11 0-22" fill="#100706"/>
+            </svg>
             <div class="mz-riddle-tag" id="mz-riddle-tag">⚜ LOCKED GATE ⚜</div>
             <p class="mz-riddle-q" id="mz-riddle-q"></p>
             <div class="mz-riddle-row">
-              <input type="text" id="mz-riddle-input" class="mz-riddle-input" placeholder="speak your answer…" autocomplete="off" autocapitalize="off" spellcheck="false" />
-              <button type="button" class="mz-riddle-go" id="mz-riddle-go">OPEN</button>
+              <input type="text" id="mz-riddle-input" class="mz-riddle-input" aria-label="Riddle answer" placeholder="Your answer…" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              <button type="button" class="mz-riddle-go" id="mz-riddle-go">Unseal</button>
             </div>
-            <p class="mz-riddle-fb" id="mz-riddle-fb"></p>
+            <p class="mz-riddle-fb" id="mz-riddle-fb" role="status"></p>
           </div>
         </div>
 
@@ -178,14 +192,6 @@
             </label>
             <label class="mz-set-row">Camera
               <select id="mz-set-cam"><option value="Close">Close</option><option value="Normal">Normal</option><option value="Far">Far</option></select>
-            </label>
-            <label class="mz-set-row">Gate subject
-              <select id="mz-set-subject">
-                <option value="all">All</option>
-                <option value="math">Math</option>
-                <option value="english">English</option>
-                <option value="science">Science</option>
-              </select>
             </label>
             <label class="mz-set-row">Scene
               <select id="mz-set-scene">

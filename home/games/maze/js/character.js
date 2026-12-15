@@ -60,18 +60,25 @@ async function rigFactory(scene, dir, meshFile, clips, height) {
 }
 
 async function loadRig(...args) {
-  return (await rigFactory(...args))();
+  const make = await rigFactory(...args);
+  const actor = make();
+  actor.copy = make;
+  return actor;
 }
 
 function animateRig(root, groups, footOffset) {
   let current = null;
-  function play(name) {
+  function play(name, rate = 1) {
     const g = groups[name];
-    if (!g || g === current) return;
+    if (!g) return;
+    if (g === current) {
+      g.speedRatio = rate;
+      return;
+    }
     for (const k in groups) if (groups[k] && groups[k] !== g) groups[k].stop();
     const loop = name !== "death" && name !== "bite";
     g.loopAnimation = loop; // make sure a re-used clip doesn't keep an old loop flag
-    g.start(loop, 1.0, g.from, g.to, false);
+    g.start(loop, rate, g.from, g.to, false);
     // die once, then FREEZE on the final frame (don't let it loop or snap back)
     if (!loop) g.onAnimationGroupEndObservable.addOnce(() => { g.goToFrame(g.to); g.pause(); });
     current = g;

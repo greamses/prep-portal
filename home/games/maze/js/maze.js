@@ -177,6 +177,24 @@ function makeWoodTexture(scene) {
     const cx = i * pw + pw / 2;
     [S * 0.16 + 5.5, S * 0.74 + 5.5].forEach((cy) => { ctx.beginPath(); ctx.arc(cx, cy, 3, 0, Math.PI * 2); ctx.fill(); });
   }
+  // The carved ward matches the eye on the riddle panel.
+  ctx.translate(S / 2, S / 2);
+  ctx.fillStyle = "#190f0b";
+  ctx.strokeStyle = "#bd8044";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(0, 0, 45, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-36, 0);
+  ctx.quadraticCurveTo(0, -38, 36, 0);
+  ctx.quadraticCurveTo(0, 38, -36, 0);
+  ctx.stroke();
+  ctx.fillStyle = "#e74a19";
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 7, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
   tex.update();
   tex.wrapU = B.Texture.WRAP_ADDRESSMODE;
   tex.wrapV = B.Texture.WRAP_ADDRESSMODE;
