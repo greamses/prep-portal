@@ -435,6 +435,12 @@ if(mode!=='mouth'&&mode!=="ocular"&&sys===2&&!sel){button(a,"Try elbow movement"
 if(mode!=="ocular"&&(sys===1||sys===2))regionMenu(a)
 if(mode==='body'&&[0,1,2].includes(sys)&&!sel)button(a,'Hands & wrists',()=>openHand(region.startsWith('Left')?'Left':'Right'))
 if(mode==='body'&&[0,1,2].includes(sys)&&!sel)button(a,'Feet & ankles',()=>openFoot(region.startsWith('Left')?'Left':'Right'))
+if(/^(Left|Right) femur$/i.test(sel?.name||'')||(!sel&&mode==='body'&&[0,1].includes(sys))){
+ const link=document.createElement('a')
+ link.href='femur/index.html'+(sel?.name.startsWith('Left')?'#left':'#right')
+ link.textContent='Explore the femur'
+ a.append(link)
+}
 if(sel?.mode==='bone'||(!sel&&mode==='body'&&[0,1].includes(sys))){let link=document.createElement('a');link.href='micro/index.html';link.textContent='Compact bone microscope';a.append(link)}
 if(mode==='body'&&!sys&&!sel)qualityMenu(a)
 demand()
