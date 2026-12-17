@@ -85,6 +85,41 @@ export const SCENES = {
 
 const NAV_CONFIG = [
   {
+    text: "Tutoring", icon: I.star, image: SCENES.exams,
+    children: [
+      {
+        text: "Tutors", icon: I.star,
+        children: [
+          { text: "Book a tutor", href: "/subscribe.html#tutor" },
+          { text: "Plans", href: "/subscribe.html#plans" },
+        ],
+      },
+      {
+        text: "Exams", icon: I.exams,
+        children: [
+          { text: "Nigerian", href: "/exam-archive/national/exams/" },
+          { text: "International", href: "/exam-archive/national/exams/?cat=international" },
+          { text: "Mixed", href: "/exam-archive/national/exams/?cat=practice" },
+          { text: "Theory", href: "/theory-page/" },
+        ],
+      },
+      {
+        text: "Practice", icon: I.tools,
+        children: [
+          { text: "Drills", href: "/exam-archive/national/drills/" },
+          { text: "Quick sums", href: "/prep-math/mental-math/" },
+          { text: "Flashcards", href: "/flashcards/library.html" },
+        ],
+      },
+      {
+        text: "Teachers", icon: I.international,
+        children: [
+          { text: "Test maker", href: "/prep-math/activity/exam-maker/" },
+        ],
+      },
+    ],
+  },
+  {
     text: "Learn", icon: I.math,
     children: [
       {
@@ -236,41 +271,6 @@ const NAV_CONFIG = [
           { text: "Inside things", href: "/blogs/?s=engineering&f=howitworks" },
           { text: "Big builds", href: "/blogs/?s=engineering&f=amazing" },
           { text: "Machines", href: "/blogs/?s=engineering&f=machines" },
-        ],
-      },
-    ],
-  },
-  {
-    text: "Tutoring", icon: I.star, image: SCENES.exams,
-    children: [
-      {
-        text: "Tutors", icon: I.star,
-        children: [
-          { text: "Book a tutor", href: "/subscribe.html#tutor" },
-          { text: "Plans", href: "/subscribe.html#plans" },
-        ],
-      },
-      {
-        text: "Exams", icon: I.exams,
-        children: [
-          { text: "Nigerian", href: "/exam-archive/national/exams/" },
-          { text: "International", href: "/exam-archive/national/exams/?cat=international" },
-          { text: "Mixed", href: "/exam-archive/national/exams/?cat=practice" },
-          { text: "Theory", href: "/theory-page/" },
-        ],
-      },
-      {
-        text: "Practice", icon: I.tools,
-        children: [
-          { text: "Drills", href: "/exam-archive/national/drills/" },
-          { text: "Quick sums", href: "/prep-math/mental-math/" },
-          { text: "Flashcards", href: "/flashcards/library.html" },
-        ],
-      },
-      {
-        text: "Teachers", icon: I.international,
-        children: [
-          { text: "Test maker", href: "/prep-math/activity/exam-maker/" },
         ],
       },
     ],
