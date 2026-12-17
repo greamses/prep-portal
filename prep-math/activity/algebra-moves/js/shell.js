@@ -50,6 +50,10 @@ export function shellHTML() {
                   data-tip="Steps left: how far this one has to go" aria-label="How many steps are left?">
             ${UI.steps(17)}
           </button>
+          <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-table"
+                  data-tip="Tabulate: a table of values from your equations" aria-label="Make a table of values">
+            <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><rect x="2.600" y="3.400" width="18.800" height="17.200" rx="1.400" fill="var(--surface-primary,#fffdf8)"/><rect x="2.600" y="3.400" width="18.800" height="5" rx="1.400" fill="var(--accent-secondary,#6aa5d8)"/><rect x="2.600" y="8.400" width="6.200" height="12.200" fill="var(--accent-warning,#e8a838)"/><path d="M2.600 12.500h18.800M2.600 16.500h18.800M8.800 3.400v17.200M15.100 3.400v17.200" stroke="currentColor" stroke-width="1.100" opacity="0.550"/><rect x="2.600" y="3.400" width="18.800" height="17.200" rx="1.400" fill="none" stroke="currentColor" stroke-width="1.300" opacity="0.550"/></svg>
+          </button>
           <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-hint"
                   data-tip="Hint: where to tap next" aria-label="Hint: where to tap next">
             ${UI.bulb(17)}

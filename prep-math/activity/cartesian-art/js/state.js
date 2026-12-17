@@ -383,6 +383,21 @@ function fitGridToPoints() {
   g.lockAspect = true; // a fresh window is square again
 }
 
+/** Widen the window until every one of these [x, y] is in it. Square cells while
+    that still reads; its own scale up the side when y runs away from x (x² and up). */
+export function showAll(pts) {
+  const g = state.grid;
+  const reach = (i) => Math.min(GRID_MAX, Math.max(0, ...pts.map((p) => Math.abs(p[i]))) * 1.1);
+  const x = reach(0), y = reach(1);
+  if (x <= Math.min(-g.xMin, g.xMax) && y <= Math.min(-g.yMin, g.yMax)) return;
+  const hx = Math.max(x, 5), hy = Math.max(y, 5);
+  const square = Math.max(hx, hy) <= 4 * Math.min(hx, hy);
+  const half = Math.ceil(Math.max(hx, hy));
+  Object.assign(g, square ? { xMin: -half, xMax: half, yMin: -half, yMax: half, lockAspect: true }
+    : { xMin: -Math.ceil(hx), xMax: Math.ceil(hx), yMin: -Math.ceil(hy), yMax: Math.ceil(hy), lockAspect: false });
+  emit("grid");
+}
+
 /** Map every point of every shape through fn(x,y)->{x,y}, keeping ids. */
 export function transformPoints(fn) {
   let any = false;

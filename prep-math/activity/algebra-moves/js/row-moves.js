@@ -304,6 +304,17 @@ export function matrixRoutes(eq) {
   return out;
 }
 
+/** A 2 × 2 matrix of numbers in the line, as the moving grid shows it: for AX = B
+    the point to land on and its letters come too. Null when there is none. */
+export function gridView(eq) {
+  const s = systemOf(eq);
+  let mat = s?.M || null;
+  if (!mat && eq) A.walk(eq, (n) => { if (!mat && n.kind === "mat" && !n.aug && n.rows.length === 2 && n.rows[0].length === 2 && numbersOf(n)) mat = n; });
+  if (!mat || mat.rows.length !== 2 || mat.rows[0].length !== 2) return null;
+  const read = (g) => g.map((r) => r.map(R.toNumber));
+  return { m: read(numbersOf(mat)), ...(s ? { target: read(numbersOf(s.B)).map((r) => r[0]), letters: s.letters } : {}) };
+}
+
 /** A plain matrix of numbers, one column wider than it is tall: it can be read
     as equations, the last column being the answers. */
 export function augmentOffer(eq) {

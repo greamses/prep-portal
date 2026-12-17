@@ -29,7 +29,7 @@ import { initAiGenerate } from "./ai-generate.js";
 import { initGallery, keepDraft } from "./gallery.js";
 import { initTaskPanel } from "./task-panel.js";
 import { initRangeFills } from "./range-fill.js";
-import { initGraphPanel } from "./graph-panel.js";
+import { initGraphPanel, receiveRows } from "./graph-panel.js";
 import { initChrome } from "./chrome.js";
 import { fmtCoord } from "./scale.js";
 
@@ -107,6 +107,8 @@ function init() {
   if (EMBED) { // the Graph panel open, and the keypad drawer's usual rail state left alone
     const btn = $('.ca-toolrail-btn[data-panel="graph"]');
     if (btn && !btn.classList.contains("is-active")) btn.click();
+    // the page this is framed in (same site) can put lines on the graph: algebra-moves/js/rail-open.js
+    window.caGraph = { receive: receiveRows };
   }
   initChrome(); // last: tooltips + sticky-note buttons for everything built above
 }

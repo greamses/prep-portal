@@ -28,7 +28,9 @@ import { createMenu } from "./menu.js";
 import { createKeypad } from "./keypad.js";
 import { createFormulaPicker } from "./formula-picker.js";
 import { solve, bestOffers, nextMove, setAutoFactor } from "./solve.js";
-import { augOf, matrixRoutes } from "./row-moves.js";
+import { augOf, matrixRoutes, gridView } from "./row-moves.js";
+import { createTablePanel } from "./table-panel.js";
+import { openMatrixGrid } from "./rail-open.js";
 import { offers as offersOn, atomOffers, applyToBoth, everyOffer, asNumbers, flattenSums, isEqualsKey, atomTerm } from "./ops.js";
 import { createCombinePanel } from "./combine-panel.js";
 import { createCoach } from "./coach.js";
@@ -62,6 +64,7 @@ const $ = (sel) => root.querySelector(sel);
 let canvas = null;
 let menu = null;
 let keypad = null;
+let tablePanel = null;
 let cards = [];
 let active = null;
 let combinePanel = null;
@@ -238,6 +241,8 @@ function openMenuFor(card) {
     const partner = cards.some((c) => c !== card && c.equation.kind === "eq" && A.varsIn(c.equation).some((v) => mine.has(v)));
     offers.unshift({ key: "combinewith", label: "Combine with another equation: add it or take it away", hint: "elimination", mark: "combine with…", lean: partner ? -4.5 : 9 });
   }
+  const grid = gridView(card.equation);
+  if (grid) offers.push({ key: "gridview", label: "See what this matrix does to the grid", hint: "the moving grid", mark: "see it move", words: "see it move", lean: 5 });
   if (!offers.length) {
     menu.close();
     // While a formula still has numbers to go into it, nothing else is offered
@@ -252,6 +257,7 @@ function openMenuFor(card) {
   if (fx.length) ranked.splice(lead, 0, { key: "fx", label: fx.length > 1 ? "Formulas that fit this equation" : "Look in the formula book", hint: "use a formula", mark: "f(x)" });
   menu.open(ranked, () => card.rectFor(picked), (offer) => {
     if (offer.key === "combinewith") return openCombine(card);
+    if (offer.key === "gridview") { menu.close(); return openMatrixGrid(grid); }
     if (offer.key === "fx") {
       const use = (f) => {
         if (f.key === "book") { menu.close(); return openBook(); }
@@ -1132,7 +1138,7 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
       revealCard(self.el);
     },
     onRemove: (self) => {
-      wires?.removeCard(self);
+      wires?.removeCard(self); queueMicrotask(() => tablePanel?.refresh());
       cards = cards.filter((c) => c !== self);
       if (active === self) { active = null; menu.close(); }
       countUp();
@@ -1145,6 +1151,7 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
   if (!sources.length) coach?.onCard(card);
   wires?.track(card);
   syncNames();
+  tablePanel?.refresh();
   canvas.add(card.el);
   countUp();
   if (sources.length) {
@@ -1306,6 +1313,8 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
     },
   });
   $("#am-hint")?.addEventListener("click", () => coach.hint());
+  tablePanel = createTablePanel({ cards: () => cards, active: () => active, linked: (c) => wires.ordered(c), pretty, say });
+  $("#am-table")?.addEventListener("click", () => tablePanel.open());
   $("#am-tour")?.addEventListener("click", () => coach.startTour());
   // A demo starts with the walk-through; a first visit is offered it.
   const demoStart = () => { if (!cards.length) coach.startTour(); };

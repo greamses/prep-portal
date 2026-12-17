@@ -13,7 +13,7 @@
 
 import { analyze, fmtNum } from "./graph-model.js";
 import { setItems, initGraph, initTrace, shapePoints } from "./graph.js";
-import { addShape, setCursor } from "./state.js";
+import { addShape, setCursor, showAll } from "./state.js";
 import { niceStep } from "./scale.js";
 import { toTeX } from "/utils/components/math-linear.js";
 import { mathNode, mathReady, whenMathDrawn, preloadMath } from "/utils/components/sticky-math.js";
@@ -63,7 +63,7 @@ function tableHtml(r) {
 export function getGraphRows() {
   return rows
     .filter((r) => r.src.trim() || r.table)
-    .map(({ src, color, style, width, hidden, label, slider, range, table }) => {
+    .map(({ src, color, style, width, hidden, label, slider, range, table, from }) => {
       const o = { src, color };
       if (table) o.table = table.filter((c) => c[0] !== "" || c[1] !== "");
       if (style !== "solid") o.style = style;
@@ -72,6 +72,7 @@ export function getGraphRows() {
       if (label) o.label = 1;
       if (slider) o.slider = slider;
       if (range) o.range = range;
+      if (from) o.from = from;
       return o;
     });
 }
@@ -82,11 +83,33 @@ export function setGraphRows(list) {
   stopAll();
   rows = list.map((o) => newRow(String(o.src || ""), {
     color: o.color || undefined, style: o.style || "solid", width: o.width || "normal",
-    hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, ...tableOf(o),
+    hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, from: o.from, ...tableOf(o),
   }));
   rows.forEach((r, i) => { if (!r.color) r.color = COLORS[i % COLORS.length]; });
   rows.push(newRow());
   if (listEl) { renderList(); refresh(); save(); }
+}
+
+/** Lines handed over by another tool (Algebra Moves' table of values): they take the
+    place of the ones that tool sent before, and every line the learner typed stays.
+    The window grows, if it has to, so that every point sent can be seen. */
+export function receiveRows(list, from) {
+  if (!Array.isArray(list) || !listEl) return;
+  stopAll();
+  const kept = rows.filter((r) => r.from !== from && (r.src.trim() || r.table));
+  rows = [...list.map((o) => newRow(String(o.src || ""), { color: o.color, from, ...tableOf(o) })), ...kept];
+  for (const r of rows) if (r.from === from && r.table) r.src = tableSrc(r);      // the points are drawn from this
+  rows.push(newRow());
+  selectedId = null;
+  renderList(); refresh(); save();
+  const pts = list.flatMap((o) => o.table || []).map(([x, y]) => [Number(x), Number(y)]).filter((p) => p.every(Number.isFinite));
+  showAll(pts);
+  // on a phone the list and its keypad cover the graph that was asked for: both fold
+  // away, and neither is remembered as the learner's own choice
+  if (window.innerWidth <= 640) {
+    if (keypadEl && !keypadEl.hidden) $("#eq-kp-close")?.click();
+    dock.classList.add("is-folded");
+  }
 }
 
 /* ── DOM ─────────────────────────────────────────────────────────────────── */
@@ -647,7 +670,7 @@ export function initGraphPanel() {
       deg = !!saved.deg;
       rows = saved.rows.map((o) => newRow(String(o.src || ""), {
         color: o.color, style: o.style || "solid", width: o.width || "normal",
-        hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, ...tableOf(o),
+        hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, from: o.from, ...tableOf(o),
       }));
     }
   } catch {}

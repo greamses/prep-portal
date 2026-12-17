@@ -27,6 +27,8 @@ const SECTIONS = [
       ["The ⓘ on the tool bar", "A 30-second walk-through: 2x + 3 = 11, solved one tap at a time."],
       ["Tap the =", "Moves for the whole line: turn it round, change every sign, do something to both sides, solve an inequality by testing stretches, take the log of both sides, or — when one side is zero and the other a product — split it into one card for each factor."],
       ["Tap a number in an augmented matrix", "The row move that makes it the 1 or the 0 it should be: swap two rows, divide a row, or take a multiple of one row from another. With 1s down the slope and 0s elsewhere, tap the bracket to read the answers off."],
+      ["See it move", "On any 2 × 2 matrix: the moving grid shows where the matrix sends the plane. For a matrix equation it marks the point to land on, and the point that lands there is the answer."],
+      ["The table on the tool bar", "A table of values from the equation you are working on. Put another equation beside it and the row where they agree is lit. The graph key draws each column in its own colour."],
       ["Tap the = of a matrix equation", "Three ways to finish it: Cramer’s rule (one card for each letter), the inverse, or row moves."],
       ["Tap a fraction bar, a root, an absolute value bar", "Moves for that shape: split it, cancel, rationalise, write it as a division, split ± into two cards."],
     ],

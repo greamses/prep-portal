@@ -377,6 +377,33 @@
 .am-move__op { font-size: 0.95rem; }
 .am-move__ink { display: block; overflow: visible; }
 
+/* ── The table of values (table-panel.js), in a panel of its own ─────────── */
+.am-tab { display: grid; align-content: start; grid-auto-rows: max-content; grid-template-columns: minmax(0, 1fr); gap: 0.7rem; padding: 0.2rem 0.9rem 1rem !important; font-family: var(--font-mono); color: var(--ink); }
+.am-tab__pick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.am-tab__card { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.6rem; }
+.am-tab__card b { font: italic 600 0.9rem "STIX Two Text", serif; }
+.am-tab__card[aria-pressed="false"] { opacity: 0.5; }
+.am-tab__maths svg { display: block; overflow: visible; }
+.am-tab__maths :is(.am-glyph, .am-rule) { fill: currentColor; }
+.am-tab__set { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; font-size: 0.78rem; }
+.am-tab i { font: italic 500 1.1rem "STIX Two Text", serif; }
+.am-tab__field { display: inline-flex; align-items: baseline; gap: 0.35rem; }
+.am-tab input { width: 3.1rem; padding: 0.2rem; text-align: center; font: 500 1.05rem "STIX Two Text", serif; color: var(--ink); background: transparent; border: 0; border-bottom: 1px dashed color-mix(in srgb, var(--ink) 40%, transparent); }
+.am-tab input:focus { outline: 2px solid var(--accent-secondary); outline-offset: -1px; }
+.am-tab__icon { display: inline-grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0; border: 0 !important; box-shadow: none !important; background: transparent; color: var(--ink); cursor: pointer; }
+.am-tab__icon:hover { background: var(--surface-secondary); }
+.am-tab__keys { display: inline-flex; gap: 0.3rem; margin-left: auto; }
+.am-tab__scroll { overflow-x: auto; }
+.am-tab__table { width: 100%; border-collapse: collapse; font: 500 1.05rem "STIX Two Text", serif; font-variant-numeric: tabular-nums; }
+.am-tab__table :is(th, td) { padding: 0.3rem 0.6rem; text-align: center; border-bottom: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.am-tab__table th { color: var(--ink-of, var(--ink)); border-bottom: 2px solid currentColor; }
+[data-theme="dark"] .am-tab__table th { color: color-mix(in srgb, var(--ink-of, var(--ink)) 55%, var(--ink)); }
+.am-tab__table th .am-tab__maths { display: inline-block; }
+.am-tab__table :is(th, td):first-child { background: var(--surface-secondary); }
+.am-tab__table tr.is-met td { background: color-mix(in srgb, var(--accent-success) 26%, transparent); font-weight: 700; }
+.am-tab__table .is-none { color: var(--text-secondary); }
+.am-tab__say { margin: 0; font-size: 0.78rem; line-height: 1.5; }
+
 /* A move that carries something over the = wears an arrow over it, pointing
    the way it goes: away from the side the term is on. */
 .am-move__arrow {
