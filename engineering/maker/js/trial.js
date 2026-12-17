@@ -10,7 +10,7 @@ import * as C from "./course.js";
 import { createBots } from "./bots.js";
 import { createDeeds } from "./deeds.js";
 import { createScenery, DECK, SHIFT } from "./scenery.js";
-import { along, sub, turn } from "./world.js";
+import { along, sub, turn, rodOf } from "./world.js";
 import { kept, peelAdvice, peeled } from "./tapes.js";
 
 /* k: { stage, T, look, root, nodes (id → entry), say, host (the panel's element), drawKeys, redraw,
@@ -219,7 +219,7 @@ export function createTrial(k) {
   function motor(s) {
     const { T, stage } = k, w = k.world(), turns = [], done = new Set(), root = T.group("rig", null, V3([0, 0.14, 0])), set = along(w, s.motors[0].id), fast = kept(w, s.motors[0].id);
     take(set, root); bring([...k.wires(), ...k.strings()], root);
-    for (const m of s.motors) for (const [b, v] of m.speed) if (!done.has(b)) { done.add(b); const on = (s.A?.bodies.get(b) || []).filter((t) => t.kind !== "motor"), t = on[0]; if (!t) continue; const n = pivot("turning", t.p, root); take(on, n, t.p); turns.push({ n, axis: m.axis, v, m, a: 0 }); }
+    for (const m of s.motors) for (const [b, v] of m.speed) if (!done.has(b)) { done.add(b); const on = (s.A?.bodies.get(b) || []).filter((t) => t.kind !== "motor"), t = on[0]; if (!t) continue; const r = s.A?.rods.find((q) => s.A.find(s.A.end(q)) === b), c = r ? rodOf(w.items.find((q) => q.id === r.rod)).c : t.p, n = pivot("turning", c, root); /* round its rod, whichever part was made first */ take(on, n, c); turns.push({ n, axis: m.axis, v, m, a: 0 }); }
     const p = panel(k.host, "Switch"), bad = s.motors.find((m) => m.why);
     run = { kind: "motor", s, turns, on: false, panel: p, rig: root, floor: T.group("floor"), loose: w.items.filter((t) => t.p && !fast.has(t.id)), job: 0, ran: 0 };
     run.key = p.ignition({ on: "Switch it on", off: "Switch it off", key: "k", turn() {

@@ -87,7 +87,7 @@ export function study(w) {
   const motors = things.filter((t) => t.kind === "motor"), live = motors.map((m) => ({ id: m.id, ...judge(w, m.id), ...train(w, A, m.id) }));
   const board = (make) => make(w, A, (t) => isBoxed(w, things, t));
   const k = { hull, isBoxed, roundOf, flow, spots: placesOf }, rolls = () => { const t = truck(w, A, live); return t?.type === "truck" && !motors.length ? { ...cart(w, t, k), round: roundOf } : t; };
-  return board(robot) || board(drone) || winch(w, A, live) || rolls() || (!motors.length && (lamp(w, k) || (!lying(things) && stand(w, k)))) || (motors.length ? { type: "motor", why: live.filter((m) => m.why).map((m) => m.why).concat(why), motors: live } : { type: null, why: [things.some((t) => roundOf(t) && t.piece.holes.length) ? "Nothing can roll yet. Wheels go on an axle, and the axle turns in a straw that is glued to something." : things.length < 3 ? "There is not much here to try out yet." : "Nothing here moves by itself. Wheels on axles will roll, and a motor with a battery will turn things."] });
+  return board(robot) || board(drone) || winch(w, A, live) || rolls() || (!motors.length && (lamp(w, k) || (!lying(things) && stand(w, k)))) || (motors.length ? { type: "motor", A, why: live.filter((m) => m.why).map((m) => m.why).concat(why), motors: live } : { type: null, why: [things.some((t) => roundOf(t) && t.piece.holes.length) ? "Nothing can roll yet. Wheels go on an axle, and the axle turns in a straw that is glued to something." : things.length < 3 ? "There is not much here to try out yet." : "Nothing here moves by itself. Wheels on axles will roll, and a motor with a battery will turn things."] });
 }
 
 /* rounds with a hole lying about, on no axle: somebody is on the way to wheels */

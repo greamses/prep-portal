@@ -7,7 +7,7 @@
    build it, `show` what is there by then, `done(look)` whether the bench has got that far. */
 import { FLIP, HALF, card, part, wire } from "./kit.js";
 import { MORE } from "./shelf.js";
-import { STILL, about, sizes, roundOf, threaded, touch } from "./world.js";
+import { STILL, about, meshes, sizes, roundOf, threaded, touch } from "./world.js";
 import { holds } from "./tapes.js";
 
 const truckPieces = {
@@ -51,6 +51,7 @@ export function looker(w, pieces) {
     folded: (x) => cards(x).some((t) => t.up.every(Boolean)),
     on: (x, rod) => { const r = threaded(w); let n = 0; for (const a of pick(x)) if (r.some((q) => q.on === a.id && w.items.find((t) => t.id === q.rod).kind === rod)) n++; return n; },
     in: (rod, x) => { const r = threaded(w), ok = new Set(pick(x).map((t) => t.id)); return new Set(r.filter((q) => ok.has(q.on) && w.items.find((t) => t.id === q.rod).kind === rod).map((q) => q.rod)).size; },
+    meet: (n = 1) => meshes(w).filter((m) => Math.abs(m.gap) < 0.13).length >= n, // pairs of gears, tooth to tooth
     near: (x, y) => pick(x).some((a) => pick(y).some((b) => a !== b && touch(a, b).length)),
     wired: (n) => w.items.filter((t) => t.kind === "wire" && t.ends.every((e) => e.t) && t.bare.every(Boolean)).length >= n,
     strung: () => w.items.some((t) => t.kind === "string"),
@@ -102,7 +103,7 @@ const TRUCK = {
     { say: "Slide a skewer through each straw. No glue here: they have to turn.", under: true, show: ["axle0", "axle1"], done: (b) => b.in("skewer", "straw") > 1 },
     { say: "Cut four rounds with a radius of 1.9 cm. Punch each one in the middle, stretch a rubber band round it, and push it onto the end of an axle.", under: true, show: ["wheel0", "wheel1", "wheel2", "wheel3"], done: (b) => b.on("wheels", "skewer") > 3 && b.tyres() > 3 },
     { say: "Push the 24-tooth gear onto the back axle, just inside the wheel.", under: true, show: ["big"], done: (b) => b.on("gear24", "skewer") > 0 },
-    { say: "Push the 8-tooth gear onto the motor's shaft. Put the motor beside the back axle, where the two gears meet, and screw it down.", under: true, show: ["motor", "small"], done: (b) => b.on("gear8", "motor") > 0 && b.fixed("motor", "chassis") > 0 },
+    { say: "Push the 8-tooth gear onto the motor's shaft. Put the motor beside the back axle, where the two gears meet, and screw it down.", under: true, show: ["motor", "small"], done: (b) => b.on("gear8", "motor") > 0 && b.fixed("motor", "chassis") > 0 && b.meet() },
     { say: "Glue the battery and the switch to the middle of the chassis.", under: true, show: ["battery", "switch"], done: (b) => b.fixed("battery", "chassis") > 0 && b.fixed("switch", "chassis") > 0 },
     { say: "Strip both ends of three wires. Join the battery's + to the switch, the switch to the motor's red tag, and the motor's black tag back to the battery's −.", under: true, show: ["w1", "w2", "w3"], done: (b) => b.wired(3) },
     { say: "Turn the truck over onto its wheels. Cut the load bed, fold its four sides up, and glue it on 3.5 cm behind the middle.", show: ["bed"], done: (b) => b.folded("bed") && b.fixed("bed", "chassis") > 0 },

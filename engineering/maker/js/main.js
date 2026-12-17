@@ -348,13 +348,25 @@ function backToMat() {
   say("Back on the mat. Slide it into place, then draw round it.");
 }
 
+/* cut-outs lying on the sheet would hide what is to be drawn there: they go to the table */
+function clearSheet() {
+  const ids = loose().filter((o) => !o.home && onSheet(o)).map((o) => o.id);
+  if (!ids.length) return "";
+  chosen = null;
+  toTable(state, ids);
+  keep();
+  sync();
+  if (where === "mat") { layFlats(); drawKeys(); }
+  return ids.length > 1 ? " Your cut-outs are on the table, out of its way." : " Your cut-out is on the table, out of its way.";
+}
 /* the plan from the drawing board, pencilled on to a sheet at its true size */
 function toCard() {
   const got = board.forCard(), s = state.sheet;
   if (got.why) return say(got.why, "warn");
   if (!s || s.off || s.strokes.length || s.cuts.length || s.gone.length) newSheet(s?.stuff); else before();
+  const off = clearSheet();
   pickTool("pencil", true);
-  scribe(got.marks, () => say(`Your plan is on the card at its true size. Cut along the solid lines${got.folds ? " and leave the dashed ones, to fold" : ""}. A knife or scissors will do.`, "good"));
+  scribe(got.marks, () => say(`Your plan is on the card at its true size.${off} Cut along the solid lines${got.folds ? " and leave the dashed ones, to fold" : ""}. A knife or scissors will do.`, "good"));
 }
 
 /* ── the magnifying glass ── */
@@ -520,7 +532,7 @@ function putDown(d) {
   if (r.on) {
     const o = of(r.on), rods = threaded(state), mine = rods.find((x) => x.rod === t.id || x.on === t.id), teeth = meshes(state).find((m) => m.a === t.id || m.b === t.id);
     click(1200);
-    if (KINDS[t.kind].teeth && teeth) return say(Math.abs(teeth.gap) < 0.13 ? "Its teeth meet the other gear's." : teeth.gap > 0 ? "It does not quite reach the other gear." : "It is too big to sit beside that gear.", Math.abs(teeth.gap) < 0.13 ? "good" : "warn");
+    if (KINDS[t.kind].teeth && teeth) return say(Math.abs(teeth.gap) < 0.13 ? "Its teeth meet the other gear's." : teeth.gap > 0 ? `It does not reach the other gear: there is a gap of ${cm(teeth.gap)}. Move one of them that much nearer.` : "It is jammed into the other gear. Move one of them away a little.", Math.abs(teeth.gap) < 0.13 ? "good" : "warn");
     return say(t.kind === "skewer" ? (mine?.how === "free" ? "The skewer is through, and it can turn." : `The skewer is through the ${nameOf(o)}. They turn together.`) : `The ${nameOf(t)} is on the ${KINDS[o.kind].rod?.turns ? "motor's shaft" : "skewer"}, and turns with it.`, "good");
   }
   if (r.gears) { click(1200); return say("The gears meet, tooth to tooth.", "good"); }
@@ -924,9 +936,14 @@ function pickTool(id, quiet = false) {
   if (!quiet) say(where === "mat" && id === "hand" ? (loose().length ? "Your hand pushes out what you have cut, slides it about and stacks it." : "Your hand moves the instruments about. Turn them by their orange knobs.") : here ? BLADE_SAY : TOOL_SAY[id]);
 }
 const START = { mini: LIE, prop: LIE, prop2: LIE, gear8: LIE, gear16: LIE, gear24: LIE, gear40: LIE, spool: LIE, hook: about([1, 0, 0], HALF), hook2: about([1, 0, 0], HALF) };
+/* where a loose wire is laid: in front of everything, or a wide piece of card would hide it */
+function wireRow(k) {
+  const front = Math.min(-4.7, ...state.items.filter((t) => t.p && Math.abs(t.p[0]) - reach(t) < 4.5).map((t) => -extent([t], [0, 0, -1])));
+  return Math.max(-11.5, front - 0.8 - (k % 4) * (front < -4.8 ? 0.9 : 1.2));
+}
 function newPart(kind) {
   if (kind === "wire") {
-    const k = state.items.filter((t) => t.kind === "wire").length, z = -5.5 - (k % 4) * 1.2;
+    const k = state.items.filter((t) => t.kind === "wire").length, z = wireRow(k);
     return { id: newId("wire"), kind, hex: T.WIRES[k % T.WIRES.length], ends: [{ p: [-4, 0.15, z] }, { p: [4, 0.15, z] }], bare: [false, false] };
   }
   const t = { id: newId(kind), kind, p: [0, 0, 0], q: START[kind] || STILL };
@@ -956,10 +973,10 @@ function takeAway(id, quiet = false) {
   const t = of(id);
   if (!t) return;
   if (!quiet) before();
-  const gone = new Set([id]);
+  const gone = new Set([id]), row = Math.min(-6.5, wireRow(1));
   for (const s of state.items) if (s.kind === "string" && s.path.includes(id)) gone.add(s.id);
   if (t.kind === "string") { const h = of(t.path[t.path.length - 1]); if (h) { h.q = START.hook; const [x, z] = room(state, 1.5); h.p = [x, 0, z]; settle(state, [h]); } }
-  for (const w of state.items) if (w.kind === "wire") w.ends = w.ends.map((x) => (x.t && x.t[0] === id ? { p: [out(t, KINDS[t.kind].terms[x.t[1]][1])[0], 0.15, -6.5] } : x));
+  for (const w of state.items) if (w.kind === "wire") w.ends = w.ends.map((x) => (x.t && x.t[0] === id ? { p: [out(t, KINDS[t.kind].terms[x.t[1]][1])[0], 0.15, row] } : x));
   state.items = state.items.filter((x) => !gone.has(x.id));
   state.joints = state.joints.filter((j) => !gone.has(j.a) && !gone.has(j.b));
   picked = null;
@@ -1128,10 +1145,12 @@ function choosePlan(project, piece) {
   keep();
   if (where === "plan") { board.draw(); return state.plan && say("Its outline shows faintly on the board. Draw it there, then check it with the tick key."); }
   if (!state.plan) { if (where === "mat") drafting.plan(null); drawKeys(); return; }
-  if (state.sheet?.gone.length || (state.sheet?.strokes.length && where !== "mat")) { if (state.sheet.gone.length) newSheet(); }
+  const fresh = !!state.sheet?.gone.length;
+  if (fresh) newSheet();
+  const off = fresh ? clearSheet() : "";
   if (where === "mat") drafting.plan(maps.pieceOf(state.plan)); else pickTool("pencil", true);
   drawKeys();
-  say("Draw it from its plan: put the ruler on the card and run the pencil along its edge. The bulb key shows it faintly on the card.");
+  say(`Draw it from its plan: put the ruler on the card and run the pencil along its edge. The bulb key shows it faintly on the card.${off}`);
 }
 
 /* ── the rail and its flyouts ── */

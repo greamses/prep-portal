@@ -126,7 +126,28 @@ export function touch(a, b, e = 0.09) {
   for (const [x, y] of [[a, b], [b, a]]) for (const s of spotsOf(x)) { const w = out(x, s); if (inside(y, into(y, w), e)) l.push(w); }
   return l;
 }
-const deep = (a, b, e = 0.1) => { if (len(sub(a.p, b.p)) > reach(a) + reach(b)) return false; for (const [x, y] of [[a, b], [b, a]]) for (const s of spotsOf(x)) if (inside(y, into(y, out(x, s)), -e)) return true; return false; };
+/* the middle of the card just inside its edges: where one thin wall goes through another, its faces and corners can all miss */
+const coreCache = new WeakMap();
+const coreOf = (t) => {
+  if (t.kind !== "card") return [];
+  const ps = primsOf(t), was = coreCache.get(ps);
+  if (was) return was;
+  const l = ps.flatMap((p) => p.poly.flatMap((a, i) => {
+    const b = p.poly[(i + 1) % p.poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L)), n = [-(b[1] - a[1]) / (L || 1), (b[0] - a[0]) / (L || 1)], got = [];
+    for (let k = 0; k < m; k++) { const f = (k + 0.5) / m, at = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], v = [1, -1].map((s) => [at[0] + (n[0] * s * CARD) / 2, at[1] + (n[1] * s * CARD) / 2]).find((q) => within(p.poly, q)); if (v) got.push(add(p.o, turn(p.q, [v[0], 0, v[1]]))); }
+    return got;
+  }));
+  coreCache.set(ps, l);
+  return l;
+};
+/* two gears side by side: their teeth go between each other's, and that is no bump */
+const geared = (a, b) => {
+  const [m, n] = [KINDS[a.kind].teeth, KINDS[b.kind].teeth];
+  if (!m || !n) return false;
+  const d = turn(a.q, [0, 0, 1]), v = sub(b.p, a.p);
+  return Math.abs(dot(d, turn(b.q, [0, 0, 1]))) > 0.985 && len(add(v, d, -dot(v, d))) > (toothR(m) + toothR(n)) * 0.8;
+};
+const deep = (a, b, e = 0.1) => { if (len(sub(a.p, b.p)) > reach(a) + reach(b) || geared(a, b)) return false; for (const [x, y] of [[a, b], [b, a]]) for (const l of [spotsOf(x), coreOf(x)]) for (const s of l) if (inside(y, into(y, out(x, s)), -e)) return true; return false; };
 /** How far a set of things goes in a direction. */
 export const extent = (set, n) => { let m = -1e9; for (const t of set) for (const s of spotsOf(t)) { const d = dot(out(t, s), n); if (d > m) m = d; } return m; };
 export const lowest = (set) => -extent(set, [0, -1, 0]);
