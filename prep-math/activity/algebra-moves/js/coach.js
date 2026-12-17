@@ -26,7 +26,9 @@ import { plain } from "./layout.js";
 import { nextMove } from "./solve.js";
 import { atomOffers } from "./ops.js";
 import { valueAt } from "./verify.js";
+import { tex } from "./to-tex.js";
 import { UI } from "/utils/components/ui-icons.js";
+import { mathNode, mathReady, preloadMath, whenMathDrawn } from "/utils/components/sticky-math.js";
 
 const SEEN = "am-coach-v1";
 const SUBS = "₀₁₂₃₄₅₆₇₈₉";
@@ -35,6 +37,22 @@ const fmt = (v) => (v && typeof v === "object" && "n" in v ? R.toText(v) : Strin
 
 const seen = () => { try { return localStorage.getItem(SEEN) === "1"; } catch { return true; } };
 const markSeen = () => { try { localStorage.setItem(SEEN, "1"); } catch { /* not kept */ } };
+
+/** A place for set maths in a note: the words until MathJax has drawn it, and
+    always for a screen reader. Filled in by setMaths once it is on the page. */
+const attr = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+const maths = (source, words) => `<span class="am-coach__tex" role="img" aria-label="${attr(words)}" data-tex="${attr(`\\displaystyle ${source}`)}">${attr(words)}</span>`;
+function setMaths(root) {
+  const spots = [...root.querySelectorAll(".am-coach__tex[data-tex]")];
+  if (!spots.length) return;
+  if (!mathReady()) { preloadMath(); whenMathDrawn(() => { if (mathReady()) setMaths(root); }); return; }
+  for (const s of spots) {
+    const svg = mathNode(s.dataset.tex).querySelector("svg");
+    if (svg) s.replaceChildren(svg);              // else the words stay
+    s.removeAttribute("data-tex");
+  }
+}
+const answerOf = (sv) => maths(`${tex(A.vr(sv.name))} = ${tex(sv.expr || A.numberNode(sv.value))}`, `${sv.name} = ${sv.text}`);
 
 /** Same move, however it was reached: the same chip (what it does or what the
     term becomes) is the same next line, whatever the menu calls it. */
@@ -121,6 +139,7 @@ export function createCoach({ frame, api }) {
     x.innerHTML = UI.close(12);
     x.addEventListener("click", (e) => { e.stopPropagation(); hide(); endTour(); });
     bubble.appendChild(x);
+    setMaths(bubble);
     bubble.hidden = false;
     target = on;
     anchor = at;
@@ -245,7 +264,7 @@ export function createCoach({ frame, api }) {
     if (!card.el.isConnected) return endTour();
     if (card.solved) {
       const sv = card.solvedValue;
-      show(`<b>${sv ? `${sv.name} = ${sv.text}` : "Solved"}.</b> Every line was checked, so a move can never break the equation. Now your own: press <b>+</b> and type one in.${document.documentElement.hasAttribute("data-pp-demo-on") ? " The demo has room for three." : ""}`, {
+      show(`${sv ? `${answerOf(sv)}.` : "<b>Solved.</b>"} Every line was checked, so a move can never break the equation. Now your own: press <b>+</b> and type one in.${document.documentElement.hasAttribute("data-pp-demo-on") ? " The demo has room for three." : ""}`, {
         at: rectOf(card.el),
         buttons: [{ text: "Got it", primary: true, go: () => { hide(); endTour(); } }],
       });
@@ -362,15 +381,13 @@ export function createCoach({ frame, api }) {
       .map((c) => {
         const f = c.first;
         let ok = false;
-        let shown = plain(f);
         try {
           ok = Math.abs(valueAt(f.l, env) - valueAt(f.r, env)) < 1e-9 * (1 + Math.abs(valueAt(f.r, env)));
-          shown = `${plain(f.l)} = ${plain(f.r)}`;
         } catch { ok = false; }
-        return `<li class="${ok ? "is-ok" : "is-no"}"><span>${ok ? "✓" : "✗"}</span> ${shown} <em>${ok ? "works" : "does not work"}</em></li>`;
+        return `<li class="${ok ? "is-ok" : "is-no"}"><span class="am-coach__tick">${ok ? "✓" : "✗"}</span> ${maths(tex(f), plain(f))} <em>${ok ? "works" : "does not work"}</em></li>`;
       });
-    const answer = letters.map((l) => `<b>${l} = ${known[l].text}</b>`).join(", ");
-    show(`Answer: ${answer}. Checked in the ${checks.length > 1 ? "equations" : "equation"} it came from:<ul class="am-coach__checks">${checks.join("")}</ul>`, {
+    const answer = letters.map((l) => answerOf(known[l])).join(", ");
+    show(`<b>Answer:</b> ${answer}<br>Checked in the ${checks.length > 1 ? "equations" : "equation"} it came from:<ul class="am-coach__checks">${checks.join("")}</ul>`, {
       at: rectOf(card.el),
       buttons: [{ text: "Done", primary: true, go: hide }],
     });

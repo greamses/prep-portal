@@ -1884,10 +1884,13 @@ html.am-bot-quiet #prepbot-popup { display: none !important; }
   cursor: pointer;
 }
 .am-coach__checks { margin: 0.5rem 0 0; padding: 0; list-style: none; }
-.am-coach__checks li { padding: 0.15rem 0; font-family: "STIX Two Text", "Times New Roman", serif; font-size: 1.02rem; }
-.am-coach__checks li span { display: inline-block; width: 1.2rem; font-weight: 700; }
-.am-coach__checks li.is-ok span { color: #2f8a4c; }
-.am-coach__checks li.is-no span { color: #c0392b; }
+.am-coach__checks li { display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0; }
+/* maths set by MathJax, in its own proportions; a long line scrolls inside the note */
+.am-coach__tex { display: inline-block; max-width: 100%; overflow: auto hidden; vertical-align: middle; font-size: 1.12em; white-space: nowrap; }
+.am-coach__tex svg { display: block; max-width: none; }
+.am-coach__tick { display: inline-block; width: 1.2rem; font-weight: 700; }
+.am-coach__checks li.is-ok .am-coach__tick { color: #2f8a4c; }
+.am-coach__checks li.is-no .am-coach__tick { color: #c0392b; }
 .am-coach__checks em { font-family: var(--font-body, inherit); font-size: 0.82rem; font-style: normal; color: #7a6f55; }
 
 .am-coach-ring {

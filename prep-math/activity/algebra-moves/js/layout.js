@@ -94,7 +94,7 @@ const SUBS = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "�
 /** E_1 as it is drawn: E₁. */
 export const refFace = (name) => name.replace(/_?(\d+)$/, (_, d) => [...d].map((c) => SUBS[c]).join(""));
 
-function needsBrackets(node, parentKind, slot) {
+export function needsBrackets(node, parentKind, slot) {
   // A fraction bar and a raised exponent do their own grouping, so brackets in
   // those places are noise EVEN WHEN THE STUDENT TYPED THEM — which matters
   // because the keypad's fraction key types a pair into each half.
@@ -553,7 +553,7 @@ function measureBare(node, size, binary) {
   }
 }
 
-function startsWithDigit(node) {
+export function startsWithDigit(node) {
   if (node.paren) return false;
   switch (node.kind) {
     case "num":  return true;
