@@ -18,6 +18,39 @@
 }
 .pp-about *, .pp-about *::before, .pp-about *::after { box-sizing: border-box; }
 
+/* A host page's bare element rules (section, nav, p, ul …) must not reach in:
+   MotorLab styles every <section> as a dark full-height stage and every <nav>
+   as a centred floating bar. The id outranks those plain type selectors. */
+section#pp-about {
+  position: static;
+  display: block;
+  flex: none;
+  overflow: visible;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  transform: none;
+}
+#pp-about nav, #pp-about p, #pp-about ul, #pp-about li, #pp-about h1, #pp-about h2 {
+  position: static;
+  display: block;
+  transform: none;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  width: auto;
+  max-width: none;
+  padding: 0;
+  font-size: inherit;
+  color: inherit;
+}
+#pp-about .pp-about-points { padding-left: 20px; }
+#pp-about .pp-about-points li { display: list-item; }
+#pp-about .pp-about-actions, #pp-about .pp-about-links { display: flex; }
+#pp-about .pp-about-crumbs { font-size: 13px; }
+#pp-about .pp-about-title { font-size: clamp(24px, 4.4vw, 34px); }
+
 #pp-login-veil > .pp-about,
 #pp-premium-veil > .pp-about {
   margin: 0 auto;

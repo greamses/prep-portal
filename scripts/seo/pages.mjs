@@ -32,7 +32,7 @@ export const SITE = "https://www.prepportal.com.ng";
 export const BRAND = "Prep Portal";
 
 export const SECTIONS = {
-  exams: { name: "Exam practice" },
+  exams: { name: "Question practice" },
   races: { name: "Multiplayer races" },
   maths: { name: "Maths activities" },
   workbooks: { name: "Printable workbooks", hub: "editorials/index.html" },
@@ -70,15 +70,15 @@ export const PAGES = [
     file: "exam-archive/national/exams/index.html",
     section: "exams",
     name: "CBT Builder",
-    title: "Free CBT Practice: WAEC, NECO & JAMB-style CBT Builder",
-    desc: "Build a free CBT practice exam in seconds. Pick a class, subject and topics and sit an original WAEC, NECO, JAMB, Common Entrance, IGCSE or SAT paper, marked instantly.",
+    title: "Free CBT Question Practice by Class, Subject & Topic",
+    desc: "Pick a class, subject and topic and sit a short CBT paper in the style of WAEC, NECO, JAMB or IGCSE, marked at once with the working shown.",
     intro:
-      "The CBT Builder turns a question bank into a computer-based test you can sit straight away. Choose your class, a subject and the topics you want, and it sets a timed paper in the style of the exam you are preparing for. Every question is original and written to the syllabus, and the paper is marked the moment you submit, with the working shown for the ones you missed.",
+      "Learning a topic and answering questions on it under a clock are two different skills. The CBT Builder gives you the second one. Choose your class, a subject and the topics you have been studying, and it sets a short timed paper in the style of the exam you will meet. Every question is original, and the paper is marked the moment you submit, with the working shown for the ones you missed, so a wrong answer sends you back to the idea behind it.",
     points: [
-      "Common Entrance, WASSCE, NECO, UTME and Post-UTME papers for Nigerian students",
-      "IGCSE, A-Level and SAT papers for international exams",
-      "Papers arranged by class, subject and topic, so you can revise one weak topic at a time",
-      "A real CBT clock, instant marking and a score you can try to beat",
+      "Questions in the style of Common Entrance, WASSCE, NECO and UTME, plus IGCSE and SAT",
+      "Arranged by class, subject and topic, so you practise what you have just learnt",
+      "Instant marking with the working shown for every question you missed",
+      "A real CBT clock, so the format feels familiar long before the exam",
     ],
     access: "free",
     priority: "0.9",
@@ -87,10 +87,10 @@ export const PAGES = [
     file: "theory-page/index.html",
     section: "exams",
     name: "Theory Practice",
-    title: "Theory Questions with AI Marking: WAEC, NECO & Cambridge-style",
-    desc: "Practise long-form theory and essay questions across WAEC, NECO, JAMB and Cambridge-style subjects. Write your answer and get it marked, with feedback and a model answer.",
+    title: "Theory Question Practice with Marking and Model Answers",
+    desc: "Answer structured and essay questions in your own words and get them marked point by point, with a model answer, in the style of WAEC, NECO and Cambridge.",
     intro:
-      "Objective questions only test half of an exam. Theory Practice gives you the other half: structured and essay questions you answer in your own words. Write your answer, submit it, and it is marked against a marking scheme the way an examiner would, point by point, with a model answer to compare yours against.",
+      "Knowing something and explaining it in writing are not the same. Theory Practice gives you structured and essay questions you answer in your own words. Write your answer, submit it, and it is marked against a marking scheme the way an examiner would, point by point, with a model answer to compare yours against.",
     points: [
       "Theory and essay questions across science, arts and commercial subjects",
       "Marked point by point, so you see exactly where the marks were won and lost",
@@ -812,20 +812,49 @@ export const PAGES = [
       "First-person 3D view",
     ],
   },
+  {
+    file: "home/games/drone/index.html",
+    section: "games",
+    name: "Ridgeline",
+    title: "Ridgeline: A 3D Drone Game for Learning Bearings",
+    desc: "Fly a drone across a 3D valley by compass and bearing. Race through timed gates, search for five beacons or fly in formation, and learn direction as you go.",
+    intro:
+      "Bearings make sense once you have had to fly by them. Ridgeline puts you at the controls of a drone over Kestrel Valley, with a compass on the screen. Follow the river through timed gates, hunt for signals hidden in the hills or keep station beside a glider, and every turn you make is a reading on the compass.",
+    points: [
+      "Three-figure bearings measured clockwise from north",
+      "Compass reading and direction",
+      "Terrain, altitude and route planning",
+      "Free flight, a timed race, a beacon search and formation flying",
+    ],
+  },
+  {
+    file: "home/games/maze/index.html",
+    section: "games",
+    name: "3D Maze",
+    title: "3D Maze: Find the Exit Before the Hunters Find You",
+    desc: "Find your way out of a new 3D maze every game. Plan a route, open riddle gates and reach the glowing exit before the hunters catch you.",
+    intro:
+      "A new maze is built every time you play. Find a route to the glowing exit while hunters search the corridors for you, and answer the riddle on a sealed gate to get through it. It rewards a good memory, a sense of direction and a calm head.",
+    points: [
+      "Randomly generated mazes, from small to huge",
+      "Spatial reasoning and route planning",
+      "Riddle gates that only open to the right answer",
+    ],
+  },
 
   /* ── Virtual labs ──────────────────────────────────────────────────── */
   {
     file: "virtual-lab/index.html",
     section: "labs",
     name: "Virtual Lab",
-    title: "Virtual Science Lab: Online Chemistry Practicals",
-    desc: "Do chemistry practicals online. A 3D chemistry lab for titrations and reactions, and a 2D bench where you assemble your own apparatus, heat, pour and test for gases and ions.",
+    title: "Virtual Science Lab: Chemistry Practicals & Engines in 3D",
+    desc: "Science you can handle on screen: chemistry practicals with glassware that pours and burners that heat, and a 3D V8 engine you strip down and run.",
     intro:
-      "Not every school has a stocked laboratory, and no school lets you repeat a practical twenty times. The Virtual Lab does. Carry out the practicals on the chemistry syllabus on screen, with glassware that pours, burners that heat and tests that give the observations you would write in an exam.",
+      "Not every school has a stocked laboratory, and no school lets you repeat a practical twenty times. The Virtual Lab does. Carry out chemistry practicals with glassware that pours and burners that heat, and take an engine apart to see what moves what.",
     points: [
       "Chemistry Lab: a 3D bench you walk around, for titrations and reactions",
       "Chemistry Bench: loose apparatus you assemble yourself in 2D",
-      "Practice for WAEC and NECO-style chemistry practical papers",
+      "MotorLab: a V8 engine you strip down and run through the four-stroke cycle",
     ],
     priority: "0.8",
   },
@@ -857,6 +886,21 @@ export const PAGES = [
       "Tests for gases with a splint and litmus, and tests for ions",
       "Separating funnel, gas syringe, gas collection and an electrolysis cell",
       "Observations written down as you work, the way a practical paper wants them",
+    ],
+  },
+  {
+    file: "virtual-lab/motorlab/index.html",
+    section: "labs",
+    name: "MotorLab",
+    title: "How a Car Engine Works: 3D V8 Engine Simulator",
+    desc: "Take a 3D V8 engine apart and run it. Watch intake, compression, power and exhaust stroke by stroke, slow the crankshaft down and hear it rev as the RPM rises.",
+    intro:
+      "An engine turns fuel into motion, and MotorLab shows you how. Explode the V8 into its parts, put it back together, then start it and slow the crankshaft down to a few degrees at a time. Watch the fuel spray, the spark and the burn in each cylinder, and see which part moves which.",
+    points: [
+      "The four-stroke cycle: intake, compression, power and exhaust",
+      "Assembled, exploded and cut-away views of every part",
+      "Slow motion by crankshaft degree, with a sound that follows the RPM",
+      "A study guide and questions to check your understanding",
     ],
   },
 
