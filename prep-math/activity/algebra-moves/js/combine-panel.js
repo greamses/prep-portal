@@ -50,6 +50,15 @@ const icon = (cls, tip, svg) => { const b = button(`am-comb__icon ${cls}`, tip);
 /** A card's own paper, so a row (or a note) is the colour of what it stands for. */
 export const paperOf = (card) => getComputedStyle(card.el).getPropertyValue("--pp-note-bg").trim() || "#fff3a8";
 
+/** A card's name, small, for the corner of whatever stands for it: E with a 1 below. */
+function nameTag(card) {
+  const [letter, ...rest] = card.name.split("_");
+  const tag = make("span", "am-comb__tag", letter);
+  if (rest.length) tag.append(make("sub", "", rest.join("_")));
+  tag.setAttribute("aria-hidden", "true");          // said in the label beside it
+  return tag;
+}
+
 /** The left side as signed terms, one per letter: [{ sig, minus, src }] — or
     null when it is not that sort of line (a bracket, two x's, an x on the right). */
 function termsByLetter(eq) {
@@ -193,11 +202,12 @@ export function createCombinePanel({ host, preview, apply, eqText }) {
       tr.style.setProperty("--paper", paperOf(row.card));
       const eq = cells[i];
       eq[0].classList.add("is-first");
+      eq[0].prepend(nameTag(row.card));
       eq[eq.length - 1].classList.add("is-last");
       const signCell = make("td", "am-comb__signcell", ...(i ? [signKey(row)] : []));
       const x = make("td", "am-comb__x", "×");
       tr.append(signCell, ...eq, x, make("td", "am-comb__kcell", multiplier(row, i)));
-      tr.setAttribute("aria-label", eqText(row.card));
+      tr.setAttribute("aria-label", `${row.card.name.replace("_", "")}: ${eqText(row.card)}`);
       const off = make("td", "am-comb__offcell");
       if (state.rows.length > 2 || (state.rows.length === 2 && state.pool.length > 1 && i)) {
         const b = icon("am-comb__off", `Leave ${eqText(row.card)} out`, UI.close(10));
@@ -214,8 +224,8 @@ export function createCombinePanel({ host, preview, apply, eqText }) {
     if (spare.length) {
       const list = make("div", "am-comb__pick");
       for (const c of spare) {
-        const b = button("pp-sticky pp-note-btn am-comb__choice", "", make("span", "", drawn(c.equation, 18)));   // in a span: maths is writing, not an icon, so it stays a note
-        b.setAttribute("aria-label", `Put ${eqText(c)} in`);
+        const b = button("pp-sticky pp-note-btn am-comb__choice", "", nameTag(c), make("span", "", drawn(c.equation, 18)));   // in a span: maths is writing, not an icon, so it stays a note
+        b.setAttribute("aria-label", `Put ${c.name.replace("_", "")} in: ${eqText(c)}`);
         b.style.setProperty("--pp-note-bg", paperOf(c));
         b.addEventListener("click", () => { state.rows.push({ card: c, op: "−", k: 1 }); render(); });
         list.appendChild(b);

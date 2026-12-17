@@ -1652,7 +1652,13 @@ html.am-noselect, html.am-noselect * { -webkit-user-select: none !important; use
 .am-comb__result .am-comb__ink :is(.am-glyph, .am-rule) { fill: var(--ink); }   /* on the receipt itself, which is dark in the dark */
 
 .am-comb__table .am-comb__eq { height: 3rem; background: var(--paper); text-align: center; }
-.am-comb__table .am-comb__eq.is-first { padding-left: 0.95rem; }
+.am-comb__table .am-comb__eq.is-first { position: relative; padding-left: 0.95rem; }
+/* which card it is: its name, small, in the corner of its paper */
+.am-comb__tag {
+  position: absolute; left: 0.3rem; top: 0.2rem;
+  font: italic 600 0.68rem/1 "STIX Two Text", "Times New Roman", serif; color: #4a453d;
+}
+.am-comb__tag sub { font-size: 0.8em; line-height: 0; }
 .am-comb__table .am-comb__eq.is-last { padding-right: 0.95rem; }
 .am-comb__term .am-comb__ink,
 .am-comb__rhs .am-comb__ink { margin-left: auto; }
@@ -1703,7 +1709,7 @@ html.am-noselect, html.am-noselect * { -webkit-user-select: none !important; use
 .am-frame .am-comb .am-comb__off:not(#pp-plain):is(:hover, :focus-visible) { opacity: 1; }
 
 .am-comb__pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; }
-.pp-sticky.am-comb__choice { padding: 0.55rem 0.85rem; }
+.pp-sticky.am-comb__choice { padding: 0.95rem 0.95rem 0.55rem; }
 .pp-sticky.am-comb__choice:nth-child(even) { --pp-note-tilt: 1.6deg; }
 .pp-sticky.am-comb__choice svg.am-comb__ink { width: auto; height: auto; }
 
@@ -1721,7 +1727,7 @@ html.am-noselect, html.am-noselect * { -webkit-user-select: none !important; use
 .pp-sticky.am-comb__go { --pp-note-bg: #bfe3ff; padding: 0.6rem 1.5rem 0.65rem; }
 @media (max-width: 560px) {
   .am-comb .am-comb__paper { padding: 2.1rem 1.15rem 1.5rem; }
-  .am-comb__table .am-comb__eq.is-first { padding-left: 0.6rem; }
+  .am-comb__table .am-comb__eq.is-first { padding-left: 1.05rem; }
   .am-comb__table .am-comb__eq.is-last { padding-right: 0.6rem; }
   .am-comb__table .am-comb__op { min-width: 1.3rem; padding: 0 0.15rem; }
   .am-comb__table .am-comb__is { padding: 0 0.35rem; }

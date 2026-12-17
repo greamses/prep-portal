@@ -341,8 +341,8 @@ export function createCanvas(host) {
       const W = frame.width - rightInset - leftInset - 2 * m, H = frame.height - bottomInset - 2 * m;
       const want = Math.min(1, W / (b.x - a.x), H / (b.y - a.y));
       if (want < least) return false;          // too far out to read: the caller does something else
-      const next = Math.max(MIN_ZOOM, want);
-      zoom = next;
+      // "Show every card" means every card: it may step back further than the wheel does.
+      zoom = Math.max(0.12, want);
       panX = leftInset + m + (W - (b.x - a.x) * zoom) / 2 - a.x * zoom;
       panY = m + Math.max(0, (H - (b.y - a.y) * zoom) / 2) - a.y * zoom;
       paint();

@@ -691,9 +691,21 @@ function combine(card, f, src, signs = []) {
 function openCombine(card, others = [], among = null) {
   menu.close();
   card.clearPick();
-  const pool = (among || cards).filter((c) => c !== card && cards.includes(c) && c.equation.kind === "eq");
-  if (!pool.length) return say("Put a second equation on the canvas to combine this one with.", "no");
-  const rows = [].concat(others || []).filter((c) => pool.includes(c));
+  const all = (among || cards).filter((c) => c !== card && cards.includes(c) && c.equation.kind === "eq");
+  const rows = [].concat(others || []).filter((c) => all.includes(c));
+  // Likeliest first: the ones wired to this, in the wires' order; then lines still
+  // being worked; then answers (x = 5), which are put in rather than combined.
+  const wired = wires.ordered(card);
+  const rank = (c) => (wired.includes(c) ? wired.indexOf(c) - wired.length : c.solved ? 1 : 0);
+  // A line that says the same as one already there is offered once (the likelier
+  // copy), and never this card's own line again: that could only make 0 = 0.
+  const said = new Set([card, ...rows].map((c) => plain(c.equation)));
+  const pool = all.sort((a, b) => rank(a) - rank(b)).filter((c) => {
+    if (rows.includes(c)) return true;
+    const line = plain(c.equation);
+    return !said.has(line) && !!said.add(line);
+  });
+  if (!pool.length) return say("Put a different equation on the canvas to combine this one with.", "no");
   combinePanel.open({ a: card, rows, pool });
 }
 
@@ -1206,7 +1218,7 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
   $("#am-drawer-close").addEventListener("click", () => closeDrawer());
   $("#am-zoom-in").addEventListener("click", () => canvas.zoomBy(1.25));
   $("#am-zoom-out").addEventListener("click", () => canvas.zoomBy(0.8));
-  $("#am-zoom-reset").addEventListener("click", () => canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset(), leftInset: railInset() }));
+  $("#am-zoom-reset").addEventListener("click", () => canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset(), leftInset: railInset(), least: 0 }));
   wireFullScreen();
 
   $("#am-work").addEventListener("click", () => {
