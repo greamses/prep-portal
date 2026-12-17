@@ -417,6 +417,16 @@ export function drawSchematic(svg, items) {
       for (const p of it.path.slice(1, -1)) if (it.tee?.some((q) => q[0] === p[0] && q[1] === p[1])) meet(p);
       continue;
     }
+    if (it.box) {
+      // the Arduino, or a servo: a box with its pins named where their wires come in
+      const [x, y, w, h] = it.box, uno = it.type === "uno";
+      body.push(`<rect x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" fill="${PAPER}" stroke="currentColor" stroke-width="0.12"/>`);
+      text.push(uno ? label(x + 0.35, y + h - 0.5, "ARDUINO", "start") : label(x + w - 0.25, y + h / 2 + 0.25, "servo", "end"));
+      for (const [name, at] of it.pins) text.push(uno ? label(x + w - 0.3, at + 0.25, name, "end") : label(x + 0.25, at + 0.25, name, "start"));
+      grow(x, y, 0.2);
+      grow(x + w, y + h, 0.2);
+      continue;
+    }
     const A = it.a, Z = it.b, len = Math.hypot(Z[0] - A[0], Z[1] - A[1]);
     const mid = [(A[0] + Z[0]) / 2, (A[1] + Z[1]) / 2];
     meet(A);

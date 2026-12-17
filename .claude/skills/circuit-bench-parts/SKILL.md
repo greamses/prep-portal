@@ -148,3 +148,9 @@ Update this list as batches land.
 - `LINE.k` is how big the clothes line is drawn; its posts stay plug-sized. Everything in LINE is before that scale.
 - `joinUp` (bench.js) merges what never moves into one mesh for each material: give moving pieces a node of their own, and names "roof", "cloth" or "patch" to be left alone.
 - `shared/pace.js` draws coarser on slow graphics chips while things move. `frame()` fits the corners of everything at its real height.
+
+## Arduino projects (2026-12-17)
+- Nine of them in js/arduino.js (`uno: true`), shown under the Arduino tab of the project list. Each has `draw`, `parts`, `code` (program.js steps), `shot` (pins held for its picture) and `works(parts, burnt, pins, program)`, which runs the learner's own program fast-forward (`watch`) and looks only at what the circuit does.
+- A build is tested again with a weak pull on every pin that is read: one that only works because a floating pin happened to behave fails, and the card says "Nearly" (`floats`). So every button needs its pull-down.
+- Steps come from `unoSteps` in circuit.js (part, wire, pin, supply, code, tools, try). Any hole of a rail counts as the same hole.
+- Pictures: `node tools/pjshots.mjs <ids>`.

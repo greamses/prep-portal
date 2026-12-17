@@ -4,6 +4,7 @@ import { mountTooltips } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
 import { lineMotors, simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, buildSteps, COLS, legHoles, legsOf as legPins, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, rainWord, tempOfPart, thermWord, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
+import { ARDUINO, floats } from "./arduino.js";
 import { run } from "./program.js";
 import { LANGS, toBlocks, CodeError } from "./languages.js";
 import { createBlocks } from "./blocks.js";
@@ -434,8 +435,12 @@ function update({ quiet = false, only = null } = {}) {
     dmmNow.clear();
     for (const [id, v] of res.dmms) dmmNow.set(id, v);
     for (const c of CHALLENGES) if (!res.short && c.met(wired(), res, burnt, pins)) done.add(c.id);
-    const pj = PROJECTS.find((x) => x.id === project);
-    if (pj && !res.short && !done.has(`pj:${pj.id}`) && pj.works(wired(), burnt, pins)) { done.add(`pj:${pj.id}`); drawProjects(); }
+    const pj = theProject();
+    if (pj && !res.short && !done.has(`pj:${pj.id}`)) {
+      const was = pj.uno && floats(pj.id);
+      if (pj.works(wired(), burnt, pins, program)) { done.add(`pj:${pj.id}`); drawProjects(); }
+      else if (pj.uno && floats(pj.id) !== was) drawProjects(); // the card says why not
+    }
     // blinking: the light going out twice while the code is driving a pin
     const isLit = [...leds.values()].some((l) => l.brightness);
     if (wasLit && !isLit && Object.keys(pins).length && ++blinks >= 2) done.add("blink");
@@ -1558,9 +1563,14 @@ function redrawSoon() {
 /* ── the projects: a circuit diagram to build from ───────────── */
 const PART_NAMES = { nmos: "a MOSFET (2N7000)", ptc: "a PTC thermistor", solar: "a solar panel", switch: "a switch", button: "a push button", resistor: (p) => `a ${p.ohms >= 1000 ? p.ohms / 1000 + "k" : p.ohms} Ω resistor`, led: (p) => `a ${p.colour} LED`,
   buzzer: "a buzzer", motor: "a motor", pot: "a potentiometer", ldr: "an LDR (light sensor)", npn: "an NPN transistor", rain: "a rain sensor", ntc: "an NTC thermistor", spdt: "an SPDT switch", lamp: "a bulb" };
+PART_NAMES.servo = "a servo";
+const ALL = [...PROJECTS, ...ARDUINO]; // the battery ones, then the ones an Arduino runs
+function theProject() { return ALL.find((x) => x.id === project); }
 /* a project's card shows its circuit diagram, or a picture of it built and working
    (img/projects/<id>.jpg, rendered from the reference build) with the holes each part goes in */
-const holeWords = (h) => (localOf(h) === "mp" ? "the clothes line's red terminal" : localOf(h) === "mn" ? "the clothes line's black terminal" : h === "bat+" ? "the battery's +" : h === "bat-" ? "the battery's −" : h);
+const RAIL = /^([tb])([pn])(\d+)$/;
+const holeWords = (h) => (localOf(h) === "u5v" ? "the Arduino's 5V" : localOf(h) === "ugnd" ? "the Arduino's GND" : /^u\d$/.test(localOf(h)) ? `the Arduino's pin ${localOf(h)[1]}`
+  : RAIL.test(localOf(h)) ? localOf(h).replace(RAIL, (_, side, sign, n) => `the ${side === "b" ? "front" : "back"} ${sign === "p" ? "+" : "−"} rail (hole ${n})`) : localOf(h) === "mp" ? "the clothes line's red terminal" : localOf(h) === "mn" ? "the clothes line's black terminal" : h === "bat+" ? "the battery's +" : h === "bat-" ? "the battery's −" : h);
 function holesOf(pj) {
   const name = (p) => { const n = PART_NAMES[p.type]; const s = typeof n === "function" ? n(p) : n || p.type; return s.replace(/^an? /, ""); };
   const rows = pj.parts.map((p) => {
@@ -1578,7 +1588,9 @@ function holesOf(pj) {
 const guideAt = new Map(); // a project's id → the step it is on
 const sameLegs = (p, q) => p.type === q.type && (() => {
   // on whichever board, from whichever battery: the hole's own name is what counts
-  const a = legHoles(p).map(localOf).join(), b = legHoles(q).map(localOf);
+  // (and any hole of a long rail is as good as another)
+  const hole = (h) => localOf(h).replace(RAIL, "$1$2");
+  const a = legHoles(p).map(hole).join(), b = legHoles(q).map(hole);
   return a === b.join() || (p.type === "wire" && b.reverse().join() === a);
 })();
 function stepWords(pj, st) {
@@ -1591,7 +1603,10 @@ function stepWords(pj, st) {
     if (legs.length > 2 && legs.every((l) => l.pin)) return `Put the ${name(p)} in: ${legs.map((l) => `${l.pin} in ${l.hole}`).join(", ")}.`;
     return `Put the ${name(p)} in holes ${legs.map((l) => l.hole).join(" and ")}.`;
   }
-  if (st.kind === "wire") return `Run a wire from ${holeWords(p.a)} to ${holeWords(p.b)}.`;
+  if (st.kind === "wire" || st.kind === "pin") return `Run a wire from ${holeWords(p.a)} to ${holeWords(p.b)}.${RAIL.test(p.b) || RAIL.test(p.a) ? " Any hole along that rail will do: they are all joined." : ""}`;
+  if (st.kind === "supply") return p.a === "ugnd" ? `Run a wire from the Arduino's GND to ${holeWords(p.b)}. Now everything on that rail has its way back.`
+    : `Last wire: from the Arduino's 5V to ${holeWords(p.b)}. Power goes on once every part is in its place.`;
+  if (st.kind === "code") return "Now the sketch, which is what makes it work. Open the code (the chip key under the bench) and build this with blocks or type it. Or press the chip key below to put it in the Arduino, then change it and see what happens.";
   if (st.kind === "power") {
     const plus = p.a === "bat+" || p.b === "bat+", hole = holeWords(isPost(p.a) ? p.b : p.a);
     const power = buildSteps(pj).filter((x) => x.kind === "power").map((x) => x.add), at = power.indexOf(p.id);
@@ -1612,6 +1627,7 @@ function stepWords(pj, st) {
 }
 function stepDone(pj, st) {
   if (st.kind === "try") return done.has(`pj:${pj.id}`);
+  if (st.kind === "code") return done.has(`pj:${pj.id}`) || JSON.stringify(program) === JSON.stringify(pj.code);
   if (st.kind === "stand") return fixtures.some((f) => f.kind === pj.stand);
   if (st.kind === "tools") return pj.tools.every((k) => fixtures.some((f) => f.kind === k));
   if (st.kind === "iron") return ironsOn().some((f) => f.state === "ready");
@@ -1627,7 +1643,7 @@ function guideHtml(pj) {
   return `<div class="cb-guide">
     <img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}/${n + 1}.jpg" width="1000" height="600" alt="Step ${n + 1}: ${stepWords(pj, st).replace(/"/g, "")}" />
     <p class="cb-gstep"><b>Step ${n + 1} of ${steps.length}</b>${ok ? `<span class="cb-gok">${UI.check(14)} done on your bench</span>` : ""}</p>
-    <p class="cb-gwords">${stepWords(pj, st)}</p>
+    <p class="cb-gwords">${stepWords(pj, st)}</p>${st.kind === "code" ? sketchHtml(pj) : ""}
     <div class="cb-gnav">
       <button type="button" class="pp-plain cb-pview" data-gstep="-1" aria-label="The step before" data-tip="The step before"${n === 0 ? " disabled" : ""}>${UI.chevronLeft(18)}</button>
       <span class="cb-gdots" aria-hidden="true">${steps.map((s, i) => `<i class="${i === n ? "is-at" : ""}${stepDone(pj, s) ? " is-done" : ""}"></i>`).join("")}</span>
@@ -1638,18 +1654,40 @@ function guideHtml(pj) {
 /* the guide's ticks follow the bench: redrawn only when one of them changes */
 let guideSeen = "";
 function guideFollow() {
-  const pj = pview === "guide" && PROJECTS.find((x) => x.id === project);
+  const pj = pview === "guide" && theProject();
   if (!pj) return;
   const now = buildSteps(pj).map((s) => +stepDone(pj, s)).join("");
   if (now !== guideSeen) drawProjects();
 }
+/* an Arduino project's sketch, in the language the code sheet is set to */
+const sketchHtml = (pj) => `<pre class="cb-psketch" tabindex="0" aria-label="The sketch, in ${LANGS[lang].name}">${LANGS[lang].write(pj.code).replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>
+    <button type="button" class="pp-plain cb-pview cb-pload" data-load aria-label="Put this sketch in the Arduino" data-tip="Put this sketch in the Arduino">${UI.cpu(18)}</button>`;
+let pgroup = "battery"; // which list is showing
+let loadTwice = ""; // a sketch of the learner's own would be lost: they have been told so once
+async function loadSketch(pj) {
+  const now = JSON.stringify(program), known = ["[]", ...ALL.filter((x) => x.code).map((x) => JSON.stringify(x.code))];
+  if (!known.includes(now) && loadTwice !== now) {
+    loadTwice = now;
+    return say("The Arduino already has a sketch of yours, and this one would replace it. Press the key again to go ahead.", "warn");
+  }
+  if (loading) await loading; // the block editor is on its way: it must not put the old blocks back
+  blocks = toBlocks(pj.code);
+  editor?.load(blocks);
+  useProgram(structuredClone(pj.code));
+  openCode(true);
+  showView();
+  drawProjects();
+}
 function drawProjects() {
   const box = $("projects");
-  const pj = PROJECTS.find((x) => x.id === project);
+  const pj = theProject();
   if (!pj) {
-    box.innerHTML = `<div class="cb-plist">${PROJECTS.map((x) => `<button type="button" class="pp-plain cb-project${done.has(`pj:${x.id}`) ? " is-done" : ""}" data-project="${x.id}">${x.title}</button>`).join("")}</div>`;
+    const list = (some) => `<div class="cb-plist">${some.map((x) => `<button type="button" class="pp-plain cb-project${done.has(`pj:${x.id}`) ? " is-done" : ""}" data-project="${x.id}">${x.title}</button>`).join("")}</div>`;
+    box.innerHTML = `<div class="cb-pgroups" role="group" aria-label="Which projects">${[["battery", "Battery"], ["uno", "Arduino"]].map(([k, name]) => `<button type="button" class="pp-plain cb-pgroup" data-pgroup="${k}" aria-pressed="${pgroup === k}">${name}</button>`).join("")}</div>${list(pgroup === "uno" ? ARDUINO : PROJECTS)}`;
     return;
   }
+  pgroup = pj.uno ? "uno" : "battery";
+  if (pview === "sketch" && !pj.uno) pview = "circuit";
   const need = new Map();
   for (const p of pj.parts) {
     if (p.type === "wire") continue;
@@ -1665,13 +1703,16 @@ function drawProjects() {
       <button type="button" class="pp-plain cb-pview" data-pview="circuit" aria-pressed="${pview === "circuit"}" aria-label="Circuit diagram" data-tip="Circuit diagram">${UI.circuit(18)}</button>
       <button type="button" class="pp-plain cb-pview" data-pview="photo" aria-pressed="${pview === "photo"}" aria-label="Picture of it built on the board" data-tip="Picture of it built on the board">${UI.image(18)}</button>
       <button type="button" class="pp-plain cb-pview" data-pview="guide" aria-pressed="${pview === "guide"}" aria-label="Build it step by step" data-tip="Build it step by step">${UI.steps(18)}</button>
+      ${pj.uno ? `<button type="button" class="pp-plain cb-pview" data-pview="sketch" aria-pressed="${pview === "sketch"}" aria-label="The sketch (its code)" data-tip="The sketch (its code)">${UI.keyboard(18)}</button>` : ""}
     </div>
-    ${pview === "guide" ? guideHtml(pj) : pview === "photo" ? `<img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}.jpg" width="1000" height="600" alt="${pj.title}, built on the ${pj.board === "perf" ? "perfboard" : "breadboard"} and working" />
+    ${pview === "guide" ? guideHtml(pj) : pview === "sketch" ? sketchHtml(pj) : pview === "photo" ? `<img class="cb-pphoto" data-tip="Tap to see it big" src="img/projects/${pj.id}.jpg" width="1000" height="600" alt="${pj.title}, built on the ${pj.board === "perf" ? "perfboard" : "breadboard"} and working" />
     <ul class="cb-pholes">${holesOf(pj).map((r) => `<li>${r}</li>`).join("")}</ul>`
     : `<svg class="cb-pdraw" id="pdraw" role="img" aria-label="Circuit diagram of ${pj.title.toLowerCase()}" xmlns="http://www.w3.org/2000/svg"></svg>`}
-    <p>You need ${pj.parts.some((p) => [p.a, p.b].some((h) => h && isPost(h))) ? "the 9 V battery, " : ""}wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${[...(pj.stand ? [`the ${IRON_NAMES[pj.stand]}`] : []), ...list].join(", ")}${pj.tools ? `; and to try it, ${pj.tools.map((k) => `the ${IRON_NAMES[k]}`).join(" and ")}` : ""}.</p>
+    <p>You need ${pj.uno ? "the Arduino (the blue-green controller board), " : pj.parts.some((p) => [p.a, p.b].some((h) => h && isPost(h))) ? "the 9 V battery, " : ""}wires${pj.board === "perf" ? ", a perfboard, the soldering iron" : ""} and ${[...(pj.stand ? [`the ${IRON_NAMES[pj.stand]}`] : []), ...list].join(", ")}${pj.tools ? `; and to try it, ${pj.tools.map((k) => `the ${IRON_NAMES[k]}`).join(" and ")}` : ""}.</p>
     ${pj.steps ? `<ol class="cb-psteps">${pj.steps.map((s) => `<li>${s}</li>`).join("")}</ol>` : ""}
-    <div class="cb-pstate${built ? " is-done" : ""}"><p>${built ? `Built, and it works.${finished() ? " Save it in your folders to keep it." : ""}` : `Build it from the ${pview === "photo" ? "picture" : pview === "guide" ? "steps" : "diagram"}, then press Simulate and try it.`}</p>${finished() ? `<button type="button" class="pp-plain cb-pview" id="psave" aria-label="Save it in My projects" data-tip="Save it in My projects">${UI.savePlus(18)}</button>` : ""}</div>
+    <div class="cb-pstate${built ? " is-done" : ""}"><p>${built ? `Built, and it works.${finished() ? " Save it in your folders to keep it." : ""}` : pj.uno && running && floats(pj.id) ? "Nearly. It works here, but on a real Arduino a pin joined to nothing drifts between on and off. Join the pin you read to GND through the 10 kΩ resistor."
+      : pj.uno ? "Build it, put the sketch in the Arduino, then press Simulate and try it."
+        : `Build it from the ${pview === "photo" ? "picture" : pview === "guide" ? "steps" : "diagram"}, then press Simulate and try it.`}</p>${finished() ? `<button type="button" class="pp-plain cb-pview" id="psave" aria-label="Save it in My projects" data-tip="Save it in My projects">${UI.savePlus(18)}</button>` : ""}</div>
   </div>`;
   if (pview === "guide") guideSeen = buildSteps(pj).map((s) => +stepDone(pj, s)).join("");
   if (pview !== "circuit") return;
@@ -1683,8 +1724,14 @@ function drawProjects() {
 $("projects").addEventListener("click", (e) => {
   const pick = e.target.closest("[data-project]");
   if (pick) project = pick.dataset.project;
+  else if (e.target.closest("[data-pgroup]")) {
+    pgroup = e.target.closest("[data-pgroup]").dataset.pgroup;
+    drawProjects();
+    return $("projects").querySelector(`[data-pgroup="${pgroup}"]`).focus();
+  }
   else if (e.target.closest("#pback")) project = null;
   else if (e.target.closest("[data-gstep]")) guideAt.set(project, Math.max(0, (guideAt.get(project) || 0) + +e.target.closest("[data-gstep]").dataset.gstep));
+  else if (e.target.closest("[data-load]")) return loadSketch(theProject());
   else if (e.target.closest("[data-pview]")) pview = e.target.closest("[data-pview]").dataset.pview;
   else if (e.target.closest("#psave")) return myProjects(true);
   else if (e.target.closest(".cb-pphoto")) return showBig(e.target.closest(".cb-pphoto"));
@@ -1697,8 +1744,8 @@ drawProjects();
    picture; anything else the learner has made, a little board. */
 const BENCH_SVG = `<svg viewBox="0 0 48 40" aria-hidden="true"><path d="M3 9h42v24H3z" fill="#fffdf6" stroke="#9fb8d8" stroke-width="2"/><path d="M6 13h36" stroke="#e05252" stroke-width="1.6"/><path d="M6 29h36" stroke="#4d8fd6" stroke-width="1.6"/><path d="M8 18h32M8 24h32" stroke="#6f675b" stroke-width="2" stroke-dasharray="2 2.6"/><path d="M14 18V8a6 6 0 0 1 12 0v10" fill="none" stroke="#2f9e44" stroke-width="2.4"/><circle cx="34" cy="17" r="4.4" fill="#f4cf6b" stroke="#d79b1e" stroke-width="1.6"/></svg>`;
 function finished() { // the project whose card is open, if it stands on the bench and works
-  const pj = PROJECTS.find((x) => x.id === project);
-  return pj && parts.length && done.has(`pj:${pj.id}`) && pj.works(wired(), burnt, pins) ? pj : null;
+  const pj = theProject();
+  return pj && parts.length && done.has(`pj:${pj.id}`) && pj.works(wired(), burnt, pins, program) ? pj : null;
 }
 const bare = () => JSON.stringify(parts.map(({ wet, c, ...p }) => p)); // the bench but for its weather
 let savedAs = null, openTwice = ""; // what was last saved or opened; a file pressed once already
@@ -1711,7 +1758,7 @@ async function myProjects(focusSave) {
     as: {
       title: "My projects", one: "project", many: "projects", counts: ["part", "parts"], icon: BENCH_SVG, name: pj?.title || "",
       url: () => `/engineering/circuit-bench/${pj ? `?project=${pj.id}` : ""}`,
-      iconOf: (f) => { const id = /[?]project=([a-z]+)$/.exec(f.url || "")?.[1]; return PROJECTS.some((x) => x.id === id) ? `<img src="img/projects/${id}.jpg" alt="" draggable="false" />` : BENCH_SVG; },
+      iconOf: (f) => { const id = /[?]project=([a-z]+)$/.exec(f.url || "")?.[1]; return ALL.some((x) => x.id === id) ? `<img src="img/projects/${id}.jpg" alt="" draggable="false" />` : BENCH_SVG; },
       saved: () => { savedAs = bare(); },
       open(file) {
         let was;
@@ -1845,7 +1892,7 @@ $("codeShut").addEventListener("click", () => openCode(false));
 $("viewBlocks").addEventListener("click", () => { typing = false; showView(); });
 $("viewText").addEventListener("click", () => { typing = true; showView(); });
 $("lang").value = lang;
-$("lang").addEventListener("change", () => { lang = $("lang").value; showView(); });
+$("lang").addEventListener("change", () => { lang = $("lang").value; showView(); if (theProject()?.uno) drawProjects(); });
 /* typed code is read a moment after the typing stops: when it reads, it runs and the blocks follow */
 let reading_ = 0;
 $("script").addEventListener("input", () => {

@@ -114,6 +114,7 @@ export const OPTO = { on: 0.0008, off: 0.0005, ohms: 100 };
 let SERVO_CMD = {}; // a controller pin → the angle the code's servo block last asked for
 /** what the code has asked the servos for: { u3: 90 } */
 export const setServos = (cmd) => { SERVO_CMD = { ...cmd }; };
+export const askedServos = () => SERVO_CMD;
 /* Capacitors store charge: the current into one is C × how fast its volts change, so
    it charges through a resistor over about R × C seconds. Ceramic: 100 nF (marked
    104), either way round. Electrolytic: 100 µF or 1000 µF, + and − (reversed it
@@ -1047,7 +1048,7 @@ export function simulate(parts, burnt = new Set(), pins = {}, dyn = null) {
   return { ...res, burntNow: fresh, short: res.cellShort || res.supply > 1 || res.pinShort || res.trainerShort };
 }
 
-const lit = (res) => [...res.leds.values()].filter((s) => s.current > 0.0005 && !s.ir); // infrared: nobody sees it
+export const lit = (res) => [...res.leds.values()].filter((s) => s.current > 0.0005 && !s.ir); // infrared: nobody sees it
 const isSwitch = (p) => p.type === "switch" || p.type === "button";
 const setSwitches = (parts, on) => parts.map((p) => (isSwitch(p) ? { ...p, on } : p));
 /** The loads of one kind that have enough current to do their job. */
@@ -1377,6 +1378,17 @@ const switched = (upper, lower, ...load) => [
   { type: "npn", a: [8, 6], b: [8, 9], side: 1 }, P([8, 9], [8, 10]),
   ...(load.length === 1 ? [{ ...load[0], a: [8, 0], b: [8, 6] }] : [{ ...load[0], a: [8, 0], b: [8, 3] }, { ...load[1], a: [8, 3], b: [8, 6] }]),
 ];
+/* an Arduino project: the parts, the wires between holes, the wires to the pins, then GND
+   and 5 V, the sketch, and trying it (arduino.js has the projects) */
+function unoSteps(pj) {
+  const post = (p) => [p.a, p.b].map(localOf).find((h) => isPost(h));
+  const rank = (p) => (p.type !== "wire" ? 0 : !post(p) ? 1 : post(p) === "ugnd" ? 3 : post(p) === "u5v" ? 4 : 2);
+  const order = pj.parts.map((p, i) => [rank(p), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), shown = [];
+  const steps = order.map(([k, , p]) => { shown.push(p.id); return { kind: ["part", "wire", "pin", "supply", "supply"][k], add: p.id, show: [...shown] }; });
+  steps.push({ kind: "code", show: [...shown] });
+  if (pj.tools) steps.push({ kind: "tools", show: [...shown] });
+  return [...steps, { kind: "try", show: [...shown] }];
+}
 /* A project's build, one step at a time: the parts first, then the wires between holes,
    and the battery's wires last (power goes on when everything is in place); on a
    perfboard then the iron, the solder and the bridges; last, trying it. Each step says
@@ -1384,6 +1396,7 @@ const switched = (upper, lower, ...load) => [
    joints and bridges are on. The card's guide and its pictures (img/projects/<id>/<n>.jpg)
    both come from this. */
 export function buildSteps(pj) {
+  if (pj.uno) return unoSteps(pj);
   const toBat = (p) => p.type === "wire" && [p.a, p.b].some((h) => isPost(h) && kindOfHole(h) !== "tool");
   const plus = (p) => p.a === "bat+" || p.b === "bat+";
   const order = [...pj.parts.filter((p) => p.type !== "wire"), ...pj.parts.filter((p) => p.type === "wire" && !toBat(p)),
