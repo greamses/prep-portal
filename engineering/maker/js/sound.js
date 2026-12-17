@@ -12,7 +12,7 @@ function ready() {
   }
   return ctx;
 }
-const KINDS = { pencil: [2600, 0.9, 0.028], knife: [4200, 2.2, 0.05], snip: [3200, 3, 0.11], card: [700, 0.8, 0.07] };
+const KINDS = { pencil: [2600, 0.9, 0.028], knife: [4200, 2.2, 0.05], snip: [3200, 3, 0.11], card: [700, 0.8, 0.07], tape: [2100, 1.2, 0.1] };
 /** A rub or a cut that lasts `secs`. */
 export function rub(kind, secs) {
   if (!ready()) return;

@@ -165,7 +165,7 @@ export function createDrafting(k) {
       }
       if (tool === "marker") {
         const h = edgeAt(p, touch ? 1.6 : 1.2);
-        if (!h) { k.say(Object.keys(out).length || tape ? "Press on the edge of the ruler, the set square, the protractor or the tape to mark it." : "Put a ruler on the card first, or lay the tape. Then mark it where you want to stop.", "warn"); return false; }
+        if (!h) { pass = { what: "free", p: [snapTo(p) || p], at: performance.now() }; return true; } // away from an instrument it draws, as a pencil does
         const list = marksOf(h.o.id), e = h.o.shape.edges.indexOf(h.e), old = list.find((m) => m.e === e && Math.abs(m.s - h.s) < 0.2), m = old || { e, s: fine(h, h.s) };
         if (!old) list.push(m);
         pass = { what: "mark", h, m, old: !!old, from: p };

@@ -3,7 +3,8 @@
 
    A thing is { id, kind, p: [x, y, z], q: [x, y, z, w] } and, for card, { piece, up: [fold
    done or not], tyre }. p is its middle, in centimetres; y = 0 is the top of the mat.
-   A joint is { a, b, k: "glue" | "screw" | "bolt", at: place in a's own frame, n: blobs }.
+   A joint is { a, b, k: "glue" | "screw" | "bolt" | "mask" | "clear", at: [places in a's own frame] }
+   (the last two are tape: tapes.js says how a strip lies and how much it holds).
    Everything else (an axle in a straw, a wheel on an axle, gears that meet) is read from
    where the things are, so it can never disagree with the picture. */
 import { CARD, STUFF } from "./cut.js";
@@ -37,7 +38,7 @@ export const KINDS = {
   card: { name: "piece of card" },
   skewer: { name: "wooden skewer", mass: 0.003, prims: [rod([0, 0, 0], 0.17, 4.5)], rod: { c: [0, 0, 0], l: 4.5 } },
   straw: { name: "straw", mass: 0.001, prims: [rod([0, 0, 0], 0.3, 2.9)], bore: { c: [0, 0, 0], l: 2.9 } },
-  gear8: gear(8), gear16: gear(16), gear24: gear(24),
+  gear8: gear(8), gear16: gear(16), gear24: gear(24), gear40: gear(40),
   motor: { name: "motor", mass: 0.03, prims: [rod([0, 0, -0.1], 0.98, 1.6), box([0, -0.97, -0.175], [0.75, 0.05, 2.12])], rod: { c: [0, 0, 1.95], l: 0.6, turns: true }, terms: { r: ["its red tag", [0.4, 0.15, -1.85]], k: ["its black tag", [-0.4, 0.15, -1.85]] }, screws: [[0, -0.9, 1.72], [0, -0.9, -2.07]] },
   battery: { name: "battery", mass: 0.046, prims: [box([0.15, 0, 0], [2.4, 0.78, 1.24])], terms: { p: ["its +", [-2.75, -0.1, -0.5]], n: ["its −", [-2.75, -0.1, 0.5]] } },
   switch: { name: "switch", mass: 0.004, prims: [box([0, 0, 0], [0.95, 0.28, 0.45])], terms: { a: ["one leg", [0.6, 0.75, 0]], b: ["its other leg", [-0.6, 0.75, 0]] }, screws: [[0.82, 0.28, -0.3], [-0.82, 0.28, -0.3]] },

@@ -9,6 +9,7 @@ import { outlinesOf } from "./cut.js";
 import { perfect } from "./draft.js";
 import { pieceFrom } from "./cuts.js";
 import { STILL, about, sizes, roundOf, threaded, touch } from "./world.js";
+import { holds } from "./tapes.js";
 
 const HALF = Math.PI / 2;
 /** The piece of card a plan would give if it were drawn and cut without a mistake. */
@@ -55,7 +56,7 @@ export function fits(piece, plan) {
 export function looker(w, pieces) {
   const all = (kind) => w.items.filter((t) => t.kind === kind && (t.p || kind === "wire" || kind === "string")), cards = (name) => w.items.filter((t) => t.kind === "card" && fits(t.piece, pieces[name].plan));
   const pick = (x) => (pieces[x] ? cards(x) : all(x));
-  const tied = (a, b, k) => w.joints.some((j) => (!k || j.k === k) && ((a.id === j.a && b.id === j.b) || (a.id === j.b && b.id === j.a)));
+  const tied = (a, b, k) => w.joints.some((j) => (!k || (k === "bolt" ? j.k === k : j.k !== "bolt")) && holds(w, j) && ((a.id === j.a && b.id === j.b) || (a.id === j.b && b.id === j.a)));
   return {
     n: (x) => pick(x).length,
     fixed: (x, y, k) => { let n = 0; for (const a of pick(x)) if (pick(y).some((b) => b !== a && tied(a, b, k))) n++; return n; },

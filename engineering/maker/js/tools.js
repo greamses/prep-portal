@@ -78,6 +78,29 @@ export function createTools(k) {
       cyl(0.6, 1.9, V(0, 6.6, 0), mat("#fff3d6", { rough: 0.15, alpha: 0.85 }), g);
       for (let i = 0; i < 4; i++) box(0.7, 0.07, 1.08, V(0, 2.2 + i * 0.22, 0), black(), g);
     },
+    mask(p) { // a roll of masking tape on its cardboard core, the end of it hanging down
+      const g = group("mask", p), cream = mat("#e6d19a", { rough: 0.92 });
+      plate(round(1.9, 3.3, 2.2, 48), [round(1.9, 3.3, 1.42, 40)], 1.7, cream, g); plate(round(1.9, 3.3, 1.44, 40), [round(1.9, 3.3, 1.28, 40)], 1.74, mat("#a97c50", { rough: 0.9 }), g);
+      for (const r of [1.65, 1.9, 2.08]) plate(round(1.9, 3.3, r + 0.02, 48), [round(1.9, 3.3, r, 48)], 1.72, mat("#cdb57a", { rough: 0.95 }), g);
+      plate([[0, 0], [0.05, 0], [-0.22, 3.3], [-0.3, 3.3]], [], 1.7, cream, g);
+    },
+    clear(p) { // cellotape in a hand dispenser with steel teeth
+      const g = group("clear", p), film = mat("#f3e9bd", { rough: 0.06, alpha: 0.5 });
+      plate(round(2.3, 3.3, 1.75, 48), [round(2.3, 3.3, 1.15, 40)], 1.7, film, g); plate(round(2.3, 3.3, 1.17, 40), [round(2.3, 3.3, 1, 40)], 1.74, mat("#f8f9fa", { rough: 0.5 }), g);
+      for (const s of [-1, 1]) { const q = group("cheek", g, V(0, 0, s * 0.98)); plate(smooth([[0.35, 0.7], [1.2, 0.95], [2.6, 1.2], [4.2, 2], [4.5, 3.6], [3.6, 5.1], [2, 5.3], [0.9, 4.4], [0.5, 2.6]]), [round(2.3, 3.3, 0.8, 30)], 0.14, red(), q); }
+      plate([[0.3, 0.6], [1.3, 0.85], [1.3, 1], [0.3, 0.78]], [], 2.06, red(), g);
+      for (let i = 0; i < 9; i++) box(0.22, 0.05, 0.12, V(0.2, 0.68, -0.8 + i * 0.2), steel(), g);
+      plate([[0, 0], [0.04, 0], [0.62, 2.7], [0.55, 2.75]], [], 1.7, film, g);
+    },
+    meter(p) { // a multimeter's red probe, with the meter itself on its leads behind it
+      const g = group("meter", p), probe = group("probe", g); probe.rotation.z = -0.5;
+      loft([[0, 0.02], [0.2, 0.07], [1.1, 0.08]], steel(), probe); loft([[1, 0.2], [1.1, 0.32], [1.3, 0.32], [1.4, 0.22], [1.7, 0.26], [4.6, 0.3], [5, 0.16]], red(), probe);
+      const body = group("body", g, V(5.2, 2.6, 0.6));
+      box(3.4, 5.4, 1, V(0, 0, 0), mat("#f2b705", { rough: 0.6 }), body); box(2.9, 4.9, 0.1, V(0, 0, -0.5), mat("#2b2d31", { rough: 0.6 }), body); box(2.4, 1.3, 0.1, V(0, 1.5, -0.56), mat("#b9c7a4", { rough: 0.3 }), body);
+      const knob = cyl(1.5, 0.3, V(0, -0.6, -0.65), black(), body); knob.rotation.x = Math.PI / 2; box(0.12, 0.6, 0.06, V(0, -0.35, -0.83), mat("#f8f9fa"), body);
+      for (const [x, m] of [[-0.7, black()], [0.7, red()]]) cyl(0.4, 0.2, V(x, -2.1, -0.58), m, body).rotation.x = Math.PI / 2;
+      tube(B.Curve3.CreateCatmullRomSpline([V(2.35, 4.35, 0), V(3, 5.4, 0), V(4.4, 5.6, -0.4), V(5.2, 2, -1.2), V(5.9, 0.5, -0.1)], 10).getPoints(), 0.12, red(), g, null, 10);
+    },
     screwdriver(p) { // a cross-head driver: blackened tip, polished shank, a six-sided bolster, and a fluted handle you can see the shank through
       const g = group("driver", p);
       loft([[0, 0.02], [0.03, 0.05, 0.25], [0.16, 0.11, 0.5], [0.36, 0.17, 0.52], [0.5, 0.185, 0.4], [0.66, 0.18, 0], [0.95, 0.18, 0]], dark(), g, "cross", 64);

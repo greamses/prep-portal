@@ -4,6 +4,7 @@
    Lengths are centimetres, masses kilograms, forces newtons. x is measured along the road. */
 import { FLIGHT, PADS } from "./robotics.js";
 import { extent, massOf, nameOf } from "./world.js";
+import { peelAdvice } from "./tapes.js";
 
 const RAD = Math.PI / 180, cm = (v) => `${Math.round(v * 10) / 10} cm`;
 export const BUMPS = { at: [28, 38], high: 0.5, wide: 3 };
@@ -112,6 +113,8 @@ export function advice(kind, t, r, m = measure(t)) {
   const need = t.mass * G * (soft ? 0.3 : Math.sin(HILL.slope) + 0.06);
   switch (kind) {
     case "loose": {
+      const tape = peelAdvice(t.peel, `by the ${where}`);
+      if (tape) return tape;
       const cargo = t.loose.filter((x) => /block|coin/.test(x.kind)), parts = t.loose.filter((x) => !cargo.includes(x));
       if (parts.length) fix.push(`Glue or screw down the ${names(parts)}. Two or three blobs hold better than one.`);
       if (cargo.length) fix.push("Carry the load in a box with sides on all four edges, folded up and glued to the chassis.");

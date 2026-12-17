@@ -18,23 +18,25 @@ import { perfect, samples } from "./draft.js";
 import { alike, drawnRound, flipped, levels, noRoom, onSheet, page, squared, toTable, topAt } from "./loose.js";
 import { createLoupe } from "./loupe.js";
 import { createDrafting, INSTRUMENTS, DRAW_TOOLS } from "./drafting.js";
+import { createBoard } from "./board.js";
 import { faces, freed, nearest, pieceFrom, ringDist, toCut, within } from "./cuts.js";
 import { rub, click } from "./sound.js";
-import { study } from "./machine.js";
-import { KINDS, STILL, about, along, back, dot, drop, facesOf, go, hang, holesOf, hung, inside, into, join, lay, len, lowest, meshes, nameOf, out, reach, room, roundOf, seam, settle, shift, spin, sub, thread, threaded, touches, turn, under, unit } from "./world.js";
+import { flow, study } from "./machine.js";
+import { TAPES, bears, holds, isTape, strip, weigh } from "./tapes.js";
+import { KINDS, STILL, about, along, back, dot, drop, extent, facesOf, go, hang, holesOf, hung, inside, into, join, lay, len, lowest, meshes, nameOf, out, reach, room, roundOf, seam, settle, shift, spin, sub, thread, threaded, touches, turn, under, unit } from "./world.js";
 
 const KEY = "maker-workshop", LIFT = 0.14, HALF = Math.PI / 2;
 const LIE = about([1, 0, 0], -HALF); // something round, lying flat
 
 /* ── the two flyouts ── */
 const TOOLS = [
-  ["Draw and measure", [["pencil", "Pencil"], ["marker", "Marker"], ["ruler", "Ruler"], ["set45", "45° square"], ["set60", "60° square"], ["protractor", "Protractor"], ["compass", "Compass"], ["french", "Curve"], ["tape", "Tape"], ["eraser", "Rubber"]]],
+  ["Draw and measure", [["pencil", "Pencil"], ["marker", "Marker"], ["ruler", "Ruler"], ["set45", "45° square"], ["set60", "60° square"], ["protractor", "Protractor"], ["compass", "Compass"], ["french", "Curve"], ["tape", "Tape measure"], ["eraser", "Rubber"]]],
   ["Cut", [["knife", "Knife"], ["scissors", "Scissors"], ["punch", "Punch"]]],
-  ["Fold and fix", [["folder", "Folder"], ["glue", "Glue gun"], ["screwdriver", "Screwdriver"], ["spanner", "Spanner"]]],
-  ["Wires", [["strippers", "Strippers"]]],
+  ["Fold and fix", [["folder", "Folder"], ["glue", "Glue gun"], ["mask", "Masking tape"], ["clear", "Cellotape"], ["screwdriver", "Screwdriver"], ["spanner", "Spanner"]]],
+  ["Wires and testing", [["strippers", "Strippers"], ["meter", "Multimeter"], ["scales", "Spring balance"]]],
 ];
 const PARTS = [
-  ["Wheels and gears", [["skewer", "Skewer"], ["straw", "Straw"], ["band", "Tyre"], ["gear8", "8 teeth"], ["gear16", "16 teeth"], ["gear24", "24 teeth"]]],
+  ["Wheels and gears", [["skewer", "Skewer"], ["straw", "Straw"], ["band", "Tyre"], ["gear8", "8 teeth"], ["gear16", "16 teeth"], ["gear24", "24 teeth"], ["gear40", "40 teeth"]]],
   ["Electric", [["motor", "Motor"], ["battery", "Battery"], ["switch", "Switch"], ["rocker", "Up-down"], ["bulb", "Bulb"], ["wire", "Wire"]]],
   ["Robot and drone", [["geared", "Geared"], ["caster", "Caster"], ["driver", "Robot board"], ["pilot", "Flight board"], ["mini", "Drone motor"], ["prop", "Propeller"], ["prop2", "Mirrored"]]],
   ["Lifting", [["spool", "Spool"], ["pulley", "Pulley"], ["hook", "Hook"], ["hook2", "Pulley hook"], ["string", "String"]]],
@@ -46,20 +48,26 @@ const TOOL_SAY = {
   marker: "Press on the edge of a ruler, a set square, the protractor or the tape to mark it. The pencil and the compass then stop at the mark.",
   compass: "Press where the needle goes and drag outward. Let go and it swings round.",
   eraser: "Touch a line to rub it out.", tape: "Drag from one place to another to measure between them. On the card it stays out, to be marked and drawn along.",
-  knife: "Press on a pencil line and the knife runs along the steel rule. Whatever your cuts close in is free to push out.",
-  scissors: "Press on a pencil line and the scissors follow it round. Whatever your cuts close in is free to push out.",
+  knife: "Press on a pencil line to cut along it. The knife is best for long straight lines, and scissors for curves.",
+  scissors: "Press on a pencil line to cut along it. Scissors are best for curves, and the knife for long straight lines.",
   punch: "Press on a piece of card to punch a hole in it. It finds the middle of a round piece by itself.",
   folder: "Press on the side you want to fold up. Press it again to flatten it.",
   glue: "Press where two things touch to glue them together.",
+  mask: "Press where two things touch to tape them. Masking tape peels off again cleanly, but a strip holds only about 12 g when it is shaken.",
+  clear: "Press where two things touch to tape them. A strip of cellotape holds about 20 g when it is shaken, and you can see through it.",
+  meter: "Touch the red probe to one terminal, then the black one to another, to see how many volts are between them.",
+  scales: "Press on a thing to hang it from the balance and see what it weighs, with everything that is fixed to it.",
   screwdriver: "Press on a motor, a switch or a pulley to screw it to what it stands on. Two pieces of card can be screwed together too.",
   spanner: "Lay two pieces of card hole over hole, and press on them to put a bolt through. They can still turn.",
-  strippers: "Press on the end of a wire to bare the copper.",
+  strippers: "Press on the end of a wire to bare the copper. They will cut string and tape too.",
   string: "Tap the spool, then the pulley, then the hook.", band: "Tap a round piece of card to stretch a rubber band on it for a tyre.",
 };
 const MAT_TOOLS = new Set([...DRAW_TOOLS.filter((t) => t !== "hand" && t !== "tape"), ...INSTRUMENTS, "knife", "scissors"]);
+const BLADES = new Set(["knife", "scissors"]), BLADE_SAY = "Press a wire near its end to strip it, or in the middle to cut it. String, tape and glue can be cut too. To cut card, press Cut below.";
 
 /* ── what is kept ── */
-const fresh = () => ({ v: 3, items: [], joints: [], sheet: null, n: 0, project: null, plan: null, badge: null, marks: {} });
+/* draft: the shapes on the drawing board (cad.js) */
+const fresh = () => ({ v: 3, items: [], joints: [], draft: [], sheet: null, n: 0, project: null, plan: null, badge: null, marks: {} });
 /* a kept bench as it is now: older ones have no loose pieces and no choice of card */
 const revive = (s) => { const q = { ...fresh(), ...s }; if (q.sheet) q.sheet = { ...page(), ...q.sheet }; return q; };
 const sound = (s) => s?.v === 3 && Array.isArray(s.items) && Array.isArray(s.joints) && s.items.every((t) => t && typeof t.id === "string" && (KINDS[t.kind] || t.kind === "wire" || t.kind === "string"));
@@ -72,8 +80,8 @@ const before = () => { past.push(snap()); if (past.length > 40) past.shift(); };
 const of = (id) => state.items.find((t) => t.id === id);
 const newId = (kind) => `${kind}-${(state.n += 1)}`;
 
-let stage = null, T = null, look = null, B, V, maps = null, trial = null, course = null;
-let tool = "hand", held = null, where = "table", trying = false;
+let stage = null, T = null, look = null, B, V, maps = null, trial = null, course = null, board = null;
+let tool = "hand", held = null, where = "table", trying = false; // where: "plan" | "mat" | "table"
 let floor = null, root = null, sheet = null; // the mat (and the card on it); the things on the table
 const nodes = new Map(); // thing → { node, sig, … }
 let bits = { joints: [], wires: [], strings: [], rings: [] };
@@ -133,11 +141,15 @@ function settled(redraw = true) {
   course?.draw();
 }
 
-/* ── the mat and the table ── */
+/* ── the drawing board, the mat and the table ── */
+/* what is built stands where the mat's top would be; with no mat there, the table comes up to it */
+const raise = (up = where !== "mat") => { stage.table.position.y = low + (up ? LIFT : 0); stage.wake(); };
+let low = 0;
 function build() {
   floor?.dispose(false, false);
   floor = T.group("floor");
-  T.cuttingMat(floor);
+  if (where === "mat") T.cuttingMat(floor);
+  raise();
   sheet = null;
   drafting.end();
   T.compassSet(null);
@@ -159,7 +171,10 @@ function goTo(place) {
   if (where === place) return;
   where = place;
   picked = chosen = null;
-  document.querySelector(".cb").classList.toggle("is-drafting", place === "mat");
+  const page_ = document.querySelector(".cb").classList;
+  page_.toggle("is-drafting", place === "mat");
+  page_.toggle("is-planning", place === "plan");
+  board.show(place === "plan");
   build();
   sync();
   drawKeys();
@@ -329,6 +344,15 @@ function backToMat() {
   goTo("mat");
   choose(id);
   say("Back on the mat. Slide it into place, then draw round it.");
+}
+
+/* the plan from the drawing board, pencilled on to a sheet at its true size */
+function toCard() {
+  const got = board.forCard(), s = state.sheet;
+  if (got.why) return say(got.why, "warn");
+  if (!s || s.off || s.strokes.length || s.cuts.length || s.gone.length) newSheet(s?.stuff); else before();
+  pickTool("pencil", true);
+  scribe(got.marks, () => say(`Your plan is on the card at its true size. Cut along the solid lines${got.folds ? " and leave the dashed ones, to fold" : ""}. A knife or scissors will do.`, "good"));
 }
 
 /* ── the magnifying glass ── */
@@ -510,7 +534,7 @@ const termAt = (e) => { let best = null; for (const x of terms()) { const [a, b]
 function rings() { // the terminals show themselves while there are wires about
   for (const n of bits.rings) n.dispose(false, false);
   bits.rings = [];
-  if (where !== "table" || trying || !(down?.end || tool === "strippers" || state.items.some((t) => t.kind === "wire" && t.ends.some((x) => !x.t)))) return;
+  if (where !== "table" || trying || !(down?.end || tool === "strippers" || tool === "meter" || state.items.some((t) => t.kind === "wire" && t.ends.some((x) => !x.t)))) return;
   for (const x of terms()) { const plus = /\+|red/.test(KINDS[x.t.kind].terms[x.k][0]), minus = /−|black/.test(KINDS[x.t.kind].terms[x.k][0]), m = T.ball(0.34, V(x.at[0], x.at[1] + LIFT, x.at[2]), T.mat(plus ? "#d62828" : minus ? "#343a40" : "#1c6fd1", { glow: 0.6 }), null); m.isPickable = false; m.renderingGroupId = 1; bits.rings.push(m); }
   stage.wake();
 }
@@ -538,9 +562,147 @@ function wireDown(d) {
   if (!t.bare[d.end.k] && d.near) say("That end still has plastic on it, so it would not make contact. Strip it first with the wire strippers.", "warn");
 }
 
+/* ── tape ── */
+function stick(h, k) {
+  const t = of(h.id);
+  if (!t?.p) return;
+  const s = seam(state, t, h.at);
+  if (!s || s.d > 3.4) return say(s ? "Press nearer to where the two things touch." : `The ${nameOf(t)} is not touching anything. Put it where it goes first.`, "warn");
+  const o = of(s.b), was = state.joints.find((x) => x.k === k && [x.a, x.b].includes(t.id) && [x.a, x.b].includes(o.id)), a = was ? of(was.a) : t, b = a === t ? o : t;
+  const lies = strip(a, b, s.at, h.at);
+  if (!lies) return say("There is nowhere flat beside it for the tape to stick to. Glue would hold it.", "warn");
+  // a strip on top of another holds nothing more
+  const mid = (q) => q.p[Math.floor(q.p.length / 2)];
+  if (was?.strips?.some((q) => len(sub(mid(q), mid(lies))) < 1.1)) return say("There is a strip there already. Put the next one somewhere else along the join.", "warn");
+  before();
+  const j = join(state, a.id, b.id, k, s.at), { name } = TAPES[k], n = j.at.length;
+  (j.strips ||= []).push(lies);
+  rub("tape", 0.35);
+  const stuck = threaded(state).some((r) => r.how === "free" && [t.id, o.id].includes(r.rod) && [t.id, o.id].includes(r.on)), strong = holds(state, j);
+  settled();
+  say(stuck ? "That tapes the skewer to the straw, so it cannot turn any more. Take it back if you want it to spin."
+    : strong ? `The ${nameOf(t)} is taped to the ${nameOf(o)}${n > 1 ? `, with ${n} strips` : ""}.`
+      : `${n === 1 ? "One strip" : `${n} strips`} of ${name}. In all, the tape here holds about ${Math.round(bears(state, j) * 1000)} g when it is shaken, and this is heavier: add more.`, stuck || !strong ? "warn" : "good");
+}
+/* ── cutting what is on the table: any blade will do, and the one made for the job is named ── */
+function slice(h, by) {
+  const t = of(h.id), blade_ = BLADES.has(by), uncut = () => blade_ && state.sheet && !state.sheet.off && cuttable().length > 0;
+  if (!t) return;
+  if (t.kind === "wire") {
+    const ends = [0, 1].map((k) => ({ k, d: h.end === k ? 0 : len(sub(look.term(state, t.ends[k].t || ["", ""])?.at || t.ends[k].p || [0, 0, 0], h.at)) })).sort((a, b) => a.d - b.d), { k, d } = ends[0];
+    if (d < 1.5 || (!blade_ && !t.bare[k])) {
+      if (t.bare[k]) return say("That end is bare already. Press the middle of the wire to cut it in two.");
+      before();
+      t.bare[k] = true;
+      rub("snip", 0.2);
+      settled();
+      rings();
+      const best = blade_ ? " Wire strippers do that without nicking the copper." : "";
+      return say(t.bare.every(Boolean) ? `Bright bare copper at both ends. Drag each end to a terminal with your hand.${best}` : `Bare copper. Now the other end.${best}`, "good");
+    }
+    before();
+    const at = [h.at[0], 0.15, h.at[2]], [a, b] = t.ends.map((x) => look.term(state, x.t || ["", ""])?.at || x.p), L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, way = [(b[0] - a[0]) / L, 0, (b[2] - a[2]) / L], end = (s) => ({ p: at.map((v, i) => v + way[i] * 0.4 * s) });
+    const two = { ...t, id: newId("wire"), ends: [end(1), t.ends[1]], bare: [false, t.bare[1]] };
+    t.ends = [t.ends[0], end(-1)]; t.bare = [t.bare[0], false];
+    state.items.push(two);
+    rub("snip", 0.15);
+    settled();
+    rings();
+    return say("Cut in two. The new ends need stripping before they will carry a current.", "good");
+  }
+  if (t.kind === "string" || hung(state, t.id)) {
+    const s = t.kind === "string" ? t : hung(state, t.id);
+    before();
+    rub("snip", 0.15);
+    takeAway(s.id, true);
+    return say("The string is cut, and taken away. Thread a new one when you want it.", "good");
+  }
+  // tape or glue, at the place that was pressed
+  let best = null;
+  for (const j of state.joints) if ((j.a === t.id || j.b === t.id) && (isTape(j.k) || j.k === "glue")) j.at.forEach((q, i) => { const a = of(j.a), d = Math.min(...[q, ...(j.strips?.[i]?.p || [])].map((x) => len(sub(out(a, x), h.at)))); if (d < 1.3 && (!best || d < best.d)) best = { j, i, d }; });
+  if (best) {
+    const { j, i } = best, other = of(j.a === t.id ? j.b : j.a);
+    before();
+    j.at.splice(i, 1);
+    j.strips?.splice(i, 1);
+    if (!j.at.length) state.joints = state.joints.filter((x) => x !== j);
+    rub("snip", 0.2);
+    settled();
+    return say(`${isTape(j.k) ? `The ${TAPES[j.k].name}` : "The glue"} is cut there. ${state.joints.some((x) => [x.a, x.b].includes(t.id) && [x.a, x.b].includes(other.id)) ? `The ${nameOf(t)} is still fixed to the ${nameOf(other)} in other places.` : `The ${nameOf(t)} is free of the ${nameOf(other)}.`}`, "good");
+  }
+  if (t.tyre) { before(); t.tyre = false; rub("snip", 0.15); settled(); return say("The rubber band is cut off. It has no tyre now.", "good"); }
+  if (t.kind !== "card") return say(t.kind === "skewer" || t.kind === "straw" ? `The ${nameOf(t)} need not be cut: things fit on it anywhere along its length.` : `Nothing here will cut a ${nameOf(t)}.`, "warn");
+  if (uncut()) { goTo("mat"); return say("Your sheet of card is here, with its lines. Press on a line to cut it.", "good"); }
+  if (!blade_) return say("The strippers' jaws are too small for card. Use scissors or a knife on a pencil line.", "warn");
+  if (pricked !== t.id) { pricked = t.id; return say("To cut a shape out, draw it on a sheet and press Cut. To push the point through here and make a hole, press again.", "warn"); }
+  pricked = null;
+  const holes = t.piece.holes.length;
+  USE.punch(h);
+  if (of(t.id).piece.holes.length > holes) say("The point makes a hole. A punch makes a cleaner one.", "good");
+}
+let pricked = null;
+
+/* ── the multimeter ── */
+let red = null, reading = null; // the terminal the red probe is on; the figure that is showing
+function unprobe() { red?.mark.dispose(false, false); red = null; reading?.plane.dispose(); reading = null; stage?.wake(); }
+function probe(e) {
+  const x = termAt(e);
+  if (!x) return say(red ? "Now touch the black probe to another terminal: one of the ringed ones." : "Touch a terminal: one of the ringed ones.", "warn");
+  const name = `${nameOf(x.t)}: ${KINDS[x.t.kind].terms[x.k][0]}`, at = V(x.at[0], x.at[1] + LIFT, x.at[2]);
+  click(1500);
+  if (!red) {
+    unprobe();
+    red = { end: [x.t.id, x.k], name, mark: T.cyl(0.05, 1.8, at.add(V(0, 0.9, 0)), T.mat("#d62828", { rough: 0.35 }), null, null, 0.5) };
+    red.mark.isPickable = false;
+    stage.wake();
+    return say(`Red is on the ${name}. Now touch the black probe to another terminal.`);
+  }
+  const [a, b] = [red.end, [x.t.id, x.k]];
+  if (a.join() === b.join()) return say("Both probes are on the same terminal. Touch another one.", "warn");
+  const keys = state.items.filter((t) => t.kind === "switch" || t.kind === "rocker"), off = flow(state, {}, [a, b]), on = flow(state, Object.fromEntries(keys.map((t) => [t.id, 1])), [a, b]);
+  const v = (r) => Math.round((r.volts || 0) * 10) / 10 + 0, from = red.name;
+  unprobe();
+  reading = T.dial(2.6, 0.9, null);
+  reading.plane.position = at.add(V(0, 1.6, 0));
+  reading.set(`${v(on).toFixed(1)} V`);
+  stage.wake();
+  if (off.short || on.short) { reading.set("0.0 V"); return say("Nothing to read: there is a short circuit. The battery's + runs straight to its −. Take one of those wires off.", "warn"); }
+  if (!state.items.some((t) => t.kind === "battery")) return say("0 V: there is no battery on the bench, so there is nothing to push the current.", "warn");
+  if (keys.length && v(off) !== v(on)) return say(`${v(off)} V with the switch off, and ${v(on)} V with it on, from the ${from} to the ${name}.`, "good");
+  if (v(on)) return say(`${v(on)} V from the ${from} to the ${name}.${v(on) < 0 ? " The minus means that red is on the − side: change the probes over." : ""}`, "good");
+  say(`0 V from the ${from} to the ${name}. Either a wire joins them, or one of them is cut off from the battery. Follow the wires back, one terminal at a time.`, "warn");
+}
+
 /* ── the tools, on the table ── */
 function tipTo(at, n = [0, 1, 0]) { if (!held) return; held.setEnabled(true); held.position = V(at[0], at[1] + LIFT, at[2]); void n; }
 const USE = {
+  mask: (h) => stick(h, "mask"),
+  clear: (h) => stick(h, "clear"),
+  knife: (h) => slice(h, "knife"),
+  scissors: (h) => slice(h, "scissors"),
+  strippers: (h) => slice(h, "strippers"),
+  scales(h) { // hung from the balance for a moment, and put back where it was
+    const t = of(h.id);
+    if (!t?.p) return;
+    const w = weigh(state, t.id), b = held?.metadata?.balance, set = w.set.map((x) => ({ x, p: x.p })), pull = Math.min(3, w.g / 100); // the spring gives 1 cm for each 100 g
+    const mid = t.p, top = extent([t], [0, 1, 0]);
+    busy = true;
+    for (const n of [...bits.wires, ...bits.strings]) n.setEnabled(false);
+    held.setEnabled(true);
+    held.position = V(0, 0, 0);
+    b.label.setEnabled(true);
+    const show = (up, load) => { for (const { x, p } of set) { const n = nodes.get(x.id); if (n) look.seat(n.node, { ...x, p: [p[0], p[1] + up, p[2]] }); } b.set(V(mid[0], top + LIFT + up + 5.6 + pull * load, mid[2]), pull * load, (w.g / 1000) * load); };
+    move(0.7, (k) => show(Math.max(0, ease(k) * 2.4 - 1.2), Math.min(1, ease(k) * 2)), () => move(1.3, () => show(1.2, 1), () => move(0.4, (k) => show(1.2 * (1 - k), 1 - k), () => {
+      busy = false;
+      for (const { x } of set) look.seat(nodes.get(x.id).node, x);
+      trim();
+      b.label.setEnabled(false);
+      pickTool("scales", true);
+      stage.wake();
+    })));
+    const what = `The ${nameOf(t)}${w.set.length > 1 ? `, with the ${w.set.length === 2 ? "other thing" : `${w.set.length - 1} other things`} that came up with it,` : ""} weighs ${w.g} g`;
+    say(w.g > 300 ? `${what}. That is off the end of this balance, which goes up to 300 g.` : `${what}: it pulls down with ${w.n} newtons.`, w.g > 300 ? "warn" : "good");
+  },
   glue(h) {
     const t = of(h.id);
     if (!t?.p) return;
@@ -555,7 +717,7 @@ const USE = {
     const t = of(h.id);
     if (!t?.p) return;
     const sites = KINDS[t.kind]?.screws, used = state.joints.filter((j) => j.a === t.id && j.k === "screw").flatMap((j) => j.at), spare = sites?.filter((s) => !used.some((u) => len(sub(u, s)) < 0.1)), s = seam(state, t, h.at);
-    if (!sites && t.kind !== "card") return say(`There is no hole for a screw in a ${nameOf(t)}. Glue would hold it.`, "warn");
+    if (!sites && t.kind !== "card") return say(`There is no hole for a screw in a ${nameOf(t)}. Glue or tape would hold it.`, "warn");
     if (!s || (t.kind === "card" && s.d > 2.5)) return say(`The ${nameOf(t)} is not touching anything there to be screwed to.`, "warn");
     if (sites && !spare.length) return say("Its screws are all in, and tight.");
     const w = t.kind === "card" ? h.at : out(t, spare.reduce((a, b) => (len(sub(out(t, b), h.at)) < len(sub(out(t, a), h.at)) ? b : a)));
@@ -582,7 +744,7 @@ const USE = {
     const t = of(h.id);
     if (!t?.p) return;
     const u = [t, ...touches(state, t)].map((x) => ({ x, u: under(state, x) })).find((x) => x.u);
-    if (!u) return say(t.kind === "card" && !t.piece.holes.length ? "A bolt needs a hole to go through. Punch one in each piece first." : "There is no second hole under that one. Lay two pieces hole over hole.", "warn");
+    if (!u) return say(t.kind === "card" && !t.piece.holes.length ? "A bolt needs a hole to go through. Punch one in each piece first. Glue or tape needs no hole." : "There is no second hole under that one. Lay two pieces hole over hole.", "warn");
     if (state.joints.some((j) => j.k === "bolt" && [j.a, j.b].includes(u.x.id) && [j.a, j.b].includes(u.u.b))) return say("They are bolted together already.");
     before();
     join(state, u.x.id, u.u.b, "bolt", u.u.at);
@@ -616,18 +778,6 @@ const USE = {
     busy = true;
     rub("card", 0.3);
     move(0.4, (k) => { t.up[i] = from ? 1 - ease(k) || 0.001 : ease(k) || 0.001; e.pose(); }, () => { t.up[i] = !from; busy = false; const set = along(state, t.id); if (Math.abs(lowest(set)) > 0.02) settle(state, set); settled(); say(t.up.every(Boolean) ? "Every side is folded up." : from ? "Flat again." : "Folded up."); });
-  },
-  strippers(h) {
-    const t = of(h.id);
-    if (t?.kind !== "wire") return say("The strippers are for the ends of wires.", "warn");
-    const k = h.end ?? [0, 1].map((i) => ({ i, d: len(sub(look.term(state, t.ends[i].t || ["", ""])?.at || t.ends[i].p || [0, 0, 0], h.at)) })).sort((a, b) => a.d - b.d)[0].i;
-    if (t.bare[k]) return say("That end is bare already.");
-    before();
-    t.bare[k] = true;
-    rub("snip", 0.2);
-    settled();
-    rings();
-    say(t.bare.every(Boolean) ? "Bright bare copper at both ends. Drag each end to a terminal with your hand." : "Bare copper. Now the other end.", "good");
   },
   band(h) {
     const t = of(h.id);
@@ -686,6 +836,7 @@ function pointerDown(e) {
     return;
   }
   if (tool === "tape") { const s = surface(e, null); if (s) hold({ tape: s.at }); return; }
+  if (tool === "meter") { hold({ used: true }); return probe(e); }
   const h = pointed(e);
   if (!h) { if (picked && tool === "hand") { picked = null; glow(); drawKeys(); } return; }
   if (tool !== "hand") { hold({ used: true }); if (e.pointerType === "touch") tipTo(h.at); return USE[tool]?.(h); }
@@ -752,8 +903,12 @@ function followTool(e) {
 function pickTool(id, quiet = false) {
   if (INSTRUMENTS.includes(id)) { if (where !== "mat") goTo("mat"); drafting.toggle(id); if (!["pencil", "marker", "compass", "eraser", "tape"].includes(tool)) pickTool("pencil", true); drawTray(); return; }
   tool = id;
+  unprobe();
   threading = id === "string" ? threading : [];
-  if (MAT_TOOLS.has(id)) goTo("mat"); else if (id !== "hand" && id !== "tape") goTo("table");
+  pricked = null;
+  // a blade is for the card, unless there is something on the table that it might be wanted for
+  const here = BLADES.has(id) && where === "table" && state.items.some((t) => t.kind === "wire" || t.kind === "string" || t.tyre || state.joints.length);
+  if (MAT_TOOLS.has(id) && !here) goTo("mat"); else if (here) goTo("table"); else if (id !== "hand" && id !== "tape") goTo("table");
   held?.dispose(false, false);
   held = id === "string" ? T.group("string") : id === "band" ? T.group("band") : T.tool(id, null);
   if (id === "band") { const m = T.thing({ id: "band", kind: "gear8" }, null); m.node.dispose(false, false); }
@@ -764,9 +919,9 @@ function pickTool(id, quiet = false) {
   drawTray();
   drawKeys();
   rings();
-  if (!quiet) say(where === "mat" && id === "hand" ? (loose().length ? "Your hand pushes out what you have cut, slides it about and stacks it." : "Your hand moves the instruments about. Turn them by their orange knobs.") : TOOL_SAY[id]);
+  if (!quiet) say(where === "mat" && id === "hand" ? (loose().length ? "Your hand pushes out what you have cut, slides it about and stacks it." : "Your hand moves the instruments about. Turn them by their orange knobs.") : here ? BLADE_SAY : TOOL_SAY[id]);
 }
-const START = { mini: LIE, prop: LIE, prop2: LIE, gear8: LIE, gear16: LIE, gear24: LIE, spool: LIE, hook: about([1, 0, 0], HALF), hook2: about([1, 0, 0], HALF) };
+const START = { mini: LIE, prop: LIE, prop2: LIE, gear8: LIE, gear16: LIE, gear24: LIE, gear40: LIE, spool: LIE, hook: about([1, 0, 0], HALF), hook2: about([1, 0, 0], HALF) };
 function newPart(kind) {
   if (kind === "wire") {
     const k = state.items.filter((t) => t.kind === "wire").length, z = -5.5 - (k % 4) * 1.2;
@@ -785,6 +940,15 @@ function addPart(kind) { // pressed, not dragged: it is put in a free place
   settled();
   rings();
   say(kind === "wire" ? "A wire, still in its plastic. Strip both ends, then drag them to the terminals." : `A ${nameOf(t)}. Drag it to where you want it.`);
+}
+/* folded by hand: every side at once */
+function foldAll() {
+  const t = of(picked), e = nodes.get(t.id), to = !t.up.every(Boolean), from = t.up.map(Boolean);
+  if (busy) return;
+  before();
+  busy = true;
+  rub("card", 0.35);
+  move(0.45, (k) => { t.up = from.map((u) => (u === to ? u : to ? ease(k) || 0.001 : 1 - ease(k) || 0.001)); e.pose(); }, () => { t.up = from.map(() => to); busy = false; const set = along(state, t.id); if (Math.abs(lowest(set)) > 0.02) settle(state, set); settled(); say(to ? "Every side is folded up. The folder does one side at a time." : "Flat again.", "good"); });
 }
 function takeAway(id, quiet = false) {
   const t = of(id);
@@ -870,7 +1034,7 @@ function tryOut() {
   held?.setEnabled(false);
   document.querySelector(".cb").classList.add("is-driving");
   $("console").hidden = false;
-  if (["truck", "robot", "drone"].includes(s.type)) floor.setEnabled(false);
+  if (["truck", "robot", "drone"].includes(s.type)) { floor.setEnabled(false); raise(false); }
   narrowly();
   // only what is being tried stays on the table
   if (s.set) { const on = new Set(s.set.map((t) => t.id)); if (s.hook) on.add(s.hook.id); for (const [id, e] of nodes) if (!on.has(id)) e.node.setEnabled(false); state.items.filter((t) => t.kind === "wire").forEach((t, i) => { if (!t.ends.every((x) => x.t && on.has(x.t[0]))) bits.wires[i].setEnabled(false); }); }
@@ -888,6 +1052,7 @@ function leave() {
   document.querySelector(".cb").classList.remove("is-driving");
   $("console").hidden = true;
   floor.setEnabled(true);
+  raise();
   redraw();
   drawKeys();
   refit();
@@ -901,7 +1066,9 @@ let keyList = [];
 function drawKeys() {
   if (!stage || !trial) return;
   const t = picked && of(picked), card = t?.kind === "card", tied = t && state.joints.some((j) => j.a === t.id || j.b === t.id);
-  keyList = trying ? [...trial.keys(), { id: "leave", icon: UI.close, name: "Back to the bench", press: leave }]
+  const at = trying ? null : where;
+  for (const [id, place] of [["toplan", "plan"], ["mat", "mat"], ["table", "table"]]) $(id).setAttribute("aria-pressed", String(at === place));
+  keyList = where === "plan" && !trying ? board.keys() : trying ? [...trial.keys(), { id: "leave", icon: UI.close, name: "Back to the bench", press: leave }]
     : where === "mat" ? [
       ...(flat(chosen) ? [
         { id: "turn", icon: UI.rotateRight, name: "Turn it 15°", press: turnFlat }, { id: "tip", icon: UI.reflectX, name: "Flip it over", press: flipFlat }, { id: "copy", icon: UI.copy, name: "Make another the same", press: copyFlat },
@@ -912,20 +1079,33 @@ function drawKeys() {
       { id: "glass", icon: UI.zoomIn, name: "Magnifying glass over the scales", pressed: magnify, press() { magnify = !magnify; try { localStorage.setItem("maker-glass", magnify ? "on" : "off"); } catch { /* not kept */ } glass.hide(); drawKeys(); say(magnify ? "The magnifying glass comes out when you are near a scale." : "The magnifying glass is put away."); } },
       { id: "undo", icon: UI.undo, name: "Take it back", press: undo, off: !past.length },
       { id: "sheet", icon: UI.doc, name: "A new sheet: carton, cardboard or art board", press: () => openFly("stuff") },
-      { id: "table", icon: UI.cube, name: loose().length ? "Take the cut-outs to the table" : "Go to the table", press() { if (busy || blade || drawing) return; const selected = flat(chosen)?.id; pickTool("hand", true); if (loose().length) { before(); const n = carry(loose().map((o) => o.id), selected); return say(n > 1 ? `${n} pieces are on the table. Anything you stacked is still stacked.` : "It is on the table. Drag it, or tap it to turn it.", "good"); } goTo("table"); say(state.items.length ? "These are your pieces. Drag them, or tap one to turn it." : "The table is clear. Cut something out, or take a part."); } },
     ] : [
       ...(t?.p ? [
         { id: "turn", icon: UI.rotateRight, name: "Turn it round", press: () => turnPicked([0, 1, 0], Math.PI / 4) }, { id: "tip", icon: UI.reflectX, name: "Tip it over, away from you", press: () => turnPicked([1, 0, 0], HALF) }, { id: "roll", icon: UI.reflectY, name: "Tip it over, sideways", press: () => turnPicked([0, 0, 1], -HALF) },
+        ...(card && t.piece.folds.length ? [{ id: "folds", icon: UI.box, name: t.up.every(Boolean) ? "Open it out flat" : "Fold its sides up", press: foldAll }] : []),
         ...(card ? [{ id: "copy", icon: UI.copy, name: "Cut another the same", press: copyPicked }, ...(tied ? [] : [{ id: "flat", icon: UI.draw, name: "Lay it on the sheet, to draw round it", press: backToMat }])] : []), ...(tied ? [{ id: "apart", icon: UI.crossBadge, name: "Pull it free of what it is fixed to", press: pullApart }] : []),
       ] : []),
       ...(t ? [{ id: "away", icon: UI.close, name: "Put it away", press: () => takeAway(picked) }] : []),
       { id: "undo", icon: UI.undo, name: "Take it back", press: undo, off: !past.length },
-      { id: "mat", icon: UI.draw, name: "Go to the sheet of card", press: () => pickTool("pencil") },
       { id: "try", icon: UI.play, name: "Try it out", press: tryOut },
     ];
   $("keys").innerHTML = keyList.map((q) => `<button type="button" class="pp-plain cb-key" id="${q.id}" data-key="${q.id}" aria-label="${q.name}" data-tip="${q.name}"${q.pressed !== undefined ? ` aria-pressed="${q.pressed}"` : ""}${q.off ? " disabled" : ""}>${q.icon(24)}</button>`).join("");
 }
 $("keys").addEventListener("click", (e) => { const b = e.target.closest("[data-key]"); if (b && !b.disabled) keyList.find((q) => q.id === b.dataset.key)?.press(); });
+/* ── Plan, Cut, Build ── */
+$("toplan").addEventListener("click", () => { if (!board || busy || blade || drawing) return; shutFlies(); if (where === "plan") return; pickTool("hand", true); goTo("plan"); board.say(); });
+$("mat").addEventListener("click", () => { if (!board || busy || blade || drawing || where === "mat") return; shutFlies(); pickTool("pencil"); });
+$("table").addEventListener("click", () => {
+  if (!board || busy || blade || drawing || where === "table") return;
+  shutFlies();
+  const selected = where === "mat" && flat(chosen)?.id, cutOut = where === "mat" && loose().length;
+  pickTool("hand", true);
+  if (cutOut) { before(); const n = carry(loose().map((o) => o.id), selected); return say(n > 1 ? `${n} pieces are on the table. Anything you stacked is still stacked.` : "It is on the table. Drag it, or tap it to turn it.", "good"); }
+  goTo("table");
+  say(state.items.length ? "These are your pieces. Drag them, or tap one to turn it." : "The table is clear. Cut something out, or take a part.");
+});
+$("tocard").addEventListener("click", () => { if (board && where === "plan" && !busy) toCard(); });
+$("view").addEventListener("click", () => board?.fit());
 /* stuff: what it is made of; same: with the lines that are on this one drawn on it too */
 function newSheet(stuff = state.sheet?.stuff || "carton", same = false) {
   if (blade || drawing || busy) return;
@@ -944,6 +1124,7 @@ function newSheet(stuff = state.sheet?.stuff || "carton", same = false) {
 function choosePlan(project, piece) {
   state.plan = project && !(state.plan?.project === project && state.plan.piece === piece) ? { project, piece } : null;
   keep();
+  if (where === "plan") { board.draw(); return state.plan && say("Its outline shows faintly on the board. Draw it there, then check it with the tick key."); }
   if (!state.plan) { if (where === "mat") drafting.plan(null); drawKeys(); return; }
   if (state.sheet?.gone.length || (state.sheet?.strokes.length && where !== "mat")) { if (state.sheet.gone.length) newSheet(); }
   if (where === "mat") drafting.plan(maps.pieceOf(state.plan)); else pickTool("pencil", true);
@@ -1037,7 +1218,7 @@ document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".cb-fly
 
 /* their pictures: the rail's at once, a flyout's when it is first opened */
 const pics = new Map(), painting = new Set();
-const FAR = { eraser: [1.7, 7], tape: [1.6, 8], pencil: [3.8, 13], compass: [3.8, 13], marker: [3.2, 11.5], screwdriver: [4.4, 15], spanner: [2.2, 13], folder: [2.8, 10], punch: [3, 10.5], scissors: [2.6, 10], knife: [3, 11], glue: [3, 11.5], strippers: [3, 11.5] };
+const FAR = { eraser: [1.7, 7], tape: [1.6, 8], pencil: [3.8, 13], compass: [3.8, 13], marker: [3.2, 11.5], screwdriver: [4.4, 15], spanner: [2.2, 13], folder: [2.8, 10], punch: [3, 10.5], scissors: [2.6, 10], knife: [3, 11], glue: [3, 11.5], mask: [2.7, 10], clear: [2.7, 10], meter: [2.8, 12], scales: [2.8, 10.5], strippers: [3, 11.5] };
 function sample(id) {
   if (id === "tools") return { build: (n) => { for (const [q, x, a] of [["screwdriver", -2.4, 0.5], ["scissors", 1.2, 0.45], ["pencil", 3.4, 0.2]]) { const g = T.group("g", n, V(x, 0, 0)); T.tool(q, g); g.rotation.z = a; } }, up: 3.6, radius: 15, beta: 1.15 };
   if (id === "partsbox") return { build: (n) => { for (const [kind, p] of [["gear24", [-1.7, 1.5, 0]], ["motor", [1.7, 1, 0.4]], ["battery", [0.6, 0.6, -2.6]]]) { const t = { id: kind, kind, p, q: about([0, 1, 0], kind === "battery" ? 0.2 : kind === "motor" ? 2.4 : 0.25) }; look.seat(T.thing(t, n).node, t); } }, up: 1, radius: 11, beta: 1 };
@@ -1068,6 +1249,7 @@ const pressed = new Map();
 window.addEventListener("keydown", (e) => {
   if (e.repeat && pressed.has(e.key.length === 1 ? e.key.toLowerCase() : e.key)) return e.preventDefault(); // a held arrow would scroll the page
   if (e.repeat || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || document.getElementById("wb-mw")) return;
+  if (where === "plan" && !trying) { if ([" ", "Enter", "Tab"].includes(e.key) && e.target.closest?.("button, a")) return; if (board?.key(e)) e.preventDefault(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !trying) { e.preventDefault(); return undo(); }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if ([" ", "Enter"].includes(e.key) && e.target.closest?.("button, a")) return; // that is the button's own
@@ -1114,9 +1296,10 @@ $("mine").addEventListener("click", async () => {
         let was;
         try { was = JSON.parse(file.settings); } catch { was = null; }
         if (!sound(was)) return "That project is from the old workshop, which worked another way, so it cannot be opened here.";
-        if (state.items.length && savedAs !== me && doubted !== file.id) { doubted = file.id; return "What is on your bench now has not been saved, and this would replace it. Save it first, or open this one again to go ahead."; }
+        if ((state.items.length || state.draft.length) && savedAs !== me && doubted !== file.id) { doubted = file.id; return "What is on your bench now has not been saved, and this would replace it. Save it first, or open this one again to go ahead."; }
         before();
         state = revive(was);
+        board.forget();
         picked = chosen = null;
         savedAs = file.settings;
         where = "";
@@ -1159,6 +1342,8 @@ if (stage) {
   T = createThings(stage);
   T.useHand(await loadHand());
   look = createLook(stage, T);
+  low = stage.table.position.y;
+  board = createBoard({ shapes: () => state.draft, put(l) { state.draft = l; }, keep, say, keys: () => drawKeys(), plan: () => maps.pieceOf(state.plan) });
   root = T.group("things", null, V(0, LIFT, 0));
   maps = createMaps({ stage, look, group: T.group, world: () => (loose().length ? { ...state, items: [...state.items, ...loose().map((o) => ({ id: o.id, kind: "card", piece: o.piece, up: [], q: STILL }))] } : state), state: () => state, keep, plan: choosePlan });
   trial = createTrial({
@@ -1193,6 +1378,6 @@ if (stage) {
   await paint(["hand", "tools", "partsbox", "sheet"]);
   for (const [sel, id] of [['[data-fly="parts"]', "partsbox"], ['[data-fly="stuff"]', "sheet"]]) document.querySelector(`${sel} img`).src = pics.get(id);
   drawTray();
-  if (location.hostname === "localhost") window.__maker = { get state() { return state; }, set state(s) { state = revive(s); redraw(); maps.draw(); course.draw(); refit(); drawKeys(); }, trial, study: () => study(state), onScreen, out, kinds: KINDS, drafting };
+  if (location.hostname === "localhost") window.__maker = { board, get state() { return state; }, set state(s) { state = revive(s); board.forget(); redraw(); maps.draw(); course.draw(); refit(); drawKeys(); }, trial, study: () => study(state), onScreen, out, kinds: KINDS, drafting };
   document.body.dataset.ready = "1";
 }

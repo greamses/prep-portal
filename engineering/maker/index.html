@@ -5,7 +5,7 @@
     <!-- seo:head -->
     <!-- Written by scripts/seo.mjs from scripts/seo/pages.mjs. Edit the registry, not this block. -->
     <title>Build a Robot, Drone, Truck or Crane in 3D | Prep Portal</title>
-    <meta name="description" content="A free workbench with real tools: draw, cut and fold cardboard, then glue, screw and wire whatever you like. Follow a picture map or invent your own." />
+    <meta name="description" content="Draw an exact plan, cut it out of card, then fold, glue, tape, screw and wire it into a machine that works. Follow a picture map or invent your own." />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <link rel="canonical" href="https://www.prepportal.com.ng/engineering/maker/" />
     <meta property="og:type" content="website" />
@@ -13,13 +13,13 @@
     <meta property="og:locale" content="en_NG" />
     <meta property="og:url" content="https://www.prepportal.com.ng/engineering/maker/" />
     <meta property="og:title" content="Build a Robot, Drone, Truck or Crane in 3D" />
-    <meta property="og:description" content="A free workbench with real tools: draw, cut and fold cardboard, then glue, screw and wire whatever you like. Follow a picture map or invent your own." />
+    <meta property="og:description" content="Draw an exact plan, cut it out of card, then fold, glue, tape, screw and wire it into a machine that works. Follow a picture map or invent your own." />
     <meta property="og:image" content="https://www.prepportal.com.ng/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Build a Robot, Drone, Truck or Crane in 3D" />
-    <meta name="twitter:description" content="A free workbench with real tools: draw, cut and fold cardboard, then glue, screw and wire whatever you like. Follow a picture map or invent your own." />
+    <meta name="twitter:description" content="Draw an exact plan, cut it out of card, then fold, glue, tape, screw and wire it into a machine that works. Follow a picture map or invent your own." />
     <meta name="twitter:image" content="https://www.prepportal.com.ng/og-image.png" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/engineering/maker/#page","url":"https://www.prepportal.com.ng/engineering/maker/","name":"Build a Robot, Drone, Truck or Crane in 3D","description":"A free workbench with real tools: draw, cut and fold cardboard, then glue, screw and wire whatever you like. Follow a picture map or invent your own.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Engineering","teaches":["Measuring and marking out from a plan, in centimetres","Nets: how a flat shape folds up into a box","Axles and bearings that let wheels turn freely","Gear ratios: trading speed for pulling power","Pulleys that share a load, and balancing a crane with weights","A motor, a battery and a switch in one complete circuit","Programming a robot one step at a time","How a drone lifts off, keeps its balance and turns","Testing, finding what went wrong and making it better"],"isAccessibleForFree":true,"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Engineering","item":"https://www.prepportal.com.ng/engineering/"},{"@type":"ListItem","position":3,"name":"Maker Workshop","item":"https://www.prepportal.com.ng/engineering/maker/"}]}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/engineering/maker/#page","url":"https://www.prepportal.com.ng/engineering/maker/","name":"Build a Robot, Drone, Truck or Crane in 3D","description":"Draw an exact plan, cut it out of card, then fold, glue, tape, screw and wire it into a machine that works. Follow a picture map or invent your own.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Engineering","teaches":["Drawing a plan to exact sizes, then putting it on card to cut","Measuring and marking out from a plan, in centimetres","Nets: how a flat shape folds up into a box","Axles and bearings that let wheels turn freely","Gear ratios: trading speed for pulling power","Pulleys that share a load, and balancing a crane with weights","A motor, a battery and a switch in one complete circuit","Programming a robot one step at a time","How a drone lifts off, keeps its balance and turns","Testing, finding what went wrong and making it better"],"isAccessibleForFree":true,"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Engineering","item":"https://www.prepportal.com.ng/engineering/"},{"@type":"ListItem","position":3,"name":"Maker Workshop","item":"https://www.prepportal.com.ng/engineering/maker/"}]}]}</script>
     <link rel="stylesheet" href="/utils/components/about.css" />
     <!-- /seo:head -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -50,6 +50,10 @@
       <section class="cb-stage">
         <h1 class="cb-sr">Maker Workshop</h1>
         <canvas id="bench" aria-label="A 3D work table with things to make out of cardboard"></canvas>
+        <div class="mk-board" id="board" hidden>
+          <svg role="img" aria-label="The drawing board: your plan, at its true size"></svg>
+          <div class="mk-sizes pp-receipt" hidden><form class="pp-receipt__paper" id="sizes" aria-label="Sizes"></form></div>
+        </div>
         <a class="cb-back" href="/engineering/" aria-label="Back to Engineering" data-tip="Back to Engineering"></a>
         <p class="cb-loading" id="loading">Setting up the bench...</p>
         <p class="cb-message" id="message" role="status"></p>
@@ -58,6 +62,12 @@
           <div class="pp-receipt__paper mk-desk">
            <div class="mk-console" id="console" hidden></div>
            <div class="cb-keys">
+            <span class="mk-places" role="group" aria-label="Where to work">
+              <button type="button" class="pp-plain mk-place" id="toplan" aria-pressed="false">Plan</button>
+              <button type="button" class="pp-plain mk-place" id="mat" aria-pressed="false">Cut</button>
+              <button type="button" class="pp-plain mk-place" id="table" aria-pressed="true">Build</button>
+            </span>
+            <button type="button" class="pp-plain mk-place mk-tocard" id="tocard">Put on the card</button>
             <span class="mk-keys" id="keys"></span>
             <button type="button" class="pp-plain cb-key" id="view" aria-label="Look at the whole bench again" data-tip="Look at the whole bench again"></button>
             <button type="button" class="pp-plain cb-key" id="mine" aria-label="My projects" data-tip="My projects"></button>
@@ -77,6 +87,7 @@
               <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-fly="stuff" aria-expanded="false" aria-haspopup="true" aria-label="A new sheet: carton, cardboard or art board" data-tip="A new sheet: carton, cardboard or art board"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">card</span></div>
               <div class="cb-slot"><button type="button" class="pp-plain cb-part" data-fly="parts" aria-expanded="false" aria-haspopup="true" aria-label="Parts" data-tip="Parts"><img alt="" draggable="false" /></button><span class="cb-value" aria-hidden="true">parts</span></div>
             </div>
+            <div class="mk-drawers" id="drawers" role="toolbar" aria-label="Drawing tools"></div>
           </div>
         </div>
         <button type="button" class="pp-plain cb-rail__tab" aria-expanded="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -104,8 +115,9 @@
         <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/engineering/">Engineering</a> <span aria-hidden="true">/</span> <span aria-current="page">Maker Workshop</span>
       </nav>
       <h2 class="pp-about-title">Build a Robot, Drone, Truck or Crane in 3D</h2>
-      <p class="pp-about-intro">A workshop on the screen where any tool can be used on anything. Draw a shape with a ruler, set squares, a compass or a French curve, cut along your own lines, fold it up, and glue, screw, bolt and wire it to wheels, gears, motors, pulleys and propellers. Follow the picture map of a truck, a crane, a programmed robot or a drone, or build something of your own. Then drive the truck over nine hurdles, put the crane through its jobs, write a program that takes the robot through a maze, or fly the drone through hoops, to earn a badge for the design. When a joint comes apart, the crane tips over or the drone flips, a report says why and what to change. There is also a yard where you can drive or fly anywhere you like.</p>
+      <p class="pp-about-intro">A workshop on the screen where any tool can be used on anything. Plan a shape on the drawing board with exact sizes, or draw it on card with a ruler, set squares, a compass or a French curve. Cut along your own lines, fold it up, and glue, tape, screw, bolt and wire it to wheels, gears, motors, pulleys and propellers. Follow the picture map of a truck, a crane, a programmed robot or a drone, or build something of your own. Then drive the truck over nine hurdles, put the crane through its jobs, write a program that takes the robot through a maze, or fly the drone through hoops, to earn a badge for the design. When a joint comes apart, the crane tips over or the drone flips, a report says why and what to change. There is also a yard where you can drive or fly anywhere you like.</p>
       <ul class="pp-about-points">
+        <li>Drawing a plan to exact sizes, then putting it on card to cut</li>
         <li>Measuring and marking out from a plan, in centimetres</li>
         <li>Nets: how a flat shape folds up into a box</li>
         <li>Axles and bearings that let wheels turn freely</li>

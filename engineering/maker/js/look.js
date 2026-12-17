@@ -2,6 +2,7 @@
    screws and bolts between them, the wires and the string. The bench and the picture maps are
    both drawn with it, so a map always looks like what will be built. */
 import { KINDS, holesOf, nameOf, out, overPulley, turn } from "./world.js";
+import { isTape } from "./tapes.js";
 
 export function createLook(stage, T) {
   const { B, V } = stage, v3 = (a) => V(a[0], a[1], a[2]), of = (w, id) => w.items.find((t) => t.id === id);
@@ -14,7 +15,8 @@ export function createLook(stage, T) {
     for (const j of w.joints) {
       const a = of(w, j.a), on = a && show(j.a) && show(j.b) && node(j.a);
       if (!on) continue;
-      for (const at of j.at) {
+      for (const [i, at] of j.at.entries()) {
+        if (isTape(j.k)) { if (j.strips?.[i]) made.push(unpick(T.strip(j.k, j.strips[i], on))); continue; }
         const n = j.k === "glue" ? T.blob(v3(at), on) : j.k === "screw" ? T.screw(on, null) : T.bolt(on, null);
         n.position = v3(at);
         if (j.k === "screw" && a.kind === "card" && turn(a.q, [0, 1, 0])[1] < -0.5) n.rotation.x = Math.PI;

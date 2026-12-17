@@ -7,6 +7,9 @@ import { planOf } from "./plan.js";
 import { PROJECTS, looker } from "./projects.js";
 import { extent, hang } from "./world.js";
 
+/* any tool that can do it will do: this only says which does it best */
+const best = (say) => [[/\b[Gg]lue (it|the|one|them|on)\b|blobs of glue/, "Glue holds best. Tape will do, with enough strips."], [/\bscrew it\b/, "A screw is best here, because the motor pulls."], [/\b(rounds?|circles?|discs?)\b/, "Scissors are best for curves."], [/\bCut\b/, "The knife is best for straight lines. Scissors will do."], [/\b[Ss]trip\b/, "Wire strippers are best. A knife or scissors will do."]].filter(([q]) => q.test(say)).map(([, t]) => t).slice(0, 2).join(" ");
+
 /* k: { stage, look, world(), state, keep, plan(project, piece) } */
 export function createMaps(k) {
   const pictures = new Map(), at = new Map(); // what has been drawn already; each project's step
@@ -76,7 +79,7 @@ export function createMaps(k) {
       ${view === "cards" ? Object.entries(p.pieces).map(([id, q]) => `<div class="mk-piece"><div class="mk-piece__top"><b>${q.name}${q.count ? `: ${q.count} of them` : ""}</b><span>${b.n(id) >= (q.count || 1) ? UI.check(14) : b.n(id) || ""}</span>${key(`data-plan="${id}"`, UI.draw, `Draw the ${q.name.toLowerCase()} on a sheet of card`, k.state().plan?.piece === id && k.state().plan.project === p.id)}</div>${planOf(q.plan)}</div>`).join("") : ""}
       ${view === "guide" ? `<div class="cb-guide">${waiting}
         <p class="cb-gstep"><b>${n + 1} of ${p.steps.length}</b>${ticks[n] ? `<span class="cb-gok">${UI.check(14)} done on your bench</span>` : ""}</p>
-        <p class="cb-gwords">${st.under ? "Underneath: work with it on its back. " : ""}${st.say}</p>
+        <p class="cb-gwords">${st.under ? "Underneath: work with it on its back. " : ""}${st.say}</p>${best(st.say) ? `<p class="mk-best">${best(st.say)}</p>` : ""}
         <div class="cb-gnav">${key('data-gstep="-1"', UI.chevronLeft, "The one before", undefined, n ? "" : " disabled")}<span class="cb-gdots" aria-hidden="true">${ticks.map((d, i) => `<i class="${i === n ? "is-at" : ""}${d ? " is-done" : ""}"></i>`).join("")}</span>${key('data-gstep="1"', UI.chevronRight, "The next one", undefined, n < p.steps.length - 1 ? "" : " disabled")}</div></div>` : ""}
       <div class="cb-pstate${all ? " is-done" : ""}"><p>${all ? "Built, and it works. Save it in your folders to keep it." : "Change anything you like: yours does not have to match."}</p></div>
     </div>`;

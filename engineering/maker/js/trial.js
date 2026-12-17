@@ -9,7 +9,8 @@ import * as M from "./machine.js";
 import * as C from "./course.js";
 import { createBots } from "./bots.js";
 import { createScenery, DECK, SHIFT } from "./scenery.js";
-import { along, sub, turn, whole } from "./world.js";
+import { along, sub, turn } from "./world.js";
+import { kept, peelAdvice, peeled } from "./tapes.js";
 
 /* k: { stage, T, look, root, nodes (id → entry), say, host (the panel's element), drawKeys, redraw,
         course({ start | pass | done | fail: … }) } */
@@ -214,7 +215,7 @@ export function createTrial(k) {
 
   /* ── anything else with a motor ── */
   function motor(s) {
-    const { T, stage } = k, w = k.world(), turns = [], done = new Set(), root = T.group("rig"), set = along(w, s.motors[0].id), fast = new Set(whole(w, s.motors[0].id).map((t) => t.id));
+    const { T, stage } = k, w = k.world(), turns = [], done = new Set(), root = T.group("rig"), set = along(w, s.motors[0].id), fast = kept(w, s.motors[0].id);
     take(set, root); bring([...k.wires(), ...k.strings()], root);
     for (const m of s.motors) for (const [b, v] of m.speed) if (!done.has(b)) { done.add(b); const on = (s.A?.bodies.get(b) || []).filter((t) => t.kind !== "motor"), t = on[0]; if (!t) continue; const n = pivot("turning", t.p, root); take(on, n, t.p); turns.push({ n, axis: m.axis, v, m, a: 0 }); }
     const p = panel(k.host, "Switch"), bad = s.motors.find((m) => m.why);
@@ -233,7 +234,7 @@ export function createTrial(k) {
         if (!run.loose.length) return step();
         shed(run.loose);
         const names = [...new Set(run.loose.map((t) => k.look.nameOf(t)))].join(", the ");
-        wrongly({ title: "It fell to pieces", why: `The ${names} ${run.loose.length > 1 ? "were" : "was"} only lying there.`, fix: ["Glue or screw everything to one piece of card, the battery and the switch too."] });
+        wrongly(peelAdvice(peeled(w, run.loose)) || { title: "It fell to pieces", why: `The ${names} ${run.loose.length > 1 ? "were" : "was"} only lying there.`, fix: ["Glue or screw everything to one piece of card, the battery and the switch too."] });
         run.over = true;
       });
     } });

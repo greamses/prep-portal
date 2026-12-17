@@ -128,7 +128,7 @@ export function createBits(stage) {
   /* A spring balance hung from the hand: a ring, a clear tube with its scale (one
      mark a kilogram), and inside it the spring and a red pointer on a rod that
      comes out at the bottom as the hook. Pull the hook and the spring stretches. */
-  function springBalance(parent, meta) {
+  function springBalance(parent, meta, words = (kg) => `${kg < 0.05 ? "0" : kg.toFixed(1)} kg`) {
     const steel = models.mat("#cfd3d9", { metal: 0.9, rough: 0.3 });
     const red = models.mat("#d62828", { rough: 0.35 });
     const root = new B.TransformNode("balance", stage.scene);
@@ -173,8 +173,9 @@ export function createBits(stage) {
         slider.position.y = -e;
         spring.scaling.y = 0.3 + e; // 0.3 units long at rest
         label.plane.position.set(hand.x + 1.6, hand.y + (up > 0 ? 1.2 : -1.4), hand.z - 0.6);
-        label.set(`${kg < 0.05 ? "0" : kg.toFixed(1)} kg`);
+        label.set(words(kg));
       },
+      label: label.plane,
       dispose() { root.dispose(false, false); label.plane.dispose(); },
       get up() { return flip; },
     };

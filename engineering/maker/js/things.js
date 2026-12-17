@@ -8,6 +8,8 @@ import { CRATE, PLATFORM } from "./machine.js";
 import { KINDS, facesOf, roundOf, toothR } from "./world.js";
 import { createTools, LEAN } from "./tools.js";
 import { createGadgets } from "./gadgets.js";
+import { WIDE } from "./tapes.js";
+import { createBits } from "../../shared/bits.js";
 
 export function createThings(stage) {
   const { B, scene, V, models } = stage, { mat } = models;
@@ -99,7 +101,9 @@ export function createThings(stage) {
           if (s.t === "dot") { g.fillStyle = "#2f2c2a"; g.beginPath(); g.arc(X(s.c[0]), Y(s.c[1]), 4.5, 0, 7); g.fill(); continue; }
           const pts = samples(s, s.t === "line" ? 9 : 0.12);
           if (s.t === "circle") { pts.push(pts[0]); g.fillStyle = "#4a4643"; g.beginPath(); g.arc(X(s.c[0]), Y(s.c[1]), 3, 0, 7); g.fill(); }
+          if (s.fold) g.setLineDash([20, 16]); // a fold line, from the plan
           follow(g, pts); g.strokeStyle = "rgba(58,54,52,0.62)"; g.lineWidth = 4.4; g.stroke();
+          if (s.fold) { g.setLineDash([]); continue; }
           g.setLineDash([9, 3, 17, 2, 5, 3]); g.strokeStyle = "rgba(30,28,27,0.75)"; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
         }
         for (const q of segs) for (let d = 1; d <= 2; d++) {
@@ -266,7 +270,7 @@ export function createThings(stage) {
     const hub = cyl(0.5, 0.42, V(0, 0, 0), m, n, meta); hub.rotation.x = Math.PI / 2;
     return n;
   }
-  const PAIR = { 8: "#f2b705", 16: "#1c6fd1", 24: "#2f9e44" };
+  const PAIR = { 8: "#f2b705", 16: "#1c6fd1", 24: "#2f9e44", 40: "#e8590c" };
 
   /* the motor in its bracket; its shaft runs out along +z */
   function motor(parent, meta) {
@@ -346,6 +350,18 @@ export function createThings(stage) {
     const pad = cyl(size * 1.5, 0.3, V(0, 0, 0), mat("#ffffff", { alpha: 0.01 }), n, meta); pad.visibility = 0.01;
     return n;
   }
+  /* a strip of tape along a path: torn across by hand (masking) or on a row of teeth (cellotape) */
+  const TAPE = { mask: () => mat("#e6d19a", { rough: 0.92 }), clear: () => mat("#f3e9bd", { rough: 0.06, alpha: 0.42 }) };
+  function strip(k, { p, w }, parent) {
+    const at = p.map((q) => V(...q)), across = V(...w), n = k === "mask" ? 14 : 22, l = at.length - 1;
+    const torn = (i, end) => (k === "mask" ? Math.sin(i * 2.3 + end * 4) * 0.07 + Math.sin(i * 5.1 + end) * 0.05 : (i % 2 ? 0.09 : 0));
+    const rows = Array.from({ length: n + 1 }, (_, i) => { const off = across.scale((i / n - 0.5) * WIDE); return at.map((q, j) => { const to = j === 0 ? at[1] : j === l ? at[l - 1] : null; return q.add(off).add(to ? to.subtract(q).normalize().scale(torn(i, j)) : V(0, 0, 0)); }); });
+    return fit(B.MeshBuilder.CreateRibbon("strip", { pathArray: rows, sideOrientation: B.Mesh.DOUBLESIDE }, scene), TAPE[k](), parent, V(0, 0, 0));
+  }
+  let bits = null;
+  const balance = (parent) => (bits ||= createBits(stage)).springBalance(parent, null, (kg) => `${Math.round(kg * 1000)} g`);
+  const dial = (w, h, parent) => (bits ||= createBits(stage)).dial(w, h, parent);
+
   function screw(parent, meta) {
     const n = group("screw", parent);
     cyl(0.5, 0.16, V(0, 0, 0), steel(), n, meta); box(0.42, 0.05, 0.08, V(0, 0.08, 0), black(), n, meta); cyl(0.2, 0.3, V(0, -0.2, 0), steel(), n, meta, 0.2);
@@ -440,6 +456,12 @@ export function createThings(stage) {
   const plainHand = (p) => { const g = group("hand", p); const skin = mat("#8d5a3a", { rough: 0.6 }); box(2.3, 2.4, 0.9, V(0, 2.2, 0), skin, g); [[-0.9, 4.1, 1.6], [-0.3, 4.4, 2.1], [0.3, 4.3, 2], [0.9, 4, 1.5]].forEach(([x, y, h]) => cyl(0.52, h, V(x, y, 0), skin, g)); const t = cyl(0.58, 1.7, V(1.5, 2.6, 0), skin, g); t.rotation.z = -0.7; };
   const TOOLS = {
     ...createTools({ B, scene, V, mat, group, fit, box, cyl, tube }),
+    scales(p) { // the Lever Lab's spring balance, its hook at the origin
+      const b = balance(p);
+      b.set(V(0, 5.5, 0), 0, 0);
+      b.label.setEnabled(false);
+      p.metadata = { balance: b };
+    },
     hand(p) {
       if (!sculpted) return plainHand(p);
       const m = new B.Mesh("hand", scene);
@@ -480,5 +502,5 @@ export function createThings(stage) {
       default: return { node: coin(parent, meta) };
     }
   }
-  return { instrument, steelRule, compassSet, useHand: (shape) => { sculpted = shape; }, group, cuttingMat, sheet, thing, cord, WIRES, looseWire, blob, screw, bolt, crate, platform, tool, cardBox, box, tube, cyl, ball, mat, string };
+  return { instrument, steelRule, compassSet, useHand: (shape) => { sculpted = shape; }, group, cuttingMat, sheet, thing, cord, WIRES, looseWire, blob, strip, dial, screw, bolt, crate, platform, tool, cardBox, box, tube, cyl, ball, mat, string };
 }

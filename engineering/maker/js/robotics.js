@@ -1,7 +1,8 @@
 /* ROBOTS AND DRONES: what the two control boards make of what has been built round them, how it
    then moves, the maze and the flight test, and what to say when something is wrong.
    Nothing here knows about the screen. Lengths are centimetres, masses kilograms, forces newtons. */
-import { KINDS, add, along, dot, extent, holesOf, lowest, massOf, nameOf, roundOf, sub, turn, unit, whole } from "./world.js";
+import { KINDS, add, along, dot, extent, holesOf, lowest, massOf, nameOf, roundOf, sub, turn, unit } from "./world.js";
+import { kept, peelAdvice, peeled } from "./tapes.js";
 
 const cm = (v) => `${Math.round(v * 10) / 10} cm`, G = 9.8;
 const of = (w, id) => w.items.find((t) => t.id === id);
@@ -32,7 +33,7 @@ const middle = (set) => { const m = set.reduce((s, t) => s + massOf(t), 0); retu
 export function robot(w, A, boxed) {
   const board = w.items.find((t) => t.kind === "driver" && t.p), why = [];
   if (!board) return null;
-  const ahead = flat(turn(board.q, [1, 0, 0])), left = [-ahead[2], 0, ahead[0]], set = along(w, board.id), low = lowest(set), fast = new Set(whole(w, board.id).map((t) => t.id)), same = nets(w);
+  const ahead = flat(turn(board.q, [1, 0, 0])), left = [-ahead[2], 0, ahead[0]], set = along(w, board.id), low = lowest(set), fast = kept(w, board.id), same = nets(w);
   const base = { type: "robot", A, why, set, board, ahead, left, low, at: board.p, wheels: [], loose: [], load: 0, front: 5, back: 5, wide: 10, tall: 5, track: 8 };
   if (Math.abs(turn(board.q, [0, 1, 0])[1]) < 0.9) return { ...base, why: ["The robot board has to lie flat: its arrow says which way is forward."], bad: true };
   const wheels = [];
@@ -56,7 +57,7 @@ export function robot(w, A, boxed) {
   else if (!feet.length) why.push("It stands on two wheels only, so one end drags. Glue a caster underneath, as high as the wheels allow.");
   else if (!feet.some((f) => Math.sign(f) === Math.sign(lean) && Math.abs(f) > Math.abs(lean)) && Math.abs(lean) > 0.4) why.push("Its weight is on the wrong side of the wheels, so it tips up. Put the caster under the heavy end, or move the battery.");
   if (pair.some((q) => !fast.has(q.id))) why.push("The motors are not fixed to the same body as the board.");
-  return { ...base, why, wheels: pair, loose: set.filter((t) => !fast.has(t.id) && !boxed(t)), load: set.filter((t) => t.kind === "block").length, at, mass, track: Math.abs(dot(sub(L[0].c, R[0].c), left)), bad: why.length > 0, ...measured(set, at, low, ahead, left) };
+  return { ...base, why, wheels: pair, loose: set.filter((t) => !fast.has(t.id) && !boxed(t)), peel: peeled(w, set.filter((t) => !fast.has(t.id) && !boxed(t))), load: set.filter((t) => t.kind === "block").length, at, mass, track: Math.abs(dot(sub(L[0].c, R[0].c), left)), bad: why.length > 0, ...measured(set, at, low, ahead, left) };
 }
 
 /* the maze: tiles of 16 cm; pads to reach, in order. q: quarter turns to the left */
@@ -141,7 +142,7 @@ export function robotAdvice(kind, t) {
     case "wide": return { title: "Too wide for the door", why: `It is ${cm(t.wide)} across, and the door is ${cm(MAZE.doorWide)}.`, fix: ["Set the motors closer together, or use a narrower base."] };
     case "tall": return { title: "Too tall for the door", why: `It stands ${cm(t.tall)} high, and the door is ${cm(MAZE.doorTall)}.`, fix: ["Make the head lower."] };
     case "slip": return { title: "Its wheels slip on the hump", why: "Bare card slides on a slope, so the wheels turn and the robot stays.", fix: ["Stretch a rubber band round each wheel for a tyre."] };
-    case "loose": return { title: "Something fell off", why: `The ${names(t.loose)} ${t.loose.length > 1 ? "were" : "was"} only lying there.`, fix: [`Glue down the ${names(t.loose)}. Two or three blobs hold better than one.`] };
+    case "loose": return peelAdvice(t.peel) || { title: "Something fell off", why: `The ${names(t.loose)} ${t.loose.length > 1 ? "were" : "was"} only lying there.`, fix: [`Glue down the ${names(t.loose)}. Two or three blobs hold better than one.`] };
     default: return { title: "It does not move", why: t.why[0] || "The motors get no current.", fix: t.why.slice(1) };
   }
 }
@@ -153,7 +154,7 @@ const HAND = { a: "prop", b: "prop2", c: "prop", d: "prop2" };
 export function drone(w, A, boxed) {
   const board = w.items.find((t) => t.kind === "pilot" && t.p), why = [], faults = [];
   if (!board) return null;
-  const ahead = flat(turn(board.q, [1, 0, 0])), left = [-ahead[2], 0, ahead[0]], set = along(w, board.id), low = lowest(set), fast = new Set(whole(w, board.id).map((t) => t.id)), same = nets(w), all = set.filter((t) => t.kind === "mini");
+  const ahead = flat(turn(board.q, [1, 0, 0])), left = [-ahead[2], 0, ahead[0]], set = along(w, board.id), low = lowest(set), fast = kept(w, board.id), same = nets(w), all = set.filter((t) => t.kind === "mini");
   const base = { type: "drone", A, why, set, board, ahead, left, low, at: board.p, rotors: [], faults, loose: [], load: 0, mass: 1, lift: 0, off: [0, 0], bad: true, half: 9 };
   if (turn(board.q, [0, 1, 0])[1] < 0.9) return { ...base, why: ["The flight board has to lie flat, face up: its arrow says which way is the front."] };
   if (all.length < 4) return { ...base, why: [`A drone needs four drone motors, one at each corner. This has ${all.length}.`] };
@@ -172,7 +173,7 @@ export function drone(w, A, boxed) {
   if (all.some((m) => !fast.has(m.id))) why.push("A motor is not fixed to the frame, so it would fly off on its own. Glue it down.");
   if (rotors.some((a) => rotors.some((b) => a !== b && a.b && b.b && Math.hypot(a.c[0] - b.c[0], a.c[2] - b.c[2]) < 6.4))) why.push("Two propellers would hit each other. Put the motors further apart.");
   const m = measured(set, mid, low, ahead, left);
-  return { ...base, why, rotors, loose: set.filter((t) => !fast.has(t.id) && !boxed(t)), at: mid, mass, off, lift: all.length * LIFTS, load: set.filter((t) => KINDS[t.kind].load).reduce((s, t) => s + massOf(t), 0), bad: why.length > 0, ...m, half: Math.max(m.front, m.back, m.wide / 2) };
+  return { ...base, why, rotors, loose: set.filter((t) => !fast.has(t.id) && !boxed(t)), peel: peeled(w, set.filter((t) => !fast.has(t.id) && !boxed(t))), at: mid, mass, off, lift: all.length * LIFTS, load: set.filter((t) => KINDS[t.kind].load).reduce((s, t) => s + massOf(t), 0), bad: why.length > 0, ...m, half: Math.max(m.front, m.back, m.wide / 2) };
 }
 /* the flight: hoops to fly through. n: the way each faces */
 export const SKY = { hoop: 18, start: [-75, -60], hoops: [{ at: [-15, 26, -60], n: "x" }, { at: [50, 46, -60], n: "x" }, { at: [80, 30, 0], n: "z" }, { at: [20, 30, 60], n: "x" }], wind: { x: [0, 45], z: 60, push: 42 }, pad: [-60, 60], padR: 13, edge: [130, 110], roof: 90 };
@@ -254,7 +255,7 @@ export function droneAdvice(kind, t) {
     case "heavy": return { title: "Too heavy to fly", why: `It weighs ${g} g, and its ${t.rotors.length} propellers can only hold up ${most} g.`, fix: [...(t.load > 0.04 ? [`Take the load off: it is ${Math.round(t.load * 1000)} g.`] : []), "Cut narrower arms. Every square centimetre of card you leave off helps.", "Use one battery, and as few parts as will do."] };
     case "drift": return { title: "It will not hold still", why: `It slides away by itself. Its weight is ${cm(Math.hypot(...t.off))} off the middle, toward the ${side}.`, fix: [`Move the battery away from the ${side}, until the weight is under the middle of the four motors.`] };
     case "hoop": return { title: "It hit the hoop", why: "A propeller touched the rim for the third time.", fix: ["Let go of both sticks and it holds still. Line up first, then fly through.", "A smaller drone has more room: shorter arms, but keep the propellers apart."] };
-    case "loose": return { title: "Something fell off in the air", why: `The ${names(t.loose)} ${t.loose.length > 1 ? "were" : "was"} only lying there.`, fix: [`Glue down the ${names(t.loose)}, or carry it in a box with sides.`] };
+    case "loose": return peelAdvice(t.peel, "about in the air") || { title: "Something fell off in the air", why: `The ${names(t.loose)} ${t.loose.length > 1 ? "were" : "was"} only lying there.`, fix: [`Glue down the ${names(t.loose)}, or carry it in a box with sides.`] };
     default: return { title: "It cannot take off", why: t.why[0] || "Something is missing.", fix: t.why.slice(1) };
   }
 }

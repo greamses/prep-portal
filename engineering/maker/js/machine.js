@@ -6,6 +6,7 @@
 import { simulate, setSupplies } from "../../circuit-bench/js/circuit.js";
 import { KINDS, add, along, dot, extent, holesOf, inside, into, lowest, massOf, meshes, overPulley, roundOf, sub, threaded, turn, unit, whole } from "./world.js";
 import { drone, robot } from "./robotics.js";
+import { holds, isTape, kept, peeled } from "./tapes.js";
 
 const of = (w, id) => w.items.find((t) => t.id === id);
 
@@ -13,7 +14,7 @@ const of = (w, id) => w.items.find((t) => t.id === id);
    Every terminal is a column of a breadboard of its own, so the Circuit Bench's solver can
    say what flows. closed: switch id → true, or 1 / −1 for an up-and-down switch. */
 const bared = (w) => w.items.filter((t) => t.kind === "wire" && t.ends.every((e) => e.t) && t.bare.every(Boolean));
-export function flow(w, closed = {}) {
+export function flow(w, closed = {}, probe = null) { // probe: [red, black], two terminals [thing, name] with a multimeter between them → volts
   const cells = w.items.filter((t) => t.kind === "battery"), cols = new Map(), used = new Map(), nothing = { short: false, motors: {}, bulbs: {} };
   if (!cells.length) return nothing;
   setSupplies([{ id: "", kind: "board" }, ...cells.map((c, i) => ({ id: i ? String(i) : "", kind: "battery" }))]);
@@ -33,11 +34,12 @@ export function flow(w, closed = {}) {
     if (t.kind === "rocker" && closed[t.id]) for (const [a, b] of closed[t.id] > 0 ? [["a", "c"], ["b", "d"]] : [["a", "d"], ["b", "c"]]) parts.push({ id: `${t.id}${a}`, type: "wire", a: hole(t.id, a), b: hole(t.id, b) });
   }
   for (const t of bared(w)) parts.push({ id: t.id, type: "wire", a: hole(...t.ends[0].t), b: hole(...t.ends[1].t) });
+  if (probe) parts.push({ id: "probe", type: "dmm", mode: "V", a: hole(...probe[0]), b: hole(...probe[1]) });
   if ([...cols.values()].some((c) => c > 30)) return nothing;
   const r = simulate(parts, new Set(), {});
   if (r.short) return { ...nothing, short: true };
   const level = (id) => { const l = r.loads.get(id); return l ? l.spin ?? l.level ?? l.power ?? 0 : 0; };
-  return { short: false, motors: Object.fromEntries(w.items.filter((t) => t.kind === "motor").map((t) => [t.id, level(t.id)])), bulbs: Object.fromEntries(w.items.filter((t) => t.kind === "bulb").map((t) => [t.id, level(t.id)])) };
+  return { short: false, ...(probe ? { volts: r.dmms.get("probe") || 0 } : {}), motors: Object.fromEntries(w.items.filter((t) => t.kind === "motor").map((t) => [t.id, level(t.id)])), bulbs: Object.fromEntries(w.items.filter((t) => t.kind === "bulb").map((t) => [t.id, level(t.id)])) };
 }
 /** Switched on every way there is: what is to be said of the wires, for one motor. */
 export function judge(w, motor) {
@@ -103,7 +105,7 @@ function truck(w, A, live) {
   const n = new Map();
   for (const a of axles.values()) n.set(a.holder, (n.get(a.holder) || 0) + 1);
   const body = [...n].sort((a, b) => b[1] - a[1] || A.mass(b[0]) - A.mass(a[0]))[0][0], on = [...axles.values()].filter((a) => a.holder === body);
-  const set = along(w, A.bodies.get(body)[0].id), low = lowest(set), ids = new Set(set.map((t) => t.id)), fast = new Set(whole(w, A.bodies.get(body)[0].id).map((t) => t.id));
+  const set = along(w, A.bodies.get(body)[0].id), low = lowest(set), ids = new Set(set.map((t) => t.id)), fast = kept(w, A.bodies.get(body)[0].id);
   for (const a of on) { const r = a.wheels.map((t) => roundOf(t)); a.r = Math.min(...r.map((x) => x.r)); a.rough = Math.max(...r.map((x) => x.rough)); a.tyre = a.wheels.every((t) => t.tyre); a.down = a.c[1] - a.r < low + 0.35 + a.rough; a.wide = a.wheels.length; }
   const down = on.filter((a) => a.down);
   if (!down.length) return { type: null, why: ["Its wheels are in the air. Turn it over, so that it stands on them."] };
@@ -131,11 +133,11 @@ function truck(w, A, live) {
     const near = meshes(w).find((x) => Math.abs(x.gap) >= 0.13), shaft = A.rods.some((r) => r.rod === motor.id);
     why.push(near ? `Two of the gears ${near.gap > 0 ? "do not reach each other" : "are jammed together"}. Move the motor until their teeth just meet.` : shaft ? "The motor is not turning any wheels. Put a gear on the axle that meets the one on the motor." : "The motor is not turning any wheels. Put a gear on its shaft and one on the axle.");
   } else if (drive.motor.why) why.push(drive.motor.why);
-  const held = motor && w.joints.filter((j) => j.k !== "bolt" && (j.a === motor.id || j.b === motor.id)).reduce((s, j) => s + (j.k === "screw" ? 3 : j.at.length), 0);
-  if (drive && !held) { why.push("The motor is not fixed to anything, so it jumps out of the way instead of turning the wheels. Screw it down."); drive = null; }
+  const held = motor && w.joints.filter((j) => j.k !== "bolt" && (j.a === motor.id || j.b === motor.id) && holds(w, j)).reduce((s, j) => s + (j.k === "screw" ? 3 : j.at.length), 0), taped = motor && !held && w.joints.some((j) => isTape(j.k) && (j.a === motor.id || j.b === motor.id));
+  if (drive && !held) { why.push(taped ? "The tape on the motor is not enough: it twists itself free instead of turning the wheels. Put more strips on it, or screw it down." : "The motor is not fixed to anything, so it jumps out of the way instead of turning the wheels. Screw it down."); drive = null; }
   const weak = set.filter((t) => t.id !== motor?.id && KINDS[t.kind] && !KINDS[t.kind].load && !fast.has(t.id) && !isBoxed(w, set, t));
   const spill = set.filter((t) => KINDS[t.kind].load && !fast.has(t.id) && !isBoxed(w, set, t));
-  return { type: "truck", A, why, set, body: A.bodies.get(body), at, mass, ahead, axles: on, roll, drive, one, loose: [...weak, ...spill], load: set.filter((t) => t.kind === "block").length, low, back: lowestEnd(set, at, ahead, -1), front: lowestEnd(set, at, ahead, 1) };
+  return { type: "truck", A, why, set, body: A.bodies.get(body), at, mass, ahead, axles: on, roll, drive, one, loose: [...weak, ...spill], peel: peeled(w, weak), load: set.filter((t) => t.kind === "block").length, low, back: lowestEnd(set, at, ahead, -1), front: lowestEnd(set, at, ahead, 1) };
 }
 const lowestEnd = (set, at, n, s) => extent(set, n.map((x) => x * s)) - dot(at, n) * s;
 /* has it something on three sides or more, to stop it sliding off? */
@@ -166,8 +168,9 @@ function winch(w, A, live) {
   if (!ids.has(spool.id)) why.push("The spool is not fixed to the crane.");
   if (!motor) why.push("Nothing turns the spool. Push it onto the motor's shaft.");
   else if (motor.why) why.push(motor.why);
-  if (motor && !w.joints.some((j) => j.k !== "bolt" && (j.a === motor.id || j.b === motor.id))) why.push("The motor is not fixed down, so the string would pull it off. Screw it to the crane.");
-  if (!w.joints.some((j) => j.k !== "bolt" && (j.a === last.id || j.b === last.id))) why.push("The pulley is not fixed to anything. Glue it or screw it down.");
+  const fast = (t) => w.joints.some((j) => j.k !== "bolt" && !isTape(j.k) && (j.a === t.id || j.b === t.id)), taped = (t) => w.joints.some((j) => isTape(j.k) && (j.a === t.id || j.b === t.id));
+  if (motor && !fast(motor)) why.push(taped(motor) ? "The motor is only taped, and the pull of the string would peel it off. Screw it to the crane." : "The motor is not fixed down, so the string would pull it off. Screw it to the crane.");
+  if (!fast(last)) why.push(taped(last) ? "The pulley is only taped, and the string would peel it off. Glue it or screw it down." : "The pulley is not fixed to anything. Glue it or screw it down.");
   const low = lowest(set), feet = hull(set.flatMap((t) => (Math.abs(lowest([t]) - low) < 0.12 ? footprint(t) : [])));
   const at = overPulley(last), pin = bolt ? boltAt(w, bolt) : null, mass = set.reduce((m, t) => m + massOf(t), 0);
   const com = (l) => { const m = l.reduce((x, t) => x + massOf(t), 0) || 1e-6; return { m, c: l.reduce((x, t) => add(x, t.p, massOf(t) / m), [0, 0, 0]) }; };
