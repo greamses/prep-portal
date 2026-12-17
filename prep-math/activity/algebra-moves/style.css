@@ -302,6 +302,20 @@
    the paper as a small square of border. */
 .am-menu[hidden] { display: none; }
 
+/* The arrow that keeps the less likely moves out of the way: a narrow, quiet
+   chip after the two that lead. Tapped, the menu opens out in place. */
+.am-move.am-move--more {
+  min-width: 1.7rem;
+  padding: 0 0.35rem;
+  font-family: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  color: var(--text-secondary, #6b6b6b);
+  background: transparent;
+  box-shadow: none;
+}
+.am-move.am-move--more:hover { color: var(--ink); background: var(--surface-secondary); }
+
 /* The chip itself: the KEY you would have pressed, floating beside the term
    it acts on rather than fixed in the pad below — same face, same paper,
    same "not a note" rule as .am-key. Big enough for a thumb, short enough to
@@ -523,6 +537,8 @@
   animation: am-blink 1.06s step-end infinite;
 }
 .am-band { fill: var(--accent-secondary); opacity: 0.22; }
+/* Ctrl+A: the whole line is picked, ready to be typed over. */
+.am-preview.is-all svg { background: color-mix(in srgb, var(--accent-secondary) 22%, transparent); }
 @keyframes am-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .am-caret { animation: none; } }
 
@@ -900,6 +916,8 @@
   .am-tool em { display: none; }
   .am-tool--key em { display: inline; }
   .am-count { display: none; }
+  /* pinching zooms on a phone; the bar keeps its room for the bulb and the walk-through */
+  #am-zoom-in, #am-zoom-out { display: none; }
   /* Still the equation's face, just fewer pixels of it. */
   .am-key { min-height: 2.1rem; padding: 0.2rem 0.1rem 0.24rem; font-size: 0.95rem; }
   .am-key--act { font-size: 0.6rem; }
@@ -1747,3 +1765,95 @@ html.am-bot-quiet #prepbot-popup { display: none !important; }
 @media (prefers-reduced-motion: reduce) { .am-card.is-arriving { opacity: 1; } }
 /* a chip named in words (a formula) rather than set as maths */
 .am-move__face--words { font-style: normal; font-size: 0.9rem; white-space: nowrap; line-height: 1.2; }
+
+/* A short window (a laptop with the browser's bars, a phone on its side): the
+   pad cannot all fit, so it scrolls — and the line being typed stays pinned at
+   the top of the scroll, so reaching down for Enter never hides what is typed.
+   The keys get a little shorter, which is often enough for no scroll at all. */
+@media (max-height: 620px) {
+  .am-drawer__roll .am-preview {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface-primary, #fffdf8);
+  }
+  .am-key { min-height: 1.9rem; padding-block: 0.12rem 0.16rem; }
+  .am-drawer .pp-receipt__paper { padding-block: 0.7rem; }
+  .am-drawer__roll .am-note { display: none; }
+}
+
+/* ── The coach (coach.js) ─────────────────────────────────────────────────
+   One flat sticky note that says one thing, beside what it is about, and a
+   ring round the glyph to tap. Inside the frame: the frame is in the top layer,
+   so anything outside it would be drawn underneath. */
+.am-coach {
+  position: absolute;
+  z-index: 70;
+  width: min(21rem, calc(100% - 20px));
+  padding: 0.8rem 2.6rem 0.8rem 0.95rem;
+  font-family: var(--font-body, inherit);
+  font-size: 0.92rem;
+  line-height: 1.45;
+  color: #2f2a22;
+  background: #fff4c2;
+  border: 1px solid rgba(60, 50, 20, 0.16);
+  border-radius: 0;
+  box-shadow: 0 6px 18px rgba(40, 30, 10, 0.14);
+  transform: none;
+}
+.am-coach[hidden] { display: none; }
+.am-coach__say { margin: 0; }
+.am-coach__say b { font-weight: 700; }
+.am-coach__more { color: #7a6f55; font-size: 0.85em; }
+.am-coach__row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.65rem; }
+.am-coach__btn {
+  min-height: 2rem;
+  padding: 0.25rem 0.75rem;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #2f2a22;
+  background: #fffdf5;
+  border: 1px solid rgba(60, 50, 20, 0.2);
+  border-radius: 0;
+  box-shadow: none;
+  transform: none;
+  cursor: pointer;
+}
+.am-coach__btn.is-go { background: #9fcdf2; border-color: transparent; }
+.am-coach__btn:hover { filter: brightness(0.97); }
+.am-coach__x {
+  position: absolute;
+  top: 0.3rem;
+  right: 0.35rem;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  font-size: 1.1rem;
+  line-height: 1;
+  color: #7a6f55;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.am-coach__checks { margin: 0.5rem 0 0; padding: 0; list-style: none; }
+.am-coach__checks li { padding: 0.15rem 0; font-family: "STIX Two Text", "Times New Roman", serif; font-size: 1.02rem; }
+.am-coach__checks li span { display: inline-block; width: 1.2rem; font-weight: 700; }
+.am-coach__checks li.is-ok span { color: #2f8a4c; }
+.am-coach__checks li.is-no span { color: #c0392b; }
+.am-coach__checks em { font-family: var(--font-body, inherit); font-size: 0.82rem; font-style: normal; color: #7a6f55; }
+
+.am-coach-ring {
+  position: absolute;
+  z-index: 69;
+  pointer-events: none;
+  border: 2.5px solid #f0a020;
+  border-radius: 0;
+  animation: am-coach-pulse 1.3s ease-in-out infinite;
+}
+.am-coach-ring[hidden] { display: none; }
+@keyframes am-coach-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(240, 160, 32, 0.45); }
+  50% { box-shadow: 0 0 0 7px rgba(240, 160, 32, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .am-coach-ring { animation: none; } }

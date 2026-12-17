@@ -2030,6 +2030,8 @@ function numberForms(eq, id) {
   const one = (key, label, hint, trial) => { if (trial && !trial.error) out.push({ key, label, hint, mark: trial.mark, run: () => trial }); };
   const n = A.findById(eq, id);
   if (!numberKind(n)) return out;
+  // 8/2 is a whole number: "work it out" says 4; "as a decimal" would too, wrongly named.
+  if (n.kind === "frac") { const v = A.exactValue(n); if (v && R.isInt(v)) return out; }
   if (n.kind !== "num" || (n.text && n.text.includes("."))) one("tofraction", "Write it as a fraction", "over a power of ten", toFraction(eq, id));
   if (n.kind !== "num" || !n.text) one("todecimal", "Write it as a decimal", "divide it out", toDecimal(eq, id));
   if (n.kind === "frac" || (n.kind === "num" && n.text && n.text.includes("."))) one("topct", "Write it as a percentage", "times 100", toPercent(eq, id));
@@ -2847,6 +2849,13 @@ export function substitute(eq, id, given = {}) {
 
   for (const v of vars) {
     const put = A.numberNode(given[v.name]);
+    /* A negative number going in after a minus, into a product, under a power
+       or after a + is written in brackets, the way it is on paper: −(−5), not
+       − −5; 2(−3); (−5)². The arithmetic is the student's next move. */
+    if (put.kind === "neg") {
+      const up = A.parentOf(next, v.id);
+      if (up && (up.kind === "neg" || up.kind === "prod" || up.kind === "pow" || (up.kind === "sum" && up.kids[0]?.id !== v.id))) put.paren = true;
+    }
     // A negative value arrives as a minus over a number, so every piece of the
     // new writing has to know which letter it came out of or half of it fades
     // in from nowhere instead of flying.
@@ -2920,6 +2929,14 @@ export const hasSubstitutions = (eq, given) =>
 
 export const EQUALS = "=";
 
+/** What joining two like terms is called: two numbers are worked out, two
+    letter terms are collected — "add it to 12" for 12 − 7 read wrongly. */
+const joinLabel = (eq, a, b) => {
+  if (!a || !b) return "Put them together";
+  const order = A.allTerms(eq).map((t) => t.id);
+  const [p, q] = order.indexOf(a.id) < order.indexOf(b.id) ? [a, b] : [b, a];
+  return A.isNumeric(p) && A.isNumeric(q) ? `Work out ${plain(p)} and ${plain(q)} together` : `Collect ${plain(p)} and ${plain(q)}`;
+};
 export function offerTo(eq, fromId, toId) {
   const from = locate(eq, fromId);
   if (!from || fromId === toId) return null;
@@ -2949,7 +2966,7 @@ export function offerTo(eq, fromId, toId) {
   if (trial.error) return null;
   return {
     key: "combine",
-    label: `Add it to ${plain(to.term)}`,
+    label: joinLabel(eq, from.term, to.term),
     hint: "like terms",
     mark: trial.mark,
     run: () => trial,
@@ -3025,7 +3042,7 @@ function offersRaw(eq, id, { given = null } = {}) {
       if (!trial.error) {
         out.push({
           key: "combine",
-          label: `Add it to ${plain(partner)}`,
+          label: joinLabel(eq, A.findById(eq, id), partner),
           hint: "like terms",
           mark: trial.mark,
           run: () => trial,
@@ -3290,8 +3307,8 @@ function glyphRole(eq, leaf) {
   return null;                      // a plain number: everything on offer stays on offer
 }
 const ROLE_KEYS = {
-  variable: new Set(["substitute", "across", "divide", "times", "cancel", "split", "indices", "dropzero"]),
-  coefficient: new Set(["substitute", "across", "divide", "times", "cancel", "split", "workout", "multiply", "dropzero"]),
+  variable: new Set(["substitute", "across", "divide", "times", "cancel", "split", "indices", "dropzero", "combine"]),
+  coefficient: new Set(["substitute", "across", "divide", "times", "cancel", "split", "workout", "multiply", "dropzero", "combine"]),
   power: new Set(["substitute", "indices", "workout", "resolvepowers", "root", "expand", "surd", "rootswap", "logswap", "square", "diff", "integrate", "usub", "parts", "across"]),
   base: new Set(["substitute", "indices", "expand", "workout", "resolvepowers", "root", "square", "surd", "rootswap", "logswap", "across", "divide", "cancel", "split", "diff", "integrate", "usub", "parts"]),
 };

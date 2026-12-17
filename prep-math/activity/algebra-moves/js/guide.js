@@ -12,7 +12,7 @@ const SECTIONS = [
     title: "Setting up",
     rows: [
       ["Open the keypad", "It opens with the page. Tabs along the top: 123 for numbers and the big operations, ABC for letters (the arrow key makes capitals), αβγ for Greek (its arrow key switches to Γ Δ Θ Λ Ξ Π Φ Ψ Ω), f(x) for functions, in three groups: Trig, Lists, More."],
-      ["Type a problem", "The keys make boxes: a fraction is two boxes, a power has a raised box. Fill the box the caret is in, press → to leave it. Backspace takes out a whole box when it is empty."],
+      ["Type a problem", "The keys make boxes: a fraction is two boxes, a power has a raised box. Fill the box the caret is in, press → to leave it. Backspace takes out a whole box when it is empty. On a keyboard, x^2-5x reads as x² − 5x: a power of one number or letter ends at the next sign; bracket a longer one, x^(2n+1). Ctrl+A picks the whole line to type over."],
       ["Put it on the canvas", "Press Enter. A line with = is an equation to solve. A line with < > ≤ ≥ is an inequality. A line with neither is an expression to tidy up."],
       ["The side rail", "Formula book (formulas to fill in, and the rule book with a worked example for every rule), pin a sticky note, calculator, graph, digit-shift card, note pad."],
     ],
@@ -21,6 +21,9 @@ const SECTIONS = [
     title: "Making a move",
     rows: [
       ["Tap a number, letter, sign or bracket", "A menu shows only the moves that fit that one thing: the 3 of 3x offers ÷3, a + between terms offers to swap them, a bracket offers to open or take out."],
+      ["The two moves, and the ›", "The two likeliest moves for that line come first; the › opens the rest, in place. Nothing is ever taken away, only tucked behind the arrow."],
+      ["The bulb on the tool bar", "Rings the thing worth tapping next. Press it again and it names the move. On two equations it shows how to put them together."],
+      ["The ⓘ on the tool bar", "A 30-second walk-through: 2x + 3 = 11, solved one tap at a time."],
       ["Tap the =", "Moves for the whole line: turn it round, change every sign, do something to both sides, solve an inequality by testing stretches, take the log of both sides, or — when one side is zero and the other a product — split it into one card for each factor."],
       ["Tap a fraction bar, a root, an absolute value bar", "Moves for that shape: split it, cancel, rationalise, write it as a division, split ± into two cards."],
     ],
@@ -57,6 +60,7 @@ const SECTIONS = [
       ["Tap bare paper", "Puts the menu away."],
       ["Ctrl/⌘ + Z, and Ctrl/⌘ + Y", "A step back, and a step forward again, on the card you are working. The card's own arrows do the same."],
       ["Esc", "Puts the menu and the keypad away."],
+      ["Show every card", "The target on the tool bar steps back until every card is in sight."],
     ],
   },
   {

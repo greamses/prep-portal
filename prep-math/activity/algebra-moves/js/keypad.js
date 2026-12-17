@@ -1236,17 +1236,26 @@ export function createKeypad(host, { onSubmit, relations = false } = {}) {
      half a piece of syntax. (A virtual keyboard that skips keydown comes through
      beforeinput; anything that still changes the field is read back as a line.) */
   const ARROWS = { ArrowRight: "right", ArrowLeft: "left", ArrowUp: "up", ArrowDown: "down", Home: "home", End: "end" };
+  /* Ctrl+A picks the whole line, the way it does in any box: the next
+     Backspace, Delete or key typed replaces all of it. */
+  let all = false;
+  const selectAll = (on) => { all = on; preview.classList.toggle("is-all", on); };
   line.addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "a") { e.preventDefault(); selectAll(!ed.isEmpty()); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;           // the browser's own shortcuts
     const k = e.key;
+    if (all && (k === "Backspace" || k === "Delete")) { e.preventDefault(); selectAll(false); ed.clear(); sync(); return; }
+    if (all && [...k].length === 1) { ed.clear(); }
+    if (all && !["Shift", "Control", "Meta", "Alt"].includes(k)) selectAll(false);
     if (k === "Enter") { e.preventDefault(); if (!expandSize()) submit(); return; }
     if (k === "Backspace") { e.preventDefault(); ed.backspace(); sync(); return; }
     if (k === "Delete") { e.preventDefault(); ed.del(); sync(); return; }
     if (ARROWS[k]) { e.preventDefault(); ed.move(ARROWS[k]); sync(); return; }
     if (k === "Tab") { if (ed.tab(e.shiftKey ? -1 : 1)) { e.preventDefault(); sync(); } return; }
     if (k === " " && expandSize()) { e.preventDefault(); return; }
-    if ([...k].length === 1) { e.preventDefault(); ed.insertChar(k === "×" || k === "·" ? "*" : k === "−" ? "-" : k); sync(); }
+    if ([...k].length === 1) { e.preventDefault(); ed.insertChar(k === "×" || k === "·" ? "*" : k === "−" ? "-" : k, { typed: true }); sync(); }
   });
+  line.addEventListener("blur", () => selectAll(false));
   /** Text that arrives whole — pasted, dropped, dictated, a TeX worksheet line — is
       read into boxes the way it was written, TeX turned into the page's own line first. */
   const insertWhole = (t) => {
@@ -1259,7 +1268,7 @@ export function createKeypad(host, { onSubmit, relations = false } = {}) {
     if (type === "insertText" && e.data) {
       e.preventDefault();
       if ([...e.data].length > 1) insertWhole(e.data);
-      else { ed.insertChar(e.data); sync(); }
+      else { if (all) { ed.clear(); selectAll(false); } ed.insertChar(e.data, { typed: true }); sync(); }
     } else if (type === "deleteContentBackward") {
       e.preventDefault(); ed.backspace(); sync();
     } else if (type.startsWith("insertFrom") || type === "insertReplacementText") {

@@ -203,10 +203,27 @@ export function createEditor({ relations = false } = {}) {
     return false;
   }
 
-  function insertChar(c) {
+  /* Typed on a keyboard, x^2-5x reads as x² − 5x: a power that holds one plain
+     number or one letter ends at the next sign, the way it is written on one
+     line. A longer power is bracketed — x^(2n+1) — and a bracket keeps it all
+     inside. (The keypad's own power key leaves the raised box open; there the
+     box is on screen and → leaves it.) */
+  function leaveShortPower(c) {
+    if (!/[-+=<>*/,;)\]≤≥≠]/.test(c)) return;
+    const b = here();
+    const o = b.owner;
+    if (!o || o.kind !== "pow" || o.blocks[o.blocks.length - 1] !== b || caret.i !== b.items.length) return;
+    const text = b.items.map((it) => (it.t === "c" ? it.c : "\0")).join("");
+    // one number, one letter, or one bracketed piece — x^(2n+1) — is the whole power
+    const bracketed = b.items.length === 1 && b.items[0].kind === "br";
+    if (bracketed || /^(\d+(\.\d+)?|[A-Za-z])$/.test(text)) caret = { block: o.parent, i: indexOfIn(o) + 1 };
+  }
+
+  function insertChar(c, { typed = false } = {}) {
     // A character that is really a few (², ½, a typographic minus) is read as the text it stands for.
     const clean = sanitize(c, relations);
     if (clean !== c) { if (clean) insertText(clean); return; }
+    if (typed) leaveShortPower(c);
     // A numeral and its base hold digits and letters only; a sign or a bracket
     // typed there is for what comes AFTER the numeral, so the boxes are left first.
     if (!ALNUM.test(c) && c !== "?" && c !== "_") leaveBase();

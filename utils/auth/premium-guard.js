@@ -65,6 +65,33 @@ const reveal = () => veil.remove();
 // still gates the AI endpoints and the login middleware still gates the page.
 const veilTimeout = setTimeout(reveal, 6000);
 
+/* A free demo, for a page that offers one (<html data-pp-demo>): opened with
+   ?demo=1, a visitor without a seat is let in, and the page is told so
+   (html[data-pp-demo-on]) — it is the page's job to keep the demo short. The
+   about panel a signed-out visitor sees carries the way in. */
+const demoOffered = document.documentElement.hasAttribute("data-pp-demo");
+const demoAsked = demoOffered && new URLSearchParams(location.search).has("demo");
+function enterDemo() {
+  if (!demoAsked) return false;
+  document.documentElement.setAttribute("data-pp-demo-on", "");
+  window.dispatchEvent(new CustomEvent("pp-demo"));
+  reveal();
+  return true;
+}
+function addDemoLink(about) {
+  if (!demoOffered || about.querySelector("[data-pp-demo-link]")) return;
+  const p = document.createElement("p");
+  p.className = "pp-about-note";
+  const a = document.createElement("a");
+  a.href = location.pathname + "?demo=1";
+  a.setAttribute("data-pp-demo-link", "");
+  a.textContent = "Try the free demo: no sign-in needed";
+  a.style.fontWeight = "700";
+  p.appendChild(a);
+  about.appendChild(p);
+}
+
+
 // A page in the SEO registry carries a description of itself (#pp-about,
 // written by scripts/seo.mjs). A signed-out visitor is shown THAT, with a
 // sign-in button, rather than being bounced to the home page: a search crawler
@@ -82,6 +109,7 @@ function showAbout() {
   veil.style.overflow = "auto";
   veil.style.font = "";
   about.hidden = false;
+  addDemoLink(about);
   veil.appendChild(about);
   return true;
 }
@@ -189,7 +217,7 @@ async function cbtSeat(user) {
 
 onAuthStateChanged(auth, async (user) => {
   clearTimeout(veilTimeout);
-  if (!user) return toLogin();
+  if (!user) return enterDemo() || toLogin();
 
   // Which feature (and sub-part — e.g. an individual 3D game) does this page
   // belong to, and what's the admin's setting + this user's override for it?
@@ -220,7 +248,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!featureId) {
     if (!ent) return reveal(); // read error → fail open (server still gates)
     if (ent.premium) return reveal();
-    return (await liveSeat()) || paperSeat() || (await cbtSeat(user)) ? reveal() : toSubscribe();
+    return (await liveSeat()) || paperSeat() || (await cbtSeat(user)) ? reveal() : enterDemo() || toSubscribe();
   }
 
   let verdict;
@@ -240,7 +268,7 @@ onAuthStateChanged(auth, async (user) => {
     // Only send to subscribe on a DEFINITIVE "not premium"; a failed profile
     // read fails open so a Firestore glitch never locks out a paying learner.
     if (!(entFresh && ent)) return reveal();
-    return (await liveSeat()) || paperSeat() || (await cbtSeat(user)) ? reveal() : toSubscribe();
+    return (await liveSeat()) || paperSeat() || (await cbtSeat(user)) ? reveal() : enterDemo() || toSubscribe();
   }
   return toDisabled(); // off / override-block / part-disabled
 });

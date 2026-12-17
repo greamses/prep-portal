@@ -210,6 +210,30 @@ export function bestOffers(eq, id, { given = null } = {}) {
  *
  *   { solved, steps: [{ equation, note, move }], stuck? }
  */
+/** The ONE move the solver would make next on this line, and the term it is
+    made on — what a hint points at. Null when the line is finished or stuck. */
+export function nextMove(eq, { given = null } = {}) {
+  if (isSolved(eq, { given })) return null;
+  const pinned = given ? asNumbers(given) : null;
+  const keepFactored = AUTO_FACTOR && hasFactoredFraction(eq);
+  const choices = [];
+  for (const term of A.allTerms(eq)) {
+    for (const offer of bestOffers(eq, term.id, { given })) {
+      if (!allowed(offer, eq, keepFactored)) continue;
+      choices.push({ offer, term, rank: RANK[offer.key] ?? LAST });
+    }
+  }
+  choices.sort((x, y) => x.rank - y.rank);
+  for (const { offer, term } of choices) {
+    const result = offer.run();
+    if (result.error) continue;
+    if (!preservesSolutions(eq, result.eq, { given: pinned, scaledBy: result.scaledBy, upToConstant: result.upToConstant, inverse: result.inverse }).ok) continue;
+    if (plain(result.eq) === plain(eq)) continue;
+    return { termId: term.id, offer };
+  }
+  return null;
+}
+
 export function solve(eq, { maxSteps = 24, given = null } = {}) {
   const steps = [{ equation: plain(eq), note: "where we started", move: null }];
   const seen = new Set([plain(eq)]);

@@ -50,6 +50,14 @@ export function shellHTML() {
                   data-tip="Steps left: how far this one has to go" aria-label="How many steps are left?">
             ${UI.steps(17)}
           </button>
+          <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-hint"
+                  data-tip="Hint: where to tap next" aria-label="Hint: where to tap next">
+            ${UI.bulb(17)}
+          </button>
+          <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-tour"
+                  data-tip="Show me how: a 30-second walk-through" aria-label="Show me how">
+            ${UI.info(17)}
+          </button>
         </div>
 
         <div class="am-rail__group">
@@ -67,7 +75,7 @@ export function shellHTML() {
           <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-zoom-in" data-tip="Zoom in" aria-label="Zoom in">
             ${UI.zoomIn(17)}
           </button>
-          <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-zoom-reset" data-tip="Back to the middle" aria-label="Back to the middle">
+          <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-zoom-reset" data-tip="Show every card" aria-label="Show every card">
             ${UI.recentre(17)}
           </button>
           <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-full" aria-pressed="false"

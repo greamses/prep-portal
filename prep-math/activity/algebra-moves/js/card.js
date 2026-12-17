@@ -22,6 +22,9 @@ import * as A from "./ast.js";
 import * as R from "./rational.js";
 import { parse } from "./parse.js";
 import { readValue } from "./formulas.js";
+const SUBS = "₀₁₂₃₄₅₆₇₈₉";
+/** E_12 → E₁₂: a card's name as it is read, not as it is typed. */
+const pretty = (t) => String(t).replace(/\b([A-Za-z])_(\d+)\b/g, (_, l, d) => l + [...d].map((c) => SUBS[c]).join(""));
 
 const SIZE = 34;
 const ROW_GAP = 10;
@@ -126,7 +129,7 @@ export function createCard(eq, { x, y, given = null, title = "", find = "", name
   if (title) {
     const name = document.createElement("b");
     name.className = "am-card__name";
-    name.textContent = title;
+    name.textContent = pretty(title);
     grip.appendChild(name);
   }
 
@@ -643,6 +646,8 @@ export function createCard(eq, { x, y, given = null, title = "", find = "", name
     el,
     grip,
     get equation() { return rows[rows.length - 1].row.eq; },
+    /** The line the card started from — what an answer is checked against. */
+    get first() { return rows[0].row.eq; },
     get picked() { return primary(); },
     get picks() { return [...picks]; },
     get depth() { return rows.length; },

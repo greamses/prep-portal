@@ -28,8 +28,9 @@ import { createMenu } from "./menu.js";
 import { createKeypad } from "./keypad.js";
 import { createFormulaPicker } from "./formula-picker.js";
 import { solve, bestOffers, setAutoFactor } from "./solve.js";
-import { applyToBoth, everyOffer, asNumbers, flattenSums, isEqualsKey } from "./ops.js";
+import { applyToBoth, everyOffer, asNumbers, flattenSums, isEqualsKey, atomTerm } from "./ops.js";
 import { createCombinePanel } from "./combine-panel.js";
+import { createCoach } from "./coach.js";
 import { flyInto, flyLabel, inkOf } from "./fly.js";
 import { byId as formulaById } from "./formulas.js";
 import { ruleFits } from "./rules.js";
@@ -43,6 +44,9 @@ import * as A from "./ast.js";
 import { shellHTML } from "./shell.js";
 import { mountTooltips, setTip } from "/utils/components/tooltip.js";
 import { heroPaint } from "/utils/components/nav-icons.js";
+const SUBS = "₀₁₂₃₄₅₆₇₈₉";
+/** E_12 → E₁₂: a card's name as it is read, not as it is typed. */
+const pretty = (t) => String(t).replace(/\b([A-Za-z])_(\d+)\b/g, (_, l, d) => l + [...d].map((c) => SUBS[c]).join(""));
 
 /* Where this workspace is mounted. Its own page hands over the whole frame
    under the nav; the workbooks' sidebar hands over a floating panel. Everything
@@ -60,12 +64,18 @@ let keypad = null;
 let cards = [];
 let active = null;
 let combinePanel = null;
+let coach = null;
+/* The free demo (?demo=1 for a visitor without a plan — the guard says so on
+   <html>): the walk-through, then this many problems of their own. */
+const DEMO_PROBLEMS = 3;
+let demoTyped = 0;
+const isDemo = () => document.documentElement.hasAttribute("data-pp-demo-on");
 
 /* ── Saying things ──────────────────────────────────────────────────────── */
 let sayTimer = null;
 function say(text, tone = "") {
   const el = $("#am-say");
-  el.textContent = text || "";
+  el.textContent = pretty(text || "");
   el.className = `am-say${tone ? ` is-${tone}` : ""}`;
   clearTimeout(sayTimer);
   if (text) sayTimer = setTimeout(() => { el.textContent = ""; el.className = "am-say"; }, 4200);
@@ -91,6 +101,50 @@ function solvedElsewhere(asking) {
   return pool;
 }
 
+/* ── Which two moves lead ───────────────────────────────────────────────────
+   A tap can have six legal moves; a child needs two sensible ones. The rest
+   wait behind an arrow (menu.js). The two that lead:
+     · the move the solver would make on this term (solve.js, bestOffers) —
+       real progress on THIS line, never ÷x before −x;
+     · the plain balance move for what was tapped (take it away, divide by it),
+       the step a teacher would write even when it is not the quickest.
+   They look alike and swap places from line to line, so the first chip is
+   never simply "the answer". Calculus, base changes and turning the line
+   round sink to the end: legal, rarely what is wanted. */
+const BALANCE = new Set(["across", "divide", "times"]);
+const LEAN = {
+  elsewhere: 0, substitute: 0, combinewith: 0, fx: 1, branches: 0, angles: 0, zeroproduct: 1, quadfactor: 1, quadsplit: 1,
+  combine: 1, workout: 1, cancel: 2, addfrac: 2, dropzero: 2, root: 2, rootswap: 2, logswap: 2, invert: 2,
+  expand: 3, split: 3, multiply: 3, factor: 3, divide: 4, across: 4, times: 4, both: 5, square: 5, poshenloh: 5,
+  swapterms: 7, grouplike: 7, reorder: 7, swapfactors: 8, swap: 8, flip: 8, degrees: 8,
+  differentiate: 9, integrateit: 9, diffpicked: 9, intpicked: 9, diff: 9, integrate: 9, usub: 9, parts: 9,
+};
+const lean = (o) => o.lean ?? (o.key === "divide" && /÷\s*[A-Za-z]/.test(o.mark || "") ? 7 : LEAN[o.key] ?? 6);   // ÷x: legal, rarely wanted
+const sameMove = (a, b) => a.key === b.key && (a.mark || a.label) === (b.mark || b.label);
+/** A small, steady hash: the same line and tap always order its two the same way. */
+const coin = (text) => { let h = 7; for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0; return (h >>> 3) & 1; };
+
+function rankOffers(card, picked, offers) {
+  const eq = card.equation;
+  let best = [];
+  try {
+    const T = !isEqualsKey(picked) && atomTerm(eq, picked);
+    if (T) best = bestOffers(eq, T.id, { given: card.given });
+  } catch { best = []; }
+  const isBest = (o) => best.some((b) => sameMove(b, o));
+  const order = offers.map((o, i) => ({ o, i, s: (isBest(o) ? 0 : 10) + lean(o) }))
+    .sort((a, b) => a.s - b.s || a.i - b.i).map((x) => x.o);
+  if (order.length < 3) return order;
+  // Make sure one of the two is the balance move, when there is one.
+  let [first, second] = order;
+  if (!BALANCE.has(first.key) && !BALANCE.has(second.key)) {
+    const bal = order.find((o) => BALANCE.has(o.key));
+    if (bal && lean(bal) < 6) second = bal;
+  }
+  const lead = coin(plain(eq) + picked) && BALANCE.has(first.key) !== BALANCE.has(second.key) ? [second, first] : [first, second];
+  return [...lead, ...order.filter((o) => o !== first && o !== second)];
+}
+
 /* ── The menu that follows the picked glyph ─────────────────────────────── */
 function openMenuFor(card) {
   const picked = card.picked;
@@ -113,13 +167,20 @@ function openMenuFor(card) {
       expr: hit.expr || null,
       // Every letter solved on any other card, for the check (matrices are letters too).
       others: Object.fromEntries([...pool].map(([n, h]) => [n, h.expr || A.numberNode(h.value)])),
+      // Leads only from a card this one goes with (another letter shared): an
+      // x = 4 from some other problem is a different x.
+      lean: A.varsIn(hit.card.first).some((v) => v !== hit.name && A.varsIn(card.first).includes(v)) ? 0 : 6,
     }));
 
   const offers = [...moves, ...reach];
   const fits = isEqualsKey(picked) ? formulasFor(card) : [];
   if (fits.length) offers.unshift({ key: "fx", label: "Formulas that fit this equation", hint: "use a formula", mark: "f(x)" });
   if (isEqualsKey(picked) && card.equation.kind === "eq" && cards.some((c) => c !== card && c.equation.kind === "eq")) {
-    offers.unshift({ key: "combinewith", label: "Combine with another equation: add it or take it away", hint: "elimination", mark: "combine with…" });
+    // Leads only when another equation shares a letter with this one — the
+    // pair that goes together; otherwise it waits behind the arrow.
+    const mine = new Set(A.varsIn(card.equation));
+    const partner = cards.some((c) => c !== card && c.equation.kind === "eq" && A.varsIn(c.equation).some((v) => mine.has(v)));
+    offers.unshift({ key: "combinewith", label: "Combine with another equation: add it or take it away", hint: "elimination", mark: "combine with…", lean: partner ? 0 : 9 });
   }
   if (!offers.length) {
     menu.close();
@@ -130,9 +191,9 @@ function openMenuFor(card) {
     return say(card.solved ? "That one is finished." : "Nothing to do with that one — try its sign, or the = .");
   }
 
-  menu.open(offers, () => card.rectFor(picked), (offer) => {
+  menu.open(rankOffers(card, picked, offers), () => card.rectFor(picked), (offer) => {
     if (offer.key === "combinewith") return openCombine(card);
-    if (offer.key === "fx") return menu.open(fits, () => card.rectFor(picked), (f) => useFormula(card, f));
+    if (offer.key === "fx") return menu.open(fits, () => card.rectFor(picked), (f) => useFormula(card, f), { lead: 3 });
     if (offer.letter && offer.fromCard) return carryAcross(card, picked, offer);
     if (offer.needsInput) return offer.op === "eq" ? startOperate(card) : startBothSides(card, offer.op);
     if (offer.cards) return splitInto(card, offer);
@@ -141,7 +202,7 @@ function openMenuFor(card) {
     if (result.refused) return say(`I will not do that — ${result.refused}.`, "no");
     say(result.note, "ok");
     revealCard(card.el);
-  });
+  }, { lead: 2 });
 }
 
 /* A ± is two answers written as one, and sin x = ½ is two angles: each goes on
@@ -691,6 +752,13 @@ function copyLines(src, list, numbers, what) {
 }
 
 /** How much of the canvas the tool bar along its bottom covers. */
+/** How much of the canvas's right edge PrepBot's button covers. */
+function botInset() {
+  const fab = document.getElementById("chat-fab-wrap")?.getBoundingClientRect();
+  const frame = $("#am-canvas")?.getBoundingClientRect();
+  if (!fab || !frame || !fab.width) return 0;
+  return Math.min(140, Math.max(0, frame.right - fab.left + 8));
+}
 function barInset() {
   const bar = $(".am-rail")?.getBoundingClientRect();
   const frame = $("#am-canvas")?.getBoundingClientRect();
@@ -706,7 +774,7 @@ function inkRoom() {
   return Math.max(120, (w - 48) / (canvas.zoom || 1) - CARD_CHROME);
 }
 /** Bring a card into view, clear of the tool bar. */
-const revealCard = (el) => canvas.revealCard(el, { bottomInset: barInset() });
+const revealCard = (el) => canvas.revealCard(el, { bottomInset: barInset(), rightInset: botInset() });
 
 /** Beside `other` on the same line, when there is room across the window for it. */
 function spotBeside(other) {
@@ -877,7 +945,8 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
       // reach under its neighbour. Touching a card brings it to the top of the
       // pile, which is what stops that mattering.
       if (picked) canvas.raise(self.el);
-      if (picked) { openMenuFor(self); hintOnce(); } else menu.close();
+      if (picked) { openMenuFor(self); if (!coach?.touring) hintOnce(); } else menu.close();
+      coach?.onPick(self, picked);
     },
     onChange: (self) => { if (self.picked) openMenuFor(self); else menu.close(); },
     onEdit: (key, self) => startEdit(self, key),
@@ -885,7 +954,7 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
     onCopyLines: copyLines,
     onRename: (want, self) => rename(self, want),
     // Lines pile up under the one being worked: follow them down.
-    onGrow: (self) => requestAnimationFrame(() => { revealCard(self.el); menu.reposition(); }),
+    onGrow: (self) => { requestAnimationFrame(() => { revealCard(self.el); menu.reposition(); }); coach?.onGrow(self); },
     onGesture: (offer, self) => {
       if (offer.cards) return splitInto(self, offer);
       if (offer.needsInput) return offer.op === "eq" ? startOperate(self) : startBothSides(self, offer.op);
@@ -905,19 +974,21 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
   });
 
   cards.push(card);
+  coach?.onCard(card);
   wires?.track(card);
   syncNames();
   canvas.add(card.el);
   countUp();
   if (sources.length) {
-    canvas.revealGroup(card.el, [...(beside ? [beside.el] : []), ...sources.map((c) => c.el)], { bottomInset: barInset() });
+    canvas.revealGroup(card.el, [...(beside ? [beside.el] : []), ...sources.map((c) => c.el)], { bottomInset: barInset(), rightInset: botInset() });
     // built out of the cards it came from, in sight: never just dropped there
     if (fly) flyInto(card.el, sources.map((c) => c.el), { labels: labels ? labels(card) : [] });
     // what was just made is what is worked on next
     active = card;
     for (const c of cards) c.el.classList.toggle("is-active", c === card);
   }
-  else revealCard(card.el);
+  // A new problem: everything in sight if that still reads; else just this one.
+  else if (!(cards.length > 1 && canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset(), least: 0.75 }))) revealCard(card.el);
   return card;
 }
 
@@ -984,11 +1055,19 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
     },
   });
   menu = createMenu(frame);
+  // Escape put the menu away: let go of the glyph that opened it, too.
+  menu.el.addEventListener("am-menu-dismiss", () => { for (const c of cards) c.clearPick(); });
   canvas.onMove(() => menu.reposition());
 
   keypad = createKeypad($("#am-keypad"), {
     relations: "ineq",                // < > ≤ ≥ are real here: they make the line an inequality
     onSubmit: (eq, src, given, find) => {
+      // The free demo: the walk-through and a few problems of your own.
+      if (isDemo() && ++demoTyped > DEMO_PROBLEMS) {
+        closeDrawer();
+        coach?.demoOver();
+        return;
+      }
       addCard(eq, { given, find });
       say(
         given
@@ -1027,6 +1106,34 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
   });
 
   $("#am-add").addEventListener("click", () => openDrawer());
+
+  /* The guides on the canvas (coach.js): a first-visit walk-through, the bulb,
+     "these two go together", and the checked answer at the end. */
+  coach = createCoach({
+    frame,
+    api: {
+      cards: () => cards,
+      active: () => active,
+      say,
+      menuEl: menu.el,
+      closeDrawer,
+      openCombine,
+      removeCard: (c) => c.el.querySelector('[data-act="close"]')?.click(),
+      reveal: (el) => revealCard(el),
+      addProblem: (src) => {
+        try { return addCard(parse(src), {}); } catch { return null; }
+      },
+    },
+  });
+  $("#am-hint")?.addEventListener("click", () => coach.hint());
+  $("#am-tour")?.addEventListener("click", () => coach.startTour());
+  // A demo starts with the walk-through; a first visit is offered it.
+  const demoStart = () => { if (!cards.length) coach.startTour(); };
+  if (isDemo()) setTimeout(demoStart, 900);
+  else {
+    window.addEventListener("pp-demo", () => setTimeout(demoStart, 600), { once: true });
+    setTimeout(() => { if (!isDemo()) coach.welcome(); }, 900);
+  }
   $("#am-golive")?.addEventListener("click", () => liveNow().host());
   // · or × between factors: a choice kept on this machine, applied to every line.
   // Factor fractions automatically — off until it is switched on; kept on this machine.
@@ -1075,7 +1182,7 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
   $("#am-drawer-close").addEventListener("click", () => closeDrawer());
   $("#am-zoom-in").addEventListener("click", () => canvas.zoomBy(1.25));
   $("#am-zoom-out").addEventListener("click", () => canvas.zoomBy(0.8));
-  $("#am-zoom-reset").addEventListener("click", () => canvas.reset());
+  $("#am-zoom-reset").addEventListener("click", () => canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset() }));
   wireFullScreen();
 
   $("#am-work").addEventListener("click", () => {
@@ -1255,7 +1362,7 @@ function wireFullScreen() {
    cover any of that it tucks itself half off the edge, still there to tap. */
 export function botQuiet() {
   if (!canvas) return false;
-  return !!($("#am-drawer")?.classList.contains("is-open") || active?.picked || combinePanel?.isOpen || !menu?.el.hidden);
+  return !!($("#am-drawer")?.classList.contains("is-open") || active?.picked || combinePanel?.isOpen || !menu?.el.hidden || frameEl?.querySelector(".am-coach:not([hidden])"));
 }
 let dockQueued = false;
 function dockBot() {

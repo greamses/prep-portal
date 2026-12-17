@@ -78,12 +78,14 @@ function face(offer) {
   }
   // A move named in words (a formula's name) is written, not typeset: maths
   // setting would run the words together into one long italic product.
-  if (offer.words) {
+  const mark = offer.mark || offer.label;
+  // A mark that is English ("both sides", "combine with…") is words too.
+  const words = offer.words || (/[A-Za-z]{2,}[ …]/.test(mark) && !/[=+^/*()]/.test(mark) ? mark : null);
+  if (words) {
     holder.classList.add("am-move__face--words");
-    holder.textContent = offer.words;
+    holder.textContent = words;
     return holder;
   }
-  const mark = offer.mark || offer.label;
   if (OPS.includes(mark[0]) && mark.length > 1) setPiece(holder, mark[0], mark.slice(1));
   else setPiece(holder, "", mark);
   return holder;
@@ -119,6 +121,13 @@ export function createMenu(host) {
     box.style.top = `${top}px`;
   }
 
+  // Escape puts the menu away (the page clears the pick that opened it).
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || box.hidden) return;
+    hide();
+    box.dispatchEvent(new CustomEvent("am-menu-dismiss", { bubbles: true }));
+  });
+
   function hide() {
     box.hidden = true;
     box.textContent = "";
@@ -133,12 +142,19 @@ export function createMenu(host) {
      * @param getRect where that term is, asked again whenever the canvas moves
      * @param onPick  called with the chosen offer
      */
-    open(offers, getRect, onPick) {
+    open(offers, getRect, onPick, { lead = 0 } = {}) {
       box.textContent = "";
       if (!offers.length) return hide();
 
       anchor = getRect;
-      for (const offer of offers) {
+      /* `lead`: show only the first few — the likeliest moves for this line —
+         and keep the rest behind an arrow. Hiding a single chip behind an arrow
+         costs a tap for nothing, so a list only one longer than the lead is
+         shown whole. */
+      const folded = lead > 0 && offers.length > lead + 1;
+      const shown = folded ? offers.slice(0, lead) : offers;
+      box.classList.toggle("is-folded", folded);
+      for (const offer of shown) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "am-move";
@@ -157,6 +173,21 @@ export function createMenu(host) {
         btn.setAttribute("aria-label", offer.label);
         btn.addEventListener("click", (e) => { e.stopPropagation(); onPick(offer); });
         box.appendChild(btn);
+      }
+      if (folded) {
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "am-move am-move--more";
+        more.textContent = "›";
+        const n = offers.length - lead;
+        more.title = `${n} more move${n === 1 ? "" : "s"}`;
+        more.setAttribute("aria-label", more.title);
+        more.addEventListener("click", (e) => {
+          e.stopPropagation();
+          this.open(offers, getRect, onPick, { lead: 0 });
+          box.querySelectorAll(".am-move")[lead]?.focus({ preventScroll: true });
+        });
+        box.appendChild(more);
       }
 
       box.hidden = false;
