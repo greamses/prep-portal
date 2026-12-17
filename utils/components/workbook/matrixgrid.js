@@ -11,6 +11,9 @@
    Given AX = B (from Algebra Moves) there is a target, and solving is finding
    the hollow point whose solid one lands on it.
 
+   Eigenvectors (a switch) are the lines that stay where they are while the rest
+   of the plane turns: a point on one only slides along it, λ times as far out.
+
      const g = mountMatrixGrid(host, { saved, onChange })
      g.show({ m: [[2, 1], [1, 1]], target: [12, 7], letters: ["x", "y"] })
    ========================================================================== */
@@ -38,10 +41,35 @@ export const det = ([[a, b], [c, d]]) => a * d - b * c;
 export const land = ([[a, b], [c, d]], [x, y]) => [a * x + b * y, c * x + d * y];
 export const solve = (m, [p, q]) => { const D = det(m); return Math.abs(D) < 1e-12 ? null : [(m[1][1] * p - m[0][1] * q) / D, (m[0][0] * q - m[1][0] * p) / D]; };
 
+/** The lines through the middle the matrix keeps:
+      { kind: "two" | "one" | "all" | "none", lines: [{ by: λ, v: [x, y] }] }
+    "all" is a plain scaling, "one" a shear, "none" a turn. */
+export function eigen(m) {
+  const [[a, b], [c, d]] = m, half = (a - d) / 2, mid = (a + d) / 2, disc = half * half + b * c;
+  const size = Math.max(1, ...m.flat().map(Math.abs)), tiny = 1e-9 * size;
+  if (Math.max(Math.abs(b), Math.abs(c), Math.abs(a - d)) < tiny) return { kind: "all", lines: [{ by: a, v: [1, 0] }] };
+  if (disc < -tiny * size) return { kind: "none", lines: [] };
+  const root = disc < tiny * size ? 0 : Math.sqrt(disc);
+  const along = (by) => {
+    const p = [b, by - a], q = [by - d, c];                       // either row of (M − λ) gives it; take the surer
+    return { by, v: whole(Math.hypot(...p) >= Math.hypot(...q) ? p : q) };
+  };
+  return root ? { kind: "two", lines: [along(mid + root), along(mid - root)] } : { kind: "one", lines: [along(mid)] };
+}
+/** The same direction in small whole numbers when it has them, else 1 along and the slope up. */
+function whole([x, y]) {
+  const big = Math.max(Math.abs(x), Math.abs(y));
+  let u = [x / big, y / big];
+  if (u[0] < -1e-9 || (Math.abs(u[0]) < 1e-9 && u[1] < 0)) u = [-u[0], -u[1]];
+  for (let k = 1; k <= 24; k++) if (u.every((n) => Math.abs(n * k - Math.round(n * k)) < 1e-7)) return u.map((n) => Math.round(n * k) + 0);
+  return Math.abs(u[0]) > 1e-9 ? [1, u[1] / u[0]] : u;
+}
+
 const SAME = [[1, 0], [0, 1]];
 const TRY = [
   ["turn", "Turn 90°", [[0, -1], [1, 0]]],
   ["stretch", "Stretch", [[2, 0], [0, 1]]],
+  ["slant", "Stretch on a slant", [[2, 1], [1, 2]]],
   ["shear", "Shear", [[1, 1], [0, 1]]],
   ["flip", "Flip over", [[-1, 0], [0, 1]]],
   ["flat", "Flatten", [[1, 2], [0.5, 1]]],
@@ -55,6 +83,7 @@ export function mountMatrixGrid(host, { saved = null, onChange = () => {} } = {}
   let p = Array.isArray(saved?.p) && saved.p.length === 2 && saved.p.every(Number.isFinite) ? saved.p : [1, 1];
   let target = null, letters = ["x", "y"];
   let t = 1, raf = 0, R = 4, held = null;
+  let eig = saved?.eig === true;
 
   const el = document.createElement("div");
   el.className = "mg";
@@ -63,6 +92,7 @@ export function mountMatrixGrid(host, { saved = null, onChange = () => {} } = {}
     <div class="mg__run">
       <button type="button" class="pp-plain mg__play"></button>
       <input type="range" class="mg__slide" min="0" max="1" step="0.01" value="1" aria-label="From the still grid to the moved one" />
+      <button type="button" class="pp-sticky pp-note-btn mg__eig" data-eig>Eigenvectors</button>
     </div>
     <div class="mg__facts">
       <div class="mg__matrix" role="group" aria-label="The matrix">
@@ -97,9 +127,9 @@ export function mountMatrixGrid(host, { saved = null, onChange = () => {} } = {}
   }
   function label(pos, text, cls) {
     // beside its arrow, on the side away from the other one
-    const size = R * 0.085, up = cls === "is-up";
+    const size = R * 0.085, up = cls === "is-up", above = up || (cls === "is-kept" && pos[0] * pos[1] < 0);   // clear of a line that falls away to the right
     // set at 16 and scaled: a browser piles the letters up when the type itself is under 1
-    const e = s("text", { transform: `translate(${pos[0] + size * (up ? -0.7 : 0.7)} ${-pos[1] + size * (up ? -0.5 : 1)}) scale(${size / 16})`, "font-size": 16, class: `mg__text ${cls}`, "text-anchor": up ? "end" : "start" });
+    const e = s("text", { transform: `translate(${pos[0] + size * (up ? -0.7 : 0.7)} ${-pos[1] + size * (above ? -0.5 : 1)}) scale(${size / 16})`, "font-size": 16, class: `mg__text ${cls}`, "text-anchor": up ? "end" : "start" });
     e.textContent = text;
     return e;
   }
@@ -126,6 +156,11 @@ export function mountMatrixGrid(host, { saved = null, onChange = () => {} } = {}
       s("path", { d: `M${sq.map(at).join("L")}Z`, class: `mg__unit${D < -1e-9 ? " is-over" : ""}` }),
       arrow(land(k, [1, 0]), "is-right"), arrow(land(k, [0, 1]), "is-up"),
     );
+    const kept = eig ? eigen(m) : null;
+    for (const { v } of kept && kept.kind !== "all" ? kept.lines : []) {
+      const far2 = (W * 2) / Math.hypot(...v);
+      svg.append(s("path", { d: line([-v[0] * far2, -v[1] * far2], [v[0] * far2, v[1] * far2]), class: "mg__kept" }));
+    }
     if (target) {
       const r = R * 0.05;
       svg.append(s("circle", { cx: target[0], cy: -target[1], r: r * 1.7, class: "mg__target" }), s("circle", { cx: target[0], cy: -target[1], r: r * 0.5, class: "mg__target is-dot" }));
@@ -145,6 +180,11 @@ export function mountMatrixGrid(host, { saved = null, onChange = () => {} } = {}
       const tip = land(k, v);
       if (Math.hypot(...tip) > R * 0.06) svg.append(label(tip, name, `is-${name}`));
     }
+    for (const { by, v } of kept && kept.kind !== "all" ? kept.lines : []) {
+      // how far it stretches, near where the line leaves the picture
+      const k2 = Math.min((W * 0.86) / Math.abs(v[0] || 1e-9), (R * 0.84) / Math.abs(v[1] || 1e-9));
+      svg.append(label([-v[0] * k2, -v[1] * k2], `×${written(tidy(by))}`, "is-kept"));
+    }
     if (focus) svg.querySelector(`[data-grip="${focus}"]`)?.focus({ preventScroll: true });
   }
   let focus = null;
@@ -162,6 +202,8 @@ export function mountMatrixGrid(host, { saved = null, onChange = () => {} } = {}
     const p3 = document.createElement("p");
     p3.textContent = `The point (${f(p[0])}, ${f(p[1])}) lands on (${f(img[0])}, ${f(img[1])}).`;
     say.append(p1, p2, p3);
+    el.querySelector("[data-eig]").setAttribute("aria-pressed", String(eig));
+    if (eig) for (const text of aboutEigen()) { const q = document.createElement("p"); q.className = "mg__eigsay"; q.textContent = text; p2.before(q); }      // what was asked for comes first
     if (target) {
       const ans = solve(m, target), hit = close(img, target);
       const p4 = document.createElement("p"); p4.className = "mg__goal";
@@ -180,13 +222,30 @@ export function mountMatrixGrid(host, { saved = null, onChange = () => {} } = {}
     play.setAttribute("aria-label", play.dataset.tip);
     slide.value = String(t);
   }
+  /** What the switch adds, in words: the equation λ comes from, each line, and the point if it is on one. */
+  function aboutEigen() {
+    const { kind, lines } = eigen(m), f = (n) => written(tidy(n)), tr = m[0][0] + m[1][1], D = det(m);
+    const part = (n, tail) => (Math.abs(n) < 1e-9 ? "" : ` ${n < 0 ? "−" : "+"} ${tail && Math.abs(Math.abs(n) - 1) < 1e-9 ? "" : f(Math.abs(n))}${tail}`);
+    const out = [`λ²${part(-tr, "λ")}${part(D, "")} = 0`];
+    if (kind === "none") return [...out, "No real answer for λ: every line is turned, so there are no eigenvectors to draw."];
+    if (kind === "all") return [...out, `λ = ${f(lines[0].by)} only, and no line is turned: every direction is an eigenvector.`];
+    const how = (by) => (Math.abs(by) < 1e-9 ? "squashed to the middle" : Math.abs(by - 1) < 1e-9 ? "does not move at all" : Math.abs(by + 1) < 1e-9 ? "flips to the other side" : by < 0 ? `flips over and goes ${f(-by)} times as far` : `goes ${f(by)} times as far`);
+    for (const { by, v } of lines) out.push(`λ = ${f(by)}, along (${f(v[0])}, ${f(v[1])}): ${how(by)}.`);
+    if (kind === "one") out.push("Both answers for λ are the same, and only one line keeps its place.");
+    const on = Math.hypot(...p) > 1e-9 && lines.find(({ v }) => onIt(v, p));
+    if (on) out.push(`The hollow point is on the λ = ${f(on.by)} line, so it stays on that line.`);
+    return out;
+  }
+  const onIt = (v, q) => Math.abs(v[0] * q[1] - v[1] * q[0]) < 1e-6 * Math.hypot(...v) * Math.max(1, Math.hypot(...q));
+  /** Put the hollow point on the first line kept, so there is something to watch. */
+  const ride = () => { const l = eigen(m).lines[0]; if (eig && !target && l) p = Math.max(...l.v.map(Math.abs)) > 6 ? l.v.map((n) => n / Math.max(...l.v.map(Math.abs))) : [...l.v]; };
   /** With the plane squashed on a line through the middle: is the target on that line? */
   const onLine = () => {
     const col = [[m[0][0], m[1][0]], [m[0][1], m[1][1]]].sort((q, r) => Math.hypot(...r) - Math.hypot(...q))[0];
     return Math.abs(col[0] * target[1] - col[1] * target[0]) < 1e-9 && (Math.hypot(...col) > 1e-9 || Math.hypot(...target) < 1e-9);
   };
   const paint = () => { draw(); tell(); };
-  const keep = () => onChange({ m, p });
+  const keep = () => onChange({ m, p, eig });
   function change(next, { size = true } = {}) {
     stop();
     if (next.m) m = next.m.map((r) => r.map(tidyIn));
@@ -240,7 +299,15 @@ export function mountMatrixGrid(host, { saved = null, onChange = () => {} } = {}
   });
   svg.addEventListener("pointermove", (e) => {
     if (!held) return;
-    const q = where(e).map(snap).map((v) => Math.max(-R, Math.min(R, v)));
+    const raw = where(e);
+    let q = raw.map(snap);
+    if (eig && held === "p" && !target) {          // a kept line holds on to the point: its slope may miss every half square
+      for (const { v } of eigen(m).kind === "all" ? [] : eigen(m).lines) {
+        const k = (raw[0] * v[0] + raw[1] * v[1]) / (v[0] ** 2 + v[1] ** 2), on = [v[0] * k, v[1] * k];
+        if (Math.hypot(on[0] - raw[0], on[1] - raw[1]) < R * 0.05 && !onIt(v, q)) q = on;
+      }
+    }
+    q = q.map((v) => Math.max(-R, Math.min(R, v)));
     move(held, q);
     paint();
   });
@@ -274,8 +341,14 @@ export function mountMatrixGrid(host, { saved = null, onChange = () => {} } = {}
     const b = e.target.closest("[data-try]");
     if (b) {
       const pick = TRY.find(([id]) => id === b.dataset.try);
-      change({ m: pick ? pick[2] : SAME });
+      m = pick ? pick[2] : SAME;
+      ride();
+      change({ m });
       if (pick) { t = 0; run(); }
+    } else if (e.target.closest("[data-eig]")) {
+      eig = !eig;
+      ride();
+      change({});
     } else if (e.target.closest("[data-land]")) change({ p: solve(m, target) });
   });
 

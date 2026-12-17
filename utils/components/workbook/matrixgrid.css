@@ -16,6 +16,13 @@
 .mg__head, .mg__arrow circle { fill: var(--c); }
 .mg__text { font-family: var(--font-mono); font-weight: 600; paint-order: stroke; stroke: var(--surface-primary); stroke-width: 4; pointer-events: none; }
 .mg__text.is-right { fill: var(--right); }
+.mg { --kept: #7a4fc0; }
+[data-theme="dark"] .mg { --kept: #c3a2f5; }
+.mg__kept { fill: none; stroke: var(--kept); stroke-width: 3; }
+.mg__text.is-kept { fill: var(--kept); }
+.mg__eigsay { color: var(--kept); }
+.mg__eig { flex: none; }
+.mg__eig[aria-pressed="false"] { opacity: 0.6; }
 .mg__text.is-up { fill: var(--up); }
 .mg__trail { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 4 5; opacity: 0.55; }
 .mg__image { fill: var(--ink); }
