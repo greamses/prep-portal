@@ -5,8 +5,15 @@
 .cb-key[hidden] { display: none; }
 .cb-part[aria-pressed="true"] { background: #fde68a; }
 @media (max-width: 759px) { .cb.is-driving .cb-key { width: 2rem; } }
-.mk-shelf { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.35rem; margin-bottom: 0.8rem; }
-.mk-project { width: auto; min-width: 0; height: 3rem; padding: 0.25rem; }
+.mk-shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem 0.45rem; margin-bottom: 0.9rem; }
+.mk-slot { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+.mk-slot span { font: 600 0.68rem/1.25 "JetBrains Mono", monospace; text-align: center; overflow-wrap: anywhere; }
+.mk-project { width: 100%; min-width: 0; height: 3.4rem; padding: 0.3rem; }
+.mk-grades { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 0.5rem; }
+.mk-grade { min-width: 0; height: 2.2rem; padding: 0; border: 0; background: rgba(42, 39, 35, 0.07); color: var(--ink); font: 700 0.78rem "JetBrains Mono", monospace; letter-spacing: 0; }
+.mk-grade:hover { background: rgba(42, 39, 35, 0.14); }
+.mk-grade[aria-pressed="true"] { background: #fde68a; }
+.mk-card .mk-about { margin-bottom: 0.6rem; }
 .mk-project svg { display: block; width: 100%; height: 100%; }
 .mk-keys { display: contents; }
 .mk-keys .cb-key { touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -166,10 +173,10 @@
 
 /* Plan, Cut, Build: three places to work */
 .mk-places { display: flex; margin-right: 0.5rem; }
-.mk-place { height: 2.2rem; padding: 0 0.7rem; border: 0; background: rgba(42, 39, 35, 0.07); color: var(--ink); font: 700 0.8rem "JetBrains Mono", monospace; letter-spacing: 0; white-space: nowrap; }
+.mk-place { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border: 0; background: rgba(42, 39, 35, 0.07); color: var(--ink); font: 700 0.8rem "JetBrains Mono", monospace; letter-spacing: 0; white-space: nowrap; }
 .mk-place:hover { background: rgba(42, 39, 35, 0.14); }
-.mk-place[aria-pressed="true"] { background: #fde68a; }
-.mk-tocard { display: none; background: #bfe3c0; }
+.mk-places .mk-place.mk-place[aria-pressed="true"] { background: #fde68a; }
+.mk-tocard { display: none; width: auto; padding: 0 0.7rem; background: #bfe3c0; }
 .mk-tocard:hover { background: #a9d6ab; }
 .cb.is-planning .mk-tocard { display: block; }
 .cb.is-driving .mk-places { display: none; }
@@ -193,6 +200,8 @@
 .mk-draw[aria-pressed="true"] { background: #fde68a; }
 @media (max-width: 759px) {
   .cb-keys { flex-wrap: wrap; justify-content: center; }
+  .mk-desk .cb-keys { gap: 0.25rem 0.1rem; padding-left: 0.5rem; padding-right: 0.5rem; }
+  .mk-places { margin-right: 0.25rem; }
   .mk-drawers { grid-template-columns: repeat(7, 2.4rem); gap: 0.2rem; }
   .mk-draw { width: 2.4rem; height: 2.2rem; }
   .mk-sizes form { padding: 0.5rem 0.8rem; }

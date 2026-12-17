@@ -148,6 +148,10 @@ const spokes = (fill, y = 1.6, h = 4.4, w = 2.8) =>
 
 Object.assign(UI, {
   /* moving about */
+  /* a plan: a sheet with a drawing on it, and the pencil */
+  blueprint: svg(r(2.4, 3.4, 17, 17.2, PAPER, 1.8) + r(5.4, 6.6, 8, 2.2, "#fff", 1.1) + r(5.4, 6.6, 2.2, 10.6, "#fff", 1.1) + r(5.4, 15, 6, 2.2, "#fff", 1.1) + bar(12.6, 17.4, 20.4, 7.6, 3.6, GOLD) + dot(11.9, 18.3, 1.3, LOUD)),
+  scissors: svg(bar(7.4, 16.2, 17.6, 3.4, 3, QUIET) + bar(16.6, 16.2, 6.4, 3.4, 3, PAPER) + dot(12, 10.2, 1.3, "#fff") + dot(6.6, 17.8, 4.2, LOUD) + dot(6.6, 17.8, 1.9, "#fff") + dot(17.4, 17.8, 4.2, LOUD) + dot(17.4, 17.8, 1.9, "#fff")),
+  hammer: svg(bar(5, 20, 14, 9, 3.6, GOLD) + `<g transform="rotate(40 14.6 7.6)">` + r(7.6, 4.2, 14, 6.4, PAPER, 1.4) + r(6, 3.4, 3.4, 8, QUIET, 1.2) + "</g>"),
   arrowUp: svg(arrow(0)),
   arrowRight: svg(arrow(90)),
   arrowDown: svg(arrow(180)),

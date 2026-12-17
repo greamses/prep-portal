@@ -4,7 +4,7 @@
 import { UI } from "/utils/components/ui-icons.js";
 import { $ } from "../../shared/shell.js";
 import { planOf } from "./plan.js";
-import { PROJECTS, looker } from "./projects.js";
+import { GRADES, PROJECTS, looker } from "./projects.js";
 import { extent, hang } from "./world.js";
 
 /* any tool that can do it will do: this only says which does it best */
@@ -13,7 +13,9 @@ const best = (say) => [[/\b[Gg]lue (it|the|one|them|on)\b|blobs of glue/, "Glue 
 /* k: { stage, look, world(), state, keep, plan(project, piece) } */
 export function createMaps(k) {
   const pictures = new Map(), at = new Map(); // what has been drawn already; each project's step
-  let view = "map", seen = "", asked = null;
+  let view = "map", seen = "", asked = null, grade = "4"; // the band of school years on the shelf
+  try { grade = localStorage.getItem("maker-grade") || grade; } catch { /* not kept */ }
+  if (!GRADES.some((g) => g.id === grade)) grade = "4";
   const now = () => PROJECTS.find((p) => p.id === k.state().project);
   const standing = (p) => { const w = p.model(); hang(w); return w; };
 
@@ -63,8 +65,10 @@ export function createMaps(k) {
     const p = now(), box = $("card");
     document.querySelector(".cb").classList.toggle("has-map", !!p);
     if (!p) {
-      box.innerHTML = `<p>Build anything you like with the tools and parts on the left. Or pick a picture map to follow.</p>
-        <div class="mk-shelf">${PROJECTS.map((q) => `<button type="button" class="pp-plain mk-project" data-project="${q.id}" aria-label="${q.title}" data-tip="${q.title}">${q.svg}</button>`).join("")}</div>`;
+      box.innerHTML = `<p>Build anything you like with the tools and parts on the left. Or pick a picture map for your grade.</p>
+        <div class="mk-grades" role="group" aria-label="Grades">${GRADES.map((g) => `<button type="button" class="pp-plain mk-grade" data-grade="${g.id}" aria-pressed="${g.id === grade}" aria-label="Grades ${g.name.replace("–", " to ")}">${g.name}</button>`).join("")}</div>
+        <p class="mk-about"><b>Grades ${GRADES.find((g) => g.id === grade).name}.</b> ${GRADES.find((g) => g.id === grade).about}.</p>
+        <div class="mk-shelf">${PROJECTS.filter((q) => q.grade === grade).map((q) => `<div class="mk-slot"><button type="button" class="pp-plain mk-project" data-project="${q.id}" aria-label="${q.title}" data-tip="${q.does}">${q.svg}</button><span aria-hidden="true">${q.title}</span></div>`).join("")}</div>`;
       return;
     }
     const b = looker(k.world(), p.pieces), ticks = p.steps.map((s) => !!s.done(b)), n = Math.min(at.get(p.id) ?? Math.max(0, ticks.indexOf(false)), p.steps.length - 1), st = p.steps[n], all = ticks.every(Boolean);
@@ -72,7 +76,7 @@ export function createMaps(k) {
     const waiting = `<div class="mk-picture is-waiting" id="picture" data-tip="Tap to see it big"></div>`;
     box.innerHTML = `<div class="cb-pcard">
       <div class="cb-pcard__top"><button type="button" class="pp-plain cb-pback" id="pback" aria-label="All the picture maps" data-tip="All the picture maps">${UI.chevronLeft(20)}</button><h3>${p.title}</h3></div>
-      <p>${p.does}</p>
+      <p><b>Grades ${GRADES.find((g) => g.id === p.grade).name}.</b> ${p.does}</p>
       <div class="cb-pviews" role="group" aria-label="How to show it">${key('data-pview="map"', UI.layers, "Picture map: every part and where it goes", view === "map")}${key('data-pview="cards"', UI.shapes, "The card pieces to cut", view === "cards")}${key('data-pview="photo"', UI.image, "Picture of it finished", view === "photo")}${key('data-pview="guide"', UI.steps, "Build it one picture at a time", view === "guide")}</div>
       ${view === "map" ? `${waiting}<ol class="mk-legend">${p.map.map((m) => `<li><b>${m.name}.</b> ${m.where}</li>`).join("")}</ol>` : ""}
       ${view === "photo" ? `${waiting}<p>You need card, ${p.needs}.</p>` : ""}
@@ -89,11 +93,13 @@ export function createMaps(k) {
   }
   $("card").addEventListener("click", (e) => {
     const t = (q) => e.target.closest(q), p = now();
-    if (t("[data-project]")) { k.state().project = t("[data-project]").dataset.project; view = "map"; } else if (t("#pback")) { k.state().project = null; k.plan(null); } else if (t("[data-pview]")) view = t("[data-pview]").dataset.pview;
+    if (t("[data-grade]")) { grade = t("[data-grade]").dataset.grade; try { localStorage.setItem("maker-grade", grade); } catch { /* not kept */ } draw(); return void $("card").querySelector(`[data-grade="${grade}"]`).focus({ preventScroll: true }); }
+    if (t("[data-project]")) { k.state().project = t("[data-project]").dataset.project; view = "map"; } else if (t("#pback")) { grade = p.grade; k.state().project = null; k.plan(null); } else if (t("[data-pview]")) view = t("[data-pview]").dataset.pview;
     else if (t("[data-gstep]")) { const b = looker(k.world(), p.pieces), first = p.steps.findIndex((s) => !s.done(b)); at.set(p.id, Math.max(0, Math.min(p.steps.length - 1, (at.get(p.id) ?? Math.max(0, first)) + +t("[data-gstep]").dataset.gstep))); } else if (t("[data-plan]")) { k.plan(p.id, t("[data-plan]").dataset.plan); } else if (t("#picture")) return big();
     else return;
     k.keep();
     draw();
+    if (t("[data-project]") || t("#pback")) k.turned?.();
   });
   function big() {
     const from = $("picture");

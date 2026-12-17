@@ -4,7 +4,9 @@
    planned drives by the same rules. Nothing here knows about the screen.
    Lengths are centimetres, masses kilograms, forces newtons. */
 import { simulate, setSupplies } from "../../circuit-bench/js/circuit.js";
-import { KINDS, add, along, dot, extent, holesOf, inside, into, lowest, massOf, meshes, overPulley, roundOf, sub, threaded, turn, unit, whole } from "./world.js";
+import { CARD } from "./cut.js";
+import { KINDS, add, along, dot, extent, facesOf, holesOf, inside, into, lowest, massOf, meshes, overPulley, roundOf, sub, threaded, turn, unit, whole } from "./world.js";
+import { cart, lamp, stand } from "./plain.js";
 import { drone, robot } from "./robotics.js";
 import { holds, isTape, kept, peeled } from "./tapes.js";
 
@@ -13,6 +15,7 @@ const of = (w, id) => w.items.find((t) => t.id === id);
 /* ── the circuit ─────────────────────────────────────────────────
    Every terminal is a column of a breadboard of its own, so the Circuit Bench's solver can
    say what flows. closed: switch id → true, or 1 / −1 for an up-and-down switch. */
+const FULL = 0.075; // amps through one bulb on one battery, at its brightest
 const bared = (w) => w.items.filter((t) => t.kind === "wire" && t.ends.every((e) => e.t) && t.bare.every(Boolean));
 export function flow(w, closed = {}, probe = null) { // probe: [red, black], two terminals [thing, name] with a multimeter between them → volts
   const cells = w.items.filter((t) => t.kind === "battery"), cols = new Map(), used = new Map(), nothing = { short: false, motors: {}, bulbs: {} };
@@ -38,8 +41,8 @@ export function flow(w, closed = {}, probe = null) { // probe: [red, black], two
   if ([...cols.values()].some((c) => c > 30)) return nothing;
   const r = simulate(parts, new Set(), {});
   if (r.short) return { ...nothing, short: true };
-  const level = (id) => { const l = r.loads.get(id); return l ? l.spin ?? l.level ?? l.power ?? 0 : 0; };
-  return { short: false, ...(probe ? { volts: r.dmms.get("probe") || 0 } : {}), motors: Object.fromEntries(w.items.filter((t) => t.kind === "motor").map((t) => [t.id, level(t.id)])), bulbs: Object.fromEntries(w.items.filter((t) => t.kind === "bulb").map((t) => [t.id, level(t.id)])) };
+  const level = (id) => r.loads.get(id)?.spin ?? 0, glow = (id) => Math.min(1, Math.abs(r.loads.get(id)?.current || 0) / FULL); // (a bulb has no spin: its current is what lights it)
+  return { short: false, ...(probe ? { volts: r.dmms.get("probe") || 0 } : {}), motors: Object.fromEntries(w.items.filter((t) => t.kind === "motor").map((t) => [t.id, level(t.id)])), bulbs: Object.fromEntries(w.items.filter((t) => t.kind === "bulb").map((t) => [t.id, glow(t.id)])) };
 }
 /** Switched on every way there is: what is to be said of the wires, for one motor. */
 export function judge(w, motor) {
@@ -77,14 +80,20 @@ function train(w, A, motor) {
   return { speed, axis };
 }
 
-/** What is this? → { type: "truck" | "crane" | "motor" | null, why: [what is wrong], … } */
+/** What is this? → { type: "truck" | "crane" | "hoist" | "motor" | "cart" | "lamp" | "stand" | null, why: [what is wrong], … } */
 export function study(w) {
   const things = w.items.filter((t) => t.p), A = anatomy(w), why = [];
   if (!things.length) return { type: null, why: ["There is nothing on the table yet."] };
   const motors = things.filter((t) => t.kind === "motor"), live = motors.map((m) => ({ id: m.id, ...judge(w, m.id), ...train(w, A, m.id) }));
   const board = (make) => make(w, A, (t) => isBoxed(w, things, t));
-  return board(robot) || board(drone) || winch(w, A, live) || truck(w, A, live) || (motors.length ? { type: "motor", why: live.filter((m) => m.why).map((m) => m.why).concat(why), motors: live } : { type: null, why: [things.some((t) => roundOf(t) && t.piece.holes.length) ? "Nothing can roll yet. Wheels go on an axle, and the axle turns in a straw that is glued to something." : things.length < 3 ? "There is not much here to try out yet." : "Nothing here moves by itself. Wheels on axles will roll, and a motor with a battery will turn things."] });
+  const k = { hull, isBoxed, roundOf, flow, spots: placesOf }, rolls = () => { const t = truck(w, A, live); return t?.type === "truck" && !motors.length ? { ...cart(w, t, k), round: roundOf } : t; };
+  return board(robot) || board(drone) || winch(w, A, live) || rolls() || (!motors.length && (lamp(w, k) || (!lying(things) && stand(w, k)))) || (motors.length ? { type: "motor", why: live.filter((m) => m.why).map((m) => m.why).concat(why), motors: live } : { type: null, why: [things.some((t) => roundOf(t) && t.piece.holes.length) ? "Nothing can roll yet. Wheels go on an axle, and the axle turns in a straw that is glued to something." : things.length < 3 ? "There is not much here to try out yet." : "Nothing here moves by itself. Wheels on axles will roll, and a motor with a battery will turn things."] });
 }
+
+/* rounds with a hole lying about, on no axle: somebody is on the way to wheels */
+const lying = (things) => things.some((t) => roundOf(t) && t.piece.holes.length) && things.some((t) => t.kind === "skewer" || t.kind === "straw");
+const placesOf = (t) => corners(t).length && (t.kind === "card" ? footing(t) : corners(t).map(([x, z]) => [x, lowest([t]), z]));
+const footing = (t) => facesOf(t).flatMap((f) => f.poly.flatMap(([x, z]) => [-CARD / 2, CARD / 2].map((y) => add(t.p, turn(t.q, add(f.o, turn(f.q, [x, y, z])))))));
 
 function truck(w, A, live) {
   const wheels = w.items.filter((t) => t.p && roundOf(t) && t.piece.holes.length), axles = new Map(), why = [], stuck = [];
@@ -108,6 +117,7 @@ function truck(w, A, live) {
   const set = along(w, A.bodies.get(body)[0].id), low = lowest(set), ids = new Set(set.map((t) => t.id)), fast = kept(w, A.bodies.get(body)[0].id);
   for (const a of on) { const r = a.wheels.map((t) => roundOf(t)); a.r = Math.min(...r.map((x) => x.r)); a.rough = Math.max(...r.map((x) => x.rough)); a.tyre = a.wheels.every((t) => t.tyre); a.down = a.c[1] - a.r < low + 0.35 + a.rough; a.wide = a.wheels.length; }
   const down = on.filter((a) => a.down);
+  if (!down.length && on.length < 2 && live.length) return null; // one axle held up high, with a motor: a big wheel, not a truck on its back
   if (!down.length) return { type: null, why: ["Its wheels are in the air. Turn it over, so that it stands on them."] };
   // it is driven toward the right-hand side of the table
   const d0 = down[0].d, way = unit(d0[2] < 0 ? [d0[0], 0, d0[2]].map((x) => -x) : [d0[0], 0, d0[2]]), ahead = [way[2], 0, -way[0]];
@@ -177,7 +187,7 @@ function winch(w, A, live) {
   if (at[1] < 6) why.push("The pulley is too low to lift anything. Build the arm higher up.");
   const arm = feet.length ? edgeOut(feet, at) : 1;
   if (arm < 0.5) why.push("The string comes down on the crane's own foot. Reach further out.");
-  return { type: "crane", A, why, string: s, hook, set, base: baseSet, head: headSet, pin, at, feet, falls: KINDS[hook.kind].falls, motor, spool, mass, whole: com(baseSet), top: com(headSet), ready: !!motor && !motor.why && at[1] >= 6 && why.length === 0 };
+  return { type: bolt ? "crane" : "hoist", A, why, string: s, hook, set, base: baseSet, head: headSet, pin, at, feet, falls: KINDS[hook.kind].falls, motor, spool, mass, whole: com(baseSet), top: com(headSet), ready: !!motor && !motor.why && at[1] >= 6 && why.length === 0 };
 }
 const inBody = (w, A, b, t) => A.find(t.id) === b;
 const boltWay = (w, j) => { const t = of(w, j.a); return turn(t.q, holeWay(t)); };

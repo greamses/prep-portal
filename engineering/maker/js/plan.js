@@ -26,7 +26,7 @@ export function planOf(p) {
   } else if (p.two) {
     const c = outlinesOf(p).map((l) => l.reduce((a, q) => [a[0] + q[0] / l.length, a[1] + q[1] / l.length], [0, 0]));
     c.forEach((q) => { s.push(`<path d="M${n(q[0])} ${n(q[1])}h${n(p.r)}" stroke="${INK}" stroke-width="${n(size * 0.005)}"/><circle cx="${n(q[0])}" cy="${n(q[1])}" r="${n(size * 0.008)}" fill="${INK}"/>`); text(q[0], q[1] + p.r * 0.55, `r ${p.r}`); });
-    words = `Two circles, each with a radius of ${p.r} cm.`;
+    words = p.one ? `A circle with a radius of ${p.r} cm.` : `Two circles, each with a radius of ${p.r} cm.`;
   } else if (p.tube) {
     for (let k = 0; k < 4; k++) size_([(k - 2) * p.w, y1], [(k - 1) * p.w, y1], p.w, f * 0.6);
     size_([x1, y1], [x1, y0], p.h, f * 0.6);

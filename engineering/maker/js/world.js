@@ -151,8 +151,10 @@ export function threaded(w) {
 }
 /* a round of card with only the rod through it grips it and turns with it; the side of a box stays where it is */
 function fixedElsewhere(w, id, rod) {
-  const seen = new Set([id]), todo = [id];
+  const seen = new Set([id]), todo = [id], own = w.items.find((q) => q.id === id);
   while (todo.length) { const x = todo.pop(); for (const j of w.joints) if (j.a === x || j.b === x) { const o = j.a === x ? j.b : j.a; if (o === rod || j.k === "bolt") continue; if (!seen.has(o)) { seen.add(o); todo.push(o); } } }
+  // seats and the like glued to a round go round with it, as long as none of them is held by anything else
+  if (seen.size > 1 && own && roundOf(own)) { const g = [...seen].map((x) => w.items.find((q) => q.id === x)); if (g.every((t) => t?.p && (t.kind === "card" || KINDS[t.kind].load || KINDS[t.kind].hole)) && !g.some((t) => t !== own && t.kind === "card" && t.piece.holes.length && !roundOf(t)) && lowest(g) > 0.1) return false; }
   return [...seen].some((x) => { const t = w.items.find((q) => q.id === x); return x !== id && !(t && (KINDS[t.kind]?.hole || roundOf(t))); }) || !!(w.items.find((q) => q.id === id)?.piece?.faces.length > 1);
 }
 /** Gears whose teeth meet: [{ a, b }]; and near misses: { a, b, gap } */

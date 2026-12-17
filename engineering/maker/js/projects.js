@@ -5,23 +5,10 @@
    pieces: card to cut, with the plan of each. model(): the finished thing, standing on the table,
    its ids being the names used below. map: numbered parts, where they go. steps: one way to
    build it, `show` what is there by then, `done(look)` whether the bench has got that far. */
-import { outlinesOf } from "./cut.js";
-import { perfect } from "./draft.js";
-import { pieceFrom } from "./cuts.js";
+import { FLIP, HALF, card, part, wire } from "./kit.js";
+import { MORE } from "./shelf.js";
 import { STILL, about, sizes, roundOf, threaded, touch } from "./world.js";
 import { holds } from "./tapes.js";
-
-const HALF = Math.PI / 2;
-/** The piece of card a plan would give if it were drawn and cut without a mistake. */
-export function made(plan, hole = false) {
-  const { piece } = pieceFrom(outlinesOf(plan)[0], { strokes: plan.two ? [] : perfect(plan), gone: [] });
-  if (hole) piece.holes.push({ x: 0, z: 0, f: 0 });
-  return piece;
-}
-const card = (id, plan, p, q = STILL, more = {}) => { const piece = made(plan, more.hole); return { id, kind: "card", piece, up: piece.folds.map(() => true), p, q, ...(more.tyre ? { tyre: true } : {}) }; };
-const part = (id, kind, p, q = STILL) => ({ id, kind, p, q });
-const wire = (id, hex, a, b) => ({ id, kind: "wire", hex, ends: [{ t: a }, { t: b }], bare: [true, true] });
-const FLIP = about([0, 0, 1], Math.PI);
 
 const truckPieces = {
   chassis: { name: "Chassis", plan: { w: 17, d: 6.4 } },
@@ -266,4 +253,10 @@ const DRONE = {
     { say: "Press the play key. Switch it on and push the left stick up.", show: [], done: (b) => b.done("drone") },
   ],
 };
-export const PROJECTS = [TRUCK, CRANE, ROBOT, DRONE];
+/** The school years, as bands: what is asked of the hands and the head grows with them. */
+export const GRADES = [
+  { id: "1", name: "1–3", about: "Card and glue" }, { id: "4", name: "4–6", about: "Folding, bulbs and motors" },
+  { id: "7", name: "7–9", about: "Gears, loads and balance" }, { id: "10", name: "10–12", about: "Gearboxes, programs and flight" },
+];
+Object.assign(TRUCK, { grade: "7" }); Object.assign(CRANE, { grade: "7" }); Object.assign(ROBOT, { grade: "10" }); Object.assign(DRONE, { grade: "10" });
+export const PROJECTS = [TRUCK, CRANE, ROBOT, DRONE, ...MORE];

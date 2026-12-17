@@ -4,7 +4,7 @@
      { w, d }                 a flat sheet, w along, d across
      { w, d, h, net: true }   a box cut flat: its middle and four sides (h) to fold up
      { w, h, tube: true }     a square tube cut flat: four panels side by side, each w wide
-     { r, two: true }         two circles */
+     { r, two: true }         two circles ({ r, two: true, one: true }: just one) */
 
 export const CARD = 0.3; // how thick the cardboard is
 
@@ -24,6 +24,7 @@ const rect = (x, z) => [[-x, -z], [x, -z], [x, z], [-x, z]];
 
 /** The lines to cut for a piece, each a closed loop of points on the sheet. */
 export function outlinesOf(p) {
+  if (p.one) return [ring(0, 0, p.r)];
   if (p.two) { const gap = Math.max(3.4, p.r + 0.7); return [ring(-gap, 0, p.r), ring(gap, 0, p.r)]; }
   if (p.tube) return [rect(p.w * 2, p.h / 2)];
   if (!p.net) return [rect(p.w / 2, p.d / 2)];

@@ -6,9 +6,14 @@ import { $ } from "../../shared/shell.js";
 import { COURSE, GOLD, design, sameDesign } from "./course.js";
 import { holesOf, roundOf } from "./world.js";
 
-const KIND = { truck: ["hurdle", "hurdles", "Hurdle course"], crane: ["job", "jobs", "Crane jobs"], motor: ["test", "tests", "Motor tests"], robot: ["pad", "pads", "Robot maze"], drone: ["stage", "stages", "Flight test"] };
-const HEAVY = { truck: `${GOLD * 100} g`, drone: "the 50 g weight" }; // what it takes for gold
+const KIND = { truck: ["hurdle", "hurdles", "Hurdle course"], crane: ["job", "jobs", "Crane jobs"], hoist: ["lift", "lifts", "Winch jobs"], motor: ["test", "tests", "Motor tests"], cart: ["test", "tests", "Push tests"], lamp: ["test", "tests", "Lamp tests"], stand: ["test", "tests", "Strength tests"], robot: ["pad", "pads", "Robot maze"], drone: ["stage", "stages", "Flight test"] };
+const HEAVY = { truck: `${GOLD * 100} g`, drone: "the 50 g weight", stand: "1 kg", hoist: "400 g" };
+const RICHER = { stand: "Put 1 kg on it before you shake it, for a gold badge.", hoist: "Fit the hook that has a pulley and lift 400 g for a gold badge." }; // what it takes for gold
 const PICTURE = {
+  hoist: `<path d="M30 70h28v6H30zM38 34h8v36h-8zM32 28h40v7H32z" fill="#fff"/><path d="M66 35v12" stroke="#fff" stroke-width="3"/><path d="M59 47h14l-2 12H61z" fill="#2a2723" stroke="#fff" stroke-width="3"/>`,
+  cart: `<path d="M26 40h40v18H26z" fill="#fff"/><path d="M66 42l10-13" stroke="#fff" stroke-width="4"/><circle cx="36" cy="62" r="7" fill="#2a2723" stroke="#fff" stroke-width="3"/><circle cx="57" cy="62" r="7" fill="#2a2723" stroke="#fff" stroke-width="3"/>`,
+  lamp: `<path d="M50 25a16 16 0 0 1 9 29v6H41v-6a16 16 0 0 1 9-29z" fill="#fff"/><path d="M42 63h16v5H42zM45 70h10v4H45z" fill="#fff"/><path d="M45 46l5-5 5 5v12" fill="none" stroke="#2a2723" stroke-width="2.5"/>`,
+  stand: `<path d="M26 47h48v7H26zM31 54h8v18h-8zM61 54h8v18h-8z" fill="#fff"/><path d="M41 47l3-16h12l3 16z" fill="#2a2723" stroke="#fff" stroke-width="3"/>`,
   truck: `<path d="M26 45h28v15H26z" fill="#fff"/><path d="M57 40h10l7 11v9H57z" fill="#fff"/><circle cx="37" cy="63" r="6" fill="#2a2723" stroke="#fff" stroke-width="3"/><circle cx="64" cy="63" r="6" fill="#2a2723" stroke="#fff" stroke-width="3"/>`,
   crane: `<path d="M30 70h24v6H30zM38 34h8v36h-8zM26 28h48v7H26z" fill="#fff"/><path d="M68 35v14" stroke="#fff" stroke-width="3"/><path d="M62 49h12v10H62z" fill="#2a2723" stroke="#fff" stroke-width="3"/>`,
   robot: `<path d="M50 24v8" stroke="#fff" stroke-width="3"/><circle cx="50" cy="24" r="3.5" fill="#fff"/><path d="M33 32h34v24H33z" fill="#fff"/><circle cx="43" cy="43" r="4.5" fill="#2a2723"/><circle cx="57" cy="43" r="4.5" fill="#2a2723"/><path d="M29 59h42v7H29z" fill="#fff"/><circle cx="38" cy="69" r="6" fill="#2a2723" stroke="#fff" stroke-width="3"/><circle cx="62" cy="69" r="6" fill="#2a2723" stroke="#fff" stroke-width="3"/>`,
@@ -24,16 +29,18 @@ export function badge(b, kind = "truck") {
 /** A saved project's picture, with its badge pinned on. */
 export const pinned = (svg, kind, gold) => `<span class="mk-pinned">${svg}<i>${badge({ kind, gold })}</i></span>`;
 
-/* k: { state(), keep(), say, again(), leave(), save(), go(place), changed() } */
+/* k: { state(), tag() (what the open picture map is of), keep(), say, again(), leave(), save(), go(place), changed() } */
 export function createCourse(k) {
   let kind = null, at = 0, run = null; // what is being tried, how many are behind it, and whether it is under way
-  const guess = (s) => (s.items.some((t) => t.kind === "driver") ? "robot" : s.items.some((t) => t.kind === "pilot") ? "drone" : s.items.some((t) => t.kind === "string") ? "crane" : s.items.some((t) => t.p && roundOf(t) && holesOf(t).length) ? "truck" : s.items.some((t) => t.kind === "motor") ? "motor" : "truck");
+  const guess = (s) => (s.items.some((t) => t.kind === "driver") ? "robot" : s.items.some((t) => t.kind === "pilot") ? "drone" : s.items.some((t) => t.kind === "string") ? (s.joints.some((j) => j.k === "bolt") ? "crane" : "hoist") : k.tag() || (s.items.some((t) => t.p && roundOf(t) && holesOf(t).length) ? (s.items.some((t) => t.kind === "motor") ? "truck" : "cart") : s.items.some((t) => t.kind === "motor") ? "motor" : s.items.some((t) => t.kind === "bulb") ? "lamp" : s.items.some((t) => t.kind === "card") ? "stand" : null));
   /** The badge this thing has now: one that was won is lost if the design has been changed since. */
   const now = () => { const b = k.state().badge; return b ? { ...b, good: sameDesign(b.design, design(k.state())) } : null; };
   function draw() {
-    const s = k.state(), b = now(), racing = run && !run.yard, what = racing ? kind : b?.good ? b.kind : guess(s), list = COURSE[what], [one, many, title] = KIND[what], behind = racing ? at : b?.good ? list.length : 0;
+    const s = k.state(), b = now(), racing = run && !run.yard, what = racing ? kind : b?.good ? b.kind : guess(s);
+    if (!what) return void ($("course").innerHTML = `<p class="mk-gold">Whatever you make has tests to get through. They show here once you open a picture map or put something on the bench.</p>`);
+    const list = COURSE[what], [one, many, title] = KIND[what], behind = racing ? at : b?.good ? list.length : 0;
     $("course").innerHTML = `<div class="mk-badge">${badge(b?.good ? b : null, what)}<p>${b?.good ? `<b>${b.gold ? "Gold badge" : "Badge earned"}</b>${b.load ? ` Carried ${b.load * 100} g.` : ""} It is saved with the project.` : b ? "<b>Changed since its badge</b> This is a new design now. Try it again to earn it back." : `<b>${title}</b> Get through all ${list.length} ${many} in one go to earn the badge.`}</p></div>
-      <ol class="cb-challenges">${list.map((q, i) => `<li class="${i < behind ? "is-done" : racing && i === behind ? "is-next" : ""}"><b>${q.name}</b> <span>${q.tests}</span></li>`).join("")}</ol>${HEAVY[what] && !b?.gold ? `<p class="mk-gold">Carry ${HEAVY[what]} all the way for a gold badge.</p>` : ""}`;
+      <ol class="cb-challenges">${list.map((q, i) => `<li class="${i < behind ? "is-done" : racing && i === behind ? "is-next" : ""}"><b>${q.name}</b> <span>${q.tests}</span></li>`).join("")}</ol>${HEAVY[what] && !b?.gold ? `<p class="mk-gold">${RICHER[what] || `Carry ${HEAVY[what]} all the way for a gold badge.`}</p>` : ""}`;
   }
   const shut = () => { $("report").hidden = true; $("report").innerHTML = ""; };
   const key = (id, icon, name) => `<button type="button" class="pp-plain cb-key" data-do="${id}" aria-label="${name}" data-tip="${name}">${icon(24)}</button>`;
@@ -64,7 +71,7 @@ export function createCourse(k) {
         k.changed();
         const all = `all ${at} ${KIND[e.done][1]}`;
         k.say(`It got through ${all}.`, "good");
-        open(`<div class="mk-won">${badge(s.badge)}<div><h2>${gold ? "Gold badge" : "Badge earned"}</h2><p>Your design got through ${all}${time ? ` in ${time} seconds` : ""}${e.load ? `, carrying ${e.load * 100} g` : ""}.</p>${HEAVY[e.done] && !gold ? `<p>Put ${HEAVY[e.done]} on it and go again for gold.</p>` : ""}<p>Save it and the badge goes with it.</p></div></div>`, "good",
+        open(`<div class="mk-won">${badge(s.badge)}<div><h2>${gold ? "Gold badge" : "Badge earned"}</h2><p>Your design got through ${all}${time ? ` in ${time} seconds` : ""}${e.load ? `, carrying ${e.load * 100} g` : ""}.</p>${HEAVY[e.done] && !gold ? `<p>${RICHER[e.done] || `Put ${HEAVY[e.done]} on it and go again for gold.`}</p>` : ""}<p>Save it and the badge goes with it.</p></div></div>`, "good",
           [key("save", UI.savePlus, "Save it with its badge"), ...(["truck", "robot", "drone"].includes(e.done) ? [key("yard", UI.steer, "Take it anywhere you like, in the yard")] : []), key("again", UI.again, "Go again"), key("bench", UI.cube, "Back to the bench")]);
       }
     },

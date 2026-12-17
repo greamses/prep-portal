@@ -8,6 +8,7 @@ import { hum } from "./sound.js";
 import * as M from "./machine.js";
 import * as C from "./course.js";
 import { createBots } from "./bots.js";
+import { createDeeds } from "./deeds.js";
 import { createScenery, DECK, SHIFT } from "./scenery.js";
 import { along, sub, turn } from "./world.js";
 import { kept, peelAdvice, peeled } from "./tapes.js";
@@ -35,6 +36,7 @@ export function createTrial(k) {
   }
 
   const bots = createBots(k, { V3, pivot, take, bring, about, shed, scenery, switches: (way) => switches(way) });
+  const deeds = createDeeds(k, { V3, take, bring, about, pivot, shed });
 
   /* ── on the road ── */
   function truck(s) {
@@ -124,7 +126,7 @@ export function createTrial(k) {
 
   /* ── at the crate ── */
   function crane(s) {
-    const { T, stage } = k, floor = T.group("yard"), all = T.group("crane"), w = k.world(), c = M.newLift(s);
+    const { T, stage } = k, floor = T.group("yard"), all = T.group("crane"), w = k.world(), c = M.newLift(s), hoist = s.type === "hoist";
     const base = T.group("base", all, V3([0, 0.14, 0])), head = T.group("head", all, V3(s.pin ? [s.pin[0], 0, s.pin[2]] : [0, 0, 0])), top = T.group("top", head, V3(s.pin ? [-s.pin[0], 0.14, -s.pin[2]] : [0, 0.14, 0])), on = s.pin ? top : base;
     take(s.base, base);
     take(s.head, on);
@@ -137,8 +139,8 @@ export function createTrial(k) {
     hook.parent = floor;
     if (c.platform) T.platform(floor, c.platform).position.y = 0.1;
     const p = panel(k.host, "Crane controls");
-    run = { kind: "crane", s, c, floor, rig: all, head, shaft, fall, fall2, hook, wind: 0, swing: 0, blocks: 2, panel: p, axis: turn(s.spool.q, [0, 0, 1]), wound: 0, job: 0 };
-    run.blocks = C.JOBS[0].blocks;
+    run = { kind: s.type, jobs: !hoist ? C.JOBS : C.HOISTS.map((j, i, l) => (i === l.length - 1 && s.falls > 1 ? { ...j, blocks: C.GOLD, say: "This hook shares the load between two strings. Lift 400 g." } : j)), s, c, floor, rig: all, head, shaft, fall, fall2, hook, wind: 0, swing: 0, blocks: 2, panel: p, axis: turn(s.spool.q, [0, 0, 1]), wound: 0, job: 0 };
+    run.blocks = run.jobs[0].blocks;
     if (s.pin) p.stick({ name: "Turn the crane: left and right", label: "turn", y: false, keys: { ArrowLeft: "left", ArrowRight: "right", a: "left", d: "right" }, on: (x) => { if (run) { run.swing = x; wake(); } } });
     run.screen = p.screen({ rows: ["load", "height", "tipping"], bar: true });
     run.off = p.button({ name: "Let go of the crate", label: "let go", key: " ", icon: UI.arrowDown, press: letGo });
@@ -146,18 +148,18 @@ export function createTrial(k) {
     crate();
     stage.cast(all); stage.cast(floor);
     lift(0);
-    k.course({ start: "crane" });
-    k.say(s.why[0] || `${C.JOBS.length} jobs. First: lower the hook to the crate and lift it clear of the table.`, s.why.length ? "warn" : "info");
+    k.course({ start: s.type });
+    k.say(s.why[0] || `${run.jobs.length} jobs. First: lower the hook to the crate and lift it clear of the table.`, s.why.length ? "warn" : "info");
   }
   function crate() { run.crate?.dispose(false, false); run.crate = k.T.crate(run.blocks, run.floor); k.stage.cast(run.crate); lift(0); }
   const wrong = (kind) => { const tip = C.craneAdvice(kind, run.s, run.blocks); hum(0); k.say(tip.title + ".", "warn"); k.course({ fail: tip, at: run.job }); };
   /* has that finished the job in hand? Then the next crate is brought */
   function did(what) {
-    const job = C.JOBS[run.job];
+    const job = run.jobs[run.job];
     if (!job || !(job.want === what || (job.want === "off" && what === "placed")) || !run.lifted) return false;
     k.course({ pass: job, at: run.job += 1 });
-    const next = C.JOBS[run.job];
-    if (!next) { k.course({ done: "crane", load: job.blocks }); return true; }
+    const next = run.jobs[run.job];
+    if (!next) { k.course({ done: run.kind, load: job.blocks, gold: run.kind === "hoist" && job.blocks >= C.GOLD }); return true; }
     k.say(`${job.name}: done. ${next.say}`, "good");
     run.next = next;
     if (!run.c.held) bringNext();
@@ -215,7 +217,7 @@ export function createTrial(k) {
 
   /* ── anything else with a motor ── */
   function motor(s) {
-    const { T, stage } = k, w = k.world(), turns = [], done = new Set(), root = T.group("rig"), set = along(w, s.motors[0].id), fast = kept(w, s.motors[0].id);
+    const { T, stage } = k, w = k.world(), turns = [], done = new Set(), root = T.group("rig", null, V3([0, 0.14, 0])), set = along(w, s.motors[0].id), fast = kept(w, s.motors[0].id);
     take(set, root); bring([...k.wires(), ...k.strings()], root);
     for (const m of s.motors) for (const [b, v] of m.speed) if (!done.has(b)) { done.add(b); const on = (s.A?.bodies.get(b) || []).filter((t) => t.kind !== "motor"), t = on[0]; if (!t) continue; const n = pivot("turning", t.p, root); take(on, n, t.p); turns.push({ n, axis: m.axis, v, m, a: 0 }); }
     const p = panel(k.host, "Switch"), bad = s.motors.find((m) => m.why);
@@ -265,7 +267,7 @@ export function createTrial(k) {
   }
   function go(where) { place = where; if (run) { stop(); k.redraw(); start(M.study(k.world())); } }
   function start(s) {
-    if (s.type === "robot" || s.type === "drone") run = bots[s.type](s, place === "yard"); else if (s.type === "truck") truck(s); else if (s.type === "crane") crane(s); else if (s.type === "motor") motor({ ...s, A: M.anatomy(k.world()) });
+    if (s.type === "robot" || s.type === "drone") run = bots[s.type](s, place === "yard"); else if (deeds[s.type]) run = deeds[s.type](s); else if (s.type === "truck") truck(s); else if (s.type === "crane" || s.type === "hoist") crane(s); else if (s.type === "motor") motor({ ...s, A: M.anatomy(k.world()) });
     k.drawKeys();
     return !!run;
   }
@@ -297,7 +299,7 @@ export function createTrial(k) {
         if (run && Math.abs(q.v) < 0.05 && !(run.on && run.gas) && !waits) { run.still = true; hum(0); }
         return true;
       }
-      if (run.kind === "crane") {
+      if (run.c) {
         if (!run.wind && !run.swing && !run.c.tip) { hum(0); return false; }
         for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.02)); i < n && run; i++) lift(dt / n);
         return true;

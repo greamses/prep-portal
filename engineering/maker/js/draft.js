@@ -102,9 +102,9 @@ export function check(strokes, piece) {
   const marks = real.flatMap((s) => samples(s));
   if (piece.two) {
     const round_ = shapes.map((s) => ({ ...bounds(s.rim), s })).filter((b) => Math.abs(b.w - b.d) < 0.3 && Math.abs(b.s.area / ((Math.PI * b.w * b.w) / 4) - 1) < 0.12), fit = round_.filter((b) => Math.abs(b.w / 2 - piece.r) <= TOL);
-    if (fit.length >= 2) return { ok: true, any: true, poses: fit.slice(0, 2).map((b) => ({ x: b.x, z: b.z, a: 0, r: b.w / 2 })), neat: 1 - Math.max(...fit.slice(0, 2).map((b) => Math.abs(b.w / 2 - piece.r))) / TOL / 2, bad: [] };
+    if (fit.length >= (piece.one ? 1 : 2)) return { ok: true, any: true, poses: fit.slice(0, piece.one ? 1 : 2).map((b) => ({ x: b.x, z: b.z, a: 0, r: b.w / 2 })), neat: 1 - Math.max(...fit.slice(0, 2).map((b) => Math.abs(b.w / 2 - piece.r))) / TOL / 2, bad: [] };
     if (fit.length) return { any: true, why: round_.length > 1 ? `One circle is right. The other has a radius of ${cm((round_.find((b) => !fit.includes(b)).w) / 2)}; the plan says ${cm(piece.r)}.` : "One circle is right. Now draw the other beside it, not touching." };
-    return { any: true, why: round_.length ? `That circle's radius is ${cm(round_[0].w / 2)}. The plan says ${cm(piece.r)}.` : "The plan wants two circles that do not touch. Use the compass." };
+    return { any: true, why: round_.length ? `That circle's radius is ${cm(round_[0].w / 2)}. The plan says ${cm(piece.r)}.` : piece.one ? "The plan wants a circle. Use the compass." : "The plan wants two circles that do not touch. Use the compass." };
   }
   const loop = outlinesOf(piece)[0], lines = [closed(loop), ...foldsOf(piece)], want = bounds(loop);
   // which way round is it lying? a long line says
@@ -198,6 +198,7 @@ export function edgesToCut(strokes, piece, found) {
 /** The plan, as marks on a clean sheet (what a perfect drawing would be). */
 export function perfect(piece) {
   if (piece.free) return [{ t: "line", p: [[-2.6, -1.4], [2.6, -1.4]] }, { t: "path", curve: true, p: Array.from({ length: 25 }, (_, i) => { const k = i / 24; return [2.6 - k * 5.2, -1.4 + 2.8 * Math.sin(k * Math.PI) ** 0.8 * (0.45 + 0.75 * k)]; }) }];
+  if (piece.one) return [{ t: "circle", c: [0, 0], r: piece.r }];
   if (piece.two) { const gap = Math.max(3.4, piece.r + 0.7); return [-gap, gap].map((x) => ({ t: "circle", c: [x, 0], r: piece.r })); }
   return [...outlinesOf(piece)[0].map((a, i, l) => ({ t: "line", p: [a, l[(i + 1) % l.length]] })), ...foldsOf(piece).map((p) => ({ t: "line", p }))];
 }

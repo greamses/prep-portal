@@ -11,7 +11,9 @@ import { createThings } from "./things.js";
 import { createLook } from "./look.js";
 import { createTrial } from "./trial.js";
 import { createMaps } from "./maps.js";
+import { PROJECTS } from "./projects.js";
 import { createCourse, pinned } from "./badge.js";
+import { COURSE } from "./course.js";
 import { loadHand } from "./hand.js";
 import { CARD, STUFF } from "./cut.js";
 import { perfect, samples } from "./draft.js";
@@ -1282,9 +1284,9 @@ $("clear").addEventListener("click", () => {
 let doubted = "", savedAs = "";
 $("mine").addEventListener("click", async () => {
   if (trying) leave();
-  const { openMyWorkbooks } = await import("/utils/components/workbook/myworkbooks.js"), { PROJECTS } = await import("./projects.js");
-  const won = course?.now(), me = JSON.stringify({ ...state, badge: won?.good ? state.badge : null }), map = PROJECTS.find((p) => p.id === (won?.good && won.kind !== "motor" ? won.kind : state.project));
-  const svg = (f) => { const url = f?.url || "", own = (PROJECTS.find((p) => p.id === /[?&]make=([a-z]+)/.exec(url)?.[1]) || PROJECTS[0]).svg, [, kind, gold] = /[?&]badge=([a-z]+?)(-gold)?$/.exec(url) || []; return ["truck", "crane", "motor", "robot", "drone"].includes(kind) ? pinned(own, kind, !!gold) : own; };
+  const { openMyWorkbooks } = await import("/utils/components/workbook/myworkbooks.js");
+  const won = course?.now(), me = JSON.stringify({ ...state, badge: won?.good ? state.badge : null }), mine = PROJECTS.find((p) => p.id === state.project), map = won?.good && won.kind !== mine?.tag ? PROJECTS.find((p) => p.id === won.kind) : mine;
+  const svg = (f) => { const url = f?.url || "", own = (PROJECTS.find((p) => p.id === /[?&]make=([a-z]+)/.exec(url)?.[1]) || PROJECTS[0]).svg, [, kind, gold] = /[?&]badge=([a-z]+?)(-gold)?$/.exec(url) || []; return COURSE[kind] ? pinned(own, kind, !!gold) : own; };
   openMyWorkbooks({
     wb: "maker-workshop", wbName: "Maker Workshop", store: KEY, settings: () => me, count: () => state.items.length,
     as: {
@@ -1330,6 +1332,7 @@ function tick() {
   if (trying && trial.tick(dt)) alive = true;
   return alive;
 }
+for (const [id, icon] of [["toplan", UI.blueprint], ["mat", UI.scissors], ["table", UI.hammer]]) $(id).innerHTML = icon(22);
 face("mine", UI.folder, "My projects");
 stage = await startShell(KEY, (Babylon) => {
   B = Babylon;
@@ -1345,7 +1348,7 @@ if (stage) {
   low = stage.table.position.y;
   board = createBoard({ shapes: () => state.draft, put(l) { state.draft = l; }, keep, say, keys: () => drawKeys(), plan: () => maps.pieceOf(state.plan) });
   root = T.group("things", null, V(0, LIFT, 0));
-  maps = createMaps({ stage, look, group: T.group, world: () => (loose().length ? { ...state, items: [...state.items, ...loose().map((o) => ({ id: o.id, kind: "card", piece: o.piece, up: [], q: STILL }))] } : state), state: () => state, keep, plan: choosePlan });
+  maps = createMaps({ stage, look, group: T.group, world: () => (loose().length ? { ...state, items: [...state.items, ...loose().map((o) => ({ id: o.id, kind: "card", piece: o.piece, up: [], q: STILL }))] } : state), state: () => state, keep, plan: choosePlan, turned: () => course?.draw() });
   trial = createTrial({
     stage, T, look, root, nodes, say, move, host: $("console"), world: () => state, drawKeys: () => drawKeys(), redraw,
     wires: () => bits.wires.filter((n) => n.isEnabled()), strings: () => bits.strings,
@@ -1358,7 +1361,7 @@ if (stage) {
     course: (e) => { const yard = e.start && e.yard !== undefined; course.on(e); if (yard) requestAnimationFrame(refit); },
   });
   course = createCourse({
-    state: () => state, keep, say, changed: () => maps.follow(),
+    state: () => state, tag: () => PROJECTS.find((p) => p.id === state.project)?.tag, keep, say, changed: () => maps.follow(),
     again: () => trial.again(), leave: () => trying && leave(), save: () => $("mine").click(), go: (to) => trial.go(to),
   });
   stage.onTick(tick);

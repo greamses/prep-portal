@@ -2,6 +2,7 @@
    a design, and what to say when one is too much for it. Any truck the bench can recognise
    (machine.js) can run it. Nothing here knows about the screen.
    Lengths are centimetres, masses kilograms, forces newtons. x is measured along the road. */
+import { CARTS, HOISTS, LAMPS, STANDS } from "./plain.js";
 import { FLIGHT, PADS } from "./robotics.js";
 import { extent, massOf, nameOf } from "./world.js";
 import { peelAdvice } from "./tapes.js";
@@ -181,7 +182,8 @@ export const RUNS = [
   { id: "useful", name: "It turns something", tests: "a motor with a job" },
   { id: "shaken", name: "Shake test", tests: "strong joints", say: "Press the shake button." },
 ];
-export const COURSE = { truck: HURDLES, crane: JOBS, motor: RUNS, robot: PADS, drone: FLIGHT };
+export { HOISTS };
+export const COURSE = { truck: HURDLES, crane: JOBS, hoist: HOISTS, cart: CARTS, lamp: LAMPS, stand: STANDS, motor: RUNS, robot: PADS, drone: FLIGHT };
 /** What a crane did wrong. t: what study() found. */
 export function craneAdvice(kind, t, blocks) {
   switch (kind) {
