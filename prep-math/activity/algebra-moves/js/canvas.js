@@ -246,6 +246,59 @@ export function createCanvas(host) {
       return { x: c.x, y: c.y };
     },
 
+    /**
+     * Directly under the cards a new one was made from — the result of E_1 − E_2
+     * belongs under E_1 and E_2, where the eye already is, not in the next free
+     * slot across the sheet. `sources` and `taken` are real boxes in world terms.
+     * It slides further down past anything in the way, never sideways, so the
+     * working still reads top to bottom.
+     */
+    spotBelow(sources, taken) {
+      const GAP = 28;
+      let x = Math.min(...sources.map((s) => s.x));
+      let y = Math.max(...sources.map((s) => s.y + s.h)) + GAP;
+      const W = Math.max(280, ...sources.map((s) => s.w));
+      const H = 160;
+      for (let guard = 0; guard < 40; guard++) {
+        const hit = taken.find((t) =>
+          x < t.x + t.w + GAP && x + W + GAP > t.x && y < t.y + t.h + GAP && y + H + GAP > t.y);
+        if (!hit) break;
+        y = hit.y + hit.h + GAP;
+      }
+      return { x, y };
+    },
+
+    /**
+     * Bring a new card into view with the cards it came from: all of them when
+     * they fit, otherwise the new one with the bottom of its sources just above
+     * it, so the student sees where it came from without the originals being
+     * covered or the result pushed under the keypad.
+     */
+    revealGroup(newEl, sourceEls, { bottomInset = 0 } = {}) {
+      const frame = host.getBoundingClientRect();
+      // what is left of the canvas once the tool bar along its bottom is taken off
+      const box = { top: frame.top, left: frame.left, right: frame.right, bottom: frame.bottom - bottomInset, height: frame.height - bottomInset, width: frame.width };
+      const margin = 24;
+      const rects = [newEl, ...sourceEls].map((e) => e.getBoundingClientRect());
+      const top = Math.min(...rects.map((r) => r.top));
+      const bottom = Math.max(...rects.map((r) => r.bottom));
+      const left = Math.min(...rects.map((r) => r.left));
+      const right = Math.max(...rects.map((r) => r.right));
+      const n = rects[0];
+      // the least shift that puts lo..hi inside min..max (lo wins when it cannot fit)
+      const into = (lo, hi, min, max) => (lo < min ? min - lo : hi > max ? Math.max(max - hi, min - lo) : 0);
+      const dy = bottom - top <= box.height - 2 * margin
+        ? into(top, bottom, box.top + margin, box.bottom - margin)
+        : box.top + margin + 90 - n.top;               // a strip of the sources still showing above
+      const dx = right - left <= box.width - 2 * margin
+        ? into(left, right, box.left + margin, box.right - margin)
+        : into(n.left, n.right, box.left + margin, box.right - margin);
+      if (!dx && !dy) return;
+      panX += dx;
+      panY += dy;
+      paint();
+    },
+
     zoomBy(factor) {
       const box = host.getBoundingClientRect();
       const sx = box.width / 2;
@@ -260,8 +313,10 @@ export function createCanvas(host) {
     reset() { zoom = 1; panX = 0; panY = 0; paint(); },
 
     /** Bring a card fully into view without changing the zoom. */
-    revealCard(cardEl) {
-      const box = host.getBoundingClientRect();
+    revealCard(cardEl, { bottomInset = 0 } = {}) {
+      const frame = host.getBoundingClientRect();
+      // the tool bar along the bottom is not somewhere a card can be seen
+      const box = { top: frame.top, left: frame.left, right: frame.right, bottom: frame.bottom - bottomInset };
       const r = cardEl.getBoundingClientRect();
       // The line being worked on is the one that must be in sight: a card
       // that has grown taller than the view is scrolled to its newest line,

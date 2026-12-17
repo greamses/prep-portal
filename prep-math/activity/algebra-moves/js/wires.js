@@ -172,7 +172,8 @@ export function createWires({ canvas, host, cardsOf, onAct }) {
     const members = group(a);
     const say = document.createElement("p");
     say.className = "am-wiremenu__say";
-    say.textContent = `${members.length} equations linked`;
+    // A link only says "these go together"; doing something with them is on the menu.
+    say.textContent = `Linked: ${ordered(a).map((c) => c.name.replace("_", "")).join(" → ")}`;
     menu.appendChild(say);
     const item = (label, act, tip) => {
       const b = document.createElement("button");
@@ -184,6 +185,7 @@ export function createWires({ canvas, host, cardsOf, onAct }) {
       b.addEventListener("click", (e) => { e.stopPropagation(); closeMenu(); onAct(act, ordered(a), link); });
       menu.appendChild(b);
     };
+    item("Combine equations: add or take away", "combine", "elimination: see the line it makes before it is made");
     item("Write as a matrix equation", "matrix", "A × the letters = the numbers, as one equation");
     item("Write as an augmented matrix", "augmented", "the numbers in front and on the right, in one matrix");
     item("Turn the wire round", "reverse", "swap which equation comes first");

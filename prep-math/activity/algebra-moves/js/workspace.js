@@ -28,7 +28,8 @@ import { createMenu } from "./menu.js";
 import { createKeypad } from "./keypad.js";
 import { createFormulaPicker } from "./formula-picker.js";
 import { solve, bestOffers, setAutoFactor } from "./solve.js";
-import { applyToBoth, everyOffer, asNumbers, flattenSums } from "./ops.js";
+import { applyToBoth, everyOffer, asNumbers, flattenSums, isEqualsKey } from "./ops.js";
+import { createCombinePanel } from "./combine-panel.js";
 import { ruleFits } from "./rules.js";
 import { noteFace, noteWriter, newNote, loadNotes, shrink } from "./notes.js";
 import { createLive } from "./live.js";
@@ -56,6 +57,7 @@ let menu = null;
 let keypad = null;
 let cards = [];
 let active = null;
+let combinePanel = null;
 
 /* ── Saying things ──────────────────────────────────────────────────────── */
 let sayTimer = null;
@@ -111,6 +113,9 @@ function openMenuFor(card) {
     }));
 
   const offers = [...moves, ...reach];
+  if (isEqualsKey(picked) && card.equation.kind === "eq" && cards.some((c) => c !== card && c.equation.kind === "eq")) {
+    offers.unshift({ key: "combinewith", label: "Combine with another equation: add it or take it away", hint: "elimination", mark: "combine with…" });
+  }
   if (!offers.length) {
     menu.close();
     // While a formula still has numbers to go into it, nothing else is offered
@@ -121,13 +126,14 @@ function openMenuFor(card) {
   }
 
   menu.open(offers, () => card.rectFor(picked), (offer) => {
+    if (offer.key === "combinewith") return openCombine(card);
     if (offer.needsInput) return offer.op === "eq" ? startOperate(card) : startBothSides(card, offer.op);
     if (offer.cards) return splitInto(card, offer);
     const result = offer.letter ? card.useFromElsewhere(offer.letter, offer.value, offer.expr, offer.others) : card.apply(offer);
     menu.close();
     if (result.refused) return say(`I will not do that — ${result.refused}.`, "no");
     say(result.note, "ok");
-    canvas.revealCard(card.el);
+    revealCard(card.el);
   });
 }
 
@@ -136,7 +142,7 @@ function openMenuFor(card) {
 function splitInto(card, offer) {
   menu.close();
   card.clearPick();
-  for (const { eq, title } of offer.cards) addCard(eq, { given: card.given, title });
+  for (const { eq, title } of offer.cards) addCard(eq, { given: card.given, title, from: [card] });
   say(offer.key === "branches" ? "Two cards, one for each answer — work each one down."
     : offer.cards.length > 1 ? `${offer.label} — one card each.` : `${offer.label} — on a new card.`, "ok");
 }
@@ -177,7 +183,7 @@ function startBothSides(card, op) {
       keypad.setMode(null);
       closeDrawer();
       say(result.note, "ok");
-      canvas.revealCard(card.el);
+      revealCard(card.el);
       return result;
     },
   });
@@ -218,7 +224,7 @@ function startEdit(card, key) {
       keypad.setMode(null);
       closeDrawer();
       say(result.note, "ok");
-      canvas.revealCard(card.el);
+      revealCard(card.el);
       return result;
     },
   });
@@ -483,16 +489,17 @@ function keepBoard() {
 let wires = null;
 function wireAction(act, group, link) {
   if (act === "remove") return wires.unlink(link.id);
+  if (act === "combine") return openCombine(group[0], group.length === 2 ? group[1] : null, group);
   if (act === "reverse") return wires.reverse(link.id);
   const lines = group.map((c) => c.equation);
   const made = systemMatrix(lines);
   if (made.error) return say(made.error, "no");
   const names = group.map((c) => c.name).join(", ");
   if (act === "augmented") {
-    addCard(A.expression(made.augmented), { title: `augmented matrix of ${names}` });
+    addCard(A.expression(made.augmented), { title: `augmented matrix of ${names}`, from: group });
     say(`${names} written as one matrix: the numbers in front of ${made.letters.join(", ")}, then the numbers on the right.`, "ok");
   } else {
-    addCard(made.equation, { title: `matrix form of ${names}` });
+    addCard(made.equation, { title: `matrix form of ${names}`, from: group });
     say(`${names} as a matrix equation: A × (${made.letters.join(", ")}) = the numbers on the right. Tap the brackets to multiply it out.`, "ok");
   }
 }
@@ -543,11 +550,12 @@ function startOperate(card) {
   keypad.set(`${card.name} `);
 }
 
-/** The equation f(E_1, E_2, …) stands for, built side by side. */
-function combine(card, f, src) {
+/** The equation f(E_1, E_2, …) stands for, built side by side and checked —
+    without putting it anywhere, so the Combine panel can show it first. */
+function combinedEquation(f) {
   const used = [];
   A.walk(f, (n) => { if (n.kind === "ref" && !used.includes(n.name)) used.push(n.name); });
-  if (!used.length) return { refused: `start with the equation's name — ${card.name}` };
+  if (!used.length) return { refused: "start with an equation's name" };
   const from = used.map((nm) => cards.find((c) => c.name === nm));
   if (from.some((c) => !c || c.equation.kind !== "eq")) return { refused: "that names something that is not an equation on the canvas" };
   const side = (s) => {
@@ -561,7 +569,6 @@ function combine(card, f, src) {
     return flattenSums(build(f));
   };
   const next = A.eqn(side("l"), side("r"));
-  const said = src.trim();
 
   // A line that says nothing (×0, or E_1 − E_1) is refused.
   const letters = A.varsIn(next);
@@ -575,6 +582,14 @@ function combine(card, f, src) {
   }
   if (live < 6) return { refused: "I could not check what that gives" };
   if (zero === live) return { refused: "that leaves 0 = 0, which says nothing" };
+  return { next, used, from };
+}
+
+function combine(card, f, src) {
+  const made = combinedEquation(f);
+  if (made.refused) return made.refused === "start with an equation's name" ? { refused: `start with the equation's name — ${card.name}` } : made;
+  const { next, used, from } = made;
+  const said = src.trim();
 
   // One equation, worked on: the next line of its own card.
   if (used.length === 1 && from[0] === card) {
@@ -585,8 +600,18 @@ function combine(card, f, src) {
   // Equations combined: a new equation, on a card of its own.
   const given = Object.assign({}, ...from.map((c) => c.given || {}));
   const nm = nextName();
-  addCard(next, { given: Object.keys(given).length ? given : null, title: said, name: nm });
+  addCard(next, { given: Object.keys(given).length ? given : null, title: said, name: nm, from });
   return { ok: true, note: `${said} is ${nm}: ${plain(next)}` };
+}
+
+/** Open the Combine panel from `card`: with `other` already chosen (a wire
+    between two), or a choice of the equations in `among` (default: all). */
+function openCombine(card, other = null, among = null) {
+  menu.close();
+  card.clearPick();
+  const pool = (among || cards).filter((c) => c !== card && cards.includes(c) && c.equation.kind === "eq");
+  if (!pool.length) return say("Put a second equation on the canvas to combine this one with.", "no");
+  combinePanel.open({ a: card, b: other, pool });
 }
 
 /* ── The rule book ──────────────────────────────────────────────────────────
@@ -614,7 +639,7 @@ function applyRule(rule) {
     const result = card.apply({ ...o, run: () => res });
     if (result.refused) continue;
     say(result.note, "ok");
-    canvas.revealCard(card.el);
+    revealCard(card.el);
     return;
   }
   say(picked.length
@@ -649,18 +674,34 @@ function copyLines(src, list, numbers, what) {
   const range = numbers.length === 1 ? `Line ${numbers[0]}`
     : runs ? `Line ${numbers[0]}-${numbers[numbers.length - 1]}` : `Lines ${numbers.join(", ")}`;
   const lines = list.map((l) => (what === "cut" ? l : { ...l, pins: [] }));
-  const card = addCard(parse(lines[0].eq), { title: `${range} of ${src.name}` });
+  const card = addCard(parse(lines[0].eq), { title: `${range} of ${src.name}`, from: [src] });
   card.loadRows(lines, parse);
   say(`${what === "cut" ? "Cut" : "Copied"} ${range} of ${src.name} onto a card of its own: ${card.name}.`, "ok");
 }
 
-function addCard(eq, { given = null, title = "", find = "", name = "", uid = null } = {}) {
-  const spot = canvas.freeSpot(cards.map((c) => ({
-    x: parseFloat(c.el.style.left), y: parseFloat(c.el.style.top),
-    // offsetWidth/Height are the card's own pixels, untouched by the canvas
-    // zoom — the same space its left/top are written in.
-    w: c.el.offsetWidth, h: c.el.offsetHeight,
-  })));
+/** How much of the canvas the tool bar along its bottom covers. */
+function barInset() {
+  const bar = $(".am-rail")?.getBoundingClientRect();
+  const frame = $("#am-canvas")?.getBoundingClientRect();
+  return bar && frame ? Math.max(0, frame.bottom - bar.top) : 0;
+}
+/** Bring a card into view, clear of the tool bar. */
+const revealCard = (el) => canvas.revealCard(el, { bottomInset: barInset() });
+
+/** A card's box on the sheet. offsetWidth/Height are the card's own pixels,
+    untouched by the canvas zoom — the same space its left/top are written in. */
+const boxOf = (c) => ({
+  x: parseFloat(c.el.style.left), y: parseFloat(c.el.style.top),
+  w: c.el.offsetWidth, h: c.el.offsetHeight,
+});
+
+/** `from`: the cards this one was made from (E_1 − E_2, a matrix of linked
+    equations). It goes directly under them, and they stay in view with it. */
+function addCard(eq, { given = null, title = "", find = "", name = "", uid = null, from = null } = {}) {
+  const sources = (from || []).filter((c) => cards.includes(c));
+  const spot = sources.length
+    ? canvas.spotBelow(sources.map(boxOf), cards.map(boxOf))
+    : canvas.freeSpot(cards.map(boxOf));
 
   const card = createCard(eq, {
     x: spot.x, y: spot.y, given, title, find, name: name || nextName(), uid,
@@ -672,6 +713,8 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
       // Only one card can hold the menu at a time.
       for (const other of cards) if (other !== self) other.clearPick();
       active = self;
+      // The card being worked on is the one that stands out; the rest go quiet.
+      for (const c of cards) c.el.classList.toggle("is-active", c === self);
       // Cards grow downward as the working piles up, so one will eventually
       // reach under its neighbour. Touching a card brings it to the top of the
       // pile, which is what stops that mattering.
@@ -684,7 +727,7 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
     onCopyLines: copyLines,
     onRename: (want, self) => rename(self, want),
     // Lines pile up under the one being worked: follow them down.
-    onGrow: (self) => requestAnimationFrame(() => { canvas.revealCard(self.el); menu.reposition(); }),
+    onGrow: (self) => requestAnimationFrame(() => { revealCard(self.el); menu.reposition(); }),
     onGesture: (offer, self) => {
       if (offer.cards) return splitInto(self, offer);
       if (offer.needsInput) return offer.op === "eq" ? startOperate(self) : startBothSides(self, offer.op);
@@ -692,7 +735,7 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
       menu.close();
       if (result.refused) return say(`I will not do that — ${result.refused}.`, "no");
       say(result.note, "ok");
-      canvas.revealCard(self.el);
+      revealCard(self.el);
     },
     onRemove: (self) => {
       wires?.removeCard(self);
@@ -708,7 +751,13 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
   syncNames();
   canvas.add(card.el);
   countUp();
-  canvas.revealCard(card.el);
+  if (sources.length) {
+    canvas.revealGroup(card.el, sources.map((c) => c.el), { bottomInset: barInset() });
+    // what was just made is what is worked on next
+    active = card;
+    for (const c of cards) c.el.classList.toggle("is-active", c === card);
+  }
+  else revealCard(card.el);
   return card;
 }
 
@@ -758,6 +807,22 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
 
   canvas = createCanvas($("#am-canvas"));
   wires = createWires({ canvas, host: frame, cardsOf: () => cards, onAct: wireAction });
+  combinePanel = createCombinePanel({
+    host: frame,
+    eqText: (c) => plain(c.equation),
+    preview(src) {
+      syncNames();
+      try { const root = parse(src); return combinedEquation(root.e || root); }
+      catch { return { refused: "that could not be read" }; }
+    },
+    apply(card, src) {
+      syncNames();
+      const root = parse(src);
+      const r = combine(card, root.e || root, src);
+      if (!r.refused) say(r.note, "ok");
+      return r;
+    },
+  });
   menu = createMenu(frame);
   canvas.onMove(() => menu.reposition());
 
@@ -842,6 +907,11 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
   if (joining) setTimeout(() => liveNow().joinAs(joining.toUpperCase()), 0);
   else restoreBoard();
   keepBoard();
+  // PrepBot's corner: checked as the sheet moves, and a few times a second for
+  // everything else that can grow into it (a card's new line, the keypad, a panel).
+  canvas.onMove(dockBot);
+  addEventListener("resize", dockBot);
+  setInterval(dockBot, 400);
   $("#am-drawer-close").addEventListener("click", () => closeDrawer());
   $("#am-zoom-in").addEventListener("click", () => canvas.zoomBy(1.25));
   $("#am-zoom-out").addEventListener("click", () => canvas.zoomBy(0.8));
@@ -1009,12 +1079,46 @@ function wireFullScreen() {
     canvas.reset();
     // Re-centring goes back to the origin, which can leave the card being
     // worked on off the edge — bring it back before the menu follows it.
-    if (active) canvas.revealCard(active.el);
+    if (active) revealCard(active.el);
     menu.reposition();
     requestAnimationFrame(() => menu.reposition());
   };
   document.addEventListener("fullscreenchange", sync);
   document.addEventListener("webkitfullscreenchange", sync);
+}
+
+/* ── PrepBot keeps clear ─────────────────────────────────────────────────────
+   PrepBot's launcher sits fixed in the bottom-right corner, which is exactly
+   where the keypad, a growing card and a new result land. While the student is
+   busy — the keypad open, a move being chosen, two equations being combined —
+   it does not pipe up (prepbot.js asks quiet()), and whenever its corner would
+   cover any of that it tucks itself half off the edge, still there to tap. */
+export function botQuiet() {
+  if (!canvas) return false;
+  return !!($("#am-drawer")?.classList.contains("is-open") || active?.picked || combinePanel?.isOpen || !menu?.el.hidden);
+}
+let dockQueued = false;
+function dockBot() {
+  if (dockQueued) return;
+  dockQueued = true;
+  requestAnimationFrame(() => {
+    dockQueued = false;
+    if (!frameEl?.isConnected) return;
+    // Where the launcher lives when it is NOT tucked away (prepbotcss.js): its
+    // own rect would chase itself once it moves.
+    const W = innerWidth, H = innerHeight, small = W <= 600;
+    const zone = { left: W - (small ? 92 : 112), top: H - (small ? 96 : 118), right: W, bottom: H };
+    const hits = (r) => r.width && r.height && r.left < zone.right && r.right > zone.left && r.top < zone.bottom && r.bottom > zone.top;
+    const busy = [
+      $("#am-drawer.is-open"), combinePanel?.isOpen && root.querySelector(".am-comb"),
+      menu && !menu.el.hidden && menu.el, ...cards.map((c) => c.el),
+    ].filter(Boolean);
+    const cover = busy.some((e) => hits(e.getBoundingClientRect()));
+    document.documentElement.classList.toggle("am-bot-docked", cover);
+    document.documentElement.classList.toggle("am-bot-quiet", botQuiet());
+    // the keypad or the Combine panel open: on a phone the tool rail slides off
+    document.documentElement.classList.toggle("am-busy", !!($("#am-drawer.is-open") || combinePanel?.isOpen));
+  });
 }
 
 /* ── The keypad drawer ──────────────────────────────────────────────────────
@@ -1023,6 +1127,7 @@ function wireFullScreen() {
    the tab order, and tabbing lands you in a keypad nobody can see. `inert` takes
    the whole thing out of reach without touching the transform. */
 function openDrawer() {
+  queueMicrotask(dockBot);
   const drawer = $("#am-drawer");
   drawer.classList.add("is-open");
   drawer.inert = false;
@@ -1030,6 +1135,7 @@ function openDrawer() {
   if (!$("#am-pane-type").hidden) keypad?.focus();
 }
 function closeDrawer() {
+  queueMicrotask(dockBot);
   // Walking away from a "both sides" keypad abandons it.
   if (keypad?.mode) keypad.setMode(null);
   const drawer = $("#am-drawer");

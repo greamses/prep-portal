@@ -242,7 +242,7 @@ export function createCard(eq, { x, y, given = null, title = "", find = "", name
   const port = document.createElement("button");
   port.type = "button";
   port.className = "am-card__port";
-  port.dataset.tip = "Drag to another equation to link them";
+  port.dataset.tip = "Link: drag to another equation to show they go together (it does not combine them)";
   port.setAttribute("aria-label", "Link this equation to another");
   port.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">`
     + `<circle cx="12" cy="12" r="11" fill="var(--accent-secondary,#6aa5d8)"/>`

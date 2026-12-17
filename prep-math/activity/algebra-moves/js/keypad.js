@@ -80,6 +80,38 @@ const KEYS = [
   ],
 ];
 
+/* Matrices have a tab of their own, on the first row of tabs: a matrix is
+   entered, and its determinant, transpose or inverse taken, without going
+   looking under f(x). The digits are here too — filling the boxes of a matrix
+   should never mean switching back to 123. */
+const MATRIX_KEYS = [
+  [
+    { k: "▦", act: "matrix", title: "A matrix: pick how many rows and columns, then fill in the boxes (or type mat 2x3 and press Enter)", math: "[[a,b],[c,d]]" },
+    { k: "det", act: "detmatrix", title: "The determinant of a matrix: pick its size", math: "det(?)" },
+    { k: "ᵀ", t: "^T", title: "transpose: rows become columns" },
+    { k: "⁻¹", t: "^(-1)", title: "inverse of a matrix" },
+    { k: "↑", act: "up", title: "Up to the box above" },
+    { k: "↓", act: "down", title: "Down to the box below" },
+    { k: "←", act: "left", title: "Move left, box to box in a matrix" },
+    { k: "→", act: "right", title: "Move right, box to box in a matrix" },
+  ],
+  [
+    { k: "7" }, { k: "8" }, { k: "9" }, { k: "÷", t: "/" },
+    { k: "a⁄b", t: "()/()", back: 4, title: "fraction", math: "a/b" },
+    { k: "x", t: "x", tone: "letter" }, { k: "y", t: "y", tone: "letter" },
+    { k: "⌫", act: "back", title: "Delete", tone: "warn" },
+  ],
+  [
+    { k: "4" }, { k: "5" }, { k: "6" }, { k: "×", t: "*" },
+    { k: "+", t: "+" }, { k: "−", t: "-" }, { k: "=", t: "=" },
+    { k: "CLR", act: "clear", icon: "trash", title: "Clear", tone: "warn" },
+  ],
+  [
+    { k: "1" }, { k: "2" }, { k: "3" }, { k: "0" }, { k: ".", t: "." },
+    { k: "Enter", act: "enter", icon: "enter", title: "Put it on the canvas", tone: "go", wide: true },
+  ],
+];
+
 /** Rows of up to `n`, for a flat list of keys nobody has hand-laid-out. Each
     row is handed its own column count rather than assuming seven, so a row
     that ends in one extra key (Enter, CAPS) is still a tidy grid. */
@@ -1056,12 +1088,23 @@ export function createKeypad(host, { onSubmit, relations = false } = {}) {
     return section;
   }
 
+  /** The Matrix tab: its keys, and one line saying where its moves are. */
+  function buildMatrix() {
+    const wrapM = document.createElement("div");
+    const hint = document.createElement("p");
+    hint.className = "am-pad__hint";
+    hint.textContent = "Put a matrix on the canvas, then tap its bracket to see what can be done with it.";
+    wrapM.append(hint, buildGrid(MATRIX_KEYS));
+    return wrapM;
+  }
+
   /** The f(x) keys, in three groups with a toggle on top: too many for one grid. */
   function buildFuncs() {
     const wrapF = document.createElement("div");
     const GROUPS = [
       { label: "Trig", rows: FUNCS.slice(0, 4) },
-      { label: "Lists", rows: FUNCS.slice(4, 7) },
+      // the matrix row lives on the Matrix tab now
+      { label: "Lists", rows: [FUNCS[4], FUNCS[6]] },
       { label: "More", rows: FUNCS.slice(7) },
     ];
     const bar = document.createElement("div");
@@ -1150,6 +1193,7 @@ export function createKeypad(host, { onSubmit, relations = false } = {}) {
       { label: "123", el: buildGrid(KEYS) },
       { label: "ABC", el: buildLetters() },
       { label: "αβγ", el: buildGreek() },
+      { label: "Matrix", el: buildMatrix() },
       { label: "f(x)", el: buildFuncs() },
     ];
 
@@ -1159,7 +1203,7 @@ export function createKeypad(host, { onSubmit, relations = false } = {}) {
       btn.type = "button";
       btn.setAttribute("role", "tab");
       // Four notes in four papers; the one in use sits straighter and lifted.
-      btn.className = `pp-sticky pp-note-btn am-subtab pp-sticky--c${[0, 3, 1, 4][i % 4]}`;
+      btn.className = `pp-sticky pp-note-btn am-subtab pp-sticky--c${[0, 3, 1, 5, 4][i % 5]}`;
       btn.textContent = m.label;
       btn.addEventListener("pointerdown", (e) => {
         e.preventDefault();

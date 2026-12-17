@@ -2243,6 +2243,10 @@ If (and only if) you're pointing the student to one specific page from the site 
   async function showPopupSuggestion() {
     if (!isKeySet()) return;
     if (win.classList.contains("open") || isBusy || fabWrap.classList.contains("fab-hidden") || fabWrap.classList.contains("pb-locked")) return;
+    // A page can ask for quiet while the student is in the middle of something
+    // (Algebra Moves: the keypad is open, or a move is being chosen). PrepBot
+    // stays there to be tapped; it just does not pipe up uninvited.
+    try { if (window.__prepbotPage?.quiet?.()) return; } catch { /* a page hook that throws is not a reason to break */ }
 
     const ctx = getPageContext();
 

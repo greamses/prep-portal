@@ -1604,3 +1604,125 @@ html.am-noselect, html.am-noselect * { -webkit-user-select: none !important; use
 }
 .am-card__given .am-card__value:hover, .am-card__given .am-card__value:focus-visible { background: rgba(20, 19, 15, 0.08); outline: none; }
 .am-card__value-input { font: inherit; width: 6ch; padding: 0 0.2rem; border: 1px solid var(--accent-secondary); background: var(--surface-primary, #fff); color: inherit; }
+
+/* ── Combine equations (combine-panel.js) ────────────────────────────────────
+   A receipt floating over the canvas: the two equations, Add or Take away, a
+   number in front of either, and the line it makes drawn before it is made. */
+.am-comb {
+  position: absolute;
+  z-index: 70;
+  left: 50%;
+  top: 1rem;
+  translate: -50% 0;
+  width: min(30rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+}
+.am-comb[hidden] { display: none; }
+.am-comb__paper { display: grid; gap: 0.7rem; padding: 0.9rem 1rem 1rem; }
+.am-comb__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.am-comb__title { margin: 0; font: 700 1rem var(--font-display, inherit); color: #14130f; }
+.am-comb__close.am-comb__close {
+  width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; box-shadow: none; rotate: 0deg; font: 400 1.3rem/1 var(--font-mono); color: #4a453d;
+}
+.am-comb__say { margin: 0; font-size: 0.82rem; line-height: 1.45; color: #4a453d; }
+.am-comb__row { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.am-comb__eq { display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow-x: auto; }
+.am-comb__name { font: 600 0.72rem var(--font-mono); color: #6b655a; }
+.am-comb__ink { display: block; flex: none; }
+.am-comb__k { display: inline-flex; align-items: center; gap: 0.15rem; font: 600 0.9rem var(--font-mono); color: #4a453d; }
+.am-comb__k input {
+  width: 3.1rem; padding: 0.3rem 0.35rem; font: 600 0.95rem var(--font-mono); text-align: center;
+  border: 1px solid rgba(20, 19, 15, 0.22); border-radius: 0; background: #fff;
+}
+.am-comb__sum { display: grid; gap: 0.5rem; }
+.am-comb__ops { display: flex; gap: 0.5rem; padding-left: 3.6rem; flex-wrap: wrap; }
+.am-comb__pick { display: grid; gap: 0.45rem; }
+.pp-sticky.am-comb__choice { justify-content: flex-start; padding: 0.45rem 0.7rem; }
+.am-comb__result {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem;
+  padding: 0.65rem 0.75rem; background: #f7f3e8; overflow-x: auto;
+  font-size: 0.85rem; color: #4a453d;
+}
+.am-comb__result[data-state="ok"] { background: #e8f2fb; color: #14130f; }
+.am-comb__result[data-state="no"] { background: #f7ece6; }
+.am-comb__src { font: 600 0.78rem var(--font-mono); }
+.am-comb__actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+
+/* ── Flat, calm notes ────────────────────────────────────────────────────────
+   Every control on this page is still a sticky note, but it lies FLAT on the
+   desk — no lean, no shadow, no lift — in paler papers, so the controls stop
+   competing with the maths. Contrast is saved for the three things that are
+   "now": the equation being worked on, the line being worked on, and the one
+   button that does the thing (Enter, Combine). */
+.am-frame {
+  --am-calm-0: #f8f1cf;
+  --am-calm-1: #efe7f6;
+  --am-calm-2: #e5f0df;
+  --am-calm-3: #e1ecf5;
+  --am-calm-4: #f6e9d8;
+  --am-calm-5: #dff0ea;
+  --am-calm-plain: #f2efe7;
+  --am-go: #9fcdf2;
+}
+.am-frame :is(.pp-sticky, .pp-note-btn):not(.am-card),
+.am-frame :is(.pp-sticky, .pp-note-btn):not(.am-card):is(:hover, :active, :focus-visible, .is-on, :disabled) {
+  --pp-note-tilt: 0deg;
+  rotate: 0deg;
+  transform: none;
+  box-shadow: none;
+  translate: 0 0;
+}
+.am-frame .pp-sticky--c0:not(.am-card) { --pp-note-bg: var(--am-calm-0); }
+.am-frame .pp-sticky--c1:not(.am-card) { --pp-note-bg: var(--am-calm-1); }
+.am-frame .pp-sticky--c2:not(.am-card) { --pp-note-bg: var(--am-calm-2); }
+.am-frame .pp-sticky--c3:not(.am-card) { --pp-note-bg: var(--am-calm-3); }
+.am-frame .pp-sticky--c4:not(.am-card) { --pp-note-bg: var(--am-calm-4); }
+.am-frame .pp-sticky--c5:not(.am-card) { --pp-note-bg: var(--am-calm-5); }
+.am-frame .pp-sticky.am-tool--key   { --pp-note-bg: var(--am-calm-0); }
+.am-frame .pp-sticky.am-tool--do    { --pp-note-bg: var(--am-calm-2); }
+.am-frame .pp-sticky.am-tool--plain { --pp-note-bg: var(--am-calm-plain); }
+.am-frame .pp-sticky.am-wiremenu__item,
+.am-frame .pp-sticky.am-comb__back,
+.am-frame .pp-sticky.am-comb__swap,
+.am-frame .pp-sticky.am-comb__choice { --pp-note-bg: var(--am-calm-plain); }
+.am-frame .pp-sticky.am-comb__op { --pp-note-bg: var(--am-calm-3); }
+/* A flat note says it is under your finger by darkening, not by rising. */
+.am-frame :is(.pp-sticky, .pp-note-btn):not(.am-card):hover { filter: brightness(0.96); }
+
+/* The tab or toggle in use: the same paper, edged in ink, not lifted. */
+.am-frame .pp-sticky.is-on:not(.am-card),
+.am-frame .pp-sticky.am-comb__op[aria-pressed="true"] {
+  font-weight: 700;
+  box-shadow: inset 0 0 0 2px #14130f;
+}
+/* The one button that does the thing. */
+.am-frame .pp-sticky.am-comb__go { --pp-note-bg: var(--am-go); box-shadow: inset 0 0 0 2px #14130f; }
+.am-frame .pp-sticky.am-comb__go:disabled { --pp-note-bg: var(--am-calm-plain); box-shadow: none; opacity: 0.6; }
+.am-frame .am-key--go { background: var(--am-go); color: #14130f; border-color: #14130f; }
+
+/* Keys: flat too, and quieter — the letters and warnings keep their colour,
+   the faces lose their shadow and their press-down hop. */
+.am-frame .am-key { box-shadow: none; background: #fcfaf4; border-color: rgba(20, 19, 15, 0.1); }
+.am-frame .am-key:hover { background: #f3efe4; }
+.am-frame .am-key:active { transform: none; background: #ebe5d6; }
+.am-pad__hint { margin: 0 0 0.4rem; font-size: 0.78rem; line-height: 1.4; color: #5a544a; }
+
+/* The equation being worked on stands out; the others sit back. */
+.am-frame .am-card.is-active { outline: 2px solid #14130f; outline-offset: 3px; }
+.am-frame .am-card.is-active .am-work.is-live { box-shadow: 0 0 0 4px rgba(111, 165, 216, 0.28); background: rgba(255, 255, 255, 0.35); }
+
+/* PrepBot tucks half off the edge while its corner would cover the keypad, a
+   card or the Combine panel (workspace.js dockBot), and comes back on its own. */
+html.am-bot-docked #chat-fab-wrap { translate: 62% 0; opacity: 0.7; }
+html.am-bot-docked #chat-fab-wrap:hover,
+html.am-bot-docked #chat-fab-wrap:focus-within { translate: 0 0; opacity: 1; }
+html.am-bot-quiet #prepbot-popup { display: none !important; }
+
+/* On a phone the tool rail would sit over the keypad and the Combine panel:
+   while either is open it slides off like its own "put away", tab still showing. */
+@media (max-width: 700px) {
+  html.am-busy .wb-tools--left:not(.is-shut) { transform: translate(-100%, -50%); }
+  html.am-busy .wb-tools--right:not(.is-shut) { transform: translate(100%, -50%); }
+}
