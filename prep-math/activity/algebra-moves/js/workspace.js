@@ -31,7 +31,7 @@ import { solve, bestOffers, setAutoFactor } from "./solve.js";
 import { applyToBoth, everyOffer, asNumbers, flattenSums, isEqualsKey, atomTerm } from "./ops.js";
 import { createCombinePanel } from "./combine-panel.js";
 import { createCoach } from "./coach.js";
-import { flyInto, flyLabel, inkOf } from "./fly.js";
+import { flyInto, flyLabel, inkOf, assemble } from "./fly.js";
 import { byId as formulaById } from "./formulas.js";
 import { ruleFits } from "./rules.js";
 import { noteFace, noteWriter, newNote, loadNotes, shrink } from "./notes.js";
@@ -561,7 +561,7 @@ function keepBoard() {
 let wires = null;
 function wireAction(act, group, link) {
   if (act === "remove") return wires.unlink(link.id);
-  if (act === "combine") return openCombine(group[0], group.length === 2 ? group[1] : null, group);
+  if (act === "combine") return openCombine(group[0], group.slice(1), group);
   if (act === "reverse") return wires.reverse(link.id);
   const lines = group.map((c) => c.equation);
   const made = systemMatrix(lines);
@@ -630,9 +630,19 @@ function combinedEquation(f) {
   if (!used.length) return { refused: "start with an equation's name" };
   const from = used.map((nm) => cards.find((c) => c.name === nm));
   if (from.some((c) => !c || c.equation.kind !== "eq")) return { refused: "that names something that is not an equation on the canvas" };
+  // What each equation gave to the new line, piece by piece, so it can be seen
+  // travelling there (fly.js assemble): one entry for every time one is named.
+  const parts = [];
   const side = (s) => {
+    let at = 0;
     const build = (n) => {
-      if (n.kind === "ref") return copyNode(cards.find((c) => c.name === n.name).equation[s]);
+      if (n.kind === "ref") {
+        const card = cards.find((c) => c.name === n.name);
+        const part = (parts[at++] ||= { el: card.el, l: new Set(), r: new Set() });
+        const made = copyNode(card.equation[s]);
+        A.walk(made, (m) => part[s].add(m.id));
+        return made;
+      }
       const o = { ...n, id: A.freshId() };
       for (const k of ["k", "a", "b", "e", "lo", "hi", "to"]) if (n[k]) o[k] = build(n[k]);
       if (n.kids) o.kids = n.kids.map(build);
@@ -654,13 +664,13 @@ function combinedEquation(f) {
   }
   if (live < 6) return { refused: "I could not check what that gives" };
   if (zero === live) return { refused: "that leaves 0 = 0, which says nothing" };
-  return { next, used, from };
+  return { next, used, from, parts };
 }
 
-function combine(card, f, src) {
+function combine(card, f, src, signs = []) {
   const made = combinedEquation(f);
   if (made.refused) return made.refused === "start with an equation's name" ? { refused: `start with the equation's name — ${card.name}` } : made;
-  const { next, used, from } = made;
+  const { next, used, from, parts } = made;
   const said = src.trim();
 
   // One equation, worked on: the next line of its own card.
@@ -672,18 +682,19 @@ function combine(card, f, src) {
   // Equations combined: a new equation, on a card of its own.
   const given = Object.assign({}, ...from.map((c) => c.given || {}));
   const nm = nextName();
-  addCard(next, { given: Object.keys(given).length ? given : null, title: said, name: nm, from });
+  addCard(next, { given: Object.keys(given).length ? given : null, title: said, name: nm, from, build: { parts, signs } });
   return { ok: true, note: `${said} is ${nm}: ${plain(next)}` };
 }
 
-/** Open the Combine panel from `card`: with `other` already chosen (a wire
-    between two), or a choice of the equations in `among` (default: all). */
-function openCombine(card, other = null, among = null) {
+/** Open the Combine panel from `card`: with `others` already in the sum (a
+    card, or every card on a wire), or a choice of those in `among` (default: all). */
+function openCombine(card, others = [], among = null) {
   menu.close();
   card.clearPick();
   const pool = (among || cards).filter((c) => c !== card && cards.includes(c) && c.equation.kind === "eq");
   if (!pool.length) return say("Put a second equation on the canvas to combine this one with.", "no");
-  combinePanel.open({ a: card, b: other, pool });
+  const rows = [].concat(others || []).filter((c) => pool.includes(c));
+  combinePanel.open({ a: card, rows, pool });
 }
 
 /* ── The rule book ──────────────────────────────────────────────────────────
@@ -759,6 +770,13 @@ function botInset() {
   if (!fab || !frame || !fab.width) return 0;
   return Math.min(140, Math.max(0, frame.right - fab.left + 8));
 }
+/** How much of the left edge the tool rail covers while it is out. On a phone it
+    is put away to work, and there is no width to spare it. */
+function railInset() {
+  const rail = document.querySelector(".wb-tools--left:not(.is-shut)")?.getBoundingClientRect();
+  const frame = $("#am-canvas")?.getBoundingClientRect();
+  return rail && frame && frame.width > 700 ? Math.max(0, rail.right - frame.left) : 0;
+}
 function barInset() {
   const bar = $(".am-rail")?.getBoundingClientRect();
   const frame = $("#am-canvas")?.getBoundingClientRect();
@@ -774,7 +792,7 @@ function inkRoom() {
   return Math.max(120, (w - 48) / (canvas.zoom || 1) - CARD_CHROME);
 }
 /** Bring a card into view, clear of the tool bar. */
-const revealCard = (el) => canvas.revealCard(el, { bottomInset: barInset(), rightInset: botInset() });
+const revealCard = (el) => canvas.revealCard(el, { bottomInset: barInset(), rightInset: botInset(), leftInset: railInset() });
 
 /** Beside `other` on the same line, when there is room across the window for it. */
 function spotBeside(other) {
@@ -923,7 +941,7 @@ const boxOf = (c) => ({
 
 /** `from`: the cards this one was made from (E_1 − E_2, a matrix of linked
     equations). It goes directly under them, and they stay in view with it. */
-function addCard(eq, { given = null, title = "", find = "", name = "", uid = null, from = null, beside = null, labels = null, fly = true } = {}) {
+function addCard(eq, { given = null, title = "", find = "", name = "", uid = null, from = null, beside = null, labels = null, fly = true, build = null } = {}) {
   const sources = (from || []).filter((c) => cards.includes(c));
   const spot = (beside && spotBeside(beside))
     || (sources.length ? canvas.spotBelow(sources.map(boxOf), cards.map(boxOf)) : canvas.freeSpot(cards.map(boxOf)));
@@ -974,21 +992,23 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
   });
 
   cards.push(card);
-  coach?.onCard(card);
+  // "These two go together" is for equations you put down, not one made from them.
+  if (!sources.length) coach?.onCard(card);
   wires?.track(card);
   syncNames();
   canvas.add(card.el);
   countUp();
   if (sources.length) {
-    canvas.revealGroup(card.el, [...(beside ? [beside.el] : []), ...sources.map((c) => c.el)], { bottomInset: barInset(), rightInset: botInset() });
+    canvas.revealGroup(card.el, [...(beside ? [beside.el] : []), ...sources.map((c) => c.el)], { bottomInset: barInset(), rightInset: botInset(), leftInset: railInset() });
     // built out of the cards it came from, in sight: never just dropped there
-    if (fly) flyInto(card.el, sources.map((c) => c.el), { labels: labels ? labels(card) : [] });
+    // — two equations combined, side by side and in order; anything else, whole
+    if (fly && !(build && assemble(card.el, build.parts, build.signs))) flyInto(card.el, sources.map((c) => c.el), { labels: labels ? labels(card) : [] });
     // what was just made is what is worked on next
     active = card;
     for (const c of cards) c.el.classList.toggle("is-active", c === card);
   }
   // A new problem: everything in sight if that still reads; else just this one.
-  else if (!(cards.length > 1 && canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset(), least: 0.75 }))) revealCard(card.el);
+  else if (!(cards.length > 1 && canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset(), leftInset: railInset(), least: 0.75 }))) revealCard(card.el);
   return card;
 }
 
@@ -1037,6 +1057,10 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
   await fontReady();
 
   canvas = createCanvas($("#am-canvas"));
+  // The sheet pans by its own transform and nothing here scrolls; but focusing a
+  // key in the drawer below the edge makes the browser scroll it anyway, which
+  // left the top of the page (and the Combine panel) out of sight.
+  for (const el of [frame, $("#am-canvas")]) el.addEventListener("scroll", () => { el.scrollTop = 0; el.scrollLeft = 0; });
   wires = createWires({ canvas, host: frame, cardsOf: () => cards, onAct: wireAction });
   combinePanel = createCombinePanel({
     host: frame,
@@ -1046,10 +1070,10 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
       try { const root = parse(src); return combinedEquation(root.e || root); }
       catch { return { refused: "that could not be read" }; }
     },
-    apply(card, src) {
+    apply(card, src, signs) {
       syncNames();
       const root = parse(src);
-      const r = combine(card, root.e || root, src);
+      const r = combine(card, root.e || root, src, signs);
       if (!r.refused) say(r.note, "ok");
       return r;
     },
@@ -1182,7 +1206,7 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
   $("#am-drawer-close").addEventListener("click", () => closeDrawer());
   $("#am-zoom-in").addEventListener("click", () => canvas.zoomBy(1.25));
   $("#am-zoom-out").addEventListener("click", () => canvas.zoomBy(0.8));
-  $("#am-zoom-reset").addEventListener("click", () => canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset() }));
+  $("#am-zoom-reset").addEventListener("click", () => canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset(), leftInset: railInset() }));
   wireFullScreen();
 
   $("#am-work").addEventListener("click", () => {

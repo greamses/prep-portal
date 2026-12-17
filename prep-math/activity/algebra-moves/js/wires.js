@@ -12,6 +12,8 @@
    matrix, top row first.
    ═══════════════════════════════════════════════════════════════════════════ */
 
+import { paperOf } from "./combine-panel.js";
+
 const NS = "http://www.w3.org/2000/svg";
 const svgEl = (name, attrs = {}) => {
   const e = document.createElementNS(NS, name);
@@ -169,23 +171,32 @@ export function createWires({ canvas, host, cardsOf, onAct }) {
     if (!a) return;
     menu = document.createElement("div");
     menu.className = "am-wiremenu";
-    const members = group(a);
+    // Which equations, in order: each name on its own card's paper.
     const say = document.createElement("p");
     say.className = "am-wiremenu__say";
-    // A link only says "these go together"; doing something with them is on the menu.
-    say.textContent = `Linked: ${ordered(a).map((c) => c.name.replace("_", "")).join(" → ")}`;
+    ordered(a).forEach((c, i) => {
+      if (i) say.append("→");
+      const chip = document.createElement("b");
+      chip.style.background = paperOf(c);
+      const [letter, n] = c.name.split("_");
+      chip.append(letter);
+      if (n) { const sub = document.createElement("sub"); sub.textContent = n; chip.append(sub); }
+      say.append(chip);
+    });
     menu.appendChild(say);
+    let paper = 0;
     const item = (label, act, tip) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "pp-sticky pp-note-btn am-wiremenu__item";
+      // every choice on a paper of its own
+      b.className = `pp-sticky pp-note-btn am-wiremenu__item pp-sticky--c${[3, 1, 2, 0, 4][paper++ % 5]}`;
       b.textContent = label;
       if (tip) b.dataset.tip = tip;
       b.addEventListener("pointerdown", (e) => e.stopPropagation());
       b.addEventListener("click", (e) => { e.stopPropagation(); closeMenu(); onAct(act, ordered(a), link); });
       menu.appendChild(b);
     };
-    item("Combine equations: add or take away", "combine", "elimination: see the line it makes before it is made");
+    item("Combine equations", "combine", "elimination: see the line it makes before it is made");
     item("Write as a matrix equation", "matrix", "A × the letters = the numbers, as one equation");
     item("Write as an augmented matrix", "augmented", "the numbers in front and on the right, in one matrix");
     item("Turn the wire round", "reverse", "swap which equation comes first");

@@ -276,10 +276,10 @@ export function createCanvas(host) {
      * it, so the student sees where it came from without the originals being
      * covered or the result pushed under the keypad.
      */
-    revealGroup(newEl, sourceEls, { bottomInset = 0, rightInset = 0 } = {}) {
+    revealGroup(newEl, sourceEls, { bottomInset = 0, rightInset = 0, leftInset = 0 } = {}) {
       const frame = host.getBoundingClientRect();
       // what is left of the canvas once the tool bar along its bottom is taken off
-      const box = { top: frame.top, left: frame.left, right: frame.right - rightInset, bottom: frame.bottom - bottomInset, height: frame.height - bottomInset, width: frame.width - rightInset };
+      const box = { top: frame.top, left: frame.left + leftInset, right: frame.right - rightInset, bottom: frame.bottom - bottomInset, height: frame.height - bottomInset, width: frame.width - rightInset - leftInset };
       const margin = 24;
       /* Still wider than the window (a long line on a phone, already at the
          smallest type): step back from the sheet just enough to see all of it,
@@ -330,7 +330,7 @@ export function createCanvas(host) {
     /** Every card in sight at once: step back (never closer than 1, never so far
         the maths is unreadable) and centre the lot in what is left of the
         canvas once the tool bar and PrepBot's corner are taken off. */
-    fitAll(els, { bottomInset = 0, rightInset = 0, least = MIN_ZOOM } = {}) {
+    fitAll(els, { bottomInset = 0, rightInset = 0, leftInset = 0, least = MIN_ZOOM } = {}) {
       if (!els.length) return this.reset();
       const frame = host.getBoundingClientRect();
       const rects = els.map((e) => e.getBoundingClientRect());
@@ -338,22 +338,22 @@ export function createCanvas(host) {
       const a = world(Math.min(...rects.map((r) => r.left)), Math.min(...rects.map((r) => r.top)));
       const b = world(Math.max(...rects.map((r) => r.right)), Math.max(...rects.map((r) => r.bottom)));
       const m = 28;
-      const W = frame.width - rightInset - 2 * m, H = frame.height - bottomInset - 2 * m;
+      const W = frame.width - rightInset - leftInset - 2 * m, H = frame.height - bottomInset - 2 * m;
       const want = Math.min(1, W / (b.x - a.x), H / (b.y - a.y));
       if (want < least) return false;          // too far out to read: the caller does something else
       const next = Math.max(MIN_ZOOM, want);
       zoom = next;
-      panX = m + (W - (b.x - a.x) * zoom) / 2 - a.x * zoom;
+      panX = leftInset + m + (W - (b.x - a.x) * zoom) / 2 - a.x * zoom;
       panY = m + Math.max(0, (H - (b.y - a.y) * zoom) / 2) - a.y * zoom;
       paint();
       return true;
     },
 
     /** Bring a card fully into view without changing the zoom. */
-    revealCard(cardEl, { bottomInset = 0, rightInset = 0 } = {}) {
+    revealCard(cardEl, { bottomInset = 0, rightInset = 0, leftInset = 0 } = {}) {
       const frame = host.getBoundingClientRect();
       // the tool bar along the bottom, and PrepBot's corner, are not somewhere a card can be seen
-      const box = { top: frame.top, left: frame.left, right: frame.right - rightInset, bottom: frame.bottom - bottomInset };
+      const box = { top: frame.top, left: frame.left + leftInset, right: frame.right - rightInset, bottom: frame.bottom - bottomInset };
       const r = cardEl.getBoundingClientRect();
       // The line being worked on is the one that must be in sight: a card
       // that has grown taller than the view is scrolled to its newest line,

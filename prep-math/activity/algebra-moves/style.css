@@ -354,6 +354,20 @@
   justify-content: center;
   gap: 0.05rem;
 }
+/* Each on its own paper (pp-sticky--cN, menu.js), leaning a little. */
+.am-menu { gap: 0.5rem; }
+.am-move:not(.am-move--more) {
+  color: #14130f;
+  background: var(--pp-note-bg, #fff3a8);
+  border: 0;
+  padding: 0.3rem 0.7rem 0.36rem;
+  box-shadow: 0 1px 1px rgba(20, 19, 15, 0.1), 4px 7px 10px -4px rgba(20, 19, 15, 0.32);
+  rotate: -1.5deg;
+}
+.am-move:not(.am-move--more):nth-child(even) { rotate: 1.4deg; }
+.am-move:not(.am-move--more):hover { background: var(--pp-note-bg, #fff3a8); translate: 0 -2px; }
+.am-move:not(.am-move--more) :is(.am-glyph, .am-rule) { fill: #14130f; }
+.am-move.am-move--more { border: 0; }
 .am-move__face { display: inline-flex; align-items: center; gap: 0.04em; line-height: 1; }
 .am-move__op { font-size: 0.95rem; }
 .am-move__ink { display: block; overflow: visible; }
@@ -1269,7 +1283,7 @@
 .am-body .am-book,
 .am-body .am-say,
 .am-body .wb-panel { font-family: var(--font-mono); }
-.am-body :is(button, .pp-sticky, .pp-note-btn, .am-tool, .am-subtab, [role="tab"]):not(.am-key):not(.am-move):not(.am-card__label) {
+.am-body :is(button, .pp-sticky, .pp-note-btn, .am-tool, .am-subtab, [role="tab"]):not(.am-key):not(.am-move):not(.am-card__label):not(.am-comb__sign) {
   font-family: var(--font-mono) !important;
 }
 .am-body :is(.am-key, .am-move, .am-card__label) { font-family: "STIX Two Text", "Times New Roman", serif !important; }
@@ -1375,18 +1389,21 @@
 @media (hover: none) { .am-card__port { opacity: 0.8; } }
 
 .am-wiremenu {
+  justify-items: start;
   position: absolute;
   z-index: 60;
   display: grid;
-  gap: 0.35rem;
-  padding: 0.5rem;
-  min-width: 15rem;
+  gap: 0.6rem;
+  padding: 0.75rem 0.9rem 0.9rem;
   background: var(--surface-primary, #fffdf8);
   border: var(--border-subtle);
   box-shadow: var(--shadow-md, 0 6px 18px rgba(20, 19, 15, 0.16));
 }
-.am-wiremenu__say { margin: 0 0 0.15rem; font: 600 0.74rem var(--font-mono); color: var(--text-secondary); }
-.pp-sticky.am-wiremenu__item { display: block; text-align: left; padding: 0.45rem 0.7rem 0.5rem; font-size: 0.8rem; }
+.am-wiremenu__say { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0; color: var(--text-secondary); }
+.am-wiremenu__say b { padding: 0.15rem 0.55rem 0.25rem; font: italic 700 1rem/1.2 "STIX Two Text", "Times New Roman", serif; color: #14130f; }
+.am-wiremenu__say sub { font-size: 0.68em; }
+.pp-sticky.am-wiremenu__item { text-align: left; padding: 0.5rem 0.85rem 0.55rem; font-size: 0.8rem; --pp-note-tilt: -1deg; }
+.pp-sticky.am-wiremenu__item:nth-child(even) { --pp-note-tilt: 0.9deg; }
 
 /* ── Tools on a card's lines (js/line-tools.js) ─────────────────────────── */
 /* the strip beside each line: fold arrow over tick box, level with the line */
@@ -1588,18 +1605,7 @@ html.am-noselect, html.am-noselect * { -webkit-user-select: none !important; use
 
 /* A rule's own "Try an example" button, under its note. */
 .am-fx__item { display: flex; flex-direction: column; gap: 0.15rem; }
-.am-fx__try {
-  align-self: flex-start;
-  margin: 0 0 0.35rem 0.2rem;
-  padding: 0.12rem 0.5rem;
-  font: inherit;
-  font-size: 0.68rem;
-  color: var(--accent-secondary);
-  background: transparent;
-  border: 1px solid var(--accent-secondary);
-  cursor: pointer;
-}
-.am-fx__try:hover, .am-fx__try:focus-visible { background: var(--accent-secondary); color: var(--text-on-accent, #fff); }
+.pp-sticky.am-fx__try { align-self: flex-start; margin: 0.1rem 0 0.5rem 0.3rem; padding: 0.25rem 0.65rem 0.3rem; font-size: 0.68rem; }
 
 /* The guide on the side rail: gestures and set-up, one row each. */
 .am-guide { padding: 0.9rem 1rem 1.2rem; overflow-y: auto; }
@@ -1624,56 +1630,112 @@ html.am-noselect, html.am-noselect * { -webkit-user-select: none !important; use
 .am-card__value-input { font: inherit; width: 6ch; padding: 0 0.2rem; border: 1px solid var(--accent-secondary); background: var(--surface-primary, #fff); color: inherit; }
 
 /* ── Combine equations (combine-panel.js) ────────────────────────────────────
-   A receipt floating over the canvas: the two equations, Add or Take away, a
-   number in front of either, and the line it makes drawn before it is made. */
+   Elimination as it is written: a row to an equation, like letters in one
+   column, the sign in front, the multiplier at the end, a rule, the line it
+   makes. Each equation sits on the paper of its own card. */
 .am-comb {
   position: absolute;
   z-index: 70;
   left: 50%;
   top: 1rem;
   translate: -50% 0;
-  width: min(30rem, calc(100% - 1.5rem));
-  max-height: calc(100% - 2rem);
-  overflow: auto;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
 }
 .am-comb[hidden] { display: none; }
-.am-comb__paper { display: grid; gap: 0.7rem; padding: 0.9rem 1rem 1rem; }
-.am-comb__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-.am-comb__title { margin: 0; font: 700 1rem var(--font-display, inherit); color: #14130f; }
-.am-comb__close.am-comb__close {
-  width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%;
-  background: transparent; box-shadow: none; rotate: 0deg; font: 400 1.3rem/1 var(--font-mono); color: #4a453d;
-}
-.am-comb__say { margin: 0; font-size: 0.82rem; line-height: 1.45; color: #4a453d; }
-.am-comb__row { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
-.am-comb__eq { display: flex; align-items: center; gap: 0.55rem; min-width: 0; overflow-x: auto; }
-.am-comb__name { font: 600 0.72rem var(--font-mono); color: #6b655a; }
+.am-comb .am-comb__paper { display: grid; justify-items: center; gap: 0.95rem; padding: 2.1rem 1.9rem 1.7rem; }
+.am-comb__roll { max-width: 100%; max-height: min(22rem, 46vh); overflow: auto; padding: 0.15rem 0.2rem; }
+.am-comb__table { border-collapse: separate; border-spacing: 0 0.5rem; margin: -0.5rem 0; }
+.am-comb__table td { padding: 0; vertical-align: middle; color: #14130f; }
 .am-comb__ink { display: block; flex: none; }
-.am-comb__k { display: inline-flex; align-items: center; gap: 0.15rem; font: 600 0.9rem var(--font-mono); color: #4a453d; }
-.am-comb__k input {
-  width: 3.1rem; padding: 0.3rem 0.35rem; font: 600 0.95rem var(--font-mono); text-align: center;
-  border: 1px solid rgba(20, 19, 15, 0.22); border-radius: 0; background: #fff;
-}
-.am-comb__sum { display: grid; gap: 0.5rem; }
-.am-comb__ops { display: flex; gap: 0.5rem; padding-left: 3.6rem; flex-wrap: wrap; }
-.am-comb__pick { display: grid; gap: 0.45rem; }
-.pp-sticky.am-comb__choice { justify-content: flex-start; padding: 0.45rem 0.7rem; }
-.am-comb__result {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem;
-  padding: 0.65rem 0.75rem; background: #f7f3e8; overflow-x: auto;
-  font-size: 0.85rem; color: #4a453d;
-}
-.am-comb__result[data-state="ok"] { background: #e8f2fb; color: #14130f; }
-.am-comb__result[data-state="no"] { background: #f7ece6; }
-.am-comb__src { font: 600 0.78rem var(--font-mono); }
-.am-comb__actions { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.am-comb__ink :is(.am-glyph, .am-rule) { fill: #14130f; }
+.am-comb__result .am-comb__ink :is(.am-glyph, .am-rule) { fill: var(--ink); }   /* on the receipt itself, which is dark in the dark */
 
-/* ── Flat, calm notes ────────────────────────────────────────────────────────
-   Every control on this page is still a sticky note, but it lies FLAT on the
-   desk — no lean, no shadow, no lift — in paler papers, so the controls stop
-   competing with the maths. Contrast is saved for the three things that are
-   "now": the equation being worked on, the line being worked on, and the one
-   button that does the thing (Enter, Combine). */
+.am-comb__table .am-comb__eq { height: 3rem; background: var(--paper); text-align: center; }
+.am-comb__table .am-comb__eq.is-first { padding-left: 0.95rem; }
+.am-comb__table .am-comb__eq.is-last { padding-right: 0.95rem; }
+.am-comb__term .am-comb__ink,
+.am-comb__rhs .am-comb__ink { margin-left: auto; }
+.am-comb__table :is(.am-comb__op, .am-comb__is, .am-comb__x) { font: 400 1.35rem/1 "STIX Two Text", "Times New Roman", serif; }
+.am-comb__table .am-comb__op { min-width: 1.7rem; padding: 0 0.35rem; }
+.am-comb__table .am-comb__is { padding: 0 0.6rem; }
+.am-comb__table .am-comb__x { padding: 0 0.55rem 0 0.8rem; color: var(--text-secondary); }
+.am-comb__table .am-comb__signcell { padding-right: 0.8rem; }
+.am-comb__table .am-comb__offcell { padding-left: 0.3rem; }
+
+/* the sign: one note, turned over by a tap — green adds, pink takes away */
+.am-frame .pp-sticky.am-comb__sign {
+  --pp-note-bg: #c8f0c0;
+  width: 2.5rem; height: 2.5rem; padding: 0;
+  font: 400 1.6rem/1 "STIX Two Text", "Times New Roman", serif !important;
+}
+.am-frame .pp-sticky.am-comb__sign.is-minus { --pp-note-bg: #ffc9c4; --pp-note-tilt: 2deg; }
+
+/* the multiplier: the number set as maths, its two steppers in the same box */
+.am-comb__k {
+  display: inline-flex;
+  align-items: stretch;
+  height: 2.7rem;
+  background: #fff;
+  box-shadow: inset 0 0 0 1.5px rgba(20, 19, 15, 0.24);
+  transition: box-shadow 0.15s ease, background 0.15s ease;
+}
+.am-comb__k:hover { box-shadow: inset 0 0 0 1.5px rgba(20, 19, 15, 0.45); }
+.am-comb__k.is-set { background: #fff8d6; box-shadow: inset 0 0 0 1.5px #14130f; }
+.am-comb__k:focus-within { box-shadow: inset 0 0 0 2px var(--accent-secondary, #6aa5d8); }
+.am-comb__k.is-wrong { background: #ffe9e6; box-shadow: inset 0 0 0 2px var(--accent-danger, #e06a5f); }
+.am-comb__n {
+  width: 2.9rem; padding: 0 0 0 0.35rem;
+  font: 400 1.4rem/1 "STIX Two Text", "Times New Roman", serif;
+  text-align: center; color: #14130f; background: transparent; border: 0; border-radius: 0; outline: none;
+}
+.am-comb__steps { display: grid; width: 1.55rem; border-left: 1px solid rgba(20, 19, 15, 0.14); }
+.am-comb__steps > :first-child { border-bottom: 1px solid rgba(20, 19, 15, 0.14) !important; }
+
+/* icon buttons: no paper, no tape — the icon is the button */
+.am-frame .am-comb .am-comb__icon:not(#pp-plain) {
+  display: grid; place-items: center; min-width: 0; padding: 0;
+  background: transparent; border: 0; box-shadow: none; cursor: pointer;
+}
+.am-frame .am-comb .am-comb__icon:not(#pp-plain):hover { background: rgba(20, 19, 15, 0.08); }
+.am-frame .am-comb .am-comb__close:not(#pp-plain) { position: absolute; top: 0.95rem; right: 1.1rem; width: 1.7rem; height: 1.7rem; }
+.am-frame .am-comb .am-comb__off:not(#pp-plain) { width: 1.6rem; height: 1.6rem; opacity: 0.6; }
+.am-frame .am-comb .am-comb__off:not(#pp-plain):is(:hover, :focus-visible) { opacity: 1; }
+
+.am-comb__pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; }
+.pp-sticky.am-comb__choice { padding: 0.55rem 0.85rem; }
+.pp-sticky.am-comb__choice:nth-child(even) { --pp-note-tilt: 1.6deg; }
+.pp-sticky.am-comb__choice svg.am-comb__ink { width: auto; height: auto; }
+
+/* under the rule: the line it makes */
+.am-comb__result {
+  justify-self: stretch;
+  display: flex; align-items: center; justify-content: safe center;
+  min-height: 3rem; padding-top: 0.85rem;
+  border-top: 2px solid var(--ink);
+  overflow-x: auto;
+  color: var(--ink);
+}
+.am-comb__result .am-comb__ink { flex: 0 1 auto; min-width: 0; max-width: 100%; height: auto; }
+.am-comb__result[data-state="no"] { font-size: 0.82rem; text-align: center; color: var(--text-secondary); }
+.pp-sticky.am-comb__go { --pp-note-bg: #bfe3ff; padding: 0.6rem 1.5rem 0.65rem; }
+@media (max-width: 560px) {
+  .am-comb .am-comb__paper { padding: 2.1rem 1.15rem 1.5rem; }
+  .am-comb__table .am-comb__eq.is-first { padding-left: 0.6rem; }
+  .am-comb__table .am-comb__eq.is-last { padding-right: 0.6rem; }
+  .am-comb__table .am-comb__op { min-width: 1.3rem; padding: 0 0.15rem; }
+  .am-comb__table .am-comb__is { padding: 0 0.35rem; }
+  .am-comb__table .am-comb__x { padding: 0 0.3rem 0 0.4rem; }
+  .am-comb__table .am-comb__signcell { padding-right: 0.45rem; }
+  .am-comb__table .am-comb__offcell { padding-left: 0; }
+  .am-comb__n { width: 2.2rem; }
+}
+
+/* ── Words are notes, icons are flat ─────────────────────────────────────────
+   A button with something WRITTEN on it — a word, a move, a piece of maths —
+   is a sticky note: its own paper, a lean, a shadow. A button that is only an
+   icon is flat: no lean, no shadow, no tape. The keypad's keys are keys, and
+   lie flat too. */
 .am-frame {
   --am-calm-0: #f8f1cf;
   --am-calm-1: #efe7f6;
@@ -1684,40 +1746,38 @@ html.am-noselect, html.am-noselect * { -webkit-user-select: none !important; use
   --am-calm-plain: #f2efe7;
   --am-go: #9fcdf2;
 }
-.am-frame :is(.pp-sticky, .pp-note-btn):not(.am-card),
-.am-frame :is(.pp-sticky, .pp-note-btn):not(.am-card):is(:hover, :active, :focus-visible, .is-on, :disabled) {
+.am-frame .pp-sticky:is(.am-tool, .am-key, .am-coach, .am-drawer__close),
+.am-frame .pp-sticky:is(.am-tool, .am-key, .am-coach, .am-drawer__close):is(:hover, :active, :focus-visible, .is-on, :disabled) {
   --pp-note-tilt: 0deg;
   rotate: 0deg;
   transform: none;
   box-shadow: none;
   translate: 0 0;
 }
-.am-frame .pp-sticky--c0:not(.am-card) { --pp-note-bg: var(--am-calm-0); }
-.am-frame .pp-sticky--c1:not(.am-card) { --pp-note-bg: var(--am-calm-1); }
-.am-frame .pp-sticky--c2:not(.am-card) { --pp-note-bg: var(--am-calm-2); }
-.am-frame .pp-sticky--c3:not(.am-card) { --pp-note-bg: var(--am-calm-3); }
-.am-frame .pp-sticky--c4:not(.am-card) { --pp-note-bg: var(--am-calm-4); }
-.am-frame .pp-sticky--c5:not(.am-card) { --pp-note-bg: var(--am-calm-5); }
+.am-frame .pp-sticky--c0.am-key { --pp-note-bg: var(--am-calm-0); }
+.am-frame .pp-sticky--c1.am-key { --pp-note-bg: var(--am-calm-1); }
+.am-frame .pp-sticky--c2.am-key { --pp-note-bg: var(--am-calm-2); }
+.am-frame .pp-sticky--c3.am-key { --pp-note-bg: var(--am-calm-3); }
+.am-frame .pp-sticky--c4.am-key { --pp-note-bg: var(--am-calm-4); }
+.am-frame .pp-sticky--c5.am-key { --pp-note-bg: var(--am-calm-5); }
 .am-frame .pp-sticky.am-tool--key   { --pp-note-bg: var(--am-calm-0); }
 .am-frame .pp-sticky.am-tool--do    { --pp-note-bg: var(--am-calm-2); }
 .am-frame .pp-sticky.am-tool--plain { --pp-note-bg: var(--am-calm-plain); }
-.am-frame .pp-sticky.am-wiremenu__item,
-.am-frame .pp-sticky.am-comb__back,
-.am-frame .pp-sticky.am-comb__swap,
-.am-frame .pp-sticky.am-comb__choice { --pp-note-bg: var(--am-calm-plain); }
-.am-frame .pp-sticky.am-comb__op { --pp-note-bg: var(--am-calm-3); }
-/* A flat note says it is under your finger by darkening, not by rising. */
-.am-frame :is(.pp-sticky, .pp-note-btn):not(.am-card):hover { filter: brightness(0.96); }
-
-/* The tab or toggle in use: the same paper, edged in ink, not lifted. */
-.am-frame .pp-sticky.is-on:not(.am-card),
-.am-frame .pp-sticky.am-comb__op[aria-pressed="true"] {
-  font-weight: 700;
-  box-shadow: inset 0 0 0 2px #14130f;
+/* A flat button says it is under your finger by darkening, not by rising. */
+.am-frame .pp-sticky:is(.am-tool, .am-key, .am-drawer__close):hover { filter: brightness(0.96); }
+/* Icon buttons with no class of their own (a card's arrows and ×, the coach's ×)
+   are dressed as notes by the site's catch-all (buttons.css): undress them. */
+.am-frame button:not(.pp-worded):not(.pp-sticky):not(.am-key):not(.am-go):has(> svg:only-child) {
+  background: transparent !important;
+  box-shadow: none !important;
+  rotate: 0deg !important;
+  translate: 0 0 !important;
 }
-/* The one button that does the thing. */
-.am-frame .pp-sticky.am-comb__go { --pp-note-bg: var(--am-go); box-shadow: inset 0 0 0 2px #14130f; }
-.am-frame .pp-sticky.am-comb__go:disabled { --pp-note-bg: var(--am-calm-plain); box-shadow: none; opacity: 0.6; }
+.am-frame button:not(.pp-worded):not(.pp-sticky):not(.am-key):not(.am-go):has(> svg:only-child):hover { background: rgba(20, 19, 15, 0.08) !important; }
+.am-frame button:not(.pp-worded):not(.am-key):has(> svg:only-child)::before { content: none !important; }
+
+/* The tab in use: the same paper, edged in ink. */
+.am-frame .pp-sticky.is-on:not(.am-card) { font-weight: 700; box-shadow: inset 0 0 0 2px #14130f; }
 .am-frame .am-key--go { background: var(--am-go); color: #14130f; border-color: #14130f; }
 
 /* Keys: flat too, and quieter — the letters and warnings keep their colour,
@@ -1749,6 +1809,7 @@ html.am-bot-quiet #prepbot-popup { display: none !important; }
    Ghost copies of the ink travel from card to card; the card they build fades
    up as they arrive, and a formula's value chips wait for their number. */
 .am-ghost { will-change: transform, opacity; }
+.am-ghost--ink { position: fixed; left: 0; top: 0; z-index: 10050; overflow: visible; transform-origin: 0 0; pointer-events: none; }
 .am-ghost--label {
   position: fixed;
   z-index: 10050;
@@ -1805,23 +1866,9 @@ html.am-bot-quiet #prepbot-popup { display: none !important; }
 .am-coach__say { margin: 0; }
 .am-coach__say b { font-weight: 700; }
 .am-coach__more { color: #7a6f55; font-size: 0.85em; }
-.am-coach__row { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.65rem; }
-.am-coach__btn {
-  min-height: 2rem;
-  padding: 0.25rem 0.75rem;
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: #2f2a22;
-  background: #fffdf5;
-  border: 1px solid rgba(60, 50, 20, 0.2);
-  border-radius: 0;
-  box-shadow: none;
-  transform: none;
-  cursor: pointer;
-}
-.am-coach__btn.is-go { background: #9fcdf2; border-color: transparent; }
-.am-coach__btn:hover { filter: brightness(0.97); }
+.am-coach__row { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-top: 0.75rem; }
+.pp-sticky.am-coach__btn { padding: 0.45rem 0.85rem 0.5rem; font-size: 0.86rem; }
+.pp-sticky.am-coach__btn:nth-child(even) { --pp-note-tilt: 1.5deg; }
 .am-coach__x {
   position: absolute;
   top: 0.3rem;

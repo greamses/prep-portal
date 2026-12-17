@@ -26,6 +26,7 @@ import { plain } from "./layout.js";
 import { nextMove } from "./solve.js";
 import { atomOffers } from "./ops.js";
 import { valueAt } from "./verify.js";
+import { UI } from "/utils/components/ui-icons.js";
 
 const SEEN = "am-coach-v1";
 const SUBS = "₀₁₂₃₄₅₆₇₈₉";
@@ -106,7 +107,7 @@ export function createCoach({ frame, api }) {
       for (const b of buttons) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = `pp-sticky pp-note-btn am-coach__btn${b.primary ? " is-go" : ""}`;
+        btn.className = `pp-sticky pp-note-btn am-coach__btn pp-sticky--c${b.primary ? 3 : 2}`;
         btn.textContent = b.text;
         btn.addEventListener("click", (e) => { e.stopPropagation(); b.go(); });
         row.appendChild(btn);
@@ -117,7 +118,7 @@ export function createCoach({ frame, api }) {
     x.type = "button";
     x.className = "am-coach__x";
     x.setAttribute("aria-label", "Close");
-    x.textContent = "×";
+    x.innerHTML = UI.close(12);
     x.addEventListener("click", (e) => { e.stopPropagation(); hide(); endTour(); });
     bubble.appendChild(x);
     bubble.hidden = false;
@@ -313,7 +314,7 @@ export function createCoach({ frame, api }) {
     show(`<b>${a}</b> and <b>${b}</b> share ${p.shared.join(" and ")}: they go together. Two ways in:`, {
       at: rectOf(card.el),
       buttons: [
-        { text: "Combine them", primary: true, go: () => { hide(); api.openCombine(card, p.other); } },
+        { text: "Combine them", primary: true, go: () => { hide(); api.openCombine(p.other, card); } },
         {
           text: "Substitute",
           go: () => show(`Get one letter on its own in either card (say <b>${p.shared[1]} = …</b>). Then tap that letter in the other card: its menu offers <b>Use ${p.shared[1]} = …</b>.`, { at: rectOf(card.el), buttons: [{ text: "OK", go: hide }] }),

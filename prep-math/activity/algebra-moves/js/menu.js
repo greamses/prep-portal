@@ -16,6 +16,7 @@
 
 import { parse } from "./parse.js";
 import { buildRow, paintRow, el } from "./render.js";
+import { UI } from "/utils/components/ui-icons.js";
 
 /** The moves that carry something over the equals sign. */
 const MOVES = new Set(["across", "divide", "times"]);
@@ -157,7 +158,8 @@ export function createMenu(host) {
       for (const offer of shown) {
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "am-move";
+        // a move is written on a note, each on a paper of its own
+        btn.className = `am-move pp-sticky--c${box.children.length % 6}`;
         // A move that carries something over the = wears an arrow over it,
         // pointing the way it goes.
         if (MOVES.has(offer.key)) {
@@ -178,7 +180,7 @@ export function createMenu(host) {
         const more = document.createElement("button");
         more.type = "button";
         more.className = "am-move am-move--more";
-        more.textContent = "›";
+        more.innerHTML = UI.chevronRight(14);       // an icon, so flat: no paper
         const n = offers.length - lead;
         more.title = `${n} more move${n === 1 ? "" : "s"}`;
         more.setAttribute("aria-label", more.title);
