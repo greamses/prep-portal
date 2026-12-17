@@ -21,6 +21,7 @@ import * as R from "./rational.js";
 import { offers, hasSubstitutions, asNumbers, TIDY } from "./ops.js";
 import { preservesSolutions } from "./verify.js";
 import { plain } from "./layout.js";
+import { rowsState } from "./row-moves.js";
 
 /* Cheapest and most obviously-right first: tidy what is already written before
    changing the shape of it, or the tidying gets carried along inside the new
@@ -109,6 +110,8 @@ function allowed(offer, eq, keepFactored) {
 }
 
 export function isSolved(eq, { given = null } = {}) {
+  const byRows = rowsState(eq);
+  if (byRows) return !byRows.next;
   if (eq.kind === "expr") {
     const keep = AUTO_FACTOR && hasFactoredFraction(eq);
     return !A.allTerms(eq).some((t) => offers(eq, t.id, { given }).some((o) => allowed(o, eq, keep)));
@@ -213,6 +216,8 @@ export function bestOffers(eq, id, { given = null } = {}) {
 /** The ONE move the solver would make next on this line, and the term it is
     made on — what a hint points at. Null when the line is finished or stuck. */
 export function nextMove(eq, { given = null } = {}) {
+  const byRows = rowsState(eq);
+  if (byRows) return byRows.next && { termId: byRows.next.nodeId, offer: byRows.next.offer };
   if (isSolved(eq, { given })) return null;
   const pinned = given ? asNumbers(given) : null;
   const keepFactored = AUTO_FACTOR && hasFactoredFraction(eq);
@@ -254,6 +259,8 @@ export function solve(eq, { maxSteps = 24, given = null } = {}) {
         choices.push({ offer, rank });
       }
     }
+    const byRows = rowsState(eq)?.next;
+    if (byRows) choices.splice(0, choices.length, { offer: byRows.offer, rank: 0 });
     choices.sort((a, b) => a.rank - b.rank);
 
     // Take the best move that is legal, verifies, and is not somewhere we have

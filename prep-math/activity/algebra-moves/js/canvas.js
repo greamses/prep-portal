@@ -205,18 +205,18 @@ export function createCanvas(host) {
          move adds a line under it and a reason to the right of it, so spacing
          them by what they measure at birth guarantees they collide three moves
          later. Roughly a solved five-line problem. */
-      const ROOM = { w: 540, h: 420 };
+      const ROOM = { w: 440, h: 420 };
       const GAP = 28;
-      const frame = host.getBoundingClientRect().width;
+      const view = host.getBoundingClientRect();
       // On a phone ROOM is wider than the window; there is no sense reserving
       // width the student can never see at once.
-      const roomW = Math.min(ROOM.w, Math.max(280, frame - 40));
-      const wide = frame >= 900;      // room for two cards abreast?
-
-      const mid = this.centre();
-      // A card is positioned by its top-left, so shift half a card left to put
-      // the FIRST one in the middle of the window rather than starting there.
-      const c = { x: mid.x - roomW / 2, y: mid.y };
+      const roomW = Math.min(ROOM.w, Math.max(280, view.width - 40));
+      if (!taken.length) {
+        // A card is positioned by its top-left, so shift half a card left to put
+        // the FIRST one in the middle of the window rather than starting there.
+        const mid = this.centre();
+        return { x: mid.x - roomW / 2, y: mid.y };
+      }
 
       const grown = taken.map((t) => ({
         x: t.x, y: t.y,
@@ -226,26 +226,22 @@ export function createCanvas(host) {
         p.x - GAP < t.x + t.w && p.x + roomW + GAP > t.x &&
         p.y - GAP < t.y + t.h && p.y + ROOM.h + GAP > t.y);
 
-      /* Slots a whole card apart, so the lattice IS the packing rather than
-         something a search has to discover. Right before left, because that is
-         the way reading runs. */
-      const across = wide ? [0, 1, -1, 2, -2, 3, -3] : [0, 1, -1];
-      const spots = [];
-      for (let gy = 0; gy < 8; gy++) {
-        for (const gx of across) {
-          spots.push({ x: c.x + gx * (roomW + GAP), y: c.y + gy * (ROOM.h + GAP) });
+      /* A grid hung from the top-left card, filled so the whole board keeps the
+         shape of the window: of the free places, the one that leaves the board
+         easiest to see at once. Reading order settles a tie. (Placing each card
+         round wherever the view had wandered to made one endless row.) */
+      const ox = Math.min(...taken.map((t) => t.x)), oy = Math.min(...taken.map((t) => t.y));
+      const right = Math.max(...grown.map((t) => t.x + t.w)), low = Math.max(...grown.map((t) => t.y + t.h));
+      let best = null;
+      for (let gy = 0; gy < 10; gy++) {
+        for (let gx = 0; gx < 10; gx++) {
+          const p = { x: ox + gx * (roomW + GAP), y: oy + gy * (ROOM.h + GAP) };
+          if (clash(p)) continue;
+          const size = Math.max((Math.max(right, p.x + roomW) - ox) / view.width, (Math.max(low, p.y + ROOM.h) - oy) / view.height);
+          if (!best || size < best.size - 1e-6) best = { ...p, size };
         }
       }
-      /* On a wide window going down costs more than going sideways — the next
-         card is still on screen beside this one and would not be under it. On a
-         narrow one it is the other way round, so the column becomes the answer.
-         A stable sort keeps right-before-left among slots that cost the same. */
-      const weight = wide ? 2.2 : 0.3;
-      const cost = (p) => Math.hypot(p.x - c.x, (p.y - c.y) * weight);
-      spots.sort((a, b) => cost(a) - cost(b));
-
-      for (const p of spots) if (!clash(p)) return p;
-      return { x: c.x, y: c.y };
+      return best ? { x: best.x, y: best.y } : { x: ox, y: low + GAP };
     },
 
     /**

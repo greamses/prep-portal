@@ -149,10 +149,9 @@ export function createMenu(host) {
 
       anchor = getRect;
       /* `lead`: show only the first few — the likeliest moves for this line —
-         and keep the rest behind an arrow. Hiding a single chip behind an arrow
-         costs a tap for nothing, so a list only one longer than the lead is
-         shown whole. */
-      const folded = lead > 0 && offers.length > lead + 1;
+         and keep the rest behind an arrow. The arrow is there whenever there is
+         anything more at all, so it is always in the same place to look. */
+      const folded = lead > 0 && offers.length > lead;
       const shown = folded ? offers.slice(0, lead) : offers;
       box.classList.toggle("is-folded", folded);
       for (const offer of shown) {
@@ -180,7 +179,7 @@ export function createMenu(host) {
         const more = document.createElement("button");
         more.type = "button";
         more.className = "am-move am-move--more";
-        more.innerHTML = UI.chevronRight(14);       // an icon, so flat: no paper
+        more.innerHTML = UI.chevronRight(22);       // an icon, so flat: no paper
         const n = offers.length - lead;
         more.title = `${n} more move${n === 1 ? "" : "s"}`;
         more.setAttribute("aria-label", more.title);

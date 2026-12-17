@@ -57,7 +57,7 @@ export function paintRow(row, { live = false, picked = null, pad = 0 } = {}) {
 
   for (const a of row.atoms) {
     let node;
-    if (a.kind === "rule") {
+    if (a.kind === "rule" || a.kind === "line") {     // a "line" is only drawn; a "rule" can be tapped
       node = el("rect", { x: a.x, y: a.y, width: a.w, height: a.h, class: "am-rule" });
     } else if (a.kind === "path") {
       // The radical: MathJax's own outline (layout.js, RADICAL), filled. A
@@ -74,7 +74,7 @@ export function paintRow(row, { live = false, picked = null, pad = 0 } = {}) {
         "font-size": a.size,
         "font-family": FONT_FAMILY,
         "font-style": a.italic ? "italic" : "normal",
-        class: "am-glyph",
+        class: a.kind === "label" ? "am-glyph am-glyph--label" : "am-glyph",
       });
       node.textContent = a.text;
     }

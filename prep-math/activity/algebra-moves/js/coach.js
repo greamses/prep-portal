@@ -26,6 +26,8 @@ import { plain } from "./layout.js";
 import { nextMove } from "./solve.js";
 import { atomOffers } from "./ops.js";
 import { valueAt } from "./verify.js";
+import { hasMatrix } from "./matrix-eval.js";
+import { matrixRoutes, rowsState, systemOf } from "./row-moves.js";
 import { tex } from "./to-tex.js";
 import { UI } from "/utils/components/ui-icons.js";
 import { mathNode, mathReady, preloadMath, whenMathDrawn } from "/utils/components/sticky-math.js";
@@ -169,8 +171,31 @@ export function createCoach({ frame, api }) {
     return null;
   }
 
+  /** Is there a card that has already found every one of these letters? */
+  const allFound = (letters) => letters.every((l) => api.cards().some((c) => c.solvedValue?.name === l && !c.solvedValue.expr));
+  const hitsOf = (card) => [...card.el.querySelectorAll(".am-work.is-live .am-hit[data-key]")];
+  /** A matrix: the number the next row move is made on, or the way to finish. */
+  function matrixTap(card) {
+    const eq = card.equation;
+    const rows = rowsState(eq);
+    const tapOn = (hit, offer, why) => (hit ? { hit, key: hit.dataset.key, label: offer.label, term: "", move: offer, why, prefix: true } : null);
+    if (rows?.next) {
+      const inside = new Set();
+      A.walk(A.findById(eq, rows.next.nodeId), (n) => inside.add(n.id));
+      return tapOn(hitsOf(card).find((h) => inside.has(h.dataset.key.split("#")[0])), rows.next.offer, rows.next.offer.why);
+    }
+    if (rows) return rows.end === "one" && !allFound(rows.letters) ? tapOn(hitsOf(card).find((h) => h.dataset.key.endsWith("#lb")), rows.read, "Each row is an answer now") : null;
+    const way = matrixRoutes(eq)[0];
+    if (!way || allFound(A.varsIn(eq))) return null;
+    if (!systemOf(eq) && !/answers/.test(way.label) && nextMove(eq, { given: card.given })) return null;     // still to be tidied
+    return tapOn(hitsOf(card).find((h) => h.dataset.key.endsWith("#eq")), way, systemOf(eq) ? "This can be finished now" : "Each row is an equation");
+  }
+
   function nextTap(card) {
     const eq = card.equation;
+    const matrix = matrixTap(card);
+    if (matrix || rowsState(eq)) return matrix;
+    if (hasMatrix(eq) && allFound(A.varsIn(eq)) && A.varsIn(eq).length) return null;
     if (A.varsIn(eq).length >= 2 || card.solvedValue?.expr) {
       const s = substTap(card);
       if (s) return s;
@@ -184,8 +209,10 @@ export function createCoach({ frame, api }) {
     if (term) A.walk(term, (n) => inside.add(n.id));
     const hits = [...card.el.querySelectorAll(".am-work.is-live .am-hit[data-key]")]
       .filter((h) => inside.has(h.dataset.key.split("#")[0]));
-    // the glyph whose own menu really offers this move
-    for (const h of hits) {
+    // the glyph whose own menu really offers this move; a bracket only if nothing
+    // else does (it is a sliver: a tap on it lands on what is beside it)
+    const thin = (h) => /^#(lp|rp)/.test(h.dataset.key.slice(h.dataset.key.indexOf("#")));
+    for (const h of [...hits].sort((a, b) => thin(a) - thin(b))) {
       let offers = [];
       try { offers = atomOffers(eq, h.dataset.key, { given: card.given }); } catch { offers = []; }
       const same = offers.find((o) => sameMove(o, m.offer));
@@ -284,11 +311,11 @@ export function createCoach({ frame, api }) {
 
   /* ── The bulb ─────────────────────────────────────────────────────────── */
   let lastHint = null;          // { card, line } — a second press names the move
-  function hint() {
+  function hint(only = null) {
     const all = api.cards();
     if (!all.length) return api.say("Put a problem on the canvas first: press +.");
     // The card being worked on first; then any other card that has a step left.
-    const order = [api.active(), ...all.slice().reverse()].filter((c, i, a) => c && a.indexOf(c) === i);
+    const order = [only, api.active(), ...all.slice().reverse()].filter((c, i, a) => c && a.indexOf(c) === i);
     let card = null, tap = null;
     for (const c of order) { tap = nextTap(c); if (tap) { card = c; break; } }
     if (!tap) {
@@ -354,7 +381,10 @@ export function createCoach({ frame, api }) {
     }
     // The cards this answer belongs to: every card holding its letter.
     const family = api.cards().filter((c) => c.equation.kind === "eq" && A.varsIn(c.first).includes(sv.name));
-    const originals = family.filter((c) => A.varsIn(c.first).length > 1 || c === card);
+    // Checked in equations, not in a matrix made from them; and in the problem's own
+    // lines rather than a line this letter was worked out on.
+    const wide = family.filter((c) => A.varsIn(c.first).length > 1 && !hasMatrix(c.first));
+    const originals = wide.length ? wide : [card];
     const letters = [...new Set(originals.flatMap((c) => A.varsIn(c.first)))];
     const missing = letters.filter((l) => !(l in known));
 
@@ -398,10 +428,43 @@ export function createCoach({ frame, api }) {
     if (tour) return;
     setTimeout(() => offerPair(card), 700);
   }
+  /** A matrix has just been made: what it is for, and the ways to finish. */
+  function onMatrix(card) {
+    if (tour || !card) return;
+    if (rowsState(card.equation)) {
+      return show("Each row is an equation with its letters left out. <b>The aim:</b> 1s down the slope and 0s everywhere else before the bar. Then each row is an answer. Tap any number and I offer the row move that fixes it.", {
+        at: rectOf(card.el), buttons: [{ text: "Show me the first one", primary: true, go: () => { hint(card); hint(card); } }],
+      });
+    }
+    const ways = matrixRoutes(card.equation);
+    if (ways.length < 2) return;
+    show("The numbers in front × the letters = the answers. Pick a way to finish:", {
+      at: rectOf(card.el),
+      buttons: ways.map((w, i) => ({ text: { cramer: "Cramer’s rule", inverseof: "The inverse", torows: "Row moves" }[w.key], primary: !i, go: () => { hide(); api.play(card, w); } })),
+    });
+  }
+  /** The rows have nothing left to do: say what they say. */
+  function rowsDone(card) {
+    const rows = rowsState(card.equation);
+    if (!rows || !card.el.isConnected) return;
+    if (rows.end === "one") {
+      show("Done: 1s down the slope, 0s everywhere else. Put the letters back and <b>each row is an answer</b>.", {
+        at: rectOf(card.el), buttons: [{ text: "Read the answers", primary: true, go: () => { hide(); api.play(card, rows.read); } }],
+      });
+    } else {
+      show(rows.end === "none"
+        ? "One row now says <b>0 = a number that is not 0</b>. That can never be true, so <b>no values fit every equation</b>."
+        : "There are fewer useful rows than letters: one equation was another in disguise. So there are <b>endless answers</b>. Pick any value for one letter and the rows give the rest.", {
+        at: rectOf(card.el), buttons: [{ text: "OK", primary: true, go: hide }],
+      });
+    }
+  }
+  const answered = (card) => setTimeout(() => card?.solved && afterSolve(card), 700);
+
   function onGrow(card) {
     if (tour && card === tour.card) { tour.step++; return setTimeout(tourNext, 450); }
     if (!bubble.hidden && !tour) hide();
-    if (card.solved) setTimeout(() => afterSolve(card), 500);
+    if (card.solved) setTimeout(() => (rowsState(card.equation) ? rowsDone(card) : afterSolve(card)), 500);
   }
   function onPick(card, picked) {
     if (!tour || card !== tour.card || !tour.tap) return;
@@ -435,5 +498,5 @@ export function createCoach({ frame, api }) {
     });
   }
 
-  return { welcome, startTour, hint, onCard, onGrow, onPick, hide, demoOver, get touring() { return !!tour; } };
+  return { welcome, startTour, hint, onMatrix, answered, onCard, onGrow, onPick, hide, demoOver, get touring() { return !!tour; } };
 }

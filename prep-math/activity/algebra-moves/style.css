@@ -230,6 +230,7 @@
   -webkit-user-select: none;
 }
 .am-rule { fill: var(--ink); }
+.am-glyph--label { fill: var(--text-secondary); pointer-events: none; }   /* the letters over an augmented matrix, R₁ R₂ beside it */
 .am-rad { color: var(--ink); }
 
 /* A formula card carries the name of the formula on its handle, and the values
@@ -305,12 +306,16 @@
 /* The arrow that keeps the less likely moves out of the way: a narrow, quiet
    chip after the two that lead. Tapped, the menu opens out in place. */
 .am-move.am-move--more {
-  min-width: 1.7rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.2rem;
+  min-height: 2.2rem;
   padding: 0 0.35rem;
   font-family: inherit;
   font-size: 1.25rem;
   line-height: 1;
-  color: var(--text-secondary, #6b6b6b);
+  color: var(--ink);          /* it has to be seen: everything else is behind it */
   background: transparent;
   box-shadow: none;
 }

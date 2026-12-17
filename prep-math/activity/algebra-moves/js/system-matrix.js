@@ -91,6 +91,7 @@ export function systemMatrix(equations) {
     letters,
     A: coefficients, X: unknowns, B: constants,
     equation: A.eqn(A.prod([coefficients, unknowns]), constants),
-    augmented: A.mat(forms.map((f) => [...letters.map((v) => number(f.coef.get(v) || R.ZERO)), number(f.constant)])),
+    // `aug` says which letter each column stands for: the last column is the answers (row-moves.js)
+    augmented: { ...A.mat(forms.map((f) => [...letters.map((v) => number(f.coef.get(v) || R.ZERO)), number(f.constant)])), aug: letters },
   };
 }

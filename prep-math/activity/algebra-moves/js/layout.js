@@ -324,9 +324,14 @@ function measureBare(node, size, binary) {
       const bodyH = rowA.reduce((a, b) => a + b, 0) + rowD.reduce((a, b) => a + b, 0) + rowGap * (cells.length - 1);
       const H = bodyH + 2 * pad;
       const axis = 0.3 * size;
-      return { ...base, kind: "mat", cells, colW, rowA, rowD, colGap, rowGap, pad, bw, bodyH, H, axis,
-               w: bw * 2 + pad * 2 + bodyW,
-               ascent: Math.max(base.ascent, H / 2 + axis), descent: Math.max(base.descent, H / 2 - axis) };
+      /* An augmented matrix says what it stands for: each column's letter over
+         it, R₁ R₂ beside the rows, and a bar before the answers. */
+      const small = 0.56 * size;
+      const side = node.aug ? measureText("R₂", small, true) + 0.35 * size : 0;
+      const head = node.aug ? small * 1.15 : 0;
+      return { ...base, kind: "mat", cells, colW, rowA, rowD, colGap, rowGap, pad, bw, bodyH, H, axis, small, side, aug: node.aug,
+               w: side + bw * 2 + pad * 2 + bodyW,
+               ascent: Math.max(base.ascent, H / 2 + axis + head), descent: Math.max(base.descent, H / 2 - axis) };
     }
     // 25%: the number, then the sign right after it.
     case "pct": {
@@ -647,19 +652,30 @@ function place(m, x, y, out) {
 
     case "mat": {
       const top = y - m.axis - m.H / 2;           // the top of the brackets
+      const tag = (slot, txt, tx, ty, italic) => out.atoms.push({
+        key: `${id}#${slot}`, nodeId: id, kind: "label", text: txt, x: tx, y: ty, size: m.small, italic,
+        w: measureText(txt, m.small, italic), asc: ASC * m.small, desc: DESC * m.small,
+      });
+      const left = x;
+      x += m.side;
       const t = Math.max(1, 0.05 * m.size);
       const bottom = top + m.H;
       const arm = m.bw;
       out.atoms.push({ key: `${id}#lb`, nodeId: id, kind: "path", text: "[", x, y: top, w: arm, h: m.H, stroke: t,
         d: `M${x + arm} ${top + t / 2} H${x + t / 2} V${bottom - t / 2} H${x + arm}` });
-      const rx = x + m.w;
+      const rx = left + m.w;
       out.atoms.push({ key: `${id}#rb`, nodeId: id, kind: "path", text: "]", x: rx - arm, y: top, w: arm, h: m.H, stroke: t,
         d: `M${rx - arm} ${top + t / 2} H${rx - t / 2} V${bottom - t / 2} H${rx - arm}` });
       let cy = top + m.pad;
       m.cells.forEach((row, i) => {
         const baseline = cy + m.rowA[i];
         let cx = x + m.bw + m.pad;
+        if (m.aug) tag(`row${i}`, `R${[...String(i + 1)].map((d) => "₀₁₂₃₄₅₆₇₈₉"[d]).join("")}`, left, baseline, true);
         row.forEach((cell, j) => {
+          if (m.aug && !i) {
+            if (j < m.aug.length) tag(`col${j}`, m.aug[j], cx + (m.colW[j] - measureText(m.aug[j], m.small, true)) / 2, top - 0.28 * m.small, true);
+            else out.atoms.push({ key: `${id}#augbar`, nodeId: id, kind: "line", x: cx - m.colGap / 2 - t / 2, y: top + m.pad / 2, w: t, h: m.H - m.pad, size: m.size });
+          }
           place(cell, cx + (m.colW[j] - cell.w) / 2, baseline, out);
           cx += m.colW[j] + m.colGap;
         });
@@ -909,7 +925,7 @@ export function plain(node, parentKind = null, slot = 0) {
       return wrap(`Σ_(${node.x}=${plain(node.lo)})^${lim(node.hi)}(${plain({ ...node.k, paren: false })})`);
     }
     case "choose": return wrap(`n${node.perm ? "P" : "C"}r(${plain(node.n, "choose", 0)},${plain(node.r, "choose", 1)})`);
-    case "mat":  return `[${node.rows.map((r) => `[${r.map((c) => plain(c, "mat", 0)).join(",")}]`).join(",")}]`;
+    case "mat":  return `[${node.rows.map((r) => `[${r.map((c) => plain(c, "mat", 0)).join(",")}]`).join(",")}${node.aug ? `|${node.aug.join(",")}` : ""}]`;
     case "base": {
       const rad = node.v ? (node.v.kind === "hole" ? "?" : node.v.kind === "var" ? node.v.name : `(${plain({ ...node.v, paren: false })})`) : node.base;
       return wrap(`${node.digits}_${rad}`);

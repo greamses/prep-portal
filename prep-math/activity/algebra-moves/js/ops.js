@@ -22,6 +22,7 @@ import * as A from "./ast.js";
 import { solveSigns } from "./sign-chart.js";
 import * as R from "./rational.js";
 import * as MM from "./matrix-moves.js";
+import { augOf, rowOffers, matrixRoutes, augmentOffer } from "./row-moves.js";
 import { det as detOf, hasMatrix as hasMatrixNode } from "./matrix-eval.js";
 import { plain } from "./layout.js";
 import { preservesSolutions, numericValue } from "./verify.js";
@@ -2836,11 +2837,12 @@ function boundVarIds(eq) {
   return ids;
 }
 
-export function substitute(eq, id, given = {}) {
+/** `only`: the id of the one letter that was tapped; without it, every letter in the term. */
+export function substitute(eq, id, given = {}, only = null) {
   const loc = locate(eq, id);
   if (!loc) return { error: "That is not one of the terms." };
 
-  const vars = givenVarsIn(loc.term, given, eq);
+  const vars = givenVarsIn(loc.term, given, eq).filter((v) => !only || v.id === only);
   if (!vars.length) return { error: "There is no letter here that has been given a value." };
 
   const from = new Map();
@@ -3313,7 +3315,29 @@ const ROLE_KEYS = {
   base: new Set(["substitute", "indices", "expand", "workout", "resolvepowers", "root", "square", "surd", "rootswap", "logswap", "across", "divide", "cancel", "split", "diff", "integrate", "usub", "parts"]),
 };
 
-export function atomOffers(eq, key, o) { return forRelation(eq, atomOffersRaw(eq, key, o)); }
+export function atomOffers(eq, key, o) {
+  // An augmented matrix has row moves and nothing else: it is equations, not a number.
+  if (key && augOf(eq)) return rowOffers(eq, keyParts(key).nodeId);
+  const raw = forRelation(eq, atomOffersRaw(eq, key, o));
+  if (!key) return raw;
+  /* A letter with a number waiting: the number goes into THAT letter. Everything
+     under a root is one term, so filling the whole term in is the second choice. */
+  const given = o?.given, { nodeId } = keyParts(key);
+  const letter = given && A.findById(eq, nodeId);
+  const term = letter?.kind === "var" && letter.name in given && atomTerm(eq, key);
+  if (term) {
+    const one = substitute(eq, term.id, given, nodeId), all = substitute(eq, term.id, given);
+    if (!one.error) {
+      const rest = raw.filter((r) => r.key !== "substitute");
+      const put = { key: "substitute", label: one.note, hint: "this letter only", mark: `${letter.name} = ${say(given[letter.name])}`, lean: -40, run: () => one };
+      return givenVarsIn(term, given, eq).length < 2 ? [put, ...rest]
+        : [put, { key: "substitute", label: `${all.note}, everywhere in this term`, hint: "substitution", mark: all.mark, lean: -20, run: () => all }, ...rest];
+    }
+  }
+  const whole = ["eq", "lb", "rb"].includes(keyParts(key).slot);
+  const ways = [...matrixRoutes(eq), augmentOffer(eq)].filter(Boolean).map((r, i) => ({ ...r, lean: whole ? -9 + i : 8 }));
+  return whole ? [...ways, ...raw] : [...raw, ...ways];
+}
 function atomOffersRaw(eq, key, { given = null } = {}) {
   if (!key) return [];
   const { nodeId, slot } = keyParts(key);

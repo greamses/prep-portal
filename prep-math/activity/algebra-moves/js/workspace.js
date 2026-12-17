@@ -27,8 +27,9 @@ import { createCard } from "./card.js";
 import { createMenu } from "./menu.js";
 import { createKeypad } from "./keypad.js";
 import { createFormulaPicker } from "./formula-picker.js";
-import { solve, bestOffers, setAutoFactor } from "./solve.js";
-import { applyToBoth, everyOffer, asNumbers, flattenSums, isEqualsKey, atomTerm } from "./ops.js";
+import { solve, bestOffers, nextMove, setAutoFactor } from "./solve.js";
+import { augOf, matrixRoutes } from "./row-moves.js";
+import { offers as offersOn, atomOffers, applyToBoth, everyOffer, asNumbers, flattenSums, isEqualsKey, atomTerm } from "./ops.js";
 import { createCombinePanel } from "./combine-panel.js";
 import { createCoach } from "./coach.js";
 import { flyInto, flyLabel, inkOf, assemble } from "./fly.js";
@@ -38,7 +39,7 @@ import { noteFace, noteWriter, newNote, loadNotes, shrink } from "./notes.js";
 import { createLive } from "./live.js";
 import { createWires } from "./wires.js";
 import { texToLinear, looksLikeTeX } from "./tex.js";
-import { systemMatrix } from "./system-matrix.js";
+import { systemMatrix, linearForm } from "./system-matrix.js";
 import { readValue } from "./formulas.js";
 import * as A from "./ast.js";
 import { shellHTML } from "./shell.js";
@@ -124,6 +125,55 @@ const sameMove = (a, b) => a.key === b.key && (a.mark || a.label) === (b.mark ||
 /** A small, steady hash: the same line and tap always order its two the same way. */
 const coin = (text) => { let h = 7; for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0; return (h >>> 3) & 1; };
 
+/** The likeliest moves for a whole line, wherever on it they are made: what the
+    solver would do next, then the best move on another term. With two letters
+    and no number for either, that is getting one letter on its own. */
+function lineMoves(card) {
+  const eq = card.equation, given = card.given;
+  if (augOf(eq) || matrixRoutes(eq).length) return [];
+  const found = [];
+  const add = (o) => {
+    if (!o || o.cards || o.needsInput || found.some((f) => sameMove(f, o) || f.label === o.label)) return;
+    const res = o.run();
+    if (res && !res.error) found.push(o);
+  };
+  try {
+    const free = A.varsIn(eq).filter((v) => !(given && v in given));
+    if (card.solved) {
+      // y = 3x + 2 is finished, but it can be turned round for x: −2, then −3x
+      if (eq.kind === "eq" && free.length > 1) A.termsOf(eq.r).slice().sort((a, b) => A.varsIn(a).length - A.varsIn(b).length)
+        .forEach((t) => add(offersOn(eq, t.id, { given }).find((o) => o.key === "across")));
+      return found.slice(0, 2).map((o, i) => ({ ...o, lean: -5 + i }));
+    }
+    // a quadratic that is 0 on one side: into its factors, or by Po-Shen Loh;
+    // x² = 5x − 6: everything to one side first; x² = 49: the root, or 49 across
+    const quad = quadraticOf(card);
+    if (quad) {
+      const other = [eq.l, eq.r].find((s) => !A.termsOf(s).some((t) => /\^2/.test(plain(t))));
+      const zero = other && A.exactValue(other);
+      if (Math.abs(quad.b) < 1e-12) add(nextMove(eq, { given })?.offer);
+      if (other && !(zero && R.isZero(zero))) A.termsOf(other).forEach((t) => add(offersOn(eq, t.id, { given }).find((o) => o.key === "across")));
+      const all = everyOffer(eq, [], { given });
+      for (const k of ["zeroproduct", "quadfactor", "quadsplit", "factor", "poshenloh"]) all.filter((o) => o.key === k).slice(0, 1).forEach(add);
+    }
+    if (eq.kind === "eq" && free.length > 1 && !card.waiting) {
+      // x + y = 7: the letter standing alone is the one to leave, so the others move first
+      const alone = (t) => t.kind === "var" || (t.kind === "neg" && t.k.kind === "var");
+      A.allTerms(eq).filter((t) => A.varsIn(t).length).sort((a, b) => alone(a) - alone(b))
+        .forEach((t) => add(offersOn(eq, t.id, { given }).find((o) => o.key === "across")));
+    }
+    add(nextMove(eq, { given })?.offer);
+    // 2x + 3 = 11: the other way in is the number in front of the letter, ÷2
+    if (eq.kind === "eq" && free.length === 1 && !quadraticOf(card)) {
+      A.allTerms(eq).filter((t) => A.varsIn(t).length).forEach((t) => A.walk(t, (n) => {
+        if (n.kind === "num") add(atomOffers(eq, `${n.id}#t`, { given }).find((o) => (o.key === "divide" || o.key === "times") && o.mark !== "÷1"));
+      }));
+    }
+    A.allTerms(eq).flatMap((t) => bestOffers(eq, t.id, { given })).sort((a, b) => lean(a) - lean(b)).slice(0, 8).forEach(add);
+  } catch { /* a line it cannot read gets the ordinary moves */ }
+  return found.slice(0, 2).map((o, i) => ({ ...o, lean: -5 + i }));
+}
+
 function rankOffers(card, picked, offers) {
   const eq = card.equation;
   let best = [];
@@ -137,7 +187,7 @@ function rankOffers(card, picked, offers) {
   if (order.length < 3) return order;
   // Make sure one of the two is the balance move, when there is one.
   let [first, second] = order;
-  if (!BALANCE.has(first.key) && !BALANCE.has(second.key)) {
+  if (lean(second) >= 0 && !BALANCE.has(first.key) && !BALANCE.has(second.key)) {
     const bal = order.find((o) => BALANCE.has(o.key));
     if (bal && lean(bal) < 6) second = bal;
   }
@@ -172,15 +222,21 @@ function openMenuFor(card) {
       lean: A.varsIn(hit.card.first).some((v) => v !== hit.name && A.varsIn(card.first).includes(v)) ? 0 : 6,
     }));
 
-  const offers = [...moves, ...reach];
-  const fits = isEqualsKey(picked) ? formulasFor(card) : [];
-  if (fits.length) offers.unshift({ key: "fx", label: "Formulas that fit this equation", hint: "use a formula", mark: "f(x)" });
+  let offers = [...moves, ...reach];
+  // The = (or the line itself, tapped) is the whole line: its two likeliest moves
+  // lead. So do they for a term that has no move of its own.
+  if (isEqualsKey(picked) || (!offers.length && !card.waiting && !card.solved)) {
+    const line = lineMoves(card);
+    offers = [...line, ...offers.filter((o) => !line.some((l) => sameMove(l, o) || l.label === o.label))];
+  }
+  // f(x) is behind the arrow for every equation, whichever part of it is tapped.
+  const fx = offers.length && card.equation.kind === "eq" ? formulasFor(card) : [];
   if (isEqualsKey(picked) && card.equation.kind === "eq" && cards.some((c) => c !== card && c.equation.kind === "eq")) {
     // Leads only when another equation shares a letter with this one — the
     // pair that goes together; otherwise it waits behind the arrow.
     const mine = new Set(A.varsIn(card.equation));
     const partner = cards.some((c) => c !== card && c.equation.kind === "eq" && A.varsIn(c.equation).some((v) => mine.has(v)));
-    offers.unshift({ key: "combinewith", label: "Combine with another equation: add it or take it away", hint: "elimination", mark: "combine with…", lean: partner ? 0 : 9 });
+    offers.unshift({ key: "combinewith", label: "Combine with another equation: add it or take it away", hint: "elimination", mark: "combine with…", lean: partner ? -4.5 : 9 });
   }
   if (!offers.length) {
     menu.close();
@@ -191,9 +247,18 @@ function openMenuFor(card) {
     return say(card.solved ? "That one is finished." : "Nothing to do with that one — try its sign, or the = .");
   }
 
-  menu.open(rankOffers(card, picked, offers), () => card.rectFor(picked), (offer) => {
+  const ranked = rankOffers(card, picked, offers);
+  const lead = Math.min(2, ranked.length);
+  if (fx.length) ranked.splice(lead, 0, { key: "fx", label: fx.length > 1 ? "Formulas that fit this equation" : "Look in the formula book", hint: "use a formula", mark: "f(x)" });
+  menu.open(ranked, () => card.rectFor(picked), (offer) => {
     if (offer.key === "combinewith") return openCombine(card);
-    if (offer.key === "fx") return menu.open(fits, () => card.rectFor(picked), (f) => useFormula(card, f), { lead: 3 });
+    if (offer.key === "fx") {
+      const use = (f) => {
+        if (f.key === "book") { menu.close(); return openBook(); }
+        return f.cards ? splitInto(card, f) : useFormula(card, f);
+      };
+      return fx.length > 1 ? menu.open(fx, () => card.rectFor(picked), use) : use(fx[0]);
+    }
     if (offer.letter && offer.fromCard) return carryAcross(card, picked, offer);
     if (offer.needsInput) return offer.op === "eq" ? startOperate(card) : startBothSides(card, offer.op);
     if (offer.cards) return splitInto(card, offer);
@@ -202,19 +267,26 @@ function openMenuFor(card) {
     if (result.refused) return say(`I will not do that — ${result.refused}.`, "no");
     say(result.note, "ok");
     revealCard(card.el);
-  }, { lead: 2 });
+  }, { lead });
 }
 
 /* A ± is two answers written as one, and sin x = ½ is two angles: each goes on
    a card of its own, beside this one, to be worked down separately. */
 function splitInto(card, offer) {
   menu.close();
+  if (!coach?.touring) coach?.hide();      // whatever was being pointed at has been done
   card.clearPick();
   /* The answers of one equation are siblings: side by side under it ("x = 3
      or x = 2"), not stacked like more steps — stacked only when the window
      has no room across. */
   let prev = null;
   for (const { eq, title } of offer.cards) prev = addCard(eq, { given: card.given, title, from: [card], beside: prev });
+  if (offer.said) {
+    say(offer.said, "ok");
+    if (offer.key === "torows") coach?.onMatrix(prev);
+    if (offer.key === "readrows") coach?.answered(prev);
+    return;
+  }
   say(offer.key === "branches" ? "Two cards, one for each answer — work each one down."
     : offer.cards.length > 1 ? `${offer.label} — one card each.` : `${offer.label} — on a new card.`, "ok");
 }
@@ -568,11 +640,13 @@ function wireAction(act, group, link) {
   if (made.error) return say(made.error, "no");
   const names = group.map((c) => c.name).join(", ");
   if (act === "augmented") {
-    addCard(A.expression(made.augmented), { title: `augmented matrix of ${names}`, from: group });
-    say(`${names} written as one matrix: the numbers in front of ${made.letters.join(", ")}, then the numbers on the right.`, "ok");
+    const card = addCard(A.expression(made.augmented), { title: `augmented matrix of ${names}`, from: group });
+    say(`${pretty(names)} without the letters: the numbers in front of ${made.letters.join(", ")}, then the answers after the bar.`, "ok");
+    coach?.onMatrix(card);
   } else {
-    addCard(made.equation, { title: `matrix form of ${names}`, from: group });
-    say(`${names} as a matrix equation: A × (${made.letters.join(", ")}) = the numbers on the right. Tap the brackets to multiply it out.`, "ok");
+    const card = addCard(made.equation, { title: `matrix form of ${names}`, from: group });
+    say(`${pretty(names)} as a matrix equation: the numbers in front × the letters = the answers.`, "ok");
+    coach?.onMatrix(card);
   }
 }
 
@@ -821,10 +895,12 @@ function spotBeside(other) {
 }
 
 /* ── Formulas that fit an equation ──────────────────────────────────────────
-   Tapping the = offers f(x) when a formula from the book applies to the
-   equation as it stands. For now that is the quadratic family: anything that
-   is a x² + b x + c = 0 in one letter, read off by value (so 6 = 5x − x² is
-   one too). a, b and c fly out of the equation onto the formula's card. */
+   f(x), behind the arrow on every equation. Four families are read off the
+   equation as it stands, however it is written: a quadratic in one letter
+   (6 = 5x − x² too), y = a quadratic, one letter to the first power, and a
+   straight line in two letters, which with another line on the canvas offers
+   Cramer's rule as well. a, b and c fly out of the equation onto the formula's
+   card. Anything else opens the formula book, which is always the last choice. */
 
 /** A float as an exact rational when it is a tidy fraction, else null. */
 function exactly(v) {
@@ -858,27 +934,88 @@ function quadraticOf(card) {
   return { L, a, b, c, exact: ex };
 }
 
-/* [formula id, what the chip says, what its tip says] */
+/* [formula id, what its tip says] — the chip is the formula itself, typeset */
 const QUAD_FORMULAS = [
-  ["quadratic-formula", "quadratic formula", "both answers at once"],
-  ["quadratic-psl", "Po-Shen Loh", "both answers, when there is one x²"],
-  ["quadratic-discriminant", "b² − 4ac", "how many answers there are"],
-  ["quadratic-root-sum", "sum of the answers", "−b/a, without finding them"],
-  ["quadratic-root-product", "product of the answers", "c/a, without finding them"],
-  ["quadratic-vertex-x", "turning point, across", "where the curve turns: −b/2a"],
-  ["quadratic-vertex-y", "turning point, up", "how high or low it turns"],
+  ["quadratic-formula", "both answers at once"],
+  ["quadratic-psl", "both answers, when there is one x²"],
+  ["quadratic-discriminant", "how many answers there are"],
+  ["quadratic-root-sum", "−b/a, without finding them"],
+  ["quadratic-root-product", "c/a, without finding them"],
+  ["quadratic-vertex-x", "where the curve turns: −b/2a"],
+  ["quadratic-vertex-y", "how high or low it turns"],
 ];
 
-/** The formulas that fit, as menu chips. */
+/* The first power: the book has no entry for these as the school writes them. */
+const LINE_LETTERS = { a: "the number in front of the first letter", b: "the number in front of the second letter", c: "the number on its own" };
+const ONE_LETTER = { name: "Solution of ax + b = 0", eq: "x = -b/a", find: "x", letters: { a: "the number in front of the letter", b: "the number on its own" } };
+const LINE_FORMULAS = [
+  [{ name: "Slope of ax + by + c = 0", eq: "m = -a/b", find: "m", letters: LINE_LETTERS }, "how steep the line is: −a/b"],
+  [{ name: "Where ax + by + c = 0 crosses the upright axis", eq: "k = -c/b", find: "k", letters: LINE_LETTERS }, "its height there"],
+  [{ name: "Where ax + by + c = 0 crosses the level axis", eq: "h = -c/a", find: "h", letters: LINE_LETTERS }, "how far along"],
+];
+
+/** The straight-line side of f(x): one letter, or two. */
+function lineFormulas(card) {
+  const eq = card.equation;
+  if (card.given || eq.rel && eq.rel !== "=") return [];
+  const form = linearForm(eq);
+  if (form.error) return [];
+  const letters = [...form.coef.keys()].filter((v) => !R.isZero(form.coef.get(v))).sort();
+  const c = R.neg(form.constant);
+  const chip = (f, quad, words) => ({ key: "formula", formula: f, quad, label: `${f.name}: ${words}`, hint: "the numbers come from this equation", mark: f.eq });
+  if (letters.length === 1) return card.solved ? [] : [chip(ONE_LETTER, { L: letters[0], exact: { a: form.coef.get(letters[0]), b: c }, parts: {} }, "the answer in one go")];
+  if (letters.length !== 2) return [];
+  const exact = { a: form.coef.get(letters[0]), b: form.coef.get(letters[1]), c };
+  const out = LINE_FORMULAS.map(([f, words]) => chip(f, { L: "", exact }, words));
+  // Another line in the same letters: the two together have an answer.
+  const wired = wires.ordered(card);
+  const same = cards.filter((o) => {
+    if (o === card || o.given || o.equation.kind !== "eq") return false;
+    const g = linearForm(o.equation);
+    return !g.error && [...g.coef.keys()].filter((v) => !R.isZero(g.coef.get(v))).sort().join() === letters.join();
+  }).sort((p, q) => wired.includes(q) - wired.includes(p));
+  for (const o of same) {
+    const pair = cards.filter((k) => k === card || k === o);
+    const made = systemMatrix(pair.map((k) => k.equation));
+    const cramer = !made.error && matrixRoutes(made.equation).find((w) => w.key === "cramer" && w.cards);
+    if (!cramer) continue;
+    out.unshift({ ...cramer, words: null, mark: plain(cramer.cards[0].eq), label: `Cramer’s rule, with ${pretty(o.name)}: one card for each letter` });
+    break;
+  }
+  return out;
+}
+
+/** y = a quadratic in x: the quadratic itself, for its turning point and the rest. */
+function quadraticSide(card) {
+  const eq = card.equation;
+  const y = eq.kind === "eq" && (eq.l.kind === "var" ? [eq.l, eq.r] : eq.r.kind === "var" ? [eq.r, eq.l] : null);
+  if (!y || card.given || A.varsIn(y[1]).includes(y[0].name)) return null;
+  return quadraticOf({ equation: A.eqn(y[1], A.num(R.ZERO)), given: null });
+}
+
+/** The formula book, where this page keeps it: the side rail, or the canvas's own key. */
+function openBook() {
+  const key = $("#am-book:not([hidden])") || document.querySelector('.wb-tools [aria-label="Formula book"]');
+  if (key) key.click(); else say("The formula book is on the tool bar at the side.", "ok");
+}
+
+/** The formulas that fit, as menu chips; the book itself always last. */
 function formulasFor(card) {
-  const q = quadraticOf(card);
+  const book = { key: "book", label: "Every formula: open the formula book", hint: "search it", mark: "formula book", words: "formula book" };
+  if (augOf(card.equation) || card.waiting) return [];
+  return [...quadFormulas(card), ...lineFormulas(card), book];
+}
+function quadFormulas(card) {
+  const whole = quadraticOf(card);
+  const q = whole || quadraticSide(card);
   if (!q) return [];
   const out = [];
-  for (const [id, mark, words] of QUAD_FORMULAS) {
+  for (const [id, words] of QUAD_FORMULAS) {
     const f = formulaById(id);
     if (!f) continue;
+    if (!whole && f.find === "x" && !id.startsWith("quadratic-vertex")) continue;    // y = … has no answer for x yet
     if (id === "quadratic-psl" && Math.abs(q.a - 1) > 1e-12) continue;   // x² + bx + c only
-    out.push({ key: "formula", formula: f, quad: q, label: `${f.name}: ${words}`, hint: "a, b, c from this equation", mark, ...(/[a-z]{3}/.test(mark) ? { words: mark } : {}) });
+    out.push({ key: "formula", formula: f, quad: q, label: `${f.name}: ${words}`, hint: "a, b, c from this equation", mark: f.eq });
   }
   return out;
 }
@@ -929,7 +1066,7 @@ function useFormula(card, offer) {
       toEl: [...made.el.querySelectorAll(".am-card__value")].find((v) => v.textContent.trim().startsWith(`${k} =`)) || null,
     })),
   });
-  say(`${formula.name}: a, b and c came from ${card.name} — tap a letter to put its number in.`, "ok");
+  say(`${formula.name}: ${need.join(", ")} came from ${pretty(card.name)} — tap a letter to put its number in.`, "ok");
 }
 
 /** "Use x = 3 from E₂": the value is seen to leave the card that solved it first. */
@@ -1020,7 +1157,7 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
     for (const c of cards) c.el.classList.toggle("is-active", c === card);
   }
   // A new problem: everything in sight if that still reads; else just this one.
-  else if (!(cards.length > 1 && canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset(), leftInset: railInset(), least: 0.75 }))) revealCard(card.el);
+  else if (!(cards.length > 1 && canvas.fitAll(cards.map((c) => c.el), { bottomInset: barInset(), rightInset: botInset(), leftInset: railInset(), least: 0.6 }))) revealCard(card.el);
   return card;
 }
 
@@ -1156,6 +1293,13 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
       openCombine,
       removeCard: (c) => c.el.querySelector('[data-act="close"]')?.click(),
       reveal: (el) => revealCard(el),
+      /** Make an offered move, whichever sort it is, as the menu would. */
+      play: (card, offer) => {
+        if (offer.cards) return splitInto(card, offer);
+        const r = card.apply(offer);
+        menu.close();
+        say(r.refused ? `I will not do that — ${r.refused}.` : r.note, r.refused ? "no" : "ok");
+      },
       addProblem: (src) => {
         try { return addCard(parse(src), {}); } catch { return null; }
       },

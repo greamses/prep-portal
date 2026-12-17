@@ -346,11 +346,16 @@ export function parse(src, { lenient = false } = {}) {
         if (peek().t === ",") { p++; continue; }
         break;
       }
+      // [[2,1,12],[1,1,7]|x,y]: an augmented matrix, and the letter of each column
+      const aug = [];
+      if (peek().t === "bar") {
+        do { p++; aug.push(peek().v); p++; } while (peek().t === ",");
+      }
       eat("]");
       if (rows.some((r) => r.length !== rows[0].length)) {
         throw new SyntaxError("Every row of a matrix needs the same number of entries.");
       }
-      return span(mark, A.mat(rows));
+      return span(mark, aug.length && aug.length === rows[0].length - 1 ? { ...A.mat(rows), aug } : A.mat(rows));
     }
     throw Object.assign(new SyntaxError(tk.t === "end" ? "The line stops before it is finished." : `I did not expect "${tk.v}" here.`), { at: tk.at, atEnd: tk.t === "end" });
   }

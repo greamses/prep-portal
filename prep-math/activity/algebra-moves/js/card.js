@@ -14,9 +14,10 @@ import { UI } from "/utils/components/ui-icons.js";
 import { noteFace, noteWriter, newNote, PIN } from "./notes.js";
 import { buildRow, paintRow, flipInto } from "./render.js";
 import { GUT, FOLD_H, FONT_MIN, FONT_MAX, FONT_STEP, gutterFor, stubFor, selectionBar } from "./line-tools.js";
+import { rowsState } from "./row-moves.js";
 import { plain, refFace } from "./layout.js";
 import { preservesSolutions } from "./verify.js";
-import { isSolved, solvedLetterValue } from "./solve.js";
+import { isSolved, solvedLetterValue, nextMove } from "./solve.js";
 import { substituteExpr, substituteAll, asNumbers, hasSubstitutions, offerTo, substitute, EQUALS, atomOffers, multiOffers, atomTerm, isEqualsKey } from "./ops.js";
 import * as A from "./ast.js";
 import * as R from "./rational.js";
@@ -38,7 +39,7 @@ const NOTE_GAP = 12;   // matches .am-work__why margin-left
    feel unstable, and past about two degrees the working stops sitting level
    enough to read down. */
 /** The moves that are done to both sides, and so are written in the margin. */
-const MARGIN = new Set(["across", "divide", "times", "flip"]);
+const MARGIN = new Set(["across", "divide", "times", "flip", "rowop"]);
 
 const PAPERS = 6;
 const TILTS = [-1.7, 1.2, -0.9, 1.8, -1.4, 0.8];
@@ -510,6 +511,12 @@ export function createCard(eq, { x, y, given = null, title = "", find = "", name
     if (over) {
       flag.dataset.tag = nextEq.kind === "expr" ? "as tidy as it goes" : "solved";
       flag.textContent = plain(nextEq);
+      const byRows = rowsState(nextEq);
+      if (byRows) {
+        flag.dataset.tag = byRows.end === "one" ? "solved" : "finished";
+        flag.textContent = byRows.end === "one" ? byRows.read.cards.map((c) => plain(c.eq)).join(", ")
+          : byRows.end === "none" ? "no answer fits every row" : "endless answers";
+      }
     }
   }
 
@@ -579,6 +586,25 @@ export function createCard(eq, { x, y, given = null, title = "", find = "", name
   /* Told apart here rather than with "dblclick": the first click repaints the
      line, so the browser's own double-click lands on a glyph that has already
      been replaced and never arrives. Same glyph, twice, quickly, is the edit. */
+  /* The line itself, not a number or a sign on it: the moves for the whole line,
+     which is what its = opens. An expression has no =, so the place to work next. */
+  function lineKey(e) {
+    const row = sheet.querySelector(".am-work.is-live");
+    if (!row || e.target.closest("button, input, textarea, .am-pins, .am-work__why")) return null;
+    if (Math.hypot(e.clientX - pressed.x, e.clientY - pressed.y) > 6) return null;     // the card was dragged
+    const { left, right, top, bottom } = row.querySelector("svg")?.getBoundingClientRect() || {};
+    if (!(e.clientX >= left - 12 && e.clientX <= right + 12 && e.clientY >= top - 8 && e.clientY <= bottom + 8)) return null;
+    const eq = api.equation;
+    if (eq.kind === "eq") return `${eq.id}#eq`;
+    let id = null;
+    try { id = nextMove(eq, { given: values })?.termId; } catch { id = null; }
+    const inside = new Set();
+    if (id) A.walk(A.findById(eq, id), (n) => inside.add(n.id));
+    const hits = [...row.querySelectorAll(".am-hit[data-key]")];
+    return hits.find((h) => inside.has(h.dataset.key.split("#")[0]))?.dataset.key || null;
+  }
+  let pressed = { x: 0, y: 0 };
+  sheet.addEventListener("pointerdown", (e) => { pressed = { x: e.clientX, y: e.clientY }; }, true);
   let lastTap = { key: null, at: 0 };
   const DOUBLE_MS = 380;
 
@@ -627,7 +653,9 @@ export function createCard(eq, { x, y, given = null, title = "", find = "", name
     }
 
     const was = primary();
-    const next = key && !(picks.length === 1 && key === was) ? key : null;
+    const line = !key && !picks.length ? lineKey(e) : null;
+    if (line) e.stopPropagation();
+    const next = line || (key && !(picks.length === 1 && key === was) ? key : null);
     if (!next && !picks.length && !hit) return;
     picks = next ? [next] : [];
     repaintLive();
@@ -729,7 +757,7 @@ export function createCard(eq, { x, y, given = null, title = "", find = "", name
       const eq = rows[rows.length - 1].row.eq;
       const term = atomTerm(eq, primary());
       if (!term) return { refused: "There is no letter there to put a number into." };
-      const result = substitute(eq, term.id, extended);
+      const result = substitute(eq, term.id, { [letter]: value });      // that letter, not the card's other given numbers
       if (result.error) return { refused: result.error };
       const verdict = preservesSolutions(eq, result.eq, { given: asNumbers(extended) });
       if (!verdict.ok) return { refused: verdict.why };

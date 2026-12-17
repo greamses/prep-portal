@@ -17,6 +17,7 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { varsIn, walk, baseValue } from "./ast.js";
+import { rowCheck } from "./row-moves.js";
 import { hasMatrix, evalM, flat as flatM, subtract as subtractM, mulM } from "./matrix-eval.js";
 const baseValueOf = (n) => baseValue(n.digits, n.base);
 
@@ -214,6 +215,9 @@ const value = (root, env) => evalAt(root.e, env);
  * Returns { ok, why } — `why` is written for the student, not the console.
  */
 export function preservesSolutions(prev, next, { samples = 64, given = null, scaledBy = null, upToConstant = null, inverse = null, defs = null, premulBy = null } = {}) {
+  // An augmented matrix is a set of equations: a row move must leave their answers alone.
+  const rows = rowCheck(prev, next);
+  if (rows) return rows;
   const names = [...new Set([...varsIn(prev), ...varsIn(next), ...backVars(prev), ...backVars(next), ...(scaledBy ? varsIn(scaledBy) : []),
                              ...(upToConstant ? [upToConstant] : [])])].sort();
   // Numbers worked out by a difference or a sum of slices carry their own small

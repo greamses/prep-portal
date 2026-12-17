@@ -21,10 +21,13 @@ const SECTIONS = [
     title: "Making a move",
     rows: [
       ["Tap a number, letter, sign or bracket", "A menu shows only the moves that fit that one thing: the 3 of 3x offers ÷3, a + between terms offers to swap them, a bracket offers to open or take out."],
-      ["The two moves, and the ›", "The two likeliest moves for that line come first; the › opens the rest, in place. Nothing is ever taken away, only tucked behind the arrow."],
+      ["The two moves, and the ›", "The two likeliest moves come first; the › opens the rest, in place, with f(x) at the front: the formulas that fit this equation, then the formula book."],
+      ["Tap the line itself", "Anywhere on the line that is not a number or a sign: the two likeliest moves for the whole line, then the ›."],
       ["The bulb on the tool bar", "Rings the thing worth tapping next. Press it again and it names the move. On two equations it shows how to put them together."],
       ["The ⓘ on the tool bar", "A 30-second walk-through: 2x + 3 = 11, solved one tap at a time."],
       ["Tap the =", "Moves for the whole line: turn it round, change every sign, do something to both sides, solve an inequality by testing stretches, take the log of both sides, or — when one side is zero and the other a product — split it into one card for each factor."],
+      ["Tap a number in an augmented matrix", "The row move that makes it the 1 or the 0 it should be: swap two rows, divide a row, or take a multiple of one row from another. With 1s down the slope and 0s elsewhere, tap the bracket to read the answers off."],
+      ["Tap the = of a matrix equation", "Three ways to finish it: Cramer’s rule (one card for each letter), the inverse, or row moves."],
       ["Tap a fraction bar, a root, an absolute value bar", "Moves for that shape: split it, cancel, rationalise, write it as a division, split ± into two cards."],
     ],
   },
@@ -44,6 +47,7 @@ const SECTIONS = [
   {
     title: "Writing it yourself",
     rows: [
+      ["Tap a letter that has a number waiting (a formula)", "Its number goes into that letter only. The second choice fills in every letter in that term at once."],
       ["Double-tap a letter", "Put a number in for that letter, everywhere it is written."],
       ["Double-tap a number", "Write it another way: 9 as 3², 0.5 as 1/2. The same number is checked before it is kept."],
       ["Double-tap the =", "Write the whole next line your own way. It stays if it says the same thing."],
