@@ -89,7 +89,10 @@ function tokenise(src, lenient = false) {
         continue;
       }
       const m = /^([0-9A-Z]+)(?:_([0-9]+)|([₀-₉]+))/.exec(src.slice(i));
-      if (m && (i === 0 || !/[A-Za-z0-9]/.test(src[i - 1]))) {
+      /* 2E_2 on a canvas that holds E_2 is 2 × E_2, not the numeral 2E in base
+         2: a card's name starting inside the digits wins. */
+      const nameInside = m && REFS.some((r) => { const k = src.indexOf(r, i + 1); return k > i && k < i + m[0].length; });
+      if (m && !nameInside && (i === 0 || !/[A-Za-z0-9]/.test(src[i - 1]))) {
         const base = Number(m[2] || [...m[3]].map((c) => "₀₁₂₃₄₅₆₇₈₉".indexOf(c)).join(""));
         if (!lenient && base >= 2 && base <= 36 && /[0-9]/.test(m[1][0]) && A.baseValue(m[1], base) === null) {
           const bad = [...m[1]].find((ch) => parseInt(ch, 36) >= base);
