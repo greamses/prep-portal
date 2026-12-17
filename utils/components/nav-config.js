@@ -85,34 +85,6 @@ export const SCENES = {
 
 const NAV_CONFIG = [
   {
-    text: "Exams", icon: I.exams, image: SCENES.exams,
-    children: [
-      {
-        text: "Exam papers", icon: I.national,
-        children: [
-          { text: "Nigerian", href: "/exam-archive/national/exams/" },
-          { text: "International", href: "/exam-archive/national/exams/?cat=international" },
-          { text: "Mixed", href: "/exam-archive/national/exams/?cat=practice" },
-        ],
-      },
-      {
-        text: "Practice", icon: I.tools,
-        children: [
-          { text: "Drills", href: "/exam-archive/national/drills/" },
-          { text: "Quick sums", href: "/prep-math/mental-math/" },
-          { text: "Flashcards", href: "/flashcards/library.html" },
-          { text: "Theory", href: "/theory-page/" },
-        ],
-      },
-      {
-        text: "Teachers", icon: I.international,
-        children: [
-          { text: "Test maker", href: "/prep-math/activity/exam-maker/" },
-        ],
-      },
-    ],
-  },
-  {
     text: "Learn", icon: I.math,
     children: [
       {
@@ -265,6 +237,34 @@ const NAV_CONFIG = [
           { text: "Inside things", href: "/blogs/?s=engineering&f=howitworks" },
           { text: "Big builds", href: "/blogs/?s=engineering&f=amazing" },
           { text: "Machines", href: "/blogs/?s=engineering&f=machines" },
+        ],
+      },
+    ],
+  },
+  {
+    text: "Exams", icon: I.exams, image: SCENES.exams,
+    children: [
+      {
+        text: "Exam papers", icon: I.national,
+        children: [
+          { text: "Nigerian", href: "/exam-archive/national/exams/" },
+          { text: "International", href: "/exam-archive/national/exams/?cat=international" },
+          { text: "Mixed", href: "/exam-archive/national/exams/?cat=practice" },
+        ],
+      },
+      {
+        text: "Practice", icon: I.tools,
+        children: [
+          { text: "Drills", href: "/exam-archive/national/drills/" },
+          { text: "Quick sums", href: "/prep-math/mental-math/" },
+          { text: "Flashcards", href: "/flashcards/library.html" },
+          { text: "Theory", href: "/theory-page/" },
+        ],
+      },
+      {
+        text: "Teachers", icon: I.international,
+        children: [
+          { text: "Test maker", href: "/prep-math/activity/exam-maker/" },
         ],
       },
     ],
