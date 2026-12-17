@@ -39,6 +39,8 @@ const lens = (inner) =>
   `<circle cx="10.4" cy="10.4" r="4.7" fill="#fff"/>` + inner;
 
 export const UI = {
+  /* the plane as a matrix leaves it: where right lands, where up lands */
+  movingGrid: svg(`<path d="M3.400 20.600h17.200M3.400 14.900h17.200M3.400 9.200h17.200M3.400 3.400v17.200M9.100 3.400v17.200M14.900 3.400v17.200" fill="none" stroke="currentColor" stroke-width="1.300" opacity="0.350"/><path d="M3.400 20.600 12.400 17 17.400 8 8.400 11.600z" fill="#f4c95d"/><path d="M3.400 20.600 12.400 17" fill="none" stroke="#d9534f" stroke-width="2.800" stroke-linecap="round"/><path d="M3.400 20.600 8.400 11.600" fill="none" stroke="#4a90c2" stroke-width="2.800" stroke-linecap="round"/>`),
   close: svg(cross()),
   plus: svg(r(10.5, 4, 3, 16, LEAF, 1.5) + r(4, 10.5, 16, 3, LEAF, 1.5)),
   trash: svg(
@@ -204,6 +206,8 @@ Object.assign(UI, {
   ),
   /* a shape joined back to where it began */
   loop: svg(tri("M12 2.8 20 7.6v7.2L12 21.2 4 14.8V7.6z", PAPER) + dot(12, 2.8, 2.2, LOUD) + dot(20, 7.6, 2, GOLD) + dot(4, 7.6, 2, GOLD)),
+  /* a balance: the same done to both sides */
+  balance: svg(r(10.9, 4, 2.2, 15, GOLD, 1.1) + r(7, 18.6, 10, 2.6, GOLD, 1.2) + r(2.6, 5, 18.8, 2.2, PAPER, 1.1) + tri("M1.600 13.400h7.600a3.800 3.800 0 0 1-7.600 0z", LOUD) + tri("M14.800 13.400h7.600a3.800 3.800 0 0 1-7.600 0z", LEAF) + `<path d="M5.400 6.600 2.600 13.400M5.400 6.600l2.800 6.800M18.600 6.600l-2.800 6.800M18.600 6.600l2.800 6.800" fill="none" stroke="currentColor" stroke-width="1" opacity="0.600"/>`),
   transform: svg(
     r(3, 3, 8.2, 8.2, PAPER, 1.6) +
       r(15.2, 3.4, 2.4, 8, GOLD, 1.2) + r(12.4, 6.2, 8, 2.4, GOLD, 1.2) +

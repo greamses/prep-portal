@@ -21,6 +21,7 @@
 import { openPanel, needCss, savedPanels } from "./panels.js";
 import { TOOL_ICONS } from "./instruments.js";
 import { mountTooltips } from "../tooltip.js";
+import { UI } from "../ui-icons.js";
 import { dropPin, restorePins } from "./pins.js";
 import { boardTool, boardAllowed } from "/prepbot-board/js/rail-tool.js";
 import { toolAccess, adminChooser, dressAccess, studentSees } from "./tool-access.js";
@@ -119,7 +120,7 @@ const TOOLS = {
   matrixgrid: {
     label: "Moving grid",
     size: { w: 560, h: 660 },
-    icon: `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M3.400 20.600h17.200M3.400 14.900h17.200M3.400 9.200h17.200M3.400 3.400v17.200M9.100 3.400v17.200M14.900 3.400v17.200" fill="none" stroke="currentColor" stroke-width="1.300" opacity="0.350"/><path d="M3.400 20.600 12.400 17 17.400 8 8.400 11.600z" fill="#f4c95d"/><path d="M3.400 20.600 12.400 17" fill="none" stroke="#d9534f" stroke-width="2.800" stroke-linecap="round"/><path d="M3.400 20.600 8.400 11.600" fill="none" stroke="#4a90c2" stroke-width="2.800" stroke-linecap="round"/></svg>`,
+    icon: UI.movingGrid(16),
     async open(body) {
       body.classList.add("wb-panel__body--bare", "wb-panel__body--scroll");
       const { mountMatrixGrid } = await import("./matrixgrid.js");

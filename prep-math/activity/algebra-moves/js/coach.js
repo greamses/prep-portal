@@ -29,6 +29,7 @@ import { valueAt } from "./verify.js";
 import { hasMatrix } from "./matrix-eval.js";
 import { matrixRoutes, rowsState, systemOf } from "./row-moves.js";
 import { tex } from "./to-tex.js";
+import { face } from "./menu.js";
 import { UI } from "/utils/components/ui-icons.js";
 import { mathNode, mathReady, preloadMath, whenMathDrawn } from "/utils/components/sticky-math.js";
 
@@ -128,7 +129,8 @@ export function createCoach({ frame, api }) {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = `pp-sticky pp-note-btn am-coach__btn pp-sticky--c${b.primary ? 3 : 2}`;
-        btn.textContent = b.text;
+        // a move wears what it writes, as it does on the menu; the words are the tip
+        if (b.offer) { btn.appendChild(face(b.offer)); btn.setAttribute("aria-label", b.offer.label); btn.dataset.tip = b.offer.label; } else btn.textContent = b.text;
         btn.addEventListener("click", (e) => { e.stopPropagation(); b.go(); });
         row.appendChild(btn);
       }
@@ -440,7 +442,7 @@ export function createCoach({ frame, api }) {
     if (ways.length < 2) return;
     show("The numbers in front × the letters = the answers. Pick a way to finish:", {
       at: rectOf(card.el),
-      buttons: ways.map((w, i) => ({ text: { cramer: "Cramer’s rule", inverseof: "The inverse", torows: "Row moves" }[w.key], primary: !i, go: () => { hide(); api.play(card, w); } })),
+      buttons: ways.map((w, i) => ({ offer: w, primary: !i, go: () => { hide(); api.play(card, w); } })),
     });
   }
   /** The rows have nothing left to do: say what they say. */
@@ -449,7 +451,7 @@ export function createCoach({ frame, api }) {
     if (!rows || !card.el.isConnected) return;
     if (rows.end === "one") {
       show("Done: 1s down the slope, 0s everywhere else. Put the letters back and <b>each row is an answer</b>.", {
-        at: rectOf(card.el), buttons: [{ text: "Read the answers", primary: true, go: () => { hide(); api.play(card, rows.read); } }],
+        at: rectOf(card.el), buttons: [{ offer: rows.read, primary: true, go: () => { hide(); api.play(card, rows.read); } }],
       });
     } else {
       show(rows.end === "none"

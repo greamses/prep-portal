@@ -19,12 +19,34 @@ import { copy } from "./calculus.js";
 const bracketed = (n) => (n.kind === "sum" || n.kind === "neg" ? { ...n, paren: true } : n);
 /** A copy of an entry, bracketed when it is made of more than one piece. */
 const piece = (n) => bracketed(copy(n));
-const times = (a, b) => A.prod([piece(a), piece(b)]);
+/* one product, not a product inside a product: 1/19 × (−3)(x + y) keeps the brackets on its −3 */
+const factors = (n) => (n.kind === "prod" && !n.paren ? n.kids.map(piece) : [piece(n)]);
+const times = (a, b) => A.prod([...factors(a), ...factors(b)]);
 const plus = (terms) => (terms.length === 1 ? terms[0] : A.sum(terms));
 const flatTerms = (n) => (n.kind === "sum" && !n.paren ? n.kids.map(copy) : [copy(n)]);
 
 export const sameSize = (a, b) => a.rows.length === b.rows.length && a.rows[0].length === b.rows[0].length;
 export const isSquare = (m) => m.rows.length === m.rows[0].length;
+
+/** Is this line piece, or anything in it, a matrix? */
+export const holdsMatrix = (n) => { let hit = false; A.walk(n, (k) => { if (k.kind === "mat") hit = true; }); return hit; };
+const written = (m) => JSON.stringify(m, (k, v) => (["id", "paren", "src", "text"].includes(k) ? undefined : typeof v === "bigint" ? String(v) : v));
+/** A⁻¹ beside A, either way round: the two that undo each other. */
+export const undoes = (p, q) => {
+  const of = (n) => { const e = n?.kind === "pow" && n.b.kind === "mat" && A.exactValue(n.e); return e && R.same(e, R.rat(-1n)) ? n.b : null; };
+  const pair = (a, b) => !!of(a) && b?.kind === "mat" && written(of(a)) === written(b);
+  return pair(p, q) || pair(q, p);
+};
+/** The identity: 1s down the slope, 0s everywhere else. */
+export const identity = (n) => A.mat(Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => A.num(i === j ? R.ONE : R.ZERO))));
+/** The one number a matrix multiplies everything by ([[3,0],[0,3]] → 3), or null.
+    `done` says whether its entries are worked out yet. */
+export function sameDown(m) {
+  if (m?.kind !== "mat" || m.aug || !isSquare(m)) return null;
+  const g = m.rows.map((r) => r.map((c) => A.exactValue(c)));
+  if (!g.flat().every(Boolean) || R.isZero(g[0][0]) || !g.every((r, i) => r.every((v, j) => (i === j ? R.same(v, g[0][0]) : R.isZero(v))))) return null;
+  return { by: g[0][0], done: m.rows.flat().every((c) => (c.kind === "neg" ? c.k : c).kind === "num") };
+}
 
 /** A + B, or A − B: the two entries in each place written together. */
 export function addMats(a, b, sign = 1) {

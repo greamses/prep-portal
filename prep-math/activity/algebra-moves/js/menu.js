@@ -66,11 +66,15 @@ function setPiece(holder, op, src) {
   }
 }
 
-function face(offer) {
+/** What a move looks like: the maths it writes, or an icon. Never a sentence:
+    that is on the tooltip and the label a screen reader reads. */
+export function face(offer) {
   const holder = document.createElement("span");
   holder.className = "am-move__face";
   holder.setAttribute("aria-hidden", "true");
+  if (offer.icon) { holder.innerHTML = UI[offer.icon](24); return holder; }
   if (offer.faces) {
+    holder.classList.toggle("am-move__face--stack", !!offer.stack);
     for (const f of offer.faces) {
       if (f.swap) holder.appendChild(swapArrow());          // the arrows of a swap, between the two things swapped
       else setPiece(holder, f.op, f.src);
@@ -158,7 +162,7 @@ export function createMenu(host) {
         const btn = document.createElement("button");
         btn.type = "button";
         // a move is written on a note, each on a paper of its own
-        btn.className = `am-move pp-sticky--c${box.children.length % 6}`;
+        btn.className = offer.icon ? "am-move am-move--icon" : `am-move pp-sticky--c${box.children.length % 6}`;
         // A move that carries something over the = wears an arrow over it,
         // pointing the way it goes.
         if (MOVES.has(offer.key)) {

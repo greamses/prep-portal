@@ -645,6 +645,7 @@ export function indexLaw(eq, id) {
   if (!node) return { error: "I have lost track of that." };
   let next = null;
   let why = "";
+  if (MM.holdsMatrix(node)) return { error: "That is a matrix, not a number." };     // A⁻¹ is not 1/A
   if (node.kind === "pow") ({ next = null, why = "" } = powerLaw(node) || {});
   else if (node.kind === "prod") { next = productLaw(node); why = "Same base: add the powers"; }
   else if (node.kind === "frac") { next = quotientLaw(node); why = "Same base: take the powers away"; }
@@ -758,10 +759,10 @@ export function rationalise(eq, id) {
 export function signChartOffers(eq) {
   if (!A.isInequality(eq) || A.isChain(eq)) return [];
   const s = solveSigns(eq.l, eq.r, eq.rel);
-  const say1 = (label, why) => [{ key: "signchart", label, hint: why, mark: "sign chart", run: () => ({ error: label }) }];
-  if (s.error) return say1(s.error, "not possible here");
-  if (s.none) return say1("No number makes that true", "nothing works");
-  if (s.all) return say1("Every number makes that true", "everything works");
+  const say1 = (label, why, mark) => [{ key: "signchart", label, hint: why, mark, run: () => ({ error: label }) }];
+  if (s.error) return say1(s.error, "not possible here", "?");
+  if (s.none) return say1("No number makes that true", "nothing works", "∅");
+  if (s.all) return say1("Every number makes that true", "everything works", "ℝ");
   // a place it is zero: a number, or p ± g√m for a quadratic that does not factor
   const num = (c) => {
     if (c.rat) return A.numberNode(c.rat);
@@ -805,7 +806,7 @@ export function expLogOffers(eq) {
     return { v, more: R.toNumber(v) > 1 };
   };
   const out = [];
-  const say1 = (label, why) => out.push({ key: "explog", label, hint: why, mark: "log both sides", run: () => ({ error: label }) });
+  const say1 = (label, why) => out.push({ key: "explog", label, hint: why, mark: "log(?)", run: () => ({ error: label }) });
   const unb = (n) => (n.paren ? { ...n, paren: false } : n);
   const sides = [[eq.l, eq.r, eq.rel], [eq.r, eq.l, A.flipRel(eq.rel)]];      // always E rel c, with the power or log on the left
   for (const [E, other, rel] of sides) {
@@ -910,9 +911,9 @@ export function absOffers(eq, node) {
   const out = [];
   const one = (key, label, hint, next, mark) => out.push({ key, label, hint, mark, run: () => ({ eq: next, from: new Map(), mark, note: label }) });
   const cards = (label, mark, list) => out.push({ key: "abssplit", label, hint: "one card each", mark, cards: list });
-  const none = (why) => out.push({ key: "abssplit", label: why, hint: "nothing to solve", mark: "none", run: () => ({ error: why }) });
+  const none = (why) => out.push({ key: "abssplit", label: why, hint: "nothing to solve", mark: "∅", run: () => ({ error: why }) });
   if (rel === "=") {
-    if (R.isNegative(c)) return [{ key: "abssplit", label: "An absolute value is never negative", hint: "no answer", mark: "none", run: () => ({ error: "An absolute value is never negative, so no number works." }) }];
+    if (R.isNegative(c)) return [{ key: "abssplit", label: "An absolute value is never negative", hint: "no answer", mark: "∅", run: () => ({ error: "An absolute value is never negative, so no number works." }) }];
     if (R.isZero(c)) { one("abssplit", "Only zero has an absolute value of zero", "the inside is zero", A.eqn(inner(), num(R.ZERO), undefined, "="), "= 0"); return out; }
     cards("Two answers: the inside is the number or its opposite", "± two cards", [
       { eq: A.eqn(inner(), num(c)), title: "the inside is positive" },
@@ -1372,8 +1373,31 @@ function matrixMoves(eq, node) {
     }
     case "prod": {
       const kids = node.kids;
+      /* A⁻¹A is the identity, and the identity changes nothing. Multiplying A into
+         the letters first would only hide that, so it waits. */
+      const pair = kids.findIndex((k, i) => MM.undoes(k, kids[i + 1]));
+      const swapIn = (i, n, ...put) => { const rest = [...kids.slice(0, i), ...put, ...kids.slice(i + n)]; return rest.length === 1 ? rest[0] : A.prod(rest); };
+      if (pair >= 0) {
+        const M = isMat(kids[pair]) ? kids[pair] : kids[pair + 1];
+        const I = MM.identity(M.rows.length);
+        out.push({ key: "invpair", label: "A⁻¹A is the identity matrix", hint: "a matrix and its inverse undo each other", mark: `A^(-1)A = ${plain(I)}`,
+          run: () => { const next = swapIn(pair, 2, I); return { eq: putFlat(eq, node.id, next), from: new Map(), mark: plain(I), note: "A matrix times its inverse is the identity: 1s down the slope, 0s everywhere else" }; } });
+        break;
+      }
+      const ones = kids.findIndex((k, i) => { const s = MM.sameDown(k); return s?.done && R.isOne(s.by) && [kids[i - 1], kids[i + 1]].some((n) => n && MM.holdsMatrix(n)); });
+      if (ones >= 0) {
+        const left = swapIn(ones, 1);
+        go("identity", "The identity changes nothing", "like multiplying by 1", left, "Multiplying by the identity matrix changes nothing, so it can go");
+        break;
+      }
       const at = kids.findIndex((k, i) => isMat(k) && isMat(kids[i + 1]));
-      if (at >= 0) {
+      const same = at >= 0 && kids.some((k) => A.exactValue(k)) ? MM.sameDown(kids[at]) : null;
+      if (same) {
+        // 1/19 of [[19, 0], [0, 19]]: the number goes in and leaves the identity
+        const k = kids.filter((n) => A.exactValue(n));
+        if (same.done) go("matscale", "Multiply every entry", "the number goes into each entry",
+          A.prod(kids.flatMap((n, i) => (i === at ? [MM.scaleMat(k.length === 1 ? k[0] : A.prod(k.map(freshCopy)), n)] : k.includes(n) ? [] : [n]))), "Every entry is multiplied by it");
+      } else if (at >= 0) {
         const m = MM.multiplyMats(kids[at], kids[at + 1]);
         if (m) {
           const rest = kids.flatMap((k, i) => (i === at ? [m] : i === at + 1 ? [] : [k]));
@@ -1383,7 +1407,7 @@ function matrixMoves(eq, node) {
       } else {
         const mats = kids.filter(isMat);
         const others = kids.filter((k) => !isMat(k));
-        if (mats.length === 1 && others.length) {
+        if (mats.length === 1 && others.length && !others.some(MM.holdsMatrix)) {       // A⁻¹ is not a number
           const k = others.length === 1 ? others[0] : A.prod(others.map(freshCopy));
           go("matscale", "Multiply every entry", "the number goes into each entry", MM.scaleMat(k, mats[0]), "Every entry is multiplied by it");
         }
@@ -3018,7 +3042,8 @@ function offersRaw(eq, id, { given = null } = {}) {
     return out;
   }
 
-  if (twoSided) out.push({
+  // Taking a whole matrix side across leaves 0 = B − X: no nearer, and not a step anyone writes.
+  if (twoSided && !(terms.length === 1 && MM.holdsMatrix(term))) out.push({
     key: "across",
     label: adding ? `Add ${plain(term.k)} to both sides` : `Take ${plain(term)} from both sides`,
     hint: "the balance rule",
@@ -3318,7 +3343,7 @@ const ROLE_KEYS = {
 export function atomOffers(eq, key, o) {
   // An augmented matrix has row moves and nothing else: it is equations, not a number.
   if (key && augOf(eq)) return rowOffers(eq, keyParts(key).nodeId);
-  const raw = forRelation(eq, atomOffersRaw(eq, key, o));
+  const raw = withMatrixAround(eq, key, forRelation(eq, atomOffersRaw(eq, key, o)));
   if (!key) return raw;
   /* A letter with a number waiting: the number goes into THAT letter. Everything
      under a root is one term, so filling the whole term in is the second choice. */
@@ -3337,6 +3362,24 @@ export function atomOffers(eq, key, o) {
   const whole = ["eq", "lb", "rb"].includes(keyParts(key).slot);
   const ways = [...matrixRoutes(eq), augmentOffer(eq)].filter(Boolean).map((r, i) => ({ ...r, lean: whole ? -9 + i : 8 }));
   return whole ? [...ways, ...raw] : [...raw, ...ways];
+}
+/** Any part of a matrix speaks for the matrix: tap a number in A⁻¹ and finding the
+    inverse is on offer, not only from the brackets round it. Sums still to do in
+    the entry itself come first. */
+function withMatrixAround(eq, key, own) {
+  const { nodeId, slot } = keyParts(key);
+  if (slot.startsWith("eq")) return own;
+  const around = [];
+  let inside = false;
+  for (let n = A.findById(eq, nodeId); n; n = A.parentOf(eq, n.id)) {
+    if (n.kind === "mat") inside = true;
+    if (inside || MM.holdsMatrix(n)) around.push(...forRelation(eq, matrixMoves(eq, n)));
+    // the 12 beside an A⁻¹: what has to happen first is the matrix next to it
+    if (inside && n.kind === "prod" && !around.length) for (const k of n.kids) around.push(...forRelation(eq, matrixMoves(eq, k)));
+  }
+  const more = around.filter((a) => !own.some((r) => r.key === a.key && r.label === a.label));
+  if (!more.length) return own;
+  return own.length ? [...own, ...more.map((r) => ({ ...r, lean: 3 }))] : more.map((r, i) => ({ ...r, lean: i - 30 }));
 }
 function atomOffersRaw(eq, key, { given = null } = {}) {
   if (!key) return [];
@@ -3413,7 +3456,7 @@ function atomOffersRaw(eq, key, { given = null } = {}) {
          is typed (see applyToBoth). */
       // Anything to both sides — +3, ×2, a power, or another equation added
       // or taken away — typed after the equation's own name (see workspace.js).
-      out.push({ key: "both", op: "eq", needsInput: true, label: "Do something to both sides, or combine with another equation", hint: "type it after the name", mark: "both sides" });
+      out.push({ key: "both", op: "eq", needsInput: true, label: "Do something to both sides, or combine with another equation", hint: "type it after the name", mark: "both sides", icon: "balance" });
     }
   } else if (slot.startsWith("op")) {
     const sum = A.findById(eq, nodeId);
@@ -3884,7 +3927,7 @@ function multiOffersRaw(eq, keys, { given = null } = {}) {
     with none of these left on any of its terms is as tidy as it goes. */
 export const TIDY = new Set(["combine", "multiplyfrac", "workout", "cancel", "dropzero", "indices", "surd", "addfrac",
   "multiply", "trig", "pyth", "diff", "integrate", "limit", "base10",
-  "matadd", "matmul", "matscale", "matpow", "det", "transpose", "inverse", "factorial", "choose", "sigma", "mean", "sortlist", "expandletter", "resolvepowers", "cancelbracket", "logown", "tetexpand"]);
+  "matadd", "matmul", "invpair", "identity", "matscale", "matpow", "det", "transpose", "inverse", "factorial", "choose", "sigma", "mean", "sortlist", "expandletter", "resolvepowers", "cancelbracket", "logown", "tetexpand"]);
 
 /** Every move on offer for a set of picked glyphs — what each one means, what
     its term can have done to it, and what they mean together — or, with

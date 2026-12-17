@@ -374,6 +374,16 @@
 .am-move:not(.am-move--more) :is(.am-glyph, .am-rule) { fill: #14130f; }
 .am-move.am-move--more { border: 0; }
 .am-move__face { display: inline-flex; align-items: center; gap: 0.04em; line-height: 1; }
+/* several lines one move writes: one under the other, as they will be */
+.am-move__face--stack { flex-direction: column; align-items: flex-start; gap: 0.15rem; }
+/* a move with an icon for a face is flat, like every icon button here */
+.am-move.am-move--icon { min-width: 2.4rem; min-height: 2.4rem; padding: 0.3rem; background: transparent; box-shadow: none; rotate: none; color: var(--ink); }
+.am-move.am-move--icon:hover { background: var(--surface-secondary); }
+.am-wiremenu__icon { display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0 !important; box-shadow: none !important; background: transparent; color: var(--ink); cursor: pointer; }
+.am-wiremenu__icons { display: flex; gap: 0.4rem; }
+.am-wiremenu__icon:hover { background: var(--surface-secondary); }
+:is(.am-wiremenu__item, .am-coach__btn) :is(.am-glyph, .am-rule) { fill: #14130f; }
+:is(.am-wiremenu__item, .am-coach__btn) .am-move__ink { width: auto !important; height: auto !important; max-width: none; flex: none; }
 .am-move__op { font-size: 0.95rem; }
 .am-move__ink { display: block; overflow: visible; }
 

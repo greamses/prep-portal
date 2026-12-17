@@ -13,6 +13,10 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 import { paperOf } from "./combine-panel.js";
+import { face } from "./menu.js";
+import { plain } from "./layout.js";
+import { systemMatrix } from "./system-matrix.js";
+import * as A from "./ast.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const svgEl = (name, attrs = {}) => {
@@ -185,22 +189,30 @@ export function createWires({ canvas, host, cardsOf, onAct }) {
     });
     menu.appendChild(say);
     let paper = 0;
-    const item = (label, act, tip) => {
+    const icons = document.createElement("div");
+    icons.className = "am-wiremenu__icons";
+    // each choice wears what it makes: the line, the matrix, or an icon
+    const item = (label, act, look, tip) => {
       const b = document.createElement("button");
       b.type = "button";
       // every choice on a paper of its own
-      b.className = `pp-sticky pp-note-btn am-wiremenu__item pp-sticky--c${[3, 1, 2, 0, 4][paper++ % 5]}`;
-      b.textContent = label;
-      if (tip) b.dataset.tip = tip;
+      b.className = look.icon ? "pp-plain am-wiremenu__icon" : `pp-sticky pp-note-btn am-wiremenu__item pp-sticky--c${[3, 1, 2, 0, 4][paper++ % 5]}`;
+      b.appendChild(face(look));
+      b.setAttribute("aria-label", label);
+      b.dataset.tip = tip ? `${label}: ${tip}` : label;
       b.addEventListener("pointerdown", (e) => e.stopPropagation());
       b.addEventListener("click", (e) => { e.stopPropagation(); closeMenu(); onAct(act, ordered(a), link); });
-      menu.appendChild(b);
+      (look.icon ? icons : menu).appendChild(b);
     };
-    item("Combine equations", "combine", "elimination: see the line it makes before it is made");
-    item("Write as a matrix equation", "matrix", "A × the letters = the numbers, as one equation");
-    item("Write as an augmented matrix", "augmented", "the numbers in front and on the right, in one matrix");
-    item("Turn the wire round", "reverse", "swap which equation comes first");
-    item("Take the wire off", "remove");
+    const group = ordered(a);
+    const made = systemMatrix(group.map((c) => c.equation));
+    const small = !made.error && made.letters.length <= 3 && group.length <= 3;
+    item("Combine equations", "combine", { faces: group.map((c, i) => ({ op: i ? "±" : "", src: c.name })) }, "elimination, and you see the line before it is made");
+    item("Write as a matrix equation", "matrix", { mark: small ? plain(made.equation) : "AX = B" }, "A × the letters = the numbers, as one equation");
+    item("Write as an augmented matrix", "augmented", { mark: small ? plain(A.expression(made.augmented)) : "[A | B]" }, "the numbers in front and on the right, in one matrix");
+    item("Turn the wire round", "reverse", { icon: "swap" }, "swap which equation comes first");
+    item("Take the wire off", "remove", { icon: "trash" });
+    menu.appendChild(icons);
     host.appendChild(menu);
     const box = host.getBoundingClientRect();
     menu.style.left = `${Math.max(8, Math.min(box.width - menu.offsetWidth - 8, cx - box.left - menu.offsetWidth / 2))}px`;

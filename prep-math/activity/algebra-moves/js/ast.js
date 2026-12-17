@@ -90,7 +90,7 @@ export const choose = (n, r, perm = false, id = freshId()) => ({ id, kind: "choo
 /** A decimal as it is written: 0.25 — a number that keeps the text it was typed
     as, so it is drawn as a decimal and not as the fraction it is worth. */
 export function decimalNode(r) {
-  if (R.isNegative(r)) return neg(decimalNode(R.neg(r)));
+  if (R.isNegative(r)) { const size = decimalNode(R.neg(r)); return size && neg(size); }      // −1/3 never ends either
   const text = decimalText(r);
   return text === null ? null : num(r, text);
 }

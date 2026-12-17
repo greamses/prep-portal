@@ -22,6 +22,7 @@
 
 import * as A from "./ast.js";
 import * as R from "./rational.js";
+import { plain } from "./layout.js";
 import { copy } from "./calculus.js";
 import { detNumber, isSquare, numbersOf } from "./matrix-moves.js";
 
@@ -165,6 +166,9 @@ const rowEquation = (row, letters) => {
   return A.eqn(terms.length === 1 ? terms[0] : A.sum(terms), A.numberNode(row[letters.length]));
 };
 
+/** Cards a move makes, and the move's face: the very lines it will write, one under the other. */
+const lines = (cards) => ({ cards, stack: true, faces: cards.map((c) => ({ src: plain(c.eq) })) });
+
 /** The way back to equations: the answers once they are there, or the rows as
     they stand (to finish by putting one into another). */
 function readOffer(aug) {
@@ -173,15 +177,15 @@ function readOffer(aug) {
   const end = outcome(g);
   if (done && end.kind === "one") {
     return {
-      key: "readrows", mark: "read the answers", words: "read the answers", label: "Read the answers off the rows", hint: "one card each",
+      key: "readrows", mark: "read the answers", label: "Read the answers off the rows", hint: "one card each",
       said: "Each row has one letter left, so each row is an answer.",
-      cards: letters.map((name, j) => ({ eq: A.eqn(A.vr(name), A.numberNode(end.values[j])), title: "read off the matrix" })),
+      ...lines(letters.map((name, j) => ({ eq: A.eqn(A.vr(name), A.numberNode(end.values[j])), title: "read off the matrix" }))),
     };
   }
   const cards = g.map((row) => rowEquation(row, letters)).filter(Boolean).map((e) => ({ eq: e, title: "a row of the matrix" }));
   return cards.length ? {
-    key: "readrows", mark: "rows as equations", words: "rows as equations", label: "Write the rows back as equations", hint: "one card each",
-    said: "Each row is an equation again: the letters go back in front of the bar.", cards,
+    key: "readrows", mark: "rows as equations", label: "Write the rows back as equations", hint: "one card each",
+    said: "Each row is an equation again: the letters go back in front of the bar.", ...lines(cards),
   } : null;
 }
 
@@ -258,11 +262,10 @@ export function matrixRoutes(eq) {
   // [[x],[y]] = [[5],[2]], or the two sides multiplied out: each row is an equation.
   if (isColumn(eq.l) && isColumn(eq.r) && eq.l.rows.length === eq.r.rows.length) {
     const answers = eq.l.rows.every((r) => r[0].kind === "var") && eq.r.rows.every((r) => isOneNumber(r[0]));
-    const words = answers ? "read the answers" : "rows as equations";
     return [{
-      key: "readrows", mark: words, words, label: answers ? "Read the answers off the rows" : "Write each row as its own equation", hint: "one card each",
+      key: "readrows", mark: answers ? "read the answers" : "rows as equations", label: answers ? "Read the answers off the rows" : "Write each row as its own equation", hint: "one card each",
       said: "Two columns are equal when every row is, so each row is an equation.",
-      cards: eq.l.rows.map((r, i) => ({ eq: A.eqn(copy(r[0]), copy(eq.r.rows[i][0])), title: "a row of the matrix" })),
+      ...lines(eq.l.rows.map((r, i) => ({ eq: A.eqn(copy(r[0]), copy(eq.r.rows[i][0])), title: "a row of the matrix" }))),
     }];
   }
   const s = systemOf(eq);
@@ -273,7 +276,8 @@ export function matrixRoutes(eq) {
     const D = A.exactValue(detNumber(s.M));
     const none = "the determinant is 0, so there is no single answer: use rows to see whether there are none or many";
     const swapped = (j) => A.mat(s.M.rows.map((row, i) => row.map((c, q) => copy(q === j ? s.B.rows[i][0] : c))));
-    const cramer = { key: "cramer", mark: "Cramer’s rule", words: "Cramer’s rule", label: "Cramer’s rule", hint: "one card for each letter" };
+    const first = A.eqn(A.vr(s.letters[0]), A.frac(A.fn("det", swapped(0)), A.fn("det", copy(s.M))));
+    const cramer = { key: "cramer", mark: plain(first), label: "Cramer’s rule", hint: "one card for each letter" };
     if (R.isZero(D)) out.push({ ...cramer, run: () => ({ error: none }) });
     else {
       // each answer by determinants must be the answer by rows, or it is not offered
@@ -288,7 +292,7 @@ export function matrixRoutes(eq) {
       }
     }
     out.push({
-      key: "inverseof", mark: "use the inverse", words: "use the inverse", label: "Use the inverse: the letters are A⁻¹ times the answers", hint: "AX = B, so X = A⁻¹B",
+      key: "inverseof", mark: "X = A^(-1)B", label: "Use the inverse: the letters are A⁻¹ times the answers", hint: "AX = B, so X = A⁻¹B",
       run: () => {
         if (R.isZero(D)) return { error: none };
         const inv = () => A.pow(copy(s.M), A.neg(A.num(R.ONE)));
@@ -297,7 +301,7 @@ export function matrixRoutes(eq) {
     });
   }
   out.push({
-    key: "torows", mark: "row moves", words: "row moves", label: "Solve it with row moves", hint: "the augmented matrix",
+    key: "torows", mark: plain(A.expression(aug)), label: "Solve it with row moves", hint: "the augmented matrix",
     said: "The same numbers with the answers after the bar. Tap a number to make it a 1 or a 0.",
     cards: [{ eq: A.expression(aug), title: "augmented matrix" }],
   });
@@ -324,7 +328,7 @@ export function augmentOffer(eq) {
   if (n < 2 || n > 6 || m.rows.length < 2) return null;
   const letters = (n <= 3 ? ["x", "y", "z"] : ["a", "b", "c", "d", "e", "f"]).slice(0, n);
   return {
-    key: "augment", mark: "solve by rows", words: "solve by rows", label: "Solve it by rows: the last column is the answers", hint: "an augmented matrix",
+    key: "augment", mark: plain(A.expression({ ...m, aug: letters })), label: "Solve it by rows: the last column is the answers", hint: "an augmented matrix",
     run: () => ({ eq: A.expression({ ...m, aug: letters }, eq.id), from: new Map(), mark: "by rows", note: "The last column is the answers. Tap a number to make it a 1 or a 0" }),
   };
 }

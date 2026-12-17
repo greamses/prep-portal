@@ -238,11 +238,13 @@ function openMenuFor(card) {
     // Leads only when another equation shares a letter with this one — the
     // pair that goes together; otherwise it waits behind the arrow.
     const mine = new Set(A.varsIn(card.equation));
-    const partner = cards.some((c) => c !== card && c.equation.kind === "eq" && A.varsIn(c.equation).some((v) => mine.has(v)));
-    offers.unshift({ key: "combinewith", label: "Combine with another equation: add it or take it away", hint: "elimination", mark: "combine with…", lean: partner ? -4.5 : 9 });
+    const goes = (c) => A.varsIn(c.equation).some((v) => mine.has(v));
+    const others = cards.filter((c) => c !== card && c.equation.kind === "eq");
+    const partner = others.find(goes) || others[0];
+    offers.unshift({ key: "combinewith", label: "Combine with another equation: add it or take it away", hint: "elimination", mark: `${card.name} ± ${partner.name}`, faces: [{ src: card.name }, { op: "±", src: partner.name }], lean: goes(partner) ? -4.5 : 9 });
   }
   const grid = gridView(card.equation);
-  if (grid) offers.push({ key: "gridview", label: "See what this matrix does to the grid", hint: "the moving grid", mark: "see it move", words: "see it move", lean: 5 });
+  if (grid) offers.push({ key: "gridview", label: "See what this matrix does to the grid", hint: "the moving grid", mark: "see it move", icon: "movingGrid", lean: 5 });
   if (!offers.length) {
     menu.close();
     // While a formula still has numbers to go into it, nothing else is offered
@@ -1007,7 +1009,7 @@ function openBook() {
 
 /** The formulas that fit, as menu chips; the book itself always last. */
 function formulasFor(card) {
-  const book = { key: "book", label: "Every formula: open the formula book", hint: "search it", mark: "formula book", words: "formula book" };
+  const book = { key: "book", label: "Every formula: open the formula book", hint: "search it", mark: "formula book", icon: "book" };
   if (augOf(card.equation) || card.waiting) return [];
   return [...quadFormulas(card), ...lineFormulas(card), book];
 }
