@@ -76,6 +76,13 @@ function face(offer) {
     }
     return holder;
   }
+  // A move named in words (a formula's name) is written, not typeset: maths
+  // setting would run the words together into one long italic product.
+  if (offer.words) {
+    holder.classList.add("am-move__face--words");
+    holder.textContent = offer.words;
+    return holder;
+  }
   const mark = offer.mark || offer.label;
   if (OPS.includes(mark[0]) && mark.length > 1) setPiece(holder, mark[0], mark.slice(1));
   else setPiece(holder, "", mark);

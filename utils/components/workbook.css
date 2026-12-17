@@ -3803,6 +3803,12 @@ html[data-wb-holding="eraser"] .wb-scribble { cursor: cell; }
 .wb-tools__group { position: relative; }
 .wb-tools__corner { position: absolute; right: 2px; bottom: 2px; color: rgba(42, 39, 35, 0.55); }
 .wb-tools__fly { position: fixed; z-index: 61; filter: drop-shadow(0 6px 14px rgba(42, 39, 35, 0.18)); }
+/* .pp-receipt (position: relative) is loaded again by later sheets on some pages and won the tie,
+   turning the flyout into a full-width block: two classes beat one wherever it lands. */
+.wb-tools__fly.pp-receipt { position: fixed; width: max-content; max-width: calc(100vw - 1rem); }
+/* the receipt rule boxes every icon-only button in its paper (sticky-ui.css); a flyout's keys are bare icons, like the rail's */
+.wb-tools__fly .wb-tools__flypaper .wb-tools__flykeys .wb-tools__btn.wb-tools__btn { border: 0; box-shadow: none; outline: 0; }
+.wb-tools__fly .wb-tools__flypaper .wb-tools__flykeys .wb-tools__btn.wb-tools__btn:focus-visible { outline: 2px solid var(--ink, #2a2723); outline-offset: 1px; }
 .wb-tools__fly[hidden] { display: none; }
 .wb-tools__flypaper { padding: 0.8rem 0.8rem 1rem; }
 .wb-tools__flyname { margin: 0 0 0.45rem; font-family: var(--font-mono, monospace); font-size: 0.7rem; font-weight: 700; color: #6b655c; }

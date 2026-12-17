@@ -30,6 +30,8 @@ import { createFormulaPicker } from "./formula-picker.js";
 import { solve, bestOffers, setAutoFactor } from "./solve.js";
 import { applyToBoth, everyOffer, asNumbers, flattenSums, isEqualsKey } from "./ops.js";
 import { createCombinePanel } from "./combine-panel.js";
+import { flyInto, flyLabel, inkOf } from "./fly.js";
+import { byId as formulaById } from "./formulas.js";
 import { ruleFits } from "./rules.js";
 import { noteFace, noteWriter, newNote, loadNotes, shrink } from "./notes.js";
 import { createLive } from "./live.js";
@@ -107,12 +109,15 @@ function openMenuFor(card) {
       mark: `${hit.name} = ${hit.text}`,
       letter: hit.name,
       value: hit.value,
+      fromCard: hit.card,
       expr: hit.expr || null,
       // Every letter solved on any other card, for the check (matrices are letters too).
       others: Object.fromEntries([...pool].map(([n, h]) => [n, h.expr || A.numberNode(h.value)])),
     }));
 
   const offers = [...moves, ...reach];
+  const fits = isEqualsKey(picked) ? formulasFor(card) : [];
+  if (fits.length) offers.unshift({ key: "fx", label: "Formulas that fit this equation", hint: "use a formula", mark: "f(x)" });
   if (isEqualsKey(picked) && card.equation.kind === "eq" && cards.some((c) => c !== card && c.equation.kind === "eq")) {
     offers.unshift({ key: "combinewith", label: "Combine with another equation: add it or take it away", hint: "elimination", mark: "combine with…" });
   }
@@ -127,6 +132,8 @@ function openMenuFor(card) {
 
   menu.open(offers, () => card.rectFor(picked), (offer) => {
     if (offer.key === "combinewith") return openCombine(card);
+    if (offer.key === "fx") return menu.open(fits, () => card.rectFor(picked), (f) => useFormula(card, f));
+    if (offer.letter && offer.fromCard) return carryAcross(card, picked, offer);
     if (offer.needsInput) return offer.op === "eq" ? startOperate(card) : startBothSides(card, offer.op);
     if (offer.cards) return splitInto(card, offer);
     const result = offer.letter ? card.useFromElsewhere(offer.letter, offer.value, offer.expr, offer.others) : card.apply(offer);
@@ -142,7 +149,11 @@ function openMenuFor(card) {
 function splitInto(card, offer) {
   menu.close();
   card.clearPick();
-  for (const { eq, title } of offer.cards) addCard(eq, { given: card.given, title, from: [card] });
+  /* The answers of one equation are siblings: side by side under it ("x = 3
+     or x = 2"), not stacked like more steps — stacked only when the window
+     has no room across. */
+  let prev = null;
+  for (const { eq, title } of offer.cards) prev = addCard(eq, { given: card.given, title, from: [card], beside: prev });
   say(offer.key === "branches" ? "Two cards, one for each answer — work each one down."
     : offer.cards.length > 1 ? `${offer.label} — one card each.` : `${offer.label} — on a new card.`, "ok");
 }
@@ -697,6 +708,144 @@ function inkRoom() {
 /** Bring a card into view, clear of the tool bar. */
 const revealCard = (el) => canvas.revealCard(el, { bottomInset: barInset() });
 
+/** Beside `other` on the same line, when there is room across the window for it. */
+function spotBeside(other) {
+  const b = boxOf(other);
+  const GAP = 28;
+  const view = $("#am-canvas").getBoundingClientRect();
+  const r = other.el.getBoundingClientRect();
+  const z = canvas.zoom || 1;
+  // a sibling is about as wide as the card beside it
+  if (r.right + GAP * z + r.width > view.right - 24) return null;
+  const spot = { x: b.x + b.w + GAP, y: b.y };
+  const clash = cards.some((c) => c !== other && (() => { const o = boxOf(c); return spot.x < o.x + o.w + GAP && spot.x + b.w + GAP > o.x && spot.y < o.y + o.h + GAP && spot.y + b.h + GAP > o.y; })());
+  return clash ? null : spot;
+}
+
+/* ── Formulas that fit an equation ──────────────────────────────────────────
+   Tapping the = offers f(x) when a formula from the book applies to the
+   equation as it stands. For now that is the quadratic family: anything that
+   is a x² + b x + c = 0 in one letter, read off by value (so 6 = 5x − x² is
+   one too). a, b and c fly out of the equation onto the formula's card. */
+
+/** A float as an exact rational when it is a tidy fraction, else null. */
+function exactly(v) {
+  if (!Number.isFinite(v)) return null;
+  for (let d = 1; d <= 1000; d++) {
+    const n = Math.round(v * d);
+    if (Math.abs(n / d - v) < 1e-9) return readValue(`${n}/${d}`);
+  }
+  return null;
+}
+
+/** a, b, c of a quadratic in one letter, or null. */
+function quadraticOf(card) {
+  const eq = card.equation;
+  if (eq.kind !== "eq") return null;
+  const letters = A.varsIn(eq).filter((v) => !(card.given && v in card.given));
+  if (letters.length !== 1) return null;
+  const L = letters[0];
+  const g = card.given ? asNumbers(card.given) : {};
+  const f = (x) => valueAt(eq.l, { ...g, [L]: x }) - valueAt(eq.r, { ...g, [L]: x });
+  const c = f(0), p = f(1), m = f(-1);
+  const a = (p + m) / 2 - c, b = (p - m) / 2;
+  if (![a, b, c].every(Number.isFinite) || Math.abs(a) < 1e-12) return null;
+  // it really is that quadratic everywhere, not just at -1, 0 and 1
+  for (const x of [2, -3, 0.5, 7, -1.25]) {
+    const want = a * x * x + b * x + c, got = f(x);
+    if (!Number.isFinite(got) || Math.abs(got - want) > 1e-7 * Math.max(1, Math.abs(want))) return null;
+  }
+  const ex = { a: exactly(a), b: exactly(b), c: exactly(c) };
+  if (!ex.a || !ex.b || !ex.c) return null;
+  return { L, a, b, c, exact: ex };
+}
+
+/* [formula id, what the chip says, what its tip says] */
+const QUAD_FORMULAS = [
+  ["quadratic-formula", "quadratic formula", "both answers at once"],
+  ["quadratic-psl", "Po-Shen Loh", "both answers, when there is one x²"],
+  ["quadratic-discriminant", "b² − 4ac", "how many answers there are"],
+  ["quadratic-root-sum", "sum of the answers", "−b/a, without finding them"],
+  ["quadratic-root-product", "product of the answers", "c/a, without finding them"],
+  ["quadratic-vertex-x", "turning point, across", "where the curve turns: −b/2a"],
+  ["quadratic-vertex-y", "turning point, up", "how high or low it turns"],
+];
+
+/** The formulas that fit, as menu chips. */
+function formulasFor(card) {
+  const q = quadraticOf(card);
+  if (!q) return [];
+  const out = [];
+  for (const [id, mark, words] of QUAD_FORMULAS) {
+    const f = formulaById(id);
+    if (!f) continue;
+    if (id === "quadratic-psl" && Math.abs(q.a - 1) > 1e-12) continue;   // x² + bx + c only
+    out.push({ key: "formula", formula: f, quad: q, label: `${f.name}: ${words}`, hint: "a, b, c from this equation", mark, ...(/[a-z]{3}/.test(mark) ? { words: mark } : {}) });
+  }
+  return out;
+}
+
+/** Which term of the equation holds a (x²), b (x) or c (no letter): where each
+    sits on screen, as the box round every glyph inside that term. */
+function termRects(card, L) {
+  const found = {};
+  const hits = [...card.el.querySelectorAll(".am-work.is-live .am-hit[data-key]")];
+  for (const t of A.allTerms(card.equation)) {
+    const ids = new Set();
+    let sq = false;
+    A.walk(t, (n) => {
+      ids.add(n.id);
+      if (n.kind === "pow" && n.b?.kind === "var" && n.b.name === L) sq = true;
+    });
+    const which = !A.varsIn(t).includes(L) ? "c" : sq ? "a" : "b";
+    if (found[which]) continue;
+    const boxes = hits.filter((h) => ids.has(h.dataset.key.split("#")[0])).map((h) => h.getBoundingClientRect());
+    if (!boxes.length) continue;
+    const left = Math.min(...boxes.map((b) => b.left)), top = Math.min(...boxes.map((b) => b.top));
+    const right = Math.max(...boxes.map((b) => b.right)), bottom = Math.max(...boxes.map((b) => b.bottom));
+    found[which] = { left, top, right, bottom, width: right - left, height: bottom - top };
+  }
+  return found;
+}
+
+/** Put the formula on a card of its own under the equation, a, b and c in. */
+function useFormula(card, offer) {
+  menu.close();
+  const { formula, quad } = offer;
+  const need = Object.keys(formula.letters || {}).filter((k) => k in quad.exact);
+  const given = Object.fromEntries(need.map((k) => [k, quad.exact[k]]));
+  // the answer is written in the equation's own letter, when that letter is free
+  let src = formula.eq;
+  if (formula.find === "x" && quad.L !== "x" && !["a", "b", "c"].includes(quad.L)) src = src.replace(/\bx\b/g, quad.L);
+  let eq;
+  try { eq = parse(src); } catch { return say("That formula could not be written out here.", "no"); }
+  const rects = termRects(card, quad.L);
+  const lineBox = inkOf(card.el)?.getBoundingClientRect();
+  card.clearPick();
+  addCard(eq, {
+    given, find: formula.find === "x" ? quad.L : formula.find, title: `${formula.name} for ${card.name}`, from: [card],
+    // each number leaves the term it belongs to and lands on its own chip
+    labels: (made) => need.map((k) => ({
+      text: `${k} = ${R.toText(quad.exact[k])}`,
+      from: rects[k] || lineBox,
+      toEl: [...made.el.querySelectorAll(".am-card__value")].find((v) => v.textContent.trim().startsWith(`${k} =`)) || null,
+    })),
+  });
+  say(`${formula.name}: a, b and c came from ${card.name} — tap a letter to put its number in.`, "ok");
+}
+
+/** "Use x = 3 from E₂": the value is seen to leave the card that solved it first. */
+async function carryAcross(card, picked, offer) {
+  menu.close();
+  const from = inkOf(offer.fromCard.el)?.getBoundingClientRect();
+  const to = card.el.querySelector(`.am-work.is-live .am-hit[data-key="${picked}"]`)?.getBoundingClientRect() || card.rectFor(picked);
+  await flyLabel(offer.mark, from, to, card.el);
+  const result = card.useFromElsewhere(offer.letter, offer.value, offer.expr, offer.others);
+  if (result.refused) return say(`I will not do that — ${result.refused}.`, "no");
+  say(result.note, "ok");
+  revealCard(card.el);
+}
+
 /** A card's box on the sheet. offsetWidth/Height are the card's own pixels,
     untouched by the canvas zoom — the same space its left/top are written in. */
 const boxOf = (c) => ({
@@ -706,11 +855,10 @@ const boxOf = (c) => ({
 
 /** `from`: the cards this one was made from (E_1 − E_2, a matrix of linked
     equations). It goes directly under them, and they stay in view with it. */
-function addCard(eq, { given = null, title = "", find = "", name = "", uid = null, from = null } = {}) {
+function addCard(eq, { given = null, title = "", find = "", name = "", uid = null, from = null, beside = null, labels = null, fly = true } = {}) {
   const sources = (from || []).filter((c) => cards.includes(c));
-  const spot = sources.length
-    ? canvas.spotBelow(sources.map(boxOf), cards.map(boxOf))
-    : canvas.freeSpot(cards.map(boxOf));
+  const spot = (beside && spotBeside(beside))
+    || (sources.length ? canvas.spotBelow(sources.map(boxOf), cards.map(boxOf)) : canvas.freeSpot(cards.map(boxOf)));
 
   const card = createCard(eq, {
     x: spot.x, y: spot.y, given, title, find, name: name || nextName(), uid,
@@ -762,7 +910,9 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
   canvas.add(card.el);
   countUp();
   if (sources.length) {
-    canvas.revealGroup(card.el, sources.map((c) => c.el), { bottomInset: barInset() });
+    canvas.revealGroup(card.el, [...(beside ? [beside.el] : []), ...sources.map((c) => c.el)], { bottomInset: barInset() });
+    // built out of the cards it came from, in sight: never just dropped there
+    if (fly) flyInto(card.el, sources.map((c) => c.el), { labels: labels ? labels(card) : [] });
     // what was just made is what is worked on next
     active = card;
     for (const c of cards) c.el.classList.toggle("is-active", c === card);

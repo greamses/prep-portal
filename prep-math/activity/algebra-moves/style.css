@@ -1726,3 +1726,24 @@ html.am-bot-quiet #prepbot-popup { display: none !important; }
   html.am-busy .wb-tools--left:not(.is-shut) { transform: translate(-100%, -50%); }
   html.am-busy .wb-tools--right:not(.is-shut) { transform: translate(100%, -50%); }
 }
+
+/* ── Things in flight (fly.js) ───────────────────────────────────────────────
+   Ghost copies of the ink travel from card to card; the card they build fades
+   up as they arrive, and a formula's value chips wait for their number. */
+.am-ghost { will-change: transform, opacity; }
+.am-ghost--label {
+  position: fixed;
+  z-index: 10050;
+  padding: 0.18rem 0.5rem 0.22rem;
+  font: 600 0.86rem var(--font-mono);
+  color: #14130f;
+  white-space: nowrap;
+  background: #f8f1cf;
+  pointer-events: none;
+}
+.am-card.is-arriving { opacity: 0; }
+.am-card.has-arrived { opacity: 1; transition: opacity 0.32s ease, box-shadow 0.2s ease, transform 0.2s var(--ease-bounce, ease); }
+.am-card__value.is-held { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .am-card.is-arriving { opacity: 1; } }
+/* a chip named in words (a formula) rather than set as maths */
+.am-move__face--words { font-style: normal; font-size: 0.9rem; white-space: nowrap; line-height: 1.2; }
