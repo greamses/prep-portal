@@ -929,12 +929,13 @@ export const PAGES = [
     title: "3D Breadboard Simulator for Kids: Build a Circuit",
     desc: "A 3D breadboard with LEDs, resistors, transistors, logic gate chips, batteries and controller boards you code with blocks. Build a circuit, press Simulate and see what happens.",
     intro:
-      "A breadboard is where engineers try an idea before they solder it. Put wires, an LED, a resistor and a switch into this one, connect the 9 volt battery and press Simulate. If the light stays off, the bench tells you what to look at: a gap in the loop, an LED the wrong way round, a short circuit, or too much current.",
+      "A breadboard is where engineers try an idea before they solder it. Put wires, an LED, a resistor and a switch into this one, connect the 9 volt battery and press Simulate. If the light stays off, the bench tells you what to look at: a gap in the loop, an LED the wrong way round, a short circuit, or too much current. There are 20 battery projects to follow and 9 Arduino ones, each with its wiring, its sketch and a picture: a traffic light, a pelican crossing, a car park barrier, a street lamp that comes on at dusk and more.",
     points: [
       "Complete circuits, and which holes of a breadboard are joined",
       "Why an LED needs a resistor, and which way round it goes",
       "How a bigger resistance makes a dimmer light",
       "Short circuits and why they are dangerous",
+      "Arduino projects with the wiring and the sketch, step by step",
       "Code the controller with blocks, and read the same program in Arduino",
       "Switch a bulb or a motor with a transistor, and build AND, OR, NAND and NOT logic with real gate chips",
       "Run your code on a microcontroller chip or a Nano board pushed into the breadboard",
@@ -947,10 +948,11 @@ export const PAGES = [
     section: "engineering",
     name: "Maker Workshop",
     title: "Build a Robot, Drone, Truck or Crane in 3D",
-    desc: "A free workbench with real tools: draw, cut and fold cardboard, then glue, screw and wire whatever you like. Follow a picture map or invent your own.",
+    desc: "Draw an exact plan, cut it out of card, then fold, glue, tape, screw and wire it into a machine that works. Follow a picture map or invent your own.",
     intro:
-      "A workshop on the screen where any tool can be used on anything. Draw a shape with a ruler, set squares, a compass or a French curve, cut along your own lines, fold it up, and glue, screw, bolt and wire it to wheels, gears, motors, pulleys and propellers. Follow the picture map of a truck, a crane, a programmed robot or a drone, or build something of your own. Then drive the truck over nine hurdles, put the crane through its jobs, write a program that takes the robot through a maze, or fly the drone through hoops, to earn a badge for the design. When a joint comes apart, the crane tips over or the drone flips, a report says why and what to change. There is also a yard where you can drive or fly anywhere you like.",
+      "A workshop on the screen where any tool can be used on anything. Plan a shape on the drawing board with exact sizes, or draw it on card with a ruler, set squares, a compass or a French curve. Cut along your own lines, fold it up, and glue, tape, screw, bolt and wire it to wheels, gears, motors, pulleys and propellers. Follow the picture map of a truck, a crane, a programmed robot or a drone, or build something of your own. Then drive the truck over nine hurdles, put the crane through its jobs, write a program that takes the robot through a maze, or fly the drone through hoops, to earn a badge for the design. When a joint comes apart, the crane tips over or the drone flips, a report says why and what to change. There is also a yard where you can drive or fly anywhere you like.",
     points: [
+      "Drawing a plan to exact sizes, then putting it on card to cut",
       "Measuring and marking out from a plan, in centimetres",
       "Nets: how a flat shape folds up into a box",
       "Axles and bearings that let wheels turn freely",
