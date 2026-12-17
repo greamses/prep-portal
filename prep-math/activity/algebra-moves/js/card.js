@@ -49,7 +49,7 @@ const fmt = (v) => R.toText(v).replace(/-/g, "−");
 const said = (given) =>
   Object.entries(given).map(([k, v]) => `${k} = ${fmt(v)}`);
 
-export function createCard(eq, { x, y, given = null, title = "", find = "", name = "", onGiven, onPick, onChange, onGesture, onRemove, onEdit, onRename, onGrow, onLinkStart, onCopyLines, uid = null }) {
+export function createCard(eq, { x, y, given = null, title = "", find = "", name = "", onGiven, onPick, onChange, onGesture, onRemove, onEdit, onRename, onGrow, onLinkStart, onCopyLines, uid = null, fitInk = 0 }) {
   const id = `card${++seq}`;
   const rows = [];        // { row, offset, note, from }
   // The GLYPH that is picked — its atom key (nodeId#slot), so the 3 and the x
@@ -863,6 +863,14 @@ export function createCard(eq, { x, y, given = null, title = "", find = "", name
     remove() { el.remove(); onRemove?.(api); },
   };
 
-  push(eq, { animate: false, note: "" });
+  /* On a narrow screen a long first line (3(2x + 3y) − 2(3x + 2y) = …) is
+     written smaller so it fits across the window — never below the smallest
+     size the student can pick. The lines under it follow its size. */
+  let firstSize = null;
+  if (fitInk > 0) {
+    const w = buildRow(eq, SIZE).w;
+    if (w > fitInk) firstSize = Math.max(FONT_MIN, Math.floor((SIZE * fitInk) / w));
+  }
+  push(eq, { animate: false, note: "", size: firstSize });
   return api;
 }

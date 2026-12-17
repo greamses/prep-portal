@@ -685,6 +685,15 @@ function barInset() {
   const frame = $("#am-canvas")?.getBoundingClientRect();
   return bar && frame ? Math.max(0, frame.bottom - bar.top) : 0;
 }
+/** How wide a line of maths can be and still fit across the window, on the
+    sheet's own scale — only asked on a narrow screen. CARD_CHROME is the
+    gutter, the padding and the link port either side of the ink. */
+const CARD_CHROME = 140;
+function inkRoom() {
+  const w = $("#am-canvas")?.clientWidth || 0;
+  if (!w || w >= 700) return 0;
+  return Math.max(120, (w - 48) / (canvas.zoom || 1) - CARD_CHROME);
+}
 /** Bring a card into view, clear of the tool bar. */
 const revealCard = (el) => canvas.revealCard(el, { bottomInset: barInset() });
 
@@ -705,6 +714,7 @@ function addCard(eq, { given = null, title = "", find = "", name = "", uid = nul
 
   const card = createCard(eq, {
     x: spot.x, y: spot.y, given, title, find, name: name || nextName(), uid,
+    fitInk: inkRoom(),
     onGiven: (self, letter, value, why) => {
       if (why) return say(why, "no");
       say(`${letter} is now ${R.toText(value)} — the working starts again from the formula.`, "ok");

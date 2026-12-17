@@ -12,6 +12,8 @@
 
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 2.4;
+/* the furthest a new card zooms the sheet out on its own to fit the window */
+const FIT_ZOOM = 0.6;
 
 export function createCanvas(host) {
   const world = document.createElement("div");
@@ -279,6 +281,19 @@ export function createCanvas(host) {
       // what is left of the canvas once the tool bar along its bottom is taken off
       const box = { top: frame.top, left: frame.left, right: frame.right, bottom: frame.bottom - bottomInset, height: frame.height - bottomInset, width: frame.width };
       const margin = 24;
+      /* Still wider than the window (a long line on a phone, already at the
+         smallest type): step back from the sheet just enough to see all of it,
+         but not so far the maths stops being readable. */
+      const nw = newEl.getBoundingClientRect();
+      const room = box.width - 2 * margin;
+      if (nw.width > room && zoom > FIT_ZOOM) {
+        const next = Math.max(FIT_ZOOM, zoom * (room / nw.width));
+        const sx = nw.left - frame.left, sy = nw.top - frame.top;
+        panX = sx - (sx - panX) * (next / zoom);
+        panY = sy - (sy - panY) * (next / zoom);
+        zoom = next;
+        paint();
+      }
       const rects = [newEl, ...sourceEls].map((e) => e.getBoundingClientRect());
       const top = Math.min(...rects.map((r) => r.top));
       const bottom = Math.max(...rects.map((r) => r.bottom));
