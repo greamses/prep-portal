@@ -169,7 +169,6 @@ const NAV_CONFIG = [
         ],
       },
       { text: "Coding", icon: I.tools, href: "/prep-math/activity/js-workbook/" },
-      { text: "All books", icon: I.editorial, href: "/editorials/" },
     ],
   },
   {
@@ -242,14 +241,22 @@ const NAV_CONFIG = [
     ],
   },
   {
-    text: "Exams", icon: I.exams, image: SCENES.exams,
+    text: "Tutoring", icon: I.star, image: SCENES.exams,
     children: [
       {
-        text: "Exam papers", icon: I.national,
+        text: "Tutors", icon: I.star,
+        children: [
+          { text: "Book a tutor", href: "/subscribe.html#tutor" },
+          { text: "Plans", href: "/subscribe.html#plans" },
+        ],
+      },
+      {
+        text: "Exams", icon: I.exams,
         children: [
           { text: "Nigerian", href: "/exam-archive/national/exams/" },
           { text: "International", href: "/exam-archive/national/exams/?cat=international" },
           { text: "Mixed", href: "/exam-archive/national/exams/?cat=practice" },
+          { text: "Theory", href: "/theory-page/" },
         ],
       },
       {
@@ -258,7 +265,6 @@ const NAV_CONFIG = [
           { text: "Drills", href: "/exam-archive/national/drills/" },
           { text: "Quick sums", href: "/prep-math/mental-math/" },
           { text: "Flashcards", href: "/flashcards/library.html" },
-          { text: "Theory", href: "/theory-page/" },
         ],
       },
       {
