@@ -1,9 +1,9 @@
 /**
  * Join popup: the home page's sign-up card, for visitors who are not signed in.
  *
- * The same small receipt as the "Refer & earn 10%" card (promo-popup.js): a torn-paper .pp-receipt, a taped
- * sticky-note tag, our own icon, one line and one sticky-note button. It slides up in the lower RIGHT corner
- * (the 10% card has the left), never blocks the page, and opens the site's own sign-up form. Closing it keeps
+ * A small receipt: a torn-paper .pp-receipt, a taped sticky-note tag, our own icon, one line and one
+ * sticky-note button. It slides up in the lower RIGHT corner, never blocks the page (it hides while the
+ * centred "Book a tutor" card, tutor-popup.js, is open), and opens the site's own sign-up form. Closing it keeps
  * it away for a day. Anyone signed in never sees it, and it goes the moment someone signs in.
  */
 import { auth } from "/firebase-init.js";

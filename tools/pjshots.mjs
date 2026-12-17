@@ -39,7 +39,7 @@ const br = await chromium.launch({ channel: 'chrome', args: ['--mute-audio', '--
 const p = await br.newPage({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
 p.setDefaultTimeout(40000);
 p.on('pageerror', (e) => console.log('ERR', e.message.slice(0, 300)));
-await p.route(/prepbot\.js|promo-popup|join-popup|premium-guard|login-guard/, (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+await p.route(/prepbot\.js|tutor-popup|join-popup|premium-guard|login-guard/, (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
 await p.addInitScript(() => { if (window.speechSynthesis) window.speechSynthesis.speak = () => {}; });
 await p.goto('http://localhost:8877/engineering/circuit-bench/x.html').catch(() => 0);
 
