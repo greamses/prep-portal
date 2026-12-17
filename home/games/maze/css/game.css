@@ -664,3 +664,9 @@
   .mz-ward { width: 108px; }
   .mz-riddle-q { margin: 6px 0 10px; font-size: 16px; }
 }
+/* Sideways phone: the settings go two abreast so Apply stays on the screen. */
+@media (max-height: 540px) and (min-width: 600px) {
+  .mz-set-card { width: min(94vw, 600px); display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.6rem; padding: .8rem 1.2rem; }
+  .mz-set-head, .mz-set-apply { grid-column: 1 / -1; }
+  .mz-set-head { margin-bottom: .6rem; }
+}

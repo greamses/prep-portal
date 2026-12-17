@@ -7,6 +7,8 @@
    (Yaku) are thin wrappers. play(state) switches the active clip.
    ========================================================================== */
 
+import { CAST } from "./cast.js";
+
 const B = window.BABYLON;
 /** Pin the Hips position to its first key → zero translation (animate in place). */
 function stripRootMotion(group) {
@@ -95,19 +97,20 @@ export function loadCharacter(scene) {
   }, 1.7);
 }
 
-export async function loadHunters(scene) {
-  const make = await rigFactory(scene, "/home/games/maze/assets/zombie/", "zombie.glb", {
-    idle: "idle.glb", run: "run.glb", crawl: "crawl.glb", bite: "bite.glb",
-  }, 1.85);
+/** One kind of hunter from the cast: → a function that makes another of them. */
+export async function loadHunters(scene, id) {
+  const kind = CAST[id];
+  const make = await rigFactory(scene, "/home/games/maze/assets/" + (kind.dir || `hunters/${id}/`), kind.body || "body.glb", kind.clips, kind.height);
   return () => {
     const rig = make();
     for (const mesh of rig.root.getChildMeshes()) {
       const mat = mesh.material;
       if (!mat) continue;
       mat.emissiveTexture = mat.albedoTexture;
-      mat.emissiveColor = new B.Color3(0.48, 0.19, 0.14);
+      mat.emissiveColor = new B.Color3(...kind.glow);
       mat.metallic = 0.1;
     }
+    rig.kind = kind;
     return rig;
   };
 }

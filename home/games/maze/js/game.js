@@ -19,6 +19,7 @@ import { createGuide } from "./guide.js";
 import { initRiddles, openRiddle, isRiddleOpen, closeRiddle } from "./riddles.js";
 import { initSettings } from "./settings.js";
 import { CFG } from "./config.js";
+import { pickKinds } from "./cast.js";
 
 const B = window.BABYLON;
 const $ = (s) => document.querySelector(s);
@@ -83,17 +84,21 @@ async function prepareHunters(world, spots) {
   makeHunter = null;
   zombieReady = false;
   if (!CFG.enemyCount && !CFG.ambushCount) return;
-  try {
-    const make = await loadHunters(world);
-    if (world !== scene) return;
-    for (const cell of spots.slice(0, CFG.ambushCount)) {
-      enemies.spawn(make(), { cell, awake: false, ambush: true });
+  // Each kind takes its share of the dead ends as soon as it has loaded, and the
+  // first one in is the chaser. One that will not load is simply not there.
+  const kinds = pickKinds(CFG.hunter), cells = spots.slice(0, CFG.ambushCount);
+  await Promise.all(kinds.map(async (id, k) => {
+    try {
+      const make = await loadHunters(world, id);
+      if (world !== scene) return;
+      cells.forEach((cell, i) => { if (i % kinds.length === k) enemies.spawn(make(), { cell, awake: false, ambush: true }); });
+      makeHunter ||= make;
+      zombieReady = true;
+    } catch (err) {
+      if (world === scene) console.warn("Hunter unavailable:", id, err);
     }
-    makeHunter = make;
-    zombieReady = true;
-  } catch (err) {
-    if (world !== scene) return;
-    console.warn("Hunter assets unavailable", err);
+  }));
+  if (world === scene && !zombieReady) {
     const hint = $("#maze-hint");
     hint.textContent = "Hunters unavailable. Start a new maze to retry.";
     hint.hidden = false;
@@ -210,19 +215,20 @@ async function start() {
     }
 
     // The sealed entrance starts the hunt even on a long straight corridor.
-    if (doorState === "sealed" && CFG.enemyCount && !zombieSpawned && zombieReady) {
+    if (doorState === "sealed" && CFG.enemyCount && !chaserWakeAt && zombieReady) chaserWakeAt = now + CFG.graceMs;
+    // The chaser steps into the first square once she is off it, never on top of her.
+    if (chaserWakeAt && !zombieSpawned && Math.hypot(body.position.x, body.position.z) > CFG.cell * 0.8) {
       zombieSpawned = true;
-      chaserWakeAt = now + CFG.graceMs;
-      enemies.spawn(makeHunter(), { cell: [0, 0], awake: false, wakeAt: chaserWakeAt });
+      enemies.spawn(makeHunter(), { cell: [0, 0], awake: false, wakeAt: Math.max(chaserWakeAt, now + 800) });
     }
     // chaser wake countdown HUD
-    if (zombieSpawned && chaserWakeAt) {
+    if (chaserWakeAt) {
       if (now < chaserWakeAt) showGrace(Math.max(1, Math.ceil((chaserWakeAt - now) / 1000)));
       else if (!alerted) { alerted = true; flashAlert(); cue("hunt"); }
     }
 
     const hunting = doorState === "sealed" &&
-      (!CFG.enemyCount || (zombieSpawned && now >= chaserWakeAt));
+      (!CFG.enemyCount || (chaserWakeAt && now >= chaserWakeAt));
     // Hunters keep closing in while the seal protects a reader.
     const protectedBySeal = reading || now < safeUntil;
     if (hunting) enemies.update(body.position, now, step, protectedBySeal);

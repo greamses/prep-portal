@@ -1,10 +1,10 @@
 /* ============================================================================
-   3D Maze — enemies ("zombies")
+   3D Maze — enemies (the hunters; who they are is in cast.js)
    ----------------------------------------------------------------------------
-   • A detailed chaser (Yaku) that trails from behind.
-   • Shadow ambush zombies hidden in dead-ends that WAKE when the player runs
-     past, then chase. BFS over the grid (never through walls), slower than the
-     player. Closes in for the kill inside the player's cell (corner-safe) and
+   • A chaser that trails from behind.
+   • Ambushers hidden in dead-ends that WAKE when the player runs
+     past, then chase. BFS over the grid (never through walls), each kind at
+     its own pace, none as fast as a running player. Closes in for the kill inside the player's cell (corner-safe) and
      plays a bite when it catches you.
    ========================================================================== */
 
@@ -53,13 +53,13 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
   const rows = grid.length, cols = grid[0].length;
   const enemies = [];
 
-  /** The detailed chaser (Yaku rig). Wrapped in a holder so facing works. */
+  /** A rig from loadHunters. Wrapped in a holder so facing works. */
   function spawn(model, { cell = [0, 0], awake = true, ambush = false, wakeAt = 0 } = {}) {
     const holder = new B.TransformNode("zhold", scene);
     holder.position = centerOf(cell[0], cell[1], 0);
     model.root.parent = holder;
     model.root.position.set(0, -model.footOffset, 0);
-    enemies.push({ mesh: holder, play: model.play, target: null, awake, ambush, wakeAt });
+    enemies.push({ mesh: holder, play: model.play, target: null, awake, ambush, wakeAt, kind: model.kind || {}, far: model.groups?.crawl ? "crawl" : "run" });
   }
 
   // A nearby hunter behind masonry or a locked gate cannot see or bite you.
@@ -79,7 +79,7 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
       // wake: ambushers when you pass near; the chaser after its countdown
       if (!e.awake) {
         if (e.ambush && !e.wakeAt && inReach(e, playerPos, CFG.cell * 1.25)) {
-          e.wakeAt = now + 1400;
+          e.wakeAt = now + (e.kind.wake || 1400);
           e.play("idle");
         }
         if (!e.wakeAt || now < e.wakeAt) continue;
@@ -103,24 +103,25 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
       if (e.target) {
         const dir = e.target.subtract(e.mesh.position);
         dir.y = 0;
-        const d = dir.length();
+        const d = dir.length(), stride = speed * (e.kind.pace || 1) * step;
         if (d > 0.001) {
           dir.normalize();
-          e.mesh.position.x += dir.x * Math.min(speed * step, d);
-          e.mesh.position.z += dir.z * Math.min(speed * step, d);
+          e.mesh.position.x += dir.x * Math.min(stride, d);
+          e.mesh.position.z += dir.z * Math.min(stride, d);
           e.mesh.rotation.y = Math.atan2(dir.x, dir.z) + CFG.modelYaw;
           moved = true;
         }
       }
       if (e.play) {
         const dist = Math.hypot(e.mesh.position.x - playerPos.x, e.mesh.position.z - playerPos.z);
-        e.play(!moved ? "idle" : dist < CFG.cell * 2.5 ? "run" : "crawl");
+        if (!moved) e.play("idle");
+        else e.play(dist < CFG.cell * 2.5 ? "run" : e.far, e.kind.rate || 1);
       }
     }
   }
 
   function caught(playerPos) {
-    return enemies.some(e => e.awake && inReach(e, playerPos, 0.82));
+    return enemies.some(e => e.awake && inReach(e, playerPos, e.kind.reach || 0.82));
   }
 
   /** Play the bite on the nearest awake zombie + freeze it (on catch). */
@@ -128,7 +129,7 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
     let best = null, bd = Infinity;
     for (const e of enemies) {
       e.play("idle");
-      if (!e.awake || !inReach(e, playerPos, 0.82)) continue;
+      if (!e.awake || !inReach(e, playerPos, e.kind.reach || 0.82)) continue;
       const d = Math.hypot(e.mesh.position.x - playerPos.x, e.mesh.position.z - playerPos.z);
       if (d < bd) { bd = d; best = e; }
     }

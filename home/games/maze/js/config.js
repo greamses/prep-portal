@@ -27,6 +27,7 @@ export const CFG = {
 
   // enemies / gates (overridable in Settings)
   enemyCount: 1, // the detailed chaser that trails from behind (0/1)
+  hunter: "mixed", // which kind hunts you: "mixed", or one of cast.js
   ambushCount: 5, // hunters hidden in dead-ends (wake when you pass)
   enemySpeed: 0.049, // zombie move speed (< player walk)
   graceMs: 5000, // countdown after the chaser appears before it hunts
@@ -55,6 +56,7 @@ try {
   if (s.size && SIZES[s.size]) { CFG.cols = CFG.rows = SIZES[s.size]; CFG.sizeKey = s.size; }
   if (Number.isInteger(s.gates)) CFG.gateCount = s.gates;
   if (Number.isInteger(s.zombies)) CFG.ambushCount = s.zombies;
+  if (typeof s.hunter === "string") CFG.hunter = s.hunter;
   if (s.scene && CFG.themes[s.scene]) CFG.scene = s.scene;
   if (s.cam && CAM[s.cam]) { CFG.camKey = s.cam; CFG.camDist = CAM[s.cam]; }
 } catch (e) {}
