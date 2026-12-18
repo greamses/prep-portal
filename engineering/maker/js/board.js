@@ -15,7 +15,8 @@ const knob = (x, y, c = GOLD, r = 2.9) => `<circle cx="${x}" cy="${y}" r="${r}" 
 const curve = (d, c = INK) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>`;
 /* id, name, letter, picture, what to say */
 const TOOLS = [
-  ["pick", "Choose and move", "v", icon(`<path d="M5 2.6L19.4 13l-6.5.9 3.6 6.6-3.1 1.6-3.5-6.7L5 20z" fill="${INK}"/>`), "Press a shape to choose it, and drag it to move it. Drag over empty paper to choose several."],
+  ["pick", "Choose and move", "v", icon(`<path d="M5 2.6L19.4 13l-6.5.9 3.6 6.6-3.1 1.6-3.5-6.7L5 20z" fill="${INK}"/>`), "Press a shape to choose it, and drag it to move it. Drag over empty paper to choose several. Hold Alt as you drag to drag off a copy; Ctrl+D duplicates."],
+  ["direct", "Direct selection: one point at a time", "e", icon(`<path d="M5 2.6L19.4 13l-6.5.9 3.6 6.6-3.1 1.6-3.5-6.7L5 20z" fill="#fffdf8" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`), "Press a point of any shape and drag it: only that point moves. Press a pen shape to show its handles, and drag those too."],
   ["line", "Line", "l", icon(bar(5, 19, 19, 5) + knob(5, 19) + knob(19, 5)), "Press where the line begins, then each place it goes to. Press the first place again to close the shape, or the last one again to stop."],
   ["rect", "Rectangle", "r", icon(`<rect x="3" y="6" width="18" height="12" fill="#9fc9ee" stroke="${INK}" stroke-width="2.6"/>`), "Press one corner, then the one across from it. Or type the width and height and press Enter."],
   ["ngon", "Equal sides", "n", icon(`<path d="M12 3l8.2 4.8v8.6L12 21l-8.2-4.6V7.8z" fill="#f7d488" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>`), "Type how many sides. Then press the middle, and one of the corners."],
@@ -138,6 +139,17 @@ export function createBoard(k) {
     if (tool === "line" && locked.l && locked.a !== undefined) { const w = (locked.a * Math.PI) / 180; return { t: "line", p: [R(q), R([q[0] + Math.cos(w) * locked.l, q[1] + Math.sin(w) * locked.l])] }; }
     return null;
   }
+  const choosing = () => tool === "pick" || tool === "direct";
+  /* the point nearest p that the direct selection tool can take: the chosen shape's first, handles and
+     all, then the points of every other one → { i: which shape, g: which of its grips } or null */
+  function pointNear(p, slack) {
+    let best = null;
+    const look = (i, many) => { const s = list()[i]; if (!s || s.t === "dot" || s.t === "free" || s.t === "curve") return; grips(s).slice(0, many ? undefined : s.t === "bez" ? s.p.length : undefined).forEach((q, g) => { const d = dist(q, p); if (d < slack && (!best || d < best.d)) best = { i, g, d }; }); };
+    for (const i of chosen) look(i, true);
+    if (best) return best;
+    list().forEach((_, i) => { if (!chosen.has(i)) look(i, false); });
+    return best;
+  }
   /* ── the pen: corners, or smooth bends pulled out by dragging ── */
   let nodes = [];
   function penDown(e, q, slack) {
@@ -155,7 +167,7 @@ export function createBoard(k) {
   }
   /* double-press a point of a pen shape: a corner becomes a smooth bend, and a bend a corner */
   svg.addEventListener("dblclick", (e) => {
-    const one = tool === "pick" && chosen.size === 1 ? picks()[0] : null, at = [...chosen][0];
+    const one = choosing() && chosen.size === 1 ? picks()[0] : null, at = [...chosen][0];
     if (one?.t !== "bez") return;
     const p = place(e), i = one.p.findIndex((q) => dist(q, p) < slackOf(e) * 1.5);
     if (i < 0) return;
@@ -200,7 +212,7 @@ export function createBoard(k) {
       lift();
       return;
     }
-    const one = tool === "pick" && chosen.size === 1 ? picks()[0] : null, want = one ? sizes(one).map((q) => [q.k, q.name, q.u, q.v]) : START[tool] || [], sig = `${tool}:${want.map((q) => q[0]).join()}`;
+    const one = choosing() && chosen.size === 1 ? picks()[0] : null, want = one ? sizes(one).map((q) => [q.k, q.name, q.u, q.v]) : START[tool] || [], sig = `${tool}:${want.map((q) => q[0]).join()}`;
     if (form.dataset.sig !== sig) {
       form.dataset.sig = sig;
       form.innerHTML = want.map(([id, name, unit]) => `<label>${name} <input data-size="${id}" type="text" inputmode="decimal" autocomplete="off" maxlength="6" />${unit ? ` <span>${unit}</span>` : ""}</label>`).join("");
@@ -220,7 +232,7 @@ export function createBoard(k) {
   new ResizeObserver(lift).observe($("actions"));
   const number = (t) => { const s = t.trim().replace(",", ".").replace(/\s*(cm|°)$/, ""); return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? +s : NaN; };
   form.addEventListener("input", (e) => {
-    if (tool === "pick") return;
+    if (choosing()) return;
     const v = number(e.target.value), id = e.target.dataset.size;
     if (Number.isFinite(v) && (v > 0 || id === "a" || (id === "b" && v === 0)) && Math.abs(v) <= (id === "a" ? 360 : 60)) locked[id] = v; else delete locked[id];
     if (pts.length && cur) cur = held(cur);
@@ -247,14 +259,14 @@ export function createBoard(k) {
     commit(list().map((q, n) => (n === at ? next : q)), [at]);
     k.say(`${was.name}: ${fig(v)}${was.u === "cm" ? " cm" : was.u}.`, "good");
   }
-  form.addEventListener("change", (e) => { if (tool === "pick") setOne(e.target); });
+  form.addEventListener("change", (e) => { if (choosing()) setOne(e.target); });
   form.addEventListener("keydown", (e) => {
     if (!e.target.matches("input")) return; // a merge button: the board's own keys still work
     e.stopPropagation();
     if (e.key === "Escape") { e.target.blur(); if (pts.length) stop(); k.keys(); return draw(); }
     if (e.key !== "Enter") return;
     e.preventDefault();
-    if (tool === "pick") { setOne(e.target); return e.target.select(); }
+    if (choosing()) { setOne(e.target); return e.target.select(); }
     e.target.blur();
     typed();
   });
@@ -280,6 +292,14 @@ export function createBoard(k) {
     if (tool === "pencil") { down = { pen: [p] }; return; }
     if (tool === "pen") return penDown(e, snap(p, e, { from: nodes[nodes.length - 1]?.p }).p, slack);
     if (CHANGE.has(tool)) return change(e, p);
+    if (tool === "direct") {
+      const near = pointNear(p, slack);
+      if (near) { chosen = new Set([near.i]); down = { grip: near.g, at: near.i, was: list()[near.i], loose: true }; return show(); }
+      const i = hit(list(), p, slack);
+      chosen = i >= 0 ? new Set([i]) : new Set();
+      if (i >= 0) k.say(list()[i].t === "bez" ? "Its points and handles are showing. Drag any one of them." : "Its points are showing. Drag any one of them.");
+      return show();
+    }
     if (tool === "pick") {
       const one = chosen.size === 1 ? picks()[0] : null, g = one ? grips(one).findIndex((q) => dist(q, p) < slack) : -1;
       if (g >= 0) { down = { grip: g, at: [...chosen][0], was: one }; return; }
@@ -288,7 +308,7 @@ export function createBoard(k) {
       if (e.shiftKey) { if (!chosen.delete(i)) chosen.add(i); return show(); }
       const fresh = !chosen.has(i);
       if (fresh) { chosen = new Set([i]); show(); }
-      down = { move: p, x: e.clientX, y: e.clientY, fresh, i };
+      down = { move: p, x: e.clientX, y: e.clientY, fresh, i, copy: e.altKey };
       return;
     }
     if (tool === "dim" && pts.length === 2) return point(p);
@@ -308,7 +328,7 @@ export function createBoard(k) {
     if (down?.grip !== undefined) {
       const { was, grip, at } = down, side = was.t === "dim" && grip === 2;
       snapped = side ? null : snap(p, e, { skip: new Set([at]), from: was.t === "line" ? was.p[1 - grip] : null });
-      down.now = gripped(was, grip, side ? p : snapped.p);
+      down.now = gripped(was, grip, side ? p : snapped.p, down.loose);
       trial = { at: new Map([[at, down.now]]) };
       for (const q of sizes(down.now)) { const i = form.querySelector(`[data-size="${q.k}"]`); if (i) i.value = fig(q.v); }
       return draw();
@@ -321,6 +341,7 @@ export function createBoard(k) {
     if (tool === "pencil") return;
     if (tool === "pen") { snapped = snap(p, e, { from: nodes[nodes.length - 1]?.p }); cur = snapped.p; return draw(); }
     if (tool === "pick") { svg.style.cursor = hit(list(), p, slackOf(e)) >= 0 ? "move" : "default"; return; }
+    if (tool === "direct") { svg.style.cursor = pointNear(p, slackOf(e)) ? "pointer" : "default"; return; }
     snapped = tool === "dim" && pts.length === 2 ? null : snap(p, e, { from: pts[pts.length - 1], loose: tool === "arc" && pts.length === 2 });
     cur = snapped ? held(snapped.p) : p;
     fields();
@@ -338,7 +359,7 @@ export function createBoard(k) {
     down.by = best ? best.d : raw.map((v) => Math.round(v / g) * g);
     snapped = best;
     trial = { at: new Map([...chosen].map((i) => [i, moved(list()[i], down.by)])) };
-    k.say(`Moved ${fig(Math.abs(down.by[0]))} cm ${down.by[0] < 0 ? "left" : "right"} and ${fig(Math.abs(down.by[1]))} cm ${down.by[1] < 0 ? "down" : "up"}.`);
+    k.say(`${down.copy ? "A copy, moved" : "Moved"} ${fig(Math.abs(down.by[0]))} cm ${down.by[0] < 0 ? "left" : "right"} and ${fig(Math.abs(down.by[1]))} cm ${down.by[1] < 0 ? "down" : "up"}.`);
     draw();
   }
   function up(e) {
@@ -352,7 +373,16 @@ export function createBoard(k) {
     if (e.type === "pointercancel") { trial = null; if (d.first) stop(); return draw(); }
     if (d.grip !== undefined) return d.now ? commit(list().map((q, i) => (i === d.at ? d.now : q)), [d.at]) : draw();
     if (d.move) {
-      if (d.going && (d.by[0] || d.by[1])) return commit(list().map((q, i) => t.at.get(i) || q), [...chosen]);
+      if (d.going && (d.by[0] || d.by[1]) && d.copy) { // Alt held: the copies go, the first ones stay
+        const n = list().length, more = [...chosen].map((i) => t.at.get(i));
+        echo = { at: more.map((_, i) => n + i), by: d.by };
+        commit([...list(), ...more], echo.at);
+        return k.say("A copy. Duplicate again (Ctrl+D) for another the same distance on.", "good");
+      }
+      if (d.going && (d.by[0] || d.by[1])) {
+        if (echo && same(echo.at)) echo.by = [echo.by[0] + d.by[0], echo.by[1] + d.by[1]]; // a copy moved on: that is the step to repeat
+        return commit(list().map((q, i) => t.at.get(i) || q), [...chosen]);
+      }
       if (!d.fresh && !d.going) chosen = new Set([d.i]);
       return show();
     }
@@ -457,7 +487,11 @@ export function createBoard(k) {
     if (want) for (const s of perfect(want).filter(Boolean)) out.push(`<path d="${path(outline(marked(s)))}" fill="none" stroke="#8a8174" stroke-width="1.6" stroke-dasharray="2 5"/>`);
     list().forEach((s, i) => out.push(drawn(trial?.at?.get(i) || s, chosen.has(i))));
     for (const q of wrong) { const [x, y] = X(q); out.push(`<circle cx="${x}" cy="${y}" r="4" fill="${RED}"/>`); }
-    if (chosen.size === 1 && tool === "pick") {
+    if (tool === "direct") for (const [n, s] of list().entries()) { // every point there is to take hold of
+      if (chosen.has(n) || s.t === "dot" || s.t === "dim" || s.t === "free" || s.t === "curve") continue;
+      for (const q of s.t === "bez" ? s.p : grips(s)) { const [x, y] = X(q); out.push(`<rect x="${x - 3.5}" y="${y - 3.5}" width="7" height="7" fill="#fffdf8" stroke="${INK}" stroke-width="1.4"/>`); }
+    }
+    if (chosen.size === 1 && choosing()) {
       const i = [...chosen][0], s = trial?.at?.get(i) || list()[i];
       if (s?.t === "bez") { // the pen's points, and the handles of its bends
         const n = s.p.length;
@@ -495,10 +529,10 @@ export function createBoard(k) {
   rail.innerHTML = `${TOOLS.map(([id, name, letter, pic]) => `<button type="button" class="pp-plain mk-draw" data-draw="${id}" aria-pressed="${id === tool}" aria-label="${name}" aria-keyshortcuts="${letter}" data-tip="${name} (${letter.toUpperCase()})">${pic(26)}</button>`).join("")}<button type="button" class="pp-plain mk-draw" data-fold aria-pressed="false" aria-label="Fold lines" aria-keyshortcuts="f" data-tip="Fold lines (F): dashed, to fold and not cut">${FOLDS(26)}</button>`;
   function pickUp(id) {
     tool = id; cur = snapped = null; locked = {};
-    if (id !== "pick") chosen.clear();
+    if (!choosing()) chosen.clear();
     stop();
     for (const b of rail.querySelectorAll("[data-draw]")) b.setAttribute("aria-pressed", String(b.dataset.draw === id));
-    svg.style.cursor = id === "pick" ? "default" : "crosshair";
+    svg.style.cursor = choosing() ? "default" : "crosshair";
     show();
     k.say(info(id)[4]);
   }
@@ -518,7 +552,16 @@ export function createBoard(k) {
   /* ── what can be done to the ones chosen ── */
   function all(f, what) { const b = bounds(picks()); commit(list().map((s, i) => (chosen.has(i) ? f(s, [b.x, b.z]) : s)), [...chosen]); k.say(what); }
   function bin() { const n = chosen.size; commit(list().filter((_, i) => !chosen.has(i))); k.say(`${n > 1 ? `${n} shapes are` : "That shape is"} rubbed out. The back arrow key brings ${n > 1 ? "them" : "it"} back.`); }
-  function twin() { const n = list().length, more = picks().map((s) => moved(s, [1, -1])); commit([...list(), ...more], more.map((_, i) => n + i)); k.say("Another just the same. Drag it where you want it.", "good"); }
+  /* duplicate: a copy a little way off; move it, and the next duplicate goes as far again (step and repeat) */
+  let echo = null;
+  const same = (at) => at.length === chosen.size && at.every((i) => chosen.has(i));
+  function twin() {
+    if (!chosen.size) return k.say("Choose a shape first, then duplicate it.");
+    const n = list().length, by = echo && same(echo.at) ? echo.by : [1, -1], more = picks().map((s) => moved(s, by));
+    echo = { at: more.map((_, i) => n + i), by };
+    commit([...list(), ...more], echo.at);
+    k.say(by[0] === 1 && by[1] === -1 ? "A duplicate. Drag it where you want it, then duplicate again to repeat the step." : "Another, the same step on.", "good");
+  }
   function checkIt() {
     const r = check(strokes(list()), k.plan());
     wrong = r.ok ? [] : r.bad || [];
@@ -566,7 +609,7 @@ export function createBoard(k) {
         { id: "turn", icon: UI.rotateRight, name: "Turn it 15°", press: () => all((s, c) => turned(s, c, -Math.PI / 12), "Turned 15°.") },
         { id: "flipx", icon: UI.reflectY, name: "Flip it, left for right", press: () => all((s, c) => mirrored(s, c), "Flipped, left for right.") },
         { id: "flipy", icon: UI.reflectX, name: "Flip it, top for bottom", press: () => all((s, c) => mirrored(s, c, true), "Flipped, top for bottom.") },
-        { id: "copy", icon: UI.copy, name: "Another the same", press: twin }, { id: "away", icon: UI.trash, name: "Rub it out", press: bin },
+        { id: "copy", icon: UI.copy, name: "Duplicate it (Ctrl+D, or Alt-drag)", press: twin }, { id: "away", icon: UI.trash, name: "Rub it out", press: bin },
       ] : []),
       ...(k.plan() ? [{ id: "check", icon: UI.check, name: "Check it against the picture map", press: checkIt }, { id: "ghost", icon: UI.bulb, name: "Show the picture map's piece faintly", pressed: ghost, press() { ghost = !ghost; k.keys(); draw(); } }] : []),
       { id: "grid", icon: UI.gridlines, name: "Keep to the half centimetres", pressed: grid, press() { grid = !grid; k.keys(); k.say(grid ? "Things settle on the half centimetres." : "Things go anywhere, to the nearest millimetre."); } },

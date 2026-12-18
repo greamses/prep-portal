@@ -197,7 +197,10 @@ export function grips(s) {
 }
 /** The pen's handles, in the order grips() gives them after its points: [point, out (or in)] */
 export const handlesOf = (s) => s.p.flatMap((_, i) => (s.hd?.[i] ? [[i, true], [i, false]] : []));
-export function gripped(s, i, p) {
+/** loose: one point moves on its own, as the direct selection tool moves it: a rectangle's corner
+    goes where it is taken, and equal sides become a shape of their own */
+export function gripped(s, i, p, loose = false) {
+  if (loose && s.t === "ngon") s = { ...(s.fold ? { fold: true } : {}), t: "poly", ring: true, p: ngonPoints(s).map(R) };
   if (s.t === "bez") { // a point brings its handle with it; a handle turns, and its other half with it
     const n = s.p.length;
     if (i < n) { const d = sub(p, s.p[i]); return { ...s, p: s.p.map((q, k) => (k === i ? R(p) : q)), hd: s.hd.map((h, k) => (k === i && h ? R(plus(h, d)) : h)) }; }
@@ -208,7 +211,7 @@ export function gripped(s, i, p) {
   if (s.t === "ngon") return { ...s, r: r3(Math.max(0.1, dist(s.c, p))), a: angle(s.c, p) - (i * TAU) / s.n };
   if (s.t === "arc") { const g = grips(s); g[i] = p; const q = arc3(g[0], g[2], g[1]); return q?.t === "arc" ? { ...s, ...q } : s; }
   if (s.t === "dim" && i === 2) return { ...s, o: dimSide(s.p, p) };
-  if (boxOf(s)) { // a rectangle stays one: the far corner stays where it is
+  if (boxOf(s) && !loose) { // a rectangle stays one: the far corner stays where it is
     const a = s.p[(i + 2) % 4], U = sub(s.p[(i + 3) % 4], a), V = sub(s.p[(i + 1) % 4], a), lu = hyp(...U) || 1, lv = hyp(...V) || 1, d = sub(p, a), x = (d[0] * U[0] + d[1] * U[1]) / lu, y = (d[0] * V[0] + d[1] * V[1]) / lv;
     if (Math.abs(x) < 0.1 || Math.abs(y) < 0.1) return s;
     const to = { [(i + 3) % 4]: plus(a, U, x / lu), [(i + 1) % 4]: plus(a, V, y / lv), [i]: plus(plus(a, U, x / lu), V, y / lv) };
