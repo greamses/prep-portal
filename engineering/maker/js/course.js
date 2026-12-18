@@ -3,7 +3,7 @@
    (machine.js) can run it. Nothing here knows about the screen.
    Lengths are centimetres, masses kilograms, forces newtons. x is measured along the road. */
 import { CARTS, HOISTS, LAMPS, STANDS } from "./plain.js";
-import { FLIGHT, PADS } from "./robotics.js";
+import { FLIGHT, PADS, SEEK } from "./robotics.js";
 import { extent, massOf, nameOf } from "./world.js";
 import { peelAdvice } from "./tapes.js";
 
@@ -183,7 +183,7 @@ export const RUNS = [
   { id: "shaken", name: "Shake test", tests: "strong joints", say: "Press the shake button." },
 ];
 export { HOISTS };
-export const COURSE = { truck: HURDLES, crane: JOBS, hoist: HOISTS, cart: CARTS, lamp: LAMPS, stand: STANDS, motor: RUNS, robot: PADS, drone: FLIGHT };
+export const COURSE = { truck: HURDLES, crane: JOBS, hoist: HOISTS, cart: CARTS, lamp: LAMPS, stand: STANDS, motor: RUNS, robot: PADS, seeker: SEEK, drone: FLIGHT };
 /** What a crane did wrong. t: what study() found. */
 export function craneAdvice(kind, t, blocks) {
   switch (kind) {

@@ -49,7 +49,20 @@ export function createGadgets({ B, scene, V, models }, T) {
     box(1.15, 0.3, 1.15, V(0, 0.2, 0), black(), n, meta);
     for (let i = -2; i <= 2; i++) for (const s of [-1, 1]) box(0.09, 0.06, 0.2, V(i * 0.22, 0.1, s * 0.66), steel(), n, meta);
     for (const z of [-1.6, 1.6]) { post(0.1, z, "#d62828"); post(1.1, z, "#343a40"); }
-    post(-1.35, 0.5, "#d62828"); post(-1.35, -0.5, "#343a40");
+    post(-1.35, 0.5, "#d62828"); post(-1.35, -0.5, "#343a40"); post(1.35, 0.75, "#f8f9fa"); // and pin 6, for a sensor
+    return n;
+  }
+  /* a distance sensor: it sends out a click it cannot hear, and times the echo off a wall. It stands
+     on its edge, its two eyes forward (+x), its three pins at the back */
+  function eye(parent, meta) {
+    const n = group("eye", parent), blue = mat("#1c6fd1", { rough: 0.45 }), mesh = mat("#2b2d31", { rough: 0.8 });
+    box(0.16, 2, 4.4, V(0, 0, 0), blue, n, meta);
+    for (const z of [-1.2, 1.2]) {
+      const can = cyl(1.5, 0.9, V(0.5, 0, z), steel(), n, meta); can.rotation.z = HALF;
+      const face = cyl(1.2, 0.05, V(0.96, 0, z), mesh, n, meta); face.rotation.z = HALF;
+    }
+    box(0.5, 0.36, 0.7, V(0.2, -0.6, 0), mat("#c0c4ca", { metal: 0.8, rough: 0.3 }), n, meta); // its crystal
+    for (const [z, m] of [[0.6, "#d62828"], [0, "#f8f9fa"], [-0.6, "#343a40"]]) { box(0.36, 0.08, 0.08, V(-0.2, 0.7, z), gold(), n, meta); box(0.16, 0.26, 0.26, V(-0.36, 0.7, z), mat(m, { rough: 0.4 }), n, meta); }
     return n;
   }
   function pilot(parent, meta) {
@@ -87,6 +100,6 @@ export function createGadgets({ B, scene, V, models }, T) {
     return n;
   }
   void tube;
-  const MAKE = { geared, caster, driver, pilot, mini, prop: (p, m) => prop(1, p, m), prop2: (p, m) => prop(-1, p, m) };
+  const MAKE = { geared, caster, driver, eye, pilot, mini, prop: (p, m) => prop(1, p, m), prop2: (p, m) => prop(-1, p, m) };
   return (kind, parent, meta) => (MAKE[kind] ? { node: MAKE[kind](parent, meta) } : null);
 }

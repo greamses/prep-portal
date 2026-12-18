@@ -6,7 +6,7 @@ import { $ } from "../../shared/shell.js";
 import { COURSE, GOLD, design, sameDesign } from "./course.js";
 import { holesOf, roundOf } from "./world.js";
 
-const KIND = { truck: ["hurdle", "hurdles", "Hurdle course"], crane: ["job", "jobs", "Crane jobs"], hoist: ["lift", "lifts", "Winch jobs"], motor: ["test", "tests", "Motor tests"], cart: ["test", "tests", "Push tests"], lamp: ["test", "tests", "Lamp tests"], stand: ["test", "tests", "Strength tests"], robot: ["pad", "pads", "Robot maze"], drone: ["stage", "stages", "Flight test"] };
+const KIND = { truck: ["hurdle", "hurdles", "Hurdle course"], crane: ["job", "jobs", "Crane jobs"], hoist: ["lift", "lifts", "Winch jobs"], motor: ["test", "tests", "Motor tests"], cart: ["test", "tests", "Push tests"], lamp: ["test", "tests", "Lamp tests"], stand: ["test", "tests", "Strength tests"], robot: ["pad", "pads", "Robot maze"], seeker: ["maze", "mazes", "Three new mazes"], drone: ["stage", "stages", "Flight test"] };
 const HEAVY = { truck: `${GOLD * 100} g`, drone: "the 50 g weight", stand: "1 kg", hoist: "400 g" };
 const RICHER = { stand: "Put 1 kg on it before you shake it, for a gold badge.", hoist: "Fit the hook that has a pulley and lift 400 g for a gold badge." }; // what it takes for gold
 const PICTURE = {
@@ -17,6 +17,7 @@ const PICTURE = {
   truck: `<path d="M26 45h28v15H26z" fill="#fff"/><path d="M57 40h10l7 11v9H57z" fill="#fff"/><circle cx="37" cy="63" r="6" fill="#2a2723" stroke="#fff" stroke-width="3"/><circle cx="64" cy="63" r="6" fill="#2a2723" stroke="#fff" stroke-width="3"/>`,
   crane: `<path d="M30 70h24v6H30zM38 34h8v36h-8zM26 28h48v7H26z" fill="#fff"/><path d="M68 35v14" stroke="#fff" stroke-width="3"/><path d="M62 49h12v10H62z" fill="#2a2723" stroke="#fff" stroke-width="3"/>`,
   robot: `<path d="M50 24v8" stroke="#fff" stroke-width="3"/><circle cx="50" cy="24" r="3.5" fill="#fff"/><path d="M33 32h34v24H33z" fill="#fff"/><circle cx="43" cy="43" r="4.5" fill="#2a2723"/><circle cx="57" cy="43" r="4.5" fill="#2a2723"/><path d="M29 59h42v7H29z" fill="#fff"/><circle cx="38" cy="69" r="6" fill="#2a2723" stroke="#fff" stroke-width="3"/><circle cx="62" cy="69" r="6" fill="#2a2723" stroke="#fff" stroke-width="3"/>`,
+  seeker: `<path d="M28 28h44v44H28z" fill="none" stroke="#fff" stroke-width="4"/><path d="M41 28v28M54 44v28M62 28v18M41 56h13" stroke="#fff" stroke-width="4"/><circle cx="66" cy="64" r="4.5" fill="#fff"/><path d="M33 34h3v3h-3z" fill="#fff"/>`,
   drone: `<path d="M34 36l32 28M66 36L34 64" stroke="#fff" stroke-width="5"/><path d="M42 43h16v14H42z" fill="#2a2723" stroke="#fff" stroke-width="2.5"/><path d="M24 33h20M56 33h20M24 64h20M56 64h20" stroke="#fff" stroke-width="4" stroke-linecap="round"/>`,
   motor: `<path d="M50 28l6 8 10-2 1 10 9 5-5 9 5 9-10 4-2 10-10-2-8 7-6-8-10 2-1-10-9-5 5-9-5-9 10-4 2-10 10 2z" transform="translate(2 -2)" fill="#fff"/><circle cx="51" cy="52" r="9" fill="#2a2723"/>`,
 };
@@ -32,7 +33,7 @@ export const pinned = (svg, kind, gold) => `<span class="mk-pinned">${svg}<i>${b
 /* k: { state(), tag() (what the open picture map is of), keep(), say, again(), leave(), save(), go(place), changed() } */
 export function createCourse(k) {
   let kind = null, at = 0, run = null; // what is being tried, how many are behind it, and whether it is under way
-  const guess = (s) => (s.items.some((t) => t.kind === "driver") ? "robot" : s.items.some((t) => t.kind === "pilot") ? "drone" : s.items.some((t) => t.kind === "string") ? (s.joints.some((j) => j.k === "bolt") ? "crane" : "hoist") : k.tag() || (s.items.some((t) => t.p && roundOf(t) && holesOf(t).length) ? (s.items.some((t) => t.kind === "motor") ? "truck" : "cart") : s.items.some((t) => t.kind === "motor") ? "motor" : s.items.some((t) => t.kind === "bulb") ? "lamp" : s.items.some((t) => t.kind === "card") ? "stand" : null));
+  const guess = (s) => (s.items.some((t) => t.kind === "driver") ? (s.items.some((t) => t.kind === "eye") ? "seeker" : "robot") : s.items.some((t) => t.kind === "pilot") ? "drone" : s.items.some((t) => t.kind === "string") ? (s.joints.some((j) => j.k === "bolt") ? "crane" : "hoist") : k.tag() || (s.items.some((t) => t.p && roundOf(t) && holesOf(t).length) ? (s.items.some((t) => t.kind === "motor") ? "truck" : "cart") : s.items.some((t) => t.kind === "motor") ? "motor" : s.items.some((t) => t.kind === "bulb") ? "lamp" : s.items.some((t) => t.kind === "card") ? "stand" : null));
   /** The badge this thing has now: one that was won is lost if the design has been changed since.
       A badge belongs to the project whose picture map was open when it was won: another project's
       map shows its own badge still to win. (One won with no map open, or saved before badges had a
@@ -75,7 +76,7 @@ export function createCourse(k) {
         const all = `all ${at} ${KIND[e.done][1]}`;
         k.say(`It got through ${all}.`, "good");
         open(`<div class="mk-won">${badge(s.badge)}<div><h2>${gold ? "Gold badge" : "Badge earned"}</h2><p>Your design got through ${all}${time ? ` in ${time} seconds` : ""}${e.load ? `, carrying ${e.load * 100} g` : ""}.</p>${HEAVY[e.done] && !gold ? `<p>${RICHER[e.done] || `Put ${HEAVY[e.done]} on it and go again for gold.`}</p>` : ""}<p>Save it and the badge goes with it.</p></div></div>`, "good",
-          [key("save", UI.savePlus, "Save it with its badge"), ...(["truck", "robot", "drone"].includes(e.done) ? [key("yard", UI.steer, "Take it anywhere you like, in the yard")] : []), key("again", UI.again, "Go again"), key("bench", UI.cube, "Back to the bench")]);
+          [key("save", UI.savePlus, "Save it with its badge"), ...(["truck", "robot", "seeker", "drone"].includes(e.done) ? [key("yard", UI.steer, "Take it anywhere you like, in the yard")] : []), key("again", UI.again, "Go again"), key("bench", UI.cube, "Back to the bench")]);
       }
     },
   };

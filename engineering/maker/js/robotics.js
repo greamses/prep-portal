@@ -51,13 +51,20 @@ export function robot(w, A, boxed) {
   if (!L.length || !R.length) return { ...base, wheels, why: why.length ? why : ["A robot needs two geared motors, one sticking out on each side, with a wheel on each shaft."], bad: true };
   if (dead) why.push(dead);
   const pair = [L[0], R[0]], at = add(L[0].c, sub(R[0].c, L[0].c), 0.5), { mass, com } = middle(set), deep = Math.min(...pair.map((q) => q.c[1] - q.r));
+  // a distance sensor, if it has one: fixed on at the front, looking forward, and wired to pin 6 with current of its own
+  const e = set.find((q) => q.kind === "eye"), eye = e && { id: e.id, why: !fast.has(e.id) ? "The sensor is not fixed to the robot. Glue it on."
+    : dot(flat(turn(e.q, [1, 0, 0])), ahead) < 0.9 ? "The sensor has to look forward: its two eyes the way the board's arrow points."
+      : dot(sub(e.p, at), ahead) < 0 ? "The sensor is at the back. Fix it at the front, where the walls come."
+        : !same(`${e.id}:s`, `${board.id}:s6`) ? "The sensor's signal pin is not joined to the board's pin 6, so the program cannot read it."
+          : !(same(`${e.id}:p`, `${board.id}:p`) && same(`${e.id}:n`, `${board.id}:n`)) ? "The sensor has no current. Its + goes to the board's +, its − to the board's −." : null };
+  if (eye) eye.ok = !eye.why;
   // what else it stands on: a caster, or it drags
   const feet = set.filter((t) => t.kind === "caster" && turn(t.q, [0, 1, 0])[1] < -0.9 && Math.abs(lowest([t]) - deep) < 0.6).map((t) => dot(sub(t.p, at), ahead)), lean = dot(sub(com, at), ahead);
   if (deep > low + 0.7) why.push("Its wheels do not reach the floor. Use bigger wheels, or turn it over onto them.");
   else if (!feet.length) why.push("It stands on two wheels only, so one end drags. Glue a caster underneath, as high as the wheels allow.");
   else if (!feet.some((f) => Math.sign(f) === Math.sign(lean) && Math.abs(f) > Math.abs(lean)) && Math.abs(lean) > 0.4) why.push("Its weight is on the wrong side of the wheels, so it tips up. Put the caster under the heavy end, or move the battery.");
   if (pair.some((q) => !fast.has(q.id))) why.push("The motors are not fixed to the same body as the board.");
-  return { ...base, why, wheels: pair, loose: set.filter((t) => !fast.has(t.id) && !boxed(t)), peel: peeled(w, set.filter((t) => !fast.has(t.id) && !boxed(t))), load: set.filter((t) => t.kind === "block").length, at, mass, track: Math.abs(dot(sub(L[0].c, R[0].c), left)), bad: why.length > 0, ...measured(set, at, low, ahead, left) };
+  return { ...base, why, eye, wheels: pair, loose: set.filter((t) => !fast.has(t.id) && !boxed(t)), peel: peeled(w, set.filter((t) => !fast.has(t.id) && !boxed(t))), load: set.filter((t) => t.kind === "block").length, at, mass, track: Math.abs(dot(sub(L[0].c, R[0].c), left)), bad: why.length > 0, ...measured(set, at, low, ahead, left) };
 }
 
 /* the maze: tiles of 16 cm; pads to reach, in order. q: quarter turns to the left */
@@ -78,14 +85,37 @@ export const PADS = [
 export const tileAt = ([c, r]) => [(c - (MAZE.cols - 1) / 2) * MAZE.tile, (r - (MAZE.rows - 1) / 2) * MAZE.tile];
 const edge = (a, b) => [a, b].map((q) => q.join()).sort().join("|");
 const WAYS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-export function mazeFloor(x, z) {
+/* the sensor robot's mazes: a new one each time, every square in it joined to every other by one way only.
+   Its one pad is the far corner. (seed: for tests) */
+export const SEEK = [
+  { id: "out", name: "Out of the maze", tests: "a program that feels for the walls" },
+  { id: "again", name: "A new maze", tests: "the same program, with no times learnt for one maze" },
+  { id: "third", name: "And a third", tests: "a rule that always works" },
+];
+export function newMaze(seed = Math.random() * 2 ** 32) {
+  let a = seed >>> 0;
+  const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const { cols, rows, tile } = MAZE, open = new Set(), seen = new Set(["0,0"]), stack = [[0, 0]];
+  while (stack.length) {
+    const c = stack[stack.length - 1], next = WAYS.map(([dx, dz]) => [c[0] + dx, c[1] + dz]).filter((q) => !outside(q) && !seen.has(q.join()));
+    if (!next.length) { stack.pop(); continue; }
+    const q = next[Math.floor(rnd() * next.length)];
+    open.add(edge(c, q)); seen.add(q.join()); stack.push(q);
+  }
+  const walls = [];
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) for (const q of [[i + 1, j], [i, j + 1]]) if (!outside(q) && !open.has(edge([i, j], q))) walls.push(edge([i, j], q));
+  return { tile, cols, rows, start: [0, 0], pads: [[cols - 1, rows - 1]], walls, seek: true };
+}
+export function mazeFloor(x, z, M = MAZE) {
+  if (M.seek) return 0;
   const [sx, sz] = tileAt([4.5, 2]), [rx, rz] = tileAt(MAZE.ridge);
   if (Math.abs(x - sx) < 1.2 && Math.abs(z - sz) < MAZE.tile / 2) return MAZE.sillHigh * Math.min(1, (1.2 - Math.abs(x - sx)) / 0.6);
   if (Math.abs(x - rx) < 7.8 && Math.abs(z - rz) < MAZE.tile / 2) return MAZE.ridgeHigh * (1 - Math.abs(x - rx) / 7.8);
   return 0;
 }
 const SPIN = 9; // a geared motor's shaft, radians a second
-export const newRover = () => { const [x, z] = tileAt(MAZE.start); return { x, z, way: 0, cell: [...MAZE.start], q: 0, at: 0, cmd: null, turned: { l: 0, r: 0 }, time: 0, pad: { cell: [...MAZE.start], q: 0 } }; };
+export const newRover = (M = MAZE, list = PADS) => { const [x, z] = tileAt(M.start); return { x, z, way: 0, cell: [...M.start], q: 0, at: 0, cmd: null, turned: { l: 0, r: 0 }, time: 0, pad: { cell: [...M.start], q: 0 }, maze: M, list }; };
+const goalOf = (r, M) => M.pads[M.seek ? 0 : r.at];
 export const ORDERS = { F: [1, 1], B: [-1, -1], L: [-1, 1], R: [1, -1] };
 /** What each wheel really does when the board says [left, right]: cm a second over the floor. */
 export function wheelsDo(t, [l, r]) { const v = (q) => (q.ch === "l" ? l : q.ch === "r" ? r : 0) * q.way * SPIN * q.r; return t.bad ? [0, 0] : [v(t.wheels[0]), v(t.wheels[1])]; }
@@ -93,7 +123,7 @@ export function wheelsDo(t, [l, r]) { const v = (q) => (q.ch === "l" ? l : q.ch 
 export function order(r, k) { r.cmd = { k, gone: 0, t: 0, x: r.x, z: r.z, way: r.way }; }
 /** One moment of it. → null | { fail } | { bump } | { end } | { end, pass, done } */
 export function rove(r, dt, t) {
-  const c = r.cmd;
+  const c = r.cmd, M = r.maze || MAZE, list = r.list || PADS;
   if (!c || r.over) return null;
   const want = ORDERS[c.k], [vl, vr] = wheelsDo(t, want), straight = c.k === "F" || c.k === "B", T = MAZE.tile, fail = (kind) => { r.over = kind; r.cmd = null; return { fail: kind }; };
   r.time += dt; c.t += dt;
@@ -116,42 +146,42 @@ export function rove(r, dt, t) {
   }
   const d = WAYS[(r.q + (c.k === "B" ? 2 : 0)) % 4], to = [r.cell[0] + d[0], r.cell[1] + d[1]], e = edge(r.cell, to), nose = c.k === "F" ? t.front : t.back, s = f * T;
   r.x = c.x + d[0] * s; r.z = c.z + d[1] * s;
-  if ((to[0] < 0 || to[1] < 0 || to[0] >= MAZE.cols || to[1] >= MAZE.rows || MAZE.walls.includes(e)) && s + nose > T / 2 - 0.5) { r.cmd = null; return { bump: true }; }
-  if (e === MAZE.sill && s > T / 2 - 2.1) { if (Math.min(...t.wheels.map((q) => q.r)) < MAZE.sillHigh * 2.2) return fail("sill"); if (t.loose.length && s > T / 2) return fail("loose"); }
-  if (e === MAZE.door && s + nose > T / 2) { if (t.wide > MAZE.doorWide) return fail("wide"); if (t.tall > MAZE.doorTall) return fail("tall"); }
-  if (to.join() === MAZE.ridge.join() && s > T * 0.78) { if (t.wheels.some((q) => !q.tyre)) return fail("slip"); if (t.loose.length) return fail("loose"); }
+  if ((outside(to, M) || M.walls.includes(e)) && s + nose > T / 2 - 0.5) { r.cmd = null; return { bump: true }; }
+  if (!M.seek && e === MAZE.sill && s > T / 2 - 2.1) { if (Math.min(...t.wheels.map((q) => q.r)) < MAZE.sillHigh * 2.2) return fail("sill"); if (t.loose.length && s > T / 2) return fail("loose"); }
+  if (!M.seek && e === MAZE.door && s + nose > T / 2) { if (t.wide > MAZE.doorWide) return fail("wide"); if (t.tall > MAZE.doorTall) return fail("tall"); }
+  if (!M.seek && to.join() === MAZE.ridge.join() && s > T * 0.78) { if (t.wheels.some((q) => !q.tyre)) return fail("slip"); if (t.loose.length) return fail("loose"); }
   if (f < 1) return null;
   r.cell = to; r.cmd = null;
-  if (to.join() !== MAZE.pads[r.at]?.join()) return { end: true };
-  const pass = PADS[r.at];
+  if (to.join() !== goalOf(r, M)?.join()) return { end: true };
+  const pass = list[r.at];
   r.at += 1; r.pad = { cell: [...to], q: r.q };
-  if (r.at === PADS.length) r.over = "done";
-  return { end: true, pass, done: r.at === PADS.length };
+  if (r.at === list.length) r.over = "done";
+  return { end: true, pass, done: r.at === list.length };
 }
 /* ── a robot that is programmed: told where to go (grades 7 to 9), or which pins to power (10 to 12) ── */
-const outside = ([c, w]) => c < 0 || w < 0 || c >= MAZE.cols || w >= MAZE.rows;
+const outside = ([c, w], M = MAZE) => c < 0 || w < 0 || c >= M.cols || w >= M.rows;
 const cellAt = (x, z) => [Math.round(x / MAZE.tile + (MAZE.cols - 1) / 2), Math.round(z / MAZE.tile + (MAZE.rows - 1) / 2)];
 /* can it get from square a to square b without going through a wall? Along x then z, or z then x */
-function walled(a, b) {
-  if (outside(b)) return true;
+function walled(a, b, M = MAZE) {
+  if (outside(b, M)) return true;
   const path = (xFirst) => {
     let at = [...a];
-    for (const i of xFirst ? [0, 1] : [1, 0]) while (at[i] !== b[i]) { const to = [...at]; to[i] += Math.sign(b[i] - at[i]); if (outside(to) || MAZE.walls.includes(edge(at, to))) return true; at = to; }
+    for (const i of xFirst ? [0, 1] : [1, 0]) while (at[i] !== b[i]) { const to = [...at]; to[i] += Math.sign(b[i] - at[i]); if (outside(to, M) || M.walls.includes(edge(at, to))) return true; at = to; }
     return false;
   };
   return path(true) && path(false);
 }
 /** Is there a wall (or the edge of the maze) between its square and the next one ahead? */
-export function wallAhead(r) { const d = WAYS[r.q % 4]; return walled(r.cell, [r.cell[0] + d[0], r.cell[1] + d[1]]); }
-/** The front sensor of a robot driven by its pins: a wall within 5 cm of its nose. */
-export function sees(r, t) { const c = cellAt(r.x, r.z), f = t.front + 5; return walled(c, cellAt(r.x + Math.cos(r.way) * f, r.z + Math.sin(r.way) * f)); }
+export function wallAhead(r) { const d = WAYS[r.q % 4]; return walled(r.cell, [r.cell[0] + d[0], r.cell[1] + d[1]], r.maze); }
+/** Its distance sensor, on pin 6: a wall within 5 cm of its nose. A robot with no sensor working reads nothing. */
+export function sees(r, t) { if (!t.eye?.ok) return false; const c = cellAt(r.x, r.z), f = t.front + 5; return walled(c, cellAt(r.x + Math.cos(r.way) * f, r.z + Math.sin(r.way) * f), r.maze); }
 /** How fast it goes, flat out: cm a second, and the seconds for one square and for a quarter turn. */
 export function pace(t) { const v = t.bad ? 0 : Math.abs(SPIN * Math.min(...t.wheels.map((q) => q.r))); return { v, square: v ? MAZE.tile / v : 0, quarter: v ? (t.track * Math.PI) / 4 / v : 0 }; }
 /** One moment of a robot whose board powers its motors as the pins say: [left, right], each 1, 0 or −1.
  *  → null | { fail } | { bump } | { pass, done } */
 export function drive(r, dt, t, want) {
   if (r.over) return null;
-  const fail = (kind) => { r.over = kind; return { fail: kind }; }, going = !!(want[0] || want[1]);
+  const fail = (kind) => { r.over = kind; return { fail: kind }; }, going = !!(want[0] || want[1]), M = r.maze || MAZE, list = r.list || PADS;
   r.time += dt;
   if (t.bad) { r.still = going ? (r.still || 0) + dt : 0; return r.still > 0.4 ? fail("still") : null; }
   const [vl, vr] = wheelsDo(t, want), was = [r.x, r.z, r.way];
@@ -162,20 +192,21 @@ export function drive(r, dt, t, want) {
   // where it stands, and it can go 2 cm past the middle of a square before it touches the wall ahead
   const T = MAZE.tile, c = cellAt(r.x, r.z), ax = Math.cos(r.way), az = Math.sin(r.way), cut = (v) => Math.min(v, T / 2 - 2), half = cut(Math.max(0, t.wide / 2 - 0.4)), fore = cut(t.front), aft = cut(t.back);
   const corners = [[fore, 0], [-aft, 0], [fore, half], [fore, -half], [-aft, half], [-aft, -half]].map(([f, s]) => cellAt(r.x + ax * f - az * s, r.z + az * f + ax * s));
-  if (outside(c) || corners.some((q) => walled(c, q))) { [r.x, r.z, r.way] = was; return { bump: true }; }
+  if (outside(c, M) || corners.some((q) => walled(c, q, M))) { [r.x, r.z, r.way] = was; return { bump: true }; }
   r.cell = c; r.q = ((Math.round(r.way / (Math.PI / 2)) % 4) + 4) % 4;
   // the doorstep, the narrow door and the hump, as it gets to each
   const [sx, sz] = tileAt([4.5, 2]), [dx, dz] = tileAt([5, 3.5]), [hx, hz] = tileAt(MAZE.ridge), nose = [r.x + ax * fore, r.z + az * fore];
-  if (!r.sill && Math.abs(r.x - sx) < 1.6 && Math.abs(r.z - sz) < T / 2) { r.sill = true; if (Math.min(...t.wheels.map((q) => q.r)) < MAZE.sillHigh * 2.2) return fail("sill"); if (t.loose.length) return fail("loose"); }
-  if (!r.door && Math.abs(nose[1] - dz) < 1.2 && Math.abs(nose[0] - dx) < T / 2) { r.door = true; if (t.wide > MAZE.doorWide) return fail("wide"); if (t.tall > MAZE.doorTall) return fail("tall"); }
-  if (!r.hump && Math.abs(r.x - hx) < 3 && Math.abs(r.z - hz) < T / 2) { r.hump = true; if (t.wheels.some((q) => !q.tyre)) return fail("slip"); if (t.loose.length) return fail("loose"); }
+  if (M.seek) { /* no doorstep, door or hump in these */ }
+  else if (!r.sill && Math.abs(r.x - sx) < 1.6 && Math.abs(r.z - sz) < T / 2) { r.sill = true; if (Math.min(...t.wheels.map((q) => q.r)) < MAZE.sillHigh * 2.2) return fail("sill"); if (t.loose.length) return fail("loose"); }
+  else if (!r.door && Math.abs(nose[1] - dz) < 1.2 && Math.abs(nose[0] - dx) < T / 2) { r.door = true; if (t.wide > MAZE.doorWide) return fail("wide"); if (t.tall > MAZE.doorTall) return fail("tall"); }
+  else if (!r.hump && Math.abs(r.x - hx) < 3 && Math.abs(r.z - hz) < T / 2) { r.hump = true; if (t.wheels.some((q) => !q.tyre)) return fail("slip"); if (t.loose.length) return fail("loose"); }
   // a pad is reached when its middle is under the middle of the robot
-  const goal = MAZE.pads[r.at], [gx, gz] = goal ? tileAt(goal) : [1e9, 1e9];
+  const goal = goalOf(r, M), [gx, gz] = goal ? tileAt(goal) : [1e9, 1e9];
   if (Math.hypot(r.x - gx, r.z - gz) > 3.5) return null;
-  const pass = PADS[r.at];
+  const pass = list[r.at];
   r.at += 1; r.pad = { cell: [...goal], q: r.q };
-  if (r.at === PADS.length) r.over = "done";
-  return { pass, done: r.at === PADS.length };
+  if (r.at === list.length) r.over = "done";
+  return { pass, done: r.at === list.length };
 }
 export function backToPad(r) { const [x, z] = tileAt(r.pad.cell); Object.assign(r, { x, z, q: r.pad.q, way: r.pad.q * (Math.PI / 2), cell: [...r.pad.cell], cmd: null }); }
 

@@ -99,24 +99,26 @@ export function createScenery({ B, scene, V, models }, T) {
     return { node: n, cones };
   }
   /* the robot's maze: → { node, next(i) } */
-  function maze(parent) {
+  function maze(parent, M = MAZE) {
     const n = group("maze", parent), T_ = MAZE.tile, W = MAZE.cols * T_, D = MAZE.rows * T_, yellow = mat("#f2b705", { rough: 0.6 });
     cardBox(W + 2, 0.5, D + 2, V(0, -0.14, 0), n);
     const tiles = once("tiles", () => models.painted("tiles", 1120, 800, (g, w, h) => { const r = dust(5), u = w / MAZE.cols; for (let i = 0; i < MAZE.cols; i++) for (let j = 0; j < MAZE.rows; j++) { g.fillStyle = (i + j) % 2 ? "#cfc8b8" : "#b9b09c"; g.fillRect(i * u, j * u, u, u); } for (let i = 0; i < 7000; i++) { g.fillStyle = `rgba(90,80,60,${r() * 0.12})`; g.fillRect(r() * w, r() * h, 2, 2); } g.strokeStyle = "#b3aa96"; g.lineWidth = 3; for (let i = 0; i <= MAZE.cols; i++) { g.beginPath(); g.moveTo(i * u, 0); g.lineTo(i * u, h); g.stroke(); } for (let j = 0; j <= MAZE.rows; j++) { g.beginPath(); g.moveTo(0, j * u); g.lineTo(w, j * u); g.stroke(); } }, { rough: 0.75 }));
     { const f = B.MeshBuilder.CreateGround("tiles", { width: W, height: D }, scene); f.material = tiles; f.parent = n; f.position.y = 0.12; }
     for (const s of [-1, 1]) { cardBox(W + 2, 5, 0.6, V(0, 2.5, s * (D / 2 + 0.4)), n); cardBox(0.6, 5, D + 1.4, V(s * (W / 2 + 0.4), 2.5, 0), n); }
-    for (const e of MAZE.walls) { const [a, b] = e.split("|").map((q) => tileAt(q.split(",").map(Number))), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; if (a[0] !== b[0]) cardBox(0.6, 5, T_ + 0.6, V(x, 2.6, z), n); else cardBox(T_ + 0.6, 5, 0.6, V(x, 2.6, z), n); }
+    for (const e of M.walls) { const [a, b] = e.split("|").map((q) => tileAt(q.split(",").map(Number))), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; if (a[0] !== b[0]) cardBox(0.6, 5, T_ + 0.6, V(x, 2.6, z), n); else cardBox(T_ + 0.6, 5, 0.6, V(x, 2.6, z), n); }
     const [sx, sz] = tileAt([4.5, 2]), [rx, rz] = tileAt(MAZE.ridge), [dx, dz] = tileAt([5, 3.5]);
+    if (!M.seek) {
     const sill = group("sill", n, V(sx, 0.12, sz)), hump = group("hump", n, V(rx, 0.12, rz));
     strip(-1.2, 1.2, yellow, sill, { half: T_ / 2 - 0.4, high: (x) => mazeFloor(sx + x, sz), step: 0.2 });
     strip(-7.8, 7.8, tiled(road()), hump, { half: T_ / 2 - 0.4, high: (x) => mazeFloor(rx + x, rz) + 0.02, step: 0.6 });
     for (const s of [-1, 1]) { const w = (T_ - MAZE.doorWide) / 2; cardBox(w, MAZE.doorTall, 1, V(dx + s * (MAZE.doorWide / 2 + w / 2), MAZE.doorTall / 2, dz), n); }
     cardBox(T_, 1, 1, V(dx, MAZE.doorTall + 0.5, dz), n);
     board(5, 1.4, V(dx, MAZE.doorTall + 1.8, dz - 0.6), words(`${MAZE.doorWide} cm`, { w: 512, h: 144, size: 100 }), n);
+    }
     const disc = (i, at) => { const p = B.MeshBuilder.CreateDisc("pad", { radius: 5, tessellation: 40 }, scene); p.material = once(`pad${i}`, () => models.painted(`pad${i}`, 256, 256, (g) => { g.fillStyle = "#1864ab"; g.fillRect(0, 0, 256, 256); g.strokeStyle = "#ffffff"; g.lineWidth = 10; g.beginPath(); g.arc(128, 128, 108, 0, 7); g.stroke(); g.fillStyle = "#ffffff"; g.font = "700 150px 'JetBrains Mono', monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(i + 1), 128, 138); }, { rough: 0.7 })); p.rotation.x = Math.PI / 2; p.scaling.y = -1; p.parent = n; p.position = V(at[0], 0.15, at[1]); };
-    MAZE.pads.forEach((q, i) => disc(i, tileAt(q)));
+    M.pads.forEach((q, i) => disc(i, tileAt(q)));
     const ring = B.MeshBuilder.CreateTorus("ring", { diameter: 11.5, thickness: 0.7, tessellation: 40 }, scene); ring.material = mat("#f76707", { rough: 0.4, glow: 0.35 }); ring.parent = n;
-    const next = (i) => { const q = MAZE.pads[i]; ring.setEnabled(!!q); if (q) { const [x, z] = tileAt(q); ring.position = V(x, 0.3, z); } };
+    const next = (i) => { const q = M.seek ? (i < 3 ? M.pads[0] : null) : M.pads[i]; ring.setEnabled(!!q); if (q) { const [x, z] = tileAt(q); ring.position = V(x, 0.3, z); } };
     next(0);
     still(n);
     return { node: n, next };

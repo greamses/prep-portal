@@ -254,10 +254,35 @@ const DRONE = {
     { say: "Press the play key. Switch it on and push the left stick up.", show: [], done: (b) => b.done("drone") },
   ],
 };
+/* the same robot, with a distance sensor at the front on pin 6: its mazes are new every run, so it has to feel its way */
+const SEEKER = {
+  id: "seeker", grade: "10", tag: "seeker", title: "Sensor robot", does: "The programmed robot with a distance sensor at the front. Every run is a new maze, so it has to feel its way out.",
+  svg: ROBOT.svg,
+  pieces: { base: robotPieces.base, wheels: robotPieces.wheels },
+  needs: "2 geared motors, a caster, a robot board, a distance sensor, 2 rubber bands for tyres, a battery, a switch and 10 wires",
+  model() {
+    const w = ROBOT.model(), y = 4.05;
+    w.items = w.items.filter((t) => t.id !== "head");
+    w.joints = w.joints.filter((j) => j.a !== "head");
+    w.items.push(part("eye", "eye", [6.9, y + 0.15 + 1, 0]), wire("w8", "#d62828", ["eye", "p"], ["board", "p"]), wire("w9", "#232126", ["eye", "n"], ["board", "n"]), wire("w10", "#f8f9fa", ["eye", "s"], ["board", "s6"]));
+    w.joints.push({ a: "eye", b: "base", k: "glue", at: [[0, -1, 1.6], [0, -1, -1.6]] });
+    return w;
+  },
+  apart: { ...ROBOT.apart, head: undefined, eye: [3, 4, 0] },
+  map: [...ROBOT.map.filter((q) => q.of !== "head"), { of: "eye", name: "Distance sensor", where: "Standing on the front edge, its two eyes looking forward. It times an echo off whatever is ahead." }],
+  steps: [
+    ...ROBOT.steps.slice(0, 8),
+    { say: "Stand the distance sensor on the front edge, its two eyes looking forward, and glue it.", show: ["eye"], done: (b) => b.fixed("eye", "base") > 0 },
+    { say: "Three more wires. The sensor's + to the board's +, its − to the board's −, and its signal to the board's pin 6.", show: ["w8", "w9", "w10"], done: (b) => b.wired(10) },
+    { say: "Write its program, by its pins: 2 and 3 drive the left motor, 4 and 5 the right one, and pin 6 says if there is a wall ahead. Each run is a new maze, so times learnt for one maze will not do. Then press the play key and get out of three mazes in a row.", show: [], done: (b) => b.done("seeker") },
+  ],
+};
+delete SEEKER.apart.head;
+
 /** The school years, as bands: what is asked of the hands and the head grows with them. */
 export const GRADES = [
   { id: "1", name: "1–3", about: "Card and glue" }, { id: "4", name: "4–6", about: "Folding, bulbs and motors" },
   { id: "7", name: "7–9", about: "Gears, loads and balance" }, { id: "10", name: "10–12", about: "Gearboxes, programs and flight" },
 ];
 Object.assign(TRUCK, { grade: "7" }); Object.assign(CRANE, { grade: "7" }); Object.assign(ROBOT, { grade: "7" }); Object.assign(DRONE, { grade: "10" });
-export const PROJECTS = [TRUCK, CRANE, ROBOT, DRONE, ...MORE];
+export const PROJECTS = [TRUCK, CRANE, ROBOT, DRONE, ...MORE, SEEKER];

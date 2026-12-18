@@ -54,3 +54,8 @@ A FREE bench (rebuilt 2026-12-14 at the user's word: "We can use tools from ther
 - In the maze a run always starts from the start. Moves go square by square through `rove`. Pins drive continuously through `drive`: walls are felt by the robot's outline cut to 6 cm round its middle, a pad counts within 3.5 cm of its middle, and each wait splits the moment exactly where it ends (otherwise turns drift). The message gives the speed, and the seconds for a square and for a quarter turn.
 - The yard keeps the hold-to-drive keypad.
 - Tests: scratchpad lang.mjs (every kit in every language, written and read back, and the errors), robo.mjs (moves and timed pins through all 6 pads in node), rcode.js and rcode2.js (typed Python on the real page, robot and rover).
+
+## The Sensor robot (grades 10–12, id `seeker`, badge kind `seeker`)
+- A distance-sensor part (`eye` in world.js and gadgets.js) stands at the front: + to the board's +, − to its −, and signal to the board's new pin 6 post (`s6`). `robot()` in robotics.js gives `t.eye = { ok, why }`. `sees()` reads nothing unless `t.eye.ok`, so the rover's pin 6 now reads nothing.
+- Any robot with a sensor gets `SEEK`: three new mazes in a row (`newMaze(seed)`, a perfect 7×5 maze, one pad at the far corner, with no doorstep, door or hump). Every run draws a new maze, and on each new maze the program starts again from the top. The rover keeps `r.maze` and `r.list`, and `rove`/`drive`/`wallAhead`/`sees`/`mazeFloor` use the rover's own maze.
+- A left-hand-rule program works: forever, if pin 6 then turn right a quarter, else forward a square then turn left a quarter. Tests: scratchpad seek.mjs (node, 5 seeds, in both kits) and rseek.js (typed Python on the real page).

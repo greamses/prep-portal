@@ -29,12 +29,17 @@ export function createBots(k, h) {
   }
 
   function robot(s, yard) {
-    const floor = k.T.group("floor"), scene = yard ? scenery.yard(floor) : scenery.maze(floor), { rig, turner } = stand(s), p = panel(k.host, yard ? "Robot keypad" : "Robot board"), Y = YARD;
-    const wheels = s.wheels.map((q) => ({ q, n: turner(q.b, q.c) })), r = yard ? { x: -50, z: -22, way: 0, turned: { l: 0, r: 0 } } : R.newRover();
+    // a robot with a distance sensor gets a new maze every run, and three in a row to get out of
+    const seek = !!s.eye, kind = seek ? "seeker" : "robot", list = seek ? R.SEEK : R.PADS;
+    let M = seek ? R.newMaze() : R.MAZE;
+    const floor = k.T.group("floor"), { rig, turner } = stand(s), p = panel(k.host, yard ? "Robot keypad" : "Robot board"), Y = YARD;
+    let scene = yard ? scenery.yard(floor) : scenery.maze(floor, M);
+    const wheels = s.wheels.map((q) => ({ q, n: turner(q.b, q.c) })), r = yard ? { x: -50, z: -22, way: 0, turned: { l: 0, r: 0 } } : R.newRover(M, list);
+    function fresh() { M = R.newMaze(); scene.node.dispose(false, false); scene = scenery.maze(floor, M); k.stage.wake(); }
     let todo = "", doing = 0, going = false, rest = 0, held = null, v = [0, 0], over = false, down = 0;
     const run = { kind: "robot", yard, s, rig, floor, panel: p };
     const code = k.code?.() || { program: [], kit: "moves" }, pinned = code.kit === "motors", speed = R.pace(s);
-    let gen = null, pins = {}, ran = false;
+    let gen = null, pins = {}, ran = false, prog = [];
     if (yard) p.keypad({
       name: "Keypad: hold a key to drive", label: "hold to drive",
       keys: [
@@ -57,8 +62,9 @@ export function createBots(k, h) {
       if (!now.program.length) return k.say("There is no program yet. Open the code sheet and write one.", "warn");
       // every run starts from the start, with every pad still to reach
       for (const q of ["over", "sill", "door", "hump", "still"]) delete r[q];
-      Object.assign(r, R.newRover()); scene.next?.(0); k.course({ start: "robot", yard: false });
-      gen = runCode(now.program, (pins = {}), read); going = true; ran = true; rest = 0; doing = 0; todo = "";
+      if (seek) fresh();
+      Object.assign(r, R.newRover(M, list)); scene.next?.(0); k.course({ start: kind, yard: false });
+      prog = now.program; gen = runCode(prog, (pins = {}), read); going = true; ran = true; rest = 0; doing = 0; todo = "";
       switches(1); next(); show(); place(); k.stage.wake();
     }
     function halt(words, tone = "warn") { going = false; gen = null; pins = {}; r.cmd = null; hum(0); switches(0); show(); if (words) k.say(words, tone); }
@@ -72,15 +78,15 @@ export function createBots(k, h) {
       }
       halt("The program goes round its loop without moving the robot. Look at the loops: something in each must move it.");
     }
-    const screen = p.screen({ rows: yard ? ["driven", "cones hit"] : pinned ? ["pins on", "next pad"] : ["doing", "next pad"] });
+    const screen = p.screen({ rows: yard ? ["driven", "cones hit"] : [pinned ? "pins on" : "doing", seek ? "maze" : "next pad"] });
     let far = 0;
     function show() {
       if (yard) return screen.set([`${(far / 100).toFixed(1)} m`, `${down}`]);
       const on = Object.keys(pins).filter((q) => pins[q]).map((q) => q.slice(1)).join(" ");
-      screen.set([!going ? (ran ? "stopped" : "ready") : pinned ? on || "none" : rest > 0 ? "waiting" : `${SIGN[todo] || ""} ${DOES[todo] || ""}`, `${Math.min(r.at + 1, R.PADS.length)} of ${R.PADS.length}`]);
+      screen.set([!going ? (ran ? "stopped" : "ready") : pinned ? on || "none" : rest > 0 ? "waiting" : `${SIGN[todo] || ""} ${DOES[todo] || ""}`, `${Math.min(r.at + 1, list.length)} of ${list.length}`]);
     }
     function place() {
-      const c = Math.cos(r.way), n = Math.sin(r.way), high = (x, z) => (yard ? 0.08 : 0.12 + R.mazeFloor(x, z)), a = high(r.x, r.z), far_ = Math.max(4, s.front - 1), b = high(r.x + c * far_, r.z + n * far_);
+      const c = Math.cos(r.way), n = Math.sin(r.way), high = (x, z) => (yard ? 0.08 : 0.12 + R.mazeFloor(x, z, M)), a = high(r.x, r.z), far_ = Math.max(4, s.front - 1), b = high(r.x + c * far_, r.z + n * far_);
       rig.position = V3([r.x, a, r.z]);
       rig.rotation.y = -r.way;
       rig.rotation.z = Math.atan2(b - a, far_);
@@ -122,8 +128,15 @@ export function createBots(k, h) {
       return true;
     }
     function passed(what) {
-      if (what.pass) { k.course({ pass: what.pass, at: r.at }); if (!what.done) { scene.next(r.at); k.say(`${what.pass.name}: done. Now the pad with ${r.at + 1} on it.`, "good"); } }
-      if (what.done) { over = true; halt(); k.course({ done: "robot", time: r.time, load: s.load }); return true; }
+      if (what.pass) {
+        k.course({ pass: what.pass, at: r.at });
+        if (seek && !what.done) { // out: on to a new maze, from its start, and the program from its top
+          fresh(); const { at, time, turned } = r; Object.assign(r, R.newRover(M, list), { at, time, turned }); place();
+          gen = runCode(prog, (pins = {}), read); rest = 0;
+          k.say(`Out of maze ${r.at}. Here is a new one, and the program starts again from the top.`, "good");
+        } else if (!what.done) { scene.next(r.at); k.say(`${what.pass.name}: done. Now the pad with ${r.at + 1} on it.`, "good"); }
+      }
+      if (what.done) { over = true; halt(); k.course({ done: kind, time: r.time, load: s.load }); return true; }
       return false;
     }
     function bump() {
@@ -139,7 +152,7 @@ export function createBots(k, h) {
         const span = gen && rest > 0 ? Math.min(left, rest) : left;
         rest -= span; left -= span;
         const want = [(pins.u2 ? 1 : 0) - (pins.u3 ? 1 : 0), (pins.u4 ? 1 : 0) - (pins.u5 ? 1 : 0)], moving = want[0] || want[1];
-        if (!gen && !moving) { halt(r.at < R.PADS.length ? "The program is finished and both motors are off. It is not on the pad yet: change the program and run it again." : "", "info"); return true; }
+        if (!gen && !moving) { halt(r.at < list.length ? "The program is finished and both motors are off. It is not on the pad yet: change the program and run it again." : "", "info"); return true; }
         const what = R.drive(r, span, s, want);
         hum(moving ? 0.45 : 0, 0.35);
         if (!what) continue;
@@ -156,9 +169,12 @@ export function createBots(k, h) {
     run.chase = yard;
     if (yard) scenery.castCones(scene.cones, k.stage);
     place(); show();
-    k.course({ start: "robot", yard });
+    k.course({ start: kind, yard });
     k.say(s.why[0] || (yard ? "Hold the arrow keys to drive it about."
-      : pinned ? `Pins 2 and 3 drive the left motor forward and back, 4 and 5 the right one; pin 6 is the front sensor. Flat out it goes ${Math.round(speed.v)} cm a second: a square (16 cm) takes about ${secs(speed.square)}, a quarter turn about ${secs(speed.quarter)}. Pad 1 is three squares ahead. Write the program, then press run.`
+      : s.eye && !s.eye.ok ? s.eye.why
+      : seek && pinned ? `Pins 2 and 3 drive the left motor forward and back, 4 and 5 the right one, and pin 6 is on when the sensor sees a wall ahead. A square takes ${secs(speed.square)} flat out, a quarter turn ${secs(speed.quarter)}. Every run is a new maze, so the program has to feel its way: a rule that always works is to keep one hand on a wall. Get to the far corner, three mazes in a row.`
+      : seek ? "Every run is a new maze, so the program has to feel its way: a rule that always works is to keep one hand on a wall. Get to the far corner, three mazes in a row. Write the program, then press run."
+      : pinned ? `Pins 2 and 3 drive the left motor forward and back, 4 and 5 the right one; pin 6 reads a sensor, and this robot has none. Flat out it goes ${Math.round(speed.v)} cm a second: a square (16 cm) takes about ${secs(speed.square)}, a quarter turn about ${secs(speed.quarter)}. Pad 1 is three squares ahead. Write the program, then press run.`
         : "Write the program on the code sheet: forward, back, left, right, and what to do if there is a wall. Pad 1 is three squares ahead. Then press run."), s.why.length ? "warn" : "info");
     return run;
   }

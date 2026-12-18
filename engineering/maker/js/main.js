@@ -41,7 +41,7 @@ const TOOLS = [
 const PARTS = [
   ["Wheels and gears", [["skewer", "Skewer"], ["straw", "Straw"], ["band", "Tyre"], ["gear8", "8 teeth"], ["gear16", "16 teeth"], ["gear24", "24 teeth"], ["gear40", "40 teeth"]]],
   ["Electric", [["motor", "Motor"], ["battery", "Battery"], ["switch", "Switch"], ["rocker", "Up-down"], ["bulb", "Bulb"], ["wire", "Wire"]]],
-  ["Robot and drone", [["geared", "Geared"], ["caster", "Caster"], ["driver", "Robot board"], ["pilot", "Flight board"], ["mini", "Drone motor"], ["prop", "Propeller"], ["prop2", "Mirrored"]]],
+  ["Robot and drone", [["geared", "Geared"], ["caster", "Caster"], ["driver", "Robot board"], ["eye", "Sensor"], ["pilot", "Flight board"], ["mini", "Drone motor"], ["prop", "Propeller"], ["prop2", "Mirrored"]]],
   ["Lifting", [["spool", "Spool"], ["pulley", "Pulley"], ["hook", "Hook"], ["hook2", "Pulley hook"], ["string", "String"]]],
   ["Weights", [["block", "100 g"], ["coin", "50 g"]]],
 ];
