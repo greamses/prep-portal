@@ -33,8 +33,11 @@ export const pinned = (svg, kind, gold) => `<span class="mk-pinned">${svg}<i>${b
 export function createCourse(k) {
   let kind = null, at = 0, run = null; // what is being tried, how many are behind it, and whether it is under way
   const guess = (s) => (s.items.some((t) => t.kind === "driver") ? "robot" : s.items.some((t) => t.kind === "pilot") ? "drone" : s.items.some((t) => t.kind === "string") ? (s.joints.some((j) => j.k === "bolt") ? "crane" : "hoist") : k.tag() || (s.items.some((t) => t.p && roundOf(t) && holesOf(t).length) ? (s.items.some((t) => t.kind === "motor") ? "truck" : "cart") : s.items.some((t) => t.kind === "motor") ? "motor" : s.items.some((t) => t.kind === "bulb") ? "lamp" : s.items.some((t) => t.kind === "card") ? "stand" : null));
-  /** The badge this thing has now: one that was won is lost if the design has been changed since. */
-  const now = () => { const b = k.state().badge; return b ? { ...b, good: sameDesign(b.design, design(k.state())) } : null; };
+  /** The badge this thing has now: one that was won is lost if the design has been changed since.
+      A badge belongs to the project whose picture map was open when it was won: another project's
+      map shows its own badge still to win. (One won with no map open, or saved before badges had a
+      project, goes with whatever is on the bench.) */
+  const now = () => { const s = k.state(), b = s.badge; if (!b || (b.project && s.project && b.project !== s.project)) return null; return { ...b, good: sameDesign(b.design, design(s)) }; };
   function draw() {
     const s = k.state(), b = now(), racing = run && !run.yard, what = racing ? kind : b?.good ? b.kind : guess(s);
     if (!what) return void ($("course").innerHTML = `<p class="mk-gold">Whatever you make has tests to get through. They show here once you open a picture map or put something on the bench.</p>`);
@@ -64,7 +67,7 @@ export function createCourse(k) {
       }
       if (e.done) {
         const s = k.state(), was = now(), gold = !!e.gold || (!!was?.good && !!was.gold), time = e.time ? Math.round(e.time) : 0;
-        s.badge = { kind: e.done, gold, load: Math.max(e.load || 0, was?.good ? was.load || 0 : 0), ...(time ? { time: was?.good && was.time ? Math.min(was.time, time) : time } : {}), design: design(s) };
+        s.badge = { kind: e.done, project: s.project || null, gold, load: Math.max(e.load || 0, was?.good ? was.load || 0 : 0), ...(time ? { time: was?.good && was.time ? Math.min(was.time, time) : time } : {}), design: design(s) };
         k.keep();
         at = COURSE[e.done].length;
         draw();

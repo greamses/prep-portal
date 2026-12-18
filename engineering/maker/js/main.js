@@ -1312,7 +1312,7 @@ let doubted = "", savedAs = "";
 $("mine").addEventListener("click", async () => {
   if (trying) leave();
   const { openMyWorkbooks } = await import("/utils/components/workbook/myworkbooks.js");
-  const won = course?.now(), me = JSON.stringify({ ...state, badge: won?.good ? state.badge : null }), mine = PROJECTS.find((p) => p.id === state.project), map = won?.good && won.kind !== mine?.tag ? PROJECTS.find((p) => p.id === won.kind) : mine;
+  const won = course?.now(), me = JSON.stringify({ ...state, badge: won?.good ? state.badge : null }), mine = PROJECTS.find((p) => p.id === state.project), map = (won?.good && PROJECTS.find((p) => p.id === won.project)) || mine;
   const svg = (f) => { const url = f?.url || "", own = (PROJECTS.find((p) => p.id === /[?&]make=([a-z]+)/.exec(url)?.[1]) || PROJECTS[0]).svg, [, kind, gold] = /[?&]badge=([a-z]+?)(-gold)?$/.exec(url) || []; return COURSE[kind] ? pinned(own, kind, !!gold) : own; };
   openMyWorkbooks({
     wb: "maker-workshop", wbName: "Maker Workshop", store: KEY, settings: () => me, count: () => state.items.length,
