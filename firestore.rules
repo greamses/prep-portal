@@ -86,6 +86,23 @@ service cloud.firestore {
     }
 
     /* ─────────────────────────────
+       SENTENCE STUDIO — a learner's saved blocks (writing/blocks/studio-save.js).
+       One doc; each canvas is a JSON string (block trees nest deeper than
+       Firestore maps allow). Private to the learner.
+    ───────────────────────────── */
+    match /users/{userId}/studio/{docId} {
+      allow read, delete: if isOwner(userId);
+      allow create, update: if isOwner(userId)
+        && docId == 'sentence'
+        && request.resource.data.keys().hasOnly(['v', 'savedAt', 'sentences', 'paragraphs', 'composition'])
+        && request.resource.data.v is int
+        && request.resource.data.savedAt is int
+        && request.resource.data.sentences is string && request.resource.data.sentences.size() < 600000
+        && request.resource.data.paragraphs is string && request.resource.data.paragraphs.size() < 600000
+        && request.resource.data.composition is string && request.resource.data.composition.size() < 600000;
+    }
+
+    /* ─────────────────────────────
        POSTS & BLOGS (DYNAMICS ENABLED)
     ───────────────────────────── */
 
