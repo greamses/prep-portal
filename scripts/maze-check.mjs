@@ -1,4 +1,28 @@
 import assert from "node:assert/strict";
+import {gateClock} from "../home/games/maze/adventure/clock.js";
+
+// Check both hands against the clue for every five-minute setting. Use
+// negative offsets here to exercise answers before the top of the cycle.
+for(let bell=0;bell<720;bell+=5){
+  const hour=Math.floor(bell/60)||12;
+  const clock=gateClock([hour-1,(bell%60)/5]);
+  assert.equal(clock.bell,hour+":"+String(bell%60).padStart(2,"0"));
+  const answer=(bell-95+720)%720;
+  for(let i=0;i<144;i++){
+    const shown=(185+5*i)%720;
+    assert.equal(clock.hourAngle,shown/2);
+    assert.equal(clock.minuteAngle,shown%60*6);
+    assert.equal(clock.display,(Math.floor(shown/60)||12)+":"+String(shown%60).padStart(2,"0"));
+    assert.equal(clock.correct,shown===answer);
+    clock.advance(5);
+  }
+  clock.advance(60);
+  assert.equal(clock.display,"4:05");
+  clock.reset();
+  assert.equal(clock.display,"3:05");
+}
+console.log("Passed all 144 bell times and clock settings");
+
 globalThis.window={BABYLON:{}};
 const {layout,reshuffle}=await import("../home/games/maze/adventure/layout.js");
 const {generateMaze,setWall,solutionPath}=await import("../home/games/maze/js/maze.js");

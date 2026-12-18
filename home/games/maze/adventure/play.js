@@ -17,6 +17,7 @@ import {combat} from "./combat.js";
 import {build,point,range} from "./world.js";
 import {mix,fx,music,toggle,soundOn} from "./sound.js";
 import {puzzle,clue,code} from "./puzzles.js";
+import {question,quizHTML,bindQuiz} from "./reasoning.js";
 
 const $=id=>document.getElementById(id);
 const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
@@ -167,8 +168,21 @@ export function createAdventure(ui){
       else notify("Hunter unavailable in this passage");
     }finally{if(world===current)pending=false}
   }
+  // Clue coffers are locked by a quantitative-reasoning question. A wrong
+  // answer jams the lock for 5 s of the checkpoint clock and asks another.
+  function unlockCoffer(item,seed=(run.seed^(item.id+1)*2654435761)>>>0,note=""){
+    suspend("lock");
+    const q=question(seed);
+    ui.show("A locked coffer",'<p class="small">Answer to spring the lock.</p>'+quizHTML(q)+'<small id="feedback" role="status">'+note+'</small>',[["Leave it",resume]],"Reasoning lock");
+    bindQuiz($("panel"),q,()=>{item.unlocked=true;fx("latch");resume();loot(item)},()=>{
+      fx("warn");
+      if(world.timer.spend(5)==="expired"){condemn(true);return}
+      unlockCoffer(item,seed+7,"The lock jams. −5 s. Try this one.");
+    });
+  }
   function loot(item){
     if(mode!=="live"||run.loot.includes(item.id)||fight.s.roll||fight.s.swing)return;
+    if(item.id<world.gates.length&&!item.unlocked)return unlockCoffer(item);
     fight.cancelDraw();mode="opening";clock=0;action=null;input.reset();player.stop();
     $("hud").hidden=true;
     const B=window.BABYLON,{scene}=world;
