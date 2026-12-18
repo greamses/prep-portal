@@ -52,3 +52,41 @@ window.GrammarCheckAI = async function (sentence) {
     fix: String(v.fix || '').trim(),
   };
 };
+
+// ══════════════════════════════════════════════
+//  Paragraph check — one paragraph (Paragraphs canvas) or a BATCH of a few
+//  paragraphs at a time (Full Text), so a long composition never goes to
+//  the model in one piece. ai-check-panel.js decides the batches.
+// ══════════════════════════════════════════════
+const PARA_SYSTEM = `You check paragraphs written by a secondary-school student (Nigerian WAEC/NECO syllabus). For EACH paragraph you are given, look at every sentence for exactly three problems: fragments, run-ons/comma splices, and concord (subject–verb and pronoun–antecedent). Ignore spelling, style and word choice. Then give ONE short note on the paragraph's structure: does it have a clear topic sentence, supporting sentences and a closing or linking sentence?
+
+Reply with JSON only:
+{"paragraphs":[{"n":1,"issues":[{"sentence":"the exact sentence, copied","kind":"fragment"|"run-on"|"comma splice"|"concord","rule":"rule name as taught, e.g. Proximity concord","reason":"under 20 words, simple","fix":"the corrected sentence"}],"note":"under 25 words"}]}
+
+Rules: one entry per paragraph, numbered as given. "issues" is [] when a paragraph has none — never invent problems. Commands and short exclamations are complete sentences. Collective nouns may take a singular or plural verb. Do not flag singular "they/their" after everyone/each. Quote words you mean.`;
+
+window.GrammarCheckAIParagraphs = async function (paragraphs) {
+  const list = paragraphs.map((p, i) => `Paragraph ${i + 1}:\n${p}`).join('\n\n');
+  const data = await groqGenerate({
+    system: PARA_SYSTEM,
+    prompt: list,
+    json: true,
+    temperature: 0,
+    maxTokens: 1800,
+  });
+  const v = JSON.parse(groqText(data));
+  const got = Array.isArray(v.paragraphs) ? v.paragraphs : [];
+  return paragraphs.map((_, i) => {
+    const r = got.find(x => Number(x.n) === i + 1) || got[i] || {};
+    return {
+      issues: (Array.isArray(r.issues) ? r.issues : []).map(x => ({
+        sentence: String(x.sentence || ''),
+        kind: String(x.kind || '').toLowerCase(),
+        rule: String(x.rule || ''),
+        reason: String(x.reason || ''),
+        fix: String(x.fix || ''),
+      })).filter(x => x.kind),
+      note: String(r.note || ''),
+    };
+  });
+};

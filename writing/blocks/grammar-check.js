@@ -438,11 +438,11 @@
     while (sent.length && now - sent[0] > 60000) sent.shift();
     if (sent.length >= PER_MINUTE) { setTimeout(() => fire(key, text, waiter), 8000); return; }
     const existing = cache.get(key);
-    if (existing && existing.status !== 'error') { existing.waiters && existing.waiters.add(waiter); return; }
+    if (existing && existing.status !== 'error') { if (waiter && existing.waiters) existing.waiters.add(waiter); return; }
     sent.push(now);
-    const entry = { status: 'pending', result: null, at: now, waiters: new Set([waiter]) };
+    const entry = { status: 'pending', result: null, at: now, waiters: new Set(waiter ? [waiter] : []) };
     cache.set(key, entry);
-    window.GrammarCheckAI(text).then(result => {
+    entry.promise = window.GrammarCheckAI(text).then(result => {
       entry.status = 'done';
       entry.result = result;
     }).catch(err => {
@@ -451,6 +451,7 @@
       entry.at = Date.now();
     }).finally(() => {
       entry.waiters.forEach(w => {
+        if (!w) return;
         const b = w.ws && w.ws.getBlockById && w.ws.getBlockById(w.id);
         if (b && typeof b.onchange === 'function') b.onchange({ type: 'grammar_check' });
       });
@@ -566,6 +567,32 @@
     return s.num;
   }
 
+  /**
+   * Ask now (the AI check panel): the same cache and the same 10-a-minute
+   * limit as the checks on the blocks. Resolves with the verdict.
+   */
+  function checkNow(text, { force = false } = {}) {
+    const key = norm(text);
+    if (!key) return Promise.reject(new Error('Nothing to check yet.'));
+    if (typeof window.GrammarCheckAI !== 'function') return Promise.reject(new Error('The AI check is not available. Are you signed in?'));
+    if (force) cache.delete(key);
+    const c = cache.get(key);
+    if (c && c.status === 'done') return Promise.resolve(c.result);
+    if (c && c.status === 'pending' && c.promise) return c.promise.then(() => checkResult(key));
+    const now = Date.now();
+    while (sent.length && now - sent[0] > 60000) sent.shift();
+    if (sent.length >= PER_MINUTE) return Promise.reject(new Error('That is a lot of checks in one minute. Wait a moment and try again.'));
+    cache.delete(key);
+    fire(key, text, null);
+    const entry = cache.get(key);
+    return entry && entry.promise ? entry.promise.then(() => checkResult(key)) : Promise.reject(new Error('The check could not start.'));
+  }
+  function checkResult(key) {
+    const c = cache.get(key);
+    if (c && c.status === 'done') return c.result;
+    throw new Error('The AI check failed. Try again in a moment.');
+  }
+
   /** The AI's answer for this text if it has already come back (never asks). */
   function cachedVerdict(text) {
     const c = cache.get(norm(text));
@@ -573,7 +600,7 @@
   }
 
   window.GrammarCheck = {
-    cachedVerdict,
+    cachedVerdict, checkNow,
     inflect, numberFor, subjectInfo, verbInfo, concord,
     sentenceRules, sentenceWarnings, fragmentWarning, clauseConcord, applyConcordFix,
     aiVerdict, recheck,

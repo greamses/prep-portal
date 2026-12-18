@@ -102,6 +102,17 @@
             <span style="flex:1"></span>
             <span id="code-line-count">0 lines</span>
           </div>
+          <!-- AI check: the clicked sentence / the clicked paragraph / the full text (ai-check-panel.js) -->
+          <div id="ai-check" class="ai-check" aria-live="polite">
+            <div class="ai-check__head">
+              <span class="ai-check__title">AI check</span>
+              <span class="ai-check__target" id="ai-check-target">Click a sentence to check it.</span>
+              <button type="button" id="ai-check-again" class="ai-check__again" title="Check again" aria-label="Check again" disabled>
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#6fb7e8"/><path d="M16.6 9.2A5.2 5.2 0 1 0 17.2 13" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M17.6 5.6v4.2h-4.2z" fill="#fff"/></svg>
+              </button>
+            </div>
+            <div class="ai-check__body" id="ai-check-body"></div>
+          </div>
           <div class="code-lines">
             <div id="line-nums"></div>
             <pre id="code-output"><span class="empty">// Place blocks to generate your writing…</span></pre>
@@ -206,6 +217,7 @@
 <script src="./text-engine.js"></script>
 <script src="./grammar-check.js"></script>
 <script src="./sentence-marks.js"></script>
+<script src="./ai-check-panel.js"></script>
 <script type="module" src="./grammar-check-ai.js"></script>
 <script type="module" src="./studio-save.js"></script>
 <script src="./ui.js"></script>
