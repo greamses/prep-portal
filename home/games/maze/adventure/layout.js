@@ -1,3 +1,4 @@
+import {gateCuts} from "../js/seals.js";
 import {generateMaze,solutionPath,setWall} from "../js/maze.js";
 import {randomSource} from "./story.js";
 
@@ -71,7 +72,7 @@ export function layout(size,seed,shift){
     const q=free[Math.floor(branch()*free.length)];
     visited.add(id(q));setWall(grid,p,q,false);fringe.push(q);
   }
-  return {grid,path,cuts:[1,2].map(k=>Math.round(distance*k/3))};
+  return {grid,path,cuts:gateCuts(distance)};
 }
 
 // Flip bends into unused cells. The prefix, checkpoint, exit and gate

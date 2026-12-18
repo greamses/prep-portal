@@ -1,3 +1,4 @@
+import {gateCuts,gateCount} from "./seals.js";
 import { stoneTexture } from "./engine.js";
 /* ============================================================================
    3D Maze — generation + build
@@ -187,7 +188,7 @@ function makeWoodTexture(scene) {
   return tex;
 }
 
-/* ── riddle gates: block 3 passages along the unique solution path ──────────── */
+/* ── riddle gates: block passages along the unique solution path ──────────── */
 export function setWall(grid, [ar, ac], [br, bc], closed) {
   if (bc === ac + 1) { grid[ar][ac].e = closed; grid[br][bc].w = closed; }
   else if (bc === ac - 1) { grid[ar][ac].w = closed; grid[br][bc].e = closed; }
@@ -222,24 +223,15 @@ export function solutionPath(grid) {
 }
 
 function placeGates(scene, grid, root, cell, wallH, wallT, path) {
-  const n = Math.max(0, CFG.gateCount | 0);
-  if (n === 0) return [];
   const edges = path.length - 1;
-  if (edges < n + 1) return [];
+  if (edges < gateCount + 1) return [];
 
   const mat = new B.StandardMaterial("gateMat", scene);
   mat.diffuseTexture = makeWoodTexture(scene);
   mat.specularColor = new B.Color3(0.05, 0.04, 0.03);
 
-  // evenly spaced positions along the solution path
-  const fracs = [];
-  for (let g = 1; g <= n; g++) fracs.push(g / (n + 1));
   const gates = [];
-  const used = new Set();
-  for (const f of fracs) {
-    let i = Math.max(1, Math.min(edges - 1, Math.round(edges * f)));
-    while (used.has(i) && i < edges - 1) i++;
-    used.add(i);
+  for (const i of gateCuts(edges)) {
     const A = path[i], B2 = path[i + 1];
     if (!A || !B2) continue;
     setWall(grid, A, B2, true); // block the passage

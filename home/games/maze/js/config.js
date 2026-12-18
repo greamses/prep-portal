@@ -2,7 +2,7 @@
    3D Maze — configuration
    ----------------------------------------------------------------------------
    One small place to tune the maze size, scale and look. Player settings (size,
-   gates, zombies, scene) persist in localStorage and override the defaults.
+   zombies, scene) persist in localStorage and override the defaults.
    ========================================================================== */
 
 export const CFG = {
@@ -24,11 +24,10 @@ export const CFG = {
   camDist: 3.6, // third-person camera distance (closer behind)
   camKey: "Normal",
 
-  // enemies / gates (overridable in Settings)
+  // enemies (overridable in Settings)
   hunter: "mixed", // which kind hunts you: "mixed", or one of cast.js
   enemySpeed: 0.049, // zombie move speed (< player walk)
   graceMs: 5000, // countdown after the chaser appears before it hunts
-  gateCount: 3, // riddle gates on the solution path
   debugCollision: false,
 
   // scene / theme
@@ -51,7 +50,6 @@ export const CAM = { Close: 2.6, Normal: 3.6, Far: 5.5 };
 try {
   const s = JSON.parse(localStorage.getItem("mz-settings") || "{}");
   if (s.size && SIZES[s.size]) { CFG.cols = CFG.rows = SIZES[s.size]; CFG.sizeKey = s.size; }
-  if (Number.isInteger(s.gates)) CFG.gateCount = s.gates;
   if (typeof s.hunter === "string") CFG.hunter = s.hunter;
   if (s.scene && CFG.themes[s.scene]) CFG.scene = s.scene;
   if (s.cam && CAM[s.cam]) { CFG.camKey = s.cam; CFG.camDist = CAM[s.cam]; }

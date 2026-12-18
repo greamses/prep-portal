@@ -18,7 +18,8 @@ export function hazards(scene,path,grid,gates,prop,anchor=0){
   let order=0,sand;
   for(let i=7;i<path.length-5;i+=13){
     if(Math.abs(anchor-i)<2){i-=12;continue}
-    if(gates.some(g=>Math.abs(g.pathIndex-i)<6))continue;
+    // Leave room before the seal for the floor spikes and after it for the coffer.
+    if(gates.some(g=>i>=g.pathIndex-4&&i<=g.pathIndex+3)){i-=12;continue}
     const [r,c]=path[i],cell=grid[r][c];
     const prev=point(path[i-1]),next=point(path[i+1]);
     if(prev.x!==next.x&&prev.z!==next.z) {i-=12;continue}

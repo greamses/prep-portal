@@ -76,7 +76,7 @@ function help(){
 function intro(run){
   music(run.level);
   const c=chapters[run.level];
-  show(c.title,'<p>'+tale(c.line,run)+'</p><p class="small">'+(run.anchor||run.gate?'Checkpoint · '+run.gate+' seals open':'Follow your sister. Search the brass chests. Reach daylight.')+'</p>',
+  show(c.title,'<p>'+tale(c.line,run)+'</p><p class="small">'+(run.anchor||run.gate?'Checkpoint · '+run.gate+' seals open':'Break all ten seals. The clock keeps running at each gate. Three wrong answers trigger a death trap.')+'</p>',
     [["Enter",()=>launch(run),true],["Back",home]],"Chapter "+(run.level+1)+" / 5");
 }
 function library(src){
@@ -96,13 +96,17 @@ async function launch(run){
     if(!window.BABYLON.GLTFFileLoader)await library("https://cdn.jsdelivr.net/npm/babylonjs-loaders@7/babylonjs.loaders.min.js");
     if(!app){
       const {createAdventure}=await import("./play.js");
-      app=createAdventure({show,home,checkpoint,shiftMaze,complete,retry:()=>launch(book.run)});
+      app=createAdventure({show,home,checkpoint,shiftMaze,recordMisses,complete,retry:()=>launch(book.run)});
     }
     await app.start(structuredClone(run));
   }catch(err){
     console.error(err);
     show("The passage is closed","<p>Check your connection and WebGL support, then try again.</p>",[["Retry",()=>launch(run)],["Back",home]]);
   }finally{busy=false}
+}
+function recordMisses(misses){
+  book.run.misses=misses;
+  saveBook(book);
 }
 function shiftMaze(shift){
   book.run.shift=shift;

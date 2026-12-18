@@ -1,3 +1,4 @@
+import {attempts,gateCount} from "./seals.js";
 import { cue } from "./audio.js";
 
 const riddles = [
@@ -25,8 +26,19 @@ const $ = selector => document.querySelector(selector);
 const norm = text => text.toLowerCase().trim().replace(/^(a|an|the)\s+/, "").replace(/[^a-z0-9]/g, "");
 let deck = [], state = null;
 
+function checkClock(){
+  if(!state)return false;
+  const left=Math.ceil((state.until-performance.now())/1000);
+  if(left<=0||state.remaining===0){
+    const fail=state.fail;
+    closeRiddle();fail();return false;
+  }
+  $("#mz-riddle-tag").textContent="Gate "+state.number+" / "+gateCount+" · "+left+"s · "+state.remaining+(state.remaining===1?" try":" tries");
+  return true;
+}
+
 function submit() {
-  if (!state) return;
+  if(!checkClock())return;
   const input = $("#mz-riddle-input");
   if (state.answers.some(answer => norm(answer) === norm(input.value))) {
     const solve = state.solve;
@@ -34,6 +46,8 @@ function submit() {
     solve();
     return;
   }
+  state.remaining--;
+  if(!checkClock())return;
   cue("wrong");
   $("#mz-riddle-fb").textContent = "The seal rejects your answer.";
   input.select();
@@ -47,15 +61,16 @@ export function initRiddles() {
   $("#mz-riddle-go").addEventListener("click", submit);
   $("#mz-riddle-input").addEventListener("keydown", event => {
     event.stopPropagation();
-    if (event.key === "Enter" && !event.isComposing) submit();
+    if (event.key === "Enter" && !event.repeat && !event.isComposing) submit();
   });
 }
 
-export function openRiddle(solve, number = 1) {
+export function openRiddle(solve, number, fail) {
   if (!deck.length) deck = riddles.slice();
   const [question, ...answers] = deck.splice(Math.floor(Math.random() * deck.length), 1)[0];
-  state = { answers, solve };
-  $("#mz-riddle-tag").textContent = "Seal " + String(number).padStart(2, "0");
+  state = { answers, solve, number, fail, remaining:attempts, until:performance.now()+60000 };
+  checkClock();
+  state.timer=setInterval(checkClock,250);
   $("#mz-riddle-q").textContent = question;
   $("#mz-riddle-fb").textContent = "";
   $("#maze-riddle").hidden = false;
@@ -67,6 +82,7 @@ export function openRiddle(solve, number = 1) {
 
 export function isRiddleOpen() { return !!state; }
 export function closeRiddle() {
+  clearInterval(state?.timer);
   state = null;
   $("#maze-riddle").hidden = true;
   $("#mz-riddle-input").blur();

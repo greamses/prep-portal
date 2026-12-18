@@ -1,3 +1,4 @@
+import {closingWalls} from "./seals.js";
 const portrait=matchMedia("(orientation: portrait) and (pointer: coarse)");
 import {immersive,onFirstPlay} from "./display.js";
 import { setupAudio, cue, footfalls } from "./audio.js";
@@ -170,6 +171,24 @@ async function start() {
   const factories = [];
   prepareHunters(world, factories);
   let section = 0, spawned = false, lastFactory;
+  function failSeal(){
+    if(scene!==world||lost||won)return;
+    lost=true;keys.clear();player.stop();hideGrace();
+    footfalls(0,Infinity);cue("gate");
+    const close=closingWalls(world,player);
+    let elapsed=0,hit=false;
+    const observer=world.onBeforeRenderObservable.add(()=>{
+      elapsed+=Math.min(engine.getDeltaTime(),80)/1000;
+      close(elapsed);
+      if(!hit&&elapsed>1.45){
+        hit=true;cue("death");playerChar?.play("death");
+      }
+      if(elapsed>2.5){
+        world.onBeforeRenderObservable.remove(observer);
+        endGame("maze-lose");
+      }
+    });
+  }
   function spawnHunter(options) {
     const make = factories.find(factory => factory !== lastFactory) || factories[0];
     enemies.spawn(make(), options);
@@ -281,7 +300,7 @@ async function start() {
           spawned = false;
           g.active = false;
           safeUntil = now + 2000;
-        }, gates.indexOf(g) + 1);
+        }, gates.indexOf(g) + 1, failSeal);
         return;
       }
     }
@@ -318,7 +337,7 @@ async function start() {
     }
     const dx = body.position.x - goalPos.x;
     const dz = body.position.z - goalPos.z;
-    if (Math.hypot(dx, dz) < CFG.cell * 0.55) {
+    if (section===gates.length && Math.hypot(dx, dz) < CFG.cell * 0.55) {
       won = true;
       keys.clear();
       player.stop();

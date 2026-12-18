@@ -155,3 +155,8 @@ body{position:fixed;inset:0}
   .stack button{padding:6px}
 }
 @media(pointer:fine) and (min-width:701px) and (min-height:511px){#stick{display:none}}
+.trial{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 10px;margin:0 0 8px;font:700 12px/1.25 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.07em;color:#f3d095;background:#130805c9;border-bottom:1px solid var(--line)}
+#gateTime{font:700 19px/1.2 monospace;color:#fff0c3}
+#stage:has(#deadline.urgent) #gateTime{color:#ff7254}
+#sentence{position:absolute;top:8%;width:100%;text-align:center;letter-spacing:.12em;font:700 clamp(16px,4vh,34px) Cinzel,Georgia,serif;color:#ffe0aa;text-transform:uppercase;text-shadow:0 2px 8px #000}
+@media(max-height:510px){.trial{margin:0;padding:2px 6px;font-size:11px}#gateTime{font-size:16px}}

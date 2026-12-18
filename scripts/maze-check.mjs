@@ -4,9 +4,12 @@ const {layout,reshuffle}=await import("../home/games/maze/adventure/layout.js");
 const {generateMaze,setWall,solutionPath}=await import("../home/games/maze/js/maze.js");
 const {chapters,randomSource}=await import("../home/games/maze/adventure/story.js");
 
-for(const {size} of chapters){
+for(const {size,puzzles} of chapters){
+  assert.equal(puzzles.length,10);
+  assert.equal(new Set(puzzles).size,10);
   for(let seed=1;seed<=100;seed++){
     const {grid,path,cuts}=layout(size,seed);
+    assert.equal(new Set(cuts).size,10);
     const old=chapters.findIndex(c=>c.size===size)+7;
     const rng=randomSource(seed);
     let first=true;

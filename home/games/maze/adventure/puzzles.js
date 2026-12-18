@@ -24,7 +24,7 @@ export function clue(kind,c){
   }
 }
 
-export function puzzle(kind,c,found,solve,leave){
+export function puzzle(kind,c,found,solve,leave,trial){
   const p=document.querySelector("#panel");
   const target=c.map(v=>v%6);
   const minutes=mod((c[0]%12)*60+c[1]%12*5-95,720);
@@ -38,7 +38,7 @@ export function puzzle(kind,c,found,solve,leave){
   const row=(items,cls)=>'<div class="hardware '+cls+'">'+items.map((name,i)=>'<button data-i="'+i+'" class="'+(selected.includes(i)?"chosen":"")+'">'+name+'</button>').join("")+'</div>';
   const mirror=[c[0]%2,c[1]%2,c[2]%2,c[3]%2];
   let wheels=[2,1,3,2],selected=[],playing=false,hint=found,joined=false;
-  let turns=0;
+  let feedback="";
   const input=()=>[...p.querySelectorAll("[data-i]")];
   const marks=(set,count)=>wheels.slice(0,count).map((w,i)=>'<button class="dial" data-i="'+i+'">'+set[w%set.length]+'</button>').join("");
   function render(){
@@ -79,11 +79,12 @@ export function puzzle(kind,c,found,solve,leave){
       case "key":task=joined?"The mould reverses the teeth. Turn each one half a revolution from its mark.":"Assemble the key from the "+locks[keyOrder[0]]+" onwards, cycling through bow, shaft, bit.";
         art=joined?marks(dirs,3):'<div class="sockets">'+selected.map(i=>locks[i]).join(" + ")+'</div>'+row(locks,"pieces");break;
     }
-    p.innerHTML='<div class="eyebrow">Seal mechanism</div><h2>'+titles[kind]+'</h2><p>'+task+'</p><div class="device">'+art+'</div><p class="small">'+(hint?clue(kind,c):"Search the nearby chest for the inscription or ask for a hint.")+'</p><small id="feedback" role="status"></small><div class="row"><button id="leave">Back</button><button id="reset">Reset</button><button id="hint">Clue</button><button class="primary" id="unlock">Unseal</button></div>';
+    const status=trial?'<div class="trial"><span>Gate '+trial.number+' / '+trial.total+'</span><time id="gateTime">'+trial.display()+'</time><span>'+trial.left()+' '+(trial.left()===1?'try':'tries')+' left</span></div>':'';
+    p.innerHTML=status+'<h2>'+titles[kind]+'</h2><p>'+task+'</p><div class="device">'+art+'</div><p class="small">'+(hint?clue(kind,c):"Search the nearby chest for the inscription or ask for a hint.")+'</p><small id="feedback" role="status">'+feedback+'</small><div class="row"><button id="leave">Back</button><button id="reset">Reset</button><button id="hint">Clue</button><button class="primary" id="unlock">Unseal</button></div>';
     const bind=(id,fn)=>{const b=p.querySelector("#"+id);if(b)b.onclick=fn};
-    bind("leave",()=>{playing=false;leave()});
+    bind("leave",()=>{playing=false;if(!trial?.expired())leave()});
     bind("hint",()=>{hint=true;render()});
-    bind("reset",()=>{selected=[];joined=false;wheels=[2,1,3,2];render()});
+    bind("reset",()=>{feedback="";selected=[];joined=false;wheels=[2,1,3,2];render()});
     bind("listen",()=>{
       if(playing||!p.isConnected)return;
       playing=true;selected=[];render();
@@ -102,7 +103,7 @@ export function puzzle(kind,c,found,solve,leave){
     }
     for(const b of input())b.onclick=()=>{
       if(playing||!p.isConnected)return;
-      turns++;
+      feedback="";
       const i=Number(b.dataset.i);
       if(kind==="key"&&!joined){
         if(i===keyOrder[selected.length])selected.push(i);else selected=[];
@@ -122,6 +123,7 @@ export function puzzle(kind,c,found,solve,leave){
       render();
     };
     bind("unlock",()=>{
+      if(playing||trial?.expired())return;
       const match=(vals,n)=>vals.every((v,i)=>wheels[i]%n===v);
       const ok={
         clock:match(time,12), skulls:selected.length===3&&selected.every((v,i)=>v===target[2-i]),
@@ -132,9 +134,15 @@ export function puzzle(kind,c,found,solve,leave){
         painting:match(target.slice(0,3).reverse(),6),key:joined&&match(teeth.map(x=>(x+2)%4),4)
       }[kind];
       if(ok){playing=false;solve()}
-      else{note(118,45,.4);p.querySelector("#feedback").textContent=turns?"The seal holds. Check each mark.":"Examine the mechanism first."}
+      else{
+        if(trial?.miss())return;
+        note(118,45,.4);
+        feedback="The seal holds. Check the inscription.";
+        render();
+      }
     });
   }
   function ring(i,delay=0){const f=[294,370,440,587][i];note(f,f,1,.32,"sine",delay);note(f*2.01,f*2,.5,.1,"sine",delay)}
   render();
+  return ()=>{playing=false};
 }

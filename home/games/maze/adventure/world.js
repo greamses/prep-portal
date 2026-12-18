@@ -24,7 +24,7 @@ export function box(scene,mat,parent,pos,size){
 
 export async function build(engine,run){
   const chapter=chapters[run.level],rng=randomSource(run.seed);
-  Object.assign(CFG,{scene:chapter.theme,cols:chapter.size,rows:chapter.size,gateCount:2,camDist:3.6});
+  Object.assign(CFG,{scene:chapter.theme,cols:chapter.size,rows:chapter.size,camDist:3.6});
   Object.assign(CFG.themes,{
     keep:{sky:"#241120",fog:"#481c2b",fogD:.058,wallTint:"#775869",ground:"#685463"},
     grass:{sky:"#aac3c5",fog:"#abb5a5",fogD:.038,wallTint:"#ac987b",ground:"#73855b"},
@@ -34,6 +34,17 @@ export async function build(engine,run){
   const scene=createScene(engine);
   const {grid,path:route}=layout(chapter.size,run.seed,run.shift);
   const info=buildMaze(scene,grid,route),path=info.path,gates=info.gates;
+  if(run.seals!==gates.length){
+    // Older saves recorded thirds of the route. Credit every gate behind
+    // the old checkpoint without moving the survivor back to the entrance.
+    const old=run.gate;
+    const distance=path.length-1;
+    run.anchor=Math.max(run.anchor||0,old?Math.round(distance*old/3)+1:0);
+    run.gate=gates.filter(g=>g.pathIndex<run.anchor).length;
+    run.defeated=run.defeated===old?run.gate:-1;
+    run.loot=run.loot.map(id=>id<2?id:id+gates.length-2);
+    run.misses=0;run.seals=gates.length;
+  }
   const lantern=new B.PointLight("lantern",new V(0,1.55,0),scene);
   lantern.diffuse=B.Color3.FromHexString(chapter.color);lantern.intensity=.95;lantern.range=6;
   if(run.level===4)scene.getLightByName("hemi").intensity=.47;
@@ -74,11 +85,11 @@ export async function build(engine,run){
     items.push(item);
 
   }
-  for(let i=0;i<2;i++){
+  for(let i=0;i<gates.length;i++){
     const index=first[i]+1, pos=point(path[index]),next=point(path[index+1]);
     const side=next.subtract(pos).normalize();
     pos.addInPlace(new V(side.z*1.07,0,-side.x*1.07));
-    chest(pos,i,i===0?(run.bow?chapter.weapon:"Medicine"):"Holy lantern");
+    chest(pos,i,i===1?"Holy lantern":i%2||!run.bow?"Medicine":chapter.weapon);
     const at=Math.max(index+1,gates[i].pathIndex-1);
     const trapPos=point(path[at]);
     const root=node("trap",trapPos);
@@ -99,10 +110,11 @@ export async function build(engine,run){
   ground.diffuseTexture=texture("stone_floor_diff");
   ground.bumpTexture=texture("stone_floor_nor_gl");ground.bumpTexture.level=.55;
   const obstacle=run.level===1||run.level===2?"dead_tree_trunk":"boulder_01";
-  const [doors,rocks]=await Promise.all(["large_castle_door",obstacle].map(name=>
+  const [doors,rocks,stoneFall]=await Promise.all(["large_castle_door",obstacle,...(obstacle==="boulder_01"?[]:["boulder_01"])].map(name=>
     B.SceneLoader.ImportMeshAsync("",rootURL,name+".glb",scene)));
   const template=doors.meshes[0],rock=rocks.meshes[0];
-  template.setEnabled(false);rock.setEnabled(false);
+  const boulder=stoneFall?.meshes[0]||rock;
+  template.setEnabled(false);rock.setEnabled(false);boulder.setEnabled(false);
   const solids=items.map(item=>({pos:item.pos,r:.61}));
   function doorway(parent,angle=0){
     const model=template.clone("gateway",parent);
@@ -124,7 +136,7 @@ export async function build(engine,run){
   const clear=new Set(hazardsLive.list.flatMap(h=>path.slice(h.index-1,h.index+3).map(k=>k.join())));
   for(const row of grid)for(const k of row){
     const pos=point([k.r,k.c]);
-    if(!pathCells.has([k.r,k.c].join())&&[k.n,k.e,k.s,k.w].filter(Boolean).length===3&&items.length<9){
+    if(!pathCells.has([k.r,k.c].join())&&[k.n,k.e,k.s,k.w].filter(Boolean).length===3&&items.length<gates.length+7){
       chest(pos,items.length,items.length%2||!run.bow?"Medicine":"Arrows");
       solids.push({pos,r:.61});continue;
     }
@@ -187,5 +199,5 @@ export async function build(engine,run){
     }
   }
   batch(walls,true);
-  return {hazardsLive,prop,scene,grid,info,path,gates,first,items,traps,lantern,portal,ring,chunks};
+  return {hazardsLive,boulder,prop,scene,grid,info,path,gates,first,items,traps,lantern,portal,ring,chunks};
 }

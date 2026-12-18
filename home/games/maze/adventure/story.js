@@ -1,3 +1,4 @@
+import {gateCount} from "../js/seals.js";
 export const chapters = [
   {
     title:"The Awakening", theme:"dungeon", size:23, color:"#ec8a42",
@@ -35,6 +36,12 @@ export const chapters = [
     puzzles:["painting","key"], hunters:["pumpkin","warrok"], fragment:"Crown", weapon:"Archery supplies", trap:"fire"
   }
 ];
+// Start each chapter with its own two mechanisms, then cycle through
+// the other four pairs so each seal has a different puzzle.
+const mechanisms=chapters.flatMap(c=>c.puzzles);
+chapters.forEach((chapter,i)=>{
+  chapter.puzzles=mechanisms.slice(2*i).concat(mechanisms.slice(0,2*i));
+});
 export const endings=[
   ["Break the pact","At dawn, two strangers emerge from the ruins. You cannot recall her name. She takes your hand and, together, you walk toward the village."],
   ["Keep the flame","You take the crown. The seven walk free as human beings. Every winter Medea returns with two bowls of soup, and you remember everything."]
@@ -45,7 +52,7 @@ export function randomSource(seed) {
 }
 
 export function fresh(level=0,seed=Math.floor(Math.random()*4294967296)){
-  return {level,seed,gate:0,health:100,heals:2,arrows:6,loot:[],notes:[],weapon:"Recurve",hero:"Erika",bow:true};
+  return {level,seed,seals:gateCount,misses:0,gate:0,health:100,heals:2,arrows:6,loot:[],notes:[],weapon:"Recurve",hero:"Erika",bow:true};
 }
 const key="last-light-v1";
 export function readBook(){
