@@ -455,6 +455,8 @@
         if (b && typeof b.onchange === 'function') b.onchange({ type: 'grammar_check' });
       });
       entry.waiters.clear();
+      // the Preview shows the AI's word suggestions (sentence-marks.js)
+      if (typeof updatePreview === 'function') try { updatePreview(); } catch (e) { /* panel not ready */ }
     });
   }
 
@@ -564,7 +566,14 @@
     return s.num;
   }
 
+  /** The AI's answer for this text if it has already come back (never asks). */
+  function cachedVerdict(text) {
+    const c = cache.get(norm(text));
+    return c && c.status === 'done' ? c.result : null;
+  }
+
   window.GrammarCheck = {
+    cachedVerdict,
     inflect, numberFor, subjectInfo, verbInfo, concord,
     sentenceRules, sentenceWarnings, fragmentWarning, clauseConcord, applyConcordFix,
     aiVerdict, recheck,

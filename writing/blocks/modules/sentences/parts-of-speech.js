@@ -33,15 +33,19 @@
       
       updateShape_: function() {
         const mode = this.getFieldValue('MODE');
-        if (this.getInput('CUSTOM_INPUT')) this.removeInput('CUSTOM_INPUT');
         const dropInput = this.getInput('DROP_INPUT');
         
+        // runs more than once per mode change (validator + onchange): an
+        // existing slot is kept, or the word already in it would fall out
         if (mode === 'custom') {
           if (dropInput) dropInput.setVisible(false);
-          this.appendValueInput('CUSTOM_INPUT')
-            .setCheck('ENG_WORD')
-            .appendField('value');
+          if (!this.getInput('CUSTOM_INPUT')) {
+            this.appendValueInput('CUSTOM_INPUT')
+              .setCheck('ENG_WORD')
+              .appendField('value');
+          }
         } else {
+          if (this.getInput('CUSTOM_INPUT')) this.removeInput('CUSTOM_INPUT');
           if (dropInput) dropInput.setVisible(true);
         }
         this.render();

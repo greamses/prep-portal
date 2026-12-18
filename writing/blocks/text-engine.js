@@ -594,9 +594,11 @@ function generatePreviewHTML() {
 
   if (!sentencesText && !paragraphsText && !compText) return '';
 
-  const sentenceHTML = sentencesText
-    ? sentencesText.split('\n').filter(Boolean).map(s => `<span class="sentence">${s.trim()}</span>`).join(' ')
-    : '';
+  // coloured parts + word suggestions with tick/cross (sentence-marks.js)
+  const marks = window.SentenceMarks;
+  const sentenceHTML = !sentencesText ? ''
+    : marks ? marks.sentencesHTML(workspaceSentences)
+    : sentencesText.split('\n').filter(Boolean).map(s => `<span class="sentence">${s.trim()}</span>`).join(' ');
   const paraHTML = paragraphsText
     ? paragraphsText.split('\n').filter(Boolean).map(p => `<div class="paragraph">${p.trim()}</div>`).join('\n')
     : '';
@@ -613,12 +615,14 @@ body{ font-family:Georgia,'Times New Roman',serif; max-width:640px; margin:40px 
 .section-label{ font-family:'JetBrains Mono',monospace; font-size:0.6rem; text-transform:uppercase; letter-spacing:0.12em; color:#bbb; border-bottom:1px solid #eee; padding-bottom:6px; margin:28px 0 14px; }
 .sentence{ margin-right:4px; }
 .paragraph{ text-indent:2.5em; margin-bottom:18px; }
+${marks ? marks.CSS : ''}
 </style>
 </head>
 <body>
 ${sentenceHTML ? `<div class="section-label">Sentences</div><div class="sentences-block">${sentenceHTML}</div>` : ''}
 ${paraHTML ? `<div class="section-label">Paragraphs</div>${paraHTML}` : ''}
 ${compHTML ? `<div class="section-label">Full Text</div>${compHTML}` : ''}
+${marks ? marks.SCRIPT : ''}
 </body>
 </html>`;
 }
