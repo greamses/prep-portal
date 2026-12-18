@@ -60,15 +60,15 @@ export function createMaps(k) {
     $("picture").classList.remove("is-waiting");
   }
 
+  /* a project on the shelf: a card with the picture of it finished, like the blog's cards */
+  const card = (id, title, does) => `<button type="button" class="pp-plain pp-receipt pj-card" data-project="${id}" aria-label="${title}" data-tip="${does.replace(/"/g, "")}"><span class="pp-receipt__paper pj-card__paper"><img src="img/projects/${id}.jpg" alt="" width="600" height="414" loading="lazy" /><b>${title}</b></span></button>`;
   const key = (id, icon, name, on, more = "") => `<button type="button" class="pp-plain cb-pview" ${id} aria-label="${name}" data-tip="${name}"${on === undefined ? "" : ` aria-pressed="${on}"`}${more}>${icon(18)}</button>`;
   function draw() {
     const p = now(), box = $("card");
     document.querySelector(".cb").classList.toggle("has-map", !!p);
     if (!p) {
-      box.innerHTML = `<p>Build anything you like with the tools and parts on the left. Or pick a picture map for your grade.</p>
-        <div class="mk-grades" role="group" aria-label="Grades">${GRADES.map((g) => `<button type="button" class="pp-plain mk-grade" data-grade="${g.id}" aria-pressed="${g.id === grade}" aria-label="Grades ${g.name.replace("–", " to ")}">${g.name}</button>`).join("")}</div>
-        <p class="mk-about"><b>Grades ${GRADES.find((g) => g.id === grade).name}.</b> ${GRADES.find((g) => g.id === grade).about}.</p>
-        <div class="mk-shelf">${PROJECTS.filter((q) => q.grade === grade).map((q) => `<div class="mk-slot"><button type="button" class="pp-plain mk-project" data-project="${q.id}" aria-label="${q.title}" data-tip="${q.does}">${q.svg}</button><span aria-hidden="true">${q.title}</span></div>`).join("")}</div>`;
+      box.innerHTML = `<div class="mk-grades" role="group" aria-label="Grades">${GRADES.map((g) => `<button type="button" class="pp-plain mk-grade" data-grade="${g.id}" aria-pressed="${g.id === grade}" aria-label="Grades ${g.name.replace("–", " to ")}">${g.name}</button>`).join("")}</div>
+        <div class="mk-shelf">${PROJECTS.filter((q) => q.grade === grade).map((q) => card(q.id, q.title, q.does)).join("")}</div>`;
       return;
     }
     const b = looker(k.world(), p.pieces), ticks = p.steps.map((s) => !!s.done(b)), n = Math.min(at.get(p.id) ?? Math.max(0, ticks.indexOf(false)), p.steps.length - 1), st = p.steps[n], all = ticks.every(Boolean);
@@ -76,7 +76,6 @@ export function createMaps(k) {
     const waiting = `<div class="mk-picture is-waiting" id="picture" data-tip="Tap to see it big"></div>`;
     box.innerHTML = `<div class="cb-pcard">
       <div class="cb-pcard__top"><button type="button" class="pp-plain cb-pback" id="pback" aria-label="All the picture maps" data-tip="All the picture maps">${UI.chevronLeft(20)}</button><h3>${p.title}</h3></div>
-      <p><b>Grades ${GRADES.find((g) => g.id === p.grade).name}.</b> ${p.does}</p>
       <div class="cb-pviews" role="group" aria-label="How to show it">${key('data-pview="map"', UI.layers, "Picture map: every part and where it goes", view === "map")}${key('data-pview="cards"', UI.shapes, "The card pieces to cut", view === "cards")}${key('data-pview="photo"', UI.image, "Picture of it finished", view === "photo")}${key('data-pview="guide"', UI.steps, "Build it one picture at a time", view === "guide")}</div>
       ${view === "map" ? `${waiting}<ol class="mk-legend">${p.map.map((m) => `<li><b>${m.name}.</b> ${m.where}</li>`).join("")}</ol>` : ""}
       ${view === "photo" ? `${waiting}<p>You need card, ${p.needs}.</p>` : ""}
@@ -85,7 +84,7 @@ export function createMaps(k) {
         <p class="cb-gstep"><b>${n + 1} of ${p.steps.length}</b>${ticks[n] ? `<span class="cb-gok">${UI.check(14)} done on your bench</span>` : ""}</p>
         <p class="cb-gwords">${st.under ? "Underneath: work with it on its back. " : ""}${st.say}</p>${best(st.say) ? `<p class="mk-best">${best(st.say)}</p>` : ""}
         <div class="cb-gnav">${key('data-gstep="-1"', UI.chevronLeft, "The one before", undefined, n ? "" : " disabled")}<span class="cb-gdots" aria-hidden="true">${ticks.map((d, i) => `<i class="${i === n ? "is-at" : ""}${d ? " is-done" : ""}"></i>`).join("")}</span>${key('data-gstep="1"', UI.chevronRight, "The next one", undefined, n < p.steps.length - 1 ? "" : " disabled")}</div></div>` : ""}
-      <div class="cb-pstate${all ? " is-done" : ""}"><p>${all ? "Built, and it works. Save it in your folders to keep it." : "Change anything you like: yours does not have to match."}</p></div>
+      ${all ? `<div class="cb-pstate is-done"><p>Built, and it works. Save it in your folders to keep it.</p></div>` : ""}
     </div>`;
     if (view === "map") show(p, "map", `${p.title}, pulled apart, with its parts numbered`);
     if (view === "photo") show(p, "whole", `${p.title}, finished`);

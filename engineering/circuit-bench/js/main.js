@@ -1682,7 +1682,7 @@ function drawProjects() {
   const box = $("projects");
   const pj = theProject();
   if (!pj) {
-    const list = (some) => `<div class="cb-plist">${some.map((x) => `<button type="button" class="pp-plain cb-project${done.has(`pj:${x.id}`) ? " is-done" : ""}" data-project="${x.id}">${x.title}</button>`).join("")}</div>`;
+    const list = (some) => `<div class="cb-plist">${some.map((x) => `<button type="button" class="pp-plain pp-receipt pj-card${done.has(`pj:${x.id}`) ? " is-done" : ""}" data-project="${x.id}" aria-label="${x.title}${done.has(`pj:${x.id}`) ? ", built" : ""}" data-tip="${(x.does || x.title).replace(/"/g, "")}"><span class="pp-receipt__paper pj-card__paper"><img src="img/projects/${x.id}.jpg" alt="" width="1000" height="600" loading="lazy" /><b>${x.title}</b>${done.has(`pj:${x.id}`) ? `<i class="pj-card__done">${UI.check(14)}</i>` : ""}</span></button>`).join("")}</div>`;
     box.innerHTML = `<div class="cb-pgroups" role="group" aria-label="Which projects">${[["battery", "Battery"], ["uno", "Arduino"]].map(([k, name]) => `<button type="button" class="pp-plain cb-pgroup" data-pgroup="${k}" aria-pressed="${pgroup === k}">${name}</button>`).join("")}</div>${list(pgroup === "uno" ? ARDUINO : PROJECTS)}`;
     return;
   }
@@ -1698,7 +1698,6 @@ function drawProjects() {
   const built = done.has(`pj:${pj.id}`);
   box.innerHTML = `<div class="cb-pcard">
     <div class="cb-pcard__top"><button type="button" class="pp-plain cb-pback" id="pback" aria-label="All the projects" data-tip="All the projects">${UI.chevronLeft(20)}</button><h3>${pj.title}</h3></div>
-    <p>${pj.does}</p>
     <div class="cb-pviews" role="group" aria-label="How to show it">
       <button type="button" class="pp-plain cb-pview" data-pview="circuit" aria-pressed="${pview === "circuit"}" aria-label="Circuit diagram" data-tip="Circuit diagram">${UI.circuit(18)}</button>
       <button type="button" class="pp-plain cb-pview" data-pview="photo" aria-pressed="${pview === "photo"}" aria-label="Picture of it built on the board" data-tip="Picture of it built on the board">${UI.image(18)}</button>

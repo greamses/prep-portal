@@ -292,7 +292,7 @@ const WELL = {
 const CLIMBER = {
   id: "climber", grade: "7", tag: "truck", title: "Hill tractor", does: "Gears of 8 and 40 teeth: five turns of the motor for one of the wheels. Slow, and strong enough for 400 g uphill.",
   svg: svg(`<path d="M0 39L48 27v13H0z" fill="#b2ce9a"/><g transform="rotate(-14 24 24)">` + box(9, 10, 18, 12) + box(28, 13, 11, 9, L) + box(7, 22, 34, 4) + wheel(14, 28, 7) + wheel(35, 28, 7) + "</g>"),
-  pieces: { chassis: { name: "Chassis", plan: { w: 17, d: 6.4 } }, bed: { name: "Load bed", plan: { w: 10, d: 6, h: 2.2, net: true } }, wheels: { name: "Wheels", plan: { r: 2.8, two: true }, count: 4 } },
+  pieces: { chassis: { name: "Chassis", plan: { w: 17, d: 6.4 } }, bed: { name: "Load bed", plan: { w: 10, d: 5.4, h: 2.2, net: true } }, wheels: { name: "Wheels", plan: { r: 2.8, two: true }, count: 4 } },
   needs: "2 straws, 2 skewers, 4 rubber bands for tyres, a motor, gears with 8 and 40 teeth, a battery, a switch and 3 wires",
   model() {
     const P = this.pieces, a = 2.81, y = a + 0.45, gap = Math.sqrt(2.4 ** 2 - 0.72 ** 2), on = (n, x, z) => round(`wheel${n}`, P.wheels.plan, [x, a, z], { tyre: true });
@@ -301,15 +301,15 @@ const CLIMBER = {
       part("motor", "motor", [-5.5 + gap, y - 1.17, 1], FLIP), part("small", "gear8", [-5.5 + gap, y - 1.17, 3.5]), part("big", "gear40", [-5.5, a, 3.5]), part("battery", "battery", [1.6, y - 0.931, -0.5], FLIP), part("switch", "switch", [1.6, y - 0.431, 2], FLIP), ...three("motor", "r", "k"),
     ], ["straw0 > chassis", "straw1 > chassis", "motor # chassis", "battery > chassis", "switch > chassis", "bed > chassis"]);
   },
-  map: [{ of: "chassis", name: "Chassis", where: "A flat piece, 17 by 6.4 cm." }, { of: "straw1", name: "2 straws", where: "Glued underneath, 5.5 cm each way from the middle." }, { of: "axle1", name: "2 skewers", where: "Through the straws, free to turn." }, { of: "wheel2", name: "4 wheels", where: "Rounds of 2.8 cm with rubber bands. They have to be bigger than the big gear." }, { of: "motor", name: "Motor", where: "Screwed on underneath, ahead of the back axle." }, { of: "small", name: "Gear, 8 teeth", where: "On the motor's shaft." }, { of: "big", name: "Gear, 40 teeth", where: "On the back axle, meeting the small one." }, { of: "battery", name: "Battery", where: "Underneath, in the middle." }, { of: "switch", name: "Switch", where: "Beside the battery." }, { of: "bed", name: "Load bed", where: "On top, a little behind the middle." }],
+  map: [{ of: "chassis", name: "Chassis", where: "A flat piece, 17 by 6.4 cm." }, { of: "straw1", name: "2 straws", where: "Glued underneath, 5.5 cm each way from the middle." }, { of: "axle1", name: "2 skewers", where: "Through the straws, free to turn." }, { of: "wheel2", name: "4 wheels", where: "Rounds of 2.8 cm with rubber bands. They have to be bigger than the big gear." }, { of: "motor", name: "Motor", where: "Screwed on underneath, ahead of the back axle." }, { of: "small", name: "Gear, 8 teeth", where: "On the motor's shaft." }, { of: "big", name: "Gear, 40 teeth", where: "On the back axle, clear of the chassis, meeting the small one." }, { of: "battery", name: "Battery", where: "Underneath, in the middle." }, { of: "switch", name: "Switch", where: "Beside the battery." }, { of: "bed", name: "Load bed", where: "On top, a little toward the motor's end." }],
   steps: [
     { say: "Cut the chassis, 17 by 6.4 cm. Glue a straw across it 5.5 cm each way from the middle.", under: true, show: ["chassis", "straw0", "straw1"], done: (b) => b.fixed("straw", "chassis", "glue") > 1 },
     { say: "Slide a skewer through each straw. Cut four rounds of 2.8 cm, punch them, give each a rubber band and push them on.", under: true, show: ["axle0", "axle1", "wheel0", "wheel1", "wheel2", "wheel3"], done: (b) => b.on("wheels", "skewer") > 3 && b.tyres() > 3 },
-    { say: "Push the 40-tooth gear onto the back axle, just inside the wheel.", under: true, show: ["big"], done: (b) => b.on("gear40", "skewer") > 0 },
+    { say: "Push the 40-tooth gear onto the back axle, between the wheel and the edge of the chassis. It must not touch the card, or it cannot turn.", under: true, show: ["big"], done: (b) => b.on("gear40", "skewer") > 0 },
     { say: "Push the 8-tooth gear onto the motor's shaft. Put the motor where the two gears meet, and screw it down.", under: true, show: ["motor", "small"], done: (b) => b.on("gear8", "motor") > 0 && b.fixed("motor", "chassis") > 0 && b.meet() },
     { say: "Glue the battery and the switch to the middle of the chassis.", under: true, show: ["battery", "switch"], done: (b) => b.fixed("battery", "chassis") > 0 && b.fixed("switch", "chassis") > 0 },
     { say: WIRES, under: true, show: ["w1", "w2", "w3"], done: (b) => b.wired(3) },
-    { say: "Turn it over onto its wheels. Cut and fold the load bed and glue it on top.", show: ["bed"], done: (b) => b.folded("bed") && b.fixed("bed", "chassis") > 0 },
+    { say: "Turn it over onto its wheels. Cut and fold the load bed and glue it on top, a little toward the motor's end.", show: ["bed"], done: (b) => b.folded("bed") && b.fixed("bed", "chassis") > 0 },
     last("Drive it over every hurdle. Then put four blocks in the bed and do it again for gold.", "truck"),
   ],
 };

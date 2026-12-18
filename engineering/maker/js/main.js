@@ -508,9 +508,17 @@ function inBox(e, not) {
 
 /* ── carrying ── */
 const cm = (v) => `${Math.round(Math.abs(v) * 10) / 10} cm`;
+/* a wheel or gear on an axle that is held in place slides along it, or off it: the axle stays,
+   even when the axle is resting on that wheel (as it is on a truck built upside down) */
+function slidesOn(t) {
+  const rods = threaded(state), r = rods.find((q) => q.on === t.id && q.how === "grip"), rod = r && of(r.rod);
+  if (!rod || rod.id === t.id) return null;
+  const held = rods.some((q) => q.rod === rod.id && q.how === "free") || state.joints.some((j) => j.k !== "bolt" && (j.a === rod.id || j.b === rod.id));
+  return held && !state.joints.some((j) => [j.a, j.b].includes(t.id) && [j.a, j.b].includes(rod.id)) ? rod.id : null;
+}
 function lift(t, e, at) { // pick a thing up, with everything that goes with it
   before();
-  const set = along(state, t.id);
+  const rod = slidesOn(t), set = rod ? along({ ...state, items: state.items.filter((x) => x.id !== rod) }, t.id) : along(state, t.id);
   return { carry: t, set, home: set.map((x) => ({ p: x.p, q: x.q })), off: at ? sub(t.p, at) : [0, 0, 0] };
 }
 function carryTo(d, e, last = false) {

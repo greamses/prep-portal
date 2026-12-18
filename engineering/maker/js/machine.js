@@ -5,7 +5,7 @@
    Lengths are centimetres, masses kilograms, forces newtons. */
 import { simulate, setSupplies } from "../../circuit-bench/js/circuit.js";
 import { CARD } from "./cut.js";
-import { KINDS, add, along, dot, extent, facesOf, holesOf, inside, into, lowest, massOf, meshes, overPulley, roundOf, sub, threaded, turn, unit, whole } from "./world.js";
+import { KINDS, add, along, dot, extent, facesOf, holesOf, inside, into, lowest, massOf, meshes, overPulley, roundOf, sub, threaded, touch, turn, unit, whole } from "./world.js";
 import { cart, lamp, stand } from "./plain.js";
 import { drone, robot } from "./robotics.js";
 import { holds, isTape, kept, peeled } from "./tapes.js";
@@ -87,9 +87,18 @@ export function study(w) {
   const motors = things.filter((t) => t.kind === "motor"), live = motors.map((m) => ({ id: m.id, ...judge(w, m.id), ...train(w, A, m.id) }));
   const board = (make) => make(w, A, (t) => isBoxed(w, things, t));
   const k = { hull, isBoxed, roundOf, flow, spots: placesOf }, rolls = () => { const t = truck(w, A, live); return t?.type === "truck" && !motors.length ? { ...cart(w, t, k), round: roundOf } : t; };
-  return board(robot) || board(drone) || winch(w, A, live) || rolls() || (!motors.length && (lamp(w, k) || (!lying(things) && stand(w, k)))) || (motors.length ? { type: "motor", A, why: live.filter((m) => m.why).map((m) => m.why).concat(why), motors: live } : { type: null, why: [things.some((t) => roundOf(t) && t.piece.holes.length) ? "Nothing can roll yet. Wheels go on an axle, and the axle turns in a straw that is glued to something." : things.length < 3 ? "There is not much here to try out yet." : "Nothing here moves by itself. Wheels on axles will roll, and a motor with a battery will turn things."] });
+  const found = board(robot) || board(drone) || winch(w, A, live) || rolls() || (!motors.length && (lamp(w, k) || (!lying(things) && stand(w, k)))) || (motors.length ? { type: "motor", A, why: live.filter((m) => m.why).map((m) => m.why).concat(why), motors: live } : { type: null, why: [things.some((t) => roundOf(t) && t.piece.holes.length) ? "Nothing can roll yet. Wheels go on an axle, and the axle turns in a straw that is glued to something." : things.length < 3 ? "There is not much here to try out yet." : "Nothing here moves by itself. Wheels on axles will roll, and a motor with a battery will turn things."] });
+  const jam = found && (found.type === "truck" || found.type === "motor") && rubs(w, A, live);
+  if (jam) found.why = [...found.why, jam];
+  return found;
 }
 
+/* a gear that the motor turns, cutting into card that does not turn with it, cannot go round */
+function rubs(w, A, live) {
+  for (const m of live) for (const [b] of m.speed) for (const g of (A.bodies.get(b) || []).filter((t) => KINDS[t.kind].teeth))
+    for (const c of w.items) if (c.kind === "card" && c.p && A.find(c.id) !== b && touch(g, c, -0.05).length) return `The gear with ${KINDS[g.kind].teeth} teeth runs into the ${c.piece.faces.length > 1 ? "folded card" : "piece of card"}, so it cannot turn. Slide it along its axle until it is clear of the card.`;
+  return null;
+}
 /* rounds with a hole lying about, on no axle: somebody is on the way to wheels */
 const lying = (things) => things.some((t) => roundOf(t) && t.piece.holes.length) && things.some((t) => t.kind === "skewer" || t.kind === "straw");
 const placesOf = (t) => corners(t).length && (t.kind === "card" ? footing(t) : corners(t).map(([x, z]) => [x, lowest([t]), z]));

@@ -5,16 +5,11 @@
 .cb-key[hidden] { display: none; }
 .cb-part[aria-pressed="true"] { background: #fde68a; }
 @media (max-width: 759px) { .cb.is-driving .cb-key { width: 2rem; } }
-.mk-shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem 0.45rem; margin-bottom: 0.9rem; }
-.mk-slot { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-.mk-slot span { font: 600 0.68rem/1.25 "JetBrains Mono", monospace; text-align: center; overflow-wrap: anywhere; }
-.mk-project { width: 100%; min-width: 0; height: 3.4rem; padding: 0.3rem; }
+.mk-shelf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem 0.55rem; margin-bottom: 0.9rem; }
 .mk-grades { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 0.5rem; }
 .mk-grade { min-width: 0; height: 2.2rem; padding: 0; border: 0; background: rgba(42, 39, 35, 0.07); color: var(--ink); font: 700 0.78rem "JetBrains Mono", monospace; letter-spacing: 0; }
 .mk-grade:hover { background: rgba(42, 39, 35, 0.14); }
 .mk-grade[aria-pressed="true"] { background: #fde68a; }
-.mk-card .mk-about { margin-bottom: 0.6rem; }
-.mk-project svg { display: block; width: 100%; height: 100%; }
 .mk-keys { display: contents; }
 .mk-keys .cb-key { touch-action: none; user-select: none; -webkit-user-select: none; }
 .mk-keys .cb-key:disabled { opacity: 0.35; }

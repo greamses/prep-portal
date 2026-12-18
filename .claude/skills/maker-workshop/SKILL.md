@@ -37,3 +37,12 @@ A FREE bench (rebuilt 2026-12-14 at the user's word: "We can use tools from ther
 - One unit is a centimetre. Everything runs by the clock, not by the frame. Sounds are made on the spot. The hand's CC BY credit must stay on the page.
 - On localhost `window.__maker` gives the state, `study()` and `onScreen()` for browser tests.
 - Saved through My projects, key "maker-workshop". Saves from before v3 are refused with a message (the user did not want the old work kept).
+
+## Project cards (picker) and the truck builds by hand
+- The picker shows `.pj-card` receipt cards (style in circuit-bench/style.css, shared with the Circuit Bench list) with `engineering/maker/img/projects/<id>.jpg`. These are SAVED pictures of each model's "photo" view (600x414 JPEG on the frame colour #f4ede0). When a model changes, or a project is added, retake its picture from the page's photo view.
+- The project card shows no description lines: the card's tooltip carries `does`.
+- Built by hand from an empty bench (Dec 2026): the truck (badge) and the hill tractor (badge, and gold with 4 blocks on the bed floor). The lessons from those builds:
+  - A wheel or gear on a held axle must slide without pulling the axle along with it: `slidesOn()` in main.js `lift`.
+  - A gear the motor turns that touches card on another body is caught by `rubs()` in machine.js.
+  - A load bed must leave room beside the big gear. The beds are 5.4 cm wide on the 6.4 cm chassis; at 6 cm, a bed set 0.2 cm off centre sat on the gear.
+  - A block stacked above the bed walls is "only lying there" and falls off on the bumps. That is right.

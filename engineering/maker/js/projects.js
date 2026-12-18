@@ -12,7 +12,7 @@ import { holds } from "./tapes.js";
 
 const truckPieces = {
   chassis: { name: "Chassis", plan: { w: 17, d: 6.4 } },
-  bed: { name: "Load bed", plan: { w: 9.4, d: 6, h: 2.6, net: true } },
+  bed: { name: "Load bed", plan: { w: 9.4, d: 5.4, h: 2.6, net: true } },
   cab: { name: "Cab", plan: { w: 4.6, d: 6, h: 4.8, net: true } },
   wheels: { name: "Wheels", plan: { r: 1.9, two: true }, count: 4 },
 };
@@ -78,7 +78,7 @@ const TRUCK = {
       joints: [
         ...["straw0", "straw1"].map((s) => ({ a: s, b: "chassis", k: "glue", at: [[0, 0.28, -2], [0, 0.28, 0], [0, 0.28, 2]] })),
         { a: "motor", b: "chassis", k: "screw", at: [[0, -0.9, 1.72], [0, -0.9, -2.07]] }, { a: "battery", b: "chassis", k: "glue", at: [[2, -0.75, 0], [-1.6, -0.75, 0]] }, { a: "switch", b: "chassis", k: "glue", at: [[0.8, -0.3, 0]] },
-        { a: "bed", b: "chassis", k: "glue", at: [[-4, -0.15, -2.6], [4, -0.15, -2.6], [-4, -0.15, 2.6], [4, -0.15, 2.6]] }, { a: "cab", b: "chassis", k: "glue", at: [[-2.2, 4.8, -2.8], [2.2, 4.8, -2.8], [-2.2, 4.8, 2.8], [2.2, 4.8, 2.8]] },
+        { a: "bed", b: "chassis", k: "glue", at: [[-4, -0.15, -2.3], [4, -0.15, -2.3], [-4, -0.15, 2.3], [4, -0.15, 2.3]] }, { a: "cab", b: "chassis", k: "glue", at: [[-2.2, 4.8, -2.8], [2.2, 4.8, -2.8], [-2.2, 4.8, 2.8], [2.2, 4.8, 2.8]] },
       ],
     };
   },
@@ -91,23 +91,23 @@ const TRUCK = {
     { of: "wheel2", name: "4 wheels", where: "Rounds of 1.9 cm, a hole in the middle, a rubber band for a tyre." },
     { of: "motor", name: "Motor", where: "Screwed on underneath, beside the back axle, its shaft along it." },
     { of: "small", name: "Gear, 8 teeth", where: "On the end of the motor's shaft." },
-    { of: "big", name: "Gear, 24 teeth", where: "On the back axle, meeting the small one." },
+    { of: "big", name: "Gear, 24 teeth", where: "On the back axle, clear of the chassis, meeting the small one." },
     { of: "battery", name: "Battery", where: "Glued underneath, in the middle." },
     { of: "switch", name: "Switch", where: "Beside the battery." },
-    { of: "bed", name: "Load bed", where: "On top, 3.5 cm behind the middle." },
-    { of: "cab", name: "Cab", where: "On top, open side down, 5.5 cm ahead of the middle." },
+    { of: "bed", name: "Load bed", where: "On top, 3.5 cm from the middle, at the motor's end." },
+    { of: "cab", name: "Cab", where: "On top, open side down, 5.5 cm from the middle, away from the motor." },
   ],
   steps: [
     { say: "Cut the chassis: a rectangle 17 by 6.4 cm. Lay it on the table.", show: ["chassis"], done: (b) => b.n("chassis") > 0 },
     { say: "Lay a straw across it 5.5 cm each way from the middle. Put two or three blobs of glue along each one.", under: true, show: ["straw0", "straw1"], done: (b) => b.fixed("straw", "chassis", "glue") > 1 },
     { say: "Slide a skewer through each straw. No glue here: they have to turn.", under: true, show: ["axle0", "axle1"], done: (b) => b.in("skewer", "straw") > 1 },
     { say: "Cut four rounds with a radius of 1.9 cm. Punch each one in the middle, stretch a rubber band round it, and push it onto the end of an axle.", under: true, show: ["wheel0", "wheel1", "wheel2", "wheel3"], done: (b) => b.on("wheels", "skewer") > 3 && b.tyres() > 3 },
-    { say: "Push the 24-tooth gear onto the back axle, just inside the wheel.", under: true, show: ["big"], done: (b) => b.on("gear24", "skewer") > 0 },
+    { say: "Push the 24-tooth gear onto the back axle, between the wheel and the edge of the chassis. It must not touch the card, or it cannot turn.", under: true, show: ["big"], done: (b) => b.on("gear24", "skewer") > 0 },
     { say: "Push the 8-tooth gear onto the motor's shaft. Put the motor beside the back axle, where the two gears meet, and screw it down.", under: true, show: ["motor", "small"], done: (b) => b.on("gear8", "motor") > 0 && b.fixed("motor", "chassis") > 0 && b.meet() },
     { say: "Glue the battery and the switch to the middle of the chassis.", under: true, show: ["battery", "switch"], done: (b) => b.fixed("battery", "chassis") > 0 && b.fixed("switch", "chassis") > 0 },
     { say: "Strip both ends of three wires. Join the battery's + to the switch, the switch to the motor's red tag, and the motor's black tag back to the battery's −.", under: true, show: ["w1", "w2", "w3"], done: (b) => b.wired(3) },
-    { say: "Turn the truck over onto its wheels. Cut the load bed, fold its four sides up, and glue it on 3.5 cm behind the middle.", show: ["bed"], done: (b) => b.folded("bed") && b.fixed("bed", "chassis") > 0 },
-    { say: "Cut and fold the cab. Tip it over so that its open side is down, and glue it on 5.5 cm ahead of the middle.", show: ["cab"], done: (b) => b.folded("cab") && b.fixed("cab", "chassis") > 0 },
+    { say: "Turn the truck over onto its wheels. Cut the load bed, fold its four sides up, and glue it on 3.5 cm from the middle, toward the end with the motor under it.", show: ["bed"], done: (b) => b.folded("bed") && b.fixed("bed", "chassis") > 0 },
+    { say: "Cut and fold the cab. Tip it over so that its open side is down, and glue it on 5.5 cm from the middle, at the other end from the motor.", show: ["cab"], done: (b) => b.folded("cab") && b.fixed("cab", "chassis") > 0 },
     { say: "Press the play key, turn the truck's own key and drive it over every hurdle to the finish.", show: [], done: (b) => b.done("truck") },
   ],
 };

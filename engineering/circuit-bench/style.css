@@ -80,11 +80,17 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
 .cb-challenges { list-style: none; margin: 0; padding: 0; }
 /* the projects: a list of things to make, then one of them with its circuit diagram */
 .cb-projects { margin: 0 0 1rem; }
-.cb-plist { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; }
-.cb-project { position: relative; padding: 0.45rem 0.5rem 0.45rem 1.5rem; border: 0; text-align: left; font: 600 0.74rem/1.3 var(--font-mono); color: var(--ink); background: rgba(42, 39, 35, 0.06); }
-.cb-project:hover, .cb-project:focus-visible { background: rgba(111, 183, 232, 0.3); }
-.cb-project::before { content: ""; position: absolute; left: 0.45rem; top: 0.6rem; width: 0.6rem; height: 0.6rem; border: 2px solid var(--ink); box-sizing: border-box; }
-.cb-project.is-done::before { border-color: #5fbf6b; background: #5fbf6b; }
+.cb-plist { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem 0.55rem; }
+/* a project to pick: a receipt card with the picture of it finished on top, as the blog's cards are
+   (shared with the Maker Workshop, which loads this sheet) */
+.pj-card.pp-receipt { display: block; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--ink); text-align: left; cursor: pointer; transition: transform 0.2s ease, filter 0.2s ease; }
+.pj-card.pp-receipt:hover, .pj-card.pp-receipt:focus-visible { transform: translateY(-3px); filter: drop-shadow(0 10px 18px rgba(42, 39, 35, 0.2)); }
+.pj-card__paper { position: relative; display: flex; flex-direction: column; gap: 0.45rem; height: 100%; padding: 0.75rem 1rem 0.85rem; }
+.pj-card__paper img { display: block; width: 100%; height: auto; aspect-ratio: 600 / 414; object-fit: cover; border: 1px solid rgba(42, 39, 35, 0.12); background: #f4ede0; }
+.pj-card__paper b { font: 700 0.7rem/1.3 var(--font-display, "Unbounded", sans-serif); overflow-wrap: anywhere; }
+.pj-card__done { position: absolute; top: 1.05rem; right: 1.3rem; display: grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: #5fbf6b; color: #fff; }
+.pj-card.is-done .pj-card__paper { --pp-paper: color-mix(in srgb, #c8f0c0 22%, var(--bg, #fbf7ef)); }
+@media (prefers-reduced-motion: reduce) { .pj-card.pp-receipt { transition: none; } .pj-card.pp-receipt:hover { transform: none; } }
 .cb-pgroups { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem; margin: 0 0 0.5rem; }
 .cb-pgroup { padding: 0.45rem 0.5rem; border: 0; font: 700 0.76rem/1.3 var(--font-mono); color: var(--ink); background: none; }
 .cb-pgroup[aria-pressed="true"] { background: #fde68a; }
