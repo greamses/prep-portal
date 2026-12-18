@@ -6,7 +6,7 @@ import { $ } from "../../shared/shell.js";
 import { SHEET, check, perfect } from "./draft.js";
 import { faces, ringDist } from "./cuts.js";
 import { WAYS, merge } from "./merge.js";
-import { arc3, away, bounds, catches, closed, cornered, crossed, dimLine, dimSide, dist, freehand, gripped, grips, hit, mirrored, moved, offset, outline, r3, rect, resized, sizes, strokes, trimAt, turned } from "./cad.js";
+import { arc3, away, bounds, catches, closed, cornered, crossed, dimLine, dimSide, dist, freehand, gripped, grips, handlesOf, hit, mirrored, moved, offset, outline, r3, rect, resized, sizes, strokes, trimAt, turned } from "./cad.js";
 
 const INK = "#2a2723", BLUE = "#1c6fd1", RED = "#d62828", GOLD = "#f2b705", PICKED = "#b06a00", FOLD = BLUE;
 const icon = (inner) => (size) => `<svg viewBox="0 0 24 24" width="${size}" height="${size}" aria-hidden="true">${inner}</svg>`;
@@ -22,7 +22,7 @@ const TOOLS = [
   ["circle", "Circle", "c", icon(`<circle cx="12" cy="12" r="8.6" fill="#bfe3c0" stroke="${INK}" stroke-width="2.6"/>${knob(12, 12, INK, 1.8)}`), "Press the middle, then the edge. Or type the radius and press Enter."],
   ["arc", "Arc", "a", icon(curve("M4 18A9.4 9.4 0 0 1 20 18") + knob(4, 18) + knob(20, 18) + knob(12, 8.6, RED, 2.4)), "Press the two ends, then the place it should bulge through."],
   ["curve", "Curve", "s", icon(curve("M3.6 16C7 5 11 6 12.4 12S17 20 20.4 8") + knob(3.6, 16) + knob(20.4, 8)), "Press the places the curve goes through. Press the last one again to stop, or the first one to close it."],
-  ["pen", "Pen", "p", icon(`<path d="M12 2.2l6.6 9.4L12 21.8 5.4 11.6z" fill="${INK}"/><path d="M12 9.4v7.4" stroke="#fffdf8" stroke-width="1.6"/><circle cx="12" cy="9.2" r="2" fill="#fffdf8"/>`), "Press for each corner. Press and drag to pull out a smooth bend. Press the first point to close the shape, or the last one again (or Enter) to stop."],
+  ["pen", "Pen", "p", icon(`<path d="M12 2.2l6.6 9.4L12 21.8 5.4 11.6z" fill="${INK}"/><path d="M12 9.4v7.4" stroke="#fffdf8" stroke-width="1.6"/><circle cx="12" cy="9.2" r="2" fill="#fffdf8"/>`), "Press for each corner. Press and drag to pull out a smooth bend. Press the first point to close the shape, or the last one again (or Enter) to stop. Afterwards, choose it with the arrow to drag its points and handles; double-press a point to make it a corner or a bend."],
   ["pencil", "Pencil: free hand", "w", icon(`<path d="M4 20l1.4-5L15.6 4.8l3.6 3.6L9 18.6z" fill="${GOLD}"/><path d="M4 20l1.4-5 3.6 3.6z" fill="${INK}"/><path d="M15.6 4.8l1.6-1.6 3.6 3.6-1.6 1.6z" fill="${RED}"/>`), "Draw as you would on paper. Come back to where you began and the shape closes."],
   ["dot", "Middle of a hole", "h", icon(`${bar(12, 2.6, 12, 21.4, INK, 2)}${bar(2.6, 12, 21.4, 12, INK, 2)}${knob(12, 12, RED, 3.6)}`), "Press where a hole is to be punched. The punch finds this mark."],
   ["dim", "Write a size", "d", icon(bar(4, 4, 4, 20, INK, 2.2) + bar(20, 4, 20, 20, INK, 2.2) + bar(7, 12, 17, 12, BLUE, 2.2) + `<path d="M5.4 12l4.4-3.4v6.8zM18.6 12l-4.4-3.4v6.8z" fill="${BLUE}"/>`), "Press two places to measure between, then where the size should be written."],
@@ -147,17 +147,24 @@ export function createBoard(k) {
     down = { node: nodes.length - 1, x: e.clientX, y: e.clientY };
     k.keys(); draw();
   }
+  /* what the pen drew: its points and handles are kept, to be moved again with the arrow tool */
   function penShape(list, ring) {
     if (list.length < 2) return null;
-    if (list.every((n) => !n.h)) return list.length === 2 && !ring ? { t: "line", p: list.map((n) => n.p) } : { t: "poly", p: list.map((n) => n.p), ...(ring ? { ring } : {}) };
-    const out = [], m = list.length, bend = (a, b) => { // one stretch: a's handle out, and b's handle in (the same, turned round)
-      const p0 = a.p, p1 = a.h ? [p0[0] + a.h[0], p0[1] + a.h[1]] : p0, p3 = b.p, p2 = b.h ? [p3[0] - b.h[0], p3[1] - b.h[1]] : p3;
-      for (let i = 0; i < 16; i++) { const t = i / 16, u = 1 - t; out.push([0, 1].map((x) => r3(u * u * u * p0[x] + 3 * u * u * t * p1[x] + 3 * u * t * t * p2[x] + t * t * t * p3[x]))); }
-    };
-    for (let i = 0; i < (ring ? m : m - 1); i++) bend(list[i], list[(i + 1) % m]);
-    if (!ring) out.push(list[m - 1].p);
-    return { t: "free", p: out, ...(ring ? { ring } : {}) };
+    if (list.length === 2 && !ring && list.every((n) => !n.h)) return { t: "line", p: list.map((n) => n.p) };
+    return { t: "bez", p: list.map((n) => R(n.p)), hd: list.map((n) => (n.h ? R([n.p[0] + n.h[0], n.p[1] + n.h[1]]) : null)), ...(ring ? { ring } : {}) };
   }
+  /* double-press a point of a pen shape: a corner becomes a smooth bend, and a bend a corner */
+  svg.addEventListener("dblclick", (e) => {
+    const one = tool === "pick" && chosen.size === 1 ? picks()[0] : null, at = [...chosen][0];
+    if (one?.t !== "bez") return;
+    const p = place(e), i = one.p.findIndex((q) => dist(q, p) < slackOf(e) * 1.5);
+    if (i < 0) return;
+    const n = one.p.length, a = one.p[i], before = one.p[(i + n - 1) % n], after = one.p[(i + 1) % n], first = !one.ring && i === 0, last = !one.ring && i === n - 1;
+    const u = first ? [after[0] - a[0], after[1] - a[1]] : last ? [a[0] - before[0], a[1] - before[1]] : [after[0] - before[0], after[1] - before[1]], L = Math.hypot(...u) || 1, reach = dist(a, after === a ? before : after) / 3 || 1;
+    const hd = one.hd.map((h, k) => (k !== i ? h : h ? null : R([a[0] + (u[0] / L) * reach, a[1] + (u[1] / L) * reach])));
+    commit(list().map((q, k) => (k === at ? { ...one, hd } : q)), [at]);
+    k.say(hd[i] ? "A smooth bend now. Drag its blue handles to shape it." : "A sharp corner now.", "good");
+  });
   function penDone(ring) { const s = penShape(nodes, ring); nodes = []; done(s); }
   const let_go = () => { locked = Object.fromEntries(Object.entries(locked).filter(([q]) => STAYS.includes(q))); };
   function stop() { pts = []; nodes = []; trial = null; let_go(); fields(); }
@@ -452,7 +459,11 @@ export function createBoard(k) {
     for (const q of wrong) { const [x, y] = X(q); out.push(`<circle cx="${x}" cy="${y}" r="4" fill="${RED}"/>`); }
     if (chosen.size === 1 && tool === "pick") {
       const i = [...chosen][0], s = trial?.at?.get(i) || list()[i];
-      if (s) { out.push(label(s)); for (const g of grips(s)) { const [x, y] = X(g); out.push(`<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" fill="#fffdf8" stroke="${PICKED}" stroke-width="2"/>`); } }
+      if (s?.t === "bez") { // the pen's points, and the handles of its bends
+        const n = s.p.length;
+        handlesOf(s).forEach(([k], m) => { const [x, y] = X(s.p[k]), [hx, hy] = X(grips(s)[n + m]); out.push(`<path d="M${x} ${y}L${hx} ${hy}" stroke="${BLUE}" stroke-width="1.4"/><circle cx="${hx}" cy="${hy}" r="4" fill="${BLUE}"/>`); });
+        s.p.forEach((q) => { const [x, y] = X(q); out.push(`<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" fill="#fffdf8" stroke="${PICKED}" stroke-width="2"/>`); });
+      } else if (s) { out.push(label(s)); for (const g of grips(s)) { const [x, y] = X(g); out.push(`<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" fill="#fffdf8" stroke="${PICKED}" stroke-width="2"/>`); } }
     }
     if (trial?.gone) out.push(`<path d="${path(trial.gone)}" fill="none" stroke="${RED}" stroke-width="5" stroke-linecap="round" opacity="0.75"/>`);
     if (trial?.spot) { const [x, y] = X(trial.spot); out.push(`<circle cx="${x}" cy="${y}" r="9" fill="none" stroke="${RED}" stroke-width="2.4"/>`); }

@@ -9,6 +9,9 @@
      { t: "arc", c, r, a, s }                    from the angle a, round by s
      { t: "curve", p, ring }                     smooth, through its points
      { t: "free", p, ring }                      drawn by hand
+     { t: "bez", p, hd, ring }                   drawn with the pen: its points, and where each one's
+                                                 handle points out to (null for a corner); the handle
+                                                 in is the same, turned round
      { t: "dot", c }                             a mark, for the middle of a hole
      { t: "dim", p: [a, b], o }                  a size written on the plan, o to the side
    and fold: true on one that is to be folded along and not cut. */
@@ -58,6 +61,17 @@ function smooth(p, ring) {
   out.push(ring ? p[0].slice(0, 2) : p[n - 1].slice(0, 2));
   return out;
 }
+/* the pen's line: straight from corner to corner, bent where a point has a handle */
+const handleIn = (s, i) => (s.hd?.[i] ? [2 * s.p[i][0] - s.hd[i][0], 2 * s.p[i][1] - s.hd[i][1]] : s.p[i]);
+function bezier(s) {
+  const n = s.p.length, out = [];
+  for (let i = 0; i < (s.ring ? n : n - 1); i++) {
+    const j = (i + 1) % n, a = s.p[i], b = s.p[j], p1 = s.hd?.[i] || a, p2 = handleIn(s, j), k = s.hd?.[i] || s.hd?.[j] ? 24 : 1;
+    for (let m = 0; m < k; m++) { const t = m / k, u = 1 - t; out.push([0, 1].map((x) => u * u * u * a[x] + 3 * u * u * t * p1[x] + 3 * u * t * t * p2[x] + t * t * t * b[x])); }
+  }
+  out.push((s.ring ? s.p[0] : s.p[n - 1]).slice(0, 2));
+  return out;
+}
 /** Points along a shape; a closed one ends where it began. */
 export function outline(s) {
   if (s.t === "dot" || s.t === "dim") return s.t === "dot" ? [s.c] : s.p;
@@ -66,6 +80,7 @@ export function outline(s) {
   if (s.t === "arc") { const n = Math.max(6, Math.ceil(Math.abs(s.s) / 0.065)); return Array.from({ length: n + 1 }, (_, i) => at(s.c, s.r, s.a + (s.s * i) / n)); }
   if (s.t === "curve") return smooth(s.p, s.ring);
   if (s.t === "free") return s.ring ? [...s.p, s.p[0]] : s.p;
+  if (s.t === "bez") return bezier(s);
   if (s.t === "ngon") { const p = ngonPoints(s); return [...p, p[0]]; }
   const out = [];
   for (const q of explode(s)) for (const p of outline(q)) if (!out.length || dist(p, out[out.length - 1]) > 1e-4) out.push(p);
@@ -86,6 +101,7 @@ export function catches(s) {
   if (s.t === "dim") return [];
   if (s.t === "circle") return [{ p: s.c, n: "middle of the circle" }, ...[0, 1, 2, 3].map((k) => ({ p: at(s.c, s.r, (k * Math.PI) / 2), n: "edge of the circle" }))];
   if (s.t === "arc") return [{ p: at(s.c, s.r, s.a), n: "end" }, { p: at(s.c, s.r, s.a + s.s), n: "end" }, { p: s.c, n: "middle of the arc" }];
+  if (s.t === "bez") return s.p.map((p) => ({ p: p.slice(0, 2), n: "point" }));
   if (s.t === "curve" || s.t === "free") return s.ring ? [] : [{ p: s.p[0], n: "end" }, { p: s.p[s.p.length - 1], n: "end" }];
   const q = s.t === "ngon" ? ngonPoints(s) : s.p, ring = closed(s), out = q.map((p) => ({ p: p.slice(0, 2), n: s.t === "line" ? "end" : "corner" }));
   q.forEach((p, i) => { if (i < q.length - 1 || ring) out.push({ p: mid(p, q[(i + 1) % q.length]), n: "halfway" }); });
@@ -134,6 +150,7 @@ function through(s, f, turned = 0, flip = false) {
   const q = { ...s }, g = (p) => [...R(f(p)), ...(p[2] ? [p[2]] : [])];
   if (s.p) q.p = s.p.map(g);
   if (s.c) q.c = g(s.c);
+  if (s.hd) q.hd = s.hd.map((h) => h && R(f(h)));
   if (s.a !== undefined) { q.a = flip ? turned - s.a : s.a + turned; if (flip && s.s !== undefined) q.s = -s.s; }
   if (flip && s.o !== undefined) q.o = -s.o;
   return q;
@@ -175,9 +192,18 @@ export function grips(s) {
   if (s.t === "arc") return [at(s.c, s.r, s.a), at(s.c, s.r, s.a + s.s / 2), at(s.c, s.r, s.a + s.s)];
   if (s.t === "ngon") return ngonPoints(s);
   if (s.t === "dim") return [...s.p, mid(...dimLine(s).line)];
+  if (s.t === "bez") return [...s.p.map((p) => p.slice(0, 2)), ...handlesOf(s).map(([i, out]) => (out ? s.hd[i] : handleIn(s, i)))];
   return s.t === "dot" || s.t === "free" ? [] : s.p.map((p) => p.slice(0, 2));
 }
+/** The pen's handles, in the order grips() gives them after its points: [point, out (or in)] */
+export const handlesOf = (s) => s.p.flatMap((_, i) => (s.hd?.[i] ? [[i, true], [i, false]] : []));
 export function gripped(s, i, p) {
+  if (s.t === "bez") { // a point brings its handle with it; a handle turns, and its other half with it
+    const n = s.p.length;
+    if (i < n) { const d = sub(p, s.p[i]); return { ...s, p: s.p.map((q, k) => (k === i ? R(p) : q)), hd: s.hd.map((h, k) => (k === i && h ? R(plus(h, d)) : h)) }; }
+    const [k, out] = handlesOf(s)[i - n], a = s.p[k];
+    return { ...s, hd: s.hd.map((h, m) => (m === k ? R(out ? p : [2 * a[0] - p[0], 2 * a[1] - p[1]]) : h)) };
+  }
   if (s.t === "circle") return { ...s, r: r3(Math.max(0.1, dist(s.c, p))) };
   if (s.t === "ngon") return { ...s, r: r3(Math.max(0.1, dist(s.c, p))), a: angle(s.c, p) - (i * TAU) / s.n };
   if (s.t === "arc") { const g = grips(s); g[i] = p; const q = arc3(g[0], g[2], g[1]); return q?.t === "arc" ? { ...s, ...q } : s; }
@@ -241,7 +267,7 @@ export function trimAt(shapes, p, near) {
 export function offset(s, d, p) {
   if (s.t === "circle" || s.t === "ngon" || s.t === "arc") { const out = s.t === "ngon" ? !within(ngonPoints(s), p) : dist(s.c, p) > s.r, k = s.t === "ngon" ? d / Math.cos(Math.PI / s.n) : d, r = r3(s.r + (out ? k : -k)); return r > 0.05 ? { ...s, r } : null; }
   if (s.t === "dot" || s.t === "dim") return null;
-  const ring = closed(s), q = s.t === "curve" ? outline(s).slice(0, ring ? -1 : undefined) : s.p, n = q.length, near = nearest(ring ? [...q, q[0]] : q, p);
+  const ring = closed(s), bent = s.t === "curve" || s.t === "bez", q = bent ? outline(s).slice(0, ring ? -1 : undefined) : s.p, n = q.length, near = nearest(ring ? [...q, q[0]] : q, p);
   // which side of the nearest bit it is on
   let w = 0, side = 1;
   for (let i = 1; i <= (ring ? n : n - 1); i++) { const a = q[i - 1], b = q[i % n], L = dist(a, b); if (near.s <= w + L + 1e-9) { side = Math.sign((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) || 1; break; } w += L; }
@@ -251,8 +277,9 @@ export function offset(s, d, p) {
     return [...R(plus(v, m, d / k)), ...(bend > 0.02 ? [r3(bend)] : [])];
   });
   // a closed shape that has been turned inside out has nothing left in it
-  if (ring) { const turn = (l) => l.reduce((a, v, i) => { const b = l[(i + 1) % n]; return a + v[0] * b[1] - b[0] * v[1]; }, 0); if (turn(out) * turn(q) <= 0 || out.some((v, i) => { const a = sub(q[(i + 1) % n], q[i]), b = sub(out[(i + 1) % n], v); return s.t !== "free" && s.t !== "curve" && a[0] * b[0] + a[1] * b[1] < 0; })) return null; }
-  return { ...s, t: s.t === "curve" ? "free" : s.t, p: out };
+  if (ring) { const turn = (l) => l.reduce((a, v, i) => { const b = l[(i + 1) % n]; return a + v[0] * b[1] - b[0] * v[1]; }, 0); if (turn(out) * turn(q) <= 0 || out.some((v, i) => { const a = sub(q[(i + 1) % n], q[i]), b = sub(out[(i + 1) % n], v); return s.t !== "free" && !bent && a[0] * b[0] + a[1] * b[1] < 0; })) return null; }
+  const { hd, ...rest } = s; void hd;
+  return { ...rest, t: bent ? "free" : s.t, p: out };
 }
 /** Round the corner nearest p: the shapes with it done, or null. Two lines that meet there become one shape. */
 export function cornered(shapes, p, r, near) {
