@@ -23,6 +23,7 @@ export function createAdventure(ui){
   const perf=budget(engine,canvas),map=initMinimap($("map"));
   let mode="closed",world,run,player,guide,foes,fight,episode;
   let now=0,elapsed=0,last=0,alertUntil=0,shieldUntil=0,nextMap=0,action,doorState;
+  let opening=null;
   let pending=false,spawned=-1,bossDown=false,clock=0;
   const input=controls({active:()=>mode==="live",act,pause});
   $("pause").onclick=()=>pause();
@@ -64,7 +65,7 @@ export function createAdventure(ui){
     else fight.act(kind,heavy);
   }
   function close(){
-    mode="closed";input.reset();
+    mode="closed";opening=null;input.reset();
     world?.scene.dispose();world=null;player=guide=foes=fight=action=null;
     $("hud").hidden=true;$("stats").hidden=true;$("stage").style.setProperty("--pain",0);
     mix(1,Infinity,0,false);
@@ -81,13 +82,17 @@ export function createAdventure(ui){
     }
     const startIndex=first[run.gate];
     doorState=run.gate?"sealed":"shut";
-    const hero=await loadCharacter(scene,true);
+    const [hero,motion]=await Promise.all([loadCharacter(scene,true),
+      fetch(new URL("./rigs/swordplay.json",import.meta.url)).then(response=>{
+        if(!response.ok)throw Error("Sword animation unavailable");
+        return response.json();
+      })]);
     world.hero=hero;
     player=createPlayer(scene,canvas,run.gate?point(path[startIndex]):info.startPos,hero,grid,info.entrance,
       ()=>doorState==="lifting"?"shut":doorState);
     if(run.gate)player.face(heading(point(path[startIndex]),point(path[startIndex+1])));
     foes=createEnemies(scene,grid,{returnLimit:14,speed:.043+run.level*.002});
-    fight=combat(scene,player,run,foes,notify,world.prop);
+    fight=combat(scene,player,run,foes,notify,world.prop,motion);
     function bringGuide(){
       loadGuide(scene,true).then(rig=>{
         if(scene.isDisposed)return;
@@ -138,7 +143,48 @@ export function createAdventure(ui){
     }finally{if(world===current)pending=false}
   }
   function loot(item){
-    item.open();run.loot.push(item.id);fx("loot");
+    if(mode!=="live"||run.loot.includes(item.id)||fight.s.roll||fight.s.swing)return;
+    mode="opening";clock=0;action=null;input.reset();player.stop();
+    $("hud").hidden=true;
+    const B=window.BABYLON,{scene}=world;
+    const pos=player.body.position;
+    const angle=range(pos,item.pos)>.2?heading(pos,item.pos):player.cam.rotation.y;
+    item.root.rotation.y=angle;
+    item.coins.setEnabled(true);
+    const camera=new B.FreeCamera("cofferDetail",item.pos.clone(),scene);
+    camera.minZ=.025;camera.fov=.93;
+    const glow=new B.PointLight("treasure",item.pos.add(new B.Vector3(0,.53,0)),scene);
+    glow.diffuse=new B.Color3(1,.58,.18);glow.intensity=0;glow.range=2;glow.renderPriority=10;
+    scene.activeCamera=camera;
+    // Keep nearby actors out of the close-up, including the held equipment.
+    const actors=[player.model,guide?.holder,...foes.enemies.map(e=>e.mesh)].filter(Boolean);
+    const hidden=actors.filter(a=>a.isEnabled());
+    for(const actor of hidden)actor.setEnabled(false);
+    fight.s.opening=true;
+    opening={item,camera,glow,angle,hidden};
+    fx("latch");
+  }
+  function animateChest(dt){
+    const {item,camera,glow,angle,hidden}=opening;
+    const before=clock;clock+=dt;
+    if(before<.19&&clock>=.19)fx("hinge");
+    if(before<.94&&clock>=.94)fx("loot");
+    const t=Math.max(0,Math.min(1,(clock-.19)/.77));
+    const k=t*t*(3-2*t);
+    item.hinge.rotation.x=k*1.91+.065*Math.sin(Math.PI*4*t)*t;
+    item.coins.position.y=k*.155;
+    glow.intensity=k*(2.1+.14*Math.sin(15*clock));
+    const d=1.48-.34*k;
+    camera.position.set(item.pos.x-d*Math.sin(angle),1.15+.57*k,item.pos.z-d*Math.cos(angle));
+    camera.setTarget(item.pos.add(new window.BABYLON.Vector3(0,.41+.12*k,0)));
+    if(clock<1.57)return;
+    world.scene.activeCamera=player.cam;
+    camera.dispose();glow.dispose();
+    for(const actor of hidden)actor.setEnabled(true);
+    fight.s.opening=false;opening=null;
+    $("hud").hidden=false;
+    mode="live";shieldUntil=Math.max(shieldUntil,now+700);
+    item.open();run.loot.push(item.id);
     if(item.id<2)run.notes.push(item.id);
     if(item.reward==="Medicine")run.heals++;
     else if(item.reward==="Holy lantern")run.lantern=true;
@@ -188,6 +234,7 @@ export function createAdventure(ui){
   function update(dt){
     const pos=player.body.position;
     const {scene,info,lantern,portal,ring,chunks,traps}=world;
+    if(mode==="opening"){animateChest(dt);return}
     if(mode==="ending"){
       clock+=dt;
       const k=Math.min(1,clock/1.8);
@@ -259,7 +306,7 @@ export function createAdventure(ui){
     }
   }
   engine.runRenderLoop(()=>{
-    if(document.hidden||!world||!["live","fallen","ending"].includes(mode))return;
+    if(document.hidden||!world||!["live","fallen","ending","opening"].includes(mode))return;
     const t=performance.now();
     if(!perf.frame(t))return;
     const dt=Math.max(.001,Math.min(.08,(t-last)/1000));last=t;

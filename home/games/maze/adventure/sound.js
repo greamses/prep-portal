@@ -54,6 +54,8 @@ export function fx(kind){
     case "hit":note(165,31,.32,.55,"triangle");note(1400,65,.3,.5,"noise");break;
     case "warn":note(200,60,.9,.3,"triangle");break;
     case "gate":note(800,80,1,.52,"noise");note(110,35,.95,.2,"triangle");break;
+    case "latch":note(1850,560,.1,.32,"noise");note(470,116,.21,.26,"triangle",.06);break;
+    case "hinge":note(143,57,.73,.16,"triangle");note(880,226,.69,.16,"noise");note(152,43,.25,.4,"triangle",.72);break;
     case "loot":for(const [i,f] of [392,587,784].entries())note(f,f,.74,.14,"sine",i*.11);break;
     case "win":for(const [i,f] of [294,349,440,587,880].entries())note(f,f,2,.15,"sine",i*.22);break;
   }

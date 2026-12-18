@@ -2,36 +2,22 @@ import {V,range} from "./world.js";
 import {fx} from "./sound.js";
 const B=window.BABYLON;
 
-// Time, torso turn, upper arm direction, elbow-to-wrist direction and
-// blade direction. The edge crosses the target at 50% of each strike.
-const cuts=[
-  [0,0,.39,-.9,.28,.2,-.26,1,.34,.83,.54],
-  [.29,.74,.95,.17,.03,.15,.84,.62,.24,1,-.76],
-  [.39,.45,.8,.05,.54,.58,.43,.86,1,.64,.02],
-  [.5,-.22,.25,-.33,.89,-.15,.03,1,-.05,-.08,1],
-  [.66,-.72,-.56,-.66,.55,-.84,-.26,.58,-.98,-.41,.1],
-  [.78,-.52,-.37,-.89,.33,-.77,-.3,.73,-.74,-.14,.54],
-  [1,0,.39,-.9,.28,.2,-.26,1,.34,.83,.54]
-];
-const overhead=[
-  cuts[0],[.32,.33,.43,.88,.28,-.18,.95,-.16,-.14,.62,-1],
-  [.42,.21,.42,.54,.83,-.14,.73,.8,-.1,1,.42],
-  [.5,-.09,.27,-.21,1,-.23,.07,1,-.09,-.05,1],
-  [.65,-.34,.25,-.82,.69,-.25,-.41,1,-.17,-.89,.64],
-  [.77,-.26,.3,-.89,.54,-.24,-.38,1,-.14,-.65,.78],cuts.at(-1)
-];
-function sample(keys,t){
-  let i=1;
-  while(i<keys.length-1&&keys[i][0]<t)i++;
-  const a=keys[i-1],b=keys[i],u=(t-a[0])/(b[0]-a[0]);
-  const k=u+.68*u*(1-u)*(2*u-1);
-  return a.map((v,j)=>v+(b[j]-v)*k);
+// CMU Graphics Lab motion capture 02_07, retargeted offline by maze-mocap.py.
+// Store signed 16-bit components and unpack each clip only once per scene.
+function unpack(motion,nodes){
+  const joints=motion.bones.map(name=>nodes.get(name));
+  return motion.clips.map(({frames})=>frames.map(frame=>{
+    const values=frame.map(n=>n/32767);
+    return {edge:V.FromArray(values,values.length-3),
+      rotations:joints.map((joint,i)=>[joint,B.Quaternion.FromArray(values,4*i).normalize()])};
+  }));
 }
 
 // Aim each bone in its own coordinates after the Mixamo pose is evaluated.
 // The inverse matrix includes the handedness and unit scale of the imported rig.
-function kit(scene,player,run,state,prop){
+function kit(scene,player,run,state,prop,motion){
   const nodes=new Map(player.model.getDescendants().map(n=>[n.name.replace(/^.*:/,""),n]));
+  const clips=unpack(motion,nodes);
   const weapon=new B.TransformNode("blade",scene),shield=new B.TransformNode("shield",scene);
   const blade=prop("sabre",weapon),axe=prop("hatchet",weapon);
   prop("hilt",weapon);prop("buckler",shield);
@@ -50,47 +36,52 @@ function kit(scene,player,run,state,prop){
     joint.computeWorldMatrix(true);
   }
   scene.onBeforeAnimationsObservable.add(()=>{
-    for(const [n,q] of restored)n.rotationQuaternion.copyFrom(q);
-    restored.length=0;
+    // Unwind grip and aim corrections before restoring the base animation.
+    while(restored.length){
+      const [joint,q]=restored.pop();
+      joint.rotationQuaternion.copyFrom(q);
+    }
   });
   scene.onAfterAnimationsObservable.add(()=>{
     const yaw=player.body.rotation.y, f=new V(Math.sin(yaw),0,Math.cos(yaw)),r=new V(f.z,0,-f.x);
     const dir=(x,y,z)=>r.scale(x).add(f.scale(z)).add(new V(0,y,0));
     const swing=state.swing, t=swing?1-swing.left/swing.duration:0;
-    const high=swing?.heavy||state.combo===3;
-    const pose=sample(high?overhead:cuts,t);
-    const side=!high&&state.combo===2?-1:1;
-    const arc=Math.min(1,t*5,(1-t)*4);
-    const twist=pose[1]*side;
-    for(const [name,weight] of [["Spine",.43],["Spine1",.37],["Spine2",.2],["Neck",-.6]]){
-      const joint=nodes.get(name);
-      if(!joint?.rotationQuaternion||!swing)continue;
-      const q=joint.rotationQuaternion.clone();
-      restored.push([joint,q]);
-      const axis=V.TransformNormal(V.Up(),joint.computeWorldMatrix(true).clone().invert()).normalize();
-      joint.rotationQuaternion.copyFrom(q.multiply(rot.RotationAxis(axis,twist*weight)));
-      joint.computeWorldMatrix(true);
+    const ramp=Math.min(1,t/.24,(1-t)/.24);
+    const weight=ramp*ramp*(3-2*ramp);
+    let edge=dir(.34,.83,.54).normalize();
+    if(swing){
+      const clip=clips[swing.index],frame=t*(clip.length-1);
+      const a=clip[Math.floor(frame)],b=clip[Math.ceil(frame)],u=frame%1;
+      for(let i=0;i<a.rotations.length;i++){
+        const [joint,qa]=a.rotations[i];
+        if(!joint?.rotationQuaternion)continue;
+        const base=joint.rotationQuaternion.clone();
+        restored.push([joint,base]);
+        const target=rot.Slerp(qa,b.rotations[i][1],u);
+        rot.SlerpToRef(base,target,weight,joint.rotationQuaternion);
+      }
+      const v=V.Lerp(a.edge,b.edge,u);
+      edge=V.Lerp(edge,dir(v.x,v.y,v.z),weight).normalize();
     }
     const guard=state.block?1:0;
     tumble.rotation.x=state.roll>0?(1-state.roll/.52)*Math.PI*2:0;
     tumble.position.y=state.roll>0?-.23*Math.sin(Math.PI*state.roll/.52):0;
-    const visible=run.health>0&&!state.roll;
+    const visible=run.health>0&&!state.roll&&!state.opening;
     weapon.setEnabled(visible);shield.setEnabled(visible);
     if(!visible)return;
     player.body.computeWorldMatrix(true);tumble.computeWorldMatrix(true);
     player.model.computeWorldMatrix(true);
-    const vector=i=>dir(pose[i]*(1+(side-1)*arc),pose[i+1],pose[i+2]);
-    aim("RightArm","RightForeArm",vector(2),.72+.28*arc);
-    aim("RightForeArm","RightHand",vector(5),.84+.16*arc);
-    aim("LeftArm","LeftForeArm",dir(-.4,-1+guard,.18+guard),.62+.38*guard);
-    aim("LeftForeArm","LeftHand",dir(-.22+guard*.97,-.34+guard,1),.66+.34*guard);
+    aim("RightArm","RightForeArm",dir(.39,-.9,.28),.72*(1-weight));
+    aim("RightForeArm","RightHand",dir(.2,-.26,1),.84*(1-weight));
+    aim("LeftArm","LeftForeArm",dir(-.4,-1+guard,.18+guard),(.62+.38*guard)*(1-weight));
+    aim("LeftForeArm","LeftHand",dir(-.22+guard*.97,-.34+guard,1),(.66+.34*guard)*(1-weight));
     for(const [parent,hand] of [[shield,"LeftHand"],[weapon,"RightHand"]]){
       const bone=nodes.get(hand);
       if(bone){bone.computeWorldMatrix(true);parent.position.copyFrom(bone.getAbsolutePosition())}
     }
     shield.position.addInPlace(dir(-.06,0,.14));
     shield.rotation.y=yaw-(1-guard)*1.1;
-    const edge=vector(8).normalize();
+
     // The grip crosses the palm from the little finger to the index finger.
     // Anchor it to the animated knuckles so wrist motion cannot open a gap.
     const hand=nodes.get("RightHand"),middle=nodes.get("RightHandMiddle1");
@@ -112,7 +103,30 @@ function kit(scene,player,run,state,prop){
           joint.rotationQuaternion.copyFrom(rot.RotationAxis(V.Right(),i===2?1.28:.86));
         }
       }
-    }else weapon.position.addInPlace(vector(5).normalize().scale(.065));
+    }
+    if(weight>0){
+      const left=nodes.get("LeftHand"),elbow=nodes.get("LeftForeArm");
+      // Preserve the recorded blade path. The runner's upper arms are shorter
+      // than the performer's, so solve the support arm back onto the grip.
+      const target=weapon.position.add(edge.scale(.115));
+      for(let iteration=0;iteration<3;iteration++){
+        for(const joint of [elbow,nodes.get("LeftArm")]){
+          const inverse=joint.computeWorldMatrix(true).clone().invert();
+          left.computeWorldMatrix(true);
+          const from=V.TransformCoordinates(left.getAbsolutePosition(),inverse).normalize();
+          const to=V.TransformCoordinates(target,inverse).normalize();
+          const delta=rot.FromUnitVectorsToRef(from,to,new rot());
+          const q=joint.rotationQuaternion.clone();
+          restored.push([joint,q]);
+          rot.SlerpToRef(q,q.multiply(delta),weight*.75,joint.rotationQuaternion);
+        }
+      }
+      left.computeWorldMatrix(true);
+      weapon.position.addInPlace(edge.scale(weight*.075));
+      shield.position.copyFrom(V.Lerp(shield.position,
+        V.Lerp(left.getAbsolutePosition(),elbow.getAbsolutePosition(),.53).add(dir(-.125,0,0)),weight));
+      shield.rotation.y-=weight*.43;
+    }
     weapon.rotationQuaternion=rot.FromUnitVectorsToRef(V.Up(),edge,new rot());
     axe.isVisible=run.weapon.includes("axe");
     blade.scaling.y=run.weapon==="Dagger"?.52:1;
@@ -121,9 +135,9 @@ function kit(scene,player,run,state,prop){
   });
 }
 
-export function combat(scene,player,run,foes,notify,prop){
+export function combat(scene,player,run,foes,notify,prop,motion){
   const s={energy:100,roll:0,combo:0,block:false,swing:null,invincible:0,flash:0,light:0};
-  kit(scene,player,run,s,prop);
+  kit(scene,player,run,s,prop,motion);
   let nextCombo=0,guardWindow=0,regen=0,exhausted=false;
   const spend=n=>{
     if(s.energy<n){notify("Catch your breath");return false}
@@ -168,8 +182,9 @@ export function combat(scene,player,run,foes,notify,prop){
     }
     if(action==="hit"&&spend(heavy?29:12)){
       s.combo=nextCombo>0?s.combo%3+1:1;
-      const duration=heavy?.88:s.combo===3?.76:.62;
-      s.swing={heavy,duration,left:duration,landed:false};nextCombo=duration+.52;
+      const index=heavy?2:s.combo-1;
+      const duration=heavy?.89:index===2?.83:.64;
+      s.swing={index,impact:motion.clips[index].impact,heavy,duration,left:duration,landed:false};nextCombo=duration+.52;
     }
   }
   // Keep the strike committed until the cutting edge clears its target.
@@ -191,7 +206,8 @@ export function combat(scene,player,run,foes,notify,prop){
     if(s.roll){
       if(Math.hypot(input.x,input.y)<.1)input.y=1;
       input.speed=6.4;
-    }else if(block||s.swing)input.speed=1.55;
+    }else if(s.swing)input.speed=0;
+    else if(block)input.speed=1.55;
     else if(exhausted)input.speed=3.35;
     else if(input.run||input.stickMag>.85){
       if(Math.hypot(input.x,input.y)>.1){s.energy=Math.max(0,s.energy-12*dt);regen=.45}
@@ -202,7 +218,7 @@ export function combat(scene,player,run,foes,notify,prop){
     if(s.swing){
       const a=s.swing;a.left-=dt;
       if(!a.sound&&a.left<a.duration*.64){a.sound=true;fx("slash")}
-      if(!a.landed&&a.left<=a.duration*.5){
+      if(!a.landed&&a.left<=a.duration*(1-a.impact)){
         a.landed=true;
         const yaw=player.body.rotation.y;
         const ahead=e&&(e.mesh.position.x-pos.x)*Math.sin(yaw)+(e.mesh.position.z-pos.z)*Math.cos(yaw);

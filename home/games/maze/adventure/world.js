@@ -52,13 +52,23 @@ export async function build(engine,run){
     mesh.parent=parent;mesh.material=mat;mesh.isPickable=false;
     mesh.setEnabled(true);return mesh;
   }
+  const gold=material(scene,"old gold","#ffdc88",.76);
+  gold.specularColor=new B.Color3(1,.87,.5);
   const items=[],traps=[],decor=[];
   const first=[0,...gates.map(g=>g.pathIndex+1)];
   const pathCells=new Set(path.map(a=>a.join()));
   function chest(pos,id,reward){
     const root=node("coffer",pos);
     prop("coffer",root,leather);
-    const item={id,reward,pos,root,open(){root.setEnabled(false)}};
+    const hinge=node("hinge",new V(0,.46,.31));
+    hinge.parent=root;
+    const lid=prop("lid",hinge,leather);
+    lid.position.set(0,-.46,-.31);
+    const coins=prop("treasure",root,gold);
+    coins.setEnabled(false);
+    const item={id,reward,pos,root,hinge,coins,open(){
+      hinge.rotation.x=1.91;coins.setEnabled(false);
+    }};
     if(run.loot.includes(id))item.open();
     items.push(item);
   }

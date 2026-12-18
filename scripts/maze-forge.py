@@ -96,21 +96,39 @@ for i in range(4):
 finish('pikes')
 
 # Barrel lid with individual oak staves, straps and rivets.
-add(tm.creation.box((1,.44,.62)),oak,(0,.243,0))
-for i in range(12):
-    t=pi*(i+.5)/12
-    slat=tm.creation.box((1,.034,.08))
-    slat.apply_transform(tm.transformations.rotation_matrix(pi/2-t,[1,0,0]))
-    add(slat,oak,(0,.46+.298*sin(t),.298*cos(t)))
-for x in [-.465,-.31,.31,.465]:
-    ring(0,.323,.058,iron,(x,.46,0),'x',24)
-    for side in [-1,1]:
-        add(tm.creation.box((.052,.45,.028)),iron,(x,.245,side*.315))
-        for y in [.075,.416]:stud((x,y,side*.33),.014)
+add(tm.creation.box((1,.07,.62)),oak,(0,.058,0))
+add(tm.creation.box((.91,.025,.52)),hide,(0,.176,0))
 for side in [-1,1]:
-    add(tm.creation.box((.144,.17,.034)),brass,(0,.43,side*.33))
-    stud((0,.44,side*.35),.031,iron)
+    add(tm.creation.box((.055,.4,.62)),oak,(side*.473,.26,0))
+    for i in range(4):
+        add(tm.creation.box((.9,.098,.05)),oak,(0,.11+i*.1,side*.285))
+    for x in [-.465,-.31,.31,.465]:
+        add(tm.creation.box((.052,.43,.028)),iron,(x,.24,side*.315))
+        for y in [.075,.416]:stud((x,y,side*.33),.014)
+    ring(0,.036,.16,brass,(side*.31,.46,.31),'x',12)
+add(tm.creation.box((.144,.116,.034)),brass,(0,.395,-.33))
+stud((0,.394,-.35),.028,iron)
 finish('coffer')
+for i in range(16):
+    t=pi*(i+.5)/16
+    for x,width,col,radius,depth in [(0,1,oak,.296,.034)]+[(x,.058,iron,.318,.016) for x in (-.465,-.31,.31,.465)]:
+        slat=tm.creation.box((width,depth,.061))
+        slat.apply_transform(tm.transformations.rotation_matrix(pi/2-t,[1,0,0]))
+        add(slat,col,(x,.46+radius*sin(t),radius*cos(t)))
+    if i%3==1:
+        for x in [-.465,-.31,.31,.465]:
+            stud((x,.46+.33*sin(t),.33*cos(t)),.012)
+for x in [-.47,.47]:
+    points=[(x,.46,0)]+[(x,.46+.3*sin(i*pi/16),.3*cos(i*pi/16)) for i in range(17)]
+    cap=tm.Trimesh(points,[(0,i+1,i) for i in range(1,17)],process=False)
+    if x<0:cap.invert()
+    add(cap,oak)
+add(tm.creation.box((.137,.09,.04)),brass,(0,.5,-.311))
+finish('lid')
+for i in range(65):
+    x,z=rng.uniform([-.39,-.19],[.39,.19])
+    ring(.197+.048*(1-abs(x)*2)+rng.uniform(0,.023),.056,.013,brass,(x,0,z),n=10)
+finish('treasure')
 target=Path(__file__).resolve().parents[1]/'home/games/maze/adventure/rigs/forge.glb'
 target.write_bytes(scene.export(file_type='glb',include_normals=True))
 print(target.stat().st_size, 'bytes')
