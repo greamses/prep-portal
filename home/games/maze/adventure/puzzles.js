@@ -88,7 +88,7 @@ export function puzzle(kind,c,found,solve,leave,trial){
       +'<header class="gate-bar">'+Object.entries(hexes).map(([id,[label,d]])=>'<button class="hex" id="'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(d)+'</button>').join("")
       +(trial?'<time id="gateTime">'+trial.display()+'</time>':'')+'<span class="lamps" aria-label="'+left+' tries left">'+lamps+'</span><h2>'+titles[kind]+'</h2></header>'
       +(three
-        ?'<div class="stagebox three" id="stage3d"><div class="sr-ctl">'+controls3d[kind](state()).map(k=>'<button data-i="'+k.i+'" data-v="'+k.v+'">'+k.label+'</button>').join("")+'</div></div>'
+        ?'<div class="stagebox three" id="stage3d"><div class="sr-ctl">'+controls3d[kind](state()).map(k=>'<button data-i="'+k.i+'" data-v="'+k.v+'">'+k.label+'</button>').join("")+(kind==="painting"?'<button id="reveal">Hold lantern</button>':'')+'</div></div>'
         :'<div class="stagebox">'+device(kind,state())+'</div>')
       +'<aside class="notebox">'+inscription+'<small id="feedback" role="status">'+feedback+'</small>'+'<button id="unlock" class="lever" aria-label="Unseal">'
       +'<svg viewBox="0 0 70 190" aria-hidden="true"><rect x="10" y="130" width="50" height="56" fill="#1a1008" stroke="#8d6a3a" stroke-width="3"/><rect x="31" y="22" width="9" height="130" fill="#c99a4a" transform="rotate(-14 35 150)"/><circle cx="22" cy="26" r="20" fill="#9a1e10" stroke="#2a0603" stroke-width="3"/><circle cx="16" cy="20" r="6" fill="#ff9a7a" opacity=".7"/></svg><span>UNSEAL</span></button></aside>'
@@ -104,8 +104,8 @@ export function puzzle(kind,c,found,solve,leave,trial){
     bind("reset",()=>{clock?.reset();feedback="";selected=[];joined=false;wheels=[2,1,3,2];render()});
     const lamp=p.querySelector("#reveal");
     if(lamp){
-      const glow=on=>p.querySelector(".portrait")?.classList.toggle("lit",on);
-      lamp.onpointerdown=e=>{if(e.pointerId!=null)lamp.setPointerCapture(e.pointerId);glow(true)};
+      const glow=on=>{p.querySelector(".portrait")?.classList.toggle("lit",on);rig?.hold(on)};
+      lamp.onpointerdown=e=>{try{lamp.setPointerCapture(e.pointerId)}catch{}glow(true)};
       lamp.onlostpointercapture=()=>glow(false);
       lamp.onkeydown=()=>glow(true);lamp.onkeyup=()=>glow(false);
     }
