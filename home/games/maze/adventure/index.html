@@ -22,6 +22,22 @@
 </head><body>
 <main id="stage">
   <canvas tabindex="-1" id="world" aria-label="The Last Light, third-person adventure"></canvas>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <symbol id="icon-block" viewBox="0 0 32 32"><path d="M16 2.8 28 7v8q-1 9-12 14Q5 24 4 15V7Z"/><path fill="currentColor" stroke="none" d="M16 6.8 24.4 10v5.2Q23 21 16 25Z"/></symbol>
+      <symbol id="icon-jump" viewBox="0 0 32 32"><circle cx="16.5" cy="5.4" r="3" fill="currentColor" stroke="none"/><path stroke-width="3.2" d="m4 13 6-4 5 2 6-4 2-5M15 11l-4 7-2 7-6 3m8-10 9-2 2 7"/><path d="M28 28V15m-3.5 3.5L28 15l3 3.5"/></symbol>
+      <symbol id="icon-roll" viewBox="0 0 32 32"><path d="M3 15a13 13 0 0 1 25-4l1 4m-6-3 6 3 1-7"/><circle cx="22" cy="20" r="3.3" fill="currentColor" stroke="none"/><path stroke-width="3.2" d="M19 26Q9 29 8 19l6-1 2-6M9 23l-4-2-3 2m14-1-2-5"/></symbol>
+      <symbol id="icon-hit" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M3 10a2.6 2.6 0 0 1 5.2 0v4.5a.8.8 0 0 0 1.6 0V6.8a2.6 2.6 0 0 1 5.2 0v7a.8.8 0 0 0 1.6 0V5a2.6 2.6 0 0 1 5.2 0v7.8a.8.8 0 0 0 1.6 0V7.6a2.6 2.6 0 0 1 5.2 0V15H17a3.9 3.9 0 0 0 0 7.8h2v-1.7h-2a2.2 2.2 0 0 1 0-4.4h11.6V20l-5 6v3H9v-3l-6-7Z"/></symbol>
+      <symbol id="icon-heal" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M16 29 4.5 17.3C-3 8.5 8-1 16 7.4 24-1 35 8.5 27.5 17.3ZM14 10v4h-4v4h4v4h4v-4h4v-4h-4v-4Z"/></symbol>
+      <symbol id="icon-light" viewBox="0 0 32 32"><path d="M12 8V6a4 4 0 0 1 8 0v2M6 12l5-4h10l5 4ZM8 12l1 13h14l1-13M7 28h18"/><path fill="currentColor" stroke="none" d="M16 14c0 3-4 4-3 7a3.2 3.2 0 0 0 6-1c.2-2-1-4-3-6Z"/><path d="M2 17h2m24 0h2"/></symbol>
+      <symbol id="icon-bow" viewBox="0 0 32 32"><path d="M4 4Q24 8 28 28" stroke-width="3"/><path d="M4 4v24h24" stroke-width="1.5"/><path d="M5 27 28 4m-8 2 8-2-2 8M8 24v-5m0 5h5"/></symbol>
+      <symbol id="icon-pause" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M7 5h6v22H7zm12 0h6v22h-6Z"/></symbol>
+      <symbol id="icon-pack" viewBox="0 0 32 32"><path d="M11 8V6q0-3 5-3t5 3v2M5 15q0-7 7-7h8q7 0 7 7v11q0 3-3 3H8q-3 0-3-3ZM5 13l8 4m6 0 8-4M13 15h6v6h-6Z"/></symbol>
+      <symbol id="icon-seal" viewBox="0 0 32 32"><path d="M6 28V13a10 10 0 0 1 20 0v15ZM3 28h26"/><circle cx="16" cy="15" r="3" fill="currentColor"/><path stroke-width="3.5" d="M16 16v6"/></symbol>
+      <symbol id="icon-chest" viewBox="0 0 32 32"><path d="M3 14V11q0-5 5-5h16q5 0 5 5v15H3ZM3 14h10m6 0h10M13 12h6v7h-6ZM8 6v20M24 6v20"/></symbol>
+      <symbol id="icon-net" viewBox="0 0 32 32"><path d="M6 3 3 29M15 3l-3 26M23 3l-3 26M30 3l-3 26M5 6q11 4 24 0M4 15q11 4 24 0M3 24q11 4 24 0"/></symbol>
+    </defs>
+  </svg>
   <div id="shade"></div>
   <div id="sentence" hidden></div>
   <div id="hud" hidden>
@@ -33,24 +49,24 @@
       <div id="danger" hidden><span></span><div class="track"><i id="foe"></i></div></div>
     </section>
     <section id="right">
-      <button id="pause" aria-label="Pause and settings">Ⅱ</button>
-      <button id="pack" aria-label="Inventory and journal">Bag</button>
+      <button id="pause" aria-label="Pause and settings" title="Pause and settings"><svg class="glyph" aria-hidden="true"><use href="#icon-pause"/></svg></button>
+      <button id="pack" aria-label="Inventory and journal" title="Inventory and journal"><svg class="glyph" aria-hidden="true"><use href="#icon-pack"/></svg></button>
       <canvas width="200" height="200" id="map"></canvas>
     </section>
     <div id="objective"></div>
     <div id="deadline" role="timer" hidden></div>
     <div id="drawPower" hidden><span>Draw</span><i id="charge"></i></div>
     <div id="notice" role="status"></div>
-    <button id="use" hidden></button>
-      <div id="stick"><b></b></div>
+    <button id="use" aria-keyshortcuts="E" hidden><svg class="glyph" aria-hidden="true"><use/></svg><kbd>E</kbd></button>
+    <div id="stick"><b></b></div>
     <div id="actions">
-      <button data-action="block">Guard</button>
-      <button data-action="jump">Jump</button>
-      <button data-action="roll">Dodge</button>
-      <button data-action="hit">Punch</button>
-      <button data-action="heal">Heal</button>
-      <button data-action="light">Light</button>
-      <button data-action="bow">Bow</button>
+      <button data-action="block" aria-label="Guard" title="Guard"><svg class="glyph" aria-hidden="true"><use href="#icon-block"/></svg></button>
+      <button data-action="jump" aria-label="Jump" title="Jump"><svg class="glyph" aria-hidden="true"><use href="#icon-jump"/></svg></button>
+      <button data-action="roll" aria-label="Dodge" title="Dodge"><svg class="glyph" aria-hidden="true"><use href="#icon-roll"/></svg></button>
+      <button data-action="hit" aria-label="Punch" title="Punch"><svg class="glyph" aria-hidden="true"><use href="#icon-hit"/></svg></button>
+      <button data-action="heal" aria-label="Heal" title="Heal"><svg class="glyph" aria-hidden="true"><use href="#icon-heal"/></svg></button>
+      <button data-action="light" aria-label="Lantern" title="Lantern"><svg class="glyph" aria-hidden="true"><use href="#icon-light"/></svg></button>
+      <button data-action="bow" aria-label="Bow" title="Bow"><svg class="glyph" aria-hidden="true"><use href="#icon-bow"/></svg></button>
     </div>
     <div id="keys">WASD move · Drag / Q R turn · Shift sprint · E use · J punch · B bow · K guard · Space roll / F jump · H heal · I bag</div>
   </div>

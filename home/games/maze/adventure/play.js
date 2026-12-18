@@ -283,24 +283,29 @@ export function createAdventure(ui){
   }
   function interactions(pos){
     const g=world.gates[run.gate];
-    let text="";
+    let text="",icon;
     action=null;
     const net=bank(world.hazardsLive.list,pos);
     if(net){
-      text="Grab net";action=()=>{
+      icon="net";text="Grab net";action=()=>{
         const s=fight.s;
         if(s.swing||s.roll||s.jump||s.climb)return;
         fight.cancelDraw();grip(net,player,s);fx("latch");
         action=null;$("use").hidden=true;
       };
     }else if(g&&range(pos,g.pos)<1.93){
-      text="Examine seal";action=()=>gate(g);
+      icon="seal";text="Examine seal";action=()=>gate(g);
     }else{
       const item=world.items.find(i=>!run.loot.includes(i.id)&&range(pos,i.pos)<1.65);
-      if(item){text="Open chest";action=()=>loot(item)}
+      if(item){icon="chest";text="Open chest";action=()=>loot(item)}
     }
-    $("use").hidden=!action;
-    if(action)setText("use",text+(matchMedia("(pointer: coarse)").matches?"":" · E"));
+    const button=$("use");
+    button.hidden=!action;
+    if(action&&button.title!==text){
+      button.title=text;
+      button.setAttribute("aria-label",text);
+      button.querySelector("use").setAttribute("href","#icon-"+icon);
+    }
   }
   function finish(){
     fight.cancelDraw();mode="ending";clock=0;
