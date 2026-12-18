@@ -41,6 +41,19 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
       p.x = clamp(p.x, -h + R, h - R);
       p.z = Math.max(p.z, entrance.backZ + R);
     }
+    // The existing 12 cm movement substeps prevent tunnelling while sprinting.
+    for(const solid of scene.mazeSolids||[]){
+      const {pos,r,ext}=solid;
+      if(Math.abs(pos.x-p.x)>3||Math.abs(pos.z-p.z)>3)continue;
+      const dx=p.x-pos.x,dz=p.z-pos.z;
+      const qx=ext?clamp(dx,-ext.x,ext.x):0,qz=ext?clamp(dz,-ext.z,ext.z):0;
+      const dist=Math.hypot(dx-qx,dz-qz),radius=.39+(r||0);
+      if(dist<radius){
+        const push=(radius-dist)/Math.max(.0001,dist);
+        p.x+=(dx-qx)*push;p.z+=(dz-qz)*push;
+        if(!dist)p.x=pos.x+(ext?.x||0)+radius;
+      }
+    }
     if (Math.abs(p.x - c * CFG.cell) > h - R && Math.abs(p.z - r * CFG.cell) > h - R) {
       const dx = p.x - c * CFG.cell, dz = p.z - r * CFG.cell;
       if (Math.abs(dx) < Math.abs(dz)) p.x = c * CFG.cell + Math.sign(dx) * (h - R);

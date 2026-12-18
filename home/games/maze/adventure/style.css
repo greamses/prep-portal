@@ -75,3 +75,29 @@ p{white-space:pre-line}p.small,small{font:14px/1.5 Georgia,serif;color:#c9b9aa}
   #danger{top:max(160px,21%)}
   #drawPower{bottom:26%;width:106px}
 }
+
+[data-action=jump]{right:80px;bottom:148px}
+[data-hero]{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px;background:linear-gradient(#110c0bb5,#090605ef),url(scans/brown_planks_03_diff.jpg) center/cover;font-size:19px}
+[data-hero] small{font-size:12px;color:#dbc7a4}
+
+#panel:has(.device){background:linear-gradient(#140906c9,#120804f2),url(scans/brown_planks_03_diff.jpg) center/cover}
+.device{background:radial-gradient(#402b18a8,#100807eb),url(scans/rusty_metal_02_diff.jpg) center/cover;border:4px ridge #846442;box-shadow:inset 0 0 26px #000,0 6px 10px #0008;padding:15px 5px}
+.hardware,.sockets,.skulls{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.hardware button,.device .bell,.cogs button{background:linear-gradient(135deg,#bb945229,#160b08cc),url(scans/rusty_metal_02_diff.jpg) center/cover;box-shadow:inset 0 1px 4px #ffd38796,0 5px 8px #000b;text-shadow:0 2px 3px #000}
+.hardware button{padding:10px;min-width:36px}
+.hardware .chosen{border-color:#fec674;box-shadow:0 0 10px #fe932b}
+.coins button,.gems button{font-size:20px;border-radius:50%;aspect-ratio:1}
+.skulls span{display:grid;width:23%;font-size:50px;text-shadow:0 4px 9px black}
+.sockets span,.skulls small{font-size:22px;color:#ffcc7d;min-width:40px;padding:8px;margin:6px 0;background:#0e0806ba;border:3px groove #805b37}
+.gems button{border-radius:3px 17px;color:#a3d6cd}
+.weights button,.bell{border-radius:50% 50% 5px 5px;padding:19px 9px 6px}
+.cogs .dial{border:6px dashed #be9859}
+.portrait{background:linear-gradient(#140705a3,#1118),url(scans/Medea.jpg) center 27%/auto 210% no-repeat,#170f0b;padding:26px;border:6px ridge #705030}
+.portrait.lit{background-image:radial-gradient(#e3a44461,#110905d6),url(scans/Medea.jpg)}
+
+.survivors{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.survivors button{min-width:0;padding:0 0 14px;overflow:hidden;font-size:clamp(13px,3vw,18px)}
+.survivors img{width:100%;height:clamp(100px,32vh,257px);object-fit:cover;object-position:center 28%;mask-image:linear-gradient(black 76%,transparent)}
+.survivors small{font:13px/1.4 Georgia,serif;text-transform:none;letter-spacing:.02em;padding:0 7px}
+.survivors button:hover,.survivors button:focus-visible{border-color:#ffe5aa;box-shadow:0 0 22px #c1602444}
+@media(max-height:600px){#panel:has(.device){padding:12px}#panel:has(.device) h2{font-size:23px;margin:5px}#panel:has(.device) p{font-size:15px;margin:5px}#panel .device{padding:6px}#panel .device svg{max-height:122px}}

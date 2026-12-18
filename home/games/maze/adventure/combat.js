@@ -89,13 +89,19 @@ function kit(scene,player,run,state,bow,motion){
         }
       }
     }
+    if(state.jump){
+      const bend=Math.sin(Math.PI*state.jump/.79);
+      aim("RightUpLeg","RightLeg",dir(.06,-.45,1),bend*.87);
+      aim("RightLeg","RightFoot",dir(0,-1,-.78),bend);
+      aim("LeftLeg","LeftFoot",dir(0,-.65,-1),bend);
+    }
     bow.pose(nodes,dir,yaw,true);
   });
 }
 
 export function combat(scene,player,run,foes,notify,motion){
-  const s={energy:100,roll:0,combo:0,block:false,swing:null,invincible:0,flash:0,light:0};
-  const bow=archery(scene,player,run,s,notify,strike);
+  const s={energy:100,jump:0,roll:0,combo:0,block:false,swing:null,invincible:0,flash:0,light:0};
+  const bow=run.bow?archery(scene,player,run,s,notify,strike):{draw(){},pose(){},update(){},cancel(){}};
   kit(scene,player,run,s,bow,motion);
   let nextCombo=0,guardWindow=0,regen=0,exhausted=false;
   const spend=n=>{
@@ -105,24 +111,30 @@ export function combat(scene,player,run,foes,notify,motion){
   function hurt(amount){
     if(s.roll||s.invincible>0||run.health<=0)return;
     run.health=Math.max(0,run.health-amount);
+    scene.spill(player.body.position,.74);
     s.invincible=.85;s.flash=1;fx("hit");
     notify("−"+amount+" health");
   }
   function strike(e,power,stun){
+    scene.spill(e.mesh.position,e.life<=power?1.56:.85);
     e.life-=power;e.stun=stun;e.wind=0;e.recover=.85;
     e.play("idle");fx("hit");
     if(e.life<=0){
-      e.life=0;e.stun=e.boss?Infinity:6;
+      e.life=0;e.stun=Infinity;e.awake=false;e.dead=true;
       e.mesh.rotation.x=-1.38;
-      notify(e.boss?"The keeper has fallen":"Hunter down · six seconds to escape");
+      notify(e.boss?"The keeper has fallen":"Hunter defeated");
     }
   }
   function act(action,heavy=false){
-    if(run.health<=0||s.roll)return;
+    if(run.health<=0||s.roll||s.jump)return;
+    if(action==="jump"){
+      if(!s.swing&&spend(14)){bow.cancel();s.jump=.79;s.block=false;fx("slash")}
+      return;
+    }
     const e=foes.enemies.find(a=>a.awake&&!a.returning);
     if(action==="heal"){
       if(run.health>=100||!run.heals){notify(run.heals?"Health is full":"No medicine");return}
-      run.heals--;run.health=Math.min(100,run.health+45);fx("loot");return;
+      run.heals--;run.health=Math.min(100,run.health+(run.bow?45:65));fx("loot");return;
     }
     if(action==="light"){
       if(!run.lantern||s.light>0){notify(!run.lantern?"Find the holy lantern":"Lantern recharging");return}
@@ -152,6 +164,9 @@ export function combat(scene,player,run,foes,notify,motion){
   }
   function tick(input,dt,protectedNow){
     const pos=player.body.position;
+    s.jump=Math.max(0,s.jump-dt);
+    const air=s.jump/.79;
+    pos.y=.9+4.8*air*(1-air);
     for(const key of ["roll","flash","invincible","light"])s[key]=Math.max(0,s[key]-dt);
     nextCombo-=dt;guardWindow-=dt;regen-=dt;
     if(regen<=0&&!s.block)s.energy=Math.min(100,s.energy+dt*19);
@@ -163,7 +178,8 @@ export function combat(scene,player,run,foes,notify,motion){
     if(block&&!s.block)guardWindow=.26;
     s.block=block;
     if(block)s.energy=Math.max(0,s.energy-3*dt);
-    if(s.roll){
+    if(s.jump)input.speed=5.6;
+    else if(s.roll){
       if(Math.hypot(input.x,input.y)<.1)input.y=1;
       input.speed=6.4;
     }else if(s.swing)input.speed=0;
@@ -185,7 +201,7 @@ export function combat(scene,player,run,foes,notify,motion){
         const yaw=player.body.rotation.y;
         const ahead=e&&(e.mesh.position.x-pos.x)*Math.sin(yaw)+(e.mesh.position.z-pos.z)*Math.cos(yaw);
         if(e&&e.life>0&&ahead>=dist*.4&&foes.inReach(e,pos,1.72)){
-          const damage=[18,23,27][s.combo-1];
+          const damage=(run.bow?[18,23,27]:[26,32,39])[s.combo-1];
           strike(e,damage*(a.heavy?2:1)+(s.combo===3?12:0),a.heavy?.85:.24);
         }
       }
@@ -198,7 +214,7 @@ export function combat(scene,player,run,foes,notify,motion){
       e.recover-=dt;
       if(e.stun>0){
         e.stun-=dt;
-        if(e.stun<=0&&!e.life){e.life=e.max;e.mesh.rotation.x=0;e.recover=1}
+
       }else if(e.wind>0){
         e.wind-=dt;
         if(e.wind<=0){

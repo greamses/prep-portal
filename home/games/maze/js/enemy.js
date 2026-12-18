@@ -46,7 +46,7 @@ export function createEnemies(scene, grid, { speed = 0.07, returnLimit = Infinit
 
   /** A rig from loadHunters. Wrapped in a holder so facing works. */
   function spawn(model, { cell = [0, 0], awake = true, wakeAt = 0, waiting = false, facing = 0 } = {}) {
-    if (enemies.some(e => !e.returning)) return;
+    if (enemies.some(e => !e.returning && !e.dead)) return;
     const holder = new B.TransformNode("zhold", scene);
     holder.position = centerOf(cell[0], cell[1], 0);
     holder.rotation.y = facing;
@@ -71,6 +71,7 @@ export function createEnemies(scene, grid, { speed = 0.07, returnLimit = Infinit
     // Walk backwards so a retired hunter can leave the list safely.
     for (let i = enemies.length - 1; i >= 0; i--) {
       const e = enemies[i];
+      if(e.dead)continue;
       if (e.returning) {
         const pos = e.mesh.position;
         const cell = cellOf(pos.x, pos.z, rows, cols);
@@ -146,7 +147,7 @@ export function createEnemies(scene, grid, { speed = 0.07, returnLimit = Infinit
   }
 
   function retreat() {
-    const hunter = enemies.find(e => !e.returning);
+    const hunter = enemies.find(e => !e.returning && !e.dead);
     if (!hunter) return false;
     const pos = hunter.mesh.position;
     const { r, c } = cellOf(pos.x, pos.z, rows, cols);

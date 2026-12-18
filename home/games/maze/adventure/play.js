@@ -72,34 +72,42 @@ export function createAdventure(ui){
   }
   async function start(data){
     close();mode="loading";run=data;episode=chapters[run.level];
+    const sister=run.hero==="Medea"?"Erika":"Medea";
+    episode={...episode,note:episode.note.replaceAll("Medea",sister)};
     now=elapsed=clock=alertUntil=shieldUntil=nextMap=0;
     spawned=-1;pending=bossDown=false;
-    if(run.hero!=="Erika"){
-      run.hero="Erika";run.weapon="Recurve";run.bow=true;run.arrows=Math.max(6,run.arrows||0);
-    }
     world=await build(engine,run);
     const {scene,grid,info,gates,path,first}=world;
     map.setMaze(grid,4);
     for(const g of gates.slice(0,run.gate)){
       g.open();scene.stopAnimation(g.mesh);g.mesh.position.y=8;
     }
-    const startIndex=first[run.gate];
-    doorState=run.gate?"sealed":"shut";
-    const [hero,motion]=await Promise.all([loadGuide(scene,true),
+    const startIndex=Math.max(first[run.gate],Math.min(run.anchor||0,(gates[run.gate]?.pathIndex??path.length-1)-1));
+    const milestones=new Map();
+    for(const hazard of world.hazardsLive.list){
+      const index=hazard.index+2;
+      milestones.set(path[index].join(),index);
+    }
+    world.milestones=milestones;
+    if(run.defeated===run.gate){spawned=run.gate;bossDown=run.level===4&&run.gate===2}
+    doorState=startIndex?"sealed":"shut";
+    const playerLoader=run.hero==="Medea"?loadCharacter:loadGuide;
+    const guideLoader=run.hero==="Medea"?loadGuide:loadCharacter;
+    const [hero,motion]=await Promise.all([playerLoader(scene,true),
       fetch(new URL("./rigs/boxing.json",import.meta.url)).then(response=>{
         if(!response.ok)throw Error("Boxing animation unavailable");
         return response.json();
       })]);
     world.hero=hero;
-    player=createPlayer(scene,canvas,run.gate?point(path[startIndex]):info.startPos,hero,grid,info.entrance,
+    player=createPlayer(scene,canvas,startIndex?point(path[startIndex]):info.startPos,hero,grid,info.entrance,
       ()=>doorState==="lifting"?"shut":doorState);
-    if(run.gate)player.face(heading(point(path[startIndex]),point(path[startIndex+1])));
+    if(startIndex){info.door.position.y=1.9;player.face(heading(point(path[startIndex]),point(path[startIndex+1])))}
     foes=createEnemies(scene,grid,{returnLimit:14,speed:.043+run.level*.002});
     fight=combat(scene,player,run,foes,notify,motion);
     function bringGuide(){
-      loadCharacter(scene,true).then(rig=>{
+      guideLoader(scene,true).then(rig=>{
         if(scene.isDisposed)return;
-        guide=createGuide(scene,rig,path,gates,first[run.gate]);
+        guide=createGuide(scene,rig,path,gates,startIndex);
       }).catch(err=>{if(!scene.isDisposed)console.warn("Medea unavailable",err)});
     }
     world.bringGuide=bringGuide;
@@ -112,14 +120,14 @@ export function createAdventure(ui){
     $("notice").textContent="";
     const saved=ui.checkpoint(run);
     resume();
-    notify(!saved?"Local saves unavailable":run.gate?"Checkpoint restored":run.level===2?"Find the seal to free Medea":"Move to the gate · drag to turn",3500);
+    notify(!saved?"Local saves unavailable":startIndex?"Checkpoint restored":run.level===2?"Find the seal to free "+sister:"Move to the gate · drag to turn",3500);
   }
 
   // Load a single pursuer at a time, even when racing between seals.
   async function spawn(){
     const level=run.level,section=run.gate,current=world;
     const boss=level===4&&section===2;
-    if(pending||spawned===section||(!boss&&section===2)||foes.enemies.some(e=>!e.returning))return;
+    if(pending||spawned===section||(!boss&&section===2)||foes.enemies.some(e=>!e.returning&&!e.dead))return;
     pending=true;
     const id=boss?"pumpkin":episode.hunters[section];
     try{
@@ -127,13 +135,14 @@ export function createAdventure(ui){
       if(world!==current||run.gate!==section||mode==="ending")return;
       const model=make();
       if(boss)model.root.scaling.scaleInPlace(1.18);
-      const i=section?Math.min(world.first[section]+3,world.gates[section]?.pathIndex??world.path.length-2):0;
+      const i=run.anchor>world.first[section]?Math.max(world.first[section],run.anchor-3):
+        section?Math.min(world.first[section]+3,world.gates[section]?.pathIndex??world.path.length-2):0;
       const cell=world.path[i];
-      foes.spawn(model,{cell,awake:false,waiting:section>0,wakeAt:now+4200,
+      foes.spawn(model,{cell,awake:false,waiting:section>0&&!(run.anchor>world.first[section]),wakeAt:now+4200,
         facing:i?heading(point(cell),point(world.path[i-1])):0});
       const e=foes.enemies.at(-1);
       const max=boss?250:72+level*13;
-      Object.assign(e,{life:max,max,boss,stun:0,recover:1,wind:0,
+      Object.assign(e,{section,life:max,max,boss,stun:0,recover:1,wind:0,
         power:boss?37:18+level*3,reach:1.3+(model.kind.reach||.82)*.44,
         warning:boss?.65:id==="vampire"?.48:id==="warrok"?1.05:.8});
       spawned=section;
@@ -198,12 +207,13 @@ export function createAdventure(ui){
       ui.show(item.reward,"<p>"+clue(episode.puzzles[item.id],code(run.seed,item.id))+"</p><p class='small'>Inscription copied into your journal.</p>",[["Take and continue",resume,true]],"Coffer opened");
     }else notify("Found "+item.reward);
   }
+  function guideName(){return run.hero==="Medea"?"Erika":"Medea"}
   function gate(g){
     const index=run.gate;
     suspend("puzzle");fx("clang");
     puzzle(episode.puzzles[index],code(run.seed,index),run.notes.includes(index),()=>{
-      g.open();run.gate++;fx("gate");
-      const hunter=foes.enemies.find(e=>!e.returning);
+      g.open();run.gate++;run.anchor=0;fx("gate");
+      const hunter=foes.enemies.find(e=>!e.returning&&!e.dead);
       if(hunter){
         hunter.mesh.rotation.x=0;hunter.stun=hunter.wind=0;foes.retreat();
       }
@@ -211,7 +221,7 @@ export function createAdventure(ui){
       if(run.level===2&&index===0)world.bringGuide();
       run.health=Math.min(100,run.health+22);
       const saved=ui.checkpoint(run);
-      resume();notify((run.level===2&&!index?"Medea freed · ":"Seal broken · ")+(saved?"checkpoint saved":"storage unavailable"));
+      resume();notify((run.level===2&&!index?guideName()+" freed · ":"Seal broken · ")+(saved?"checkpoint saved":"storage unavailable"));
     },resume);
   }
   function interactions(pos){
@@ -240,7 +250,7 @@ export function createAdventure(ui){
     if(mode==="ending"){
       clock+=dt;
       const k=Math.min(1,clock/1.8);
-      ring.scaling.setAll(1+1.7*k);
+      ring.material.emissiveColor.set(k,k*.94,k*.85);
       $("shade").style.background="rgba(194,255,222,"+Math.pow(k,3)+")";
       if(k===1){
         $("shade").style.background="";mode="complete";ui.complete(run);
@@ -267,16 +277,32 @@ export function createAdventure(ui){
     if(!e||(!e.stun&&!e.wind&&(!e.recover||dist>e.reach*.78))){
       foes.update(pos,now,dt*60,safe,()=>{notify("A hunter stirs");fx("warn")});
     }
+    if(run.defeated!==run.gate&&foes.enemies.some(h=>h.dead&&h.section===run.gate)){
+      run.defeated=run.gate;
+      if(run.health>0)ui.checkpoint(run);
+    }
     if(!bossDown&&foes.enemies.some(h=>h.boss&&h.life<=0)){bossDown=true;notify("The keeper falls. Enter the light.")}
     for(const enemy of foes.enemies)player.frameActor(enemy.mesh);
-    if(guide){guide.update(pos,doorState==="sealed",dt*60);player.frameActor(guide.holder)}
+    if(guide){
+      guide.update(pos,doorState==="sealed",dt*60);
+      const p=guide.holder.position;
+      p.y=0;
+      for(const hazard of world.hazardsLive.list)if(hazard.kind==="pit"&&range(p,hazard.pos)<1.7)
+        p.y=1.05*(1-Math.pow(range(p,hazard.pos)/1.7,2));
+      player.frameActor(guide.holder);
+    }
+    const hazard=world.hazardsLive.update(pos,s,dt,notify);
+    if(hazard){
+      run.health=0;fx("hit");
+      if(hazard==="pit")pos.y=-1.6;else scene.spill(pos,1.55);
+    }
     for(const trap of traps){
       const t=(now/1000+trap.phase)%3.8;
       const height=Math.min(1,Math.max(0,Math.min((t-2.84)/.12,(3.66-t)/.32)));
       const armed=height>.42;
       trap.warn.emissiveColor.copyFromFloats(t>2.1?1:.16,.035,.01);
       trap.teeth.position.y=trap.base+1.14*height*height*(3-2*height);
-      if(armed&&range(pos,trap.pos)<1.33&&!safe)fight.hurt(16);
+      if(armed&&range(pos,trap.pos)<1.33&&pos.y<1.96&&!s.roll){run.health=0;scene.spill(pos,1.55);fx("hit")}
       if(t>2.1&&!armed&&t<2.9&&range(pos,trap.pos)<2.6)notify("Dodge the "+episode.trap+"!",360);
     }
     if(!run.health){
@@ -285,12 +311,16 @@ export function createAdventure(ui){
       player.model.setEnabled(true);world.hero.play("death");fx("hit");mix(1,Infinity,0,false);
       return;
     }
-    interactions(pos);
+    const index=world.milestones.get([Math.round(pos.z/4),Math.round(pos.x/4)].join());
+    if(!s.jump&&!s.roll&&index>Math.max(run.anchor||0,world.first[run.gate])&&
+        range(pos,point(world.path[index]))<1.35){
+      run.anchor=index;ui.checkpoint(run);
+    }
+    if(!s.jump)interactions(pos);else{action=null;$("use").hidden=true}
     const exit=info.goalPos;
     const ready=run.gate===2&&(run.level!==4||bossDown);
     if(ready&&range(pos,exit)<1.65){finish();return}
-    portal.rotation.y=heading(exit,pos);
-    ring.rotation.z+=dt*.5;
+
     lantern.position.set(pos.x,1.55,pos.z);
     lantern.intensity=s.light>15?3:run.lantern?1.24:.94;
     mix(dt,e?.life?dist:Infinity,travel,run.level===3);
@@ -301,8 +331,8 @@ export function createAdventure(ui){
       }
       map.update(pos.x,pos.z,player.cam.rotation.y,foes.enemies.filter(a=>a.life>0).map(a=>a.mesh.position),
         world.items.filter(i=>!run.loot.includes(i.id)).map(i=>i.pos),world.gates[run.gate]?.pos);
-      setText("gear","Erika · "+run.heals+" heals"+(run.bow?" · "+run.arrows+" arrows":""));
-      setText("objective",ready?"Enter the green light":run.gate===2?"Defeat the first keeper":"Open seal "+(run.gate+1)+" of 2");
+      setText("gear",run.hero+" · "+run.heals+" heals"+(run.bow?" · "+run.arrows+" arrows":""));
+      setText("objective",ready?"Reach daylight":run.gate===2?"Defeat the first keeper":"Open seal "+(run.gate+1)+" of 2");
     }
     bar("hp",run.health);bar("energy",s.energy);
     $("stage").style.setProperty("--pain",s.flash);

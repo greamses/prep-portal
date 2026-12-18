@@ -122,7 +122,7 @@ export function buildMaze(scene, grid, route = null) {
   dmat.specularColor = new B.Color3(0.08, 0.08, 0.08);
   door.material = dmat;
   door.parent = root;
-  buildEntrance(scene, door, backZ, doorZ, mat);
+  if(!route)buildEntrance(scene, door, backZ, doorZ, mat);
 
   const startPos = new B.Vector3(0, CFG.eyeH, backZ + cell * 0.7); // outside, facing the door
   const goalPos = new B.Vector3((cols - 1) * cell, 0, (rows - 1) * cell);

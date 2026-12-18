@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 globalThis.window={BABYLON:{}};
 const {layout}=await import("../home/games/maze/adventure/layout.js");
-const {setWall,solutionPath}=await import("../home/games/maze/js/maze.js");
-const {chapters}=await import("../home/games/maze/adventure/story.js");
+const {generateMaze,setWall,solutionPath}=await import("../home/games/maze/js/maze.js");
+const {chapters,randomSource}=await import("../home/games/maze/adventure/story.js");
 
 for(const {size} of chapters){
   for(let seed=1;seed<=100;seed++){
     const {grid,path,cuts}=layout(size,seed);
+    const old=chapters.findIndex(c=>c.size===size)+7;
+    const rng=randomSource(seed);
+    let first=true;
+    const original=generateMaze(old,old,()=>{if(first){first=false;return .99}return rng()});
+    assert.equal(solutionPath(grid).length-1,10*(solutionPath(original).length-1));
     assert.deepEqual(path[1],[1,0]);
     for(const row of grid)for(const {r,c,n,e,s,w} of row){
       assert.equal(n,grid[r-1]?.[c].s??true);

@@ -24,7 +24,7 @@ function home(){
   $("hud").hidden=true;
   const resume=book.run;
   show("The Last Light",'<p>Four shards. Seven prisoners. One name you cannot remember.</p>',[
-    [resume.gate||book.unlocked?"Continue · "+chapters[resume.level].title:"Begin the escape",()=>intro(resume),true],
+    [resume.anchor||resume.gate||book.unlocked?"Continue · "+chapters[resume.level].title:"Begin the escape",()=>chooseHero(resume),true],
     ["Chapters",select],["Controls",help],["Classic maze",()=>location.href="/home/games/maze/"]
   ]);
   $("veil").className="title";
@@ -32,23 +32,31 @@ function home(){
   const h=$("panel").querySelector("h2");
   h.outerHTML="<h1>The Last Light</h1>";
 }
+function chooseHero(run){
+  show("Choose your survivor",'<p>The other sister will lead you through the passages.</p><div class="survivors"><button data-hero="Erika"><img src="/home/games/maze/adventure/scans/Erika.jpg" alt="">Erika Archer <small>Recurve bow &amp; boxing</small></button><button data-hero="Medea"><img src="/home/games/maze/adventure/scans/Medea.jpg" alt="">Medea <small>Heavy blows &amp; stronger healing</small></button></div>',[["Back",home]],"The sisters");
+  for(const b of $("panel").querySelectorAll("[data-hero]")){
+    b.classList.toggle("chosen",run.hero===b.dataset.hero);
+    b.onclick=()=>intro({...run,hero:b.dataset.hero,bow:b.dataset.hero==="Erika",weapon:b.dataset.hero==="Erika"?"Recurve":"Fists"});
+  }
+}
+function tale(text,run){return run.hero==="Medea"?text.replaceAll("Medea","Erika"):text}
 function select(){
   show("Chapters",'<div class="stack" id="list"></div>',[["Back",home]]);
   chapters.forEach((chapter,index)=>{
     const b=document.createElement("button");
     b.disabled=index>book.unlocked;
     b.textContent=(index+1)+" · "+chapter.title+(b.disabled?" · Locked":"");
-    b.onclick=()=>intro(fresh(index));
+    b.onclick=()=>chooseHero(fresh(index));
     $("list").append(b);
   });
 }
 function help(){
-  show("Field guide",'<p>Play as Erika Archer. Follow Medea to the seals. Search brass chests for journal clues. Heal before a fight and dodge flashing floor plates.</p><p class="small">WASD / stick · move　 Drag / Q R · turn<br>Shift / full stick · sprint　 E · use　 I · journal<br>Click / J · strike　 Hold and release · heavy<br>Right click / K · guard　 Space · roll<br>H · heal　 Hold B to aim, release to shoot　 L · lantern　 P · stats</p><p>Guard just before impact to parry. Chain three punches with J. Walk over spent arrows to recover them. Hunters recover unless you open their seal.</p>',[["Back",home]]);
+  show("Field guide",'<p>Follow your sister to the seals. Search brass chests for journal clues. Heal before a fight and dodge flashing floor plates.</p><p class="small">WASD / stick · move　 Drag / Q R · turn<br>Shift / full stick · sprint　 E · use　 I · journal<br>Click / J · strike　 Hold and release · heavy<br>Right click / K · guard　 Space · roll<br>H · heal　 Hold B to aim, release to shoot　 L · lantern　 P · stats</p><p>Guard just before impact to parry. Chain three punches with J. Walk over spent arrows to recover them. Jump with F. Roll under falling spikes with Space. One spike hit kills.</p><p class="small">Environment scans by Poly Haven</p>',[["Back",home]]);
 }
 function intro(run){
   music(run.level);
   const c=chapters[run.level];
-  show(c.title,'<p>'+c.line+'</p><p class="small">'+(run.gate?'Checkpoint · '+run.gate+' seals open':'You are Erika Archer. Follow Medea. Search the brass chests. Reach the light.')+'</p>',
+  show(c.title,'<p>'+tale(c.line,run)+'</p><p class="small">'+(run.anchor||run.gate?'Checkpoint · '+run.gate+' seals open':'Follow your sister. Search the brass chests. Reach daylight.')+'</p>',
     [["Enter",()=>launch(run),true],["Back",home]],"Chapter "+(run.level+1)+" / 5");
 }
 function library(src){
@@ -84,16 +92,17 @@ function complete(run){
   const c=chapters[run.level];
   if(run.level<4){
     const next=fresh(run.level+1);
+    next.hero=run.hero;next.bow=run.bow;
     next.heals=Math.max(2,run.heals);next.lantern=run.lantern;
     if(run.weapon!=="Dagger")next.weapon=run.weapon;
     book.unlocked=Math.max(book.unlocked,next.level);
     checkpoint(next);
-    show(c.fragment+" recovered","<p>"+c.revelation+"</p>",[["Continue",()=>intro(next),true],["Chapters",select]],"Chapter complete");
+    show(c.fragment+" recovered","<p>"+tale(c.revelation,run)+"</p>",[["Continue",()=>intro(next),true],["Chapters",select]],"Chapter complete");
   }else{
-    show("The choice","<p>"+c.revelation+"</p>",endings.map(([title,text],i)=>[title,()=>{
+    show("The choice","<p>"+tale(c.revelation,run)+"</p>",endings.map(([title,text],i)=>[title,()=>{
       if(!book.endings.includes(i))book.endings.push(i);
       book.run=fresh(4);saveBook(book);
-      show(title,"<p>"+text+"</p>",[["Chapters",select],["Return",home]],"Endings found · "+book.endings.length+" of 2");
+      show(title,"<p>"+tale(text,run)+"</p>",[["Chapters",select],["Return",home]],"Endings found · "+book.endings.length+" of 2");
     }]));
   }
 }

@@ -1,39 +1,73 @@
 import {generateMaze,solutionPath,setWall} from "../js/maze.js";
 import {randomSource} from "./story.js";
 
-// Preserve the original route for Erika. Mark the three sections by flooding
-// from the route, then open courtyards only inside a single section. Each
-// locked edge remains the only path to the next seal.
+// Use the original seeded walk as the unit of length. Grow a simple route
+// by replacing edges with three sides of an unused square.
 export function layout(size,seed){
   const random=randomSource(seed);
   let start=true;
-  const grid=generateMaze(size,size,()=>{
-    if(start){start=false;return .99} // face down the first corridor
-    return random();
-  });
-  const path=solutionPath(grid);
-  const cuts=[1,2].map(k=>Math.round((path.length-1)*(k/3)));
-  const zones=Array.from({length:size},()=>Array(size).fill(-1));
-  const queue=path.slice();
-  path.forEach(([r,c],i)=>zones[r][c]=Number(i>cuts[0])+Number(i>cuts[1]));
-  for(const [r,c] of queue){
-    for(const [side,y,x] of [["n",r-1,c],["e",r,c+1],["s",r+1,c],["w",r,c-1]]){
-      if(!grid[r][c][side]&&zones[y][x]===-1){
-        zones[y][x]=zones[r][c];queue.push([y,x]);
+  const old=7+[23,27,29,33,35].indexOf(size);
+  const original=generateMaze(old,old,()=>{if(start){start=false;return .99}return random()});
+  const distance=10*(solutionPath(original).length-1);
+  const id=([y,x])=>y*size+x;
+  let path;
+  for(let trial=0;trial<12;trial++){
+    path=[[0,0],[1,0]];
+    const used=new Set([0,size]);
+    let r=1,c=0;
+    while(r<size-1||c<size-1){
+      if(r===size-1||(c<size-1&&random()<.5))c++;else r++;
+      path.push([r,c]);used.add(r*size+c);
+    }
+    while(path.length-1<distance){
+      const before=path.length;
+      const order=Array.from({length:path.length-2},(_,i)=>i+1);
+      for(let j=order.length-1;j>0;j--){
+        const k=Math.floor(random()*(j+1));[order[k],order[j]]=[order[j],order[k]];
       }
+      const insert=new Map();
+      for(const i of order){
+        const [y,x]=path[i],[v,u]=path[i+1];
+        const sign=random()<.5?1:-1;
+        for(const d of [sign,-sign]){
+          const dy=d*(u-x),dx=d*(v-y);
+          const pair=[[y+dy,x+dx],[v+dy,u+dx]];
+          if(pair.some(([a,b])=>a<0||b<0||a>=size||b>=size||used.has(a*size+b)))continue;
+          insert.set(i,pair);pair.forEach(p=>used.add(id(p)));break;
+        }
+        if(used.size===distance+1)break;
+      }
+      path=path.flatMap((p,i)=>[p,...(insert.get(i)||[])]);
+      if(before===path.length)break;
     }
+    if(path.length===distance+1)break;
   }
-  const used=new Set(),rooms=[];
-  for(let i=2;i<path.length-1;i+=3){
-    const [r,c]=path[i];
-    for(const dy of [1,-1])for(const dx of [1,-1]){
-      const corners=[[r,c],[r+dy,c],[r+dy,c+dx],[r,c+dx]];
-      if(corners.some(([y,x])=>zones[y]?.[x]!==zones[r][c]||used.has(y*size+x)))continue;
-      corners.forEach(([y,x],j)=>{
-        used.add(y*size+x);setWall(grid,[y,x],corners[(j+1)%4],false);
-      });
-      rooms.push([r+dy/2,c+dx/2]);
+  // Dense seeds can fill all neighbouring squares. An alternating traversal
+  // of column pairs covers every even route length up to the grid capacity.
+  if(path.length!==distance+1){
+    path=[[0,0]];
+    let x=0,y=0,extra=(distance-2*(size-1))/2;
+    while(y<size-1)path.push([++y,0]);
+    while(x+2<size){
+      const h=Math.min(size-1,extra);extra-=h;
+      path.push([y,++x]);
+      for(let i=0;i<h;i++)path.push([--y,x]);
+      path.push([y,++x]);
+      for(let i=0;i<h;i++)path.push([++y,x]);
     }
+    if(x<size-1)path.push([y,++x]);
   }
-  return {grid,path,cuts,rooms};
+  const grid=Array.from({length:size},(_,r)=>Array.from({length:size},(_,c)=>({r,c,n:true,e:true,s:true,w:true})));
+  const visited=new Set(path.map(id));
+  for(let i=1;i<path.length;i++)setWall(grid,path[i-1],path[i],false);
+  // Attach each side corridor to one branch only. No shortcut skips a seal.
+  const fringe=path.slice();
+  while(fringe.length){
+    const i=Math.floor(random()*fringe.length),p=fringe[i],[r,c]=p;
+    const free=[[r+1,c],[r-1,c],[r,c+1],[r,c-1]].filter(q=>grid[q[0]]?.[q[1]]&&!visited.has(id(q)));
+    if(!free.length){fringe[i]=fringe.at(-1);fringe.pop();continue}
+    const q=free[Math.floor(random()*free.length)];
+    visited.add(id(q));setWall(grid,p,q,false);fringe.push(q);
+  }
+  return {grid,path,cuts:[1,2].map(k=>Math.round(distance*k/3))};
 }

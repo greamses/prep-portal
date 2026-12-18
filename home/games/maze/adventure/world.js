@@ -1,3 +1,4 @@
+import {hazards,blood} from "./hazards.js";
 import {CFG} from "../js/config.js";
 import {layout} from "./layout.js";
 import {buildMaze} from "../js/maze.js";
@@ -31,7 +32,7 @@ export async function build(engine,run){
     ice:{sky:"#7687ac",fog:"#9fb2cd",fogD:.045,wallTint:"#accee8",ground:"#a5bbd7"}
   });
   const scene=createScene(engine);
-  const {grid,path:route,rooms}=layout(chapter.size,run.seed);
+  const {grid,path:route}=layout(chapter.size,run.seed);
   const info=buildMaze(scene,grid,route),path=info.path,gates=info.gates;
   const lantern=new B.PointLight("lantern",new V(0,1.55,0),scene);
   lantern.diffuse=B.Color3.FromHexString(chapter.color);lantern.intensity=.95;lantern.range=6;
@@ -71,12 +72,13 @@ export async function build(engine,run){
     }};
     if(run.loot.includes(id))item.open();
     items.push(item);
+
   }
   for(let i=0;i<2;i++){
     const index=first[i]+1, pos=point(path[index]),next=point(path[index+1]);
     const side=next.subtract(pos).normalize();
     pos.addInPlace(new V(side.z*1.07,0,-side.x*1.07));
-    chest(pos,i,i===0?chapter.weapon:"Holy lantern");
+    chest(pos,i,i===0?(run.bow?chapter.weapon:"Medicine"):"Holy lantern");
     const at=Math.max(index+1,gates[i].pathIndex-1);
     const trapPos=point(path[at]);
     const root=node("trap",trapPos);
@@ -87,56 +89,87 @@ export async function build(engine,run){
     teeth.position.y=.035;
     traps.push({pos:trapPos,warn,teeth,base:teeth.position.y,phase:rng()*3});
   }
-  // Flush ritual circles leave collision paths clear in each courtyard.
-  for(const [r,c] of rooms){
-    for(const radius of [1.35,1.55]){
-      const seal=B.MeshBuilder.CreateTorus("seal",{diameter:radius*2,thickness:.035,tessellation:32},scene);
-      seal.material=radius<1.5?hot:bronze;seal.position.set(c*4,.025,r*4);
-      decor.push(seal);
+  const rootURL="/home/games/maze/adventure/scans/";
+  const texture=id=>new B.Texture(rootURL+id+".jpg",scene);
+  const stone=scene.getMaterialByName("wall");
+  stone.diffuseTexture=texture(run.level===2?"mossy_stone_wall_diff":"old_stone_wall_diff");
+  stone.bumpTexture=texture("old_stone_wall_nor_gl");stone.bumpTexture.level=.45;
+  stone.diffuseColor=B.Color3.FromHexString(CFG.theme().wallTint);
+  const ground=scene.getMeshByName("ground").material;
+  ground.diffuseTexture=texture("stone_floor_diff");
+  ground.bumpTexture=texture("stone_floor_nor_gl");ground.bumpTexture.level=.55;
+  const obstacle=run.level===1||run.level===2?"dead_tree_trunk":"boulder_01";
+  const [doors,rocks]=await Promise.all(["large_castle_door",obstacle].map(name=>
+    B.SceneLoader.ImportMeshAsync("",rootURL,name+".glb",scene)));
+  const template=doors.meshes[0],rock=rocks.meshes[0];
+  template.setEnabled(false);rock.setEnabled(false);
+  const solids=items.map(item=>({pos:item.pos,r:.61}));
+  function doorway(parent,angle=0){
+    const model=template.clone("gateway",parent);
+    model.setEnabled(true);
+    model.scaling.scaleInPlace(1.42);model.scaling.x*=1.49;
+    model.rotationQuaternion=null;model.rotation.y=angle;
+    model.position.set(0,-CFG.wallH/2,0);
+    for(const child of model.getChildMeshes()){
+      if(!child.name.includes("frame"))child.rotationQuaternion=B.Quaternion.Identity();
     }
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4;
-      const rune=box(scene,bronze,null,[c*4+Math.sin(a),.025,r*4+Math.cos(a)],[.085,.03,i%2?.24:.52]);
-      rune.rotation.y=a;decor.push(rune);
-    }
+    return model;
+  }
+  for(const panel of [info.door,...gates.map(g=>g.mesh)]){
+    panel.isVisible=false;
+    const bounds=panel.getBoundingInfo().boundingBox.extendSize;
+    doorway(panel,bounds.x<bounds.z?Math.PI/2:0);
   }
   for(const row of grid)for(const k of row){
     const pos=point([k.r,k.c]);
-    if(!pathCells.has([k.r,k.c].join())&&[k.n,k.e,k.s,k.w].filter(Boolean).length===3&&items.length<7)
-      chest(pos,items.length,items.length%2?"Medicine":"Arrows");
-    if(rng()>.58)continue;
+    if(!pathCells.has([k.r,k.c].join())&&[k.n,k.e,k.s,k.w].filter(Boolean).length===3&&items.length<9){
+      chest(pos,items.length,items.length%2||!run.bow?"Medicine":"Arrows");
+      solids.push({pos,r:.61});continue;
+    }
+    if(rng()>.09||k.r===0&&k.c===0||range(pos,info.goalPos)<5)continue;
     const wall=k.w?-1:k.e?1:0;
     if(!wall)continue;
-    const x=pos.x+wall*1.69,z=pos.z;
-    const add=(m,p,size)=>decor.push(box(scene,m,null,p,size));
-    if(run.level===1||run.level===2){
-      add(wood,[x,2.9,z],[.3,5.8,.32]);
-      for(let i=0;i<3;i++){
-        const leaf=B.MeshBuilder.CreateCylinder("pine",{height:2.65,diameterTop:.13,diameterBottom:2.7-i*.51,tessellation:8},scene);
-        leaf.material=scene.getMaterialByName("pine")||material(scene,"pine",run.level===2?"#245345":"#627039");
-        leaf.position.set(x,4+i*1.05,z);decor.push(leaf);
-      }
-    }else if(run.level===3){
-      for(let i=0;i<3;i++){
-        const shard=B.MeshBuilder.CreateCylinder("ice",{height:1+rng()*2,diameterTop:0,diameterBottom:.45,tessellation:5},scene);
-        shard.position.set(x,.5,z+i*.42);shard.material=blue;shard.rotation.z=rng()*.45;decor.push(shard);
-      }
-    }else{
-      add(black,[x,1.9,z],[.28,3.8,.38]);
-      for(const y of [.2,2.8,3.65])add(bronze,[x,y,z],[.35,.14,.45]);
-      add(hot,[x-wall*.17,2.21,z],[.09,.6,.12]);
+    pos.x+=wall*1.46;
+    if(items.some(o=>range(pos,o.pos)<2))continue;
+    const m=rock.clone("debris",null);
+    m.rotationQuaternion=null;m.rotation.y=obstacle==="dead_tree_trunk"?Math.PI/2:rng()*Math.PI;
+    m.scaling.scaleInPlace(obstacle==="dead_tree_trunk"?.84:.62);
+    m.position.copyFrom(pos);m.setEnabled(true);
+    decor.push({mesh:m,detail:true,center:pos});
+    for(const child of m.getChildMeshes()){
+      child.computeWorldMatrix(true);
+      const box=child.getBoundingInfo().boundingBox;
+      solids.push({pos:box.centerWorld.clone(),ext:box.extendSizeWorld.clone()});
     }
   }
-  const portal=node("exit",info.goalPos);
-  for(const sign of [-1,1])box(scene,bronze,portal,[sign*1.12,1.58,0],[.23,3.16,.24]);
-  box(scene,bronze,portal,[0,3.12,0],[2.51,.21,.33]);
-  const ring=B.MeshBuilder.CreateTorus("light",{diameter:1.86,thickness:.09,tessellation:40},scene);
-  ring.parent=portal;ring.position.y=1.62;ring.rotation.x=Math.PI/2;ring.material=green;
-  const exitLight=new B.PointLight("exit-light",info.goalPos.add(new V(0,1.8,0)),scene);
-  exitLight.diffuse=green.diffuseColor;exitLight.range=4;exitLight.intensity=1.6;
+  scene.mazeSolids=solids;
+  const hazardsLive=hazards(scene,path,grid,gates,prop,black);
+  scene.spill=blood(scene);
+  // The doorway is anchored to the final passage. Daylight falls through
+  // its frame from the far side, independent of the player camera.
+  const forward=info.goalPos.subtract(point(path.at(-2))).normalize();
+  const portal=node("exit",info.goalPos.add(forward.scale(1.45)));
+  portal.position.y=CFG.wallH/2;portal.rotation.y=Math.atan2(forward.x,forward.z);
+  const frame=doorway(portal);
+  for(const child of frame.getChildMeshes())child.isVisible=child.name.includes("frame");
+  const ring=B.MeshBuilder.CreatePlane("daybreak",{width:3.58,height:3.88,sideOrientation:B.Mesh.DOUBLESIDE},scene);
+  ring.parent=portal;ring.position.z=.12;
+  const dawn=texture("spruit_sunrise");
+  dawn.wrapU=dawn.wrapV=B.Texture.CLAMP_ADDRESSMODE;
+  dawn.uScale=dawn.vScale=.65;
+  dawn.vOffset=.175;
+  // Keep the horizon distant as the player moves across the opening.
+  ring.onBeforeRenderObservable.add(()=>{
+    const camera=scene.activeCamera.position;
+    const offset=(camera.x-portal.position.x)*forward.z-(camera.z-portal.position.z)*forward.x;
+    dawn.uOffset=.175-Math.max(-.17,Math.min(.17,offset*.065));
+  });
+  ring.material=material(scene,"sunrise","#ffffff");ring.material.disableLighting=true;ring.material.emissiveTexture=dawn;
+  const exitLight=new B.SpotLight("dawn",info.goalPos.add(new V(0,2.55,0)),forward.scale(-1).add(new V(0,-.5,0)),2.35,1.1,scene);
+  exitLight.diffuse=new B.Color3(1,.81,.53);exitLight.range=9;exitLight.intensity=5;
   const walls=scene.meshes.filter(m=>m.name==="wall");
   // Batch by material and spatial sector. Retain wall bounds for camera queries.
-  const chunks=[];
+  const chunks=decor;
   function batch(meshes,keep){
     const groups=new Map();
     for(const m of meshes){
@@ -152,6 +185,6 @@ export async function build(engine,run){
       chunks.push({mesh:combined,detail:!keep,center:combined.getBoundingInfo().boundingSphere.centerWorld});
     }
   }
-  batch(walls,true);batch(decor,false);
-  return {prop,scene,grid,info,path,gates,first,items,traps,lantern,portal,ring,chunks};
+  batch(walls,true);
+  return {hazardsLive,prop,scene,grid,info,path,gates,first,items,traps,lantern,portal,ring,chunks};
 }

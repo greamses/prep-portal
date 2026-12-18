@@ -20,7 +20,7 @@ export function controls(actions){
     keys.add(e.code);
     if(e.code==="Space")e.preventDefault();
     if(e.code==="KeyJ")press();
-    const command={KeyE:"use",KeyH:"heal",KeyI:"pack",Space:"roll",KeyB:"bow",KeyL:"light",KeyP:"stats"}[e.code];
+    const command={KeyE:"use",KeyH:"heal",KeyI:"pack",Space:"roll",KeyF:"jump",KeyB:"bow",KeyL:"light",KeyP:"stats"}[e.code];
     if(command)actions.act(command);
   });
   window.addEventListener("keyup",e=>{
