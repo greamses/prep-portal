@@ -582,6 +582,8 @@ export function mountBuilder(cfg) {
         rail: cfg.interactive.rail || null,
         railWithout: cfg.interactive.railWithout || null,
         railNames: cfg.interactive.railNames || null,
+        /* the few tools that start on the rail; the rest wait in its settings */
+        railOn: cfg.interactive.railOn || null,
         /* How THIS workbook draws a pile of blocks, if it draws one at all.
            Splitting a flat into ten rods means drawing the pile again, and only
            the workbook knows how — the engine must not reach into a workbook's

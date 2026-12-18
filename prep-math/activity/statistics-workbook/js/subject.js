@@ -50,4 +50,4 @@ export const SUBJECT = {
 };
 
 /* Done on screen: typed, ticked, coloured, tapped into a pictogram, marked. */
-export const LIVE = {};
+export const LIVE = { railOn: ["pencil", "eraser", "ruler", "calculator", "graph", "vennmodel", "board", "note"] };

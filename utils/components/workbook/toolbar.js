@@ -24,7 +24,7 @@ import { mountTooltips } from "../tooltip.js";
 import { UI } from "../ui-icons.js";
 import { dropPin, restorePins } from "./pins.js";
 import { boardTool, boardAllowed } from "/prepbot-board/js/rail-tool.js";
-import { toolAccess, adminChooser, dressAccess, studentSees } from "./tool-access.js";
+import { toolAccess, railSettings, shows } from "./tool-access.js";
 
 /* Each tool says only how to open itself. The components are imported when a
    key is first pressed, not before: a shop page should not pay for a long
@@ -411,43 +411,36 @@ export function mountTools(host = document.body, { tools = ["board", "calculator
     shutFlies();
   });
   mountTooltips();
-  /* WHICH TOOLS STUDENTS SEE (the admin's list, config/tools): a hidden tool's key
-     is taken off the rail for a student; the admin keeps it, marked, and gets a
-     key of their own to change the list */
+  /* WHICH TOOLS ARE ON THIS RAIL (tool-access.js): the page's own few, or the
+     admin's for the page, or what this person has ticked on from the gear at the
+     rail's foot. A tool not on it is hidden, not removed, so it can be ticked back. */
   const reveal = () => { el.style.visibility = ""; };
-  const fallback = setTimeout(() => {
-    /* the list could not be read in time: the page's own tools only */
-    [el, ...flies.values()].forEach((root) => root.querySelectorAll("[data-wbtool]").forEach((k) => { if (!pageDefault.includes(k.dataset.wbtool)) k.remove(); }));
-    reveal();
-  }, 5000);
+  const keysOf = () => [el, ...flies.values()].flatMap((root) => [...root.querySelectorAll("[data-wbtool]")]);
+  const place = (on) => {
+    keysOf().forEach((k) => {
+      const id = k.dataset.wbtool;
+      const off = !on(id);
+      k.hidden = off;
+      if (off) open.get(id)?.close();
+    });
+    /* a group shows while any tool behind it is on */
+    flies.forEach((fly, gid) => {
+      const gk = el.querySelector(`[data-wbgroup="${gid}"]`);
+      const any = [...fly.querySelectorAll("[data-wbtool]")].some((k) => !k.hidden);
+      if (gk) gk.hidden = !any;
+      if (!any) fly.hidden = true;
+    });
+  };
+  const fallback = setTimeout(() => { place((id) => pageDefault.includes(id)); reveal(); }, 5000);
   toolAccess().then(({ cfg, admin }) => {
     clearTimeout(fallback);
-    const mark = () => {
-      [el, ...flies.values()].forEach((root) => root.querySelectorAll("[data-wbtool]").forEach((k) => {
-        const off = !studentSees(cfg, k.dataset.wbtool, { pageDefault });
-        if (admin) k.classList.toggle("is-off-for-students", off);
-        else if (off) { open.get(k.dataset.wbtool)?.close(); k.remove(); }
-      }));
-      if (!admin) flies.forEach((fly, gid) => {
-        const left = fly.querySelectorAll("[data-wbtool]");
-        if (left.length > 1) return;
-        /* one tool left in a group is just that tool, on the rail itself; none, and the group goes */
-        const gk = el.querySelector(`[data-wbgroup="${gid}"]`);
-        if (left.length === 1 && gk) gk.replaceWith(left[0]);
-        else gk?.remove();
-        fly.remove(); flies.delete(gid);
-      });
-    };
+    const mark = () => place((id) => shows(cfg, id, { pageDefault, admin }));
     mark();
     reveal();
-    if (admin) {
-      dressAccess();
-      adminChooser(el.querySelector(".wb-tools__paper"), {
-        keys: () => [el, ...flies.values()].flatMap((root) => [...root.querySelectorAll("[data-wbtool]")]),
-        idOf: (k) => k.dataset.wbtool || null,
-        cfg, pageDefault, onChange: mark, side: at === "left" ? "right" : "left",
-      });
-    }
+    railSettings(el.querySelector(".wb-tools__paper"), {
+      items: () => ids.map((id) => ({ id, label: ALL[id].label, icon: ALL[id].icon || TOOL_ICONS[id] || TOOL_ICONS.note })),
+      cfg, admin, pageDefault, onChange: mark, side: at === "left" ? "right" : "left",
+    });
   });
   /* the board's key stays only for a learner the board is open to */
   if (ids.includes("board")) { // a page's own board key (with "Load question") is PrepBoard too

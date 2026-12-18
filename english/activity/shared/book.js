@@ -113,6 +113,7 @@ export function mountEnglishBook({
     interactive: {
       rail: ["draw", "explain", "plan", "note"],
       railWithout: ["compass", "ruler", "protractor", "setsquare"],
+      railOn: ["pencil", "eraser", "board", "burger", "mountain", "tchart", "sequence", "note"],
       /* the SAME note the maths pages use — it is only called by what it is
          for here, because nobody drafting a paragraph is after an equation */
       railNames: { note: "Sticky note" },

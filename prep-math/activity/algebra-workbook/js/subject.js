@@ -74,4 +74,4 @@ export const SUBJECT = {
 /* Done on screen: typed, ticked and joined, and marked where there is a key.
    The remainder-theorem chapter has no key — it was built for paper — so on
    screen it can be written in and is not marked. */
-export const LIVE = {};
+export const LIVE = { railOn: ["pencil", "eraser", "calculator", "gm", "graph", "barmodel", "board", "note"] };

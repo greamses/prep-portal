@@ -97,6 +97,8 @@ export const SUBJECT = {
    sentence, the fraction blanks, the gaps in a track of fives, the parts of a
    written sum — are answer places too. */
 export const LIVE = {
+  /* the few tools that start on the rail; the rest wait in its settings */
+  railOn: ["pencil", "eraser", "ruler", "calculator", "column", "longdiv", "fraction", "chart", "bench", "barmodel", "linemodel", "board", "note"],
   places: ".wb-box, .rw-answer, .rw-fill, .rw-sentence__blank, .mt-track__cell--gap, .ms-across__box, .ms-down__carrybox",
   /* How this workbook draws a pile of blocks. Splitting a flat into ten rods
      means drawing the pile again, and only this workbook knows how — so the

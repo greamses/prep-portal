@@ -65,4 +65,7 @@ export const SUBJECT = {
 };
 
 /* done on screen: typed, ticked, ruled, measured, and marked */
-export const LIVE = { protractor: protractorSvg() };
+export const LIVE = {
+  protractor: protractorSvg(),
+  railOn: ["pencil", "eraser", "ruler", "protractor", "setsquare", "compass", "angles", "pythagoras", "graph", "calculator", "board", "note"],
+};

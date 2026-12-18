@@ -59,4 +59,7 @@ export const SUBJECT = {
    box. A skill paper has no clock — it is for learning the trick, not racing
    it. (The engine's `timed` option, /utils/components/workbook/interactive.js,
    asked again each time the drill would start.) */
-export const LIVE = { timed: (o) => (isDrill(o) ? { seconds: 5 } : null) };
+export const LIVE = {
+  timed: (o) => (isDrill(o) ? { seconds: 5 } : null),
+  railOn: ["pencil", "eraser", "calculator", "column", "times", "criss", "board", "note"],
+};

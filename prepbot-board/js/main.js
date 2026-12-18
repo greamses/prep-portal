@@ -168,9 +168,9 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     window.__pbBoard = current;
   }
   /* the site's tools, on a rail of their own (hidden until the Tools key or PrepBot puts one up) */
-  /* THE FULL TOOLS RAIL, in every teaching mode: every tool the site's rail has
-     (but PrepBoard itself), minus any the admin has switched off for students */
-  const toolRail = mountTools(document.body, { tools: TOOL_IDS.filter((id) => id !== "board"), at: "left" });
+  /* THE TOOLS RAIL, in every teaching mode: a few tools on to start with, the rest
+     in the rail's settings. PrepBot can still open any of them (toolRail.open). */
+  const toolRail = mountTools(document.body, { tools: ["calculator", "graph", "gm", "column", "longdiv", "barmodel", "note"], at: "left" });
   const railShut = () => toolRail.el.classList.contains("is-shut");
   let tools = null; // the driver, made once the voice exists (below)
   let toolsAuto = false; // the rail was brought out by PrepBot (not the learner), so it goes away again

@@ -4068,3 +4068,6 @@ html[data-wb-holding="eraser"] .wb-scribble { cursor: cell; }
 @media print { .wb-openbar.wb-topbar { display: none !important; } }
 
 /* (the My workbooks window is dressed in file-explorer.css, with the explorer in it) */
+
+/* a tool not on this person's rail (tool-access.js) is hidden, not removed */
+.wb-tools [hidden], .wb-tools__fly [hidden], .wb-side [hidden], .wb-side__fly [hidden] { display: none !important; }

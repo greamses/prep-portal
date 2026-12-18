@@ -55,4 +55,4 @@ export const SUBJECT = {
 
 /* Done on screen: every answer is typed and marked, and the chapters that
    are solved with a picture have the bar model board to draw it on. */
-export const LIVE = {};
+export const LIVE = { railOn: ["pencil", "eraser", "calculator", "column", "barmodel", "linemodel", "board", "note"] };

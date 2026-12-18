@@ -48,4 +48,4 @@ export const SUBJECT = {
 
 /* Done on screen: typed, ticked, and — this book's own thing — written in an
    editor and RUN, with the console marked against what it printed. */
-export const LIVE = {};
+export const LIVE = { railOn: ["pencil", "eraser", "calculator", "flowmodel", "board", "note"] };

@@ -48,7 +48,7 @@ import { mountChance, mountPack } from "./chance.js";
 import { mountSplit, splitRight } from "./fracbar.js";
 import { mountTree, treeRight, treeOf } from "./factortree.js";
 import { mountStrike, strikeRight } from "./strike.js";
-import { toolAccess, adminChooser, dressAccess, studentSees, adminNow } from "./tool-access.js";
+import { toolAccess, railSettings, shows } from "./tool-access.js";
 import { mountRegroup } from "./regroup.js";
 
 const SLOTS = ".wb-answer, .wb-line, .wb-cell, .wb-tick";
@@ -96,7 +96,7 @@ const SVGNS = "http://www.w3.org/2000/svg";
  *                  Maths Workbook: a trick is only a trick if it is quick.)
  *   → { afterRender(key) }   call after every rebuild of the paper
  */
-export function mountInteractive({ sheet, viewport, scaler, toolbar, refit, protractor, places = "", blocks = null, chart = null, onCheck = null, onProgress = null, locked = false, timed = null, rail = null, railWithout = null, railNames = null,}) {
+export function mountInteractive({ sheet, viewport, scaler, toolbar, refit, protractor, places = "", blocks = null, chart = null, onCheck = null, onProgress = null, locked = false, timed = null, rail = null, railWithout = null, railNames = null, railOn = null,}) {
   let live = false;
   let key = null;
   let store = {};                     // itemIndex -> { v: [...], lines: [...] }
@@ -3571,7 +3571,6 @@ export function mountInteractive({ sheet, viewport, scaler, toolbar, refit, prot
     return m && { id: m.id, label: m.label, icon: m.icon || "", attr: "data-mode" };
   };
 
-  const adminWhole = adminNow(); // the admin always gets every family, to choose from
   const pageDefaultIds = new Set(); // what this workbook gives students when nothing has been chosen
   const FAMILIES = [
     /* The pencil first: it is the one thing on this rail a child reaches for
@@ -3625,8 +3624,8 @@ export function mountInteractive({ sheet, viewport, scaler, toolbar, refit, prot
     .map((f) => {
       const of = f.of.filter(Boolean);
       const mine = of.filter((k) => !(railWithout || []).includes(k.id));
-      (!rail || rail.includes(f.id)) && mine.forEach((k) => pageDefaultIds.add(k.id));
-      return { ...f, of: adminWhole ? of : mine };
+      (!rail || rail.includes(f.id)) && mine.filter((k) => !railOn || railOn.includes(k.id)).forEach((k) => pageDefaultIds.add(k.id));
+      return { ...f, of };
     })
     .filter((f) => f.of.length)
     /**
@@ -3637,7 +3636,6 @@ export function mountInteractive({ sheet, viewport, scaler, toolbar, refit, prot
      * with the writing. `interactive.rail` names the families to keep, in the
      * order they should appear.
      */
-    .filter((f) => adminWhole || !rail || rail.includes(f.id))
     .sort((a, b) => (rail ? (rail.includes(a.id) ? rail.indexOf(a.id) : 99) - (rail.includes(b.id) ? rail.indexOf(b.id) : 99) : 0));
 
   const ARROW =
@@ -3704,43 +3702,40 @@ export function mountInteractive({ sheet, viewport, scaler, toolbar, refit, prot
     flies.set(f.id, fly);
   });
 
-  /* ── WHICH TOOLS STUDENTS SEE (the admin's list, config/tools — tool-access.js) ──
-     A student's rail loses the switched-off keys: a family whose face key is gone
-     shows its next key instead, and a family with nothing left goes. The admin
-     keeps every key (the switched-off ones marked) and a key to change the list. */
-  toolAccess().then(({ cfg, admin }) => {
-    const pageDefault = [...pageDefaultIds];
-    const keyOf = (host, k) => host?.querySelector(`[${k.attr}="${k.id}"]`);
-    const mark = () => {
-      for (const f of FAMILIES) {
-        const fam = side.querySelector(`[data-fam="${f.id}"]`);
-        const fly = flies.get(f.id);
-        for (const k of f.of) {
-          const off = !studentSees(cfg, k.id, { pageDefault });
-          for (const node of [keyOf(fam, k), keyOf(fly, k)]) {
-            if (!node) continue;
-            if (admin) node.classList.toggle("is-off-for-students", off);
-            else if (off) node.remove();
-          }
-        }
-        if (admin || !fam) continue;
-        if (!fam.querySelector(".wb-side__btn")) {
-          const next = fly?.querySelector(".wb-side__btn");
-          if (next) fam.insertBefore(next, fam.querySelector(".wb-side__more"));
-        }
-        if (fly && !fly.querySelector(".wb-side__btn")) { fly.remove(); flies.delete(f.id); fam.querySelector(".wb-side__more")?.remove(); }
-        if (!fam.querySelector(".wb-side__btn")) fam.remove();
+  /* ── WHICH TOOLS ARE ON THIS RAIL (tool-access.js) ───────────────────────
+     The workbook's own few (railOn), or the admin's for the page, or what this
+     person has ticked on from the gear at the rail's foot. A key not on it is
+     hidden, not removed, so it can be ticked back: a family whose face key is
+     hidden shows its next one, and a family with nothing on goes. */
+  const allKeys = () => [side, ...flies.values()].flatMap((root) => [...root.querySelectorAll(".wb-side__btn")]);
+  const idOfKey = (k) => k.dataset.sheet || k.dataset.tool || k.dataset.mode || null;
+  const placeKeys = (on) => {
+    allKeys().forEach((k) => { k.hidden = !on(idOfKey(k)); });
+    for (const f of FAMILIES) {
+      const fam = side.querySelector(`[data-fam="${f.id}"]`);
+      if (!fam) continue;
+      const fly = flies.get(f.id);
+      const face = fam.querySelector(".wb-side__btn");
+      if (face?.hidden) {
+        const next = fly && [...fly.querySelectorAll(".wb-side__btn")].find((k) => !k.hidden);
+        if (next) { (fly.querySelector(".wb-side__flypaper") || fly).append(face); fam.insertBefore(next, fam.querySelector(".wb-side__more")); }
       }
-    };
-    mark();
-    if (admin) {
-      dressAccess();
-      adminChooser(side.querySelector(".wb-side__keys"), {
-        keys: () => [side, ...flies.values()].flatMap((root) => [...root.querySelectorAll(".wb-side__btn")]),
-        idOf: (k) => k.dataset.sheet || k.dataset.tool || k.dataset.mode || null,
-        cfg, pageDefault, onChange: mark, side: "right",
-      });
+      const restOn = !!fly && [...fly.querySelectorAll(".wb-side__btn")].some((k) => !k.hidden);
+      const more = fam.querySelector(".wb-side__more");
+      if (more) more.hidden = !restOn;
+      if (fly && !restOn) fly.hidden = true;
+      fam.hidden = !fam.querySelector(".wb-side__btn:not([hidden])");
     }
+  };
+  const pageDefault = [...pageDefaultIds];
+  placeKeys((id) => pageDefault.includes(id));
+  toolAccess().then(({ cfg, admin }) => {
+    const mark = () => placeKeys((id) => shows(cfg, id, { pageDefault, admin }));
+    mark();
+    railSettings(side.querySelector(".wb-side__keys"), {
+      items: () => FAMILIES.flatMap((f) => f.of).map((k) => ({ id: k.id, label: k.label, icon: k.icon })),
+      cfg, admin, pageDefault, onChange: mark, side: "right",
+    });
   });
 
   /* ── THE RAIL FROM THE KEYBOARD ──────────────────────────────────────────
