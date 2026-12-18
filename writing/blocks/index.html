@@ -105,7 +105,14 @@
           <!-- AI check: the clicked sentence / the clicked paragraph / the full text (ai-check-panel.js) -->
           <div id="ai-check" class="ai-check" aria-live="polite">
             <div class="ai-check__head">
-              <span class="ai-check__title">AI check</span>
+              <span class="ai-check__title" role="img" aria-label="AI check" title="AI check">
+                <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+                  <path d="M14.2 15.6l5.3 5.3" stroke="var(--accent-purple, #b8a8e8)" stroke-width="4" stroke-linecap="round"/>
+                  <circle cx="9.6" cy="11" r="7" fill="var(--accent-purple, #b8a8e8)"/>
+                  <path d="M6.4 11.2l2.3 2.3 4.2-4.4" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M19.2 1.6l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" fill="var(--accent-primary, #f4c95d)"/>
+                </svg>
+              </span>
               <span class="ai-check__target" id="ai-check-target">Click a sentence to check it.</span>
               <button type="button" id="ai-check-again" class="ai-check__again" title="Check again" aria-label="Check again" disabled>
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#6fb7e8"/><path d="M16.6 9.2A5.2 5.2 0 1 0 17.2 13" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><path d="M17.6 5.6v4.2h-4.2z" fill="#fff"/></svg>

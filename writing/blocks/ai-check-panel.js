@@ -41,7 +41,8 @@
     st.textContent = `
 .ai-check{ flex-shrink:0; max-height:48%; display:flex; flex-direction:column; border-bottom:1px dashed var(--border-color, #d9d2c3); font-family:var(--st-mono, 'JetBrains Mono', monospace); font-size:.72rem; color:var(--ink, #2a2723); }
 .ai-check__head{ display:flex; align-items:center; gap:8px; padding:8px 14px 6px; }
-.ai-check__title{ font-weight:700; letter-spacing:.04em; text-transform:uppercase; font-size:.62rem; background:#e5dcfb; padding:2px 6px; rotate:-1deg; }
+.ai-check__title{ display:inline-flex; line-height:0; flex-shrink:0; }
+.ai-check__link{ display:inline-block; margin-top:4px; font-weight:700; color:var(--ink, #2a2723); background:#f4c95d; padding:2px 8px; text-decoration:none; box-shadow:0 2px 5px rgba(42,39,35,.16); rotate:-1deg; }
 .ai-check__target{ flex:1; min-width:0; color:var(--text-secondary, #6b645a); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .ai-check__again{ line-height:0; padding:3px; }
 .ai-check__again[disabled]{ opacity:.45; }
@@ -79,6 +80,23 @@
   const waitHTML = msg => `<div class="ai-check__wait">${esc(msg)}</div>`;
   const errHTML = msg => `<div class="ai-check__err">${esc(msg)}</div>`;
 
+  /** What to say when a check fails: subscribers only / tokens used / anything else. */
+  function failHTML(e) {
+    if (e && e.premiumRequired) {
+      return `<div class="ai-check__err">The AI check is for subscribers. The fragment, run-on and concord warnings on your blocks still work.</div>` +
+        `<a class="ai-check__link" href="/subscribe.html">See plans</a>`;
+    }
+    if (e && e.allowanceUsed) {
+      const at = e.resetAt ? new Date(Number(e.resetAt)) : null;
+      const when = !at ? 'soon'
+        : e.which === 'month' ? `on ${at.toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}`
+        : `at ${at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+      return `<div class="ai-check__err">You have used ${e.which === 'month' ? "this month's" : 'these 5 hours\''} AI tokens. They come back ${esc(when)}.</div>` +
+        `<div class="ai-check__wait">The warnings on your blocks still work without AI.</div>`;
+    }
+    return errHTML((e && e.message) || 'The check failed.');
+  }
+
   // ═══════════ SENTENCES: the clicked one only ═══════════
   function sentenceOf(block) {
     let b = block;
@@ -108,7 +126,7 @@
       if (out.length && v.fix) out.push(`<span class="ai-check__fix"><b>Try:</b> ${esc(v.fix)}</span>`);
       setBody(out.length ? out.join('') : okHTML(v.reason || 'No fragment, run-on or concord problem found.'));
     } catch (e) {
-      if (id === run) setBody(errHTML(e.message || 'The check failed.'));
+      if (id === run) { if (window.GrammarCheck) GrammarCheck.noteAIError(e); setBody(failHTML(e)); }
     }
   }
 
@@ -137,6 +155,8 @@
       const key = norm(batch.paras.join('\n\n'));
       let results = !force && paraCache.get(key);
       if (!results) {
+        const stop = window.GrammarCheck && GrammarCheck.stopped();
+        if (stop) { const err = new Error('stopped'); Object.assign(err, stop); throw err; }
         if (typeof window.GrammarCheckAIParagraphs !== 'function') throw new Error('The AI check is not available. Are you signed in?');
         const now = Date.now();
         while (paraSent.length && now - paraSent[0] > 60000) paraSent.shift();
@@ -174,7 +194,7 @@
     try {
       await checkParagraphs([text], force, (_, results) => setBody(paraHTML(results[0])), () => id === run);
     } catch (e) {
-      if (id === run) setBody(errHTML(e.message || 'The check failed.'));
+      if (id === run) { if (window.GrammarCheck) GrammarCheck.noteAIError(e); setBody(failHTML(e)); }
     }
   }
 
@@ -201,7 +221,7 @@
         draw(done, total);
       }, () => id === run);
     } catch (e) {
-      if (id === run) setBody(($('ai-check-body').innerHTML || '') + errHTML(e.message || 'The check failed.'));
+      if (id === run) { if (window.GrammarCheck) GrammarCheck.noteAIError(e); setBody(($('ai-check-body').innerHTML || '') + failHTML(e)); }
     }
   }
 

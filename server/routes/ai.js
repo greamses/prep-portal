@@ -248,14 +248,18 @@ module.exports = function () {
   }
 
   // Gemini has no streaming here — fetch the whole answer, emit as one chunk.
-  async function geminiOnce({ system, messages, temperature, max_tokens, apiKey, modelUrl }) {
+  async function geminiOnce({ system, messages, temperature, max_tokens, apiKey, modelUrl, json = false }) {
     const geminiBody = {
       ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
       contents: messages.map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
         parts: [{ text: m.content }],
       })),
-      generationConfig: { temperature, maxOutputTokens: max_tokens },
+      generationConfig: {
+        temperature,
+        maxOutputTokens: max_tokens,
+        ...(json ? { responseMimeType: "application/json" } : {}),
+      },
     };
     const key = apiKey || process.env.GEMINI_API_KEY;
     const urls = modelUrl ? [modelUrl] : GEMINI_CHAT_MODELS;
@@ -642,6 +646,74 @@ module.exports = function () {
       res.json({ provider, text, usage });
     } catch (err) {
       console.error("[/api/ai/generate]", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // ── POST /api/ai/studio — the Sentence Studio's grammar check (Gemini) ──
+  // Subscribers only: the "studios" feature's "writeblock" part (an admin may
+  // make it free or switch it off in Settings; access.canUse decides).
+  // Drawn from the learner's OWN allocation in aiUsage/{uid} — the same
+  // 5-hour window + month pool PrepBot uses. Unlike the plain proxies (which
+  // only count), this one REFUSES once either allocation is used up, before
+  // any model is called, and says when it resets. Admins are unlimited.
+  router.post("/studio", authenticate, async (req, res) => {
+    try {
+      const verdict = await access.canUse(req, "studios", "writeblock");
+      if (!verdict.allowed) {
+        if (verdict.reason === "premium-required") {
+          return res.status(402).json({
+            error: "premium_required",
+            premiumRequired: true,
+            text: "The AI check is for subscribers. Upgrade your plan at /subscribe.html to use it.",
+          });
+        }
+        return res.status(403).json({ error: "feature_disabled", reason: verdict.reason });
+      }
+
+      const usage = await readUsage(req.user.uid, req.user.email);
+      const windowFull = usage.allocation != null && usage.used >= usage.allocation;
+      const monthFull = usage.monthAllocation != null && usage.monthUsed >= usage.monthAllocation;
+      if (!usage.unlimited && (windowFull || monthFull)) {
+        return res.status(429).json({
+          error: "allowance_used",
+          allowanceUsed: true,
+          which: monthFull ? "month" : "window",
+          resetAt: monthFull ? usage.monthResetAt : usage.resetAt,
+          usage,
+        });
+      }
+
+      const { system, prompt } = req.body || {};
+      if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 12000) {
+        return res.status(400).json({ error: "A prompt of up to 12,000 characters is required." });
+      }
+      if (system != null && (typeof system !== "string" || system.length > 6000)) {
+        return res.status(400).json({ error: "The system text is too long." });
+      }
+      if (!process.env.GEMINI_API_KEY) {
+        return res.status(503).json({ error: "Gemini is not configured on this server." });
+      }
+      const max_tokens = Math.max(256, Math.min(Number(req.body.max_tokens) || 1024, 4096));
+
+      const r = await geminiOnce({
+        system,
+        messages: [{ role: "user", content: prompt }],
+        temperature: 0,
+        max_tokens,
+        json: !!req.body.json,
+      });
+      if (!r.text) {
+        return res.status(503).json({
+          error: r.limited ? "busy" : "unavailable",
+          retryAfter: r.limited ? r.limited.retryAfter : undefined,
+          text: "The AI is busy right now. Please try again in a moment.",
+        });
+      }
+      const after = await bumpUsage(req.user.uid, r.tokens || 0, req.user.email);
+      res.json({ provider: "gemini", text: r.text, usage: after });
+    } catch (err) {
+      console.error("[/api/ai/studio]", err.message);
       res.status(500).json({ error: err.message });
     }
   });

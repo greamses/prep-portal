@@ -197,6 +197,36 @@ export async function groqGenerate({
   throw lastErr || new Error('All Groq models are unavailable. Please try again later.');
 }
 
+/**
+ * The Sentence Studio's grammar check: Gemini on the server, for subscribers,
+ * drawn from the learner's own token allowance (POST /api/ai/studio).
+ * Resolves with the model's text. Rejects with an Error carrying
+ *   .premiumRequired           — not subscribed
+ *   .allowanceUsed, .resetAt   — this 5-hour window's or month's tokens are used
+ *   .busy                      — the model is busy; try again shortly
+ */
+export async function studioGenerate({ system, prompt, json = false, maxTokens = 1024 } = {}) {
+  const token = await _idToken();
+  const res = await fetch(`${API_BASE}/api/ai/studio`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ system, prompt, json, max_tokens: maxTokens }),
+  });
+  let data = {};
+  try { data = await res.json(); } catch (_) { /* not JSON */ }
+  if (res.ok && typeof data.text === 'string') return data.text;
+  const err = new Error(data.text || data.error || `AI check failed (${res.status}).`);
+  err.status = res.status;
+  if (res.status === 402 || data.premiumRequired) err.premiumRequired = true;
+  if (res.status === 429 && data.allowanceUsed) {
+    err.allowanceUsed = true;
+    err.resetAt = data.resetAt || null;
+    err.which = data.which || 'window';
+  }
+  if (res.status === 503) err.busy = true;
+  throw err;
+}
+
 // Shared instruction for both the Gemini and Groq attempts in
 // craftImagePrompt() below. Forces the model to (1) resolve the actual
 // subject/answer instead of illustrating the question text, and (2) commit

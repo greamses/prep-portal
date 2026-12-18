@@ -415,12 +415,34 @@
 
   function wordCount(t) { return norm(t).split(' ').filter(Boolean).length; }
 
+  // The server says no for the learner, not for one sentence: not subscribed,
+  // or this window's / month's tokens are used. Stop asking until it resets.
+  let aiStop = null; // { premiumRequired?, allowanceUsed?, which?, resetAt?, until }
+  function noteAIError(err) {
+    if (!err) return;
+    if (err.premiumRequired) aiStop = { premiumRequired: true, until: Infinity };
+    else if (err.allowanceUsed) {
+      const until = Number(err.resetAt) || Date.now() + 5 * 60 * 1000;
+      aiStop = { allowanceUsed: true, which: err.which || 'window', resetAt: until, until };
+    }
+  }
+  function stopped() {
+    if (aiStop && Date.now() >= aiStop.until) aiStop = null;
+    return aiStop;
+  }
+  function stopError() {
+    const s = stopped();
+    const e = new Error(s.premiumRequired ? 'The AI check is for subscribers.' : 'Your AI tokens are used up for now.');
+    Object.assign(e, s);
+    return e;
+  }
+
   /**
    * The AI's verdict for this text if we have it; otherwise schedule a check
    * and return null. When the answer lands, the block's onchange runs again.
    */
   function aiVerdict(block, text) {
-    if (!text || wordCount(text) < 2) return null;
+    if (!text || wordCount(text) < 2 || stopped()) return null;
     const key = norm(text);
     const c = cache.get(key);
     if (c && c.status === 'done') return c.result;
@@ -434,6 +456,7 @@
 
   function fire(key, text, waiter) {
     if (typeof window.GrammarCheckAI !== 'function') return; // AI layer not loaded (or signed out)
+    if (stopped()) return;
     const now = Date.now();
     while (sent.length && now - sent[0] > 60000) sent.shift();
     if (sent.length >= PER_MINUTE) { setTimeout(() => fire(key, text, waiter), 8000); return; }
@@ -447,6 +470,8 @@
       entry.result = result;
     }).catch(err => {
       console.warn('[grammar-check] AI check failed:', err && err.message);
+      noteAIError(err);
+      entry.error = err;
       entry.status = 'error';
       entry.at = Date.now();
     }).finally(() => {
@@ -575,6 +600,7 @@
     const key = norm(text);
     if (!key) return Promise.reject(new Error('Nothing to check yet.'));
     if (typeof window.GrammarCheckAI !== 'function') return Promise.reject(new Error('The AI check is not available. Are you signed in?'));
+    if (stopped()) return Promise.reject(stopError());
     if (force) cache.delete(key);
     const c = cache.get(key);
     if (c && c.status === 'done') return Promise.resolve(c.result);
@@ -590,7 +616,7 @@
   function checkResult(key) {
     const c = cache.get(key);
     if (c && c.status === 'done') return c.result;
-    throw new Error('The AI check failed. Try again in a moment.');
+    throw (c && c.error) || new Error('The AI check failed. Try again in a moment.');
   }
 
   /** The AI's answer for this text if it has already come back (never asks). */
@@ -600,7 +626,7 @@
   }
 
   window.GrammarCheck = {
-    cachedVerdict, checkNow,
+    cachedVerdict, checkNow, noteAIError, stopped,
     inflect, numberFor, subjectInfo, verbInfo, concord,
     sentenceRules, sentenceWarnings, fragmentWarning, clauseConcord, applyConcordFix,
     aiVerdict, recheck,
