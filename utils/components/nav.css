@@ -667,9 +667,8 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  /* flat: just the icon, no paper, border or shadow — the same on every page */
-  /* hairline ring, tinted from the text colour so it reads in light AND dark */
-  border: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
+  /* flat: just the icon, no ring, paper or shadow — the same on every page */
+  border: 0;
   border-radius: 50%;
   background: transparent;
   box-shadow: none;
@@ -1179,4 +1178,30 @@ body {
   .site-nav .nav-links { gap: 0.2rem; }
   .site-nav .nav-main-label { padding: 0.35rem 0.35rem 0.4rem; font-size: 0.68rem; gap: 0.2rem; }
   .site-nav .nav-main-label .nav-icon { --icon-size: 17px; }
+}
+
+/* ── phones: the logo, lamp, bell, avatar and menu key all stay on screen ──
+   The right side never shrinks, so the room comes from the left: tighter
+   gaps and smaller keys; only on the very narrowest screens does the
+   wordmark go, leaving the logo mark. */
+@media (max-width: 768px) {
+  .site-nav { column-gap: 0.5rem; }
+  .site-nav .nav-brand-wrap { flex-shrink: 1; min-width: 0; }
+  .site-nav .nav-right-wrap { gap: 0.35rem; }
+  .site-nav .user-profile { padding: 0.2rem; }
+}
+@media (max-width: 480px) {
+  .site-nav { padding: 0 0.6rem; column-gap: 0.4rem; }
+  .site-nav .nav-logo { gap: 0.45rem; }
+  .site-nav .nav-logo img { width: 38px; height: 38px; }
+  .site-nav .brand-top { font-size: 1.05rem; }
+  .site-nav .brand-bottom { font-size: 0.8rem; }
+  .site-nav .nav-right-wrap { gap: 0.2rem; }
+  .site-nav .nav-theme-toggle { width: 36px; height: 36px; }
+  .site-nav .user-avatar { width: 36px; height: 36px; }
+  .site-nav .nav-toggle { padding: 8px; }
+  .site-nav .nav-toggle span { width: 20px; }
+}
+@media (max-width: 299px) {
+  .site-nav .nav-logo-text { display: none; }
 }

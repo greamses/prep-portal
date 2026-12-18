@@ -72,13 +72,16 @@ export function mountBell(host, auth) {
   }
 
   function paintPanel() {
-    const head = `<div class="nav-bell__head"><b>Notices</b></div>`;
+    const nNew = items.filter((n) => fresh.has(n.id)).length;
+    const head = `<div class="nav-bell__head"><b>Notices</b>${nNew ? `<span class="nav-bell__count">${nNew} new</span>` : ""}`
+      + `<button type="button" class="nav-bell__x pp-plain" data-x aria-label="Close notices"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button></div>`;
     const list = items.length
       ? items.map((n) => `<a class="nav-bell__item${fresh.has(n.id) ? " is-new" : ""}" href="${esc(n.url || "/dashboard.html")}">`
         + `<span class="nav-bell__kind nav-bell__kind--${esc(n.kind)}">${n.kind === "result" ? "Result" : "Task"}</span>`
+        + `<time class="nav-bell__when">${esc(ago(n.at))}</time>`
         + `<span class="nav-bell__title">${esc(n.title)}</span>`
         + (n.text ? `<span class="nav-bell__text">${esc(n.text)}</span>` : "")
-        + `<time class="nav-bell__when">${esc(ago(n.at))}</time></a>`).join("")
+        + `</a>`).join("")
       : `<p class="nav-bell__none">Nothing new. A task from your teacher, or a result going in, will show up here.</p>`;
     paper.innerHTML = head + `<div class="nav-bell__list">${list}</div>` + `<div class="nav-bell__foot" data-foot></div>`;
     paintFoot();
@@ -106,6 +109,7 @@ export function mountBell(host, auth) {
     if (open) paintFoot();
   }
   paper.addEventListener("click", async (e) => {
+    if (e.target.closest("[data-x]")) { e.stopPropagation(); shut(); btn.focus(); return; }
     const b = e.target.closest("[data-sw]");
     if (!b) return;
     e.preventDefault(); e.stopPropagation();
