@@ -11,7 +11,7 @@
    plate itself, and watches what the lights and the servo do. So any wiring and any sketch
    that does the job passes, whichever pins it uses. */
 import { simulate, working, lit, setServos, askedServos, SERVO } from "./circuit.js";
-import { run } from "./program.js";
+import { run } from "../../shared/code/program.js";
 
 /* ── running a sketch in fast-forward ──
    A pin that is read but joined to nothing drifts on a real board, high or low as it likes;

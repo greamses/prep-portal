@@ -24,6 +24,7 @@ import { createBoard } from "./board.js";
 import { faces, freed, nearest, pieceFrom, ringDist, toCut, within } from "./cuts.js";
 import { rub, click } from "./sound.js";
 import { flow, study } from "./machine.js";
+import { createCoder } from "../../shared/code/coder.js";
 import { TAPES, bears, holds, isTape, strip, weigh } from "./tapes.js";
 import { KINDS, STILL, about, along, back, dot, drop, extent, facesOf, go, hang, holesOf, hung, inside, into, join, lay, len, lowest, meshes, nameOf, out, reach, room, roundOf, seam, settle, shift, spin, sub, thread, threaded, touches, turn, under, unit } from "./world.js";
 
@@ -75,14 +76,14 @@ const revive = (s) => { const q = { ...fresh(), ...s }; if (q.sheet) q.sheet = {
 const sound = (s) => s?.v === 3 && Array.isArray(s.items) && Array.isArray(s.joints) && s.items.every((t) => t && typeof t.id === "string" && (KINDS[t.kind] || t.kind === "wire" || t.kind === "string"));
 let state = fresh();
 try { const was = JSON.parse(localStorage.getItem(KEY)); if (sound(was)) state = revive(was); } catch { /* a clear bench */ }
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* not kept */ } };
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* not kept */ } codeKey(); };
 let past = []; // to take back
 const snap = () => JSON.stringify({ items: state.items, joints: state.joints, sheet: state.sheet, marks: state.marks, n: state.n });
 const before = () => { past.push(snap()); if (past.length > 40) past.shift(); };
 const of = (id) => state.items.find((t) => t.id === id);
 const newId = (kind) => `${kind}-${(state.n += 1)}`;
 
-let stage = null, T = null, look = null, B, V, maps = null, trial = null, course = null, board = null;
+let stage = null, T = null, look = null, B, V, maps = null, trial = null, course = null, board = null, coder = null;
 let tool = "hand", held = null, where = "table", trying = false; // where: "plan" | "mat" | "table"
 let floor = null, root = null, sheet = null; // the mat (and the card on it); the things on the table
 const nodes = new Map(); // thing → { node, sig, … }
@@ -1086,7 +1087,7 @@ function leave() {
   rings();
   say("Back at the bench. Change whatever you like and try it again.");
 }
-function redraw() { for (const e of nodes.values()) e.node.dispose(false, false); nodes.clear(); sync(); }
+function redraw() { for (const e of nodes.values()) e.node.dispose(false, false); nodes.clear(); sync(); codeKey(); }
 
 /* ── the keys ── */
 let keyList = [];
@@ -1307,6 +1308,31 @@ $("clear").addEventListener("click", () => {
   say("A clear bench. The back arrow key brings it all back if you did not mean it.");
 });
 
+/* ── the robot board's code sheet, the Circuit Bench's own: robot moves for grades 7 to 9, motor pins for
+   10 to 12 (the grade of the picture map that is open, or of the shelf). Each kind keeps its own program. ── */
+function codeKit() {
+  let g = PROJECTS.find((q) => q.id === state.project)?.grade;
+  if (!g) try { g = localStorage.getItem("maker-grade"); } catch { /* not kept */ }
+  return +(g || 10) >= 10 ? "motors" : "moves";
+}
+const codeOf = () => { state.code ||= { lang: "py", typing: false }; return (state.code[codeKit()] ||= { program: [], blocks: null }); };
+coder = createCoder({
+  get: () => { const c = codeOf(); return { ...c, lang: state.code.lang, typing: state.code.typing }; },
+  set(patch) { const c = codeOf(); if ("blocks" in patch) c.blocks = patch.blocks; if ("lang" in patch) state.code.lang = patch.lang; if ("typing" in patch) state.code.typing = patch.typing; keep(); },
+  use(steps) { codeOf().program = steps; keep(); },
+  kit: codeKit,
+  fit: () => requestAnimationFrame(refit),
+  lead: () => (codeKit() === "moves" ? "Blocks for the robot: forward, back, turn, repeat, and what to do at a wall. The code key shows the same program in Python, Arduino or JavaScript." : "Blocks for the robot board: pins 2 and 3 drive the left motor forward and back, 4 and 5 the right one, and pin 6 reads the front sensor."),
+});
+/* the code key shows once there is a robot board to program */
+function codeKey() {
+  const key = document.getElementById("code");
+  if (!key) return;
+  const has = state.items.some((t) => t.kind === "driver");
+  if (key.hidden === has) key.hidden = !has;
+  if (!has && coder?.isOpen()) coder.open(false);
+}
+
 /* ── My projects ── */
 let doubted = "", savedAs = "";
 $("mine").addEventListener("click", async () => {
@@ -1361,6 +1387,10 @@ function tick() {
 }
 for (const [id, icon] of [["toplan", UI.blueprint], ["mat", UI.scissors], ["table", UI.hammer]]) $(id).innerHTML = icon(22);
 face("mine", UI.folder, "My projects");
+face("code", UI.cpu, "Code the robot board");
+face("viewBlocks", UI.puzzles, "Blocks");
+face("viewText", UI.keyboard, "Type the code");
+face("codeShut", UI.close, "Close the code");
 stage = await startShell(KEY, (Babylon) => {
   B = Babylon;
   const s = createStage($("bench"), B, { view });
@@ -1375,7 +1405,7 @@ if (stage) {
   low = stage.table.position.y;
   board = createBoard({ shapes: () => state.draft, put(l) { state.draft = l; }, keep, say, keys: () => drawKeys(), plan: () => maps.pieceOf(state.plan) });
   root = T.group("things", null, V(0, LIFT, 0));
-  maps = createMaps({ stage, look, group: T.group, world: () => (loose().length ? { ...state, items: [...state.items, ...loose().map((o) => ({ id: o.id, kind: "card", piece: o.piece, up: [], q: STILL }))] } : state), state: () => state, keep, plan: choosePlan, turned: () => course?.draw() });
+  maps = createMaps({ stage, look, group: T.group, world: () => (loose().length ? { ...state, items: [...state.items, ...loose().map((o) => ({ id: o.id, kind: "card", piece: o.piece, up: [], q: STILL }))] } : state), state: () => state, keep, plan: choosePlan, turned: () => { course?.draw(); coder?.rekit(); } });
   trial = createTrial({
     stage, T, look, root, nodes, say, move, host: $("console"), world: () => state, drawKeys: () => drawKeys(), redraw,
     wires: () => bits.wires.filter((n) => n.isEnabled()), strings: () => bits.strings,
@@ -1386,6 +1416,8 @@ if (stage) {
       if (way !== null) { const d = v.alpha - c.alpha; c.alpha += Math.atan2(Math.sin(d), Math.cos(d)) * 0.045; }
     },
     course: (e) => { const yard = e.start && e.yard !== undefined; course.on(e); if (yard) requestAnimationFrame(refit); },
+    code: () => ({ program: codeOf().program, kit: codeKit() }),
+    openCode: () => coder.open(true),
   });
   course = createCourse({
     state: () => state, tag: () => PROJECTS.find((p) => p.id === state.project)?.tag, keep, say, changed: () => maps.follow(),

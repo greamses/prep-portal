@@ -5,9 +5,9 @@ import { UI } from "/utils/components/ui-icons.js";
 import { lineMotors, simulate, step, explain, isPost, nodeOf, working, wiper, needleAt, dmmText, fxOf, localOf, inFx, kindOfHole, METERS, DMM, CHALLENGES, PROJECTS, buildSteps, COLS, legHoles, legsOf as legPins, chipSpan, setSupplies, familyOf, boardKind, isCut, stacks, cellOf, inner, setServos, SERVO, SCOPE, PSU, FGEN, SOLAR, THERMO, rainWord, tempOfPart, thermWord, thermOhms, setClock } from "./circuit.js";
 const ohmsText = (r) => (r >= 1000 ? `${+(r / 1000).toFixed(1)} kΩ` : `${Math.round(r)} Ω`);
 import { ARDUINO, floats } from "./arduino.js";
-import { run } from "./program.js";
-import { LANGS, toBlocks, CodeError } from "./languages.js";
-import { createBlocks } from "./blocks.js";
+import { run } from "../../shared/code/program.js";
+import { LANGS } from "../../shared/code/languages.js";
+import { createCoder } from "../../shared/code/coder.js";
 import { createBench, shift, offset, spot } from "./bench.js";
 import { FIXTURES, LINE, PLUGS, LOOSE, OUTLETS_OF, AIR, SHOWER_Y, FAN, headOf, headY } from "./models.js";
 import { FLOWS } from "./weather.js";
@@ -1670,12 +1670,8 @@ async function loadSketch(pj) {
     loadTwice = now;
     return say("The Arduino already has a sketch of yours, and this one would replace it. Press the key again to go ahead.", "warn");
   }
-  if (loading) await loading; // the block editor is on its way: it must not put the old blocks back
-  blocks = toBlocks(pj.code);
-  editor?.load(blocks);
-  useProgram(structuredClone(pj.code));
+  await coder.load(pj.code);
   openCode(true);
-  showView();
   drawProjects();
 }
 function drawProjects() {
@@ -1850,74 +1846,22 @@ function startCode() {
   next();
 }
 
-/* ── the code sheet: blocks, or the same program typed in a real language ── */
-let editor = null, loading = null;
-const note = (text, bad = false) => { $("codeNote").textContent = text; $("codeNote").classList.toggle("is-bad", bad); };
-const told = () => note(typing ? `${LANGS[lang].name}. Type here: the blocks follow what you write.` : "Blocks. Snap them together; the code key shows the same program as code.");
+/* ── the code sheet: blocks, or the same program typed in a real language (shared with the Maker Workshop) ── */
 function useProgram(steps) {
   const changed = JSON.stringify(steps) !== JSON.stringify(program);
   program = steps;
   keep();
   if (changed && running) { startCode(); update(); }
 }
-function showView() {
-  $("blocks").hidden = typing;
-  $("script").hidden = !typing;
-  $("lang").closest("label").hidden = !typing;
-  for (const [id, on] of [["viewBlocks", !typing], ["viewText", typing]]) $(id).setAttribute("aria-pressed", String(on));
-  if (typing) $("script").value = LANGS[lang].write(program);
-  told();
-  keep();
-}
-function openCode(open) {
-  document.querySelector(".cb").classList.toggle("is-coding", open);
-  $("code").setAttribute("aria-pressed", String(open));
-  $("codePane").inert = !open;
-  fitStage();
-  if (!open) return;
-  showView();
-  if (editor || loading) return;
-  loading = createBlocks($("blocks"), blocks, (steps, state) => {
-    blocks = state;
-    useProgram(steps);
-  }).then((made) => { editor = made; }).catch(() => {
-    loading = null;
-    if (!typing) { typing = true; showView(); }
-    note("The blocks could not load (no connection?), but you can still type the code here.", true);
-  });
-}
-$("code").addEventListener("click", () => openCode(!document.querySelector(".cb").classList.contains("is-coding")));
-$("codeShut").addEventListener("click", () => openCode(false));
-$("viewBlocks").addEventListener("click", () => { typing = false; showView(); });
-$("viewText").addEventListener("click", () => { typing = true; showView(); });
-$("lang").value = lang;
-$("lang").addEventListener("change", () => { lang = $("lang").value; showView(); if (theProject()?.uno) drawProjects(); });
-/* typed code is read a moment after the typing stops: when it reads, it runs and the blocks follow */
-let reading_ = 0;
-$("script").addEventListener("input", () => {
-  clearTimeout(reading_);
-  reading_ = setTimeout(() => {
-    try {
-      const steps = LANGS[lang].read($("script").value);
-      blocks = toBlocks(steps);
-      editor?.load(blocks);
-      useProgram(steps);
-      told();
-    } catch (e) {
-      if (!(e instanceof CodeError)) throw e;
-      note(`Line ${e.line}: ${e.message} Until it is fixed, the last working code runs.`, true);
-    }
-  }, 500);
+const coder = createCoder({
+  get: () => ({ program, blocks, lang, typing }),
+  set(patch) { if ("blocks" in patch) blocks = patch.blocks; if ("lang" in patch) lang = patch.lang; if ("typing" in patch) typing = patch.typing; keep(); },
+  use: useProgram,
+  kit: () => "uno",
+  fit: () => fitStage(),
 });
-$("script").addEventListener("keydown", (e) => {
-  // Tab indents (Python needs it); Escape lets Tab move on again
-  if (e.key === "Escape") return $("script").blur();
-  if (e.key !== "Tab" || e.shiftKey) return;
-  e.preventDefault();
-  const t = $("script"), at = t.selectionStart;
-  t.setRangeText(lang === "py" ? "    " : "  ", at, t.selectionEnd, "end");
-  t.dispatchEvent(new Event("input"));
-});
+const openCode = (on) => coder.open(on), showView = () => coder.show();
+$("lang").addEventListener("change", () => { if (theProject()?.uno) drawProjects(); });
 
 $("run").addEventListener("click", () => {
   running = !running;

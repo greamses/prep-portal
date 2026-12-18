@@ -1,23 +1,33 @@
-/* The code that runs the controller board. A program is a list of steps:
+/* The code that runs a controller board: the Circuit Bench's Arduino, and the robot board in the
+   Maker Workshop. A program is a list of steps:
      { type: "set", pin: "u2", on: true }
      { type: "wait", s: 1 }
      { type: "repeat", n: 5, body: [] }
      { type: "forever", body: [] }
      { type: "if", pin: "u5", then: [], else: [] }
      { type: "servo", pin: "u3", angle: 90 }
+   and, for a robot that is told where to go rather than which pins to power:
+     { type: "move", k: "F" | "B" | "L" | "R", n: 2 }   forward or back n squares, or n quarter turns
+     { type: "if", sense: "wall", not: false, then: [], else: [] }   is there a wall just ahead?
+     { type: "while", sense: "wall", not: true, body: [] }           while there is not
    No DOM here, so node can test it. */
 
-/** Runs the program a wait at a time. It writes into `pins` and asks `read(pin)`
- *  what a pin sees; each value yielded is how many seconds to wait. */
+/** Does the test of an if or a while come out true? */
+const holds = (s, read) => !!read(s.sense || s.pin) !== !!s.not;
+
+/** Runs the program a wait at a time. It writes into `pins` and asks `read(pin or sense)`
+ *  what it sees. Each value yielded is how many seconds to wait, or { move } for a robot's move. */
 export function* run(steps, pins, read, servos = {}) {
   for (const s of steps) {
     if (s.type === "set") { pins[s.pin] = s.on; delete servos[s.pin]; }
     // a servo's pin sends pulses: low nearly all the time, so it counts as off for the rest of the circuit
     else if (s.type === "servo") { servos[s.pin] = Math.max(0, Math.min(180, Math.round(s.angle))); pins[s.pin] = false; }
     else if (s.type === "wait") yield s.s;
+    else if (s.type === "move") for (let i = 0; i < (s.n || 1); i++) yield { move: s.k };
     else if (s.type === "repeat") for (let i = 0; i < s.n; i++) { yield* run(s.body, pins, read, servos); yield 0; }
-    else if (s.type === "if") yield* run(read(s.pin) ? s.then : s.else, pins, read, servos);
-    else if (s.type === "forever") for (;;) { yield* run(s.body, pins, read, servos); yield 0.05; } // never freeze the page
+    else if (s.type === "if") yield* run(holds(s, read) ? s.then : s.else, pins, read, servos);
+    else if (s.type === "while") while (holds(s, read)) { yield* run(s.body, pins, read, servos); yield 0.05; } // never freeze the page
+    else if (s.type === "forever") for (;;) { yield* run(s.body, pins, read, servos); yield 0.05; }
   }
 }
 

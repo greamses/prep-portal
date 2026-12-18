@@ -128,6 +128,55 @@ export function rove(r, dt, t) {
   if (r.at === PADS.length) r.over = "done";
   return { end: true, pass, done: r.at === PADS.length };
 }
+/* ── a robot that is programmed: told where to go (grades 7 to 9), or which pins to power (10 to 12) ── */
+const outside = ([c, w]) => c < 0 || w < 0 || c >= MAZE.cols || w >= MAZE.rows;
+const cellAt = (x, z) => [Math.round(x / MAZE.tile + (MAZE.cols - 1) / 2), Math.round(z / MAZE.tile + (MAZE.rows - 1) / 2)];
+/* can it get from square a to square b without going through a wall? Along x then z, or z then x */
+function walled(a, b) {
+  if (outside(b)) return true;
+  const path = (xFirst) => {
+    let at = [...a];
+    for (const i of xFirst ? [0, 1] : [1, 0]) while (at[i] !== b[i]) { const to = [...at]; to[i] += Math.sign(b[i] - at[i]); if (outside(to) || MAZE.walls.includes(edge(at, to))) return true; at = to; }
+    return false;
+  };
+  return path(true) && path(false);
+}
+/** Is there a wall (or the edge of the maze) between its square and the next one ahead? */
+export function wallAhead(r) { const d = WAYS[r.q % 4]; return walled(r.cell, [r.cell[0] + d[0], r.cell[1] + d[1]]); }
+/** The front sensor of a robot driven by its pins: a wall within 5 cm of its nose. */
+export function sees(r, t) { const c = cellAt(r.x, r.z), f = t.front + 5; return walled(c, cellAt(r.x + Math.cos(r.way) * f, r.z + Math.sin(r.way) * f)); }
+/** How fast it goes, flat out: cm a second, and the seconds for one square and for a quarter turn. */
+export function pace(t) { const v = t.bad ? 0 : Math.abs(SPIN * Math.min(...t.wheels.map((q) => q.r))); return { v, square: v ? MAZE.tile / v : 0, quarter: v ? (t.track * Math.PI) / 4 / v : 0 }; }
+/** One moment of a robot whose board powers its motors as the pins say: [left, right], each 1, 0 or −1.
+ *  → null | { fail } | { bump } | { pass, done } */
+export function drive(r, dt, t, want) {
+  if (r.over) return null;
+  const fail = (kind) => { r.over = kind; return { fail: kind }; }, going = !!(want[0] || want[1]);
+  r.time += dt;
+  if (t.bad) { r.still = going ? (r.still || 0) + dt : 0; return r.still > 0.4 ? fail("still") : null; }
+  const [vl, vr] = wheelsDo(t, want), was = [r.x, r.z, r.way];
+  r.turned.l += vl * dt; r.turned.r += vr * dt;
+  r.way += ((vr - vl) / t.track) * dt;
+  r.x += Math.cos(r.way) * ((vl + vr) / 2) * dt; r.z += Math.sin(r.way) * ((vl + vr) / 2) * dt;
+  // the walls are felt by its outline, cut down to 6 cm round its middle: as square by square, it may turn
+  // where it stands, and it can go 2 cm past the middle of a square before it touches the wall ahead
+  const T = MAZE.tile, c = cellAt(r.x, r.z), ax = Math.cos(r.way), az = Math.sin(r.way), cut = (v) => Math.min(v, T / 2 - 2), half = cut(Math.max(0, t.wide / 2 - 0.4)), fore = cut(t.front), aft = cut(t.back);
+  const corners = [[fore, 0], [-aft, 0], [fore, half], [fore, -half], [-aft, half], [-aft, -half]].map(([f, s]) => cellAt(r.x + ax * f - az * s, r.z + az * f + ax * s));
+  if (outside(c) || corners.some((q) => walled(c, q))) { [r.x, r.z, r.way] = was; return { bump: true }; }
+  r.cell = c; r.q = ((Math.round(r.way / (Math.PI / 2)) % 4) + 4) % 4;
+  // the doorstep, the narrow door and the hump, as it gets to each
+  const [sx, sz] = tileAt([4.5, 2]), [dx, dz] = tileAt([5, 3.5]), [hx, hz] = tileAt(MAZE.ridge), nose = [r.x + ax * fore, r.z + az * fore];
+  if (!r.sill && Math.abs(r.x - sx) < 1.6 && Math.abs(r.z - sz) < T / 2) { r.sill = true; if (Math.min(...t.wheels.map((q) => q.r)) < MAZE.sillHigh * 2.2) return fail("sill"); if (t.loose.length) return fail("loose"); }
+  if (!r.door && Math.abs(nose[1] - dz) < 1.2 && Math.abs(nose[0] - dx) < T / 2) { r.door = true; if (t.wide > MAZE.doorWide) return fail("wide"); if (t.tall > MAZE.doorTall) return fail("tall"); }
+  if (!r.hump && Math.abs(r.x - hx) < 3 && Math.abs(r.z - hz) < T / 2) { r.hump = true; if (t.wheels.some((q) => !q.tyre)) return fail("slip"); if (t.loose.length) return fail("loose"); }
+  // a pad is reached when its middle is under the middle of the robot
+  const goal = MAZE.pads[r.at], [gx, gz] = goal ? tileAt(goal) : [1e9, 1e9];
+  if (Math.hypot(r.x - gx, r.z - gz) > 3.5) return null;
+  const pass = PADS[r.at];
+  r.at += 1; r.pad = { cell: [...goal], q: r.q };
+  if (r.at === PADS.length) r.over = "done";
+  return { pass, done: r.at === PADS.length };
+}
 export function backToPad(r) { const [x, z] = tileAt(r.pad.cell); Object.assign(r, { x, z, q: r.pad.q, way: r.pad.q * (Math.PI / 2), cell: [...r.pad.cell], cmd: null }); }
 
 const names = (l) => [...new Set(l.map((x) => nameOf(x)))].join(", the ");

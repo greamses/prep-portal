@@ -46,3 +46,11 @@ A FREE bench (rebuilt 2026-12-14 at the user's word: "We can use tools from ther
   - A gear the motor turns that touches card on another body is caught by `rubs()` in machine.js.
   - A load bed must leave room beside the big gear. The beds are 5.4 cm wide on the 6.4 cm chassis; at 6 cm, a bed set 0.2 cm off centre sat on the gear.
   - A block stacked above the bed walls is "only lying there" and falls off on the bumps. That is right.
+
+## Programming the robot (the code sheet is shared with the Circuit Bench)
+- `engineering/shared/code/`: `program.js` (steps and the runner), `languages.js` (Arduino C++, MicroPython and JavaScript, written and read back), `blocks.js` (Blockly), and `coder.js` (the code pane: blocks or typed, the language, the note). The Circuit Bench and the Maker Workshop both use `createCoder`.
+- Kits (`KITS` in languages.js): `uno` (the Circuit Bench's Arduino, pins 2–5); `motors` (the robot board for grades 10–12: pins 2/3 drive the left motor forward/back, 4/5 the right one, 6 reads the front sensor); `moves` (the robot board for grades 7–9: forward(n), back(n), left(), right(), wall_ahead(), with while and if).
+- The kit follows the grade of the open picture map, or the shelf's grade. The programmed robot is 7–9 (moves) and the rover is 10–12 (pins). `state.code` keeps a separate program for each kit; the default language is Python.
+- In the maze a run always starts from the start. Moves go square by square through `rove`. Pins drive continuously through `drive`: walls are felt by the robot's outline cut to 6 cm round its middle, a pad counts within 3.5 cm of its middle, and each wait splits the moment exactly where it ends (otherwise turns drift). The message gives the speed, and the seconds for a square and for a quarter turn.
+- The yard keeps the hold-to-drive keypad.
+- Tests: scratchpad lang.mjs (every kit in every language, written and read back, and the errors), robo.mjs (moves and timed pins through all 6 pads in node), rcode.js and rcode2.js (typed Python on the real page, robot and rover).

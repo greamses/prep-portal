@@ -1,14 +1,18 @@
-/* TRYING OUT A ROBOT OR A DRONE. robotics.js has the rules; this gives each its own controls (a
-   keypad to write a program on, two sticks to fly with) and moves what is seen. Each comes back
-   as a run for trial.js: { kind, rig, floor, panel, yard, tick(dt), view() }. */
+/* TRYING OUT A ROBOT OR A DRONE. robotics.js has the rules; this gives each its own controls and
+   moves what is seen. In the maze the robot runs the program written on the code sheet (the one the
+   Circuit Bench's Arduino uses): moves for grades 7 to 9, motor pins for 10 to 12. In the yard it is
+   driven by hand, with a keypad; a drone is flown with two sticks. Each comes back as a run for
+   trial.js: { kind, rig, floor, panel, yard, tick(dt), view() }. */
 import { UI } from "/utils/components/ui-icons.js";
 import { panel } from "./console.js";
 import { hum } from "./sound.js";
 import * as R from "./robotics.js";
 import { YARD } from "./course.js";
 import { sub } from "./world.js";
+import { run as runCode } from "../../shared/code/program.js";
 
-const SIGN = { F: "↑", L: "←", R: "→", B: "↓" };
+const SIGN = { F: "↑", L: "←", R: "→", B: "↓" }, DOES = { F: "forward", B: "back", L: "turn left", R: "turn right" };
+const secs = (v) => `${v.toFixed(2)} s`;
 
 /* k: as trial.js has it; h: { V3, pivot, take, bring, about, shed, scenery, switches } */
 export function createBots(k, h) {
@@ -25,33 +29,55 @@ export function createBots(k, h) {
   }
 
   function robot(s, yard) {
-    const floor = k.T.group("floor"), scene = yard ? scenery.yard(floor) : scenery.maze(floor), { rig, turner } = stand(s), p = panel(k.host, "Robot keypad"), Y = YARD;
+    const floor = k.T.group("floor"), scene = yard ? scenery.yard(floor) : scenery.maze(floor), { rig, turner } = stand(s), p = panel(k.host, yard ? "Robot keypad" : "Robot board"), Y = YARD;
     const wheels = s.wheels.map((q) => ({ q, n: turner(q.b, q.c) })), r = yard ? { x: -50, z: -22, way: 0, turned: { l: 0, r: 0 } } : R.newRover();
     let todo = "", doing = 0, going = false, rest = 0, held = null, v = [0, 0], over = false, down = 0;
     const run = { kind: "robot", yard, s, rig, floor, panel: p };
-    const keypad = p.keypad({
-      name: yard ? "Keypad: hold a key to drive" : "Keypad: write a program, then run it", label: yard ? "hold to drive" : "program",
+    const code = k.code?.() || { program: [], kit: "moves" }, pinned = code.kit === "motors", speed = R.pace(s);
+    let gen = null, pins = {}, ran = false;
+    if (yard) p.keypad({
+      name: "Keypad: hold a key to drive", label: "hold to drive",
       keys: [
-        { id: "L", icon: UI.rotateLeft, name: "Turn left", key: ["ArrowLeft", "a"] }, { id: "F", icon: UI.arrowUp, name: yard ? "Go forward" : "Forward one square", key: ["ArrowUp", "w"] }, { id: "R", icon: UI.rotateRight, name: "Turn right", key: ["ArrowRight", "d"] },
-        ...(yard ? [null, { id: "B", icon: UI.arrowDown, name: "Go back", key: ["ArrowDown", "s"] }, null] : [{ id: "undo", icon: UI.backspace, name: "Take the last step out", key: ["Backspace"] }, { id: "B", icon: UI.arrowDown, name: "Back one square", key: ["ArrowDown", "s"] }, { id: "go", icon: UI.play, name: "Run the program", key: ["p"], loud: true }]),
+        { id: "L", icon: UI.rotateLeft, name: "Turn left", key: ["ArrowLeft", "a"] }, { id: "F", icon: UI.arrowUp, name: "Go forward", key: ["ArrowUp", "w"] }, { id: "R", icon: UI.rotateRight, name: "Turn right", key: ["ArrowRight", "d"] },
+        null, { id: "B", icon: UI.arrowDown, name: "Go back", key: ["ArrowDown", "s"] }, null,
       ],
-      down(id) {
-        if (over) return;
-        if (yard) { held = id; if (s.bad) fail("still"); return k.stage.wake(); }
-        if (going) return k.say("It is busy. Wait for it to finish its program.", "warn");
-        if (id === "go") { if (!todo) return k.say("There is no program yet. Press the arrow keys to write one.", "warn"); going = true; doing = 0; R.order(r, todo[0]); switches(1); show(); return k.stage.wake(); }
-        if (id === "undo") todo = todo.slice(0, -1); else if (todo.length < 24) todo += id;
-        show();
-      },
+      down(id) { if (over) return; held = id; if (s.bad) fail("still"); k.stage.wake(); },
       up(id) { if (held === id) held = null; },
     });
-    void keypad;
-    const screen = p.screen({ rows: yard ? ["driven", "cones hit"] : ["program", "next pad"] });
+    else {
+      p.button({ name: "Run the program from the start", label: "run", key: "Enter", icon: UI.play, press: start });
+      p.button({ name: "Stop it", label: "stop", key: "Escape", icon: UI.stop || UI.close, press() { if (going) halt("Stopped. Change the program, and run it again from the start."); } });
+      p.button({ name: "Write the program", label: "code", icon: UI.cpu, press: () => k.openCode?.() });
+    }
+    /* what the program's if and while ask: a wall ahead (moves), or the front sensor on pin 6 (pins) */
+    const read = (what) => (what === "wall" ? R.wallAhead(r) : what === "u6" ? R.sees(r, s) : !!pins[what]);
+    function start() {
+      if (over) return;
+      const now = k.code?.() || code;
+      if (!now.program.length) return k.say("There is no program yet. Open the code sheet and write one.", "warn");
+      // every run starts from the start, with every pad still to reach
+      for (const q of ["over", "sill", "door", "hump", "still"]) delete r[q];
+      Object.assign(r, R.newRover()); scene.next?.(0); k.course({ start: "robot", yard: false });
+      gen = runCode(now.program, (pins = {}), read); going = true; ran = true; rest = 0; doing = 0; todo = "";
+      switches(1); next(); show(); place(); k.stage.wake();
+    }
+    function halt(words, tone = "warn") { going = false; gen = null; pins = {}; r.cmd = null; hum(0); switches(0); show(); if (words) k.say(words, tone); }
+    /* run the program on to its next move (or wait): what it does between costs no time */
+    function next() {
+      for (let n = 0; n < 400; n++) {
+        const x = gen?.next();
+        if (!x || x.done) { gen = null; return pinned ? null : halt("The program is finished, and it is not on the pad yet. Change it and run it again.", "info"); }
+        if (x.value?.move) { R.order(r, x.value.move); todo = x.value.move; doing++; return show(); }
+        if (x.value > 0) { rest = x.value; return show(); }
+      }
+      halt("The program goes round its loop without moving the robot. Look at the loops: something in each must move it.");
+    }
+    const screen = p.screen({ rows: yard ? ["driven", "cones hit"] : pinned ? ["pins on", "next pad"] : ["doing", "next pad"] });
     let far = 0;
     function show() {
       if (yard) return screen.set([`${(far / 100).toFixed(1)} m`, `${down}`]);
-      const l = [...todo].map((c) => SIGN[c]).join(""), from = going ? Math.max(0, doing - 4) : Math.max(0, l.length - 10);
-      screen.set([going ? `${l.slice(from, doing)}[${l[doing]}]${l.slice(doing + 1, from + 8)}` : l.slice(from) || "empty", `${Math.min(r.at + 1, R.PADS.length)} of ${R.PADS.length}`]);
+      const on = Object.keys(pins).filter((q) => pins[q]).map((q) => q.slice(1)).join(" ");
+      screen.set([!going ? (ran ? "stopped" : "ready") : pinned ? on || "none" : rest > 0 ? "waiting" : `${SIGN[todo] || ""} ${DOES[todo] || ""}`, `${Math.min(r.at + 1, R.PADS.length)} of ${R.PADS.length}`]);
     }
     function place() {
       const c = Math.cos(r.way), n = Math.sin(r.way), high = (x, z) => (yard ? 0.08 : 0.12 + R.mazeFloor(x, z)), a = high(r.x, r.z), far_ = Math.max(4, s.front - 1), b = high(r.x + c * far_, r.z + n * far_);
@@ -84,23 +110,45 @@ export function createBots(k, h) {
         return true;
       }
       if (!going) return false;
-      if (rest > 0) { rest -= dt; hum(0); return true; }
+      if (pinned) return pinStep(dt);
+      if (rest > 0) { rest -= dt; hum(0); if (rest <= 0) next(); return true; }
       const what = R.rove(r, dt, s);
       hum(0.45, 0.35); place();
       if (!what) return true;
       if (what.fail) { fail(what.fail); return true; }
-      if (what.bump) {
-        going = false; hum(0); switches(0); todo = ""; show();
-        k.say("Bump! That is a wall. It goes back to its last pad: write the program again from there.", "warn");
-        const a = [r.x, r.z, r.way]; R.backToPad(r); const b = [r.x, r.z, r.way];
-        k.move(0.9, (t) => { if (run.gone) return; [r.x, r.z, r.way] = a.map((x, i) => x + (b[i] - x) * t); place(); });
-        return true;
-      }
+      if (what.bump) { bump(); return true; }
+      if (passed(what)) return true;
+      rest = 0.12; // a moment between moves
+      return true;
+    }
+    function passed(what) {
       if (what.pass) { k.course({ pass: what.pass, at: r.at }); if (!what.done) { scene.next(r.at); k.say(`${what.pass.name}: done. Now the pad with ${r.at + 1} on it.`, "good"); } }
-      if (what.done) { over = true; going = false; hum(0); switches(0); show(); k.course({ done: "robot", time: r.time, load: s.load }); return true; }
-      doing += 1; rest = 0.12;
-      if (doing >= todo.length) { going = false; todo = ""; hum(0); switches(0); if (!what.pass) k.say("The program is finished, and it is not on the pad yet. Write the next steps from here.", "info"); } else R.order(r, todo[doing]);
-      show();
+      if (what.done) { over = true; halt(); k.course({ done: "robot", time: r.time, load: s.load }); return true; }
+      return false;
+    }
+    function bump() {
+      halt("Bump! That is a wall. Change the program and run it again: it starts from the start each time.");
+      const a = [r.x, r.z, r.way]; R.backToPad(r); const b = [r.x, r.z, r.way];
+      k.move(0.9, (t) => { if (run.gone) return; [r.x, r.z, r.way] = a.map((x, i) => x + (b[i] - x) * t); place(); });
+    }
+    /* grades 10 to 12: the pins say what each motor does, all the time, until the program changes them */
+    function pinStep(dt) {
+      // a wait ends where it ends, not at the end of the moment: the moment is split there, or every turn is long
+      for (let left = dt; left > 1e-9 && going; ) {
+        if (rest <= 0 && gen) { next(); if (!going) return true; }
+        const span = gen && rest > 0 ? Math.min(left, rest) : left;
+        rest -= span; left -= span;
+        const want = [(pins.u2 ? 1 : 0) - (pins.u3 ? 1 : 0), (pins.u4 ? 1 : 0) - (pins.u5 ? 1 : 0)], moving = want[0] || want[1];
+        if (!gen && !moving) { halt(r.at < R.PADS.length ? "The program is finished and both motors are off. It is not on the pad yet: change the program and run it again." : "", "info"); return true; }
+        const what = R.drive(r, span, s, want);
+        hum(moving ? 0.45 : 0, 0.35);
+        if (!what) continue;
+        place(); show();
+        if (what.fail) { fail(what.fail); return true; }
+        if (what.bump) { bump(); return true; }
+        if (passed(what)) return true;
+      }
+      place(); show();
       return true;
     }
     run.tick = (dt) => { let on = false; for (let i = 0, n = Math.max(1, Math.ceil(dt / 0.02)); i < n && !over; i++) on = step(dt / n) || on; return on; };
@@ -109,7 +157,9 @@ export function createBots(k, h) {
     if (yard) scenery.castCones(scene.cones, k.stage);
     place(); show();
     k.course({ start: "robot", yard });
-    k.say(s.why[0] || (yard ? "Hold the arrow keys to drive it about." : "Write a program with the arrow keys, one square at a time, and press play. Pad 1 is three squares ahead."), s.why.length ? "warn" : "info");
+    k.say(s.why[0] || (yard ? "Hold the arrow keys to drive it about."
+      : pinned ? `Pins 2 and 3 drive the left motor forward and back, 4 and 5 the right one; pin 6 is the front sensor. Flat out it goes ${Math.round(speed.v)} cm a second: a square (16 cm) takes about ${secs(speed.square)}, a quarter turn about ${secs(speed.quarter)}. Pad 1 is three squares ahead. Write the program, then press run.`
+        : "Write the program on the code sheet: forward, back, left, right, and what to do if there is a wall. Pad 1 is three squares ahead. Then press run."), s.why.length ? "warn" : "info");
     return run;
   }
 

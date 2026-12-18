@@ -481,7 +481,7 @@ const ROVER = {
     { say: "Glue the battery between the motors, the board at the front with its arrow forward, and the switch beside it.", show: ["battery", "board", "switch"], done: (b) => b.fixed("battery", "base") > 0 && b.fixed("driver", "base") > 0 && b.fixed("switch", "base") > 0 },
     { say: "Strip three wires. Battery + to the switch, the switch to the board's +, and battery − to the board's −.", show: ["w1", "w2", "w3"], done: (b) => b.wired(3) },
     { say: "Four more. Left side + to the left motor's red tag and − to its black one. On the right it is the other way about: + to black, − to red.", show: ["w4", "w5", "w6", "w7"], done: (b) => b.wired(7) },
-    last("Write a program and take it through the maze.", "robot"),
+    last("Program it by its pins: 2 and 3 drive the left motor, 4 and 5 the right one, and pin 6 is the front sensor. Time each move, then take it through the maze.", "robot"),
   ],
 };
 

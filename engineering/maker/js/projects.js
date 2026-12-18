@@ -209,7 +209,7 @@ const ROBOT = {
     { say: "Strip three wires. Battery + to the switch, the switch to the board's +, and battery − to the board's −.", show: ["w1", "w2", "w3"], done: (b) => b.wired(3) },
     { say: "Four more wires. Left side + to the left motor's red tag and − to its black one. On the right side it is the other way about: + to black, − to red.", show: ["w4", "w5", "w6", "w7"], done: (b) => b.wired(7) },
     { say: "Cut and fold the head, tip it over, and glue it on at the back.", show: ["head"], done: (b) => b.folded("head") && b.fixed("head", "base") > 0 },
-    { say: "Press the play key. Use the keypad to write a program, and run it to each pad in turn.", show: [], done: (b) => b.done("robot") },
+    { say: "Write its program: press the chip key for the code sheet, and snap together forward, turn and if there is a wall (or type it in Python). Then press the play key and run it to each pad in turn.", show: [], done: (b) => b.done("robot") },
   ],
 };
 
@@ -259,5 +259,5 @@ export const GRADES = [
   { id: "1", name: "1–3", about: "Card and glue" }, { id: "4", name: "4–6", about: "Folding, bulbs and motors" },
   { id: "7", name: "7–9", about: "Gears, loads and balance" }, { id: "10", name: "10–12", about: "Gearboxes, programs and flight" },
 ];
-Object.assign(TRUCK, { grade: "7" }); Object.assign(CRANE, { grade: "7" }); Object.assign(ROBOT, { grade: "10" }); Object.assign(DRONE, { grade: "10" });
+Object.assign(TRUCK, { grade: "7" }); Object.assign(CRANE, { grade: "7" }); Object.assign(ROBOT, { grade: "7" }); Object.assign(DRONE, { grade: "10" });
 export const PROJECTS = [TRUCK, CRANE, ROBOT, DRONE, ...MORE];

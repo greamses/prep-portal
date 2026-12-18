@@ -1,5 +1,7 @@
 /* The blocks (Blockly, fetched the first time Code is opened) and turning a
-   workspace into the steps program.js runs. */
+   workspace into the steps program.js runs. Which blocks are offered depends on the board's kit
+   (languages.js KITS): uno, the Circuit Bench's Arduino; motors, the robot board told which pins to
+   power; moves, the robot board told where to go. */
 const BASE = "https://cdn.jsdelivr.net/npm/blockly@11.2.1/";
 const PINS = [["2", "u2"], ["3", "u3"], ["4", "u4"], ["5", "u5"]];
 
@@ -8,7 +10,12 @@ const chain = (list) => list.reduceRight((next, block) => (next ? { ...block, ne
 const blink = chain([["1"], null, ["0"], null].map((on) => (on
   ? { type: "cb_set", fields: { PIN: "u2", ON: on[0] } }
   : { type: "cb_wait", fields: { S: 1 } })));
-const START = { blocks: { blocks: [{ type: "cb_forever", x: 16, y: 16, inputs: { BODY: { block: blink } } }] } };
+const START = {
+  uno: { blocks: { blocks: [{ type: "cb_forever", x: 16, y: 16, inputs: { BODY: { block: blink } } }] } },
+  // both motors forward for a moment: about one square
+  motors: { blocks: { blocks: [{ ...chain([{ type: "cb_set", fields: { PIN: "u2", ON: "1" } }, { type: "cb_set", fields: { PIN: "u4", ON: "1" } }, { type: "cb_wait", fields: { S: 0.6 } }, { type: "cb_set", fields: { PIN: "u2", ON: "0" } }, { type: "cb_set", fields: { PIN: "u4", ON: "0" } }]), x: 16, y: 16 }] } },
+  moves: { blocks: { blocks: [{ type: "rb_forward", x: 16, y: 16, fields: { N: 3 } }] } },
+};
 
 const pin = { type: "field_dropdown", name: "PIN", options: PINS };
 const flow = { previousStatement: null, nextStatement: null };
@@ -19,7 +26,20 @@ const BLOCKS = [
   { type: "cb_repeat", message0: "repeat %1 times %2 %3", args0: [{ type: "field_number", name: "N", value: 5, min: 1, max: 1000, precision: 1 }, { type: "input_dummy" }, { type: "input_statement", name: "BODY" }], ...flow, colour: 120 },
   { type: "cb_forever", message0: "forever %1 %2", args0: [{ type: "input_dummy" }, { type: "input_statement", name: "BODY" }], previousStatement: null, colour: 120 },
   { type: "cb_if", message0: "if pin %1 gets power %2 %3 else %4", args0: [pin, { type: "input_dummy" }, { type: "input_statement", name: "THEN" }, { type: "input_statement", name: "ELSE" }], ...flow, colour: 290 },
+  // the robot board
+  { type: "rb_forward", message0: "forward %1 squares", args0: [{ type: "field_number", name: "N", value: 1, min: 1, max: 20, precision: 1 }], ...flow, colour: 210 },
+  { type: "rb_back", message0: "back %1 squares", args0: [{ type: "field_number", name: "N", value: 1, min: 1, max: 20, precision: 1 }], ...flow, colour: 210 },
+  { type: "rb_left", message0: "turn left", ...flow, colour: 160 },
+  { type: "rb_right", message0: "turn right", ...flow, colour: 160 },
+  { type: "rb_if", message0: "if %1 %2 %3 else %4", args0: [{ type: "field_dropdown", name: "TEST", options: [["there is a wall ahead", "wall"], ["the way ahead is clear", "clear"]] }, { type: "input_dummy" }, { type: "input_statement", name: "THEN" }, { type: "input_statement", name: "ELSE" }], ...flow, colour: 290 },
+  { type: "rb_while", message0: "while %1 %2 %3", args0: [{ type: "field_dropdown", name: "TEST", options: [["the way ahead is clear", "clear"], ["there is a wall ahead", "wall"]] }, { type: "input_dummy" }, { type: "input_statement", name: "BODY" }], ...flow, colour: 120 },
+  { type: "rb_sensor", message0: "if the front sensor (pin 6) sees a wall %1 %2 else %3", args0: [{ type: "input_dummy" }, { type: "input_statement", name: "THEN" }, { type: "input_statement", name: "ELSE" }], ...flow, colour: 290 },
 ];
+const TOOLBOX = {
+  uno: ["cb_set", "cb_servo", "cb_wait", "cb_repeat", "cb_forever", "cb_if"],
+  motors: ["cb_set", "cb_wait", "cb_repeat", "cb_forever", "rb_sensor"],
+  moves: ["rb_forward", "rb_back", "rb_left", "rb_right", "cb_repeat", "rb_while", "rb_if", "cb_forever"],
+};
 
 const script = (src) => new Promise((ok, fail) => {
   const s = document.createElement("script");
@@ -39,33 +59,43 @@ function steps(block) {
     else if (b.type === "cb_repeat") list.push({ type: "repeat", n: Number(b.getFieldValue("N")), body: body("BODY") });
     else if (b.type === "cb_forever") list.push({ type: "forever", body: body("BODY") });
     else if (b.type === "cb_if") list.push({ type: "if", pin: b.getFieldValue("PIN"), then: body("THEN"), else: body("ELSE") });
+    else if (b.type === "rb_forward" || b.type === "rb_back") list.push({ type: "move", k: b.type === "rb_forward" ? "F" : "B", n: Number(b.getFieldValue("N")) || 1 });
+    else if (b.type === "rb_left" || b.type === "rb_right") list.push({ type: "move", k: b.type === "rb_left" ? "L" : "R", n: 1 });
+    else if (b.type === "rb_if") list.push({ type: "if", sense: "wall", not: b.getFieldValue("TEST") === "clear", then: body("THEN"), else: body("ELSE") });
+    else if (b.type === "rb_while") list.push({ type: "while", sense: "wall", not: b.getFieldValue("TEST") === "clear", body: body("BODY") });
+    else if (b.type === "rb_sensor") list.push({ type: "if", pin: "u6", then: body("THEN"), else: body("ELSE") });
   }
   return list;
 }
 
-/** Put the block editor in `host`. onChange(steps, workspaceState). */
-export async function createBlocks(host, saved, onChange) {
+let defined = false;
+/** Put the block editor in `host`, with the blocks of a kit. onChange(steps, workspaceState). */
+export async function createBlocks(host, saved, onChange, kit = "uno") {
   if (!window.Blockly) {
     await script(`${BASE}blockly_compressed.js`);
     await script(`${BASE}msg/en.js`);
   }
   const B = window.Blockly;
-  B.defineBlocksWithJsonArray(BLOCKS);
+  if (!defined) { B.defineBlocksWithJsonArray(BLOCKS); defined = true; }
   const ws = B.inject(host, {
     media: `${BASE}media/`,
-    toolbox: { kind: "flyoutToolbox", contents: BLOCKS.map((b) => ({ kind: "block", type: b.type })) },
+    toolbox: { kind: "flyoutToolbox", contents: (TOOLBOX[kit] || TOOLBOX.uno).map((type) => ({ kind: "block", type })) },
     trashcan: true,
     zoom: { startScale: 0.75, controls: true, pinch: true },
     move: { scrollbars: true, drag: true, wheel: true },
   });
-  B.serialization.workspaces.load(saved || START, ws);
+  B.serialization.workspaces.load(saved || START[kit] || START.uno, ws);
   // loose blocks do nothing: only the stack that starts highest up runs
   const read = () => onChange(steps(ws.getTopBlocks(true)[0]), B.serialization.workspaces.save(ws));
   let quiet = false; // while blocks are being put back from typed code, nobody is told
   ws.addChangeListener((e) => { if (!e.isUiEvent && !quiet) read(); });
   read();
-  new ResizeObserver(() => B.svgResize(ws)).observe(host);
+  const sizing = new ResizeObserver(() => B.svgResize(ws));
+  sizing.observe(host);
   return {
+    kit,
+    /** take it down, to put up another kit's blocks */
+    dispose() { sizing.disconnect(); ws.dispose(); },
     /** show these blocks (typed code, read back) without calling onChange */
     load(state) {
       quiet = true;
