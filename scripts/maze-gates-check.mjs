@@ -69,33 +69,48 @@ const solvers={
   }
 };
 
-// Answer a reasoning question from its text alone, as a player would.
-const bear=["north","east","south","west"];
-const rom=["XII","I","II","III","IV","V","VI","VII","VIII","IX","X","XI"];
-function answerOf(t,choices){
-  let m;
-  if((m=t.match(/□ × (\d+) = (\d+)/)))return String(m[2]/m[1]);
-  if((m=t.match(/next\?\s+(.*), \?/))){const n=m[1].split(", ").map(Number);
-    return String(n[2]-n[1]===n[1]-n[0]?n[4]+(n[1]-n[0]):n[4]*(n[1]/n[0]))}
-  if((m=t.match(/the (largest|smallest)/))){const v=x=>x.includes("/")?x.split("/")[0]/x.split("/")[1]:x.includes("%")?parseFloat(x)/100:+x;
-    return [...choices].sort((a,b)=>m[1]==="largest"?v(b)-v(a):v(a)-v(b))[0]}
-  if((m=t.match(/(\d+) minutes before ([IVX]+):(\d+)/))){const t0=(rom.indexOf(m[2])*60+ +m[3]-m[1]+720)%720;
-    return rom[Math.floor(t0/60)]+":"+String(t0%60).padStart(2,"0")}
-  if((m=t.match(/when (\d+) is divided by (\d+)/)))return String(m[1]%m[2]);
-  if((m=t.match(/faces (\w+) and turns (\d+)°/)))return bear[(bear.indexOf(m[1])+m[2]/90)%4];
-  if((m=t.match(/(\d+)% of (\d+)/)))return String(m[1]*m[2]/100);
-  if((m=t.match(/(\d+) \+ (\d+) × (\d+)/)))return String(+m[1]+m[2]*m[3]);
-  throw "cannot read: "+t;
+// Solve each diagram question from the numbers it shows, the way a pupil
+// would: find the rule from the worked examples, then apply it.
+const triRules=[(a,b,c)=>a+b+c,(a,b,c)=>a*b+c,(a,b,c)=>(a+b)*c,(a,b,c)=>a*b-c,(a,b,c)=>a*(b+c)];
+const rowRules=[(a,b)=>a+b,(a,b)=>a*b,(a,b)=>2*a+b,(a,b)=>a*b-a,(a,b)=>(a+b)*2];
+const only=list=>{const set=[...new Set(list)];assert.equal(set.length,1,"ambiguous: "+set);return set[0]};
+function solve(q){
+  switch(q.type){
+    case "triangle":{const [e1,e2,t]=q.sets;const mids=[q.svg.match(/font-size="22"[^>]*>(\d+)</g)].flat().map(x=>+x.match(/>(\d+)</)[1]);
+      return only(triRules.filter(r=>r(...e1)===mids[0]&&r(...e2)===mids[1]).map(r=>r(...t)))}
+    case "grid":{const [r1,r2,r3]=q.rows;return only(rowRules.filter(r=>r(r1[0],r1[1])===r1[2]&&r(r2[0],r2[1])===r2[2]).map(r=>r(r3[0],r3[1])))}
+    case "wheel":{const [e,w]=q.wheels,h=q.hole,o=(h+2)%4,s1=(h+1)%4,s2=(h+3)%4,out=[];
+      if(e[0]*e[2]===e[1]*e[3])out.push(w[s1]*w[s2]/w[o]);
+      if(e[0]+e[2]===e[1]+e[3])out.push(w[s1]+w[s2]-w[o]);
+      return only(out)}
+    case "pyramid":{const c=q.cells.slice();const h=q.hole;
+      const eq=[[0,1,2],[1,3,4],[2,4,5]]; // top=mid0+mid1, mid0=b0+b1, mid1=b1+b2
+      for(let n=0;n<3;n++)for(const [s,x,y] of eq){
+        if(h===s)return c[x]+c[y];
+        if(h===x&&s!==h)return c[s]-c[y];
+        if(h===y&&s!==h)return c[s]-c[x];
+      }
+      break}
+    case "machine":{const [x1,x2,x3]=q.ins,f=x=>q.m*x+q.k;const m=(f(x2)-f(x1))/(x2-x1),k=f(x1)-m*x1;
+      return q.back?(f(x3)-k)/m:m*x3+k}
+    case "sequence":{const v=q.seq.map((x,i)=>i===q.hole?null:x),fits=[];
+      for(const guess of [...new Set(q.choices.map(Number))]){
+        const t=v.map(x=>x??guess),d=t.slice(1).map((x,i)=>x-t[i]),dd=d.slice(1).map((x,i)=>x-d[i]);
+        if(d.every(x=>x===d[0])||dd.every(x=>x===dd[0])||t.slice(1).every((x,i)=>x===t[i]*2))fits.push(guess);
+      }
+      return only(fits)}
+  }
 }
-// Every reasoning question: four different choices, one of them right.
 const {question}=await import("../home/games/maze/adventure/reasoning.js");
+const seen={};
 for(let s=1;s<=5000;s++){
   const q=question(s*2654435761>>>0);
-  assert.equal(new Set(q.choices).size,4,q.text+" "+q.choices);
-  assert.equal(q.choices.filter(c=>c===q.answer).length,1,q.text);
-  assert.equal(answerOf(q.text,q.choices),q.answer,q.text);
+  seen[q.type]=(seen[q.type]||0)+1;
+  assert.equal(new Set(q.choices).size,4,q.type+" "+q.choices);
+  assert.equal(q.choices.filter(c=>c===q.answer).length,1,q.type);
+  assert.equal(String(solve(q)),q.answer,q.type+" "+JSON.stringify(q));
 }
-console.log("5000 reasoning questions have four choices and one answer");
+console.log("5000 diagram questions solved from their figures:",JSON.stringify(seen));
 
 let failed=0;
 for(const kind of Object.keys(solvers)){
@@ -106,14 +121,13 @@ for(const kind of Object.keys(solvers)){
       puzzle(kind,c,false,()=>opened=true,()=>{},{number:1,total:1,display:()=>"0:30",expired:()=>false,left:()=>3,miss:()=>false});
       assert(!panel.html.includes(clue(kind,c)),"inscription shown before the question");
       panel.querySelector("#hint").onclick();
-      const asked=panel.html.match(/class="qr">([^<]+)</)[1];
+      // The gate asks question(seed), question(seed+1)… Answer wrong once,
+      // then right, as a player might.
+      let qs=c.reduce((x,v)=>x*61+v,3)>>>0;
       const pick=[...panel.html.matchAll(/data-qr="(\d)">([^<]+)</g)];
-      // Answer wrong once, then right, as a player might.
-      const right=answerOf(asked,pick.map(m=>m[2]));
-      const wrong=pick.find(m=>m[2]!==right);
+      const wrong=pick.find(m=>m[2]!==String(solve(question(qs))));
       panel.els.find(e=>e.qr===wrong[1]).onclick();
-      const asked2=panel.html.match(/class="qr">([^<]+)</)[1];
-      const r2=answerOf(asked2,[...panel.html.matchAll(/data-qr="(\d)">([^<]+)</g)].map(m=>m[2]));
+      const r2=String(solve(question(qs+1)));
       panel.els.find(e=>e.qr===[...panel.html.matchAll(/data-qr="(\d)">([^<]+)</g)].find(m=>m[2]===r2)[1]).onclick();
       assert(panel.html.includes(clue(kind,c)),"inscription not revealed");
       solvers[kind](clue(kind,c));

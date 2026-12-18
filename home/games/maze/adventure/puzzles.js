@@ -2,6 +2,7 @@ import {gateClock} from "./clock.js";
 import {randomSource} from "./story.js";
 import {question,quizHTML,bindQuiz} from "./reasoning.js";
 import {device} from "./devices.js";
+import {has3d,mount3d,controls3d} from "./devices3d.js";
 import {note,fx} from "./sound.js";
 const icons=["☾","✦","♛","☀","♜","♠"];
 const dirs=["↑","→","↓","←"];
@@ -65,13 +66,15 @@ export function puzzle(kind,c,found,solve,leave,trial){
   let wheels=[2,1,3,2],selected=[],hint=found,joined=false,ringing=null;
   let feedback="";
   const veil=document.querySelector("#veil");
+  // Mechanical gates render as live 3D when WebGL is there; SVG otherwise.
+  const three=has3d(kind);let rig=null,lastPress=null;
   veil?.classList.add("gate");
   const icon=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
   const hexes={leave:["Back","M15 5 8 12l7 7"],hint:["Clue: answer a question","M9 9a3 3 0 1 1 4 2.8c-.7.3-1 .9-1 1.7V15M12 18.2v.6"],reset:["Reset","M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"]};
   function state(){
     const mass=selected.reduce((a,v,i)=>a+weights[v]*(i?1:2),0);
     let lit=1;while(lit<5&&wheels[lit-1]%2===mirror[lit-1])lit++;
-    return {clock,roman,selected,wheels,joined,ringing,weights,goal,mass,slope:Math.max(-12,Math.min(12,(mass-goal)*2)),
+    return {pressed:lastPress,clock,roman,selected,wheels,joined,ringing,weights,goal,mass,slope:Math.max(-12,Math.min(12,(mass-goal)*2)),
       ok:mirror.map((m,i)=>wheels[i]%2===m),lit,numerals:qr.answer};
   }
   function render(){
@@ -84,7 +87,9 @@ export function puzzle(kind,c,found,solve,leave,trial){
     p.innerHTML='<div class="room">'
       +'<header class="gate-bar">'+Object.entries(hexes).map(([id,[label,d]])=>'<button class="hex" id="'+id+'" aria-label="'+label+'" title="'+label+'">'+icon(d)+'</button>').join("")
       +(trial?'<time id="gateTime">'+trial.display()+'</time>':'')+'<span class="lamps" aria-label="'+left+' tries left">'+lamps+'</span><h2>'+titles[kind]+'</h2></header>'
-      +'<div class="stagebox">'+device(kind,state())+'</div>'
+      +(three
+        ?'<div class="stagebox three" id="stage3d"><div class="sr-ctl">'+controls3d[kind](state()).map(k=>'<button data-i="'+k.i+'" data-v="'+k.v+'">'+k.label+'</button>').join("")+'</div></div>'
+        :'<div class="stagebox">'+device(kind,state())+'</div>')
       +'<aside class="notebox">'+inscription+'<small id="feedback" role="status">'+feedback+'</small>'+'<button id="unlock" class="lever" aria-label="Unseal">'
       +'<svg viewBox="0 0 70 190" aria-hidden="true"><rect x="10" y="130" width="50" height="56" fill="#1a1008" stroke="#8d6a3a" stroke-width="3"/><rect x="31" y="22" width="9" height="130" fill="#c99a4a" transform="rotate(-14 35 150)"/><circle cx="22" cy="26" r="20" fill="#9a1e10" stroke="#2a0603" stroke-width="3"/><circle cx="16" cy="20" r="6" fill="#ff9a7a" opacity=".7"/></svg><span>UNSEAL</span></button></aside>'
       +'<nav class="rail" aria-label="Satchel"><div class="slot'+(hint?" full":"")+'" title="Inscription">'+(hint?'<svg viewBox="0 0 60 60"><path d="M12 10h30l6 6v34H12z" fill="#d9bf8a" stroke="#5a3d1a" stroke-width="2"/><path d="M18 22h22M18 29h22M18 36h16" stroke="#6b4a26" stroke-width="2"/></svg>':'')+'</div><div class="slot"></div><div class="slot"></div><div class="slot"></div>'
@@ -104,10 +109,16 @@ export function puzzle(kind,c,found,solve,leave,trial){
       lamp.onlostpointercapture=()=>glow(false);
       lamp.onkeydown=()=>glow(true);lamp.onkeyup=()=>glow(false);
     }
-    for(const b of p.querySelectorAll("[data-i]"))b.onclick=()=>{
+    if(three){
+      rig??=mount3d(kind,i=>press(i));
+      p.querySelector("#stage3d").prepend(rig.canvas);
+      rig.update(state());lastPress=null;
+    }
+    for(const b of p.querySelectorAll("[data-i]"))b.onclick=()=>press(Number(b.dataset.i));
+    function press(i){
       if(!p.isConnected)return;
+      lastPress=i;
       feedback="";
-      const i=Number(b.dataset.i);
       if(clock){
         clock.advance(i===0?60:5);
         note(420,115,.12);
@@ -128,7 +139,7 @@ export function puzzle(kind,c,found,solve,leave,trial){
         note(420,115,.12);
       }
       render();
-    };
+    }
     // SVG controls take Enter / Space like buttons.
     for(const b of p.querySelectorAll('[role="button"]'))
       b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();b.id==="reveal"?b.onpointerdown?.(e):b.onclick?.()}};
@@ -156,5 +167,5 @@ export function puzzle(kind,c,found,solve,leave,trial){
   }
   function ring(i,delay=0){const f=[294,370,440,587][i];note(f,f,1,.32,"sine",delay);note(f*2.01,f*2,.5,.1,"sine",delay)}
   render();
-  return ()=>veil?.classList.remove("gate");
+  return ()=>{veil?.classList.remove("gate");rig?.dispose();rig=null};
 }
