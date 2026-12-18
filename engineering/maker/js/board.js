@@ -5,6 +5,7 @@ import { UI } from "/utils/components/ui-icons.js";
 import { $ } from "../../shared/shell.js";
 import { SHEET, check, perfect } from "./draft.js";
 import { faces, ringDist } from "./cuts.js";
+import { WAYS, merge } from "./merge.js";
 import { arc3, away, bounds, catches, closed, cornered, crossed, dimLine, dimSide, dist, freehand, gripped, grips, hit, mirrored, moved, offset, outline, r3, rect, resized, sizes, strokes, trimAt, turned } from "./cad.js";
 
 const INK = "#2a2723", BLUE = "#1c6fd1", RED = "#d62828", GOLD = "#f2b705", PICKED = "#b06a00", FOLD = BLUE;
@@ -21,7 +22,8 @@ const TOOLS = [
   ["circle", "Circle", "c", icon(`<circle cx="12" cy="12" r="8.6" fill="#bfe3c0" stroke="${INK}" stroke-width="2.6"/>${knob(12, 12, INK, 1.8)}`), "Press the middle, then the edge. Or type the radius and press Enter."],
   ["arc", "Arc", "a", icon(curve("M4 18A9.4 9.4 0 0 1 20 18") + knob(4, 18) + knob(20, 18) + knob(12, 8.6, RED, 2.4)), "Press the two ends, then the place it should bulge through."],
   ["curve", "Curve", "s", icon(curve("M3.6 16C7 5 11 6 12.4 12S17 20 20.4 8") + knob(3.6, 16) + knob(20.4, 8)), "Press the places the curve goes through. Press the last one again to stop, or the first one to close it."],
-  ["pen", "Free hand", "p", icon(`<path d="M4 20l1.4-5L15.6 4.8l3.6 3.6L9 18.6z" fill="${GOLD}"/><path d="M4 20l1.4-5 3.6 3.6z" fill="${INK}"/><path d="M15.6 4.8l1.6-1.6 3.6 3.6-1.6 1.6z" fill="${RED}"/>`), "Draw as you would on paper. Come back to where you began and the shape closes."],
+  ["pen", "Pen", "p", icon(`<path d="M12 2.2l6.6 9.4L12 21.8 5.4 11.6z" fill="${INK}"/><path d="M12 9.4v7.4" stroke="#fffdf8" stroke-width="1.6"/><circle cx="12" cy="9.2" r="2" fill="#fffdf8"/>`), "Press for each corner. Press and drag to pull out a smooth bend. Press the first point to close the shape, or the last one again (or Enter) to stop."],
+  ["pencil", "Pencil: free hand", "w", icon(`<path d="M4 20l1.4-5L15.6 4.8l3.6 3.6L9 18.6z" fill="${GOLD}"/><path d="M4 20l1.4-5 3.6 3.6z" fill="${INK}"/><path d="M15.6 4.8l1.6-1.6 3.6 3.6-1.6 1.6z" fill="${RED}"/>`), "Draw as you would on paper. Come back to where you began and the shape closes."],
   ["dot", "Middle of a hole", "h", icon(`${bar(12, 2.6, 12, 21.4, INK, 2)}${bar(2.6, 12, 21.4, 12, INK, 2)}${knob(12, 12, RED, 3.6)}`), "Press where a hole is to be punched. The punch finds this mark."],
   ["dim", "Write a size", "d", icon(bar(4, 4, 4, 20, INK, 2.2) + bar(20, 4, 20, 20, INK, 2.2) + bar(7, 12, 17, 12, BLUE, 2.2) + `<path d="M5.4 12l4.4-3.4v6.8zM18.6 12l-4.4-3.4v6.8z" fill="${BLUE}"/>`), "Press two places to measure between, then where the size should be written."],
   ["trim", "Trim", "t", icon(bar(12, 2.8, 12, 21.2) + bar(2.8, 12, 9, 12) + bar(14.6, 12, 21, 12, RED, 2.8, ' stroke-dasharray="0.1 4.4"')), "Press a bit of line that runs on too far. It goes, as far as the lines that cross it."],
@@ -29,6 +31,7 @@ const TOOLS = [
   ["corner", "Round a corner", "b", icon(curve("M4 4h8a8 8 0 0 1 8 8v8") + `<path d="M14.6 4H20v5.4" fill="none" stroke="${RED}" stroke-width="2" stroke-dasharray="2.4 2"/>`), "Type the radius. Then press a corner. A radius of 0 makes it square again."],
 ];
 const FOLDS = icon(`<path d="M3 4h18v4H3zM3 16h18v4H3z" fill="#dfb783"/>` + bar(3, 12, 21, 12, FOLD, 3, ' stroke-dasharray="4 3.4"'));
+const MERGE = { union: icon(`<path d="M3 3h12v6h6v12H9v-6H3z" fill="#9fc9ee" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`), combine: icon(`<path d="M3 3h12v12H3zM9 9h12v12H9z" fill="#9fc9ee" fill-rule="evenodd" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`), fragment: icon(`<path d="M3 3h12v12H3z" fill="#9fc9ee" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9h12v12H9z" fill="#f7d488" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9h6v6H9z" fill="#bfe3c0" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`), intersect: icon(`<path d="M3 3h12v12H3z" fill="none" stroke="#8a8174" stroke-width="1.4" stroke-dasharray="2 2"/><path d="M9 9h12v12H9z" fill="none" stroke="#8a8174" stroke-width="1.4" stroke-dasharray="2 2"/><path d="M9 9h6v6H9z" fill="#9fc9ee" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`), subtract: icon(`<path d="M9 9h12v12H9z" fill="none" stroke="#8a8174" stroke-width="1.4" stroke-dasharray="2 2"/><path d="M3 3h12v6H9v6H3z" fill="#9fc9ee" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>`), fold: icon(`<path d="M3 3h12v6h6v12H9v-6H3z" fill="#dfb783" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 9h6v6H9z" fill="none" stroke="${FOLD}" stroke-width="2" stroke-dasharray="2.4 2"/>`) };
 const CHAIN = new Set(["line", "curve"]), CHANGE = new Set(["trim", "offset", "corner"]), NEED = { rect: 2, ngon: 2, circle: 2, arc: 3, dot: 1, dim: 3 };
 const START = { line: [["l", "Length", "cm"], ["a", "Angle", "°"]], rect: [["w", "Width", "cm"], ["d", "Height", "cm"]], circle: [["r", "Radius", "cm"]], ngon: [["n", "Sides", "", 6], ["r", "Radius", "cm"]], offset: [["o", "How far", "cm", 0.5]], corner: [["b", "Radius", "cm", 1]] };
 const STAYS = ["n", "o", "b"]; // typed once, and kept for the next
@@ -127,8 +130,37 @@ export function createBoard(k) {
     if ((tool === "circle" || tool === "ngon") && locked.r) return [a[0] + Math.cos(way) * locked.r, a[1] + Math.sin(way) * locked.r];
     return p;
   }
+  /* sizes typed before anything is pressed: the first press places the whole of it there */
+  function ready(q) {
+    if (!q) return null;
+    if (tool === "rect" && locked.w && locked.d) return rect(R(q), R([q[0] + locked.w, q[1] + locked.d]));
+    if ((tool === "circle" || tool === "ngon") && locked.r) return make([q, [q[0], q[1] + locked.r]]);
+    if (tool === "line" && locked.l && locked.a !== undefined) { const w = (locked.a * Math.PI) / 180; return { t: "line", p: [R(q), R([q[0] + Math.cos(w) * locked.l, q[1] + Math.sin(w) * locked.l])] }; }
+    return null;
+  }
+  /* ── the pen: corners, or smooth bends pulled out by dragging ── */
+  let nodes = [];
+  function penDown(e, q, slack) {
+    if (nodes.length > 2 && dist(q, nodes[0].p) < slack) return penDone(true);
+    if (nodes.length && dist(q, nodes[nodes.length - 1].p) < slack) return penDone(false);
+    nodes.push({ p: R(q), h: null });
+    down = { node: nodes.length - 1, x: e.clientX, y: e.clientY };
+    k.keys(); draw();
+  }
+  function penShape(list, ring) {
+    if (list.length < 2) return null;
+    if (list.every((n) => !n.h)) return list.length === 2 && !ring ? { t: "line", p: list.map((n) => n.p) } : { t: "poly", p: list.map((n) => n.p), ...(ring ? { ring } : {}) };
+    const out = [], m = list.length, bend = (a, b) => { // one stretch: a's handle out, and b's handle in (the same, turned round)
+      const p0 = a.p, p1 = a.h ? [p0[0] + a.h[0], p0[1] + a.h[1]] : p0, p3 = b.p, p2 = b.h ? [p3[0] - b.h[0], p3[1] - b.h[1]] : p3;
+      for (let i = 0; i < 16; i++) { const t = i / 16, u = 1 - t; out.push([0, 1].map((x) => r3(u * u * u * p0[x] + 3 * u * u * t * p1[x] + 3 * u * t * t * p2[x] + t * t * t * p3[x]))); }
+    };
+    for (let i = 0; i < (ring ? m : m - 1); i++) bend(list[i], list[(i + 1) % m]);
+    if (!ring) out.push(list[m - 1].p);
+    return { t: "free", p: out, ...(ring ? { ring } : {}) };
+  }
+  function penDone(ring) { const s = penShape(nodes, ring); nodes = []; done(s); }
   const let_go = () => { locked = Object.fromEntries(Object.entries(locked).filter(([q]) => STAYS.includes(q))); };
-  function stop() { pts = []; trial = null; let_go(); fields(); }
+  function stop() { pts = []; nodes = []; trial = null; let_go(); fields(); }
   function done(s) { stop(); if (!s) return draw(); add(s); tell(s); }
   const finish = () => done(make(pts)); // a chain of lines ends where it is
   function tell(s) {
@@ -149,11 +181,18 @@ export function createBoard(k) {
     const c = mid.map((v) => Math.round(v * 2) / 2);
     if (tool === "rect" && locked.w && locked.d) return done(rect([c[0] - locked.w / 2, c[1] - locked.d / 2], [c[0] + locked.w / 2, c[1] + locked.d / 2]));
     if ((tool === "circle" || tool === "ngon") && locked.r) return done(make([c, [c[0], c[1] + locked.r]]));
-    k.say(tool === "line" ? "Press where the line begins first." : CHANGE.has(tool) ? info(tool)[4].split(". ")[1] : "Type every size, or press a place on the paper.");
+    if (tool === "line" && locked.l) { if (locked.a === undefined) locked.a = 0; const s = ready(c); point(s.p[0]); return point(s.p[1]); }
+    k.say(CHANGE.has(tool) ? info(tool)[4].split(". ")[1] : "Type every size, or press a place on the paper.");
   }
 
   /* ── the boxes to type in ── */
   function fields() {
+    if (tool === "pick" && chosen.size > 1) {
+      if (form.dataset.sig !== "merge") { form.dataset.sig = "merge"; form.innerHTML = WAYS.map(([id, name]) => `<button type="button" class="pp-plain mk-merge" data-merge="${id}" aria-label="${name}" data-tip="${name}">${MERGE[id](24)}</button>`).join(""); }
+      form.parentElement.hidden = false;
+      lift();
+      return;
+    }
     const one = tool === "pick" && chosen.size === 1 ? picks()[0] : null, want = one ? sizes(one).map((q) => [q.k, q.name, q.u, q.v]) : START[tool] || [], sig = `${tool}:${want.map((q) => q[0]).join()}`;
     if (form.dataset.sig !== sig) {
       form.dataset.sig = sig;
@@ -161,7 +200,7 @@ export function createBoard(k) {
     }
     if (!one) for (const [id, , , v] of want) if (v && locked[id] === undefined && document.activeElement?.dataset.size !== id) locked[id] = v;
     form.parentElement.hidden = !want.length;
-    form.parentElement.style.bottom = `${$("actions").offsetHeight + 18}px`;
+    lift();
     const live = !one && pts.length && cur ? make(CHAIN.has(tool) ? [pts[pts.length - 1], cur] : [...pts, cur]) : null, seen = live ? Object.fromEntries(sizes(live).map((q) => [q.k, q.v])) : {};
     for (const i of form.querySelectorAll("input")) {
       if (i === document.activeElement) continue;
@@ -169,6 +208,9 @@ export function createBoard(k) {
       i.value = v === undefined ? "" : fig(v);
     }
   }
+  /* the size box sits just above the keys, however many rows of them there are now */
+  function lift() { const a = $("actions").getBoundingClientRect(), b = box.getBoundingClientRect(); form.parentElement.style.bottom = `${Math.max(0, b.bottom - a.top) + 10}px`; }
+  new ResizeObserver(lift).observe($("actions"));
   const number = (t) => { const s = t.trim().replace(",", ".").replace(/\s*(cm|°)$/, ""); return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? +s : NaN; };
   form.addEventListener("input", (e) => {
     if (tool === "pick") return;
@@ -178,6 +220,17 @@ export function createBoard(k) {
     draw();
   });
   form.addEventListener("focusin", (e) => e.target.select?.());
+  form.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-merge]");
+    if (!b) return;
+    b.blur();
+    const order = [...chosen], { made, why } = merge(b.dataset.merge, order.map((i) => list()[i]));
+    if (why) return k.say(why, "warn");
+    const used = new Set(order.filter((i) => closed(list()[i]) && !list()[i].fold)), kept = list().filter((_, i) => !used.has(i));
+    commit([...kept, ...made], made.map((_, n) => kept.length + n));
+    const folds = made.filter((s) => s.fold).length, name = WAYS.find((q) => q[0] === b.dataset.merge)[1].split(":")[0];
+    k.say(`${name}. ${folds ? `${made.length - folds} outline and ${folds} fold lines` : `${made.length} shape${made.length > 1 ? "s" : ""}`} now. The back arrow key undoes it.`, "good");
+  });
   form.addEventListener("submit", (e) => e.preventDefault());
   function setOne(i) {
     const at = [...chosen][0], s = list()[at], v = number(i.value), was = s && sizes(s).find((q) => q.k === i.dataset.size);
@@ -189,6 +242,7 @@ export function createBoard(k) {
   }
   form.addEventListener("change", (e) => { if (tool === "pick") setOne(e.target); });
   form.addEventListener("keydown", (e) => {
+    if (!e.target.matches("input")) return; // a merge button: the board's own keys still work
     e.stopPropagation();
     if (e.key === "Escape") { e.target.blur(); if (pts.length) stop(); k.keys(); return draw(); }
     if (e.key !== "Enter") return;
@@ -216,7 +270,8 @@ export function createBoard(k) {
     if (fingers.size > 1) return pinched();
     const p = place(e), slack = slackOf(e);
     if (e.button > 0) { down = { pan: local(e), mid }; return; }
-    if (tool === "pen") { down = { pen: [p] }; return; }
+    if (tool === "pencil") { down = { pen: [p] }; return; }
+    if (tool === "pen") return penDown(e, snap(p, e, { from: nodes[nodes.length - 1]?.p }).p, slack);
     if (CHANGE.has(tool)) return change(e, p);
     if (tool === "pick") {
       const one = chosen.size === 1 ? picks()[0] : null, g = one ? grips(one).findIndex((q) => dist(q, p) < slack) : -1;
@@ -233,7 +288,8 @@ export function createBoard(k) {
     const s = snap(p, e, { from: pts[pts.length - 1], loose: tool === "arc" && pts.length === 2 }), q = held(s.p);
     if (pts.length && dist(q, pts[pts.length - 1]) < 1e-6) { if (CHAIN.has(tool) && pts.length > 1) finish(); return; } // pressed twice: that is the end
     cur = q; snapped = s;
-    const first = !pts.length;
+    const first = !pts.length, whole = first && ready(q);
+    if (whole) { cur = null; if (whole.t !== "line") return done(whole); const [a, b] = whole.p; point(a); point(b); return; }
     point(q);
     if (first && pts.length) down = { first, x: e.clientX, y: e.clientY };
   });
@@ -253,8 +309,10 @@ export function createBoard(k) {
     if (down?.move) return carry(e, p);
     if (down?.box) { lasso = [down.box, p]; return draw(); }
     if (down?.pen) { if (dist(down.pen[down.pen.length - 1], p) > 2 / z) down.pen.push(p); return draw(); }
+    if (down?.node !== undefined) { const n = nodes[down.node]; if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) n.h = [p[0] - n.p[0], p[1] - n.p[1]]; cur = null; return draw(); }
     if (CHANGE.has(tool)) { trial = e.pointerType === "touch" ? null : preview(e, p); return draw(); }
-    if (tool === "pen") return;
+    if (tool === "pencil") return;
+    if (tool === "pen") { snapped = snap(p, e, { from: nodes[nodes.length - 1]?.p }); cur = snapped.p; return draw(); }
     if (tool === "pick") { svg.style.cursor = hit(list(), p, slackOf(e)) >= 0 ? "move" : "default"; return; }
     snapped = tool === "dim" && pts.length === 2 ? null : snap(p, e, { from: pts[pts.length - 1], loose: tool === "arc" && pts.length === 2 });
     cur = snapped ? held(snapped.p) : p;
@@ -299,6 +357,7 @@ export function createBoard(k) {
       return k.say(chosen.size ? `${chosen.size} chosen.${chosen.size > 1 ? " Drag one and they all move." : ""}` : "Nothing is wholly inside that box.");
     }
     if (d.pen) { const s = freehand(d.pen); return done(s); }
+    if (d.node !== undefined) { const n = nodes[d.node]; k.say(n?.h ? "A smooth bend. Press for the next point, or the first one to close." : nodes.length > 2 ? "A corner. Press the first point to close the shape, or this one again to stop." : "A corner. Press for the next point; drag as you press for a bend."); return draw(); }
     // dragged from one place to the other, and not pressed twice
     if (d.first && pts.length === 1 && cur && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12 && dist(cur, pts[0]) > 0.05) { point(cur); if (tool === "line") finish(); }
   }
@@ -405,6 +464,16 @@ export function createBoard(k) {
       else if (s) out.push(`<path d="${path(outline(s))}" fill="none" stroke="${fold ? FOLD : PICKED}" stroke-width="2.4"${fold ? dash : ""}/>`, label(CHAIN.has(tool) && cur ? { t: "line", p: [pts[pts.length - 1], cur] } : s));
       for (const q of pts) { const [x, y] = X(q); out.push(`<circle cx="${x}" cy="${y}" r="4" fill="${GOLD}" stroke="${INK}" stroke-width="1.4"/>`); }
     }
+    if (nodes.length) {
+      const s = penShape(cur ? [...nodes, { p: cur, h: null }] : nodes, false);
+      if (s) out.push(`<path d="${path(outline(s))}" fill="none" stroke="${fold ? FOLD : PICKED}" stroke-width="2.4"${fold ? dash : ""}/>`);
+      nodes.forEach((n, i) => {
+        const [x, y] = X(n.p);
+        if (n.h) for (const sgn of [1, -1]) { const [hx, hy] = X([n.p[0] + sgn * n.h[0], n.p[1] + sgn * n.h[1]]); out.push(`<path d="M${x} ${y}L${hx} ${hy}" stroke="${BLUE}" stroke-width="1.4"/><circle cx="${hx}" cy="${hy}" r="3.4" fill="${BLUE}"/>`); }
+        out.push(`<rect x="${x - 4.5}" y="${y - 4.5}" width="9" height="9" fill="${i ? "#fffdf8" : GOLD}" stroke="${INK}" stroke-width="1.6"/>`);
+      });
+    }
+    if (!pts.length && !nodes.length && cur) { const s = ready(cur); if (s) out.push(`<path d="${path(outline(s))}" fill="none" stroke="${fold ? FOLD : PICKED}" stroke-width="2.2" stroke-dasharray="7 5"/>`, label(s)); }
     if (snapped) { const [x, y] = X(snapped.p); out.push(`<circle cx="${x}" cy="${y}" r="${snapped.n ? 7 : 3}" fill="none" stroke="${RED}" stroke-width="2"/>`, snapped.n ? words([x + 12, y - 14], snapped.n, { a: "start", s: 12, c: RED }) : ""); }
     if (lasso) { const [p, q] = lasso.map(X); out.push(`<rect x="${Math.min(p[0], q[0])}" y="${Math.min(p[1], q[1])}" width="${Math.abs(p[0] - q[0])}" height="${Math.abs(p[1] - q[1])}" fill="rgba(28,111,209,0.12)" stroke="${BLUE}" stroke-width="1.4" stroke-dasharray="5 4"/>`); }
     svg.innerHTML = out.join("");
@@ -500,8 +569,10 @@ export function createBoard(k) {
         return true;
       }
       if (e.altKey) return false;
-      if (key === "Escape") { if (pts.length) { stop(); show(); } else if (chosen.size) { chosen.clear(); show(); } else if (tool !== "pick") pickUp("pick"); return true; }
+      if (key === "Escape") { if (pts.length || nodes.length) { stop(); show(); } else if (chosen.size) { chosen.clear(); show(); } else if (tool !== "pick") pickUp("pick"); return true; }
       if (key === "Enter" && pts.length > 1 && CHAIN.has(tool)) { finish(); return true; }
+      if (key === "Enter" && tool === "pen" && nodes.length > 1) { penDone(false); return true; }
+      if ((key === "Delete" || key === "Backspace") && nodes.length) { nodes.pop(); draw(); return true; }
       if ((key === "Delete" || key === "Backspace") && (chosen.size || pts.length)) { if (pts.length) undo(); else bin(); return true; }
       const to = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[key];
       if (to && chosen.size) { const d = e.shiftKey ? 1 : 0.1; commit(list().map((s, i) => (chosen.has(i) ? moved(s, to.map((v) => v * d)) : s)), [...chosen]); return true; }

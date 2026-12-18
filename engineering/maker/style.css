@@ -209,3 +209,6 @@
 .cb-gdots .cb-gdot { display: grid; place-items: center; width: auto; height: auto; min-width: 0; padding: 0.22rem; background: none !important; box-shadow: none !important; transform: none !important; }
 .cb-gdot:hover i { background: rgba(42, 39, 35, 0.4); }
 .cb-gdot:hover i.is-done { background: #4a9a50; }
+/* the six ways to put chosen shapes together, in the size box */
+.mk-sizes .mk-merge { display: grid; place-items: center; width: 2.5rem; height: 2.5rem; padding: 0; border: 0; background: rgba(42, 39, 35, 0.05); }
+.mk-sizes .mk-merge:hover { background: #fde68a; }
