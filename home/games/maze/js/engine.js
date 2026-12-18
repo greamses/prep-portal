@@ -67,7 +67,7 @@ export function stoneTexture(scene, wall, color) {
   for (let y = 0; y < size; y += h) {
     const offset = wall && (y / h) % 2 ? w / 2 : 0;
     for (let col = 0; col < 4; col++) {
-      const shade = 0.85 + Math.random() * 0.15;
+      const shade = 0.69 + Math.random() * 0.29;
       // Repeat the split block at the opposite edge with identical shading.
       for (let x = col * w - offset; x < size; x += size) {
         ctx.fillStyle = base.scale(shade).toHexString();
@@ -85,9 +85,29 @@ export function stoneTexture(scene, wall, color) {
     }
   }
   const pixels = ctx.getImageData(0, 0, size, size);
-  for (let i = 0; i < pixels.data.length; i += 4) {
-    const grit = (Math.random() - 0.5) * 16;
-    for (let j = 0; j < 3; j++) pixels.data[i + j] += grit;
+  // Bake tileable mineral veins, eroded joints and grit into the atlas.
+  // Only the finished diffuse texture is sampled while playing.
+  const rock=new Float32Array(size*size);
+  for(const step of [64,32,16,8,4,2]){
+    const n=size/step, noise=Float32Array.from({length:n*n},()=>Math.random()-.5);
+    for(let y=0;y<size;y++){
+      const j=Math.floor(y/step)*n,k=(j+n)%noise.length,v=y%step/step;
+      for(let x=0;x<size;x++){
+        const a=Math.floor(x/step),b=(a+1)%n,u=x%step/step;
+        const top=noise[j+a]*(1-u)+noise[j+b]*u;
+        const bottom=noise[k+a]*(1-u)+noise[k+b]*u;
+        rock[y*size+x]+=(top*(1-v)+bottom*v)*Math.pow(step,.22);
+      }
+    }
+  }
+  const source=pixels.data.slice();
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=y*size+x,grain=rock[i],slope=rock[y*size+(x+1)%size]-grain;
+    const dx=Math.round(rock[(i+10113)%rock.length]*1.55);
+    const dy=Math.round(grain*1.45);
+    const from=4*(((y+dy+size)%size)*size+(x+dx+size)%size);
+    const patina=grain*10+slope*30+(Math.random()-.5)*29;
+    for(let c=0;c<3;c++)pixels.data[i*4+c]=source[from+c]+patina;
   }
   ctx.putImageData(pixels, 0, 0);
   if (wall) {

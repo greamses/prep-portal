@@ -21,7 +21,7 @@ export function box(scene,mat,parent,pos,size){
   return m;
 }
 
-export function build(engine,run){
+export async function build(engine,run){
   const chapter=chapters[run.level],rng=randomSource(run.seed);
   Object.assign(CFG,{scene:chapter.theme,cols:chapter.size,rows:chapter.size,gateCount:2,camDist:3.6});
   Object.assign(CFG.themes,{
@@ -40,15 +40,24 @@ export function build(engine,run){
     blue=material(scene,"silver","#c7dfeb",.23),black=material(scene,"iron","#241e24"),
     green=material(scene,"beacon","#65ffbf",1),hot=material(scene,"rune",chapter.color,1.05);
   const node=(name,pos)=>{const n=new B.TransformNode(name,scene);n.position.copyFrom(pos);return n};
+  const library=await B.SceneLoader.ImportMeshAsync("", "/home/games/maze/adventure/rigs/", "forge.glb",scene)
+    .catch(error=>{scene.dispose();throw error});
+  const parts=new Map(library.meshes.map(m=>[m.name,m]));
+  const finish=material(scene,"burnished metal","#ffffff",.075);
+  finish.specularColor=new B.Color3(.72,.74,.8);finish.specularPower=42;
+  const leather=material(scene,"stained oak","#ffffff",.09);
+  for(const m of library.meshes)m.setEnabled(false);
+  function prop(name,parent,mat=finish){
+    const mesh=parts.get(name).clone(name,parent,true);
+    mesh.parent=parent;mesh.material=mat;mesh.isPickable=false;
+    mesh.setEnabled(true);return mesh;
+  }
   const items=[],traps=[],decor=[];
   const first=[0,...gates.map(g=>g.pathIndex+1)];
   const pathCells=new Set(path.map(a=>a.join()));
   function chest(pos,id,reward){
     const root=node("coffer",pos);
-    box(scene,wood,root,[0,.31,0],[1.05,.59,.68]);
-    box(scene,bronze,root,[0,.64,0],[1.1,.12,.73]);
-    for(const x of [-.38,.38])box(scene,black,root,[x,.35,0],[.085,.68,.72]);
-    box(scene,hot,root,[0,.49,0],[.18,.22,.76]);
+    prop("coffer",root,leather);
     const item={id,reward,pos,root,open(){root.setEnabled(false)}};
     if(run.loot.includes(id))item.open();
     items.push(item);
@@ -61,19 +70,11 @@ export function build(engine,run){
     const at=Math.max(index+1,gates[i].pathIndex-1);
     const trapPos=point(path[at]);
     const root=node("trap",trapPos);
-    box(scene,black,root,[0,.016,0],[2.35,.03,2.35]);
+    prop("sockets",root);
     const warn=material(scene,"warning","#f45127");
     for(const sign of [-1,1])box(scene,warn,root,[sign*1.1,.052,0],[.075,.04,2.18]);
-    const spikes=[];
-    for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j++){
-      const spike=B.MeshBuilder.CreateCylinder("tooth",{diameterTop:0,diameterBottom:[.24,.34,.29,.45,.6][run.level],height:1.2,tessellation:5},scene);
-      spike.material=[bronze,blue,wood,blue,hot][run.level];
-      if(run.level===1)spike.scaling.set(1.95,1,.18);
-      if(run.level===2||run.level===3)spike.rotation.z=k*.32;
-      spike.parent=root;spike.position.set(k*.75,-.6,j*.75);
-      spikes.push(spike);
-    }
-    const teeth=B.Mesh.MergeMeshes(spikes,true);teeth.parent=null;
+    const teeth=prop("pikes",root,run.level===3?blue:run.level===4?hot:run.level===2?wood:finish);
+    teeth.position.y=.035;
     traps.push({pos:trapPos,warn,teeth,base:teeth.position.y,phase:rng()*3});
   }
   // Flush ritual circles leave collision paths clear in each courtyard.
@@ -142,5 +143,5 @@ export function build(engine,run){
     }
   }
   batch(walls,true);batch(decor,false);
-  return {scene,grid,info,path,gates,first,items,traps,lantern,portal,ring,chunks};
+  return {prop,scene,grid,info,path,gates,first,items,traps,lantern,portal,ring,chunks};
 }

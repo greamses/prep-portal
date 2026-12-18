@@ -1,26 +1,40 @@
-import {material,box,V,range} from "./world.js";
+import {V,range} from "./world.js";
 import {fx} from "./sound.js";
 const B=window.BABYLON;
 
+// Time, torso turn, upper arm direction, elbow-to-wrist direction and
+// blade direction. The edge crosses the target at 50% of each strike.
+const cuts=[
+  [0,0,.39,-.9,.28,.2,-.26,1,.34,.83,.54],
+  [.29,.74,.95,.17,.03,.15,.84,.62,.24,1,-.76],
+  [.39,.45,.8,.05,.54,.58,.43,.86,1,.64,.02],
+  [.5,-.22,.25,-.33,.89,-.15,.03,1,-.05,-.08,1],
+  [.66,-.72,-.56,-.66,.55,-.84,-.26,.58,-.98,-.41,.1],
+  [.78,-.52,-.37,-.89,.33,-.77,-.3,.73,-.74,-.14,.54],
+  [1,0,.39,-.9,.28,.2,-.26,1,.34,.83,.54]
+];
+const overhead=[
+  cuts[0],[.32,.33,.43,.88,.28,-.18,.95,-.16,-.14,.62,-1],
+  [.42,.21,.42,.54,.83,-.14,.73,.8,-.1,1,.42],
+  [.5,-.09,.27,-.21,1,-.23,.07,1,-.09,-.05,1],
+  [.65,-.34,.25,-.82,.69,-.25,-.41,1,-.17,-.89,.64],
+  [.77,-.26,.3,-.89,.54,-.24,-.38,1,-.14,-.65,.78],cuts.at(-1)
+];
+function sample(keys,t){
+  let i=1;
+  while(i<keys.length-1&&keys[i][0]<t)i++;
+  const a=keys[i-1],b=keys[i],u=(t-a[0])/(b[0]-a[0]);
+  const k=u+.68*u*(1-u)*(2*u-1);
+  return a.map((v,j)=>v+(b[j]-v)*k);
+}
+
 // Aim each bone in its own coordinates after the Mixamo pose is evaluated.
 // The inverse matrix includes the handedness and unit scale of the imported rig.
-function kit(scene,player,run,state){
+function kit(scene,player,run,state,prop){
   const nodes=new Map(player.model.getDescendants().map(n=>[n.name.replace(/^.*:/,""),n]));
-  const iron=material(scene,"edge","#d6d7cc",.37),gold=material(scene,"hilt","#eda848",.15);
-  const grip=material(scene,"leather","#301e1b");
-  const weapon=new B.TransformNode("blade",scene),shield=new B.TransformNode("buckler",scene);
-  const blade=B.MeshBuilder.CreateCylinder("blade",{diameterTop:.012,diameterBottom:.14,height:1,tessellation:4},scene);
-  blade.material=iron;blade.parent=weapon;blade.scaling.z=.4;
-  box(scene,gold,weapon,[0,-.22,0],[.105,.085,.105]);
-  const axe=box(scene,iron,weapon,[.08,.8,0],[.46,.35,.075]);
-  box(scene,grip,weapon,[0,-.03,0],[.07,.36,.07]);
-  box(scene,gold,weapon,[0,.12,0],[.32,.052,.09]);
-  const disc=B.MeshBuilder.CreateCylinder("shield",{diameter:.63,height:.09,tessellation:12},scene);
-  disc.rotation.x=Math.PI/2;disc.parent=shield;disc.material=gold;
-  const inner=B.MeshBuilder.CreateCylinder("rim",{diameter:.54,height:.106,tessellation:12},scene);
-  inner.rotation.x=Math.PI/2;inner.parent=shield;inner.material=grip;
-  box(scene,gold,shield,[0,0,0],[.05,.46,.13]);
-  box(scene,gold,shield,[0,0,0],[.34,.05,.13]);
+  const weapon=new B.TransformNode("blade",scene),shield=new B.TransformNode("shield",scene);
+  const blade=prop("sabre",weapon),axe=prop("hatchet",weapon);
+  prop("hilt",weapon);prop("buckler",shield);
   const restored=[];
   const tumble=new B.TransformNode("tumble",scene);
   tumble.parent=player.body;player.model.parent=tumble;
@@ -43,7 +57,20 @@ function kit(scene,player,run,state){
     const yaw=player.body.rotation.y, f=new V(Math.sin(yaw),0,Math.cos(yaw)),r=new V(f.z,0,-f.x);
     const dir=(x,y,z)=>r.scale(x).add(f.scale(z)).add(new V(0,y,0));
     const swing=state.swing, t=swing?1-swing.left/swing.duration:0;
-    const arc=Math.sin(Math.PI*t),side=state.combo===2?-1:1;
+    const high=swing?.heavy||state.combo===3;
+    const pose=sample(high?overhead:cuts,t);
+    const side=!high&&state.combo===2?-1:1;
+    const arc=Math.min(1,t*5,(1-t)*4);
+    const twist=pose[1]*side;
+    for(const [name,weight] of [["Spine",.43],["Spine1",.37],["Spine2",.2],["Neck",-.6]]){
+      const joint=nodes.get(name);
+      if(!joint?.rotationQuaternion||!swing)continue;
+      const q=joint.rotationQuaternion.clone();
+      restored.push([joint,q]);
+      const axis=V.TransformNormal(V.Up(),joint.computeWorldMatrix(true).clone().invert()).normalize();
+      joint.rotationQuaternion.copyFrom(q.multiply(rot.RotationAxis(axis,twist*weight)));
+      joint.computeWorldMatrix(true);
+    }
     const guard=state.block?1:0;
     tumble.rotation.x=state.roll>0?(1-state.roll/.52)*Math.PI*2:0;
     tumble.position.y=state.roll>0?-.23*Math.sin(Math.PI*state.roll/.52):0;
@@ -52,9 +79,9 @@ function kit(scene,player,run,state){
     if(!visible)return;
     player.body.computeWorldMatrix(true);tumble.computeWorldMatrix(true);
     player.model.computeWorldMatrix(true);
-    const cut=side*Math.cos(t*Math.PI);
-    aim("RightArm","RightForeArm",dir(.5+arc*cut,-.96+arc*(swing?.heavy?1.6:1),.22+arc),.59+.41*arc);
-    aim("RightForeArm","RightHand",dir(.28+arc*cut,-.4+.47*arc,1),.7+.3*arc);
+    const vector=i=>dir(pose[i]*(1+(side-1)*arc),pose[i+1],pose[i+2]);
+    aim("RightArm","RightForeArm",vector(2),.72+.28*arc);
+    aim("RightForeArm","RightHand",vector(5),.84+.16*arc);
     aim("LeftArm","LeftForeArm",dir(-.4,-1+guard,.18+guard),.62+.38*guard);
     aim("LeftForeArm","LeftHand",dir(-.22+guard*.97,-.34+guard,1),.66+.34*guard);
     for(const [parent,hand] of [[shield,"LeftHand"],[weapon,"RightHand"]]){
@@ -63,16 +90,40 @@ function kit(scene,player,run,state){
     }
     shield.position.addInPlace(dir(-.06,0,.14));
     shield.rotation.y=yaw-(1-guard)*1.1;
-    weapon.rotation.set(.54+arc*1.14,yaw+cut*arc*1.9,-.43*(1-arc));
+    const edge=vector(8).normalize();
+    // The grip crosses the palm from the little finger to the index finger.
+    // Anchor it to the animated knuckles so wrist motion cannot open a gap.
+    const hand=nodes.get("RightHand"),middle=nodes.get("RightHandMiddle1");
+    if(hand?.rotationQuaternion&&middle){
+      const q=hand.rotationQuaternion.clone();
+      restored.push([hand,q]);
+      const local=V.TransformNormal(edge,hand.computeWorldMatrix(true).clone().invert()).normalize();
+      hand.rotationQuaternion.copyFrom(q.multiply(rot.FromUnitVectorsToRef(V.Right(),local,new rot())));
+      hand.computeWorldMatrix(true);
+      middle.computeWorldMatrix(true);
+      weapon.position.copyFrom(V.Lerp(hand.getAbsolutePosition(),middle.getAbsolutePosition(),.91));
+      const palm=V.TransformNormal(V.Forward(),hand.getWorldMatrix()).normalize();
+      weapon.position.addInPlace(palm.scale(.018));
+      for(const finger of ["Index","Middle","Ring","Pinky"]){
+        for(let i=1;i<=3;i++){
+          const joint=nodes.get("RightHand"+finger+i);
+          if(!joint?.rotationQuaternion)continue;
+          restored.push([joint,joint.rotationQuaternion.clone()]);
+          joint.rotationQuaternion.copyFrom(rot.RotationAxis(V.Right(),i===2?1.28:.86));
+        }
+      }
+    }else weapon.position.addInPlace(vector(5).normalize().scale(.065));
+    weapon.rotationQuaternion=rot.FromUnitVectorsToRef(V.Up(),edge,new rot());
     axe.isVisible=run.weapon.includes("axe");
     blade.scaling.y=run.weapon==="Dagger"?.52:1;
-    blade.position.y=blade.scaling.y*.5+.08;
+    blade.isVisible=!axe.isVisible;
+    blade.position.y=.105*(1-blade.scaling.y);
   });
 }
 
-export function combat(scene,player,run,foes,notify){
+export function combat(scene,player,run,foes,notify,prop){
   const s={energy:100,roll:0,combo:0,block:false,swing:null,invincible:0,flash:0,light:0};
-  kit(scene,player,run,s);
+  kit(scene,player,run,s,prop);
   let nextCombo=0,guardWindow=0,regen=0,exhausted=false;
   const spend=n=>{
     if(s.energy<n){notify("Catch your breath");return false}
@@ -107,6 +158,7 @@ export function combat(scene,player,run,foes,notify){
       }else notify("No hunter nearby");
       return;
     }
+    if(action==="roll"&&canDefend())s.swing=null;
     if(s.swing)return;
     if(action==="roll"&&spend(25)){s.roll=.52;s.block=false;fx("slash")}
     if(action==="bow"){
@@ -116,9 +168,13 @@ export function combat(scene,player,run,foes,notify){
     }
     if(action==="hit"&&spend(heavy?29:12)){
       s.combo=nextCombo>0?s.combo%3+1:1;
-      const duration=heavy?.81:.44;
-      s.swing={heavy,duration,left:duration,landed:false};nextCombo=duration+.52;fx("slash");
+      const duration=heavy?.88:s.combo===3?.76:.62;
+      s.swing={heavy,duration,left:duration,landed:false};nextCombo=duration+.52;
     }
+  }
+  // Keep the strike committed until the cutting edge clears its target.
+  function canDefend(){
+    return s.swing?.landed&&s.swing.left<=s.swing.duration*.27;
   }
   function tick(input,dt,protectedNow){
     const pos=player.body.position;
@@ -127,6 +183,7 @@ export function combat(scene,player,run,foes,notify){
     if(regen<=0&&!s.block)s.energy=Math.min(100,s.energy+dt*19);
     if(s.energy<1)exhausted=true;
     if(s.energy>20)exhausted=false;
+    if(input.block&&canDefend())s.swing=null;
     const block=input.block&&!s.roll&&!s.swing&&!exhausted;
     if(block&&!s.block)guardWindow=.26;
     s.block=block;
@@ -144,9 +201,12 @@ export function combat(scene,player,run,foes,notify){
     const travel=player.update(input,dt*60);
     if(s.swing){
       const a=s.swing;a.left-=dt;
-      if(!a.landed&&a.left<a.duration*.52){
+      if(!a.sound&&a.left<a.duration*.64){a.sound=true;fx("slash")}
+      if(!a.landed&&a.left<=a.duration*.5){
         a.landed=true;
-        if(e&&e.life>0&&foes.inReach(e,pos,run.weapon==="Dagger"?1.75:2.38)){
+        const yaw=player.body.rotation.y;
+        const ahead=e&&(e.mesh.position.x-pos.x)*Math.sin(yaw)+(e.mesh.position.z-pos.z)*Math.cos(yaw);
+        if(e&&e.life>0&&ahead>=dist*.4&&foes.inReach(e,pos,run.weapon==="Dagger"?1.65:2.1)){
           const damage=run.weapon==="Dagger"?18:run.weapon.includes("axe")?33:26;
           strike(e,damage*(a.heavy?2:1)+(s.combo===3?12:0),a.heavy?.85:.24);
         }

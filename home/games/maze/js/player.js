@@ -99,76 +99,32 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
   listen("lostpointercapture", e => { if (pointer === e.pointerId) pointer = null; });
   scene.onDisposeObservable.addOnce(() => controls.abort());
 
-  // Keep a fixed third-person frame. Cut away only foreground geometry
-  // behind the runner, so a wall never pushes the camera up or into the rig.
-  const distance = CFG.camDist;
-  const height = 1.85;
-  const tilt = Math.atan2(height - 1.12, distance);
-  const foreground = new B.Plane(0, 0, -1, 0);
-  for (const mesh of scene.meshes) {
-    if (!mesh.material || mesh.name === "ground" || mesh === shadow || mesh.isDescendantOf(body)) continue;
-    mesh.material.clipPlane = foreground;
-  }
-  // Continue the two cut wall edges back to the camera. This seals off
-  // neighbouring rooms without hiding any opening ahead of the runner.
-  const walls = scene.meshes.filter(m => ["wall", "door", "gate"].includes(m.name));
-  for (const wall of walls) wall.computeWorldMatrix(true);
-  const stone = walls.find(m => m.name === "wall").material;
-  const masonry = new B.StandardMaterial("foregroundStone", scene);
-  masonry.diffuseTexture = stone.diffuseTexture;
-  masonry.specularColor = stone.specularColor;
-  const sides = [-1, 1].map(sign => {
-    const panel = B.MeshBuilder.CreatePlane("corridorSide", {
-      width: distance, height: CFG.wallH, sideOrientation: B.Mesh.DOUBLESIDE,
-    }, scene);
-    panel.material = masonry;
-    panel.isPickable = false;
-    return { sign, panel };
-  });
-
-  function extendWalls(p, x, z) {
-    const ox = p.x - x * 0.28, oz = p.z - z * 0.28;
-    let left = Infinity, right = Infinity;
-    for (const wall of walls) {
-      if (wall.name !== "wall") wall.computeWorldMatrix(true);
-      const { minimumWorld: lo, maximumWorld: hi } = wall.getBoundingInfo().boundingBox;
-      if (lo.y > height || hi.x < ox - 12 || lo.x > ox + 12 || hi.z < oz - 12 || lo.z > oz + 12) continue;
-      // Intersect the horizontal line along the cut with this wall's footprint.
-      let near = -Infinity, far = Infinity;
-      if (Math.abs(z) < 1e-6) {
-        if (ox < lo.x || ox > hi.x) continue;
-      } else {
-        near = ((z > 0 ? lo.x : hi.x) - ox) / z;
-        far = ((z > 0 ? hi.x : lo.x) - ox) / z;
-      }
-      if (Math.abs(x) < 1e-6) {
-        if (oz < lo.z || oz > hi.z) continue;
-      } else {
-        near = Math.max(near, (oz - (x > 0 ? hi.z : lo.z)) / x);
-        far = Math.min(far, (oz - (x > 0 ? lo.z : hi.z)) / x);
-      }
-      if (near > far) continue;
-      if (near > 0) right = Math.min(right, near);
-      if (far < 0) left = Math.min(left, -far);
+  // Sweep a padded camera boom against the actual world-space wall bounds.
+  // Retain the individual bounds even when walls are batched for rendering.
+  const distance=CFG.camDist, height=1.85;
+  const walls=scene.meshes.filter(m=>["wall","door","gate"].includes(m.name));
+  for(const wall of walls)wall.computeWorldMatrix(true);
+  const skin=model.getChildMeshes();
+  let boom=distance, vx=0, vz=0;
+  function followCamera(dt=0){
+    const x=Math.sin(heading), z=Math.cos(heading), p=body.position;
+    let limit=distance;
+    const ix=1/(Math.abs(x)<1e-7?1e-7:x), iz=1/(Math.abs(z)<1e-7?1e-7:z);
+    for(const wall of walls){
+      if(wall.name!=="wall")wall.computeWorldMatrix(true);
+      const {minimumWorld:a,maximumWorld:b}=wall.getBoundingInfo().boundingBox;
+      if(a.y>height+.1)continue;
+      const u=(p.x-a.x+.16)*ix,v=(p.x-b.x-.16)*ix;
+      const w=(p.z-a.z+.16)*iz,h=(p.z-b.z-.16)*iz;
+      const near=Math.max(Math.min(u,v),Math.min(w,h));
+      if(near>=0&&near<=Math.min(Math.max(u,v),Math.max(w,h)))limit=Math.min(limit,near);
     }
-    for (const { sign, panel } of sides) {
-      const offset = sign * (sign < 0 ? left : right);
-      panel.isVisible = Number.isFinite(offset);
-      if (!panel.isVisible) continue;
-      const back = distance / 2 - 0.005;
-      panel.position.set(ox + offset * z - back * x, CFG.wallH / 2, oz - offset * x - back * z);
-      panel.rotation.y = heading + Math.PI / 2;
-    }
-  }
-  let vx = 0, vz = 0;
-  function followCamera() {
-    const x = Math.sin(heading), z = Math.cos(heading);
-    const p = body.position;
-    cam.position.set(p.x - x * distance, height, p.z - z * distance);
-    cam.rotation.set(tilt, heading, 0);
-    foreground.normal.set(-x, 0, -z);
-    foreground.d = p.x * x + p.z * z - 0.28;
-    extendWalls(p, x, z);
+    boom=dt?Math.min(limit,boom+(distance-boom)*(1-Math.exp(-5*dt))):limit;
+    cam.position.set(p.x-x*boom,height,p.z-z*boom);
+    cam.rotation.set(Math.atan2(.73,Math.max(1.55,boom)),heading,0);
+    cam.fov=1.02+.24*clamp((2.35-boom)/1.2,0,1);
+    const visibility=clamp((boom-.65)/.65,.08,1);
+    for(const mesh of skin)mesh.visibility=visibility;
   }
   followCamera();
 
@@ -203,7 +159,7 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
     const speed = dt ? travel / dt : 0;
     if (speed > 0.12) {
       const facing = Math.atan2(p.x - x, p.z - z);
-      yaw = lerpAngle(yaw, facing + CFG.modelYaw, 1 - Math.exp(-15 * dt));
+      if(input.face==null) yaw = lerpAngle(yaw, facing + CFG.modelYaw, 1 - Math.exp(-15 * dt));
       body.rotation.y = yaw;
       const running = speed > CFG.moveSpeed * 1.23;
       character.play(running ? "run" : "walk", clamp(speed / (running ? 6 : 2.9), 0.48, 1.35));
@@ -212,7 +168,7 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
       yaw = lerpAngle(yaw, input.face, 1 - Math.exp(-24 * dt));
       body.rotation.y = yaw;
     }
-    followCamera();
+    followCamera(dt);
     return travel;
   }
 

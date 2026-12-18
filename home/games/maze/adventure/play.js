@@ -73,7 +73,7 @@ export function createAdventure(ui){
     close();mode="loading";run=data;episode=chapters[run.level];
     now=elapsed=clock=alertUntil=shieldUntil=nextMap=0;
     spawned=-1;pending=bossDown=false;
-    world=build(engine,run);
+    world=await build(engine,run);
     const {scene,grid,info,gates,path,first}=world;
     map.setMaze(grid,4);
     for(const g of gates.slice(0,run.gate)){
@@ -87,7 +87,7 @@ export function createAdventure(ui){
       ()=>doorState==="lifting"?"shut":doorState);
     if(run.gate)player.face(heading(point(path[startIndex]),point(path[startIndex+1])));
     foes=createEnemies(scene,grid,{returnLimit:14,speed:.043+run.level*.002});
-    fight=combat(scene,player,run,foes,notify);
+    fight=combat(scene,player,run,foes,notify,world.prop);
     function bringGuide(){
       loadGuide(scene,true).then(rig=>{
         if(scene.isDisposed)return;
@@ -218,9 +218,10 @@ export function createAdventure(ui){
     if(guide){guide.update(pos,doorState==="sealed",dt*60);player.frameActor(guide.holder)}
     for(const trap of traps){
       const t=(now/1000+trap.phase)%3.8;
-      const armed=t>2.9&&t<3.45;
+      const height=Math.min(1,Math.max(0,Math.min((t-2.84)/.12,(3.66-t)/.32)));
+      const armed=height>.42;
       trap.warn.emissiveColor.copyFromFloats(t>2.1?1:.16,.035,.01);
-      trap.teeth.position.y=trap.base+(armed?1.14:0);
+      trap.teeth.position.y=trap.base+1.14*height*height*(3-2*height);
       if(armed&&range(pos,trap.pos)<1.33&&!safe)fight.hurt(16);
       if(t>2.1&&!armed&&t<2.9&&range(pos,trap.pos)<2.6)notify("Dodge the "+episode.trap+"!",360);
     }
