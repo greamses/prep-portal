@@ -35,14 +35,17 @@
       this.appendDummyInput()
         .appendField('Verb')
         .appendField(new Blockly.FieldDropdown([
-          ['present', 'present'], ['past', 'past'],
-          ['future', 'future'], ['continuous', 'continuous']
+          ['as typed', 'typed'],
+          ['present', 'present'], ['past', 'past'], ['future', 'future'],
+          ['is …ing', 'continuous'], ['was …ing', 'past_continuous'], ['has …ed', 'perfect']
         ]), 'TENSE');
       this.appendValueInput('WORDS').setCheck('ENG_WORD');
       this.setInputsInline(true);
       this.setOutput(true, 'ENG_VERB');
       this.setColour('#C62828');
-      this.setTooltip("I'm the Verb! I show the action or state of being.");
+      this.setTooltip("I'm the Verb! I show the action or state of being.\n" +
+        "\"as typed\" writes your word exactly, and the studio checks it agrees with the subject.\n" +
+        "Pick a tense and type the plain verb (go, eat, play): I'll write the right form for the subject (he goes, they went, she has eaten).");
     },
     onchange: function () {
       if (!this.workspace || this.workspace.isDragging()) return;
@@ -120,12 +123,22 @@
       this.setTooltip("Watch out! I'm an incomplete thought. Fix me to make a real sentence!");
     },
     onchange: function () {
-      if (!this.workspace || this.workspace.isDragging()) return;
-      if (!this.getInputTargetBlock('WORDS')) {
+      if (!this.workspace || this.workspace.isDragging() || this.isInFlyout) return;
+      const text = engValueText(this.getInputTargetBlock('WORDS'));
+      if (!text) {
         this.setWarningText("Attach words to your fragment to see what's missing!");
-      } else {
-        this.setWarningText("Careful: Fragments are incomplete thoughts and usually need to be connected to a full clause.");
+        return;
       }
+      // is it really a fragment? the AI confirms, or says it's a full sentence
+      this.setWarningText(window.GrammarCheck
+        ? GrammarCheck.fragmentWarning(this, text)
+        : "Careful: Fragments are incomplete thoughts and usually need to be connected to a full clause.");
+    },
+    customContextMenu: function (options) {
+      if (this.isInFlyout || !window.GrammarCheck) return;
+      const block = this;
+      const text = engValueText(block.getInputTargetBlock('WORDS'));
+      options.push({ text: 'Check this fragment again', enabled: !!text, callback: () => GrammarCheck.recheck(block, text) });
     }
   };
 

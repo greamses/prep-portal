@@ -53,8 +53,18 @@ function engValueText(block) {
         engValueText(block.getInputTargetBlock('C'))
       ].filter(Boolean).join(' ');
 
+    case 'eng_verb': {
+      // a chosen tense writes the verb to agree with the clause's subject
+      const typed = engValueText(block.getInputTargetBlock('WORDS'));
+      const tense = f('TENSE');
+      if (!typed || !tense || tense === 'typed' || !window.GrammarCheck) return typed;
+      const clause = block.getParent();
+      const subject = clause && clause.type === 'eng_clause'
+        ? engValueText(clause.getInputTargetBlock('SUBJECT')) : '';
+      return GrammarCheck.inflect(typed, tense, GrammarCheck.numberFor(subject));
+    }
+
     case 'eng_subject':
-    case 'eng_verb':
     case 'eng_object':
     case 'eng_predicate':
     case 'eng_fragment':
