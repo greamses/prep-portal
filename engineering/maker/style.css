@@ -171,9 +171,9 @@
 .mk-place { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; padding: 0; border: 0; background: rgba(42, 39, 35, 0.07); color: var(--ink); font: 700 0.8rem "JetBrains Mono", monospace; letter-spacing: 0; white-space: nowrap; }
 .mk-place:hover { background: rgba(42, 39, 35, 0.14); }
 .mk-places .mk-place.mk-place[aria-pressed="true"] { background: #fde68a; }
-.mk-tocard { display: none; width: auto; padding: 0 0.7rem; background: #bfe3c0; }
+.mk-tocard { display: none; background: #bfe3c0; }
 .mk-tocard:hover { background: #a9d6ab; }
-.cb.is-planning .mk-tocard { display: block; }
+.cb.is-planning .mk-tocard { display: grid; place-items: center; }
 .cb.is-driving .mk-places { display: none; }
 .mk-card .mk-best { padding: 0.45rem 0.6rem; background: #e7f0fa; }
 
@@ -201,3 +201,11 @@
   .mk-draw { width: 2.4rem; height: 2.2rem; }
   .mk-sizes form { padding: 0.5rem 0.8rem; }
 }
+
+/* an open picture map keeps its badge on a tab of its own */
+.mk-nobadge .mk-badgehead, .mk-nobadge #course { display: none; }
+/* the step dots: each goes to its step */
+.cb-gdots { gap: 0; }
+.cb-gdots .cb-gdot { display: grid; place-items: center; width: auto; height: auto; min-width: 0; padding: 0.22rem; background: none !important; box-shadow: none !important; transform: none !important; }
+.cb-gdot:hover i { background: rgba(42, 39, 35, 0.4); }
+.cb-gdot:hover i.is-done { background: #4a9a50; }

@@ -66,6 +66,7 @@ export function createMaps(k) {
   function draw() {
     const p = now(), box = $("card");
     document.querySelector(".cb").classList.toggle("has-map", !!p);
+    $("help").classList.toggle("mk-nobadge", !!p && view !== "badge"); // with a map open, its tests have a tab of their own
     if (!p) {
       box.innerHTML = `<div class="mk-grades" role="group" aria-label="Grades">${GRADES.map((g) => `<button type="button" class="pp-plain mk-grade" data-grade="${g.id}" aria-pressed="${g.id === grade}" aria-label="Grades ${g.name.replace("–", " to ")}">${g.name}</button>`).join("")}</div>
         <div class="mk-shelf">${PROJECTS.filter((q) => q.grade === grade).map((q) => card(q.id, q.title, q.does)).join("")}</div>`;
@@ -76,14 +77,14 @@ export function createMaps(k) {
     const waiting = `<div class="mk-picture is-waiting" id="picture" data-tip="Tap to see it big"></div>`;
     box.innerHTML = `<div class="cb-pcard">
       <div class="cb-pcard__top"><button type="button" class="pp-plain cb-pback" id="pback" aria-label="All the picture maps" data-tip="All the picture maps">${UI.chevronLeft(20)}</button><h3>${p.title}</h3></div>
-      <div class="cb-pviews" role="group" aria-label="How to show it">${key('data-pview="map"', UI.layers, "Picture map: every part and where it goes", view === "map")}${key('data-pview="cards"', UI.shapes, "The card pieces to cut", view === "cards")}${key('data-pview="photo"', UI.image, "Picture of it finished", view === "photo")}${key('data-pview="guide"', UI.steps, "Build it one picture at a time", view === "guide")}</div>
+      <div class="cb-pviews" role="group" aria-label="How to show it">${key('data-pview="map"', UI.layers, "Picture map: every part and where it goes", view === "map")}${key('data-pview="cards"', UI.shapes, "The card pieces to cut", view === "cards")}${key('data-pview="photo"', UI.image, "Picture of it finished", view === "photo")}${key('data-pview="guide"', UI.steps, "Build it one picture at a time", view === "guide")}${key('data-pview="badge"', UI.trophy, "Earn its badge: the tests it has to pass", view === "badge")}</div>
       ${view === "map" ? `${waiting}<ol class="mk-legend">${p.map.map((m) => `<li><b>${m.name}.</b> ${m.where}</li>`).join("")}</ol>` : ""}
       ${view === "photo" ? `${waiting}<p>You need card, ${p.needs}.</p>` : ""}
       ${view === "cards" ? Object.entries(p.pieces).map(([id, q]) => `<div class="mk-piece"><div class="mk-piece__top"><b>${q.name}${q.count ? `: ${q.count} of them` : ""}</b><span>${b.n(id) >= (q.count || 1) ? UI.check(14) : b.n(id) || ""}</span>${key(`data-plan="${id}"`, UI.draw, `Draw the ${q.name.toLowerCase()} on a sheet of card`, k.state().plan?.piece === id && k.state().plan.project === p.id)}</div>${planOf(q.plan)}</div>`).join("") : ""}
       ${view === "guide" ? `<div class="cb-guide">${waiting}
         <p class="cb-gstep"><b>${n + 1} of ${p.steps.length}</b>${ticks[n] ? `<span class="cb-gok">${UI.check(14)} done on your bench</span>` : ""}</p>
         <p class="cb-gwords">${st.under ? "Underneath: work with it on its back. " : ""}${st.say}</p>${best(st.say) ? `<p class="mk-best">${best(st.say)}</p>` : ""}
-        <div class="cb-gnav">${key('data-gstep="-1"', UI.chevronLeft, "The one before", undefined, n ? "" : " disabled")}<span class="cb-gdots" aria-hidden="true">${ticks.map((d, i) => `<i class="${i === n ? "is-at" : ""}${d ? " is-done" : ""}"></i>`).join("")}</span>${key('data-gstep="1"', UI.chevronRight, "The next one", undefined, n < p.steps.length - 1 ? "" : " disabled")}</div></div>` : ""}
+        <div class="cb-gnav">${key('data-gstep="-1"', UI.chevronLeft, "The one before", undefined, n ? "" : " disabled")}<span class="cb-gdots" role="group" aria-label="Go to a step">${ticks.map((d, i) => `<button type="button" class="pp-plain cb-gdot" data-gto="${i}" aria-label="Step ${i + 1}${d ? ", done" : ""}" data-tip="Step ${i + 1}"${i === n ? ' aria-current="step"' : ""}><i class="${i === n ? "is-at" : ""}${d ? " is-done" : ""}"></i></button>`).join("")}</span>${key('data-gstep="1"', UI.chevronRight, "The next one", undefined, n < p.steps.length - 1 ? "" : " disabled")}</div></div>` : ""}
       ${all ? `<div class="cb-pstate is-done"><p>Built, and it works. Save it in your folders to keep it.</p></div>` : ""}
     </div>`;
     if (view === "map") show(p, "map", `${p.title}, pulled apart, with its parts numbered`);
@@ -94,6 +95,7 @@ export function createMaps(k) {
     const t = (q) => e.target.closest(q), p = now();
     if (t("[data-grade]")) { grade = t("[data-grade]").dataset.grade; try { localStorage.setItem("maker-grade", grade); } catch { /* not kept */ } draw(); k.turned?.(); return void $("card").querySelector(`[data-grade="${grade}"]`).focus({ preventScroll: true }); }
     if (t("[data-project]")) { k.state().project = t("[data-project]").dataset.project; view = "map"; } else if (t("#pback")) { grade = p.grade; k.state().project = null; k.plan(null); } else if (t("[data-pview]")) view = t("[data-pview]").dataset.pview;
+    else if (t("[data-gto]")) at.set(p.id, +t("[data-gto]").dataset.gto);
     else if (t("[data-gstep]")) { const b = looker(k.world(), p.pieces), first = p.steps.findIndex((s) => !s.done(b)); at.set(p.id, Math.max(0, Math.min(p.steps.length - 1, (at.get(p.id) ?? Math.max(0, first)) + +t("[data-gstep]").dataset.gstep))); } else if (t("[data-plan]")) { k.plan(p.id, t("[data-plan]").dataset.plan); } else if (t("#picture")) return big();
     else return;
     k.keep();
@@ -115,6 +117,8 @@ export function createMaps(k) {
     box.querySelector("button").focus();
   }
   return {
+    /** Show one of the open map's tabs: map, cards, photo, guide or badge. */
+    tab(v) { if (!now() || view === v) return; view = v; draw(); },
     draw,
     /** The ticks follow the bench: drawn again only when one of them changes. */
     follow() { const p = now(); if (!p || view === "map" || view === "photo") return; const b = looker(k.world(), p.pieces); if (view === "cards" || p.steps.map((s) => +!!s.done(b)).join("") !== seen) draw(); },

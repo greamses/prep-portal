@@ -36,7 +36,15 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
 .cb-rail--left.is-shut { transform: translateX(calc(-100% + 1.3rem)); }
 .cb-rail--right.is-shut { transform: translateX(calc(100% - 1.3rem)); }
 .cb-rail.is-shut .pp-receipt { visibility: hidden; }
-.cb-rail__tab { flex: none; width: 1.3rem; height: 3.2rem; padding: 0; display: grid; place-items: center; border: 0; color: var(--ink); background: var(--surface-primary, #fffdf8); box-shadow: 0 2px 6px rgba(30, 20, 10, 0.3); }
+.cb-rail__tab { flex: none; width: 1.3rem; height: 3.2rem; padding: 0; display: grid; place-items: center; border: 0; color: var(--ink); background: transparent !important; box-shadow: none !important; }
+.cb-rail__tab svg { filter: drop-shadow(0 0 1.5px #fffdf8) drop-shadow(0 0 1px #fffdf8); }
+/* the keys at the bottom tuck away too, under an arrow of their own */
+.cb-actions.has-tuck { display: flex; flex-direction: column; align-items: center; transition: transform 0.25s ease; }
+.cb-rail__tab--down { width: 3.2rem; height: 1.3rem; }
+.cb-actions.is-shut { transform: translate(-50%, calc(100% - 1.3rem + 0.4rem)); }
+.cb-actions.is-shut > .pp-receipt__paper { visibility: hidden; }
+.cb-actions.is-shut .cb-rail__tab--down svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .cb-actions.has-tuck { transition: none; } }
 .cb-rail__tab svg { transition: transform 0.25s ease; }
 .cb-rail.is-shut .cb-rail__tab svg { transform: rotate(180deg); }
 @media (prefers-reduced-motion: reduce) { .cb-rail, .cb-rail__tab svg { transition: none; } }

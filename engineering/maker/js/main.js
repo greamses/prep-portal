@@ -1381,6 +1381,7 @@ function tick() {
 for (const [id, icon] of [["toplan", UI.blueprint], ["mat", UI.scissors], ["table", UI.hammer]]) $(id).innerHTML = icon(22);
 face("mine", UI.folder, "My projects");
 face("code", UI.cpu, "Code the robot board");
+face("tocard", UI.download, "Put the plan on the card");
 face("viewBlocks", UI.puzzles, "Blocks");
 face("viewText", UI.keyboard, "Type the code");
 face("codeShut", UI.close, "Close the code");
@@ -1408,7 +1409,7 @@ if (stage) {
       c.target.set(...v.target);
       if (way !== null) { const d = v.alpha - c.alpha; c.alpha += Math.atan2(Math.sin(d), Math.cos(d)) * 0.045; }
     },
-    course: (e) => { const yard = e.start && e.yard !== undefined; course.on(e); if (yard) requestAnimationFrame(refit); },
+    course: (e) => { const yard = e.start && e.yard !== undefined; course.on(e); if (e.start && !e.yard) maps.tab("badge"); if (yard) requestAnimationFrame(refit); },
     code: () => ({ program: codeOf().program, kit: codeKit() }),
     openCode: () => coder.open(true),
   });

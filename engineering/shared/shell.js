@@ -34,7 +34,7 @@ export async function startShell(key, build) {
     }
     stage?.frame({
       left: taken("parts"), right: taken("help"),
-      top: $("message").offsetTop + $("message").offsetHeight + 8, bottom: $("actions").offsetHeight + 16,
+      top: $("message").offsetTop + $("message").offsetHeight + 8, bottom: $("actions")?.classList.contains("is-shut") ? 28 : $("actions").offsetHeight + 16,
     });
   }
 
@@ -59,6 +59,28 @@ export async function startShell(key, build) {
   for (const id of ["parts", "help"]) {
     $(id).querySelector(".cb-rail__tab").addEventListener("click", () => slide(id, !$(id).classList.contains("is-shut")));
   }
+
+  // the keys at the bottom tuck away under an arrow, as the rails do
+  const keys = $("actions")?.querySelector(".pp-receipt__paper") ? $("actions") : null, tuck = document.createElement("button");
+  tuck.type = "button";
+  tuck.className = "pp-plain cb-rail__tab cb-rail__tab--down";
+  tuck.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const tucked = (away) => {
+    keys.classList.toggle("is-shut", away);
+    tuck.setAttribute("aria-expanded", String(!away));
+    tuck.setAttribute("aria-label", away ? "Bring back the keys" : "Tuck the keys away");
+    tuck.dataset.tip = tuck.getAttribute("aria-label");
+    keys.querySelector(".pp-receipt__paper").inert = away;
+    fit();
+  };
+  if (keys) {
+    keys.classList.add("has-tuck");
+    keys.prepend(tuck);
+    tuck.addEventListener("click", () => tucked(!keys.classList.contains("is-shut")));
+    tucked(false);
+  }
+  // the message shows one line; tapped, it opens to show all of it, and later ones come open too, until it is tapped shut
+  $("message").addEventListener("click", () => { const open = !$("message").classList.contains("is-open"); $("message").classList.toggle("is-open", open); fit(); });
 
   face("view", UI.recentre, "Look at the whole bench again");
   face("clear", UI.trash, "Clear the bench");
