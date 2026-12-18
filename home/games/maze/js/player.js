@@ -183,7 +183,7 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
     heading = orbit + (heading - orbit) * Math.exp(-18 * dt);
     const mag = Math.hypot(input.x, input.y);
     const sprint = input.run || input.stickMag > CFG.runThreshold;
-    const top = sprint ? CFG.runSpeed : CFG.moveSpeed;
+    const top = input.speed ?? (sprint ? CFG.runSpeed : CFG.moveSpeed);
     const scale = mag < 0.04 ? 0 : top / Math.max(1, mag);
     const dx = (Math.sin(heading) * input.y + Math.cos(heading) * input.x) * scale;
     const dz = (Math.cos(heading) * input.y - Math.sin(heading) * input.x) * scale;
@@ -208,6 +208,10 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
       const running = speed > CFG.moveSpeed * 1.23;
       character.play(running ? "run" : "walk", clamp(speed / (running ? 6 : 2.9), 0.48, 1.35));
     } else character.play("idle");
+    if (input.face != null) {
+      yaw = lerpAngle(yaw, input.face, 1 - Math.exp(-24 * dt));
+      body.rotation.y = yaw;
+    }
     followCamera();
     return travel;
   }
@@ -227,5 +231,10 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
     for (const mesh of actorMeshes.get(holder)) mesh.visibility = 1 - 0.82 * overlap * depth;
   }
 
-  return { body, cam, model, update, stop, frameActor };
+  function face(angle) {
+    heading = orbit = yaw = body.rotation.y = angle;
+    followCamera();
+  }
+
+  return { body, cam, model, update, stop, frameActor, face };
 }

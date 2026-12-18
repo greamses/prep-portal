@@ -40,7 +40,7 @@ function bfsNext(grid, sr, sc, tr, tc) {
   return cur;
 }
 
-export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
+export function createEnemies(scene, grid, { speed = 0.07, returnLimit = Infinity } = {}) {
   const rows = grid.length, cols = grid[0].length;
   const enemies = [];
 
@@ -75,7 +75,7 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
         const pos = e.mesh.position;
         const cell = cellOf(pos.x, pos.z, rows, cols);
         if (!e.target) {
-          if (!cell.r && !cell.c) {
+          if ((!cell.r && !cell.c) || Math.hypot(pos.x-playerPos.x,pos.z-playerPos.z)>returnLimit) {
             for (const group of Object.values(e.groups || {})) group.dispose();
             e.mesh.dispose();
             enemies.splice(i, 1);
@@ -177,5 +177,5 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
     }
   }
 
-  return { enemies, update, caught, bite, spawn, retreat };
+  return { enemies, update, caught, bite, spawn, retreat, inReach };
 }

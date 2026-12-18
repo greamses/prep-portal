@@ -59,6 +59,7 @@ const GATED = new Set([
   "/dashboard.html",
   "/flashcards/library.html",
   "/home/games/aliens",
+  "/home/games/maze/adventure",
   "/home/js/dashboard",
   "/logo/logo.html",
   "/media/videos",

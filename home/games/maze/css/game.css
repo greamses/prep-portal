@@ -671,3 +671,16 @@
   .mz-set-head, .mz-set-apply { grid-column: 1 / -1; }
   .mz-set-head { margin-bottom: .6rem; }
 }
+
+.mz-intro .mz-campaign {
+  pointer-events: auto;
+  margin-top: 18px;
+  padding: 10px 14px;
+  color: #ffdfa0;
+  background: #140a08e6;
+  border: 1px solid #af8150;
+  text-decoration: none;
+  font: bold 13px Georgia, serif;
+  letter-spacing: .06em;
+}
+.mz-campaign:hover, .mz-campaign:focus-visible { background: #50251d; }

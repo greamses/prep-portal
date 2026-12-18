@@ -15,7 +15,7 @@ import { CFG } from "./config.js";
 const B = window.BABYLON;
 
 /** Carve a perfect maze. Returns grid[r][c] = { n,e,s,w } booleans (wall present). */
-export function generateMaze(cols, rows) {
+export function generateMaze(cols, rows, random = Math.random) {
   const grid = Array.from({ length: rows }, (_, r) =>
     Array.from({ length: cols }, (_, c) => ({ r, c, n: true, e: true, s: true, w: true, v: false }))
   );
@@ -40,7 +40,7 @@ export function generateMaze(cols, rows) {
   while (visited < total) {
     const ns = unvisitedNeighbours(cur);
     if (ns.length) {
-      const [dir, next] = ns[(Math.random() * ns.length) | 0];
+      const [dir, next] = ns[(random() * ns.length) | 0];
       cur[dir] = false;
       next[opp[dir]] = false; // knock the shared wall down on both sides
       stack.push(cur);
@@ -66,7 +66,7 @@ export function moveGate(mesh, height) {
 }
 
 /** Build wall meshes for a grid. Returns { root, startPos, goalPos }. */
-export function buildMaze(scene, grid) {
+export function buildMaze(scene, grid, route = null) {
   const { cell, wallH, wallT } = CFG;
   const rows = grid.length;
   const cols = grid[0].length;
@@ -126,8 +126,8 @@ export function buildMaze(scene, grid) {
 
   const startPos = new B.Vector3(0, CFG.eyeH, backZ + cell * 0.7); // outside, facing the door
   const goalPos = new B.Vector3((cols - 1) * cell, 0, (rows - 1) * cell);
-  const path = solutionPath(grid); // the correct route (before gates block it) — for the Guide
-  const gates = placeGates(scene, grid, root, cell, wallH, wallT);
+  const path = route || solutionPath(grid); // the correct route (before gates block it) — for the Guide
+  const gates = placeGates(scene, grid, root, cell, wallH, wallT, path);
   return { root, startPos, goalPos, door, gates, path, entrance: { doorZ, backZ, halfX: h } };
 }
 
@@ -188,14 +188,14 @@ function makeWoodTexture(scene) {
 }
 
 /* ── riddle gates: block 3 passages along the unique solution path ──────────── */
-function setWall(grid, [ar, ac], [br, bc], closed) {
+export function setWall(grid, [ar, ac], [br, bc], closed) {
   if (bc === ac + 1) { grid[ar][ac].e = closed; grid[br][bc].w = closed; }
   else if (bc === ac - 1) { grid[ar][ac].w = closed; grid[br][bc].e = closed; }
   else if (br === ar + 1) { grid[ar][ac].s = closed; grid[br][bc].n = closed; }
   else if (br === ar - 1) { grid[ar][ac].n = closed; grid[br][bc].s = closed; }
 }
 
-function solutionPath(grid) {
+export function solutionPath(grid) {
   const rows = grid.length, cols = grid[0].length;
   const open = (r, c, nr, nc) =>
     nr === r - 1 ? !grid[r][c].n : nr === r + 1 ? !grid[r][c].s
@@ -221,10 +221,9 @@ function solutionPath(grid) {
   return path.reverse();
 }
 
-function placeGates(scene, grid, root, cell, wallH, wallT) {
+function placeGates(scene, grid, root, cell, wallH, wallT, path) {
   const n = Math.max(0, CFG.gateCount | 0);
   if (n === 0) return [];
-  const path = solutionPath(grid);
   const edges = path.length - 1;
   if (edges < n + 1) return [];
 

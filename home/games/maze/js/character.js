@@ -28,7 +28,9 @@ function stripRootMotion(group) {
 // Keep each clip in its own container. Concurrent loads must never retarget
 // another character's animation or restart the scene's existing groups.
 async function rigFactory(scene, dir, meshFile, clips, height) {
-  const load = file => B.SceneLoader.LoadAssetContainerAsync(dir, file, scene);
+  const load = file => file.startsWith("compact/")
+    ? B.SceneLoader.LoadAssetContainerAsync("/home/games/maze/adventure/rigs/", file.slice(8), scene)
+    : B.SceneLoader.LoadAssetContainerAsync(dir, file, scene);
   const [base, ...tracks] = await Promise.all([meshFile, ...Object.values(clips)].map(load));
   if (scene.isDisposed) throw new Error("Scene disposed");
   scene.onDisposeObservable.addOnce(() => {
@@ -90,17 +92,17 @@ function animateRig(root, groups, footOffset) {
   return { root, groups, play, footOffset, ok: true };
 }
 
-export function loadCharacter(scene) {
-  return loadRig(scene, "/home/games/maze/assets/character/", "base.glb", {
+export function loadCharacter(scene, lean = false) {
+  return loadRig(scene, "/home/games/maze/assets/character/", lean ? "compact/runner.glb" : "base.glb", {
     idle: "idle.glb", walk: "walk.glb", run: "run.glb",
-    strafeL: "strafe-left.glb", strafeR: "strafe-right.glb", death: "death.glb",
+    ...(!lean && { strafeL: "strafe-left.glb", strafeR: "strafe-right.glb" }), death: "death.glb",
   }, 1.7);
 }
 
 /** One kind of hunter from the cast: → a function that makes another of them. */
-export async function loadHunters(scene, id) {
+export async function loadHunters(scene, id, lean = false) {
   const kind = CAST[id];
-  const make = await rigFactory(scene, "/home/games/maze/assets/" + (kind.dir || `hunters/${id}/`), kind.body || "body.glb", kind.clips, kind.height);
+  const make = await rigFactory(scene, "/home/games/maze/assets/" + (kind.dir || `hunters/${id}/`), lean && id === "yaku" ? "compact/yaku.glb" : kind.body || "body.glb", kind.clips, kind.height);
   return () => {
     const rig = make();
     for (const mesh of rig.root.getChildMeshes()) {
@@ -117,8 +119,8 @@ export async function loadHunters(scene, id) {
 
 /** The Erika "Guide" — walks ahead and leads the player to the exit. Uses the
  *  render-correct loadRig path; softly self-illuminated so she reads in the dark. */
-export async function loadGuide(scene) {
-  const rig = await loadRig(scene, "/home/games/maze/assets/guide/", "guide.glb", {
+export async function loadGuide(scene, lean = false) {
+  const rig = await loadRig(scene, "/home/games/maze/assets/guide/", lean ? "compact/guide.glb" : "guide.glb", {
     idle: "idle.glb", walk: "walk.glb", run: "run.glb",
   }, 1.7);
   rig.root.getChildMeshes(false).forEach((m) => {

@@ -10,12 +10,12 @@ import { CFG } from "./config.js";
 
 const B = window.BABYLON;
 
-export function createEngine(canvas) {
-  return new B.Engine(canvas, true, {
-    preserveDrawingBuffer: true,
-    stencil: true,
-    antialias: true,
-    adaptToDeviceRatio: true,
+export function createEngine(canvas, lean = false) {
+  return new B.Engine(canvas, !lean, {
+    preserveDrawingBuffer: false,
+    stencil: !lean,
+    antialias: !lean,
+    adaptToDeviceRatio: !lean,
   });
 }
 
@@ -102,37 +102,4 @@ export function stoneTexture(scene, wall, color) {
   tex.wrapU = tex.wrapV = B.Texture.WRAP_ADDRESSMODE;
   tex.update();
   return tex;
-}
-
-// Low-cost, camera-facing embers with soft edges. The depth buffer hides
-// particles on the far side of a wall.
-export function addAsh(scene, body) {
-  if (CFG.scene !== "dungeon") return;
-  const motes = new B.ParticleSystem("cinders", 125, scene);
-  const sprite = new B.DynamicTexture("ember", 32, scene, false);
-  const ctx = sprite.getContext();
-  const glow = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-  glow.addColorStop(0, "#fff");
-  glow.addColorStop(0.22, "#fff9");
-  glow.addColorStop(1, "#fff0");
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, 32, 32);
-  sprite.hasAlpha = true;
-  sprite.update();
-  motes.particleTexture = sprite;
-  motes.emitter = body;
-  motes.minEmitBox = new B.Vector3(-4, -0.8, -4);
-  motes.maxEmitBox = new B.Vector3(4, 1.3, 4);
-  motes.direction1 = new B.Vector3(-0.15, 0.14, -0.1);
-  motes.direction2 = new B.Vector3(0.12, 0.48, 0.14);
-  motes.color1 = new B.Color4(1, 0.38, 0.1, 0.74);
-  motes.color2 = new B.Color4(1, 0.77, 0.42, 0.44);
-  motes.colorDead = new B.Color4(0.45, 0.06, 0, 0);
-  motes.minSize = 0.012;
-  motes.maxSize = 0.047;
-  motes.minLifeTime = 1.2;
-  motes.maxLifeTime = 3.6;
-  motes.emitRate = 52;
-  motes.updateSpeed = 0.016;
-  motes.start();
 }

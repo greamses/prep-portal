@@ -8,7 +8,7 @@ import { setupAudio, cue, footfalls } from "./audio.js";
    turns to face movement. Imported by main.js after Babylon + glTF loader exist.
    ========================================================================== */
 
-import { createEngine, createScene, addAsh } from "./engine.js";
+import { createEngine, createScene } from "./engine.js";
 import { generateMaze, buildMaze, moveGate } from "./maze.js";
 import { createPlayer } from "./player.js";
 import { loadCharacter, loadHunters, loadGuide, placeholderCharacter } from "./character.js";
@@ -163,7 +163,6 @@ async function start() {
   playerChar = character;
 
   player = createPlayer(scene, canvas, info.startPos, character, grid, info.entrance, () => doorState === "lifting" ? "shut" : doorState);
-  addAsh(scene, player.body);
   enemies = createEnemies(scene, grid, { speed: CFG.enemySpeed }); // chaser spawned later
   gates = info.gates || [];
   const factories = [];
@@ -319,6 +318,10 @@ async function start() {
     const dz = body.position.z - goalPos.z;
     if (Math.hypot(dx, dz) < CFG.cell * 0.55) {
       won = true;
+      keys.clear();
+      player.stop();
+      guide?.update(body.position, false, 0);
+      for (const hunter of enemies.enemies) hunter.play("idle");
       footfalls(0, Infinity);
       cue("win");
       endGame("maze-win");

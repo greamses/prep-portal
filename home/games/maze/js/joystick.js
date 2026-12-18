@@ -51,5 +51,5 @@ export function createJoystick(ring, knob) {
   ring.addEventListener("pointercancel", reset);
   ring.addEventListener("lostpointercapture", reset);
 
-  return { value: vec };
+  return { value: vec, reset };
 }

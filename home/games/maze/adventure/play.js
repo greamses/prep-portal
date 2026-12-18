@@ -1,0 +1,276 @@
+import {createEngine} from "../js/engine.js";
+import {loadCharacter,loadHunters,loadGuide} from "../js/character.js";
+import {createPlayer} from "../js/player.js";
+import {createEnemies} from "../js/enemy.js";
+import {createGuide} from "../js/guide.js";
+import {moveGate} from "../js/maze.js";
+import {initMinimap} from "../js/minimap.js";
+import {chapters} from "./story.js";
+import {controls} from "./inputs.js";
+import {budget} from "./performance.js";
+import {combat} from "./combat.js";
+import {build,point,range} from "./world.js";
+import {mix,fx,music,toggle,soundOn} from "./sound.js";
+import {puzzle,clue,code} from "./puzzles.js";
+
+const $=id=>document.getElementById(id);
+const heading=(a,b)=>Math.atan2(b.x-a.x,b.z-a.z);
+const setText=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text};
+const bar=(id,value)=>$(id).style.width=Math.max(0,Math.min(100,value))+"%";
+
+export function createAdventure(ui){
+  const canvas=$("world"),engine=createEngine(canvas,true);
+  const perf=budget(engine,canvas),map=initMinimap($("map"));
+  let mode="closed",world,run,player,guide,foes,fight,episode;
+  let now=0,elapsed=0,last=0,alertUntil=0,shieldUntil=0,nextMap=0,action,doorState;
+  let pending=false,spawned=-1,bossDown=false,clock=0;
+  const input=controls({active:()=>mode==="live",act,pause});
+  $("pause").onclick=()=>pause();
+  $("pack").onclick=()=>act("pack");
+  $("use").onclick=()=>act("use");
+  function notify(text,ms=2200){
+    setText("notice",text);alertUntil=now+ms;
+  }
+  function suspend(next){
+    input.reset();mode=next;player.stop();
+    guide?.update(player.body.position,false,0);
+    $("veil").hidden=false;
+    mix(1,Infinity,0,false);
+  }
+  function resume(){
+    document.querySelector('[data-action="bow"]').hidden=!run.bow;
+    document.querySelector('[data-action="light"]').hidden=!run.lantern;
+    canvas.focus({preventScroll:true});
+    input.reset();$("veil").hidden=true;
+    mode="live";last=performance.now();perf.reset();
+    music(run.level);
+  }
+  function pause(force=false){
+    if(mode==="pause"&&!force){resume();return}
+    if(mode!=="live"&&mode!=="pause")return;
+    suspend("pause");
+    ui.show("Rest a moment",'<p class="small">Move · WASD　 Turn · drag / Q R　 Interact · E<br>Attack · click / J　 Guard · right click / K<br>Dodge · Space　 Sprint · Shift　 Heal · H<br>Bow · B　 Lantern · L　 Journal · I</p><label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="0">Performance</option><option value="1">Balanced</option><option value="2">High</option></select></label>',
+      [["Resume",resume,true],[soundOn()?"Mute":"Sound on",()=>{toggle();pause(true)}],["Stats",()=>perf.toggle()],["Restart checkpoint",ui.retry],["Title",ui.home]],episode.title);
+    $("quality").value=perf.mode;$("quality").onchange=e=>perf.set(e.target.value);
+  }
+  function act(kind,heavy){
+    if(mode!=="live")return;
+    if(kind==="pack"){
+      suspend("journal");
+      const notes=run.notes.map(i=>clue(episode.puzzles[i],code(run.seed,i))).join("\n");
+      ui.show("Field journal","<p>"+episode.note+"</p><p>"+(notes||"Search the brass chests to record clues.")+"</p><p class='small'>"+run.weapon+" · Shield · "+run.heals+" medicine"+(run.bow?" · "+run.arrows+" arrows":"")+(run.lantern?" · Lantern":"")+"<br>Shards carried · "+run.level+" / 4</p>",[["Return",resume,true]],episode.title);
+    }else if(kind==="use")action?.();
+    else if(kind==="stats")perf.toggle();
+    else fight.act(kind,heavy);
+  }
+  function close(){
+    mode="closed";input.reset();
+    world?.scene.dispose();world=null;player=guide=foes=fight=action=null;
+    $("hud").hidden=true;$("stats").hidden=true;$("stage").style.setProperty("--pain",0);
+    mix(1,Infinity,0,false);
+  }
+  async function start(data){
+    close();mode="loading";run=data;episode=chapters[run.level];
+    now=elapsed=clock=alertUntil=shieldUntil=nextMap=0;
+    spawned=-1;pending=bossDown=false;
+    world=build(engine,run);
+    const {scene,grid,info,gates,path,first}=world;
+    map.setMaze(grid,4);
+    for(const g of gates.slice(0,run.gate)){
+      g.open();scene.stopAnimation(g.mesh);g.mesh.position.y=8;
+    }
+    const startIndex=first[run.gate];
+    doorState=run.gate?"sealed":"shut";
+    const hero=await loadCharacter(scene,true);
+    world.hero=hero;
+    player=createPlayer(scene,canvas,run.gate?point(path[startIndex]):info.startPos,hero,grid,info.entrance,
+      ()=>doorState==="lifting"?"shut":doorState);
+    if(run.gate)player.face(heading(point(path[startIndex]),point(path[startIndex+1])));
+    foes=createEnemies(scene,grid,{returnLimit:14,speed:.043+run.level*.002});
+    fight=combat(scene,player,run,foes,notify);
+    function bringGuide(){
+      loadGuide(scene,true).then(rig=>{
+        if(scene.isDisposed)return;
+        guide=createGuide(scene,rig,path,gates,first[run.gate]);
+      }).catch(err=>{if(!scene.isDisposed)console.warn("Erika unavailable",err)});
+    }
+    world.bringGuide=bringGuide;
+    if(run.level!==2||run.gate)bringGuide();
+    await scene.whenReadyAsync();
+    if(scene.isDisposed)return;
+    $("hud").hidden=false;
+    setText("chapter",(run.level+1)+" / 5 · "+episode.title);
+    $("danger").hidden=true;$("use").hidden=true;
+    $("notice").textContent="";
+    const saved=ui.checkpoint(run);
+    resume();
+    notify(!saved?"Local saves unavailable":run.gate?"Checkpoint restored":run.level===2?"Find the seal to free Erika":"Move to the gate · drag to turn",3500);
+  }
+
+  // Load a single pursuer at a time, even when racing between seals.
+  async function spawn(){
+    const level=run.level,section=run.gate,current=world;
+    const boss=level===4&&section===2;
+    if(pending||spawned===section||(!boss&&section===2)||foes.enemies.some(e=>!e.returning))return;
+    pending=true;
+    const id=boss?"pumpkin":episode.hunters[section];
+    try{
+      const make=await loadHunters(current.scene,id,true);
+      if(world!==current||run.gate!==section||mode==="ending")return;
+      const model=make();
+      if(boss)model.root.scaling.scaleInPlace(1.18);
+      const i=section?Math.min(world.first[section]+3,world.gates[section]?.pathIndex??world.path.length-2):0;
+      const cell=world.path[i];
+      foes.spawn(model,{cell,awake:false,waiting:section>0,wakeAt:now+4200,
+        facing:i?heading(point(cell),point(world.path[i-1])):0});
+      const e=foes.enemies.at(-1);
+      const max=boss?250:72+level*13;
+      Object.assign(e,{life:max,max,boss,stun:0,recover:1,wind:0,
+        power:boss?37:18+level*3,reach:1.3+(model.kind.reach||.82)*.44,
+        warning:boss?.65:id==="vampire"?.48:id==="warrok"?1.05:.8});
+      spawned=section;
+      if(!section)notify("Footsteps behind you · the hunt begins");
+    }catch(err){
+      if(current!==world)return;
+      console.warn(err);spawned=section;
+      if(boss){suspend("error");ui.show("The keeper could not load","<p>Your checkpoint is safe.</p>",[["Retry",ui.retry],["Title",ui.home]])}
+      else notify("Hunter unavailable in this passage");
+    }finally{if(world===current)pending=false}
+  }
+  function loot(item){
+    item.open();run.loot.push(item.id);fx("loot");
+    if(item.id<2)run.notes.push(item.id);
+    if(item.reward==="Medicine")run.heals++;
+    else if(item.reward==="Holy lantern")run.lantern=true;
+    else if(item.reward==="Arrows")run.arrows+=3;
+    else if(item.reward==="Hunting bow"){run.bow=true;run.arrows+=6}
+    else run.weapon=item.reward;
+    if(item.id<2){
+      suspend("journal");
+      ui.show(item.reward,"<p>"+clue(episode.puzzles[item.id],code(run.seed,item.id))+"</p><p class='small'>Inscription copied into your journal.</p>",[["Take and continue",resume,true]],"Coffer opened");
+    }else notify("Found "+item.reward);
+  }
+  function gate(g){
+    const index=run.gate;
+    suspend("puzzle");fx("clang");
+    puzzle(episode.puzzles[index],code(run.seed,index),run.notes.includes(index),()=>{
+      g.open();run.gate++;fx("gate");
+      const hunter=foes.enemies.find(e=>!e.returning);
+      if(hunter){
+        hunter.mesh.rotation.x=0;hunter.stun=hunter.wind=0;foes.retreat();
+      }
+      shieldUntil=now+2400;
+      if(run.level===2&&index===0)world.bringGuide();
+      run.health=Math.min(100,run.health+22);
+      const saved=ui.checkpoint(run);
+      resume();notify((run.level===2&&!index?"Erika freed · ":"Seal broken · ")+(saved?"checkpoint saved":"storage unavailable"));
+    },resume);
+  }
+  function interactions(pos){
+    const g=world.gates[run.gate];
+    let text="";
+    action=null;
+    if(g&&range(pos,g.pos)<1.93){
+      text="Examine seal";action=()=>gate(g);
+    }else{
+      const item=world.items.find(i=>!run.loot.includes(i.id)&&range(pos,i.pos)<1.65);
+      if(item){text="Open chest";action=()=>loot(item)}
+    }
+    $("use").hidden=!action;
+    if(action)setText("use",text+" · E");
+  }
+  function finish(){
+    mode="ending";clock=0;
+    input.reset();player.stop();guide?.update(player.body.position,false,0);
+    for(const e of foes.enemies)e.play("idle");
+    $("hud").hidden=true;mix(1,Infinity,0,false);fx("win");
+  }
+  function update(dt){
+    const pos=player.body.position;
+    const {scene,info,lantern,portal,ring,chunks,traps}=world;
+    if(mode==="ending"){
+      clock+=dt;
+      const k=Math.min(1,clock/1.8);
+      ring.scaling.setAll(1+1.7*k);
+      $("shade").style.background="rgba(194,255,222,"+Math.pow(k,3)+")";
+      if(k===1){
+        $("shade").style.background="";mode="complete";ui.complete(run);
+      }
+      return;
+    }
+    now+=dt*1000;
+    if(now>alertUntil)setText("notice","");
+    const safe=now<shieldUntil;
+    const {e,dist,travel}=fight.tick(input.read(),dt,safe);
+    const {s}=fight;
+    if(doorState==="shut"&&pos.z>-3){
+      doorState="lifting";moveGate(info.door,7);fx("gate");
+    }else if(doorState==="lifting"&&info.door.position.y>4.2)doorState="open";
+    else if(doorState==="open"&&pos.z>-.4){
+      doorState="sealed";moveGate(info.door,1.9);fx("gate");
+    }
+    if(doorState==="sealed"&&(run.gate||Math.hypot(pos.x,pos.z)>3.2))spawn();
+    if(!e||(!e.stun&&!e.wind&&(!e.recover||dist>e.reach*.78))){
+      foes.update(pos,now,dt*60,safe,()=>{notify("A hunter stirs");fx("warn")});
+    }
+    if(!bossDown&&foes.enemies.some(h=>h.boss&&h.life<=0)){bossDown=true;notify("The keeper falls. Enter the light.")}
+    for(const enemy of foes.enemies)player.frameActor(enemy.mesh);
+    if(guide){guide.update(pos,doorState==="sealed",dt*60);player.frameActor(guide.holder)}
+    for(const trap of traps){
+      const t=(now/1000+trap.phase)%3.8;
+      const armed=t>2.9&&t<3.45;
+      trap.warn.emissiveColor.copyFromFloats(t>2.1?1:.16,.035,.01);
+      trap.teeth.position.y=trap.base+(armed?1.14:0);
+      if(armed&&range(pos,trap.pos)<1.33&&!safe)fight.hurt(16);
+      if(t>2.1&&!armed&&t<2.9&&range(pos,trap.pos)<2.6)notify("Dodge the "+episode.trap+"!",360);
+    }
+    if(!run.health){
+      mode="fallen";clock=0;input.reset();player.stop();
+      player.model.setEnabled(true);world.hero.play("death");fx("hit");mix(1,Infinity,0,false);
+      return;
+    }
+    interactions(pos);
+    const exit=info.goalPos;
+    const ready=run.gate===2&&(run.level!==4||bossDown);
+    if(ready&&range(pos,exit)<1.65){finish();return}
+    portal.rotation.y=heading(exit,pos);
+    ring.rotation.z+=dt*.5;
+    lantern.position.set(pos.x,1.55,pos.z);
+    lantern.intensity=s.light>15?3:run.lantern?1.24:.94;
+    mix(dt,e?.life?dist:Infinity,travel,run.level===3);
+    if(now>=nextMap){
+      nextMap=now+120;
+      for(const chunk of chunks){
+        chunk.mesh.setEnabled(range(pos,chunk.center)<perf.radius+(chunk.detail?2:13));
+      }
+      map.update(pos.x,pos.z,player.cam.rotation.y,foes.enemies.filter(a=>a.life>0).map(a=>a.mesh.position),
+        world.items.filter(i=>!run.loot.includes(i.id)).map(i=>i.pos),world.gates[run.gate]?.pos);
+      setText("gear",run.weapon+" · "+run.heals+" heals"+(run.bow?" · "+run.arrows+" arrows":""));
+      setText("objective",ready?"Enter the green light":run.gate===2?"Defeat the first keeper":"Open seal "+(run.gate+1)+" of 2");
+    }
+    bar("hp",run.health);bar("energy",s.energy);
+    $("stage").style.setProperty("--pain",s.flash);
+    $("danger").hidden=!e||dist>10;
+    if(e){
+      bar("foe",100*e.life/e.max);
+      $("danger").classList.toggle("windup",e.wind>0);
+      $("danger").firstElementChild.textContent=e.wind>0?"Guard or dodge":e.stun?"Stunned":e.boss?"The First Keeper":e.kind.name;
+    }
+  }
+  engine.runRenderLoop(()=>{
+    if(document.hidden||!world||!["live","fallen","ending"].includes(mode))return;
+    const t=performance.now();
+    if(!perf.frame(t))return;
+    const dt=Math.max(.001,Math.min(.08,(t-last)/1000));last=t;
+    if(mode==="fallen"){
+      clock+=dt;
+      if(clock>2.1){
+        mode="lost";
+        ui.show("The light fades","<p>Your last checkpoint is safe. Guard as the hunter strikes to turn its attack against it.</p>",[["Retry",ui.retry,true],["Title",ui.home]],episode.title);
+      }
+    }else update(dt);
+    world.scene.render();
+    perf.measure(world.scene,t,performance.now()-t);
+  });
+  return {start,close,pause};
+}

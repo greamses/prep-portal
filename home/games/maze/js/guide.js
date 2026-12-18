@@ -18,10 +18,10 @@ function lerpAngle(a, b, t) {
   return a + d * t;
 }
 
-export function createGuide(scene, rig, path, gates) {
+export function createGuide(scene, rig, path, gates, start = 0) {
   const cells = (path && path.length) ? path : [[0, 0]];
   const holder = new B.TransformNode("guide", scene);
-  holder.position = centerOf(cells[0][0], cells[0][1]);
+  holder.position = centerOf(...cells[start]);
   rig.root.parent = holder;
   rig.root.position.set(0, -(rig.footOffset || 0), 0);
   rig.play("idle");
@@ -29,7 +29,7 @@ export function createGuide(scene, rig, path, gates) {
   // Only count cells the player actually entered. Adjacent corridors can be
   // close in world space and dozens of turns apart along the solution.
   const indices = new Map(cells.map(([r, c], i) => [r * CFG.cols + c, i]));
-  let progress = 0, waypoint = 0, yaw = 0;
+  let progress = start, waypoint = start, yaw = 0;
 
   function update(playerPos, active, step) {
     if (!active) { rig.play("idle"); return; }

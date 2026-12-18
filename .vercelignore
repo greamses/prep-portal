@@ -44,3 +44,4 @@ exam-archive/national/jamb/chemistry/*.js
 # film renders
 .render-cache
 out
+server/.claude

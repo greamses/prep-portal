@@ -26,7 +26,7 @@ export function initMinimap(canvasEl) {
     oy = (H - s * rows) / 2;
   }
 
-  function update(px, pz, ry, enemyPts) {
+  function update(px, pz, ry, enemyPts, chests = [], gate = null) {
     if (!grid) return;
     ctx.clearRect(0, 0, W, H);
 
@@ -60,6 +60,13 @@ export function initMinimap(canvasEl) {
     ctx.arc(gx, gy, Math.max(2.5, s * 0.26), 0, Math.PI * 2);
     ctx.fill();
 
+    function marker(point,color,size){
+      ctx.fillStyle=color;
+      ctx.fillRect(ox+(point.x/cell+.5)*s-size/2,oy+(point.z/cell+.5)*s-size/2,size,size);
+    }
+    for(const chest of chests)marker(chest,"#fad476",5);
+    if(gate)marker(gate,"#87dbff",8);
+
     // enemies (red dots)
     if (enemyPts && enemyPts.length) {
       ctx.fillStyle = "#f04a4a";
@@ -85,7 +92,7 @@ export function initMinimap(canvasEl) {
 
     // player arrow (position + facing)
     const pc = (px + cell / 2) / cell;
-    const pr = (pz + cell / 2) / cell;
+    const pr = Math.max(.25, (pz + cell / 2) / cell);
     const cx = ox + pc * s;
     const cy = oy + pr * s;
     const fx = Math.sin(ry), fy = Math.cos(ry); // forward on the map

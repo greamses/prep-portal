@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+    <!-- seo:head -->
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- /seo:head -->
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Last Light · Dread Maze</title>
+<link rel="stylesheet" href="/home/games/maze/adventure/style.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "firebase/app": "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js",
+          "firebase/auth": "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js",
+          "firebase/firestore": "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js",
+          "firebase/storage": "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js"
+        }
+      }
+    </script>
+    <script type="module" src="/utils/auth/premium-guard.js"></script>
+
+</head><body>
+<main id="stage">
+  <canvas tabindex="-1" id="world" aria-label="The Last Light, third-person adventure"></canvas>
+  <div id="shade"></div>
+  <div id="hud" hidden>
+    <section id="vitals">
+      <span id="chapter"></span>
+      <div class="track"><i id="hp"></i></div>
+      <div class="track"><i id="energy"></i></div>
+      <div id="gear"></div>
+    </section>
+    <section id="right">
+      <button id="pause" aria-label="Pause and settings">Ⅱ</button>
+      <button id="pack" aria-label="Inventory and journal">Bag</button>
+      <canvas width="200" height="200" id="map"></canvas>
+    </section>
+    <div id="objective"></div>
+    <div id="danger" hidden><span></span><div class="track"><i id="foe"></i></div></div>
+    <div id="notice" role="status"></div>
+    <button id="use" hidden></button>
+    <div id="actions">
+      <div id="stick"><b></b></div>
+      <button data-action="block">Guard</button>
+      <button data-action="roll">Dodge</button>
+      <button data-action="hit">Strike</button>
+      <button data-action="heal">Heal</button>
+      <button data-action="light">Light</button>
+      <button data-action="bow">Bow</button>
+    </div>
+    <div id="keys">WASD move · Drag / Q R turn · Shift sprint · E use · J strike · K guard · Space dodge · H heal · I bag</div>
+  </div>
+  <div id="veil"><section id="panel" aria-live="polite"></section></div>
+  <output id="stats" hidden></output>
+</main>
+<script type="module" src="/home/games/maze/adventure/boot.js"></script>
+</body></html>
