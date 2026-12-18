@@ -15,7 +15,7 @@ button.primary:hover{filter:brightness(1.25)}
 #shade,#hud{pointer-events:none}
 #shade{background:radial-gradient(ellipse at center,transparent 40%,#040205aa);box-shadow:inset 0 0 12vmin rgba(198,21,0,var(--pain,0))}
 #hud button,#stick{pointer-events:auto}
-#veil{display:flex;align-items:safe center;justify-content:center;overflow:auto;background:#060409b0;padding:22px 14px;z-index:5}
+#veil{display:flex;align-items:center;justify-content:center;overflow:auto;background:#060409b0;padding:22px 14px;z-index:5}
 #panel{width:min(525px,100%);padding:clamp(20px,3vw,36px);text-align:center;background:radial-gradient(ellipse at top,#321c19,#120e10 74%);border:1px solid #946842;outline:1px solid #90643a88;outline-offset:-7px;box-shadow:0 16px 75px #000}
 #veil.title{background:radial-gradient(ellipse at center,#210b0644,#030305ba),linear-gradient(#09070777,#05040690)}
 .title #panel{background:none;box-shadow:none;border:0;outline:0;text-shadow:0 2px 10px #000;width:min(660px,100%);padding:8px}
@@ -40,7 +40,7 @@ p{white-space:pre-line}p.small,small{font:14px/1.5 Georgia,serif;color:#c9b9aa}
 #map{display:block;margin:8px 0 0 auto;width:clamp(85px,15vw,152px);background:#090909ac}
 #objective,#danger,#notice,#use,#keys{position:absolute;left:50%;transform:translateX(-50%);text-align:center;text-shadow:0 2px 5px black}
 #objective{top:18px;font-size:12px;color:#ffe1ad;max-width:36%;background:#100b0bb8;padding:5px 12px}
-#danger{top:15%;background:#0f0608da;padding:6px 14px;width:min(46vw,310px);font-size:13px;color:#ffdfc3}
+#danger{position:static;transform:none;background:#0f0608da;padding:4px 10px;font-size:12px;color:#ffdfc3}
 #danger.windup{color:#fff;background:#991f15}
 #notice{bottom:21%;width:min(78%,630px);font-size:20px;line-height:1.25}
 #notice:not(:empty){background:linear-gradient(90deg,transparent,#080506ed 18% 82%,transparent);padding:12px 8%}
@@ -58,9 +58,6 @@ p{white-space:pre-line}p.small,small{font:14px/1.5 Georgia,serif;color:#c9b9aa}
 [data-action=heal]{right:14px;bottom:108px}
 [data-action=light]{right:14px;bottom:170px}
 [data-action=bow]{right:145px;bottom:78px}
-@media(pointer:coarse),(max-width:700px){#actions{display:block}#keys{display:none}#use{bottom:33%;max-width:55%}#notice{top:30%;bottom:auto;font-size:16px}#objective{top:105px;width:62%;left:33%;max-width:65%}#vitals{width:55%}#danger{top:23%}#gear{font-size:11px}}
-@media(max-height:510px){#map{width:72px}#objective{top:8px;left:56%;width:32%;font-size:10px}#vitals{width:34%}#danger{top:18%}#notice{top:auto;bottom:11%;width:58%;font-size:14px}#use{bottom:27%;width:36%}#actions button{scale:.85}.emblem{display:none}#panel{padding:16px}p{margin-bottom:7px}}
-
 .device{background:radial-gradient(#412522,#100a0a);border-block:1px solid var(--line);padding:12px 0;margin:10px 0 15px;color:var(--gold)}
 .device svg{max-width:100%}.dial{border-radius:50%;font:26px Georgia;padding:0;width:clamp(45px,12vw,65px);aspect-ratio:1;margin:3px;border:3px double #bc8d51;box-shadow:inset 0 0 18px #b065252e,0 5px 7px #080406}
 .skulls{font-size:36px}.scale{margin:20px auto 30px}.portrait{background:radial-gradient(#1a1313,#0c0707);color:transparent;font-size:32px;margin-bottom:10px}.lit{color:#ffe8ae;text-shadow:0 0 12px #fd7}
@@ -69,14 +66,6 @@ p{white-space:pre-line}p.small,small{font:14px/1.5 Georgia,serif;color:#c9b9aa}
 #drawPower{position:absolute;left:50%;bottom:18%;transform:translateX(-50%);width:140px;padding:5px 10px;background:#130b07db;border:1px solid #967348;color:#ffdf9e;text-align:center;font:11px Cinzel,serif}
 #drawPower i{display:block;height:4px;margin-top:4px;background:#ffd88a}
 #hud:has(#drawPower:not([hidden])) #notice{visibility:hidden}
-@media(max-width:700px) and (min-height:511px){
-  #hud:has(#notice:not(:empty)):has(#drawPower[hidden]) #objective{visibility:hidden}
-  #notice:not(:empty){top:99px;left:33%;width:62%;font-size:14px;padding:6px}
-  #danger{top:max(160px,21%)}
-  #drawPower{bottom:26%;width:106px}
-}
-
-[data-action=jump]{right:80px;bottom:148px}
 [data-hero]{display:flex;flex-direction:column;align-items:center;gap:6px;padding:20px;background:linear-gradient(#110c0bb5,#090605ef),url(scans/brown_planks_03_diff.jpg) center/cover;font-size:19px}
 [data-hero] small{font-size:12px;color:#dbc7a4}
 
@@ -101,3 +90,68 @@ p{white-space:pre-line}p.small,small{font:14px/1.5 Georgia,serif;color:#c9b9aa}
 .survivors small{font:13px/1.4 Georgia,serif;text-transform:none;letter-spacing:.02em;padding:0 7px}
 .survivors button:hover,.survivors button:focus-visible{border-color:#ffe5aa;box-shadow:0 0 22px #c1602444}
 @media(max-height:600px){#panel:has(.device){padding:12px}#panel:has(.device) h2{font-size:23px;margin:5px}#panel:has(.device) p{font-size:15px;margin:5px}#panel .device{padding:6px}#panel .device svg{max-height:122px}}
+
+html,body{width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0}
+#stage{position:fixed;height:100%;height:100dvh}
+#stage:fullscreen{height:100%}
+#hud,#veil{inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);width:auto;height:auto}
+#veil{overflow:hidden}
+#panel{min-width:0;transform-origin:center}
+#rotate{display:none;position:absolute;inset:0;background:radial-gradient(#361913,#080708);text-align:center;padding:24px;z-index:20}
+.portrait-mode #rotate{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#deadline{position:absolute;top:49px;left:50%;transform:translateX(-50%);font:700 14px/1.2 system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;color:#ffe4b1;background:#120d0dd9;padding:4px 8px;border-bottom:1px solid #b88648}
+#deadline.urgent{color:#fff;background:#942311}
+#vitals{width:min(28%,240px)}
+#danger .track{height:6px}
+@media(pointer:coarse),(max-width:700px),(max-height:510px){
+  #keys{display:none}
+  #vitals,#right{top:6px}
+  #vitals{left:2%;line-height:1}
+  #chapter,#gear,#danger{font-size:10px;letter-spacing:0}
+  .track{height:6px}
+  #right{right:2%;display:flex;flex-direction:row-reverse;align-items:start;gap:5px}
+  #right button{padding:9px;font-size:10px}
+  #map{width:clamp(55px,19dvh,114px);margin:0}
+  #objective{top:5px;max-width:36%;font-size:10px;padding:4px}
+  #deadline{top:28px;font-size:11px}
+  #actions{display:grid;position:absolute;bottom:3%;right:2%;grid-template-columns:repeat(3,clamp(42px,12dvh,60px));gap:5px}
+  #actions button{position:static;width:100%!important;height:auto!important;aspect-ratio:1;font-size:10px}
+  [data-action=hit]{grid-area:3/3}
+  [data-action=block]{grid-area:3/2}
+  [data-action=jump]{grid-area:2/3}
+  [data-action=roll]{grid-area:2/2}
+  [data-action=bow]{grid-area:2/1}
+  [data-action=heal]{grid-area:1/3}
+  [data-action=light]{grid-area:1/2}
+  #stick{bottom:5%;left:4%}
+  #notice,#notice:not(:empty){bottom:4%;width:38%;font-size:14px;padding:4px}
+  #use{bottom:21%;max-width:35%;font-size:11px;padding:9px}
+  #drawPower{bottom:6%}
+}
+@media(max-height:510px){
+  #veil{padding:4px 8px}
+  #panel{padding:14px;width:min(620px,100%)}
+  #panel p,#panel p.small,.survivors small{font-size:14px;line-height:1.26}
+  .survivors small{font-size:12px}
+  .emblem{display:none}
+  h1{font-size:12dvh}
+  h2{font-size:22px}
+  h1,h2,p,.eyebrow{margin-bottom:6px}
+  button,button.primary,select{padding:9px 12px;font-size:11px}
+  .row,.stack{margin:6px auto;gap:5px}
+  .survivors{margin:auto;max-width:490px}
+  .survivors button{font-size:14px;padding:0 0 5px;gap:3px}
+  .survivors img{height:30dvh}
+  #panel:has(.device) .eyebrow{display:none}
+  #panel:has(.device) h2{font-size:18px;margin:2px}
+  #panel:has(.device) p{font-size:13px;margin:3px}
+  .device{margin:4px auto}
+  #panel .device svg{max-height:23dvh}
+  .device .dial{width:40px;font-size:19px}
+  .portrait{padding:5px;margin-bottom:3px}
+  .skulls span{font-size:30px}
+  .skulls small,.sockets span{margin:1px;padding:3px}
+  .stack button{padding:6px}
+}
+@media(pointer:fine) and (min-width:701px) and (min-height:511px){#stick{display:none}}

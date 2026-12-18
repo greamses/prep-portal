@@ -29,6 +29,7 @@
       <div class="track"><i id="hp"></i></div>
       <div class="track"><i id="energy"></i></div>
       <div id="gear"></div>
+      <div id="danger" hidden><span></span><div class="track"><i id="foe"></i></div></div>
     </section>
     <section id="right">
       <button id="pause" aria-label="Pause and settings">Ⅱ</button>
@@ -36,12 +37,12 @@
       <canvas width="200" height="200" id="map"></canvas>
     </section>
     <div id="objective"></div>
-    <div id="danger" hidden><span></span><div class="track"><i id="foe"></i></div></div>
+    <div id="deadline" role="timer" hidden></div>
     <div id="drawPower" hidden><span>Draw</span><i id="charge"></i></div>
     <div id="notice" role="status"></div>
     <button id="use" hidden></button>
-    <div id="actions">
       <div id="stick"><b></b></div>
+    <div id="actions">
       <button data-action="block">Guard</button>
       <button data-action="jump">Jump</button>
       <button data-action="roll">Dodge</button>
@@ -54,6 +55,7 @@
   </div>
   <div id="veil"><section id="panel" aria-live="polite"></section></div>
   <output id="stats" hidden></output>
+  <aside id="rotate"><h2>Turn your phone sideways</h2><p>The maze waits for you in landscape.</p><button id="expand">Enter fullscreen</button></aside>
 </main>
 <script type="module" src="/home/games/maze/adventure/boot.js"></script>
 </body></html>

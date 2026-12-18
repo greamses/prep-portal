@@ -1,3 +1,6 @@
+import {countdown} from "./deadline.js";
+import {bank,grip} from "./crossings.js";
+import {immersive} from "../js/display.js";
 import {createEngine} from "../js/engine.js";
 import {loadCharacter,loadHunters,loadGuide} from "../js/character.js";
 import {createPlayer} from "../js/player.js";
@@ -23,7 +26,7 @@ export function createAdventure(ui){
   const perf=budget(engine,canvas),map=initMinimap($("map"));
   let mode="closed",world,run,player,guide,foes,fight,episode;
   let now=0,elapsed=0,last=0,alertUntil=0,shieldUntil=0,nextMap=0,action,doorState;
-  let opening=null;
+  let opening=null,death;
   let pending=false,spawned=-1,bossDown=false,clock=0;
   const input=controls({active:()=>mode==="live",act,pause});
   $("pause").onclick=()=>pause();
@@ -51,7 +54,7 @@ export function createAdventure(ui){
     if(mode!=="live"&&mode!=="pause")return;
     suspend("pause");
     ui.show("Rest a moment",'<p class="small">Move · WASD　 Turn · drag / Q R　 Interact · E<br>Attack · click / J　 Guard · right click / K<br>Dodge · Space　 Sprint · Shift　 Heal · H<br>Bow · B　 Lantern · L　 Journal · I</p><label>Graphics <select id="quality"><option value="auto">Automatic</option><option value="0">Performance</option><option value="1">Balanced</option><option value="2">High</option></select></label>',
-      [["Resume",resume,true],[soundOn()?"Mute":"Sound on",()=>{toggle();pause(true)}],["Stats",()=>perf.toggle()],["Restart checkpoint",ui.retry],["Title",ui.home]],episode.title);
+      [["Resume",resume,true],["Fullscreen",()=>immersive($("stage"))],[soundOn()?"Mute":"Sound on",()=>{toggle();pause(true)}],["Stats",()=>perf.toggle()],["Restart checkpoint",ui.retry],["Title",ui.home]],episode.title);
     $("quality").value=perf.mode;$("quality").onchange=e=>perf.set(e.target.value);
   }
   function act(kind,heavy){
@@ -75,7 +78,7 @@ export function createAdventure(ui){
     const sister=run.hero==="Medea"?"Erika":"Medea";
     episode={...episode,note:episode.note.replaceAll("Medea",sister)};
     now=elapsed=clock=alertUntil=shieldUntil=nextMap=0;
-    spawned=-1;pending=bossDown=false;
+    death=null;spawned=-1;pending=bossDown=false;
     world=await build(engine,run);
     const {scene,grid,info,gates,path,first}=world;
     map.setMaze(grid,4);
@@ -89,6 +92,7 @@ export function createAdventure(ui){
       milestones.set(path[index].join(),index);
     }
     world.milestones=milestones;
+    world.timer=countdown(world,run,ui);
     if(run.defeated===run.gate){spawned=run.gate;bossDown=run.level===4&&run.gate===2}
     doorState=startIndex?"sealed":"shut";
     const playerLoader=run.hero==="Medea"?loadCharacter:loadGuide;
@@ -212,7 +216,7 @@ export function createAdventure(ui){
     const index=run.gate;
     suspend("puzzle");fx("clang");
     puzzle(episode.puzzles[index],code(run.seed,index),run.notes.includes(index),()=>{
-      g.open();run.gate++;run.anchor=0;fx("gate");
+      g.open();run.gate++;run.anchor=0;world.timer.reset();fx("gate");
       const hunter=foes.enemies.find(e=>!e.returning&&!e.dead);
       if(hunter){
         hunter.mesh.rotation.x=0;hunter.stun=hunter.wind=0;foes.retreat();
@@ -228,14 +232,22 @@ export function createAdventure(ui){
     const g=world.gates[run.gate];
     let text="";
     action=null;
-    if(g&&range(pos,g.pos)<1.93){
+    const net=bank(world.hazardsLive.list,pos);
+    if(net){
+      text="Grab net";action=()=>{
+        const s=fight.s;
+        if(s.swing||s.roll||s.jump||s.climb)return;
+        fight.cancelDraw();grip(net,player,s);fx("latch");
+        action=null;$("use").hidden=true;
+      };
+    }else if(g&&range(pos,g.pos)<1.93){
       text="Examine seal";action=()=>gate(g);
     }else{
       const item=world.items.find(i=>!run.loot.includes(i.id)&&range(pos,i.pos)<1.65);
       if(item){text="Open chest";action=()=>loot(item)}
     }
     $("use").hidden=!action;
-    if(action)setText("use",text+" · E");
+    if(action)setText("use",text+(matchMedia("(pointer: coarse)").matches?"":" · E"));
   }
   function finish(){
     fight.cancelDraw();mode="ending";clock=0;
@@ -247,6 +259,14 @@ export function createAdventure(ui){
     const pos=player.body.position;
     const {scene,info,lantern,portal,ring,chunks,traps}=world;
     if(mode==="opening"){animateChest(dt);return}
+    if(mode==="crushing"){
+      clock+=dt;world.timer.close(clock);
+      if(clock>=1.46){
+        run.health=0;scene.spill(pos,2);fx("hit");mode="fallen";clock=0;
+        world.hero.play("death");$("stage").style.setProperty("--pain",.9);
+      }
+      return;
+    }
     if(mode==="ending"){
       clock+=dt;
       const k=Math.min(1,clock/1.8);
@@ -294,7 +314,8 @@ export function createAdventure(ui){
     const hazard=world.hazardsLive.update(pos,s,dt,notify);
     if(hazard){
       run.health=0;fx("hit");
-      if(hazard==="pit")pos.y=-1.6;else scene.spill(pos,1.55);
+      death=hazard;
+      if(hazard!=="pit"&&hazard!=="sand")scene.spill(pos,1.55);
     }
     for(const trap of traps){
       const t=(now/1000+trap.phase)%3.8;
@@ -308,19 +329,25 @@ export function createAdventure(ui){
     if(!run.health){
       fight.cancelDraw();$("drawPower").hidden=true;
       mode="fallen";clock=0;input.reset();player.stop();
-      player.model.setEnabled(true);world.hero.play("death");fx("hit");mix(1,Infinity,0,false);
+      s.climb=null;player.model.setEnabled(true);
+      world.hero.play(death==="sand"||death==="pit"?"idle":"death");fx("hit");mix(1,Infinity,0,false);
       return;
     }
-    const index=world.milestones.get([Math.round(pos.z/4),Math.round(pos.x/4)].join());
-    if(!s.jump&&!s.roll&&index>Math.max(run.anchor||0,world.first[run.gate])&&
-        range(pos,point(world.path[index]))<1.35){
-      run.anchor=index;ui.checkpoint(run);
-    }
-    if(!s.jump)interactions(pos);else{action=null;$("use").hidden=true}
+    if(!s.jump&&!s.climb)interactions(pos);else{action=null;$("use").hidden=true}
     const exit=info.goalPos;
     const ready=run.gate===2&&(run.level!==4||bossDown);
     if(ready&&range(pos,exit)<1.65){finish();return}
 
+    if(doorState==="sealed"){
+      const result=world.timer.advance(pos,!s.jump&&!s.roll&&!s.climb,dt);
+      if(result==="saved")notify("Checkpoint reached",1200);
+      if(result==="expired"){
+        death="crushed";mode="crushing";clock=0;
+        fight.cancelDraw();s.climb=null;s.roll=0;s.swing=null;input.reset();player.stop();
+        $("hud").hidden=true;mix(1,Infinity,0,false);
+        world.timer.crush(player);return;
+      }
+    }
     lantern.position.set(pos.x,1.55,pos.z);
     lantern.intensity=s.light>15?3:run.lantern?1.24:.94;
     mix(dt,e?.life?dist:Infinity,travel,run.level===3);
@@ -330,7 +357,7 @@ export function createAdventure(ui){
         chunk.mesh.setEnabled(range(pos,chunk.center)<perf.radius+(chunk.detail?2:13));
       }
       map.update(pos.x,pos.z,player.cam.rotation.y,foes.enemies.filter(a=>a.life>0).map(a=>a.mesh.position),
-        world.items.filter(i=>!run.loot.includes(i.id)).map(i=>i.pos),world.gates[run.gate]?.pos);
+        world.items.filter(i=>!run.loot.includes(i.id)).map(i=>i.pos),world.target);
       setText("gear",run.hero+" · "+run.heals+" heals"+(run.bow?" · "+run.arrows+" arrows":""));
       setText("objective",ready?"Reach daylight":run.gate===2?"Defeat the first keeper":"Open seal "+(run.gate+1)+" of 2");
     }
@@ -344,15 +371,20 @@ export function createAdventure(ui){
     }
   }
   engine.runRenderLoop(()=>{
-    if(document.hidden||!world||!["live","fallen","ending","opening"].includes(mode))return;
+    if(document.hidden||$("stage").classList.contains("portrait-mode")||!world||!["live","fallen","ending","opening","crushing"].includes(mode))return;
     const t=performance.now();
     if(!perf.frame(t))return;
     const dt=Math.max(.001,Math.min(.08,(t-last)/1000));last=t;
     if(mode==="fallen"){
       clock+=dt;
+      if(death==="pit"||death==="sand"){
+        const depth=death==="pit"?5*clock*clock:1.22*clock;
+        player.body.position.y=.9-Math.min(5,depth);
+      }
       if(clock>2.1){
         mode="lost";
-        ui.show("The light fades","<p>Your last checkpoint is safe. Guard as the hunter strikes to turn its attack against it.</p>",[["Retry",ui.retry,true],["Title",ui.home]],episode.title);
+        const hint=death==="crushed"?"The walls closed. The maze has shifted beyond your checkpoint. Follow the blue mark before time runs out.":death==="sand"?"Grab the wall net at the edge of the quicksand, then move forward to crawl across.":death==="pit"?"Jump from the broken stone lip and keep moving forward.":"Your last checkpoint is safe. Guard just before impact to parry.";
+        ui.show(death==="crushed"?"Buried alive":"The light fades","<p>"+hint+"</p>",[["Retry",ui.retry,true],["Title",ui.home]],episode.title);
       }
     }else update(dt);
     world.scene.render();

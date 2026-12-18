@@ -1,3 +1,5 @@
+const portrait=matchMedia("(orientation: portrait) and (pointer: coarse)");
+import {immersive,onFirstPlay} from "./display.js";
 import { setupAudio, cue, footfalls } from "./audio.js";
 /* ============================================================================
    3D Maze — game logic (third-person)
@@ -200,7 +202,7 @@ async function start() {
   scene.registerBeforeRender(() => {
     if (won || lost) return;
     const body = player.body;
-    if (!$("#maze-settings").hidden || document.hidden) {
+    if (!$("#maze-settings").hidden || document.hidden || portrait.matches) {
       player.stop();
       return;
     }
@@ -339,10 +341,10 @@ function initFullscreen() {
   const stage = $(".maze-stage");
   const btn = $("#maze-fs");
   if (!stage || !btn) return;
-  const enterFs = (el) => (el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen)?.call(el);
+  onFirstPlay(stage);
   const exitFs = () => (document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen)?.call(document);
   btn.addEventListener("click", () => {
-    try { fsElement() ? exitFs() : enterFs(stage); } catch (e) {}
+    try { fsElement() ? exitFs() : immersive(stage); } catch (e) {}
   });
   const onChange = () => {
     const on = !!fsElement();

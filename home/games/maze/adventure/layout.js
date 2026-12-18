@@ -3,7 +3,7 @@ import {randomSource} from "./story.js";
 
 // Use the original seeded walk as the unit of length. Grow a simple route
 // by replacing edges with three sides of an unused square.
-export function layout(size,seed){
+export function layout(size,seed,shift){
   const random=randomSource(seed);
   let start=true;
   const old=7+[23,27,29,33,35].indexOf(size);
@@ -57,17 +57,36 @@ export function layout(size,seed){
     }
     if(x<size-1)path.push([y,++x]);
   }
+  if(shift?.route?.length===path.length)path=shift.route;
+  const branch=shift?randomSource(seed+shift.count*7919):random;
   const grid=Array.from({length:size},(_,r)=>Array.from({length:size},(_,c)=>({r,c,n:true,e:true,s:true,w:true})));
   const visited=new Set(path.map(id));
   for(let i=1;i<path.length;i++)setWall(grid,path[i-1],path[i],false);
   // Attach each side corridor to one branch only. No shortcut skips a seal.
   const fringe=path.slice();
   while(fringe.length){
-    const i=Math.floor(random()*fringe.length),p=fringe[i],[r,c]=p;
+    const i=Math.floor(branch()*fringe.length),p=fringe[i],[r,c]=p;
     const free=[[r+1,c],[r-1,c],[r,c+1],[r,c-1]].filter(q=>grid[q[0]]?.[q[1]]&&!visited.has(id(q)));
     if(!free.length){fringe[i]=fringe.at(-1);fringe.pop();continue}
-    const q=free[Math.floor(random()*free.length)];
+    const q=free[Math.floor(branch()*free.length)];
     visited.add(id(q));setWall(grid,p,q,false);fringe.push(q);
   }
   return {grid,path,cuts:[1,2].map(k=>Math.round(distance*k/3))};
+}
+
+// Flip bends into unused cells. The prefix, checkpoint, exit and gate
+// distances stay fixed. Side passages are rebuilt independently on retry.
+export function reshuffle(path,from,seed,count=1){
+  const rng=randomSource(seed+count*65537);
+  const route=path.slice(),occupied=new Set(route.map(p=>p.join()));
+  const start=Math.max(2,from+2);
+  for(let i=start;i<route.length-1;i++){
+    const [a,b]=route[i-1],[r,c]=route[i],[x,y]=route[i+1];
+    if(a===x||b===y||rng()<.16)continue;
+    const other=[a+x-r,b+y-c];
+    if(occupied.has(other.join()))continue;
+    occupied.delete(route[i].join());occupied.add(other.join());
+    route[i]=other;
+  }
+  return {count,route};
 }

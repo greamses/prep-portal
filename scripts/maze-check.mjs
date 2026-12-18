@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 globalThis.window={BABYLON:{}};
-const {layout}=await import("../home/games/maze/adventure/layout.js");
+const {layout,reshuffle}=await import("../home/games/maze/adventure/layout.js");
 const {generateMaze,setWall,solutionPath}=await import("../home/games/maze/js/maze.js");
 const {chapters,randomSource}=await import("../home/games/maze/adventure/story.js");
 
@@ -30,6 +30,18 @@ for(const {size} of chapters){
       setWall(grid,path[i],path[i+1],false);
     }
     assert.ok(solutionPath(grid).length);
+    const anchor=cuts[0]+1;
+    const shift=reshuffle(path,anchor,seed);
+    const shifted=layout(size,seed,shift);
+    assert.deepEqual(shifted.path.slice(0,anchor+2),path.slice(0,anchor+2));
+    assert.equal(shifted.path.length,path.length);
+    assert.deepEqual(solutionPath(shifted.grid),shifted.path);
+    assert.deepEqual(shifted.cuts,cuts);
+    for(const i of cuts){
+      setWall(shifted.grid,shifted.path[i],shifted.path[i+1],true);
+      assert.equal(solutionPath(shifted.grid).length,0);
+      setWall(shifted.grid,shifted.path[i],shifted.path[i+1],false);
+    }
   }
 }
 console.log("Passed 100 layouts per chapter");

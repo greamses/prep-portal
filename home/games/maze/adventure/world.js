@@ -32,7 +32,7 @@ export async function build(engine,run){
     ice:{sky:"#7687ac",fog:"#9fb2cd",fogD:.045,wallTint:"#accee8",ground:"#a5bbd7"}
   });
   const scene=createScene(engine);
-  const {grid,path:route}=layout(chapter.size,run.seed);
+  const {grid,path:route}=layout(chapter.size,run.seed,run.shift);
   const info=buildMaze(scene,grid,route),path=info.path,gates=info.gates;
   const lantern=new B.PointLight("lantern",new V(0,1.55,0),scene);
   lantern.diffuse=B.Color3.FromHexString(chapter.color);lantern.intensity=.95;lantern.range=6;
@@ -120,13 +120,15 @@ export async function build(engine,run){
     const bounds=panel.getBoundingInfo().boundingBox.extendSize;
     doorway(panel,bounds.x<bounds.z?Math.PI/2:0);
   }
+  const hazardsLive=hazards(scene,path,grid,gates,prop,run.anchor);
+  const clear=new Set(hazardsLive.list.flatMap(h=>path.slice(h.index-1,h.index+3).map(k=>k.join())));
   for(const row of grid)for(const k of row){
     const pos=point([k.r,k.c]);
     if(!pathCells.has([k.r,k.c].join())&&[k.n,k.e,k.s,k.w].filter(Boolean).length===3&&items.length<9){
       chest(pos,items.length,items.length%2||!run.bow?"Medicine":"Arrows");
       solids.push({pos,r:.61});continue;
     }
-    if(rng()>.09||k.r===0&&k.c===0||range(pos,info.goalPos)<5)continue;
+    if(clear.has([k.r,k.c].join())||rng()>.09||k.r===0&&k.c===0||range(pos,info.goalPos)<5)continue;
     const wall=k.w?-1:k.e?1:0;
     if(!wall)continue;
     pos.x+=wall*1.46;
@@ -143,7 +145,6 @@ export async function build(engine,run){
     }
   }
   scene.mazeSolids=solids;
-  const hazardsLive=hazards(scene,path,grid,gates,prop,black);
   scene.spill=blood(scene);
   // The doorway is anchored to the final passage. Daylight falls through
   // its frame from the far side, independent of the player camera.

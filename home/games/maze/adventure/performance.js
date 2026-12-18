@@ -16,7 +16,7 @@ export function budget(engine,canvas){
     engine.setSize(Math.max(1,Math.round(rect.width*scale)),Math.max(1,Math.round(rect.height*scale)));
   }
   resize();
-  window.addEventListener("resize",resize);
+  new ResizeObserver(resize).observe(canvas);
   function frame(now){
     const interval=1000/modes[tier].cap;
     if(now-previous<interval-1)return false;

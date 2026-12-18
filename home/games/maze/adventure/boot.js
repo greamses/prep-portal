@@ -1,8 +1,28 @@
+import {immersive,onFirstPlay} from "../js/display.js";
 import {chapters,readBook,fresh,saveBook,endings} from "./story.js";
 import {music,soundOn,toggle,silence} from "./sound.js";
 
 const $=id=>document.getElementById(id);
 const book=readBook();
+// Fit short landscape screens even after a font loads or a puzzle changes.
+const panel=$("panel"),veil=$("veil");
+function fitPanel(){
+  if(!panel.offsetHeight)return;
+  const available=veil.clientHeight-2*parseFloat(getComputedStyle(veil).paddingTop);
+  panel.style.transform="scale("+Math.min(1,available/panel.offsetHeight)+")";
+}
+const fit=new ResizeObserver(fitPanel);
+fit.observe(panel);fit.observe(veil);
+onFirstPlay($("stage"));
+$("expand").onclick=()=>{immersive($("stage"));$("expand").hidden=true};
+const portrait=matchMedia("(orientation: portrait) and (pointer: coarse), (orientation: portrait) and (max-width: 760px)");
+function orient(){
+  $("stage").classList.toggle("portrait-mode",portrait.matches);
+  if(portrait.matches)app?.pause(true);
+  $("expand").hidden=!!(document.fullscreenElement||document.webkitFullscreenElement);
+}
+portrait.addEventListener("change",orient);
+document.addEventListener("fullscreenchange",orient);
 let app,busy=false,inMenu=true;
 function show(title,body,buttons,tag="Dread Maze"){
   $("veil").hidden=false;
@@ -51,7 +71,7 @@ function select(){
   });
 }
 function help(){
-  show("Field guide",'<p>Follow your sister to the seals. Search brass chests for journal clues. Heal before a fight and dodge flashing floor plates.</p><p class="small">WASD / stick · move　 Drag / Q R · turn<br>Shift / full stick · sprint　 E · use　 I · journal<br>Click / J · strike　 Hold and release · heavy<br>Right click / K · guard　 Space · roll<br>H · heal　 Hold B to aim, release to shoot　 L · lantern　 P · stats</p><p>Guard just before impact to parry. Chain three punches with J. Walk over spent arrows to recover them. Jump with F. Roll under falling spikes with Space. One spike hit kills.</p><p class="small">Environment scans by Poly Haven</p>',[["Back",home]]);
+  show("Field guide",'<p>Follow your sister to the seals. Search brass chests for journal clues. Heal before a fight and dodge flashing floor plates.</p><p class="small">WASD / stick · move　 Drag / Q R · turn<br>Shift / full stick · sprint　 E · use　 I · journal<br>Click / J · strike　 Hold and release · heavy<br>Right click / K · guard　 Space · roll<br>H · heal　 Hold B to aim, release to shoot　 L · lantern　 P · stats</p><p>Guard just before impact to parry. Chain three punches with J. Walk over spent arrows to recover them. Jump with F. Roll under falling spikes with Space. One spike hit kills.</p><p class="small">Reach the blue checkpoint before the walls crush you and the maze shifts. At quicksand, use the net at the bank and move forward to crawl across.</p><p class="small">Environment scans by Poly Haven</p>',[["Back",home]]);
 }
 function intro(run){
   music(run.level);
@@ -76,13 +96,17 @@ async function launch(run){
     if(!window.BABYLON.GLTFFileLoader)await library("https://cdn.jsdelivr.net/npm/babylonjs-loaders@7/babylonjs.loaders.min.js");
     if(!app){
       const {createAdventure}=await import("./play.js");
-      app=createAdventure({show,home,checkpoint,complete,retry:()=>launch(book.run)});
+      app=createAdventure({show,home,checkpoint,shiftMaze,complete,retry:()=>launch(book.run)});
     }
     await app.start(structuredClone(run));
   }catch(err){
     console.error(err);
     show("The passage is closed","<p>Check your connection and WebGL support, then try again.</p>",[["Retry",()=>launch(run)],["Back",home]]);
   }finally{busy=false}
+}
+function shiftMaze(shift){
+  book.run.shift=shift;
+  saveBook(book);
 }
 function checkpoint(run){
   book.run=structuredClone(run);
@@ -110,4 +134,5 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden){app?.pause(true);silence()}
   else if(!inMenu)music(book.run.level);
 });
+orient();
 home();

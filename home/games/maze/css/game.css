@@ -684,3 +684,16 @@
   letter-spacing: .06em;
 }
 .mz-campaign:hover, .mz-campaign:focus-visible { background: #50251d; }
+
+.maze-stage:fullscreen{width:100%;height:100%;min-height:0;border:0;border-radius:0}
+@media(pointer:coarse) and (orientation:portrait){
+  .maze-stage::before{content:"Turn your phone sideways to play";display:grid;place-items:center;position:absolute;inset:0;z-index:100;background:#140d0b;color:#edc78b;font:22px Georgia,serif;text-align:center;padding:30px}
+}
+
+@media(pointer:coarse) and (orientation:landscape){
+  .maze-stage{min-height:0;height:calc(100dvh - 84px)}
+  .maze-stage:fullscreen{height:100dvh}
+  .mz-intro p{margin:4px 0}
+  .mz-intro h1{font-size:11dvh}
+  .mz-intro .mz-campaign{margin-top:5px;padding:6px 10px}
+}

@@ -1,9 +1,10 @@
+import {pit,quicksand} from "./crossings.js";
 import {point,range,V} from "./world.js";
 import {fx} from "./sound.js";
 const B=window.BABYLON;
 const clamp=x=>Math.max(0,Math.min(1,x));
 
-export function hazards(scene,path,grid,gates,prop,iron){
+export function hazards(scene,path,grid,gates,prop,anchor=0){
   const list=[],pits=new Map();
   const positions=[],indices=[],uvs=[],normals=[];
   // Subdivide only at the lips of pits. The shaft is open geometry.
@@ -14,23 +15,27 @@ export function hazards(scene,path,grid,gates,prop,iron){
     }
     indices.push(i,i+1,i+2,i,i+2,i+3);
   }
-  let order=0;
+  let order=0,sand;
   for(let i=7;i<path.length-5;i+=13){
+    if(Math.abs(anchor-i)<2){i-=12;continue}
     if(gates.some(g=>Math.abs(g.pathIndex-i)<6))continue;
     const [r,c]=path[i],cell=grid[r][c];
     const prev=point(path[i-1]),next=point(path[i+1]);
     if(prev.x!==next.x&&prev.z!==next.z) {i-=12;continue}
     const xAxis=prev.x!==next.x;
-    const kind=["pit","wall","drop"][order++%3];
+    const kind=["pit","wall","drop","sand"][order%4];
+    const wall=xAxis?new V(0,0,cell.n?-1:cell.s?1:0):new V(cell.w?-1:cell.e?1:0,0,0);
+    if(kind==="sand"&&!(xAxis?cell.n&&cell.s:cell.w&&cell.e)){i-=12;continue}
+    order++;
     const pos=point(path[i]),direction=next.subtract(prev).normalize();
     const h={index:i,kind,pos,xAxis,direction,elapsed:-1,spent:false};
     list.push(h);
-    if(kind==="pit"){
+    if(kind==="pit"||kind==="sand"){
       pits.set(cell,h);
-      const shaft=B.MeshBuilder.CreateCylinder("shaft",{diameter:1,height:5,tessellation:4,sideOrientation:B.Mesh.DOUBLESIDE},scene);
-      shaft.bakeTransformIntoVertices(B.Matrix.RotationY(Math.PI/4));
-      shaft.scaling.set((xAxis?1.62:4)*Math.SQRT2,1,(xAxis?4:1.62)*Math.SQRT2);
-      shaft.position.copyFrom(pos);shaft.position.y=-2.5;shaft.material=iron;
+      if(kind==="sand"){
+        sand??=quicksand(scene);
+        sand.add(h,wall);
+      }
       continue;
     }
     const root=new B.TransformNode("rack",scene);
@@ -60,21 +65,25 @@ export function hazards(scene,path,grid,gates,prop,iron){
   for(const row of grid)for(const cell of row){
     const x=4*cell.c-2,z=4*cell.r-2,h=pits.get(cell);
     if(!h){floor(x,z,4,4);continue}
-    if(h.xAxis){floor(x,z,1.2,4);floor(x+2.8,z,1.2,4)}
-    else{floor(x,z,4,1.2);floor(x,z+2.8,4,1.2)}
-    floor(x,z,4,4,-4.98);
+    if(h.kind==="pit")pit(h,scene,ground.material);
   }
   const data=new B.VertexData();Object.assign(data,{positions,indices,uvs,normals});
   const surface=new B.Mesh("causeway",scene);data.applyToMesh(surface);
   surface.material=ground.material;surface.material.backFaceCulling=false;
   ground.setEnabled(false);
   function update(pos,s,dt,notify){
+    sand?.animate(dt);
     for(const h of list){
       const d=range(pos,h.pos);
       if(h.spent||d>7&&h.elapsed<0)continue;
       const along=h.xAxis?pos.x-h.pos.x:pos.z-h.pos.z;
       const across=h.xAxis?pos.z-h.pos.z:pos.x-h.pos.x;
       if(Math.abs(across)>1.98&&h.elapsed<0)continue;
+      if(h.kind==="sand"){
+        if(!s.climb&&Math.abs(along)<2.43&&pos.y<.96)return "sand";
+        if(Math.abs(along)<5.6)notify(s.climb?"Move forward to crawl":"Quicksand - grab the wall net",240);
+        continue;
+      }
       if(h.kind==="pit"){
         if(Math.abs(along)<.8&&pos.y<.96)return "pit";
         if(Math.abs(along)<3.4)notify("Jump the gap",220);

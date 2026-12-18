@@ -67,6 +67,16 @@ function kit(scene,player,run,state,bow,motion){
     if(!visible){bow.pose(nodes,dir,yaw,false);return}
     player.body.computeWorldMatrix(true);tumble.computeWorldMatrix(true);
     player.model.computeWorldMatrix(true);
+    if(state.climb){
+      for(const [side,sign] of [["Right",1],["Left",-1]]){
+        const reach=sign*Math.sin(state.climb.phase),lift=sign*Math.cos(state.climb.phase);
+        aim(side+"Arm",side+"ForeArm",dir(.36*sign+.5*reach,.35+.46*lift,.65),1);
+        aim(side+"ForeArm",side+"Hand",dir(.4*reach,.8,.52),1);
+        aim(side+"UpLeg",side+"Leg",dir(.5*sign-.35*reach,-.58-.25*lift,.68),1);
+        aim(side+"Leg",side+"Foot",dir(.24*reach,-.94,-.22),1);
+      }
+      bow.pose(nodes,dir,yaw,false);return;
+    }
     if(state.draw){
       const pull=Math.min(1,state.draw.time/.55);
       aim("LeftArm","LeftForeArm",dir(.18,.05,1),1);
@@ -126,7 +136,7 @@ export function combat(scene,player,run,foes,notify,motion){
     }
   }
   function act(action,heavy=false){
-    if(run.health<=0||s.roll||s.jump)return;
+    if(run.health<=0||s.roll||s.jump||s.climb)return;
     if(action==="jump"){
       if(!s.swing&&spend(14)){bow.cancel();s.jump=.79;s.block=false;fx("slash")}
       return;
@@ -174,7 +184,7 @@ export function combat(scene,player,run,foes,notify,motion){
     if(s.energy>20)exhausted=false;
     if(input.block&&canDefend())s.swing=null;
     if(input.block)bow.cancel();
-    const block=input.block&&!s.roll&&!s.swing&&!exhausted;
+    const block=input.block&&!s.climb&&!s.roll&&!s.swing&&!exhausted;
     if(block&&!s.block)guardWindow=.26;
     s.block=block;
     if(block)s.energy=Math.max(0,s.energy-3*dt);
@@ -191,7 +201,7 @@ export function combat(scene,player,run,foes,notify,motion){
     const e=foes.enemies.find(a=>a.awake&&!a.returning),dist=e?range(e.mesh.position,pos):Infinity;
     if(e&&(s.draw||((block||s.swing)&&dist<3)))input.face=Math.atan2(e.mesh.position.x-pos.x,e.mesh.position.z-pos.z);
     if(s.draw)input.aim=input.face;
-    const travel=player.update(input,dt*60);
+    const travel=s.climb?s.climb.move(input,dt):player.update(input,dt*60);
     bow.update(e,dt);
     if(s.swing){
       const a=s.swing;a.left-=dt;
