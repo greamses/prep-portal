@@ -216,8 +216,10 @@ function syncSentenceToParagraph(sentenceBlock) {
   const plainText = blockToEngPlain(sentenceBlock).trim();
   if (!plainText) return;
   
-  if (sentenceBlock.__transferredId) {
-    const target = workspaceParagraphs.getBlockById(sentenceBlock.__transferredId);
+  // the link lives in block.data too, so it survives a save and restore (studio-save.js)
+  const linkedId = sentenceBlock.__transferredId || sentenceBlock.data;
+  if (linkedId) {
+    const target = workspaceParagraphs.getBlockById(linkedId);
     if (target) {
       if (target.getFieldValue('TEXT') !== plainText)
         target.setFieldValue(plainText, 'TEXT');
@@ -230,6 +232,7 @@ function syncSentenceToParagraph(sentenceBlock) {
   pBlock.render();
   pBlock.setFieldValue(plainText, 'TEXT');
   sentenceBlock.__transferredId = pBlock.id;
+  sentenceBlock.data = pBlock.id;
   
   const paragraph = getOrCreateTargetBlock(workspaceParagraphs, 'eng_paragraph');
   let targetNode = paragraph.getInputTargetBlock('SENTENCES');
@@ -247,8 +250,10 @@ function syncParagraphToComposition(paragraphBlock) {
   const plainText = blockToEngPlain(paragraphBlock).trim();
   if (!plainText) return;
   
-  if (paragraphBlock.__transferredId) {
-    const target = workspaceComposition.getBlockById(paragraphBlock.__transferredId);
+  // the link lives in block.data too, so it survives a save and restore (studio-save.js)
+  const linkedId = paragraphBlock.__transferredId || paragraphBlock.data;
+  if (linkedId) {
+    const target = workspaceComposition.getBlockById(linkedId);
     if (target) {
       if (target.getFieldValue('TEXT') !== plainText)
         target.setFieldValue(plainText, 'TEXT');
@@ -261,6 +266,7 @@ function syncParagraphToComposition(paragraphBlock) {
   cBlock.render();
   cBlock.setFieldValue(plainText, 'TEXT');
   paragraphBlock.__transferredId = cBlock.id;
+  paragraphBlock.data = cBlock.id;
   
   let comp = null;
   for (const containerType of COMPOSITION_CONTAINERS) {
