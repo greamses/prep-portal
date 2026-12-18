@@ -1,7 +1,7 @@
 /* ============================================================================
    3D Maze — settings panel
    ----------------------------------------------------------------------------
-   Lets the player choose maze size, riddle-gate count, zombie count and scene.
+   Lets the player choose maze size, riddle-gate count, hunter kind and scene.
    Persists to localStorage, writes into CFG, and restarts the maze on apply.
    ========================================================================== */
 
@@ -21,7 +21,6 @@ export function initSettings(onApply) {
   const sync = () => {
     $("#mz-set-size").value = CFG.sizeKey || "M";
     $("#mz-set-gates").value = String(CFG.gateCount);
-    $("#mz-set-zombies").value = String(CFG.ambushCount);
     $("#mz-set-hunter").value = CAST[CFG.hunter] ? CFG.hunter : "mixed";
     $("#mz-set-cam").value = CFG.camKey || "Normal";
     $("#mz-set-scene").value = CFG.scene;
@@ -34,15 +33,13 @@ export function initSettings(onApply) {
   $("#mz-set-apply")?.addEventListener("click", () => {
     const size = $("#mz-set-size").value;
     const gates = +$("#mz-set-gates").value;
-    const zombies = +$("#mz-set-zombies").value;
     const hunter = $("#mz-set-hunter").value;
     const cam = $("#mz-set-cam").value;
     const scene = $("#mz-set-scene").value;
-    save({ size, gates, zombies, hunter, cam, scene });
+    save({ size, gates, hunter, cam, scene });
     CFG.sizeKey = size;
     CFG.cols = CFG.rows = SIZES[size] || 12;
     CFG.gateCount = gates;
-    CFG.ambushCount = zombies;
     CFG.hunter = hunter;
     CFG.camKey = cam;
     CFG.camDist = CAM[cam] || 3.6;

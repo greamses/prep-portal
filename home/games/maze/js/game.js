@@ -29,7 +29,7 @@ let engine, scene, goal, goalPos, won, lost, joy, map, enemies, player;
 let alerted = false, alertTimer = null;
 let door = null, doorState = "shut", doorBaseY = 0, entranceDoorZ = 0;
 let gates = [];
-let makeHunter = null, zombieReady = false, zombieSpawned = false, chaserWakeAt = 0;
+let zombieReady = false;
 let playerChar = null;
 let guide = null, guidePath = []; // the Erika guide who leads to the exit
 let ready = false; // scene fully built (camera exists) — gate the render loop
@@ -56,14 +56,14 @@ function showGrace(sec) {
   if (!el) return;
   el.hidden = false;
   el.classList.remove("is-alert");
-  el.textContent = `HUNTERS WAKE IN ${sec}`;
+  el.textContent = `HUNTER WAKES IN ${sec}`;
 }
-function flashAlert() {
+function flashAlert(message = "HUNTER ACTIVE") {
   const el = $("#maze-grace");
   if (!el) return;
   el.hidden = false;
   el.classList.add("is-alert");
-  el.textContent = "HUNTERS ACTIVE";
+  el.textContent = message;
   clearTimeout(alertTimer);
   alertTimer = setTimeout(() => { el.hidden = true; }, 1300);
 }
@@ -80,27 +80,24 @@ function endGame(overlayId) {
   closeRiddle();
 }
 
-async function prepareHunters(world, spots) {
-  makeHunter = null;
+async function prepareHunters(world, factories) {
+  // The first rig is enough to start. Cache alternatives for later encounters.
   zombieReady = false;
-  if (!CFG.enemyCount && !CFG.ambushCount) return;
-  // Each kind takes its share of the dead ends as soon as it has loaded, and the
-  // first one in is the chaser. One that will not load is simply not there.
-  const kinds = pickKinds(CFG.hunter), cells = spots.slice(0, CFG.ambushCount);
-  await Promise.all(kinds.map(async (id, k) => {
+  for (const id of pickKinds(CFG.hunter)) {
     try {
       const make = await loadHunters(world, id);
       if (world !== scene) return;
-      cells.forEach((cell, i) => { if (i % kinds.length === k) enemies.spawn(make(), { cell, awake: false, ambush: true }); });
-      makeHunter ||= make;
+      factories.push(make);
       zombieReady = true;
+      if (factories.length > gates.length) break;
     } catch (err) {
-      if (world === scene) console.warn("Hunter unavailable:", id, err);
+      if (world !== scene) return;
+      console.warn("Hunter unavailable:", id, err);
     }
-  }));
-  if (world === scene && !zombieReady) {
+  }
+  if (!factories.length && world === scene) {
     const hint = $("#maze-hint");
-    hint.textContent = "Hunters unavailable. Start a new maze to retry.";
+    hint.textContent = "Hunter unavailable. Start a new maze to retry.";
     hint.hidden = false;
   }
 }
@@ -144,7 +141,7 @@ async function start() {
   lost = false;
   alerted = false;
   footfalls(0, Infinity);
-  zombieSpawned = false;
+
 
   $("#maze-win").hidden = true;
   $("#maze-lose").hidden = true;
@@ -168,10 +165,16 @@ async function start() {
   player = createPlayer(scene, canvas, info.startPos, character, grid, info.entrance, () => doorState === "lifting" ? "shut" : doorState);
   addAsh(scene, player.body);
   enemies = createEnemies(scene, grid, { speed: CFG.enemySpeed }); // chaser spawned later
-  const aspots = (info.deadEnds || []).slice();
-  for (let i = aspots.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [aspots[i], aspots[j]] = [aspots[j], aspots[i]]; }
-  prepareHunters(world, aspots);
   gates = info.gates || [];
+  const factories = [];
+  prepareHunters(world, factories);
+  let section = 0, spawned = false, lastFactory;
+  function spawnHunter(options) {
+    const make = factories.find(factory => factory !== lastFactory) || factories[0];
+    enemies.spawn(make(), options);
+    lastFactory = make;
+    spawned = true;
+  }
   prewarmGuide(); // load Erika; she leads once the player is inside
   closeRiddle();
   if (map) map.setMaze(grid, CFG.cell);
@@ -186,7 +189,7 @@ async function start() {
     });
   }
 
-  chaserWakeAt = 0;
+  let chaserWakeAt = 0;
 
   // one-way gate: shut until she reaches it, opens to enter, seals behind her
   door = info.door;
@@ -214,31 +217,46 @@ async function start() {
       travel = player.update(input, step);
     }
 
-    // The sealed entrance starts the hunt even on a long straight corridor.
-    if (doorState === "sealed" && CFG.enemyCount && !chaserWakeAt && zombieReady) chaserWakeAt = now + CFG.graceMs;
-    // The chaser steps into the first square once she is off it, never on top of her.
-    if (chaserWakeAt && !zombieSpawned && Math.hypot(body.position.x, body.position.z) > CFG.cell * 0.8) {
-      zombieSpawned = true;
-      enemies.spawn(makeHunter(), { cell: [0, 0], awake: false, wakeAt: Math.max(chaserWakeAt, now + 800) });
+    const hunting = doorState === "sealed";
+    if (hunting && zombieReady && !spawned) {
+      if (section === 0) {
+        if (Math.hypot(body.position.x, body.position.z) > CFG.cell * 0.8) {
+          chaserWakeAt = now + CFG.graceMs;
+          spawnHunter({ awake: false, wakeAt: chaserWakeAt });
+        }
+      } else {
+        // Place the next guard on the open route, before the next seal or exit.
+        const start = gates[section - 1].pathIndex + 1;
+        const end = gates[section]?.pathIndex ?? guidePath.length - 2;
+        const index = Math.max(start, Math.min(end, start + 3));
+        const [r, c] = guidePath[index], [pr, pc] = guidePath[index - 1];
+        spawnHunter({ cell: [r, c], awake: false, waiting: true,
+          facing: Math.atan2(pc - c, pr - r) + CFG.modelYaw });
+      }
     }
-    // chaser wake countdown HUD
+    const protectedBySeal = reading || now < safeUntil;
+    if (hunting) {
+      enemies.update(body.position, now, step, protectedBySeal, () => {
+        chaserWakeAt = now + 1800;
+        alerted = false;
+        hideGrace();
+      });
+    }
     if (chaserWakeAt) {
-      if (now < chaserWakeAt) showGrace(Math.max(1, Math.ceil((chaserWakeAt - now) / 1000)));
+      if (now < chaserWakeAt) showGrace(Math.ceil((chaserWakeAt - now) / 1000));
       else if (!alerted) { alerted = true; flashAlert(); cue("hunt"); }
     }
-
-    const hunting = doorState === "sealed" &&
-      (!CFG.enemyCount || (chaserWakeAt && now >= chaserWakeAt));
-    // Hunters keep closing in while the seal protects a reader.
-    const protectedBySeal = reading || now < safeUntil;
-    if (hunting) enemies.update(body.position, now, step, protectedBySeal);
     let nearest = Infinity;
     for (const e of enemies.enemies) {
+      player.frameActor(e.mesh);
       if (e.awake) nearest = Math.min(nearest, Math.hypot(e.mesh.position.x - body.position.x, e.mesh.position.z - body.position.z));
     }
     footfalls(travel, nearest);
     stage.style.setProperty("--threat", String(Math.max(0, 1 - nearest / 6)));
-    if (guide) guide.update(body.position, doorState === "sealed"); // lead once inside
+    if (guide) {
+      guide.update(body.position, doorState === "sealed", step);
+      player.frameActor(guide.holder);
+    }
     if (map) {
       const pts = enemies ? enemies.enemies.map((e) => ({ x: e.mesh.position.x, z: e.mesh.position.z })) : [];
       map.update(body.position.x, body.position.z, body.rotation.y - CFG.modelYaw, pts);
@@ -255,6 +273,11 @@ async function start() {
         openRiddle(() => {
           cue("gate");
           g.open();
+          chaserWakeAt = 0;
+          hideGrace();
+          if (enemies.retreat()) flashAlert("HUNTER RETREATING");
+          section = gates.indexOf(g) + 1;
+          spawned = false;
           g.active = false;
           safeUntil = now + 2000;
         }, gates.indexOf(g) + 1);

@@ -26,49 +26,39 @@ export function createGuide(scene, rig, path, gates) {
   rig.root.position.set(0, -(rig.footOffset || 0), 0);
   rig.play("idle");
 
-  // nearest path index to a world position
-  const nearestIndex = (pos) => {
-    let bi = 0, bd = Infinity;
-    for (let i = 0; i < cells.length; i++) {
-      const c = centerOf(cells[i][0], cells[i][1]);
-      const d = Math.hypot(c.x - pos.x, c.z - pos.z);
-      if (d < bd) { bd = d; bi = i; }
-    }
-    return bi;
-  };
-  // path index each gate sits on — so she halts before an unsolved one
-  const gateIdx = (gates || []).map((g) => nearestIndex(g.pos));
+  // Only count cells the player actually entered. Adjacent corridors can be
+  // close in world space and dozens of turns apart along the solution.
+  const indices = new Map(cells.map(([r, c], i) => [r * CFG.cols + c, i]));
+  let progress = 0, waypoint = 0, yaw = 0;
 
-  let progress = 0; // furthest path index the player has reached (monotonic)
-  let yaw = 0;
-  const LEAD = 2;   // cells to stay ahead of the player
-
-  function update(playerPos, active) {
+  function update(playerPos, active, step) {
     if (!active) { rig.play("idle"); return; }
-    progress = Math.max(progress, nearestIndex(playerPos));
-
-    // cap her target just before the first still-locked gate ahead
-    let maxIdx = cells.length - 1;
-    for (let k = 0; k < gateIdx.length; k++) {
-      if (gates[k] && !gates[k].solved) maxIdx = Math.min(maxIdx, gateIdx[k]);
+    const row = Math.round(playerPos.z / CFG.cell);
+    const col = Math.round(playerPos.x / CFG.cell);
+    progress = Math.max(progress, indices.get(row * CFG.cols + col) ?? 0);
+    let limit = Math.min(progress + 2, cells.length - 1);
+    for (const gate of gates) {
+      if (!gate.passable) limit = Math.min(limit, gate.pathIndex);
     }
+    if (waypoint >= limit) { rig.play("idle"); return; }
 
-    const targetIdx = Math.max(0, Math.min(progress + LEAD, maxIdx));
-    const t = centerOf(cells[targetIdx][0], cells[targetIdx][1]);
-    const dx = t.x - holder.position.x, dz = t.z - holder.position.z;
-    const d = Math.hypot(dx, dz);
-    if (d > 0.18) {
-      const running = d > CFG.cell * 1.6; // hurry to catch up if the player sprints
-      const speed = running ? 0.22 : 0.12;
-      const s = Math.min(speed, d) / d;
-      holder.position.x += dx * s;
-      holder.position.z += dz * s;
-      yaw = lerpAngle(yaw, Math.atan2(dx, dz) + CFG.modelYaw, 0.2);
-      holder.rotation.y = yaw;
-      rig.play(running ? "run" : "walk");
+    // Finish each segment at the exact cell centre before changing axes.
+    const [r, c] = cells[waypoint + 1];
+    const dx = c * CFG.cell - holder.position.x;
+    const dz = r * CFG.cell - holder.position.z;
+    const distance = Math.hypot(dx, dz);
+    const running = limit - waypoint > 1;
+    const stride = (running ? 0.125 : 0.065) * step;
+    if (stride >= distance) {
+      holder.position.set(c * CFG.cell, 0, r * CFG.cell);
+      waypoint++;
     } else {
-      rig.play("idle");
+      holder.position.x += dx * stride / distance;
+      holder.position.z += dz * stride / distance;
     }
+    yaw = lerpAngle(yaw, Math.atan2(dx, dz) + CFG.modelYaw, 1 - 0.76 ** step);
+    holder.rotation.y = yaw;
+    rig.play(running ? "run" : "walk");
   }
 
   return { holder, update };

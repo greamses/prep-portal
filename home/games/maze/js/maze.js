@@ -128,21 +128,7 @@ export function buildMaze(scene, grid) {
   const goalPos = new B.Vector3((cols - 1) * cell, 0, (rows - 1) * cell);
   const path = solutionPath(grid); // the correct route (before gates block it) — for the Guide
   const gates = placeGates(scene, grid, root, cell, wallH, wallT);
-  return { root, startPos, goalPos, door, gates, deadEnds: deadEnds(grid), path, entrance: { doorZ, backZ, halfX: h } };
-}
-
-/** Dead-end cells (exactly one open side), away from the start — ambush spots. */
-function deadEnds(grid) {
-  const rows = grid.length, cols = grid[0].length, out = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      if (r + c < 3) continue; // not right at the entrance
-      const k = grid[r][c];
-      const open = (k.n ? 0 : 1) + (k.e ? 0 : 1) + (k.s ? 0 : 1) + (k.w ? 0 : 1);
-      if (open === 1) out.push([r, c]);
-    }
-  }
-  return out;
+  return { root, startPos, goalPos, door, gates, path, entrance: { doorZ, backZ, halfX: h } };
 }
 
 /** Procedural aged-wood texture (vertical planks, grain, iron bands + rivets). */
@@ -273,6 +259,8 @@ function placeGates(scene, grid, root, cell, wallH, wallT) {
 
     const gate = {
       pos: { x: mx, z: mz },
+      pathIndex: i,
+      passable: false,
       solved: false,
       active: false,
       mesh,
@@ -281,6 +269,7 @@ function placeGates(scene, grid, root, cell, wallH, wallT) {
         const checkHeight = scene.onBeforeRenderObservable.add(() => {
           if (mesh.position.y < wallH / 2 + 2.1) return;
           setWall(grid, A, B2, false);
+          this.passable = true;
           scene.onBeforeRenderObservable.remove(checkHeight);
         });
         this.solved = true;

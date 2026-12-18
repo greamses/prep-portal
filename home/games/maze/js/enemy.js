@@ -1,13 +1,4 @@
-/* ============================================================================
-   3D Maze — enemies (the hunters; who they are is in cast.js)
-   ----------------------------------------------------------------------------
-   • A chaser that trails from behind.
-   • Ambushers hidden in dead-ends that WAKE when the player runs
-     past, then chase. BFS over the grid (never through walls), each kind at
-     its own pace, none as fast as a running player. Closes in for the kill inside the player's cell (corner-safe) and
-     plays a bite when it catches you.
-   ========================================================================== */
-
+// One hunter follows the open corridors and retraces them after a solved gate.
 import { CFG } from "./config.js";
 
 const B = window.BABYLON;
@@ -54,12 +45,14 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
   const enemies = [];
 
   /** A rig from loadHunters. Wrapped in a holder so facing works. */
-  function spawn(model, { cell = [0, 0], awake = true, ambush = false, wakeAt = 0 } = {}) {
+  function spawn(model, { cell = [0, 0], awake = true, wakeAt = 0, waiting = false, facing = 0 } = {}) {
+    if (enemies.some(e => !e.returning)) return;
     const holder = new B.TransformNode("zhold", scene);
     holder.position = centerOf(cell[0], cell[1], 0);
+    holder.rotation.y = facing;
     model.root.parent = holder;
     model.root.position.set(0, -model.footOffset, 0);
-    enemies.push({ mesh: holder, play: model.play, target: null, awake, ambush, wakeAt, kind: model.kind || {}, far: model.groups?.crawl ? "crawl" : "run" });
+    enemies.push({ mesh: holder, groups: model.groups, waiting, play: model.play, target: null, awake, returning: false, wakeAt, kind: model.kind || {}, far: model.groups?.crawl ? "crawl" : "run" });
   }
 
   // A nearby hunter behind masonry or a locked gate cannot see or bite you.
@@ -72,17 +65,49 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
       neighbours(grid, from.r, from.c).some(([r, c]) => r === to.r && c === to.c);
   }
 
-  function update(playerPos, now, step, warded) {
+  function update(playerPos, now, step, warded, onEncounter) {
     const p = cellOf(playerPos.x, playerPos.z, rows, cols);
 
-    for (const e of enemies) {
-      // wake: ambushers when you pass near; the chaser after its countdown
-      if (!e.awake) {
-        if (e.ambush && !e.wakeAt && inReach(e, playerPos, CFG.cell * 1.25)) {
-          e.wakeAt = now + (e.kind.wake || 1400);
-          e.play("idle");
+    // Walk backwards so a retired hunter can leave the list safely.
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const e = enemies[i];
+      if (e.returning) {
+        const pos = e.mesh.position;
+        const cell = cellOf(pos.x, pos.z, rows, cols);
+        if (!e.target) {
+          if (!cell.r && !cell.c) {
+            for (const group of Object.values(e.groups || {})) group.dispose();
+            e.mesh.dispose();
+            enemies.splice(i, 1);
+            continue;
+          }
+          const next = bfsNext(grid, cell.r, cell.c, 0, 0);
+          if (!next) continue;
+          e.target = centerOf(...next, 0);
         }
-        if (!e.wakeAt || now < e.wakeAt) continue;
+        const dx = e.target.x - pos.x, dz = e.target.z - pos.z;
+        const distance = Math.hypot(dx, dz);
+        const stride = 0.12 * step;
+        if (distance <= stride) {
+          pos.copyFrom(e.target);
+          e.target = null;
+        } else {
+          pos.x += dx * stride / distance;
+          pos.z += dz * stride / distance;
+        }
+        if (distance > 0) e.mesh.rotation.y = Math.atan2(dx, dz) + CFG.modelYaw;
+        e.play("run", e.kind.rate || 1);
+        continue;
+      }
+      if (e.waiting) {
+        // Proximity through a closed wall or gate is not an encounter.
+        if (!inReach(e, playerPos, CFG.cell * 1.15)) continue;
+        e.waiting = false;
+        e.wakeAt = now + 1800;
+        onEncounter();
+      }
+      if (!e.awake) {
+        if (now < e.wakeAt) continue;
         e.awake = true;
       }
 
@@ -120,6 +145,19 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
     }
   }
 
+  function retreat() {
+    const hunter = enemies.find(e => !e.returning);
+    if (!hunter) return false;
+    const pos = hunter.mesh.position;
+    const { r, c } = cellOf(pos.x, pos.z, rows, cols);
+    hunter.awake = false;
+    hunter.returning = true;
+    // Rejoin the centre line before routing around corners.
+    hunter.target = centerOf(r, c, 0);
+    hunter.play("run", hunter.kind.rate || 1);
+    return true;
+  }
+
   function caught(playerPos) {
     return enemies.some(e => e.awake && inReach(e, playerPos, e.kind.reach || 0.82));
   }
@@ -139,5 +177,5 @@ export function createEnemies(scene, grid, { speed = 0.07 } = {}) {
     }
   }
 
-  return { enemies, update, caught, bite, spawn };
+  return { enemies, update, caught, bite, spawn, retreat };
 }

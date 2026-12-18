@@ -79,8 +79,8 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
   cam.minZ = 0.035;
   cam.fov = 1.02;
   cam.inputs.clear();
-  let yaw = 0, heading = 0, pitch = 0.12, distance = CFG.camDist;
-  let pointer = null, lastX, lastY, orbit = 0, pitchGoal = pitch;
+  let yaw = 0, heading = 0, orbit = 0;
+  let pointer = null, lastX;
   const controls = new AbortController();
   const listen = (event, fn) => canvas.addEventListener(event, fn, { signal: controls.signal });
   listen("pointerdown", e => {
@@ -89,71 +89,88 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
     pointer = e.pointerId;
     canvas.setPointerCapture(pointer);
     lastX = e.clientX;
-    lastY = e.clientY;
   });
   listen("pointermove", e => {
     if (e.pointerId !== pointer) return;
     const sensitivity = Math.PI / Math.max(320, canvas.clientWidth * 0.65);
     orbit -= (e.clientX - lastX) * sensitivity;
-    pitchGoal = clamp(pitchGoal + (e.clientY - lastY) * sensitivity, -0.09, 0.38);
     lastX = e.clientX;
-    lastY = e.clientY;
   });
   listen("lostpointercapture", e => { if (pointer === e.pointerId) pointer = null; });
   scene.onDisposeObservable.addOnce(() => controls.abort());
 
-  // Sweep the entire camera boom through padded wall boxes, including the
-  // moving gate panels. A centre ray alone misses the edges of the near plane.
-  const blockers = scene.meshes.filter(m => ["wall", "gate", "door"].includes(m.name));
-  for (const mesh of blockers) mesh.computeWorldMatrix(true);
-  const axes = ["x", "y", "z"];
-  function clearance(origin, dir, limit) {
-    const pad = 0.18;
-    for (const mesh of blockers) {
-      if (mesh.name !== "wall") mesh.computeWorldMatrix(true);
-      const box = mesh.getBoundingInfo().boundingBox;
-      let near = 0, far = limit;
-      for (const axis of axes) {
-        const lo = box.minimumWorld[axis] - pad - origin[axis];
-        const hi = box.maximumWorld[axis] + pad - origin[axis];
-        const v = dir[axis];
-        if (Math.abs(v) < 1e-6) {
-          if (lo > 0 || hi < 0) { far = -1; break; }
-        } else {
-          near = Math.max(near, (v > 0 ? lo : hi) / v);
-          far = Math.min(far, (v > 0 ? hi : lo) / v);
-          if (far < near) break;
-        }
+  // Keep a fixed third-person frame. Cut away only foreground geometry
+  // behind the runner, so a wall never pushes the camera up or into the rig.
+  const distance = CFG.camDist;
+  const height = 1.85;
+  const tilt = Math.atan2(height - 1.12, distance);
+  const foreground = new B.Plane(0, 0, -1, 0);
+  for (const mesh of scene.meshes) {
+    if (!mesh.material || mesh.name === "ground" || mesh === shadow || mesh.isDescendantOf(body)) continue;
+    mesh.material.clipPlane = foreground;
+  }
+  // Continue the two cut wall edges back to the camera. This seals off
+  // neighbouring rooms without hiding any opening ahead of the runner.
+  const walls = scene.meshes.filter(m => ["wall", "door", "gate"].includes(m.name));
+  for (const wall of walls) wall.computeWorldMatrix(true);
+  const stone = walls.find(m => m.name === "wall").material;
+  const masonry = new B.StandardMaterial("foregroundStone", scene);
+  masonry.diffuseTexture = stone.diffuseTexture;
+  masonry.specularColor = stone.specularColor;
+  const sides = [-1, 1].map(sign => {
+    const panel = B.MeshBuilder.CreatePlane("corridorSide", {
+      width: distance, height: CFG.wallH, sideOrientation: B.Mesh.DOUBLESIDE,
+    }, scene);
+    panel.material = masonry;
+    panel.isPickable = false;
+    return { sign, panel };
+  });
+
+  function extendWalls(p, x, z) {
+    const ox = p.x - x * 0.28, oz = p.z - z * 0.28;
+    let left = Infinity, right = Infinity;
+    for (const wall of walls) {
+      if (wall.name !== "wall") wall.computeWorldMatrix(true);
+      const { minimumWorld: lo, maximumWorld: hi } = wall.getBoundingInfo().boundingBox;
+      if (lo.y > height || hi.x < ox - 12 || lo.x > ox + 12 || hi.z < oz - 12 || lo.z > oz + 12) continue;
+      // Intersect the horizontal line along the cut with this wall's footprint.
+      let near = -Infinity, far = Infinity;
+      if (Math.abs(z) < 1e-6) {
+        if (ox < lo.x || ox > hi.x) continue;
+      } else {
+        near = ((z > 0 ? lo.x : hi.x) - ox) / z;
+        far = ((z > 0 ? hi.x : lo.x) - ox) / z;
       }
-      if (far >= near) limit = near;
+      if (Math.abs(x) < 1e-6) {
+        if (oz < lo.z || oz > hi.z) continue;
+      } else {
+        near = Math.max(near, (oz - (x > 0 ? hi.z : lo.z)) / x);
+        far = Math.min(far, (oz - (x > 0 ? lo.z : hi.z)) / x);
+      }
+      if (near > far) continue;
+      if (near > 0) right = Math.min(right, near);
+      if (far < 0) left = Math.min(left, -far);
     }
-    return limit;
+    for (const { sign, panel } of sides) {
+      const offset = sign * (sign < 0 ? left : right);
+      panel.isVisible = Number.isFinite(offset);
+      if (!panel.isVisible) continue;
+      const back = distance / 2 - 0.005;
+      panel.position.set(ox + offset * z - back * x, CFG.wallH / 2, oz - offset * x - back * z);
+      panel.rotation.y = heading + Math.PI / 2;
+    }
   }
-
-  const origin = new B.Vector3(), boom = new B.Vector3();
-  let vx = 0, vz = 0, height = 1.9;
-
-  function followCamera(speed, step) {
-    const sprint = clamp((speed - CFG.moveSpeed) / (CFG.runSpeed - CFG.moveSpeed), 0, 1);
-    const reach = CFG.camDist * (1 - (CFG.closeOnRun ? 0.07 * sprint : 0));
-    origin.set(body.position.x, 1.08, body.position.z);
-    boom.set(-Math.sin(heading), 0, -Math.cos(heading));
-    const safe = clearance(origin, boom, reach);
-    // Trade horizontal distance for height when backed into a corner. Keep
-    // the full avatar in view and stay below the 3.8-unit ceiling.
-    distance = Math.min(safe, distance + (safe - distance) * (1 - Math.exp(-0.115 * step)));
-    const minY = 1.08 + Math.sqrt(Math.max(0, 4.2 - distance * distance));
-    const wantedY = 1.47 + distance * Math.tan(pitch);
-    height = clamp(height + (Math.max(minY, wantedY) - height) * (1 - Math.exp(-0.18 * step)), minY, 3.26);
-    cam.position.set(origin.x + boom.x * distance, height, origin.z + boom.z * distance);
-    // Aim between the angular extents of the head and feet. A fixed pitch
-    // loses the player whenever a wall shortens the camera arm.
-    const head = Math.atan2(height - 1.94, distance);
-    const feet = Math.atan2(height + 0.04, distance);
-    cam.rotation.set((head + feet) / 2 - 0.07, heading, 0);
-    cam.fov = 1.02 + 0.06 * sprint + 0.12 * clamp(2.5 - distance, 0, 1);
+  let vx = 0, vz = 0;
+  function followCamera() {
+    const x = Math.sin(heading), z = Math.cos(heading);
+    const p = body.position;
+    cam.position.set(p.x - x * distance, height, p.z - z * distance);
+    cam.rotation.set(tilt, heading, 0);
+    foreground.normal.set(-x, 0, -z);
+    foreground.d = p.x * x + p.z * z - 0.28;
+    extendWalls(p, x, z);
   }
-  followCamera(0, 1);
+  followCamera();
 
   function stop() {
     vx = vz = 0;
@@ -162,9 +179,7 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
 
   function update(input, step) {
     const dt = step / 60;
-    const response = 1 - Math.exp(-22 * dt);
     orbit += (input.turn || 0) * 2.45 * dt;
-    pitch += (pitchGoal - pitch) * response;
     heading = orbit + (heading - orbit) * Math.exp(-18 * dt);
     const mag = Math.hypot(input.x, input.y);
     const sprint = input.run || input.stickMag > CFG.runThreshold;
@@ -193,9 +208,24 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
       const running = speed > CFG.moveSpeed * 1.23;
       character.play(running ? "run" : "walk", clamp(speed / (running ? 6 : 2.9), 0.48, 1.35));
     } else character.play("idle");
-    followCamera(speed, step);
+    followCamera();
     return travel;
   }
 
-  return { body, cam, model, update, stop };
+  // A chasing actor can fill the whole view as it passes the lens.
+  // Fade only the part of its approach aligned with the runner.
+  const actorMeshes = new WeakMap();
+  function frameActor(holder) {
+    if (!actorMeshes.has(holder)) actorMeshes.set(holder, holder.getChildMeshes());
+    const dx = holder.position.x - body.position.x;
+    const dz = holder.position.z - body.position.z;
+    const x = Math.sin(heading), z = Math.cos(heading);
+    const behind = -(dx * x + dz * z);
+    const side = Math.abs(dx * z - dz * x);
+    const overlap = clamp((0.95 - side) / 0.48, 0, 1);
+    const depth = clamp((behind + 0.1) / 0.5, 0, 1) * clamp(distance + 1 - behind, 0, 1);
+    for (const mesh of actorMeshes.get(holder)) mesh.visibility = 1 - 0.82 * overlap * depth;
+  }
+
+  return { body, cam, model, update, stop, frameActor };
 }
