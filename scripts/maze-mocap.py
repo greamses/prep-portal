@@ -1,4 +1,5 @@
 """Retarget Carnegie Mellon motion 02_07 (cgspeed BVH) to the maze rig.
+Boxing: data/014/14_01.bvh in the same repository.
 Source: https://mocap.cs.cmu.edu/ (NSF Grant #0196217).
 BVH: https://github.com/una-dinosauria/cmu-mocap/blob/master/data/002/02_07.bvh
 """
@@ -7,6 +8,7 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial.transform import Rotation as R
 
+boxing=Path(sys.argv[1]).stem=="14_01"
 src=Path(sys.argv[1]).read_text()
 header,frames=src.split('MOTION')
 data=np.array([np.fromstring(row,sep=' ') for row in frames.strip().splitlines()[2:] if row.strip()])
@@ -35,7 +37,7 @@ for line in header.splitlines():
 # Reconstruct global rotations, compensate for the BVH leg splay, then
 # express the result in the local rest axes of the shipped Mixamo skeleton.
 folder=Path(__file__).resolve().parents[1]/"home/games/maze/adventure/rigs"
-buf=(folder/"runner.glb").read_bytes()
+buf=(folder/("guide.glb" if boxing else "runner.glb")).read_bytes()
 nodes=json.loads(buf[20:20+struct.unpack_from("<I",buf,12)[0]])["nodes"]
 parents={c:i for i,node in enumerate(nodes) for c in node.get("children",[])}
 def rest(i):
@@ -54,11 +56,24 @@ for i in reversed(range(len(nodes))):
     if name.endswith(("Leg","Foot","ToeBase")):
         correction=R.from_euler("z",20 if name.startswith("Left") else -20,degrees=True)
     bones[i]=orient[source]*correction*rest(i)
+if boxing:
+    # Turn the performer toward the target along the recorded punching line.
+    facing=R.from_euler("y",41,degrees=True)
+    for i in bones:
+        if i in parents:bones[i]=facing*bones[i]
 tracks={}
 for i in bones:
     if i not in parents:continue
     name=nodes[i]["name"].split(":")[-1]
     tracks[name]=(bones[parents[i]].inv()*bones[i]).as_quat()
+
+if boxing:
+    clips=[]
+    for start,impact,end in [(263,291,319),(310,338,366),(1319,1359,1399)]:
+        values=np.column_stack([q[start:end+1:4] for q in tracks.values()])
+        clips.append({"impact":.5,"frames":np.rint(values*32767).astype(int).tolist()})
+    (folder/"boxing.json").write_text(json.dumps({"bones":list(tracks),"clips":clips},separators=(",",":")))
+    sys.exit()
 
 # Hands, sword and body use the same sample clock. The line between
 # the wrists gives the axis of the two-handed grip in the source take.

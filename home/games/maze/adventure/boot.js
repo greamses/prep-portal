@@ -43,12 +43,12 @@ function select(){
   });
 }
 function help(){
-  show("Field guide",'<p>Follow Erika to the seals. Search brass chests for journal clues. Heal before a fight and dodge flashing floor plates.</p><p class="small">WASD / stick · move　 Drag / Q R · turn<br>Shift / full stick · sprint　 E · use　 I · journal<br>Click / J · strike　 Hold and release · heavy<br>Right click / K · guard　 Space · roll<br>H · heal　 B · bow　 L · lantern　 P · stats</p><p>Guard just before impact to parry. Three quick strikes finish a combo. Hunters recover unless you open their seal.</p>',[["Back",home]]);
+  show("Field guide",'<p>Play as Erika Archer. Follow Medea to the seals. Search brass chests for journal clues. Heal before a fight and dodge flashing floor plates.</p><p class="small">WASD / stick · move　 Drag / Q R · turn<br>Shift / full stick · sprint　 E · use　 I · journal<br>Click / J · strike　 Hold and release · heavy<br>Right click / K · guard　 Space · roll<br>H · heal　 Hold B to aim, release to shoot　 L · lantern　 P · stats</p><p>Guard just before impact to parry. Chain three punches with J. Walk over spent arrows to recover them. Hunters recover unless you open their seal.</p>',[["Back",home]]);
 }
 function intro(run){
   music(run.level);
   const c=chapters[run.level];
-  show(c.title,'<p>'+c.line+'</p><p class="small">'+(run.gate?'Checkpoint · '+run.gate+' seals open':'Follow Erika. Search the brass chests. Reach the light.')+'</p>',
+  show(c.title,'<p>'+c.line+'</p><p class="small">'+(run.gate?'Checkpoint · '+run.gate+' seals open':'You are Erika Archer. Follow Medea. Search the brass chests. Reach the light.')+'</p>',
     [["Enter",()=>launch(run),true],["Back",home]],"Chapter "+(run.level+1)+" / 5");
 }
 function library(src){

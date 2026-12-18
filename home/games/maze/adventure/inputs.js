@@ -12,7 +12,7 @@ export function controls(actions){
     holding=null;
   }
   function reset(){keys.clear();guard=false;holding=null;drag=false;joy.reset()}
-  window.addEventListener("blur",reset);
+  window.addEventListener("blur",()=>{reset();actions.act("cancel")});
   window.addEventListener("keydown",e=>{
     if(e.repeat||e.target.tagName==="SELECT")return;
     if(e.code==="Escape"){actions.pause();return}
@@ -24,7 +24,7 @@ export function controls(actions){
     if(command)actions.act(command);
   });
   window.addEventListener("keyup",e=>{
-    keys.delete(e.code);if(e.code==="KeyJ")release();
+    keys.delete(e.code);if(e.code==="KeyJ")release();if(e.code==="KeyB")actions.act("loose");
   });
   canvas.oncontextmenu=e=>e.preventDefault();
   canvas.addEventListener("pointerdown",e=>{
@@ -51,8 +51,9 @@ export function controls(actions){
     button.onpointerup=()=>{
       if(action==="block")guard=false;
       if(action==="hit")release();
+      if(action==="bow")actions.act("loose");
     };
-    button.onpointercancel=()=>{guard=false;holding=null};
+    button.onpointercancel=()=>{guard=false;holding=null;actions.act("cancel")};
   }
   const key=(...codes)=>+codes.some(c=>keys.has(c));
   return {reset,read:()=>({

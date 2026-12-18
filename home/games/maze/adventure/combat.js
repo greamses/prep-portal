@@ -1,26 +1,24 @@
+import {archery} from "./archery.js";
 import {V,range} from "./world.js";
 import {fx} from "./sound.js";
 const B=window.BABYLON;
 
-// CMU Graphics Lab motion capture 02_07, retargeted offline by maze-mocap.py.
+// CMU Graphics Lab motion capture 14_01, retargeted offline by maze-mocap.py.
 // Store signed 16-bit components and unpack each clip only once per scene.
 function unpack(motion,nodes){
   const joints=motion.bones.map(name=>nodes.get(name));
   return motion.clips.map(({frames})=>frames.map(frame=>{
     const values=frame.map(n=>n/32767);
-    return {edge:V.FromArray(values,values.length-3),
+    return {
       rotations:joints.map((joint,i)=>[joint,B.Quaternion.FromArray(values,4*i).normalize()])};
   }));
 }
 
 // Aim each bone in its own coordinates after the Mixamo pose is evaluated.
 // The inverse matrix includes the handedness and unit scale of the imported rig.
-function kit(scene,player,run,state,prop,motion){
+function kit(scene,player,run,state,bow,motion){
   const nodes=new Map(player.model.getDescendants().map(n=>[n.name.replace(/^.*:/,""),n]));
   const clips=unpack(motion,nodes);
-  const weapon=new B.TransformNode("blade",scene),shield=new B.TransformNode("shield",scene);
-  const blade=prop("sabre",weapon),axe=prop("hatchet",weapon);
-  prop("hilt",weapon);prop("buckler",shield);
   const restored=[];
   const tumble=new B.TransformNode("tumble",scene);
   tumble.parent=player.body;player.model.parent=tumble;
@@ -48,7 +46,7 @@ function kit(scene,player,run,state,prop,motion){
     const swing=state.swing, t=swing?1-swing.left/swing.duration:0;
     const ramp=Math.min(1,t/.24,(1-t)/.24);
     const weight=ramp*ramp*(3-2*ramp);
-    let edge=dir(.34,.83,.54).normalize();
+
     if(swing){
       const clip=clips[swing.index],frame=t*(clip.length-1);
       const a=clip[Math.floor(frame)],b=clip[Math.ceil(frame)],u=frame%1;
@@ -60,84 +58,45 @@ function kit(scene,player,run,state,prop,motion){
         const target=rot.Slerp(qa,b.rotations[i][1],u);
         rot.SlerpToRef(base,target,weight,joint.rotationQuaternion);
       }
-      const v=V.Lerp(a.edge,b.edge,u);
-      edge=V.Lerp(edge,dir(v.x,v.y,v.z),weight).normalize();
+
     }
     const guard=state.block?1:0;
     tumble.rotation.x=state.roll>0?(1-state.roll/.52)*Math.PI*2:0;
     tumble.position.y=state.roll>0?-.23*Math.sin(Math.PI*state.roll/.52):0;
     const visible=run.health>0&&!state.roll&&!state.opening;
-    weapon.setEnabled(visible);shield.setEnabled(visible);
-    if(!visible)return;
+    if(!visible){bow.pose(nodes,dir,yaw,false);return}
     player.body.computeWorldMatrix(true);tumble.computeWorldMatrix(true);
     player.model.computeWorldMatrix(true);
-    aim("RightArm","RightForeArm",dir(.39,-.9,.28),.72*(1-weight));
-    aim("RightForeArm","RightHand",dir(.2,-.26,1),.84*(1-weight));
-    aim("LeftArm","LeftForeArm",dir(-.4,-1+guard,.18+guard),(.62+.38*guard)*(1-weight));
-    aim("LeftForeArm","LeftHand",dir(-.22+guard*.97,-.34+guard,1),(.66+.34*guard)*(1-weight));
-    for(const [parent,hand] of [[shield,"LeftHand"],[weapon,"RightHand"]]){
-      const bone=nodes.get(hand);
-      if(bone){bone.computeWorldMatrix(true);parent.position.copyFrom(bone.getAbsolutePosition())}
-    }
-    shield.position.addInPlace(dir(-.06,0,.14));
-    shield.rotation.y=yaw-(1-guard)*1.1;
-
-    // The grip crosses the palm from the little finger to the index finger.
-    // Anchor it to the animated knuckles so wrist motion cannot open a gap.
-    const hand=nodes.get("RightHand"),middle=nodes.get("RightHandMiddle1");
-    if(hand?.rotationQuaternion&&middle){
-      const q=hand.rotationQuaternion.clone();
-      restored.push([hand,q]);
-      const local=V.TransformNormal(edge,hand.computeWorldMatrix(true).clone().invert()).normalize();
-      hand.rotationQuaternion.copyFrom(q.multiply(rot.FromUnitVectorsToRef(V.Right(),local,new rot())));
-      hand.computeWorldMatrix(true);
-      middle.computeWorldMatrix(true);
-      weapon.position.copyFrom(V.Lerp(hand.getAbsolutePosition(),middle.getAbsolutePosition(),.91));
-      const palm=V.TransformNormal(V.Forward(),hand.getWorldMatrix()).normalize();
-      weapon.position.addInPlace(palm.scale(.018));
-      for(const finger of ["Index","Middle","Ring","Pinky"]){
-        for(let i=1;i<=3;i++){
-          const joint=nodes.get("RightHand"+finger+i);
-          if(!joint?.rotationQuaternion)continue;
-          restored.push([joint,joint.rotationQuaternion.clone()]);
-          joint.rotationQuaternion.copyFrom(rot.RotationAxis(V.Right(),i===2?1.28:.86));
+    if(state.draw){
+      const pull=Math.min(1,state.draw.time/.55);
+      aim("LeftArm","LeftForeArm",dir(.18,.05,1),1);
+      aim("LeftForeArm","LeftHand",dir(.14,-.14,1),1);
+      aim("RightArm","RightForeArm",dir(.85,.14,.7-1.3*pull),1);
+      aim("RightForeArm","RightHand",dir(-1,.16,1.3-.72*pull),1);
+    }else{
+      for(const [side,sign] of [["Right",1],["Left",-1]]){
+        const up=guard||swing;
+        aim(side+"Arm",side+"ForeArm",dir(sign*.34,-1,up?.58:.12),(up?.96:.3)*(1-weight));
+        aim(side+"ForeArm",side+"Hand",dir(-sign*.46,up?1:-.64,up?.6:1),(up?.97:.42)*(1-weight));
+        if(!up)continue;
+        for(const finger of ["Index","Middle","Ring","Pinky"]){
+          for(let i=1;i<=3;i++){
+            const joint=nodes.get(side+"Hand"+finger+i);
+            if(!joint?.rotationQuaternion)continue;
+            restored.push([joint,joint.rotationQuaternion.clone()]);
+            joint.rotationQuaternion.copyFrom(rot.RotationAxis(V.Right(),i===2?1.45:1.12));
+          }
         }
       }
     }
-    if(weight>0){
-      const left=nodes.get("LeftHand"),elbow=nodes.get("LeftForeArm");
-      // Preserve the recorded blade path. The runner's upper arms are shorter
-      // than the performer's, so solve the support arm back onto the grip.
-      const target=weapon.position.add(edge.scale(.115));
-      for(let iteration=0;iteration<3;iteration++){
-        for(const joint of [elbow,nodes.get("LeftArm")]){
-          const inverse=joint.computeWorldMatrix(true).clone().invert();
-          left.computeWorldMatrix(true);
-          const from=V.TransformCoordinates(left.getAbsolutePosition(),inverse).normalize();
-          const to=V.TransformCoordinates(target,inverse).normalize();
-          const delta=rot.FromUnitVectorsToRef(from,to,new rot());
-          const q=joint.rotationQuaternion.clone();
-          restored.push([joint,q]);
-          rot.SlerpToRef(q,q.multiply(delta),weight*.75,joint.rotationQuaternion);
-        }
-      }
-      left.computeWorldMatrix(true);
-      weapon.position.addInPlace(edge.scale(weight*.075));
-      shield.position.copyFrom(V.Lerp(shield.position,
-        V.Lerp(left.getAbsolutePosition(),elbow.getAbsolutePosition(),.53).add(dir(-.125,0,0)),weight));
-      shield.rotation.y-=weight*.43;
-    }
-    weapon.rotationQuaternion=rot.FromUnitVectorsToRef(V.Up(),edge,new rot());
-    axe.isVisible=run.weapon.includes("axe");
-    blade.scaling.y=run.weapon==="Dagger"?.52:1;
-    blade.isVisible=!axe.isVisible;
-    blade.position.y=.105*(1-blade.scaling.y);
+    bow.pose(nodes,dir,yaw,true);
   });
 }
 
-export function combat(scene,player,run,foes,notify,prop,motion){
+export function combat(scene,player,run,foes,notify,motion){
   const s={energy:100,roll:0,combo:0,block:false,swing:null,invincible:0,flash:0,light:0};
-  kit(scene,player,run,s,prop,motion);
+  const bow=archery(scene,player,run,s,notify,strike);
+  kit(scene,player,run,s,bow,motion);
   let nextCombo=0,guardWindow=0,regen=0,exhausted=false;
   const spend=n=>{
     if(s.energy<n){notify("Catch your breath");return false}
@@ -172,18 +131,18 @@ export function combat(scene,player,run,foes,notify,prop,motion){
       }else notify("No hunter nearby");
       return;
     }
+    if(action==="cancel"){bow.cancel();return}
+    if(action==="loose"){if(s.draw)s.draw.release=true;return}
     if(action==="roll"&&canDefend())s.swing=null;
+    if(action==="hit"&&s.swing&&s.swing.left<=s.swing.duration*.7)s.swing.queued={heavy};
+    if(action==="roll"||action==="hit")bow.cancel();
     if(s.swing)return;
     if(action==="roll"&&spend(25)){s.roll=.52;s.block=false;fx("slash")}
-    if(action==="bow"){
-      if(!run.bow||!run.arrows){notify(run.bow?"Quiver empty":"Find the bow");return}
-      if(!e||!e.life||!foes.inReach(e,player.body.position,7)){notify("No clear shot");return}
-      run.arrows--;strike(e,40,.8);fx("slash");return;
-    }
+    if(action==="bow"){bow.draw(e);return}
     if(action==="hit"&&spend(heavy?29:12)){
       s.combo=nextCombo>0?s.combo%3+1:1;
       const index=heavy?2:s.combo-1;
-      const duration=heavy?.89:index===2?.83:.64;
+      const duration=heavy?.67:index===2?.59:.43;
       s.swing={index,impact:motion.clips[index].impact,heavy,duration,left:duration,landed:false};nextCombo=duration+.52;
     }
   }
@@ -199,6 +158,7 @@ export function combat(scene,player,run,foes,notify,prop,motion){
     if(s.energy<1)exhausted=true;
     if(s.energy>20)exhausted=false;
     if(input.block&&canDefend())s.swing=null;
+    if(input.block)bow.cancel();
     const block=input.block&&!s.roll&&!s.swing&&!exhausted;
     if(block&&!s.block)guardWindow=.26;
     s.block=block;
@@ -207,14 +167,16 @@ export function combat(scene,player,run,foes,notify,prop,motion){
       if(Math.hypot(input.x,input.y)<.1)input.y=1;
       input.speed=6.4;
     }else if(s.swing)input.speed=0;
-    else if(block)input.speed=1.55;
+    else if(block||s.draw)input.speed=1.55;
     else if(exhausted)input.speed=3.35;
     else if(input.run||input.stickMag>.85){
       if(Math.hypot(input.x,input.y)>.1){s.energy=Math.max(0,s.energy-12*dt);regen=.45}
     }
     const e=foes.enemies.find(a=>a.awake&&!a.returning),dist=e?range(e.mesh.position,pos):Infinity;
-    if(e&&(block||s.swing)&&dist<3)input.face=Math.atan2(e.mesh.position.x-pos.x,e.mesh.position.z-pos.z);
+    if(e&&(s.draw||((block||s.swing)&&dist<3)))input.face=Math.atan2(e.mesh.position.x-pos.x,e.mesh.position.z-pos.z);
+    if(s.draw)input.aim=input.face;
     const travel=player.update(input,dt*60);
+    bow.update(e,dt);
     if(s.swing){
       const a=s.swing;a.left-=dt;
       if(!a.sound&&a.left<a.duration*.64){a.sound=true;fx("slash")}
@@ -222,12 +184,15 @@ export function combat(scene,player,run,foes,notify,prop,motion){
         a.landed=true;
         const yaw=player.body.rotation.y;
         const ahead=e&&(e.mesh.position.x-pos.x)*Math.sin(yaw)+(e.mesh.position.z-pos.z)*Math.cos(yaw);
-        if(e&&e.life>0&&ahead>=dist*.4&&foes.inReach(e,pos,run.weapon==="Dagger"?1.65:2.1)){
-          const damage=run.weapon==="Dagger"?18:run.weapon.includes("axe")?33:26;
+        if(e&&e.life>0&&ahead>=dist*.4&&foes.inReach(e,pos,1.72)){
+          const damage=[18,23,27][s.combo-1];
           strike(e,damage*(a.heavy?2:1)+(s.combo===3?12:0),a.heavy?.85:.24);
         }
       }
-      if(a.left<=0)s.swing=null;
+      if(a.left<=0){
+        s.swing=null;
+        if(a.queued)act("hit",a.queued.heavy);
+      }
     }
     if(e){
       e.recover-=dt;
@@ -251,5 +216,5 @@ export function combat(scene,player,run,foes,notify,prop,motion){
     }
     return {travel,dist,e};
   }
-  return {s,hurt,tick,act};
+  return {s,hurt,tick,act,cancelDraw:bow.cancel};
 }

@@ -33,7 +33,7 @@ export function createAdventure(ui){
     setText("notice",text);alertUntil=now+ms;
   }
   function suspend(next){
-    input.reset();mode=next;player.stop();
+    fight?.cancelDraw();input.reset();mode=next;player.stop();
     guide?.update(player.body.position,false,0);
     $("veil").hidden=false;
     mix(1,Infinity,0,false);
@@ -59,7 +59,7 @@ export function createAdventure(ui){
     if(kind==="pack"){
       suspend("journal");
       const notes=run.notes.map(i=>clue(episode.puzzles[i],code(run.seed,i))).join("\n");
-      ui.show("Field journal","<p>"+episode.note+"</p><p>"+(notes||"Search the brass chests to record clues.")+"</p><p class='small'>"+run.weapon+" · Shield · "+run.heals+" medicine"+(run.bow?" · "+run.arrows+" arrows":"")+(run.lantern?" · Lantern":"")+"<br>Shards carried · "+run.level+" / 4</p>",[["Return",resume,true]],episode.title);
+      ui.show("Field journal","<p>"+episode.note+"</p><p>"+(notes||"Search the brass chests to record clues.")+"</p><p class='small'>"+run.weapon+" · Guard · "+run.heals+" medicine"+(run.bow?" · "+run.arrows+" arrows":"")+(run.lantern?" · Lantern":"")+"<br>Shards carried · "+run.level+" / 4</p>",[["Return",resume,true]],episode.title);
     }else if(kind==="use")action?.();
     else if(kind==="stats")perf.toggle();
     else fight.act(kind,heavy);
@@ -74,6 +74,9 @@ export function createAdventure(ui){
     close();mode="loading";run=data;episode=chapters[run.level];
     now=elapsed=clock=alertUntil=shieldUntil=nextMap=0;
     spawned=-1;pending=bossDown=false;
+    if(run.hero!=="Erika"){
+      run.hero="Erika";run.weapon="Recurve";run.bow=true;run.arrows=Math.max(6,run.arrows||0);
+    }
     world=await build(engine,run);
     const {scene,grid,info,gates,path,first}=world;
     map.setMaze(grid,4);
@@ -82,9 +85,9 @@ export function createAdventure(ui){
     }
     const startIndex=first[run.gate];
     doorState=run.gate?"sealed":"shut";
-    const [hero,motion]=await Promise.all([loadCharacter(scene,true),
-      fetch(new URL("./rigs/swordplay.json",import.meta.url)).then(response=>{
-        if(!response.ok)throw Error("Sword animation unavailable");
+    const [hero,motion]=await Promise.all([loadGuide(scene,true),
+      fetch(new URL("./rigs/boxing.json",import.meta.url)).then(response=>{
+        if(!response.ok)throw Error("Boxing animation unavailable");
         return response.json();
       })]);
     world.hero=hero;
@@ -92,12 +95,12 @@ export function createAdventure(ui){
       ()=>doorState==="lifting"?"shut":doorState);
     if(run.gate)player.face(heading(point(path[startIndex]),point(path[startIndex+1])));
     foes=createEnemies(scene,grid,{returnLimit:14,speed:.043+run.level*.002});
-    fight=combat(scene,player,run,foes,notify,world.prop,motion);
+    fight=combat(scene,player,run,foes,notify,motion);
     function bringGuide(){
-      loadGuide(scene,true).then(rig=>{
+      loadCharacter(scene,true).then(rig=>{
         if(scene.isDisposed)return;
         guide=createGuide(scene,rig,path,gates,first[run.gate]);
-      }).catch(err=>{if(!scene.isDisposed)console.warn("Erika unavailable",err)});
+      }).catch(err=>{if(!scene.isDisposed)console.warn("Medea unavailable",err)});
     }
     world.bringGuide=bringGuide;
     if(run.level!==2||run.gate)bringGuide();
@@ -105,11 +108,11 @@ export function createAdventure(ui){
     if(scene.isDisposed)return;
     $("hud").hidden=false;
     setText("chapter",(run.level+1)+" / 5 · "+episode.title);
-    $("danger").hidden=true;$("use").hidden=true;
+    $("drawPower").hidden=true;$("danger").hidden=true;$("use").hidden=true;
     $("notice").textContent="";
     const saved=ui.checkpoint(run);
     resume();
-    notify(!saved?"Local saves unavailable":run.gate?"Checkpoint restored":run.level===2?"Find the seal to free Erika":"Move to the gate · drag to turn",3500);
+    notify(!saved?"Local saves unavailable":run.gate?"Checkpoint restored":run.level===2?"Find the seal to free Medea":"Move to the gate · drag to turn",3500);
   }
 
   // Load a single pursuer at a time, even when racing between seals.
@@ -144,7 +147,7 @@ export function createAdventure(ui){
   }
   function loot(item){
     if(mode!=="live"||run.loot.includes(item.id)||fight.s.roll||fight.s.swing)return;
-    mode="opening";clock=0;action=null;input.reset();player.stop();
+    fight.cancelDraw();mode="opening";clock=0;action=null;input.reset();player.stop();
     $("hud").hidden=true;
     const B=window.BABYLON,{scene}=world;
     const pos=player.body.position;
@@ -189,8 +192,7 @@ export function createAdventure(ui){
     if(item.reward==="Medicine")run.heals++;
     else if(item.reward==="Holy lantern")run.lantern=true;
     else if(item.reward==="Arrows")run.arrows+=3;
-    else if(item.reward==="Hunting bow"){run.bow=true;run.arrows+=6}
-    else run.weapon=item.reward;
+    else if(item.reward==="Archery supplies")run.arrows+=6;
     if(item.id<2){
       suspend("journal");
       ui.show(item.reward,"<p>"+clue(episode.puzzles[item.id],code(run.seed,item.id))+"</p><p class='small'>Inscription copied into your journal.</p>",[["Take and continue",resume,true]],"Coffer opened");
@@ -209,7 +211,7 @@ export function createAdventure(ui){
       if(run.level===2&&index===0)world.bringGuide();
       run.health=Math.min(100,run.health+22);
       const saved=ui.checkpoint(run);
-      resume();notify((run.level===2&&!index?"Erika freed · ":"Seal broken · ")+(saved?"checkpoint saved":"storage unavailable"));
+      resume();notify((run.level===2&&!index?"Medea freed · ":"Seal broken · ")+(saved?"checkpoint saved":"storage unavailable"));
     },resume);
   }
   function interactions(pos){
@@ -226,7 +228,7 @@ export function createAdventure(ui){
     if(action)setText("use",text+" · E");
   }
   function finish(){
-    mode="ending";clock=0;
+    fight.cancelDraw();mode="ending";clock=0;
     input.reset();player.stop();guide?.update(player.body.position,false,0);
     for(const e of foes.enemies)e.play("idle");
     $("hud").hidden=true;mix(1,Infinity,0,false);fx("win");
@@ -250,6 +252,11 @@ export function createAdventure(ui){
     const safe=now<shieldUntil;
     const {e,dist,travel}=fight.tick(input.read(),dt,safe);
     const {s}=fight;
+    $("drawPower").hidden=!s.draw;
+    if(s.draw){
+      bar("charge",s.draw.time*100);
+      $("drawPower").firstElementChild.textContent=s.draw.time>=1?"Full draw":"Release to fire";
+    }
     if(doorState==="shut"&&pos.z>-3){
       doorState="lifting";moveGate(info.door,7);fx("gate");
     }else if(doorState==="lifting"&&info.door.position.y>4.2)doorState="open";
@@ -273,6 +280,7 @@ export function createAdventure(ui){
       if(t>2.1&&!armed&&t<2.9&&range(pos,trap.pos)<2.6)notify("Dodge the "+episode.trap+"!",360);
     }
     if(!run.health){
+      fight.cancelDraw();$("drawPower").hidden=true;
       mode="fallen";clock=0;input.reset();player.stop();
       player.model.setEnabled(true);world.hero.play("death");fx("hit");mix(1,Infinity,0,false);
       return;
@@ -293,7 +301,7 @@ export function createAdventure(ui){
       }
       map.update(pos.x,pos.z,player.cam.rotation.y,foes.enemies.filter(a=>a.life>0).map(a=>a.mesh.position),
         world.items.filter(i=>!run.loot.includes(i.id)).map(i=>i.pos),world.gates[run.gate]?.pos);
-      setText("gear",run.weapon+" · "+run.heals+" heals"+(run.bow?" · "+run.arrows+" arrows":""));
+      setText("gear","Erika · "+run.heals+" heals"+(run.bow?" · "+run.arrows+" arrows":""));
       setText("objective",ready?"Enter the green light":run.gate===2?"Defeat the first keeper":"Open seal "+(run.gate+1)+" of 2");
     }
     bar("hp",run.health);bar("energy",s.energy);

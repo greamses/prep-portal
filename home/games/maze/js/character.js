@@ -54,6 +54,9 @@ async function rigFactory(scene, dir, meshFile, clips, height) {
     Object.keys(clips).forEach((name, i) => {
       const group = new B.AnimationGroup(name, scene);
       for (const { target, animation } of tracks[i].animationGroups[0].targetedAnimations) {
+        // The adventure archer borrows a fall from a differently scaled rig.
+        // Keep her root at her own height while applying the joint rotations.
+        if (clips[name].startsWith("../") && animation.targetProperty==="position") continue;
         const node = nodes.get(target.name);
         if (node) group.addTargetedAnimation(animation, node);
       }
@@ -122,12 +125,13 @@ export async function loadHunters(scene, id, lean = false) {
 export async function loadGuide(scene, lean = false) {
   const rig = await loadRig(scene, "/home/games/maze/assets/guide/", lean ? "compact/guide.glb" : "guide.glb", {
     idle: "idle.glb", walk: "walk.glb", run: "run.glb",
+    ...(lean && {death:"../character/death.glb"}),
   }, 1.7);
   rig.root.getChildMeshes(false).forEach((m) => {
     const mat = m.material;
     if (!mat || !("emissiveColor" in mat)) return;
     if (mat.albedoTexture && "emissiveTexture" in mat) mat.emissiveTexture = mat.albedoTexture;
-    mat.emissiveColor = new B.Color3(0.5, 0.55, 0.65); // soft, friendly glow
+    mat.emissiveColor = lean ? new B.Color3(.21,.2,.19) : new B.Color3(0.5, 0.55, 0.65);
     if (mat.metallic != null) mat.metallic = 0.1;
   });
   return rig;

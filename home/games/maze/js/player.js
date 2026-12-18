@@ -136,6 +136,7 @@ export function createPlayer(scene, canvas, startPos, character, grid, entrance,
   function update(input, step) {
     const dt = step / 60;
     orbit += (input.turn || 0) * 2.45 * dt;
+    if(input.aim!=null)orbit=lerpAngle(orbit,input.aim,1-Math.exp(-8*dt));
     heading = orbit + (heading - orbit) * Math.exp(-18 * dt);
     const mag = Math.hypot(input.x, input.y);
     const sprint = input.run || input.stickMag > CFG.runThreshold;

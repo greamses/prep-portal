@@ -50,6 +50,8 @@ export function note(hz,end,seconds,volume=.23,type="sine",delay=0){
 export function fx(kind){
   switch(kind){
     case "clang":for(const f of [630,890,1340])note(f,f*.97,.65,.13);break;
+    case "draw":note(98,252,.68,.09,"triangle");break;
+    case "loose":note(275,71,.24,.32,"triangle");note(4800,428,.25,.33,"noise");break;
     case "slash":note(3000,150,.34,.47,"noise");break;
     case "hit":note(165,31,.32,.55,"triangle");note(1400,65,.3,.5,"noise");break;
     case "warn":note(200,60,.9,.3,"triangle");break;
