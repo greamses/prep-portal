@@ -59,3 +59,10 @@ A FREE bench (rebuilt 2026-12-14 at the user's word: "We can use tools from ther
 - A distance-sensor part (`eye` in world.js and gadgets.js) stands at the front: + to the board's +, − to its −, and signal to the board's new pin 6 post (`s6`). `robot()` in robotics.js gives `t.eye = { ok, why }`. `sees()` reads nothing unless `t.eye.ok`, so the rover's pin 6 now reads nothing.
 - Any robot with a sensor gets `SEEK`: three new mazes in a row (`newMaze(seed)`, a perfect 7×5 maze, one pad at the far corner, with no doorstep, door or hump). Every run draws a new maze, and on each new maze the program starts again from the top. The rover keeps `r.maze` and `r.list`, and `rove`/`drive`/`wallAhead`/`sees`/`mazeFloor` use the rover's own maze.
 - A left-hand-rule program works: forever, if pin 6 then turn right a quarter, else forward a square then turn left a quarter. Tests: scratchpad seek.mjs (node, 5 seeds, in both kits) and rseek.js (typed Python on the real page).
+
+## Drawing board: merging, the Pen, sizes typed first
+- `js/merge.js` holds `WAYS` and `merge(way, shapes)`: union, combine (xor), fragment, intersect, subtract (the first one chosen, less the rest) and fold (the outline of them all, with the overlaps' inner edges as fold lines). It uses `shared/vendor/polygon-clipping.js` (MIT, the UMD build wrapped as an ES module). Results are `poly` rings, plus `line` with `fold: true`.
+- With two or more shapes chosen, the six buttons appear in the size box. `lift()` keeps that box above the key row, watched by a ResizeObserver.
+- The Pen (P) makes corners from presses and smooth bends from press-and-drag (cubic, with mirrored handles). It gives a `poly` if every point is a corner, otherwise a sampled `free` shape. Free hand is the Pencil (W, id `pencil`).
+- `ready(q)`: sizes typed before any press. Rectangle w+d, circle or equal sides r, line l+a. The shape follows the pointer, and one press places it.
+- Test: scratchpad ill.mjs (real page) and merge.mjs (node).
