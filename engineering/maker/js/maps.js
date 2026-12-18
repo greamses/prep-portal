@@ -92,13 +92,13 @@ export function createMaps(k) {
   }
   $("card").addEventListener("click", (e) => {
     const t = (q) => e.target.closest(q), p = now();
-    if (t("[data-grade]")) { grade = t("[data-grade]").dataset.grade; try { localStorage.setItem("maker-grade", grade); } catch { /* not kept */ } draw(); return void $("card").querySelector(`[data-grade="${grade}"]`).focus({ preventScroll: true }); }
+    if (t("[data-grade]")) { grade = t("[data-grade]").dataset.grade; try { localStorage.setItem("maker-grade", grade); } catch { /* not kept */ } draw(); k.turned?.(); return void $("card").querySelector(`[data-grade="${grade}"]`).focus({ preventScroll: true }); }
     if (t("[data-project]")) { k.state().project = t("[data-project]").dataset.project; view = "map"; } else if (t("#pback")) { grade = p.grade; k.state().project = null; k.plan(null); } else if (t("[data-pview]")) view = t("[data-pview]").dataset.pview;
     else if (t("[data-gstep]")) { const b = looker(k.world(), p.pieces), first = p.steps.findIndex((s) => !s.done(b)); at.set(p.id, Math.max(0, Math.min(p.steps.length - 1, (at.get(p.id) ?? Math.max(0, first)) + +t("[data-gstep]").dataset.gstep))); } else if (t("[data-plan]")) { k.plan(p.id, t("[data-plan]").dataset.plan); } else if (t("#picture")) return big();
     else return;
     k.keep();
     draw();
-    if (t("[data-project]") || t("#pback")) k.turned?.();
+    if (t("[data-project]") || t("#pback") || t("[data-grade]")) k.turned?.();
   });
   function big() {
     const from = $("picture");

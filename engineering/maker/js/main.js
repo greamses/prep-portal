@@ -76,7 +76,7 @@ const revive = (s) => { const q = { ...fresh(), ...s }; if (q.sheet) q.sheet = {
 const sound = (s) => s?.v === 3 && Array.isArray(s.items) && Array.isArray(s.joints) && s.items.every((t) => t && typeof t.id === "string" && (KINDS[t.kind] || t.kind === "wire" || t.kind === "string"));
 let state = fresh();
 try { const was = JSON.parse(localStorage.getItem(KEY)); if (sound(was)) state = revive(was); } catch { /* a clear bench */ }
-const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* not kept */ } codeKey(); };
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* not kept */ } };
 let past = []; // to take back
 const snap = () => JSON.stringify({ items: state.items, joints: state.joints, sheet: state.sheet, marks: state.marks, n: state.n });
 const before = () => { past.push(snap()); if (past.length > 40) past.shift(); };
@@ -1087,7 +1087,7 @@ function leave() {
   rings();
   say("Back at the bench. Change whatever you like and try it again.");
 }
-function redraw() { for (const e of nodes.values()) e.node.dispose(false, false); nodes.clear(); sync(); codeKey(); }
+function redraw() { for (const e of nodes.values()) e.node.dispose(false, false); nodes.clear(); sync(); }
 
 /* ── the keys ── */
 let keyList = [];
@@ -1313,7 +1313,7 @@ $("clear").addEventListener("click", () => {
 function codeKit() {
   let g = PROJECTS.find((q) => q.id === state.project)?.grade;
   if (!g) try { g = localStorage.getItem("maker-grade"); } catch { /* not kept */ }
-  return +(g || 10) >= 10 ? "motors" : "moves";
+  return +(g || 4) >= 10 ? "motors" : "moves"; // (the shelf opens on 4–6 when it has not been set)
 }
 const codeOf = () => { state.code ||= { lang: "py", typing: false }; return (state.code[codeKit()] ||= { program: [], blocks: null }); };
 coder = createCoder({
@@ -1324,14 +1324,7 @@ coder = createCoder({
   fit: () => requestAnimationFrame(refit),
   lead: () => (codeKit() === "moves" ? "Blocks for the robot: forward, back, turn, repeat, and what to do at a wall. The code key shows the same program in Python, Arduino or JavaScript." : "Blocks for the robot board: pins 2 and 3 drive the left motor forward and back, 4 and 5 the right one, and pin 6 reads the front sensor."),
 });
-/* the code key shows once there is a robot board to program */
-function codeKey() {
-  const key = document.getElementById("code");
-  if (!key) return;
-  const has = state.items.some((t) => t.kind === "driver");
-  if (key.hidden === has) key.hidden = !has;
-  if (!has && coder?.isOpen()) coder.open(false);
-}
+/* the code key is always there, as on the Circuit Bench: the program waits for a robot board to run it */
 
 /* ── My projects ── */
 let doubted = "", savedAs = "";
