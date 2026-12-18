@@ -147,6 +147,10 @@ function apply(state, { replace = false } = {}) {
   }
   if (typeof updateCode === 'function') try { updateCode(); } catch (e) { /* panel not ready */ }
   if (typeof updatePreview === 'function') try { updatePreview(); } catch (e) { /* panel not ready */ }
+  // restored blocks must not open behind the category rail (ui.js)
+  if (count && typeof revealBlocks === 'function') {
+    requestAnimationFrame(() => { try { revealBlocks(currentWorkspace()); } catch (e) { /* layout not ready */ } });
+  }
   return count;
 }
 

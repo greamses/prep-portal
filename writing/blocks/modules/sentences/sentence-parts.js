@@ -37,7 +37,7 @@
         .appendField(new Blockly.FieldDropdown([
           ['as typed', 'typed'],
           ['present', 'present'], ['past', 'past'], ['future', 'future'],
-          ['is …ing', 'continuous'], ['was …ing', 'past_continuous'], ['has …ed', 'perfect']
+          ['am/is/are …ing', 'continuous'], ['was/were …ing', 'past_continuous'], ['has/have …ed', 'perfect']
         ]), 'TENSE');
       this.appendValueInput('WORDS').setCheck('ENG_WORD');
       this.setInputsInline(true);

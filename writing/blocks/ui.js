@@ -35,6 +35,39 @@ function selectCat(idx, lang) {
   if (ws && ws.getToolbox()) ws.getToolbox().selectItemByPosition(idx);
 }
 
+function currentWorkspace() {
+  return currentLangMode === 'paragraphs' ? workspaceParagraphs
+    : currentLangMode === 'composition' ? workspaceComposition
+    : workspaceSentences;
+}
+
+/**
+ * The category rail is drawn OVER the left of the canvas, and Blockly counts
+ * that strip as visible. So blocks that arrive without the learner placing them
+ * (restored from a save, handed over from the Sentences canvas) can open half
+ * hidden behind it. When any block is under the rail or off screen, scroll so
+ * the blocks start just right of the rail. Blocks already in view don't move.
+ */
+function revealBlocks(ws) {
+  if (!ws || !ws.rendered || !ws.getTopBlocks(false).length) return;
+  const svg = ws.getParentSvg();
+  const svgBox = svg && svg.getBoundingClientRect();
+  if (!svgBox || !svgBox.width) return; // canvas hidden: try when it is shown
+  const rail = document.getElementById(`icon-sidebar-${currentLangMode}`);
+  const railBox = rail && !rail.classList.contains('hidden') ? rail.getBoundingClientRect() : null;
+  const covered = railBox ? Math.max(0, railBox.right - svgBox.left) : 0;
+  const box = ws.getBlocksBoundingBox();
+  const s = ws.scale;
+  const left = box.left * s + ws.scrollX;     // px from the canvas' left edge
+  const top = box.top * s + ws.scrollY;
+  const right = box.right * s + ws.scrollX;
+  const bottom = box.bottom * s + ws.scrollY;
+  const hidden = left < covered || top < 0 || right > svgBox.width || bottom > svgBox.height;
+  if (!hidden) return;
+  const pad = 24;
+  ws.scroll(covered + pad - box.left * s, pad - box.top * s);
+}
+
 function setLangMode(lang) {
   currentLangMode = lang;
   ['sentences', 'paragraphs', 'composition'].forEach(l => {
@@ -46,6 +79,8 @@ function setLangMode(lang) {
   if (lang === 'sentences' && workspaceSentences) Blockly.svgResize(workspaceSentences);
   if (lang === 'paragraphs' && workspaceParagraphs) Blockly.svgResize(workspaceParagraphs);
   if (lang === 'composition' && workspaceComposition) Blockly.svgResize(workspaceComposition);
+  // blocks handed over (or restored) while this canvas was hidden may sit under the rail
+  revealBlocks(currentWorkspace());
   
   if (activeTab === 'code') updateCode();
 }
