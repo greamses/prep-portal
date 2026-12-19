@@ -67,7 +67,7 @@ export function createAdventure(ui){
     if(mode!=="live")return;
     if(kind==="pack"){
       suspend("journal");
-      const notes=run.notes.map(i=>"Gate "+(i+1)+" - "+clue(episode.puzzles[i])).join("\n");
+      const notes=run.notes.map(i=>"Gate "+(i+1)+" - "+clue(episode.puzzles[i],code(run.seed,i),run.grade).replace(/<[^>]+>/g," ")).join("\n");
       ui.show("Field journal","<p>"+episode.note+"</p><p>"+(notes||"Search the brass chests to record clues.")+"</p><p class='small'>"+run.weapon+" · Guard · "+run.heals+" medicine"+(run.bow?" · "+run.arrows+(run.hero==="Ninja"?" stars":" arrows"):"")+(run.lantern?" · Lantern":"")+"<br>Shards carried · "+run.level+" / 4<br>Prisoners freed · "+run.freed.length+" / 7</p>",[["Return",resume,true]],episode.title);
     }else if(kind==="use")action?.();
     else if(kind==="stats")perf.toggle();
@@ -189,7 +189,7 @@ export function createAdventure(ui){
   // answer jams the lock for 5 s of the checkpoint clock and asks another.
   function unlockCoffer(item,seed=(run.seed^(item.id+1)*2654435761)>>>0,note=""){
     suspend("lock");
-    const q=question(seed);
+    const q=question(seed,run.grade);
     ui.show("A locked coffer",'<p class="small">Answer to spring the lock.</p>'+quizHTML(q)+'<small id="feedback" role="status">'+note+'</small>',[["Leave it",resume]],"Reasoning lock");
     bindQuiz($("panel"),q,()=>{item.unlocked=true;fx("latch");resume();loot(item)},()=>{
       fx("warn");
@@ -249,7 +249,7 @@ export function createAdventure(ui){
     const reward=run.hero==="Ninja"&&["Arrows","Archery supplies"].includes(item.reward)?"Steel stars":item.reward;
     if(item.id<world.gates.length){
       suspend("journal");
-      ui.show(reward,"<p>"+clue(episode.puzzles[item.id],code(run.seed,item.id))+"</p><p class='small'>Inscription copied into your journal.</p>",[["Take and continue",resume,true]],"Coffer opened");
+      ui.show(reward,"<p>"+clue(episode.puzzles[item.id],code(run.seed,item.id),run.grade)+"</p><p class='small'>Inscription copied into your journal.</p>",[["Take and continue",resume,true]],"Coffer opened");
     }else notify("Found "+reward);
   }
   function guideName(){return run.hero==="Medea"?"Erika":"Medea"}
@@ -341,7 +341,7 @@ export function createAdventure(ui){
     suspend("puzzle");fx("clang");
     puzzleAt=performance.now();
     const trial={
-      medusa:index===gazeGate,number:index+1,total:world.gates.length,display:world.timer.display,
+      medusa:index===gazeGate,grade:run.grade,number:index+1,total:world.gates.length,display:world.timer.display,
       expired:puzzleExpired,left:()=>attempts-run.misses,
       miss(){
         if(++run.misses>=attempts){condemn(false);return true}

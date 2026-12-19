@@ -59,12 +59,20 @@ function chooseHero(run){
     ["Maria","Maria","Sword combos","Sword"],
     ["Ninja","Ninja","Stars & swift rolls","Steel stars"]
   ];
+  // The grade band sets how much help the gates and locks give.
+  run.grade=run.grade||book.grade||"senior";
+  const bands=[["junior","Grades 3–5","The note gives the answer"],["middle","Grades 6–8","The note explains the rule"],["senior","Grades 9–12","Cryptic notes and harder locks"]];
+  const grades='<fieldset class="grades"><legend>Who is playing?</legend>'+bands.map(([id,label,hint])=>'<button type="button" data-grade="'+id+'" aria-pressed="'+(run.grade===id)+'">'+label+'<small>'+hint+'</small></button>').join("")+'</fieldset>';
   const portraits=cast.map(([id,title,role])=>'<button data-hero="'+id+'"><img src="/home/games/maze/adventure/scans/'+id+'.jpg" alt="">'+title+'<small>'+role+'</small></button>').join("");
-  show("Choose your survivor",'<div class="survivors">'+portraits+'</div>',[["Back",home]],"The escape");
+  show("Choose your survivor",grades+'<div class="survivors">'+portraits+'</div>',[["Back",home]],"The escape");
+  for(const g of $("panel").querySelectorAll("[data-grade]"))g.onclick=()=>{
+    run.grade=book.grade=g.dataset.grade;saveBook(book);
+    for(const o of $("panel").querySelectorAll("[data-grade]"))o.setAttribute("aria-pressed",String(o===g));
+  };
   for(const b of $("panel").querySelectorAll("[data-hero]")){
     const hero=b.dataset.hero;
     b.classList.toggle("chosen",run.hero===hero);
-    b.onclick=()=>intro({...run,hero,bow:hero==="Erika"||hero==="Ninja",weapon:cast.find(c=>c[0]===hero)[3]});
+    b.onclick=()=>intro({...run,grade:run.grade,hero,bow:hero==="Erika"||hero==="Ninja",weapon:cast.find(c=>c[0]===hero)[3]});
   }
 }
 function tale(text,run){return run.hero==="Medea"?text.replaceAll("Medea","Erika"):text}
@@ -133,7 +141,7 @@ function checkpoint(run){
 function complete(run){
   const c=chapters[run.level];
   if(run.level<4){
-    const next=fresh(run.level+1);
+    const next={...fresh(run.level+1),grade:run.grade};
     next.freed=run.freed.slice();
     next.hero=run.hero;next.bow=run.bow;
     next.heals=Math.max(2,run.heals);next.lantern=run.lantern;

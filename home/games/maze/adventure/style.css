@@ -275,3 +275,34 @@ body{position:fixed;inset:0}
 }
 
 #panel:has(.survivors) .survivors img{object-position:center 31%}
+
+/* Reasoning lock card: an exam sheet pinned over the device. */
+.qr-sheet{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:clamp(8px,2dvh,22px) clamp(8px,2vw,28px);background:radial-gradient(ellipse at center,#0b0704c4 30%,#050302ee);overflow:auto}
+.lockplate.exam{width:min(100%,640px);padding:0;text-align:left;background:#fbf3df;border:0;border-radius:0;box-shadow:0 0 0 2px #24170b,0 0 0 8px #8a6234,0 0 0 10px #2a1806,0 18px 40px #000;color:#24170b}
+.lockplate.exam::before,.lockplate.exam::after{display:none}
+.lockplate.exam header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:8px 14px;background:#24170b;color:#f3dca6;font:700 clamp(10px,1.9dvh,13px)/1 Cinzel,Georgia,serif;letter-spacing:.16em;text-transform:uppercase}
+.lockplate.exam header em{font-style:normal;letter-spacing:.08em;color:#d8b36c}
+.lockplate.exam .qr{margin:0;padding:clamp(8px,1.8dvh,14px) 16px 4px;font:700 clamp(14px,2.7dvh,19px)/1.35 Georgia,serif;color:#24170b;text-shadow:none;background:none}
+.lockplate.exam .qr-fig{display:block;width:calc(100% - 28px);max-height:38dvh;margin:6px 14px 10px;box-shadow:none;border:1px solid #d8c69c}
+.lockplate.exam .qr-choices{grid-template-columns:repeat(4,1fr);gap:8px;padding:0 14px 14px}
+.lockplate.exam .qr-choices button{display:flex;align-items:center;justify-content:center;gap:10px;padding:10px 6px;background:#fff;color:#24170b;box-shadow:inset 0 0 0 2px #24170b;font:700 clamp(15px,2.9dvh,20px)/1 Georgia,serif}
+.lockplate.exam .qr-choices button b{display:grid;place-items:center;width:1.5em;height:1.5em;border-radius:50%;background:#24170b;color:#f3dca6;font:700 .62em/1 Cinzel,Georgia,serif}
+.lockplate.exam .qr-choices button:hover,.lockplate.exam .qr-choices button:focus-visible{background:#f6e2b4;filter:none}
+.qr-feedback{font:700 clamp(12px,2.4dvh,15px)/1.3 Georgia,serif;color:#ff9a70;text-shadow:0 2px 3px #000}
+.etch-copy{display:block;margin-top:8px;padding:6px 8px;background:#2a1806;color:#f3dca6;font:700 .95em/1.2 Georgia,serif;letter-spacing:.12em;text-align:center}
+@media(max-height:430px){.lockplate.exam .qr{font-size:12px;padding:5px 10px 0}.lockplate.exam .qr-fig{max-height:44dvh;margin:4px 10px 6px;width:calc(100% - 20px)}.lockplate.exam .qr-choices{padding:0 10px 8px;gap:5px}.lockplate.exam .qr-choices button{padding:5px 2px;font-size:13px}.lockplate.exam header{padding:5px 10px}}
+#veil:not(.gate) .lockplate.exam{margin:6px auto}
+
+/* Door handle: the backplate stays put, the brass lever turns down. */
+.lever{width:clamp(76px,12vw,140px)}
+.lever svg{width:100%;max-height:30dvh;filter:none;transform:none!important}
+.lever .grip{transform-origin:56px 96px;transition:transform .28s cubic-bezier(.3,1.6,.5,1)}
+.lever:hover .grip,.lever:focus-visible .grip{transform:rotate(9deg)}
+.lever:active .grip{transform:rotate(38deg);transition-duration:.12s}
+
+/* Grade band picker on the survivor screen. */
+.grades{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 14px;padding:0;border:0}
+.grades legend{padding:0 0 6px;font:700 12px/1 Cinzel,Georgia,serif;letter-spacing:.16em;text-transform:uppercase;opacity:.8}
+.grades button{display:flex;flex-direction:column;gap:4px;min-width:0;padding:10px 8px;font-size:clamp(13px,2.6vw,16px)}
+.grades button small{font-size:.72em;opacity:.75;text-transform:none;letter-spacing:0}
+.grades button[aria-pressed="true"]{outline:3px solid #ffda8a;outline-offset:-3px;background:#3a2410}
