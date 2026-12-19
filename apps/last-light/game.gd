@@ -27,6 +27,12 @@ var testing=false
 var turn_delta=0.0
 
 func _ready():
+	var updated=false
+	if OS.has_feature("android") and not testing:
+		var updates=preload("res://updates.gd").new()
+		add_child(updates)
+		updated=updates.mount()
+		updates.check()
 	data=Story.read(Story.DATA)
 	ui=Screen.new()
 	add_child(ui)
@@ -34,6 +40,7 @@ func _ready():
 	if not (book is Dictionary and book.has("run") and book.run is Dictionary and book.run.has("seed")):
 		book={"grade":"junior","unlocked":0,"run":{},"endings":[]}
 	title()
+	if updated: ui.text("Content updated",568,610,620,40,21,ui.GOLD)
 
 func change(state):
 	mode=state

@@ -8,6 +8,7 @@ permissions:
   contents: read
 env:
   GODOT_VERSION: "4.4.1"
+  CONTENT_VERSION: "1"
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -63,11 +64,18 @@ jobs:
           "$G" --headless --audio-driver Dummy -s res://tests/run_tests.gd 2>&1 | tee "$RUNNER_TEMP/checks"
           grep -q 'PASS 12000 questions, 9000 gate solutions' "$RUNNER_TEMP/checks"
           ! grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/checks" || exit 1
+      - name: Package story data and check update recovery
+        working-directory: apps/last-light
+        run: |
+          set -eo pipefail
+          timeout 30 "$G" --headless --audio-driver Dummy -s res://tests/pack.gd 2>&1 | tee "$RUNNER_TEMP/pack"
+          grep -q 'Pack integrity, mount and fallback passed' "$RUNNER_TEMP/pack"
+          ! grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/pack" || exit 1
       - name: Import resources and exercise gameplay
         working-directory: apps/last-light
         run: |
           set -eo pipefail
-          xvfb-run -a "$G" --rendering-method gl_compatibility --audio-driver Dummy --import 2>&1 | tee "$RUNNER_TEMP/import"
+          xvfb-run -a "$G" --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --import 2>&1 | tee "$RUNNER_TEMP/import"
           timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" "$G" --rendering-method gl_compatibility --audio-driver Dummy -s res://tests/play.gd 2>&1 | tee "$RUNNER_TEMP/play"
           grep -q 'Chapter smoke test passed' "$RUNNER_TEMP/play"
           ! grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/import" "$RUNNER_TEMP/play" || exit 1
@@ -82,5 +90,7 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/last-light-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging build/last-light-debug.apk | grep -E "sdkVersion|targetSdkVersion|native-code|^package:"
           unzip -p build/last-light-debug.apk assets/content/story.json | cmp - content/story.json
+      - uses: actions/upload-artifact@v4
+        with: {name: last-light-content, path: apps/last-light/build/updates/, if-no-files-found: error}
       - uses: actions/upload-artifact@v4
         with: {name: last-light-debug-apk, path: apps/last-light/build/last-light-debug.apk, if-no-files-found: error}

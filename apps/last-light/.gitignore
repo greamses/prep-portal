@@ -6,3 +6,4 @@ tests/oracle.ndjson
 *.keystore
 *.jks
 *.apk
+*.pck
