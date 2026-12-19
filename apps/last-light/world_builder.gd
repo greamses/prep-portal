@@ -246,9 +246,15 @@ func coffer(i,opened):
 
 # Size a Mixamo rig to h metres with its feet on the floor. Measured from
 # the skeleton's rest pose, so armatures scaled by 0.01 size correctly too.
+# Godot renames "mixamorig:Hips" on import, so match bones by their ending.
+static func bone(skeleton,ending):
+	for i in skeleton.get_bone_count():
+		if skeleton.get_bone_name(i).ends_with(ending): return i
+	return -1
+
 static func fit(rig,h):
 	var skeleton=rig.find_children("*","Skeleton3D",true,false)
-	var top=-1 if skeleton.is_empty() else skeleton[0].find_bone("mixamorig:HeadTop_End")
+	var top=-1 if skeleton.is_empty() else bone(skeleton[0],"HeadTop_End")
 	if top<0:
 		var visual=rig.find_children("*","MeshInstance3D",true,false)[0]
 		var bounds=visual.transform*visual.get_aabb()
@@ -264,8 +270,8 @@ static func fit(rig,h):
 		n=n.get_parent()
 	var head=(chain*bones.get_bone_global_rest(top).origin).y
 	var feet=head
-	for bone in ["mixamorig:LeftToe_End","mixamorig:RightToe_End","mixamorig:LeftFoot","mixamorig:RightFoot"]:
-		var i=bones.find_bone(bone)
+	for part in ["LeftToe_End","RightToe_End","LeftFoot","RightFoot"]:
+		var i=bone(bones,part)
 		if i>=0: feet=minf(feet,(chain*bones.get_bone_global_rest(i).origin).y)
 	var factor=h/maxf(0.0001,head-feet)
 	rig.scale*=factor
