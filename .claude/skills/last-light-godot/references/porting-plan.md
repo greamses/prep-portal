@@ -41,13 +41,32 @@ code. Keep scenes small and readable.
 
 ## Status
 
-- 2026-12-19: Milestone 1 in validation on grammar-cups-editing. Godot 4.4.1
-  project in apps/last-light, Android debug workflow in .github/workflows.
-  Logic checks passed in https://github.com/greamses/prep-portal/actions/runs/50475669747.
-  Chapter 1 uses Ninja, Iria and Anwen. Gameplay tests and APK export are
-  the next CI checks. Preserve the live web game and keep native content
-  under content/ for milestone 3 updates.
-
-- 2026-12-19: handover written. Nothing in Godot yet. Web game complete and
-  deployed (commit "Vary the maze reasoning locks, lengthen the talks and
-  sharpen phone graphics").
+- 2026-12-19 — Milestone 1 built on `grammar-cups-editing` at 7c51c727.
+  [Download the debug APK (ZIP)](https://github.com/greamses/prep-portal/actions/runs/50486291952/artifacts/17309171952)
+  from [the GitHub Actions run](https://github.com/greamses/prep-portal/actions/runs/50486291952).
+  The run also includes gameplay previews and the version 1 data pack.
+- `apps/last-light/` contains the native Godot 4.4.1 project and is excluded
+  from Vercel. Chapter 1 uses Ninja, Iria and Anwen. The 10 devices, grade
+  bands, face conversations, story decisions, rescues, checkpoint restore
+  and timeout reshuffles are in place. No website changes or local SDK.
+- CI passed the GDScript ports of both web checks. Coverage includes 500
+  layouts and reshuffles, clocks, conversations, 12,000 reasoning questions
+  and 9,000 gate solutions. The virtual display test uses simulated input
+  and jumps between gates to exercise the chapter, including save/reload.
+  The APK signature, launcher, permissions and packaged story data were
+  checked separately. CI runs Godot Mobile with software Vulkan. The editor
+  logged a render-thread finalize error at import shutdown. The separate
+  gameplay process and export passed. Check this again on engine upgrade.
+- CI generates `last-light-content` from `content/story.json`. For a future
+  story update, increment CONTENT_VERSION in the workflow. Publish the PCK
+  first, then manifest.json at https://www.prepportal.com.ng/apps/last-light/updates/
+  using a separate hosting route since the project is excluded from Vercel.
+  The Android client checks on launch and mounts verified updates on the
+  following launch. Pack integrity, mounting and fallback passed CI. The
+  endpoint is not published yet. Asset packs and live rollout remain for
+  milestone 3. Keep the release key in GitHub secrets when needed.
+- Next, play-test touch input, visual quality and frame rate on an ARM64
+  phone. The CI Gradle build targets API 34 and requires Android 8+ (API
+  26). Each run has a fresh debug key, so replacing debug builds
+  may require an uninstall which clears the local checkpoint. Continue with
+  milestone 2 for the other chapters, heroes, combat, hazards and audio.
