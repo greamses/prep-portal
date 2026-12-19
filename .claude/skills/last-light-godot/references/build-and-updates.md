@@ -1,5 +1,27 @@
 # Cloud build and in-app updates
 
+## How updates work now (2026-12-19, shell BUILD 3, live)
+
+- `boot.gd` is the main scene. It mounts the newest verified pack, then
+  loads `world.tscn`, so a pack replaces scripts, scenes, puzzles, models
+  and textures. Only `boot.gd` and `updates.gd` are fixed in the APK.
+- Every Android CI build exports the whole game as `content-<run>.pck`
+  plus `manifest.json` (artifact `last-light-content`) and stamps
+  `BUNDLED=<run>` into the APK so new installs don't re-download.
+- To ship to players: set `.github/last-light-preview.json` to a green
+  run (run id, full commit, new version) and push. `last-light-preview.yml`
+  creates the versioned APK prerelease and refreshes the rolling release
+  `last-light-updates` (pack first, then manifest, then
+  `The-Last-Light.apk`). Installed apps download the pack on launch and
+  apply it next launch. The site link `/downloads/last-light.apk`
+  redirects to the rolling APK, so no site deploy is needed.
+- Bump `BUILD` in `updates.gd` only for changes a pack cannot carry
+  (boot.gd, updates.gd, engine version, permissions, plugins, Android
+  manifest). Packs then carry `min_app` = new BUILD and older apps show
+  "Get the new app" on the title screen.
+- Installs of 0.1.0 and 0.2.0 have the old updater and must reinstall once.
+
+
 ## Build the APK on GitHub Actions (never locally)
 
 Repo: `github.com/greamses/prep-portal` (use `gh`). Template:
