@@ -1,0 +1,8 @@
+.godot/
+build/
+tests/oracle.ndjson
+*.uid
+*.import
+*.keystore
+*.jks
+*.apk

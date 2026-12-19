@@ -1,0 +1,833 @@
+{
+  "chapters": [
+    {
+      "title": "The Awakening",
+      "theme": "dungeon",
+      "size": 23,
+      "color": "#ec8a42",
+      "line": "You wake with ash on your tongue. Across the cell a woman strikes a match.\n\n“Medea,” she says. “You kept the keys. I kept the light. Do you remember which of us opened the door?”",
+      "note": "A tally cut into the gaoler’s desk reads seven prisoners, eight bowls. Someone was feeding the guards’ shadows.",
+      "revelation": "The first shard fits a scar in your palm. In its reflection you see your own hand turning a key.",
+      "puzzles": [
+        "clock",
+        "skulls",
+        "scales",
+        "bells",
+        "mirrors",
+        "statues",
+        "stones",
+        "gears",
+        "painting",
+        "key"
+      ],
+      "hunters": [
+        "yaku",
+        "ghoul"
+      ],
+      "fragment": "Ember",
+      "weapon": "Archery supplies",
+      "trap": "spikes"
+    },
+    {
+      "title": "The Forgotten Grounds",
+      "theme": "grass",
+      "size": 27,
+      "color": "#f5ce72",
+      "line": "The last house still has a roof. There is bread on its table and grass growing through the plates. A small bell rings from the empty well.",
+      "note": "An eviction notice bears your signature. You ordered every family out before the seventh bell.",
+      "revelation": "Inside the second shard, the village is alive. The families escaped because you stayed behind.",
+      "puzzles": [
+        "scales",
+        "bells",
+        "mirrors",
+        "statues",
+        "stones",
+        "gears",
+        "painting",
+        "key",
+        "clock",
+        "skulls"
+      ],
+      "hunters": [
+        "parasite",
+        "vampire"
+      ],
+      "fragment": "Dawn",
+      "weapon": "Archery supplies",
+      "trap": "blades"
+    },
+    {
+      "title": "The Whispering Woods",
+      "theme": "forest",
+      "size": 29,
+      "color": "#86ddaa",
+      "line": "Something in the trees calls you by your old name. Medea runs toward the voice. A gate closes between you. Find the first seal to free her.",
+      "note": "A child carved two names in a tree. Yours is worn smooth. The other is Medea’s.",
+      "revelation": "“I am your sister,” Medea whispers. “You made me promise to take your memory if the ritual failed.”",
+      "puzzles": [
+        "mirrors",
+        "statues",
+        "stones",
+        "gears",
+        "painting",
+        "key",
+        "clock",
+        "skulls",
+        "scales",
+        "bells"
+      ],
+      "hunters": [
+        "mutant",
+        "ghoul"
+      ],
+      "fragment": "Thorn",
+      "weapon": "Archery supplies",
+      "trap": "thorns"
+    },
+    {
+      "title": "The Frozen Kingdom",
+      "theme": "ice",
+      "size": 33,
+      "color": "#94deff",
+      "line": "A procession of frozen guards points toward the citadel. Each wears your face. Beneath the ice, seven heartbeats sound as one.",
+      "note": "The old pact demanded a living keeper. The first keeper tried to divide his suffering between seven prisoners.",
+      "revelation": "The fourth shard shows Medea breaking the seals to save you. Now the prisoners wear the shapes of their worst fears.",
+      "puzzles": [
+        "stones",
+        "gears",
+        "painting",
+        "key",
+        "clock",
+        "skulls",
+        "scales",
+        "bells",
+        "mirrors",
+        "statues"
+      ],
+      "hunters": [
+        "warrok",
+        "vampire"
+      ],
+      "fragment": "Frost",
+      "weapon": "Archery supplies",
+      "trap": "frost"
+    },
+    {
+      "title": "The Last Light",
+      "theme": "keep",
+      "size": 35,
+      "color": "#ff6042",
+      "line": "The four shards cast a single shadow. Behind the shattered throne waits the first keeper, wearing the crown you refused. Defeat him and decide who will carry the light.",
+      "note": "A sentence survives on the throne. A keeper who shares the flame can end the pact, but the fortress and all its memories will burn.",
+      "revelation": "The keeper falls. Medea opens her hand. The four fragments hover between you.",
+      "puzzles": [
+        "painting",
+        "key",
+        "clock",
+        "skulls",
+        "scales",
+        "bells",
+        "mirrors",
+        "statues",
+        "stones",
+        "gears"
+      ],
+      "hunters": [
+        "pumpkin",
+        "warrok"
+      ],
+      "fragment": "Crown",
+      "weapon": "Archery supplies",
+      "trap": "fire"
+    }
+  ],
+  "endings": [
+    [
+      "Break the pact",
+      "At dawn, two strangers emerge from the ruins. You cannot recall her name. She takes your hand and, together, you walk toward the village."
+    ],
+    [
+      "Keep the flame",
+      "You take the crown. The prisoners you led to daylight are free. Every winter Medea returns with two bowls of soup, and you remember everything."
+    ]
+  ],
+  "accounts": [
+    [
+      [
+        "The eighth bowl",
+        [
+          [
+            "you",
+            "I counted seven prisoners, but eight suppers went through the hatch."
+          ],
+          [
+            "her",
+            "You counted well. I watched that hatch for nine nights from the drain."
+          ],
+          [
+            "you",
+            "Did the gaoler take the extra bowl for himself?"
+          ],
+          [
+            "her",
+            "The gaoler never ate. He only carried the lamp and stood beside the hatch."
+          ],
+          [
+            "you",
+            "Then who emptied the eighth bowl?"
+          ],
+          [
+            "her",
+            "When he lifted his hand, his shadow kept eating. It only fed while the lamp was lit."
+          ],
+          [
+            "you",
+            "So the eighth mouth isn’t a prisoner at all."
+          ],
+          [
+            "her",
+            "No. And locking the hatch changes nothing. The bowls always went in through the bars."
+          ]
+        ],
+        "A hand and its shadow reach for the last bowl. Which act will starve the thing that fed in the cells?",
+        [
+          "Snuff out the lamp",
+          "Bind the gaoler’s hands",
+          "Lock the hatch"
+        ],
+        "In the dark the eighth mouth disappears.",
+        "When he lifted his hand, his shadow kept eating. It only fed while the lamp was lit."
+      ],
+      [
+        "The false seal",
+        [
+          [
+            "you",
+            "I found our key in the ashes. How can it be hanging on his belt?"
+          ],
+          [
+            "her",
+            "Two keys with one shape. One of them is a lie."
+          ],
+          [
+            "you",
+            "They look the same to me. Same teeth, same ring."
+          ],
+          [
+            "her",
+            "I made ours from the chapel bell. Even a light tap made it sing."
+          ],
+          [
+            "you",
+            "And the one on his belt?"
+          ],
+          [
+            "her",
+            "The keeper casts his copies in wax. They take a thumbprint and stay warm long after the mould."
+          ],
+          [
+            "you",
+            "In the dark I won’t be able to see the difference."
+          ],
+          [
+            "her",
+            "Then don’t look. Listen."
+          ]
+        ],
+        "Three keys lie in the dark. Which do you carry to the lock?",
+        [
+          "The one that rings against the chain",
+          "The one that takes a thumbprint",
+          "The one still warm from the mould"
+        ],
+        "A sliver of bell metal fits the scar in your palm.",
+        "I made ours from the chapel bell. Even a light tap made it sing."
+      ]
+    ],
+    [
+      [
+        "The warning",
+        [
+          [
+            "you",
+            "The villagers say our family signed the eviction order. Is that true?"
+          ],
+          [
+            "her",
+            "It’s true. Father’s seal is on it, and mine beside it."
+          ],
+          [
+            "you",
+            "Then they have every right to hate us."
+          ],
+          [
+            "her",
+            "Read the margin before you judge. The chapel did want that land, but that isn’t why we signed."
+          ],
+          [
+            "you",
+            "There are bell times written here. Six… and seven."
+          ],
+          [
+            "her",
+            "The last cart crossed at six bells. At seven, the river swallowed the bridge."
+          ],
+          [
+            "you",
+            "So every family got out in time."
+          ],
+          [
+            "her",
+            "Every one. The carts never came back, because there was nothing left to come back to."
+          ]
+        ],
+        "A villager accuses you of driving families out for their land. What evidence best explains the order?",
+        [
+          "The evacuation ended just before the flood",
+          "The land belonged to the chapel",
+          "The carts returned at seven bells"
+        ],
+        "The witness lowers his torch. He remembers the river.",
+        "The last cart crossed at six bells. At seven, the river swallowed the bridge."
+      ],
+      [
+        "The well",
+        [
+          [
+            "you",
+            "The bell below us rang every time I spoke. Is someone alive down there?"
+          ],
+          [
+            "her",
+            "That’s what I thought too. I lowered a lamp on a rope."
+          ],
+          [
+            "you",
+            "What did you see?"
+          ],
+          [
+            "her",
+            "No rope, no clapper. Just a bronze pipe running beneath the chapel floor."
+          ],
+          [
+            "you",
+            "Then the bell rope…"
+          ],
+          [
+            "her",
+            "Hadn’t moved in years. The bucket was dry and full of dust."
+          ],
+          [
+            "you",
+            "Where does the pipe go?"
+          ],
+          [
+            "her",
+            "I couldn’t follow it. It runs under the stones toward the altar."
+          ]
+        ],
+        "A child calls from the well. Where would you look for the speaker?",
+        [
+          "At the other end of the chapel pipe",
+          "Inside the bucket",
+          "On the bell rope"
+        ],
+        "You find a speaking tube. A small hand slips you a map.",
+        "No rope, no clapper. Just a bronze pipe running beneath the chapel floor."
+      ]
+    ],
+    [
+      [
+        "The borrowed voice",
+        [
+          [
+            "you",
+            "I heard you call my name twice in the wood."
+          ],
+          [
+            "her",
+            "That wasn’t me. I had no voice behind that seal."
+          ],
+          [
+            "you",
+            "It sounded exactly like you. It even laughed like you."
+          ],
+          [
+            "her",
+            "Listen to the trees. They give back only the last words they heard."
+          ],
+          [
+            "you",
+            "So it can only copy what someone has already said."
+          ],
+          [
+            "her",
+            "Yes. Shouting louder just gives it more to copy."
+          ],
+          [
+            "you",
+            "The searchers before us followed the loudest voice."
+          ],
+          [
+            "her",
+            "And none of them came back."
+          ]
+        ],
+        "Two voices claim to be your sister. Which test could expose the imitation?",
+        [
+          "Ask for a detail neither voice has heard today",
+          "Shout her name again",
+          "Follow the loudest reply"
+        ],
+        "One voice tells you about the key. The other repeats your question.",
+        "Listen to the trees. They give back only the last words they heard."
+      ],
+      [
+        "The bargain",
+        [
+          [
+            "you",
+            "My name has worn away from the bark. Did you do that?"
+          ],
+          [
+            "her",
+            "No. I did something worse. I made a pact with the tree."
+          ],
+          [
+            "you",
+            "What kind of pact?"
+          ],
+          [
+            "her",
+            "I promised to take one memory each time the pact failed. Every time, a letter vanished beside my name."
+          ],
+          [
+            "you",
+            "Can the keeper give the letters back?"
+          ],
+          [
+            "her",
+            "He has never given anything back. He only takes."
+          ],
+          [
+            "you",
+            "How many letters are left?"
+          ],
+          [
+            "her",
+            "Count them while you can. When the next one falls, you’ll know."
+          ]
+        ],
+        "A fresh letter flakes off the tree. What has just happened?",
+        [
+          "Another attempt failed",
+          "The keeper restored a memory",
+          "Your sister broke her promise"
+        ],
+        "You tie a thread around your finger before the forgetting begins.",
+        "I promised to take one memory each time the pact failed. Every time, a letter vanished beside my name."
+      ]
+    ],
+    [
+      [
+        "The watch",
+        [
+          [
+            "you",
+            "Seven suits of armour. Why do their hearts beat together?"
+          ],
+          [
+            "her",
+            "Because they share one heart. I tested it."
+          ],
+          [
+            "you",
+            "How?"
+          ],
+          [
+            "her",
+            "I held a flame to one breastplate. All seven hearts raced. The keeper divided a single pain among them."
+          ],
+          [
+            "you",
+            "So if I strike one guard…"
+          ],
+          [
+            "her",
+            "All seven feel it. So do the captives chained to them."
+          ],
+          [
+            "you",
+            "Then we can’t fight our way up the stairs."
+          ],
+          [
+            "her",
+            "Lead them. Don’t wound them."
+          ]
+        ],
+        "One guard blocks the stairs. Which choice protects the captives?",
+        [
+          "Draw it away unharmed",
+          "Strike its heart",
+          "Heat another guard’s armour"
+        ],
+        "All seven pulses settle.",
+        "I held a flame to one breastplate. All seven hearts raced. The keeper divided a single pain among them."
+      ],
+      [
+        "The thaw",
+        [
+          [
+            "you",
+            "The fire melted every footprint except the keeper’s."
+          ],
+          [
+            "her",
+            "Because his weren’t made in snow. Look closer."
+          ],
+          [
+            "you",
+            "They shine. Like ice."
+          ],
+          [
+            "her",
+            "Glass. He laid them from the hall to the lake, then came back barefoot across the snow."
+          ],
+          [
+            "you",
+            "So the glass trail is a lie."
+          ],
+          [
+            "her",
+            "The glass trail is bait. And the fire took the first tracks too, so they tell us nothing."
+          ],
+          [
+            "you",
+            "Then the real trail is the one nobody was meant to see."
+          ],
+          [
+            "her",
+            "And it leads away from the lake."
+          ]
+        ],
+        "Two trails lead out of the hall. Which could reveal where the keeper actually went after the lake?",
+        [
+          "Bare prints coming back inland",
+          "Glass prints pointing to the shore",
+          "The first tracks that melted"
+        ],
+        "A bare heel has left a little blood beside a hidden stair.",
+        "Glass. He laid them from the hall to the lake, then came back barefoot across the snow."
+      ]
+    ],
+    [
+      [
+        "The crown",
+        [
+          [
+            "you",
+            "He offered me the crown once. I thought it would free them."
+          ],
+          [
+            "her",
+            "He offered it to me too. I read the rim first."
+          ],
+          [
+            "you",
+            "What does it say?"
+          ],
+          [
+            "her",
+            "The words on the rim promised only that the wearer would replace him. The promise of freedom was scratched in later."
+          ],
+          [
+            "you",
+            "Scratched in by whom?"
+          ],
+          [
+            "her",
+            "By him, with a nail. The old letters are cut deep. The new ones barely mark the gold."
+          ],
+          [
+            "you",
+            "Then which words do I believe?"
+          ],
+          [
+            "her",
+            "The deep ones. They were there before he needed you."
+          ]
+        ],
+        "The keeper offers to step down. Which promise does the original inscription support?",
+        [
+          "You would take his place",
+          "The prisoners would go free",
+          "The pact would end"
+        ],
+        "You leave the crown on the step. His smile fades.",
+        "The words on the rim promised only that the wearer would replace him. The promise of freedom was scratched in later."
+      ],
+      [
+        "The price",
+        [
+          [
+            "you",
+            "I read the last sentence under the throne. The flame can be shared."
+          ],
+          [
+            "her",
+            "Then the pact ends."
+          ],
+          [
+            "you",
+            "That’s good news, isn’t it?"
+          ],
+          [
+            "her",
+            "Not all of it. The fortress burns with every memory kept here. Even the memory of us."
+          ],
+          [
+            "you",
+            "Even the memory of you?"
+          ],
+          [
+            "her",
+            "Every summer at the river. Every name we learned together. The village would thaw, but we might pass on the road like strangers."
+          ],
+          [
+            "you",
+            "I won’t forget you."
+          ],
+          [
+            "her",
+            "The fire doesn’t ask."
+          ]
+        ],
+        "If you want to recognise your sister tomorrow, which cost must you weigh before sharing the flame?",
+        [
+          "Losing the memory of her",
+          "Restoring the keeper’s crown",
+          "Freezing the village again"
+        ],
+        "You hold her hand a little longer.",
+        "Not all of it. The fortress burns with every memory kept here. Even the memory of us."
+      ]
+    ]
+  ],
+  "riddles": [
+    [
+      "I am born when you speak. I can answer you, but never with a new word.",
+      "An echo",
+      "A letter",
+      "A thought"
+    ],
+    [
+      "I carry the whole village across the river. My feet stay planted on both banks.",
+      "A bridge",
+      "A ferry",
+      "A road sign"
+    ],
+    [
+      "The more of me you take along this trail, the more of me you leave behind.",
+      "Footsteps",
+      "Firewood",
+      "Time"
+    ],
+    [
+      "I hang like a blade where roofs meet the sky. The warmth that made my first drop will be my undoing.",
+      "An icicle",
+      "A stalactite",
+      "A sword"
+    ],
+    [
+      "I make two of one flame. Break me and a hundred fires may appear. I give no heat.",
+      "A mirror",
+      "A torch",
+      "A hearth"
+    ]
+  ],
+  "roster": [
+    [
+      0,
+      1
+    ],
+    [
+      2
+    ],
+    [
+      3,
+      4
+    ],
+    [
+      5
+    ],
+    [
+      6
+    ]
+  ],
+  "inmates": [
+    [
+      "Iria",
+      "My hands built these locks. I thought they would keep the dead outside.",
+      "Who holds the keys?",
+      "No one. Find the tiny marks on the brass with your glass. The coffers teach you how to read them."
+    ],
+    [
+      "Anwen",
+      "My sister rang the fifth bell. I watched her turn to stone.",
+      "What did she see?",
+      "At the fifth gate, a woman with serpents in her hair. There were statues on our side. None beyond it."
+    ],
+    [
+      "Sela",
+      "The village well went dry when the keeper came. Then we heard claws below.",
+      "How do we fight them?",
+      "My spear splintered against its shell. By the time I found another, the stinger had come down twice."
+    ],
+    [
+      "Nell",
+      "The trees have been calling in my mother's voice. I know she is gone.",
+      "Which way is safe?",
+      "The paths moved in the night. Only the blue marks were still where I remembered them."
+    ],
+    [
+      "Hester",
+      "I kept the lamps burning until the last of the oil froze.",
+      "What is in the lantern?",
+      "Light that stuns a hunter. Save it for a narrow passage."
+    ],
+    [
+      "Vera",
+      "They made me count every heartbeat beneath this ice. I heard yours twice.",
+      "Twice?",
+      "Your sister gave up half her life to keep you here. Bring her out with you."
+    ],
+    [
+      "Ada",
+      "The keeper said you would come back wearing his crown.",
+      "What did you tell him?",
+      "That you have two hands. One for your sister and one to break the crown."
+    ]
+  ],
+  "icons": [
+    "☾",
+    "✦",
+    "♛",
+    "☀",
+    "♜",
+    "♠"
+  ],
+  "dirs": [
+    "↑",
+    "→",
+    "↓",
+    "←"
+  ],
+  "names": [
+    "Ivory",
+    "Bronze",
+    "Jade",
+    "Ash"
+  ],
+  "romans": [
+    "XII",
+    "I",
+    "II",
+    "III",
+    "IV",
+    "V",
+    "VI",
+    "VII",
+    "VIII",
+    "IX",
+    "X",
+    "XI"
+  ],
+  "titles": {
+    "clock": "The last hour",
+    "skulls": "The three skulls",
+    "scales": "The ferryman’s scales",
+    "bells": "The drowned choir",
+    "mirrors": "Moonlight",
+    "statues": "The silent watch",
+    "stones": "Bloodstone",
+    "gears": "The frozen gears",
+    "painting": "The buried portrait",
+    "key": "The broken key"
+  },
+  "rules": {
+    "clock": "The strip shows when the bell rang. Set the hands 1 hour 35 minutes earlier.",
+    "skulls": "Each emblem on the strip sits one place before the right one on the rack, which loops round. Press the emblem that comes next.",
+    "scales": "Use three weights. The first one you place counts twice. Make the pan match the goal.",
+    "bells": "The strip gives the bells’ first letters in reverse. Ring them starting from the last letter.",
+    "mirrors": "Each lever also turns the next mirror. Work from lever I to IV until the beam reaches the star.",
+    "statues": "Each angle is a guard’s bearing before a quarter turn. Add 90° clockwise. 0° is north.",
+    "stones": "The strip lists the weight of each stone in rack order. Set the four lightest, lightest first.",
+    "gears": "Each mark must point the opposite way to its letter (N is up). A turned wheel also turns its right-hand neighbour back one step.",
+    "painting": "The numbers under the lantern are written backwards. Set the dials in the reverse order.",
+    "key": "Join the pieces in the loop Bow → Shaft → Bit, starting from the piece on the strip. Turn each tooth to face opposite its arrow."
+  },
+  "cryptic": {
+    "clock": "The bell tolled an hour and thirty-five minutes after his last breath. The hands stopped when he died.",
+    "skulls": "Each witness named the emblem just before the one they saw. The rack forms a circle.",
+    "scales": "Three weights paid the ferryman. The first left its mark twice as far from the pivot as the others.",
+    "bells": "The cavern returns five voices, the last first. A single initial survives for each echo.",
+    "mirrors": "The beam remembers each mirror it touches. No lever moves alone.",
+    "statues": "At dawn the guards faced their bearings. Each turned as far and in the same direction as a north wind swinging east.",
+    "stones": "Four seats rise from the smallest offering. The two heaviest were refused. The ledger follows the row.",
+    "gears": "The wind comes from the engraved bearings. The teeth follow the drifting ash.",
+    "painting": "Fire uncovers three figures. A Roman hand numbered the places, not the figures.",
+    "key": "Ring before stem, stem before teeth, teeth before ring. The stamp marks the beginning. The mould faces the other way."
+  },
+  "tiers": {
+    "junior": {
+      "label": "Grades 3–5",
+      "name": "Apprentice"
+    },
+    "middle": {
+      "label": "Grades 6–8",
+      "name": "Seeker"
+    },
+    "senior": {
+      "label": "Grades 9–12",
+      "name": "Keeper"
+    }
+  },
+  "bank": {
+    "junior": [
+      "steps",
+      "sequence",
+      "shop",
+      "series",
+      "chain",
+      "pyramid",
+      "machine",
+      "shapes",
+      "totals",
+      "grid"
+    ],
+    "middle": [
+      "steps",
+      "sequence",
+      "series",
+      "shop",
+      "triangle",
+      "wheel",
+      "grid",
+      "machine",
+      "shapes",
+      "pyramid"
+    ],
+    "senior": [
+      "wheel",
+      "triangle",
+      "grid",
+      "machine",
+      "shapes",
+      "sequence",
+      "gears",
+      "balance",
+      "steps",
+      "series"
+    ]
+  }
+}

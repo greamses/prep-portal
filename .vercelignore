@@ -1,4 +1,5 @@
 server/node_modules
+apps/last-light
 server/.env
 server/serviceAccountKey.json
 server/googleCloudKey.json
