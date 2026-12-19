@@ -54,9 +54,9 @@ function home(){
   $("panel").insertAdjacentHTML("beforeend",'<a class="apk-preview" href="/downloads/last-light.apk">Download Android APK <small>Chapter 1 preview · 96 MB</small></a>');
 }
 function chooseHero(run){
+  // Medea is the guide (an NPC), so she is never on this list.
   const cast=[
     ["Erika","Erika Archer","Recurve bow","Recurve"],
-    ["Medea","Medea","Boxing & healing","Fists"],
     ["Maria","Maria","Sword combos","Sword"],
     ["Ninja","Ninja","Stars & swift rolls","Steel stars"]
   ];

@@ -94,7 +94,7 @@ p{white-space:pre-line}p.small,small{font:14px/1.5 Georgia,serif;color:#c9b9aa}
 .portrait{background:linear-gradient(#140705a3,#1118),url(scans/Medea.jpg) center 27%/auto 210% no-repeat,#170f0b;padding:26px;border:6px ridge #705030}
 .portrait.lit{background-image:radial-gradient(#e3a44461,#110905d6),url(scans/Medea.jpg)}
 
-.survivors{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.survivors{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .survivors button{min-width:0;padding:0 0 14px;overflow:hidden;font-size:clamp(13px,3vw,18px)}
 .survivors img{width:100%;height:clamp(100px,32vh,257px);object-fit:cover;object-position:center 28%;mask-image:linear-gradient(black 76%,transparent)}
 .survivors small{font:13px/1.4 Georgia,serif;text-transform:none;letter-spacing:.02em;padding:0 7px}
@@ -269,7 +269,7 @@ body{position:fixed;inset:0}
 .notebox .screw{width:6px;height:6px}
 
 #panel:has(.survivors){width:min(855px,100%);padding:clamp(12px,3dvh,28px)}
-#panel .survivors{max-width:100%;grid-template-columns:repeat(4,1fr);gap:clamp(5px,1vw,14px)}
+#panel .survivors{max-width:100%;grid-template-columns:repeat(3,1fr);gap:clamp(5px,1vw,14px)}
 .survivors small{display:block}
 .survivors .chosen{border-color:#ffd191}
 @media(max-height:460px){
