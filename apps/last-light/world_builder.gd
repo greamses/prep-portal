@@ -14,6 +14,7 @@ var wall_body
 var trail=[]
 var lamp_phase=0.0
 var exit_pos
+var sister
 
 func surface(key,color,texture="",metal=0.0,normal=false):
 	var mat=StandardMaterial3D.new()
@@ -147,6 +148,10 @@ func build(layout,run,data):
 	shape.position.y=0.9
 	hero.add_child(shape)
 	actor=person("maria" if run.get("hero","Ninja")=="Maria" else "hero",hero,1.73)
+	# Medea, the hero's sister, is never playable. She runs ahead along the
+	# true path and waits for the hero, so the way forward is always shown.
+	sister=person("medea",self,1.68)
+	sister.place=-1.0
 	lantern=light_at(hero,Vector3(0,1.59,0),"ec8a42",3.6,7.0)
 	camera=Camera3D.new()
 	camera.near=0.055
@@ -251,6 +256,8 @@ func person(id,parent,h):
 	rig.position.y=-bounds.position.y*factor
 	for clip in ["idle","run"]:
 		player.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
+	for clip in ["jump","roll"]:
+		if player.has_animation(clip): player.get_animation(clip).loop_mode=Animation.LOOP_NONE
 	player.play("idle")
 	return {"node":node,"anim":player,"body":rig}
 
@@ -313,6 +320,38 @@ func update_party(dt):
 			a.anim.play("run",0.16)
 		else: a.anim.play("idle",0.16)
 
+func path_index(p):
+	return maze.path.find(roundi(p.x/4)-roundi(p.z/4)*maze.size)
+
+func on_path(t):
+	var i=clampi(floori(t),0,maze.path.size()-1)
+	var j=mini(i+1,maze.path.size()-1)
+	return point(i).lerp(point(j),t-floori(t))
+
+func lead(goal,dt):
+	var here=path_index(hero.position)
+	if sister.place<0: sister.place=float(maxi(here,0))+1.2
+	var aim=sister.place
+	if here>=0:
+		# Stay up to three cells ahead, stop a cell short of the goal, and
+		# wait when the hero falls more than five cells behind.
+		aim=clampf(here+3.0,0.0,maxf(0.0,goal-1.0))
+		if sister.place-here>5: aim=sister.place
+	var was=sister.node.position
+	sister.place=move_toward(sister.place,aim,dt*1.35)
+	var at=on_path(sister.place)
+	at.x+=0.6
+	sister.node.position=at
+	var step=at-was
+	if step.length()>0.01:
+		sister.node.rotation.y=atan2(step.x,step.z)
+		sister.anim.play("run",0.16)
+	else:
+		var look=hero.position-at
+		sister.node.rotation.y=lerp_angle(sister.node.rotation.y,atan2(look.x,look.z),1-exp(-4*dt))
+		sister.anim.play("idle",0.2)
+	sister.node.visible=camera.global_position.distance_to(at+Vector3.UP)>1.3
+
 func follow(dt):
 	var forward=Vector3(sin(yaw),0,-cos(yaw))
 	var head=hero.position+Vector3.UP*1.36
@@ -331,14 +370,32 @@ func follow(dt):
 	camera.look_at(head+forward*0.65-Vector3.UP*(0.36+close*0.16))
 	camera.fov=63+maxf(0,2-boom)*9
 
+# A move is "jump" or "roll" while its clip plays. The clips carry the hop
+# and the tumble; the roll also dashes the hero forward.
+var move=""
+var move_left=0.0
+
+func act(kind):
+	if move or not actor.anim.has_animation(kind): return false
+	move=kind
+	move_left=actor.anim.get_animation(kind).length*(0.82 if kind=="roll" else 0.9)
+	actor.anim.play(kind,0.08)
+	return true
+
 func walk(stick,dt):
 	var dir=Vector3(stick.x,0,stick.y).rotated(Vector3.UP,-yaw)
 	hero.velocity=dir*(6.8 if stick.length()>0.85 else 3.35)
+	if move:
+		move_left-=dt
+		if move=="roll":
+			var facing=actor.node.rotation.y
+			hero.velocity=Vector3(sin(facing),0,cos(facing))*(7.4 if move_left>0.3 else 3.0)
+		if move_left<=0: move=""
 	hero.move_and_slide()
 	var moving=hero.get_position_delta().length()>0.001
-	if moving:
+	if moving and move!="roll":
 		actor.node.rotation.y=lerp_angle(actor.node.rotation.y,atan2(dir.x,dir.z),1-exp(-16*dt))
-	actor.anim.play("run" if moving else "idle",0.15)
+	if not move: actor.anim.play("run" if moving else "idle",0.15)
 	lamp_phase+=dt
 	lantern.light_energy=3.6+0.13*sin(lamp_phase*9.1)+0.06*sin(lamp_phase*17)
 	follow(dt)

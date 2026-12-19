@@ -37,6 +37,16 @@ func run():
 	await capture("controls")
 	game.grades()
 	await capture("grades")
+	check_icons()
+	game.ui.pick_survivor(1,Callable())
+	await capture("grades-maria")
+	game.ui.pick_survivor(2,Callable())
+	expect(game.ui.survivor_go.disabled,"Erika is locked")
+	game.ui.stage.inspect()
+	for i in 30: await process_frame
+	await capture("grades-erika")
+	for who in game.ui.HEROES: expect(who[0]!="Medea","the guide is not playable")
+	game.ui.survivor=0
 	game.new_run("junior",5,"Maria")
 	await physics_frame
 	await physics_frame
@@ -49,7 +59,9 @@ func run():
 	await physics_frame
 	expect(game.world.doors.size()==10,"ten gates")
 	expect(game.world.party.size()==2,"two cages")
-	for person in game.world.party+[game.world.actor]:
+	expect(game.world.sister.anim.has_animation("run"),"Medea guides")
+	for move in ["jump","roll"]: expect(game.world.actor.anim.has_animation(move),move+" clip")
+	for person in game.world.party+[game.world.actor,game.world.sister]:
 		expect(person.anim.has_animation("idle") and person.anim.has_animation("run"),"animation clips")
 		expect(person.body.scale.y>0.25 and person.body.scale.y<3.0,"model size")
 	var touch=InputEventScreenTouch.new()
@@ -67,7 +79,18 @@ func run():
 	touch.pressed=false
 	game._input(touch)
 	game.stick=Vector2.ZERO
+	for i in 40: await physics_frame
 	await capture("maze")
+	var before=game.world.hero.position
+	game.move("roll")
+	expect(game.world.move=="roll","roll starts")
+	for i in 12: await physics_frame
+	expect(game.world.hero.position.distance_to(before)>0.5,"roll dashes")
+	await capture("roll")
+	for i in 60: await physics_frame
+	game.move("jump")
+	for i in 14: await physics_frame
+	await capture("jump")
 	game.journal()
 	await capture("journal")
 	game.resume()

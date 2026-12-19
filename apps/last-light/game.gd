@@ -146,14 +146,14 @@ func reset_time():
 
 func resume():
 	change("live")
-	ui.hud(pause_game,use,heal,journal,world,run)
+	ui.hud(pause_game,use,heal,journal,world,run,move.bind("jump"),move.bind("roll"))
 	nearby()
 	hud()
 	tick_label()
 
 func hud():
 	ui.vitals.size.x=272*run.health/100.0
-	ui.supply.text="Ninja  ·  %d / 10 seals  ·  %d / 2 freed"%[run.gate,run.freed.size()]
+	ui.supply.text=run.get("hero","Ninja")+"  ·  %d / 10 seals  ·  %d / 2 freed"%[run.gate,run.freed.size()]
 	ui.heals.text=str(run.heals)
 
 func heal():
@@ -161,6 +161,12 @@ func heal():
 		run.heals-=1
 		run.health=mini(100,run.health+45)
 		hud()
+
+func move(kind):
+	var cost={"jump":8.0,"roll":18.0}[kind]
+	if mode=="live" and energy>=cost and world.act(kind):
+		energy-=cost
+		rest=0.6
 
 func pause_game():
 	if mode!="live": return
@@ -185,9 +191,11 @@ func nearby():
 		elif not i in run.loot and world.chests[i].at.distance_to(p)<1.65:
 			prompt="Open coffer"
 			interact=open_chest
-	ui.action.visible=not prompt.is_empty()
+	ui.ready_action(not prompt.is_empty())
 	if prompt and ui.action.tooltip_text!=prompt:
 		ui.set_icon(ui.action,{"Talk":"talk","Examine seal":"seal","Open coffer":"chest"}[prompt],prompt)
+	elif not prompt and not ui.action.tooltip_text.begins_with("Nothing"):
+		ui.set_icon(ui.action,"seal","Nothing to use here")
 
 func use():
 	if mode=="live" and interact.is_valid(): interact.call()
@@ -358,6 +366,7 @@ func _physics_process(dt):
 			if rest<=0: energy=minf(100,energy+19*dt)
 			if energy>20: exhausted=false
 		world.walk(motion.limit_length(0.82) if exhausted else motion,dt)
+		world.lead(target,dt)
 		ui.stamina.size.x=272*energy/100
 		ui.map.update_arrow(world)
 		nearby()
@@ -386,11 +395,13 @@ func _input(event):
 			KEY_E: use()
 			KEY_ESCAPE: pause_game()
 			KEY_H: heal()
+			KEY_SPACE: move("jump")
+			KEY_SHIFT: move("roll")
 	if event is InputEventScreenTouch or event is InputEventScreenDrag:
 		var p=(event.position-ui.frame.position)/ui.frame.scale
 		if event is InputEventScreenTouch:
 			if event.pressed:
-				if p.y<130 or Rect2(1080,500,115,115).has_point(p) or (ui.action.visible and ui.action.get_rect().has_point(p)):return
+				if p.y<130 or ui.on_control(p):return
 				if p.x<460 and move_id<0:
 					move_id=event.index
 					ui.pad.position=p-Vector2(107,107)

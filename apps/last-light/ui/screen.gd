@@ -248,51 +248,63 @@ func chapter(choose,guide):
 	card("Chapter I","The Awakening","Break all ten seals. The clock keeps running at each gate. Three wrong attempts cost a life.",[
 		["play","Begin the escape",choose,true],["back","Back",func():cover(false,choose,Callable(),guide)]])
 
-const HEROES=[["Erika","Erika Archer","Recurve bow"],["Medea","Medea","Boxing & healing"],["Maria","Maria","Sword combos"],["Ninja","Ninja","Stars & swift rolls"]]
+# Medea is the guide (an NPC), so she is never on this list.
+const HEROES=[["Ninja","Ninja","Stars & swift rolls","hero",1.73],["Maria","Maria","Sword combos","maria",1.73],["Erika","Erika Archer","Recurve bow","erika",1.72]]
 const PLAYABLE=["Ninja","Maria"]
+const Turntable=preload("res://ui/turntable.gd")
 var picked_grade="senior"
+var survivor=0
+var stage
+var survivor_name
+var survivor_tag
+var survivor_go
+var chooser
+
+func play_survivor():
+	var who=HEROES[survivor]
+	if who[0] in PLAYABLE: chooser.call(picked_grade,who[0])
 
 func grades(data,choose,back,grade="senior"):
 	picked_grade=grade
 	clear(true,false)
-	panel(200,26,880,668,"1b1012f2","8a6239",0)
-	panel(207,33,866,654,"00000000","4a3222",0)
-	caps("The escape",240,46,800,24,14,Color("b08a5c"))
-	caps("Choose your survivor",240,70,800,56,38,PALE)
-	caps("Who is playing?",240,128,800,22,13,Color("b08a5c"))
+	caps("The escape",240,22,800,22,14,Color("b08a5c"))
+	caps("Choose your survivor",240,44,800,52,36,PALE)
 	var bands=["junior","middle","senior"]
 	var hints=["The note gives the answer","The note explains the rule","Cryptic notes and harder locks"]
 	for i in 3:
 		var id=bands[i]
-		var chosen=id==picked_grade
-		var b=word(data.tiers[id].label,hints[i],236+i*272,154,264,58,func():grades(data,choose,back,id))
+		var b=word(data.tiers[id].label,hints[i],236+i*272,106,264,46,func():grades(data,choose,back,id))
 		b.add_theme_font_size_override("font_size",16)
-		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
-		b.alignment=HORIZONTAL_ALIGNMENT_CENTER
-		if chosen:
+		if id==picked_grade:
 			for state in ["normal","hover","focus","pressed"]:
 				b.add_theme_stylebox_override(state,boxstyle("3a2416","f1c46d",0,3))
-		text(hints[i],236+i*272,194,264,16,12,MUTED,BODY)
-	for i in 4:
-		var who=HEROES[i]
-		var x=236+i*204
-		var open=who[0] in PLAYABLE
-		var slot=panel(x,232,196,302,"1a1010","8a6239",0)
-		var face=pic(who[0]+".jpg",x+3,235,190,236)
-		face.modulate=Color.WHITE if open else Color(0.42,0.38,0.36)
-		var glow=put(ColorRect.new(),x+3,390,190,141)
-		glow.color=Color(0.45,0.12,0.08,0.5)
-		caps(who[1],x,468,196,30,19,PALE)
-		text(who[2] if open else "Coming in the next update",x,496,196,26,15,MUTED,BODY)
-		if open:
-			var pick=put(Button.new(),x,232,196,302)
-			pick.mouse_filter=Control.MOUSE_FILTER_STOP
-			pick.tooltip_text="Play as "+who[1]
-			pick.icon=symbol("play")
-			pick.self_modulate=Color(1,1,1,0)
-			pick.name="Hero"+who[0]
-			pick.pressed.connect(func():choose.call(picked_grade,who[0]))
-	word("Back","Back",594,560,92,40,back)
+		text(hints[i],236+i*272,154,264,20,13,MUTED,BODY)
+	# The plinth: drag to turn the survivor, lens for a close look.
+	var glow=put(ColorRect.new(),340,186,600,400)
+	glow.color=Color(0.32,0.12,0.07,0.22)
+	stage=put(Turntable.new(),340,186,600,400)
+	button("back","Previous survivor",226,346,80,80,func():pick_survivor((survivor+HEROES.size()-1)%HEROES.size(),choose),false,true)
+	button("forward","Next survivor",974,346,80,80,func():pick_survivor((survivor+1)%HEROES.size(),choose),false,true)
+	button("lens","Look closely",974,500,80,80,func():stage.inspect(),false,true)
+	survivor_name=caps("",340,586,600,38,28,PALE)
+	survivor_tag=text("",340,622,600,26,18,MUTED,BODY)
+	chooser=choose
+	survivor_go=word("Play","Play as this survivor",520,654,240,48,play_survivor,true)
+	survivor_go.name="Choose"
+	word("Back","Back",40,654,130,48,back)
+	pick_survivor(survivor,choose)
+
+func pick_survivor(i,choose):
+	survivor=i
+	var who=HEROES[i]
+	var open=who[0] in PLAYABLE
+	stage.show_person(who[3],who[4])
+	survivor_name.text=who[1]
+	survivor_tag.text=("%s   ·   %d of %d"%[who[2],i+1,HEROES.size()]) if open else "Coming in the next update"
+	survivor_go.text=("Play as "+who[1].split(" ")[0] if open else "Locked").to_upper()
+	survivor_go.tooltip_text="Play as "+who[1] if open else who[1]+" arrives in the next update"
+	survivor_go.disabled=not open
+	survivor_go.modulate=Color.WHITE if open else Color(1,1,1,0.45)
 
 func card(tag,title,words,options):
 	clear()
@@ -332,13 +344,13 @@ func talk(beat,offset,advance):
 func guide(back):
 	clear()
 	header("The Last Light","Controls")
-	var items=[["run","Move with the left stick. Drag on the right to turn."],["pack","Open the field journal"],["heal","Use medicine"],["seal","Examine a gate"],["chest","Open a coffer"],["talk","Speak to a prisoner"],["lens","Inspect an engraving"],["unlock","Pull the handle or free a prisoner"]]
+	var items=[["run","Move with the left stick. Drag on the right to turn."],["pack","Open the field journal"],["heal","Use medicine"],["seal","Examine a gate"],["chest","Open a coffer"],["talk","Speak to a prisoner"],["lens","Inspect an engraving"],["unlock","Pull the handle or free a prisoner"],["jump","Jump  (Space)"],["roll","Dodge roll  (Shift)"]]
 	for i in items.size():
 		var x=99+563*(i%2)
-		var y=200+89*(i/2)
-		glyph(items[i][0],x,y+10,55)
-		text(items[i][1],x+76,y,451,77,26,PALE,BODY).horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-	button("back","Back",590,580,100,79,back)
+		var y=186+76*(i/2)
+		glyph(items[i][0],x,y+11,50)
+		text(items[i][1],x+76,y,451,72,24,PALE,BODY).horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	button("back","Back",600,590,80,80,back)
 
 func bar(y,colour):
 	var surround=panel(49,y,276,16,"150e11","aa8356",0)
@@ -347,7 +359,11 @@ func bar(y,colour):
 	fill.color=Color(colour)
 	return fill
 
-func hud(pause_game,use,heal,journal,world,run):
+# Bottom-right thumb cluster, spaced so no two buttons touch.
+const CLUSTER={"use":Rect2(1112,552,120,120),"jump":Rect2(986,584,90,90),"roll":Rect2(1128,438,90,90),"heal":Rect2(1004,468,82,82)}
+var controls=[]
+
+func hud(pause_game,use,heal,journal,world,run,jump=Callable(),roll=Callable()):
 	clear(false)
 	status=caps("I   The Awakening",45,23,315,34,20)
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -368,11 +384,28 @@ func hud(pause_game,use,heal,journal,world,run):
 	map.setup(world,run.gate)
 	pad=panel(65,432,214,214,"130c0d8f","e9b56b99",105)
 	knob=panel(133,500,78,78,"ebbd83ae","ffe6b7ee",39)
-	button("heal","Use medicine",1080,500,115,115,heal,false,true)
-	heals=text(str(run.heals),1157,579,50,42,21,PALE)
+	controls=[]
+	var r=CLUSTER.heal
+	controls.append(button("heal","Use medicine",r.position.x,r.position.y,r.size.x,r.size.y,heal,false,true))
+	heals=text(str(run.heals),r.end.x-30,r.end.y-30,40,32,20,PALE)
 	heals.add_theme_constant_override("outline_size",5)
-	action=button("seal","Examine seal",584,534,112,112,use,true,true)
-	action.visible=false
+	for move in [["jump","Jump",jump],["roll","Dodge roll",roll]]:
+		r=CLUSTER[move[0]]
+		controls.append(button(move[0],move[1],r.position.x,r.position.y,r.size.x,r.size.y,move[2],false,true))
+	r=CLUSTER.use
+	action=button("seal","Nothing to use here",r.position.x,r.position.y,r.size.x,r.size.y,use,true,true)
+	controls.append(action)
+	ready_action(false)
+
+# The use button never hides; it dims until something is in reach.
+func ready_action(on):
+	action.disabled=not on
+	action.modulate=Color.WHITE if on else Color(1,1,1,0.38)
+
+func on_control(p):
+	for b in controls:
+		if b.get_rect().has_point(p): return true
+	return false
 
 func quiz(q,data,submit,leave,warning,coffer,number=1):
 	gate_room("A locked coffer" if coffer else "Reasoning lock",number,3,leave)
@@ -430,29 +463,29 @@ func bench(g,number,tries,back,unlock):
 	else:
 		plaque.visible=false
 	# Parchment note pinned to the wall, slightly askew.
-	var paper=panel(846,140,304,250,"e8d3a3","c7a66b",0)
+	var paper=panel(846,96,304,262,"e8d3a3","c7a66b",0)
 	paper.pivot_offset=paper.size/2
 	paper.rotation=-0.03
 	paper.get_theme_stylebox("panel").shadow_color=Color(0,0,0,0.45)
 	paper.get_theme_stylebox("panel").shadow_size=8
-	var pin=panel(990,146,14,14,"8a8780","4a4640",7)
+	var pin=panel(990,102,14,14,"8a8780","4a4640",7)
 	pin.pivot_offset=pin.size/2
-	var heading=caps("Keeper’s note",860,162,276,24,13,Color("8a5a2b"))
+	var heading=caps("Keeper’s note",860,118,276,24,13,Color("8a5a2b"))
 	heading.rotation=-0.03
-	note=text(readable(g.note(),g),862,186,272,196,19,INK,BODY)
+	note=text(readable(g.note(),g),862,142,272,206,19,INK,BODY)
 	note.rotation=-0.03
 	# Iron backplate and brass lever, then the gold UNSEAL plate.
-	handle=pic("handle.svg",970,360,138,218)
+	handle=pic("handle.svg",970,376,138,200)
 	handle.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	handle.pivot_offset=Vector2(45,77)
-	var trigger=button("unlock","Pull the handle",960,356,158,226,unlock)
+	var trigger=button("unlock","Pull the handle",960,372,158,208,unlock)
 	trigger.self_modulate=Color(1,1,1,0)
-	var plate=word("Unseal","Turn the handle to unseal",968,588,142,30,unlock,false)
+	var plate=word("Unseal","Turn the handle to unseal",968,592,142,32,unlock,false)
 	plate.add_theme_font_size_override("font_size",15)
 	for state in ["normal","hover","focus","pressed"]:
 		plate.add_theme_stylebox_override(state,boxstyle("c9a04e" if state=="normal" else "e3bc63","7a5a22",0,1))
 		plate.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("2a1a0a"))
-	feedback=text("",846,630,304,40,18,Color("f0cf95"),BODY)
+	feedback=text("",846,636,304,40,18,Color("f0cf95"),BODY)
 
 func magnify(inscription):
 	if lens.icon==symbol("lens"):
@@ -462,10 +495,10 @@ func magnify(inscription):
 		glass.name="Lens"
 		var t=text(inscription,203,211,401,221,36,GOLD)
 		t.name="Enlarged"
-		rig.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		rig.visible=false
 	else:
 		set_icon(lens,"lens","Inspect")
 		strip.text="·   ·   ·    ◇    ·   ·   ·"
 		page.get_node("Lens").queue_free()
 		page.get_node("Enlarged").queue_free()
-		rig.mouse_filter=Control.MOUSE_FILTER_STOP
+		rig.visible=true

@@ -13,11 +13,27 @@ def read(name):
     return json.loads(b[20:20+n]), bytearray(b[28+n:])
 
 
-def actor(body, idle, filename, run="shadow-run"):
+def first_hips_y(name):
+    src, binary = read(name)
+    clip = src["animations"][0]
+    for ch in clip["channels"]:
+        if src["nodes"][ch["target"]["node"]]["name"].endswith("Hips") and ch["target"]["path"] == "translation":
+            acc = src["accessors"][clip["samplers"][ch["sampler"]]["output"]]
+            view = src["bufferViews"][acc["bufferView"]]
+            return unpack_from("<f", binary, view.get("byteOffset", 0) + acc.get("byteOffset", 0) + 4)[0]
+
+
+# The stand-* clips were exported on Mixamo's Peasant Girl. Their hip height
+# is rescaled to each body using the upright first frame of stand-idle.
+STAND = first_hips_y("stand-idle")
+
+
+def actor(body, filename, clips):
     data, buf = read(body)
     data["animations"] = []
     nodes = {v.get("name"): i for i, v in enumerate(data["nodes"])}
-    for action, motion in [("idle", idle), ("run", run)]:
+    hips = next(v for v in data["nodes"] if v.get("name", "").endswith("Hips"))
+    for action, motion in clips.items():
         src, binary = read(motion)
         clip = src["animations"][0]
         clip["name"] = action
@@ -29,11 +45,12 @@ def actor(body, idle, filename, run="shadow-run"):
                 continue
             target["node"] = nodes[name]
             mapped.append(ch)
-            if name.endswith("Hips") and target["path"] == "translation" and body not in ("ninja", "maria"):
+            if name.endswith("Hips") and target["path"] == "translation" and (motion.startswith("stand-") or motion == "prisoner-idle"):
                 acc = src["accessors"][clip["samplers"][ch["sampler"]]["output"]]
                 view = src["bufferViews"][acc["bufferView"]]
                 offset = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
-                factor = data["nodes"][nodes[name]]["translation"][1] / unpack_from("<f", binary, offset+4)[0]
+                reference = STAND if motion.startswith("stand-") else unpack_from("<f", binary, offset+4)[0]
+                factor = hips["translation"][1] / reference
                 for k in range(acc["count"]):
                     pos = offset + k * view.get("byteStride", 12)
                     pack_into("<fff", binary, pos, *(v*factor for v in unpack_from("<fff", binary, pos)))
@@ -58,7 +75,11 @@ def actor(body, idle, filename, run="shadow-run"):
     (root / "content" / (filename+".glb")).write_bytes(blob)
 
 
-actor("ninja", "shadow-idle", "hero")
-actor("prisoners/peasant", "prisoner-idle", "iria")
-actor("prisoners/girlscout", "prisoner-idle", "anwen")
-actor("maria", "sword-idle", "maria", "sword-run")
+# Upright, everyday movement for every survivor and prisoner.
+MOVES = {"run": "stand-run", "jump": "stand-jump", "roll": "stand-roll"}
+actor("ninja", "hero", {"idle": "stand-idle", **MOVES})
+actor("maria", "maria", {"idle": "sword-idle", **MOVES, "run": "sword-run"})
+actor("runner", "medea", {"idle": "../../assets/character/idle", "run": "../../assets/character/run"})
+actor("prisoners/peasant", "iria", {"idle": "prisoner-idle", "run": "stand-run"})
+actor("prisoners/girlscout", "anwen", {"idle": "prisoner-idle", "run": "stand-run"})
+actor("guide", "erika", {"idle": "../../assets/guide/idle", "run": "../../assets/guide/run"})

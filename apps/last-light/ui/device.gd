@@ -112,7 +112,7 @@ func _draw():
 	if not view: return
 	draw_texture_rect(view.get_texture(),Rect2(Vector2.ZERO,size),false)
 	if g.kind=="painting":
-		draw_texture_rect(preload("res://content/icons/light.svg"),Rect2(514,80,58,58),false,Color("2f1810"))
+		draw_texture_rect(preload("res://content/icons/light.svg"),Rect2(575,97,58,58),false,Color("2f1810"))
 	draw_set_transform(Vector2.ZERO,0,size/Vector2(680,380))
 	var font=ThemeDB.fallback_font
 	for t in captions:
