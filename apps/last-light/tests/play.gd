@@ -116,6 +116,7 @@ func run():
 	var pit=traps.list.filter(func(h):return h.kind=="pit")[0]
 	var health=game.run.health
 	game.guard=0
+	game.world.move=""
 	game.world.hero.position=pit.pos
 	for i in 3: await physics_frame
 	expect(game.run.health<health,"falling in a pit hurts")
