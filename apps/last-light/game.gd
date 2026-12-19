@@ -31,7 +31,7 @@ var turn_delta=0.0
 func _ready():
 	# boot.gd mounted any update before loading this script.
 	var updated=get_meta("updated",false)
-	var updates=get_meta("updates",null)
+	var updates=get_meta("updates") if has_meta("updates") else null
 	if updates:
 		updates.app_needed.connect(app_notice)
 		updates.staged.connect(func():
@@ -59,7 +59,7 @@ func title():
 		world.queue_free()
 		world=null
 	ui.cover(not book.run.is_empty() and not book.run.get("finished",false),grades,restore,guide)
-	var updates=get_meta("updates",null)
+	var updates=get_meta("updates") if has_meta("updates") else null
 	if updates and updates.needs_app: app_notice()
 
 # Only shown when an update needs a newer app shell than this install.
