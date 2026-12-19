@@ -69,11 +69,7 @@ func show_person(id,h):
 	if model: model.queue_free()
 	model=load("res://content/"+id+".glb").instantiate()
 	spin.add_child(model)
-	var visual=model.find_children("*","MeshInstance3D",true,false)[0]
-	var bounds=visual.transform*visual.get_aabb()
-	var factor=h/maxf(0.01,bounds.size.y)
-	model.scale*=factor
-	model.position.y=-bounds.position.y*factor
+	preload("res://world_builder.gd").fit(model,h)
 	var player=model.find_children("*","AnimationPlayer",true,false)[0]
 	player.get_animation("idle").loop_mode=Animation.LOOP_LINEAR
 	player.play("idle")

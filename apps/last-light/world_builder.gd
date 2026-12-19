@@ -244,16 +244,39 @@ func coffer(i,opened):
 	if opened: hinge.rotation.x=1.91
 	chests.append({"at":p,"hinge":hinge})
 
+# Size a Mixamo rig to h metres with its feet on the floor. Measured from
+# the skeleton's rest pose, so armatures scaled by 0.01 size correctly too.
+static func fit(rig,h):
+	var skeleton=rig.find_children("*","Skeleton3D",true,false)
+	var top=-1 if skeleton.is_empty() else skeleton[0].find_bone("mixamorig:HeadTop_End")
+	if top<0:
+		var visual=rig.find_children("*","MeshInstance3D",true,false)[0]
+		var bounds=visual.transform*visual.get_aabb()
+		var size=h/maxf(0.01,bounds.size.y)
+		rig.scale*=size
+		rig.position.y=-bounds.position.y*size
+		return
+	var bones=skeleton[0]
+	var chain=Transform3D.IDENTITY
+	var n=bones
+	while n and n!=rig:
+		chain=n.transform*chain
+		n=n.get_parent()
+	var head=(chain*bones.get_bone_global_rest(top).origin).y
+	var feet=head
+	for bone in ["mixamorig:LeftToe_End","mixamorig:RightToe_End","mixamorig:LeftFoot","mixamorig:RightFoot"]:
+		var i=bones.find_bone(bone)
+		if i>=0: feet=minf(feet,(chain*bones.get_bone_global_rest(i).origin).y)
+	var factor=h/maxf(0.0001,head-feet)
+	rig.scale*=factor
+	rig.position.y=-feet*factor
+
 func person(id,parent,h):
 	var node=group(parent,Vector3.ZERO)
 	var rig=load("res://content/"+id+".glb").instantiate()
 	node.add_child(rig)
 	var player=rig.find_children("*","AnimationPlayer",true,false)[0]
-	var visual=rig.find_children("*","MeshInstance3D",true,false)[0]
-	var bounds=visual.transform*visual.get_aabb()
-	var factor=h/maxf(0.01,bounds.size.y)
-	rig.scale*=factor
-	rig.position.y=-bounds.position.y*factor
+	fit(rig,h)
 	for clip in ["idle","run"]:
 		player.get_animation(clip).loop_mode=Animation.LOOP_LINEAR
 	for clip in ["jump","roll"]:

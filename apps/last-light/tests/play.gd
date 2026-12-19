@@ -63,7 +63,10 @@ func run():
 	for move in ["jump","roll"]: expect(game.world.actor.anim.has_animation(move),move+" clip")
 	for person in game.world.party+[game.world.actor,game.world.sister]:
 		expect(person.anim.has_animation("idle") and person.anim.has_animation("run"),"animation clips")
-		expect(person.body.scale.y>0.25 and person.body.scale.y<3.0,"model size")
+		var bones=person.body.find_children("*","Skeleton3D",true,false)[0]
+		var head=bones.global_transform*bones.get_bone_global_rest(bones.find_bone("mixamorig:HeadTop_End")).origin
+		var tall=head.y-person.node.global_position.y
+		expect(tall>1.2 and tall<2.2,"model size "+str(tall))
 	var touch=InputEventScreenTouch.new()
 	touch.index=2
 	touch.position=game.ui.frame.position+Vector2(184,525)*game.ui.frame.scale
