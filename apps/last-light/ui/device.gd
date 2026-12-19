@@ -111,6 +111,8 @@ func pointer(x,y,angle,r):
 func _draw():
 	if not view: return
 	draw_texture_rect(view.get_texture(),Rect2(Vector2.ZERO,size),false)
+	if g.kind=="painting":
+		draw_texture_rect(preload("res://content/icons/light.svg"),Rect2(514,80,58,58),false,Color("2f1810"))
 	draw_set_transform(Vector2.ZERO,0,size/Vector2(680,380))
 	var font=ThemeDB.fallback_font
 	for t in captions:
@@ -284,7 +286,7 @@ func painting():
 	make(panel,Vector3(340,108,0),pigment)
 	for x in [247,433]: stem(Vector2(x,11),Vector2(x,208),0,6,brass)
 	disc(543,109,0,47,beam if reveal else brass)
-	label(544,177,"Lantern")
+	label(544,177,"",22)
 	zone(543,115,-1,153,160)
 	zone(340,109,-1,180,185)
 	if reveal: label(340,166,"%d  %d  %d"%g.numerals(),31)

@@ -22,7 +22,9 @@ var interact
 var stick=Vector2.ZERO
 var move_id=-1
 var view_id=-1
-var tap_time=0
+var energy=100.0
+var rest=0.0
+var exhausted=false
 var testing=false
 var turn_delta=0.0
 
@@ -40,7 +42,7 @@ func _ready():
 	if not (book is Dictionary and book.has("run") and book.run is Dictionary and book.run.has("seed")):
 		book={"grade":"junior","unlocked":0,"run":{},"endings":[]}
 	title()
-	if updated: ui.text("Content updated",568,610,620,40,21,ui.GOLD)
+	if updated: ui.text("Content updated",330,615,620,40,21,ui.GOLD)
 
 func change(state):
 	mode=state
@@ -55,7 +57,20 @@ func title():
 		world.hide()
 		world.queue_free()
 		world=null
-	ui.cover(not book.run.is_empty() and not book.run.get("finished",false),grades,restore)
+	ui.cover(not book.run.is_empty() and not book.run.get("finished",false),grades,restore,guide)
+
+func guide():
+	change("guide")
+	ui.guide(title)
+
+func journal():
+	if mode!="live": return
+	change("journal")
+	var entry=data.chapters[0].note
+	if run.gate in run.notes and run.gate<10:
+		create_gate()
+		entry=ui.readable(gate.note(),gate)
+	ui.card("The Awakening  /  %d of 2 prisoners freed"%run.freed.size(),"Field journal",entry,[["back","Return",resume,true]])
 
 func grades():
 	change("grades")
@@ -64,7 +79,7 @@ func grades():
 func choose(grade):
 	change("intro")
 	ui.card(data.tiers[grade].label,data.chapters[0].title,data.chapters[0].line,[
-		["Enter the maze",new_run.bind(grade,randi()),true],["Back",grades]])
+		["enter","Enter the maze",new_run.bind(grade,randi()),true],["back","Back",grades]])
 
 func new_run(grade,seed_value):
 	run=Story.fresh(0,seed_value)
@@ -95,6 +110,9 @@ func restore():
 	deck.decks=book.get("decks",{}).duplicate(true)
 	deck.last=book.get("last",{}).duplicate()
 	for key in book.get("figures",[]): deck.seen[key]=true
+	energy=100.0
+	rest=0.0
+	exhausted=false
 	var maze=Layout.new(data.chapters[0].size).generate(run.seed,run.get("shift",{}))
 	maze.milestones(run.anchor)
 	world=World.new()
@@ -117,13 +135,15 @@ func reset_time():
 
 func resume():
 	change("live")
-	ui.hud(pause_game,use,heal)
+	ui.hud(pause_game,use,heal,journal,world,run)
 	nearby()
 	hud()
 	tick_label()
 
 func hud():
-	ui.status.text="THE AWAKENING  ·  %d/10\n%d health   •   %d heals"%[run.gate,run.health,run.heals]
+	ui.vitals.size.x=272*run.health/100.0
+	ui.supply.text="Ninja  ·  %d / 10 seals  ·  %d / 2 freed"%[run.gate,run.freed.size()]
+	ui.heals.text=str(run.heals)
 
 func heal():
 	if mode=="live" and run.heals and run.health<100:
@@ -135,7 +155,7 @@ func pause_game():
 	if mode!="live": return
 	change("pause")
 	ui.card("Checkpoint  /  "+str(run.gate)+" seals","The Awakening",data.chapters[0].note,[
-		["Resume",resume,true],["Restart checkpoint",restore],["Title",title]])
+		["play","Resume",resume,true],["reset","Restart checkpoint",restore],["home","Title",title]])
 
 func nearby():
 	var p=world.hero.position
@@ -155,7 +175,8 @@ func nearby():
 			prompt="Open coffer"
 			interact=open_chest
 	ui.action.visible=not prompt.is_empty()
-	ui.action.text=prompt
+	if prompt and ui.action.tooltip_text!=prompt:
+		ui.set_icon(ui.action,{"Talk":"talk","Examine seal":"seal","Open coffer":"chest"}[prompt],prompt)
 
 func use():
 	if mode=="live" and interact.is_valid(): interact.call()
@@ -163,8 +184,8 @@ func use():
 func prisoner(a,reply=false):
 	change("talk")
 	var info=data.inmates[a.id]
-	var choices=[["Open cage",release.bind(a),true],["Leave",resume]]
-	if not reply: choices.push_front([info[2],prisoner.bind(a,true)])
+	var choices=[["unlock","Open cage",release.bind(a),true],["back","Leave",resume]]
+	if not reply: choices.push_front(["talk",info[2],prisoner.bind(a,true)])
 	ui.card("Behind the bars",info[0],info[3] if reply else info[1],choices)
 
 func release(a):
@@ -215,7 +236,7 @@ func answer(i):
 		world.create_tween().tween_property(world.chests[run.gate].hinge,"rotation:x",-1.85,0.6)
 		checkpoint()
 		change("note")
-		ui.card("Coffer  /  seal %02d"%(run.gate+1),"Keeper’s note",ui.readable(gate.note(),gate),[["Continue",resume,true]])
+		ui.card("Coffer  /  seal %02d"%(run.gate+1),"Keeper’s note",ui.readable(gate.note(),gate),[["forward","Continue",resume,true]])
 	else: workbench()
 
 func workbench():
@@ -261,7 +282,7 @@ func story(offset=0):
 		ui.talk(beat,offset,story.bind(offset+4) if offset+4<beat.lines.size() else end_story)
 		return
 	var choices=[]
-	for i in 3: choices.append([beat.choices[i],decide.bind(i)])
+	for i in 3: choices.append(["check",beat.choices[i],decide.bind(i)])
 	ui.card("A mistake costs 55 health  /  %d left"%run.health,beat.title,beat.question,choices)
 
 func decide(i):
@@ -272,7 +293,7 @@ func decide(i):
 	if safe: run.heals+=1
 	else: run.health=maxi(0,run.health-55)
 	ui.card("Medicine +1" if safe else "Health −55","Safe passage" if safe else "The keeper strikes",
-		beat.result if safe else beat.reason,[["Continue",end_story,true]])
+		beat.result if safe else beat.reason,[["forward","Continue",end_story,true]])
 
 func end_story():
 	if run.health<=0:
@@ -295,19 +316,19 @@ func lost(timeout):
 	persist()
 	ui.card("The Awakening","The walls close" if timeout else "The light fades",
 		"The maze has shifted beyond your checkpoint." if timeout else "The keeper has claimed this passage.",
-		[["Retry checkpoint",restore,true],["Title",title]])
+		[["reset","Retry checkpoint",restore,true],["home","Title",title]])
 
 func finish():
 	change("complete")
 	run.finished=true
 	book.unlocked=1
 	checkpoint()
-	ui.card("Ember recovered","The Awakening",data.chapters[0].revelation+"\n\n%d of 2 prisoners reached safety."%run.freed.size(),[["Return to title",title,true]])
+	ui.card("Ember recovered","The Awakening",data.chapters[0].revelation+"\n\n%d of 2 prisoners reached safety."%run.freed.size(),[["home","Return to title",title,true]])
 
 func tick_label():
 	var t=maxi(0,ceili(seconds))
 	if ui.timer:
-		ui.timer.text=("Next checkpoint\n" if mode=="live" else "")+"%d:%02d"%[t/60,t%60]
+		ui.timer.text="%d:%02d"%[t/60,t%60]
 		ui.timer.add_theme_color_override("font_color",Color("ff8766") if t<=10 else ui.GOLD)
 
 func _physics_process(dt):
@@ -316,7 +337,18 @@ func _physics_process(dt):
 		var keyboard=Vector2(int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A)),int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W)))
 		world.yaw+=turn_delta+(int(Input.is_key_pressed(KEY_R))-int(Input.is_key_pressed(KEY_Q)))*dt*2.4
 		turn_delta=0
-		world.walk((stick+keyboard).limit_length(),dt)
+		var motion=(stick+keyboard).limit_length()
+		if motion.length()>0.85 and not exhausted:
+			energy=maxf(0,energy-12*dt)
+			rest=0.45
+			exhausted=energy<1
+		else:
+			rest-=dt
+			if rest<=0: energy=minf(100,energy+19*dt)
+			if energy>20: exhausted=false
+		world.walk(motion.limit_length(0.82) if exhausted else motion,dt)
+		ui.stamina.size.x=272*energy/100
+		ui.map.update_arrow(world)
 		nearby()
 		var p=world.hero.position
 		var maze=world.maze
@@ -330,7 +362,8 @@ func _physics_process(dt):
 			return
 		var delta=world.point(target)-p
 		var bearing=wrapf(atan2(delta.x,-delta.z)-world.yaw,-PI,PI)
-		ui.compass.text=("‹  " if bearing < -0.35 else "  ")+str(ceili(delta.length()))+" m"+("  ›" if bearing>0.35 else "")
+		var objective="Open seal %d of 10"%(run.gate+1) if run.gate<10 else "Reach daylight"
+		ui.compass.text=objective+"   ·   "+("‹  " if bearing < -0.35 else "  ")+str(ceili(delta.length()))+" m"+("  ›" if bearing>0.35 else "")
 	seconds-=dt
 	if seconds<=0: lost(true)
 	else: tick_label()
@@ -346,7 +379,7 @@ func _input(event):
 		var p=(event.position-ui.frame.position)/ui.frame.scale
 		if event is InputEventScreenTouch:
 			if event.pressed:
-				if p.y<130 or (ui.action.visible and ui.action.get_rect().has_point(p)):return
+				if p.y<130 or Rect2(1080,500,115,115).has_point(p) or (ui.action.visible and ui.action.get_rect().has_point(p)):return
 				if p.x<460 and move_id<0:
 					move_id=event.index
 					ui.pad.position=p-Vector2(107,107)

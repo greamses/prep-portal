@@ -14,7 +14,12 @@ func expect(ok,label):
 		quit(1)
 		assert(ok,label)
 
+func check_icons():
+	for b in game.ui.page.find_children("*","Button",true,false):
+		expect(b.icon!=null and b.text.is_empty() and not b.tooltip_text.is_empty(),"icon missing: "+b.name)
+
 func capture(id):
+	check_icons()
 	if DisplayServer.get_name()=="headless": return
 	await RenderingServer.frame_post_draw
 	var image=root.get_texture().get_image()
@@ -27,8 +32,12 @@ func run():
 	game.testing=true
 	root.add_child(game)
 	await capture("title")
+	game.guide()
+	await capture("controls")
 	game.grades()
+	await capture("grades")
 	game.choose("middle")
+	await capture("intro")
 	game.new_run("middle",91)
 	await physics_frame
 	await physics_frame
@@ -53,6 +62,12 @@ func run():
 	game._input(touch)
 	game.stick=Vector2.ZERO
 	await capture("maze")
+	game.journal()
+	await capture("journal")
+	game.resume()
+	game.pause_game()
+	check_icons()
+	game.resume()
 	var original_yaw=game.world.yaw
 	touch.pressed=true
 	touch.position=game.ui.frame.position+Vector2(940,350)*game.ui.frame.scale
@@ -79,6 +94,7 @@ func run():
 			await physics_frame
 			await capture("prisoner"+str(i))
 			game.prisoner(a)
+			check_icons()
 			game.release(a)
 			expect(a.rescued,"prisoner")
 		game.world.hero.position=game.world.point(game.world.maze.cuts[i]).lerp(game.world.doors[i].at,0.44)
@@ -135,6 +151,7 @@ func run():
 	game.open_gate()
 	game.answer(game.quiz.choices.find(game.quiz.answer))
 	game.ui.lens.pressed.emit()
+	await capture("lens")
 	game.ui.lens.pressed.emit()
 	game.seconds=0
 	await physics_frame

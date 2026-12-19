@@ -2,7 +2,7 @@ extends Node
 # Only mount at startup. A run must never mix two versions of the story.
 const Story=preload("res://logic/story.gd")
 const BASE="https://www.prepportal.com.ng/apps/last-light/updates/"
-const BUILD=1
+const BUILD=2
 const BUNDLED=1
 const MAX_BYTES=128*1024*1024
 var folder="user://"
