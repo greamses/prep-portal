@@ -206,6 +206,7 @@ func gate_room(title,number,tries,back,reset=Callable()):
 	var tag=caps("Gate %d / 10"%number,1166,676,110,36,15,Color("e9c78a"))
 	return tag
 
+func clear(dim=true,framed=true):
 	if page:
 		page.hide()
 		page.queue_free()
