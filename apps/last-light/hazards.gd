@@ -126,7 +126,9 @@ func build(h,mask):
 			plate.position=Vector3(0,1.24,side*1.78)
 			root.add_child(plate)
 			h.teeth=rack(root,Vector3(0,0,-side),2.0,1.8)
-			h.teeth.position=Vector3(0,1.24,side*2.2)
+			# The spikes grow out of the plate: lift stretches their length.
+			h.teeth.position=Vector3(0,1.24,side*1.72)
+			h.teeth.scale.y=0.02
 			h.side=side
 		"drop":
 			var tread=MeshInstance3D.new()
@@ -143,7 +145,8 @@ func build(h,mask):
 			housing.position.y=3.6
 			root.add_child(housing)
 			h.teeth=rack(root,Vector3.DOWN,2.2,3.2)
-			h.teeth.position.y=4.2
+			h.teeth.position.y=3.55
+			h.teeth.scale.y=0.02
 
 # Returns [kind, damage, slot] when the hero is hurt, else [].
 func update(dt,p,move):
@@ -175,12 +178,12 @@ func update(dt,p,move):
 				h.t+=dt
 				var lift=clampf(minf((h.t-0.32)/0.14,(1.15-h.t)/0.4),0,1)
 				if drop:
-					h.teeth.position.y=4.2-lift*2.9
+					h.teeth.scale.y=0.02+lift*3.6
 					if h.t>=0.39 and not h.get("checked",false):
 						h.checked=true
 						if not rolling and absf(along)<1.5 and hurt.is_empty(): hurt=["drop",45,h.index]
 				else:
-					h.teeth.position.z=h.side*(2.2-lift*3.3)
+					h.teeth.scale.y=0.02+lift*4.2
 					if lift>0.55 and not rolling and absf(along)<1.15 and hurt.is_empty(): hurt=["wall",40,h.index]
 				if h.t>1.6:
 					h.t=-1.0
