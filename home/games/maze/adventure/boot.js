@@ -51,7 +51,7 @@ function home(){
   $("panel").insertAdjacentHTML("afterbegin",emblem);
   const h=$("panel").querySelector("h2");
   h.outerHTML="<h1>The Last Light</h1>";
-  $("panel").insertAdjacentHTML("beforeend",'<a class="apk-preview" href="/downloads/last-light.apk">Download Android APK <small>Chapter 1 preview · 92.2 MB</small></a>');
+  $("panel").insertAdjacentHTML("beforeend",'<a class="apk-preview" href="/downloads/last-light.apk">Download Android APK <small>Chapter 1 preview · 96 MB</small></a>');
 }
 function chooseHero(run){
   const cast=[
