@@ -41,6 +41,17 @@ code. Keep scenes small and readable.
 
 ## Status
 
+- 2026-12-19: Claude matched the Godot look to the web game (run
+  50500294680 passed). Warm dungeon lighting, castle-door gates and the
+  forge coffer. Title and survivor screens use the web's word buttons and
+  portraits; Ninja and Maria are playable. Gates use the stone-wall room
+  with hex toolbar, try-lamps, rusty rail, pinned parchment, iron handle
+  and UNSEAL plate. Locks use the cream exam card. Still different from
+  the web: the gate devices themselves. The web draws richer 3D props
+  (wooden clock case, pendulum, shelves) in devices3d.js; port those next.
+  Buttons may show an icon OR words (the web uses words), never both.
+  Button text colour in Godot is "font_color", not "font_normal_color".
+
 - 2026-12-19 — [Public Chapter 1 preview](https://www.prepportal.com.ng/downloads/last-light.apk)
   on the 3D Games tab and the title screen. The redirect in vercel.json
   points to the 92.2 MB debug APK on the GitHub prerelease. To promote
