@@ -12,6 +12,8 @@ var held=false
 var last_tap=-1.0
 
 func _ready():
+	# Hidden until the plinth has rendered once, so no blank frame shows.
+	modulate.a=0.0
 	stretch=true
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	view=SubViewport.new()
@@ -81,11 +83,12 @@ func inspect():
 
 func frame_camera():
 	var at=Vector3(0,0.92,0).lerp(Vector3(0,1.5,0),close)
-	camera.position=Vector3(0,1.05,4.1).lerp(Vector3(0,1.55,1.25),close)
+	camera.position=Vector3(0,1.0,3.25).lerp(Vector3(0,1.55,1.2),close)
 	camera.look_at(at)
 
 func _process(dt):
 	if not camera: return
+	modulate.a=minf(1.0,modulate.a+dt*4.0)
 	close=lerpf(close,close_goal,1-exp(-6*dt))
 	frame_camera()
 	idle_for+=dt

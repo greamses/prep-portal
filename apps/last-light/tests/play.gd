@@ -36,6 +36,7 @@ func run():
 	game.guide()
 	await capture("controls")
 	game.grades()
+	for i in 20: await process_frame
 	await capture("grades")
 	check_icons()
 	game.ui.pick_survivor(1,Callable())

@@ -400,7 +400,7 @@ func hud(pause_game,use,heal,journal,world,run,jump=Callable(),roll=Callable()):
 # The use button never hides; it dims until something is in reach.
 func ready_action(on):
 	action.disabled=not on
-	action.modulate=Color.WHITE if on else Color(1,1,1,0.38)
+	action.modulate=Color.WHITE if on else Color(1,1,1,0.62)
 
 func on_control(p):
 	for b in controls:
