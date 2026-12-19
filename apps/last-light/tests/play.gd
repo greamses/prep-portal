@@ -1,0 +1,102 @@
+extends SceneTree
+
+const Game=preload("res://game.gd")
+const Checks=preload("res://tests/checks.gd")
+var game
+
+func _initialize():
+	call_deferred("run")
+
+func expect(ok,label):
+	if not ok:
+		printerr("PLAY FAILURE ",label)
+		quit(1)
+		assert(ok,label)
+
+func run():
+	game=Game.new()
+	game.testing=true
+	root.add_child(game)
+	game.grades()
+	game.choose("middle")
+	game.new_run("middle",91)
+	await physics_frame
+	await physics_frame
+	expect(game.world.doors.size()==10,"ten gates")
+	expect(game.world.party.size()==2,"two cages")
+	for person in game.world.party+[game.world.actor]:
+		expect(person.anim.has_animation("idle") and person.anim.has_animation("run"),"animation clips")
+		expect(person.body.scale.y>0.25 and person.body.scale.y<3.0,"model size")
+	var touch=InputEventScreenTouch.new()
+	touch.index=2
+	touch.position=game.ui.frame.position+Vector2(184,525)*game.ui.frame.scale
+	touch.pressed=true
+	game._input(touch)
+	var drag=InputEventScreenDrag.new()
+	drag.index=2
+	drag.position=touch.position-Vector2(0,102)*game.ui.frame.scale
+	game._input(drag)
+	var p=game.world.hero.position
+	for i in 6: await physics_frame
+	expect(game.world.hero.position.distance_to(p)>0.1,"touch movement")
+	touch.pressed=false
+	game._input(touch)
+	game.stick=Vector2.ZERO
+	game.world.hero.position=game.world.chests[0].at
+	game.nearby()
+	game.use()
+	expect(game.mode=="coffer","chest")
+	game.answer(game.quiz.choices.find(game.quiz.answer))
+	game.resume()
+	for i in 10:
+		if i==0 or i==5:
+			var a=game.world.party[0 if i==0 else 1]
+			game.prisoner(a)
+			game.release(a)
+			expect(a.rescued,"prisoner")
+		game.world.hero.position=game.world.point(game.world.maze.cuts[i]).lerp(game.world.doors[i].at,0.44)
+		game.nearby()
+		game.use()
+		if game.mode=="quiz":
+			game.answer((game.quiz.choices.find(game.quiz.answer)+1)%4)
+			game.answer(game.quiz.choices.find(game.quiz.answer))
+		expect(game.mode=="bench","gate "+str(i))
+		await process_frame
+		Checks.follow(game.gate)
+		game.ui.rig.rebuild()
+		game.unseal()
+		await create_timer(0.35).timeout
+		expect(game.run.gate==i+1,"unlock "+str(i))
+		if game.mode=="story":
+			var beat=game.Story.encounter(game.data,0,i+1,91)
+			if beat.has("lines"): game.story(4)
+			else: game.decide(beat.correct)
+			game.end_story()
+		if i==3:
+			game.restore()
+			await physics_frame
+			expect(game.run.gate==4 and game.world.party[0].rescued,"checkpoint resume")
+	game.world.hero.position=game.world.exit_pos
+	await physics_frame
+	await physics_frame
+	expect(game.mode=="complete" and game.run.freed.size()==2,"exit")
+	game.title()
+	game.new_run("senior",777)
+	game.open_gate()
+	game.answer(game.quiz.choices.find(game.quiz.answer))
+	game.ui.lens.pressed.emit()
+	game.ui.lens.pressed.emit()
+	game.seconds=0
+	await physics_frame
+	await physics_frame
+	expect(game.mode=="lost" and game.book.run.has("shift"),"timer")
+	game.restore()
+	expect(game.mode=="live","retry")
+	var deck=game.Deck.new(game.data)
+	for tier in ["junior","middle","senior"]:
+		for i in 10:
+			var q=deck.question(i+1,tier)
+			game.ui.quiz(q,game.data,game.answer,game.resume,"",false)
+			await process_frame
+	print("Chapter smoke test passed")
+	quit(0)

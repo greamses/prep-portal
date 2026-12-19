@@ -41,6 +41,13 @@ code. Keep scenes small and readable.
 
 ## Status
 
+- 2026-12-19: Milestone 1 in validation on grammar-cups-editing. Godot 4.4.1
+  project in apps/last-light, Android debug workflow in .github/workflows.
+  Logic checks passed in https://github.com/greamses/prep-portal/actions/runs/50475669747.
+  Chapter 1 uses Ninja, Iria and Anwen. Gameplay tests and APK export are
+  the next CI checks. Preserve the live web game and keep native content
+  under content/ for milestone 3 updates.
+
 - 2026-12-19: handover written. Nothing in Godot yet. Web game complete and
   deployed (commit "Vary the maze reasoning locks, lengthen the talks and
   sharpen phone graphics").
