@@ -15,6 +15,7 @@ var trail=[]
 var lamp_phase=0.0
 var exit_pos
 var sister
+var hazards
 
 func surface(key,color,texture="",metal=0.0,normal=false):
 	var mat=StandardMaterial3D.new()
@@ -166,6 +167,9 @@ func build(layout,run,data):
 	actor.node.rotation.y=PI-yaw
 	for entry in data.cages:
 		cage(entry[0],entry[1],run)
+	hazards=preload("res://hazards.gd").new()
+	add_child(hazards)
+	hazards.setup(self)
 	follow(1.0)
 
 func walls():

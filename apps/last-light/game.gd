@@ -27,6 +27,7 @@ var rest=0.0
 var exhausted=false
 var testing=false
 var turn_delta=0.0
+var guard=0.0
 
 func _ready():
 	# boot.gd mounted any update before loading this script.
@@ -66,7 +67,7 @@ func title():
 func app_notice():
 	if mode!="title": return
 	var updates=get_meta("updates")
-	ui.word("Get the new app","Download the new version of the app",510,600,260,44,func():OS.shell_open(updates.APP_URL),true)
+	ui.button("new","Get the new version of the app",598,620,84,84,func():OS.shell_open(updates.APP_URL),true,true)
 
 func guide():
 	change("guide")
@@ -167,6 +168,21 @@ func move(kind):
 	if mode=="live" and energy>=cost and world.act(kind):
 		energy-=cost
 		rest=0.6
+
+# A trap hit costs health and throws the hero back to safe ground.
+func wounded(hurt):
+	guard=1.6
+	run.health=maxi(0,run.health-hurt[1])
+	hud()
+	ui.flash({"spikes":"Spikes!","pit":"You fell!","wall":"Spikes from the wall!","drop":"The ceiling dropped!"}[hurt[0]]+"   -"+str(hurt[1]))
+	if hurt[2]>=0:
+		# Pits and path traps: back to the cell two before the trap.
+		world.hero.position=world.point(maxi(0,hurt[2]-2))
+	else:
+		# Seal spikes: pushed back one cell along the path.
+		var here=world.path_index(world.hero.position)
+		if here>0: world.hero.position=world.hero.position.move_toward(world.point(here-1),1.6)
+	if run.health<=0: lost(false)
 
 func pause_game():
 	if mode!="live": return
@@ -298,7 +314,7 @@ func story(offset=0):
 	var beat=Story.encounter(data,0,run.gate,run.seed)
 	change("story")
 	if beat.has("lines"):
-		ui.talk(beat,offset,story.bind(offset+4) if offset+4<beat.lines.size() else end_story)
+		ui.talk(beat,offset,story.bind(offset+1) if offset+1<beat.lines.size() else end_story,story.bind(offset-1) if offset>0 else Callable())
 		return
 	var choices=[]
 	for i in 3: choices.append(["check",beat.choices[i],decide.bind(i)])
@@ -367,6 +383,10 @@ func _physics_process(dt):
 			if energy>20: exhausted=false
 		world.walk(motion.limit_length(0.82) if exhausted else motion,dt)
 		world.lead(target,dt)
+		guard-=dt
+		var hurt=world.hazards.update(dt,world.hero.position,world.move)
+		if hurt and guard<=0: wounded(hurt)
+		if mode!="live": return
 		ui.stamina.size.x=272*energy/100
 		ui.map.update_arrow(world)
 		nearby()

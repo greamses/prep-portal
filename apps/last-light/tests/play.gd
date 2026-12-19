@@ -96,6 +96,42 @@ func run():
 	game.move("jump")
 	for i in 14: await physics_frame
 	await capture("jump")
+	var traps=game.world.hazards
+	expect(traps.list.size()>=3 and traps.spikes.size()==10,"obstacles placed")
+	var home_at=game.world.hero.position
+	var home_yaw=game.world.yaw
+	var seen={}
+	for h in traps.list:
+		if h.kind in seen: continue
+		seen[h.kind]=true
+		var from=game.world.point(h.index-2)
+		game.world.hero.position=from
+		var ahead=h.pos-from
+		game.world.yaw=atan2(ahead.x,-ahead.z)
+		game.world.actor.node.rotation.y=PI-game.world.yaw
+		if h.kind!="pit":
+			h.t=0.5
+		for i in 3: await physics_frame
+		await capture("trap-"+h.kind)
+	var pit=traps.list.filter(func(h):return h.kind=="pit")[0]
+	var health=game.run.health
+	game.guard=0
+	game.world.hero.position=pit.pos
+	for i in 3: await physics_frame
+	expect(game.run.health<health,"falling in a pit hurts")
+	expect(game.world.hero.position.distance_to(pit.pos)>3,"pit respawns behind it")
+	var seal=traps.spikes[game.run.gate]
+	game.world.hero.position=game.world.point(maxi(0,game.world.path_index(seal.pos)-2))
+	var toward=seal.pos-game.world.hero.position
+	game.world.yaw=atan2(toward.x,-toward.z)
+	traps.clock=3.1-seal.phase
+	for i in 2: await physics_frame
+	await capture("trap-seal")
+	game.run.health=100
+	game.hud()
+	game.world.hero.position=home_at
+	game.world.yaw=home_yaw
+	for i in 2: await physics_frame
 	game.journal()
 	await capture("journal")
 	game.resume()

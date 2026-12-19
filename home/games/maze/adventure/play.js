@@ -314,8 +314,21 @@ export function createAdventure(ui){
     if(beat.lines){
       // Faces, not names: the hero's portrait on the left, the sister's on the right.
       const face={you:run.hero,her:guideName()};
-      const talk='<div class="talk">'+beat.lines.map(([who,words],i)=>'<div class="line '+who+'" style="--i:'+i+'"><img src="/home/games/maze/adventure/scans/face-'+face[who]+'.jpg" alt="'+(who==="you"?"You":face[who])+'"><p>'+words+'</p></div>').join("")+'</div>';
-      ui.show(beat.title,talk,[["Continue",done,true]],tag);
+      // One turn at a time, like a carousel: back and next arrows.
+      const arrow=d=>'<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+d+'"/></svg>';
+      let at=0;
+      const turn=()=>{
+        if(mode!=="conversation")return;
+        const [who,words]=beat.lines[at],last=at===beat.lines.length-1;
+        const line='<div class="talk one"><div class="line '+who+'"><img src="/home/games/maze/adventure/scans/face-'+face[who]+'.jpg" alt="'+(who==="you"?"You":face[who])+'"><p>'+words+'</p></div></div>';
+        const nav='<div class="talk-nav"><button type="button" data-go="-1" aria-label="Previous line" title="Previous line"'+(at?'':' disabled')+'>'+arrow("M15 5 8 12l7 7")+'</button><span>'+(at+1)+' / '+beat.lines.length+'</span><button type="button" class="primary" data-go="1" aria-label="'+(last?"Continue":"Next line")+'" title="'+(last?"Continue":"Next line")+'">'+arrow(last?"M5 12.5 10 17l9-10":"M9 5l7 7-7 7")+'</button></div>';
+        ui.show(beat.title,line+nav,[],tag);
+        for(const b of document.querySelectorAll("#panel [data-go]"))b.onclick=()=>{
+          if(b.dataset.go==="1"&&last)return done();
+          at=Math.max(0,at+ +b.dataset.go);turn();
+        };
+      };
+      turn();
       return true;
     }
     function choose(index){
