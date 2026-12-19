@@ -1,5 +1,6 @@
 import {point,range,material,V} from "./world.js";
 import {fx} from "./sound.js";
+import {loadPrisoner} from "../js/character.js";
 const B=window.BABYLON;
 const inmates=[
   ["Iria","My hands built these locks. I thought they would keep the dead outside.","Who holds the keys?","No one. Find the tiny marks on the brass with your glass. The coffers teach you how to read them."],
@@ -11,6 +12,8 @@ const inmates=[
   ["Ada","The keeper said you would come back wearing his crown.","What did you tell him?","That you have two hands. One for your sister and one to break the crown."]
 ];
 const roster=[[0,1],[2],[3,4],[5],[6]];
+// One Mixamo character per prisoner, in the same order as `inmates`.
+const bodies=["peasant.glb","girlscout.glb","survivor.glb","akai.glb","lola.glb","eve.glb","kachujin.glb"];
 export function cageIndices(first,level){
   return roster[level].map((_,i)=>first[i*5]+3);
 }
@@ -39,20 +42,33 @@ export function prisoners(world,run,player){
   run.freed??=[];
   const party=[];
   const colors=["#803622","#174b53","#463260","#204e35","#2b365c","#695728","#551733"];
-  function recruit(id,at,bars=null,facing=0){
-    const rig=world.hero.copy(),holder=new B.TransformNode(inmates[id][0],scene);
-    rig.root.parent=holder;rig.root.position.y=-rig.footOffset;
-    holder.rotation.y=facing;holder.scaling.scaleInPlace(.89+.018*id);
+  // A tinted copy of the hero stands in if a prisoner's model fails to load.
+  function standIn(id){
+    const rig=world.hero.copy();
     for(const m of rig.root.getChildMeshes()){
       if(/sword/i.test(m.name))m.setEnabled(false);
       m.renderOverlay=true;m.overlayColor=B.Color3.FromHexString(colors[id]);m.overlayAlpha=.4;
     }
+    return rig;
+  }
+  function dress(a,rig){
+    if(scene.isDisposed){rig.root.dispose();return}
+    rig.root.parent=a.holder;rig.root.position.y=-rig.footOffset;
+    for(const g of Object.values(rig.groups))g.stop();
+    a.rig=rig;
+    if(a.holder.isEnabled())rig.play(a.pose);
+    if(a.dead)rig.play("death");
+  }
+  function recruit(id,at,bars=null,facing=0){
+    const holder=new B.TransformNode(inmates[id][0],scene);
+    holder.rotation.y=facing;
     const free=run.freed.includes(id);
     if(free&&bars)bars.hinge.rotation.y=-1.8;
     holder.position.copyFrom(free?player.body.position:at);holder.position.y=0;
     holder.setEnabled(false);
-    rig.groups.idle.pause();
-    party.push({id,at,bars,rig,holder,free,trail:[],distance:0,exit:0,pose:"idle"});
+    const a={id,at,bars,rig:null,holder,free,trail:[],distance:0,exit:0,pose:"idle"};
+    party.push(a);
+    loadPrisoner(scene,bodies[id]).then(rig=>dress(a,rig),()=>{if(!scene.isDisposed)dress(a,standIn(id))});
   }
   const iron=material(scene,"cage","#c7a382",.12);
   iron.diffuseTexture=new B.Texture(new URL("./scans/rusty_metal_02_diff.jpg",import.meta.url).href,scene);
@@ -109,11 +125,10 @@ export function prisoners(world,run,player){
       const pose=moving?"run":"idle";
       if(visible!==a.holder.isEnabled()){
         a.holder.setEnabled(visible);
-        if(visible)a.rig.groups[a.pose].play(true);
-        else a.rig.groups[a.pose].pause();
+        if(a.rig){if(visible)a.rig.groups[a.pose].play(true);else a.rig.groups[a.pose].pause()}
       }
       if(!visible)continue;
-      if(pose!==a.pose){a.rig.play(pose);a.pose=pose}
+      if(pose!==a.pose){a.rig?.play(pose);a.pose=pose}
       player.frameActor(a.holder);
     }
   }
@@ -123,7 +138,7 @@ export function prisoners(world,run,player){
       if(!a.free||a.dead)continue;
       ids.push(a.id);a.dead=true;
       a.holder.setEnabled(true);
-      a.rig.play("death",(run.hero==="Maria"?1.6:1)+.07*(a.id%4));
+      a.rig?.play("death",1+.07*(a.id%4));
       scene.spill(a.holder.position,.88);
     }
     run.freed=run.freed.filter(id=>!ids.includes(id));

@@ -159,6 +159,23 @@ export function placeholderCharacter(scene) {
   return { root, groups: {}, play() {}, footOffset: 0, ok: false };
 }
 
+// Prisoners are separate Mixamo characters converted like Maria and the
+// Ninja, so they share that set's generic clips by bone name.
+export async function loadPrisoner(scene,file){
+  const rig=await loadRig(scene,"/home/games/maze/adventure/rigs/","prisoners/"+file,{
+    idle:"prisoner-idle.glb",run:"shadow-run.glb",death:"shadow-death.glb"
+  },1.66);
+  // The clips carry another skeleton's hip height. Scale the hip track to
+  // this body's rest pose or taller and shorter skeletons float or sink.
+  const hips=rig.root.getDescendants().find(n=>/Hips$/.test(n.name));
+  for(const g of Object.values(rig.groups))for(const {target,animation} of g.targetedAnimations){
+    if(target!==hips||animation.targetProperty!=="position")continue;
+    const keys=animation.getKeys(),k=hips.position.y/(keys[0]?.value.y||hips.position.y);
+    if(Number.isFinite(k)&&Math.abs(k-1)>.01)for(const key of keys)key.value=key.value.scale(k);
+  }
+  return rig;
+}
+
 // Each specialist uses the movement clips exported with that character.
 export function loadSpecialist(scene,hero){
   const sword=hero==="Maria";
