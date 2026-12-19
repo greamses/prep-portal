@@ -6,7 +6,10 @@ config/icon="res://icon.svg"
 config/version="0.1.1"
 run/main_scene="res://boot.tscn"
 config/features=PackedStringArray("4.4", "Mobile")
-boot_splash/bg_color=Color(0.04,0.03,0.03,1)
+boot_splash/bg_color=Color(0.016,0.016,0.031,1)
+boot_splash/image="res://content/splash.png"
+boot_splash/fullsize=true
+boot_splash/use_filter=true
 
 [display]
 window/size/viewport_width=1280
