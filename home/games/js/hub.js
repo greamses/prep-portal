@@ -65,6 +65,7 @@ function renderCard(game, idx) {
 }
 
 function render(type) {
+  document.getElementById("lastLightPreview")?.toggleAttribute("hidden", type !== "3d");
   const games = GAMES.filter((g) => g.type === type);
   grid.innerHTML = games.map(renderCard).join("");
   heading.textContent = type === "3d" ? "3D Games" : "2D Games";

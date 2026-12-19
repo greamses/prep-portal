@@ -41,6 +41,13 @@ code. Keep scenes small and readable.
 
 ## Status
 
+- 2026-12-19 — [Public Chapter 1 preview](https://www.prepportal.com.ng/downloads/last-light.apk)
+  on the 3D Games tab and the title screen. The redirect in vercel.json
+  points to the 92.2 MB debug APK on the GitHub prerelease. To promote
+  another successful branch build, update .github/last-light-preview.json
+  with its run ID, full commit and a new version. After publication verify
+  the asset, then update the redirect and size labels. Keep APKs out of Git.
+
 - 2026-12-19 — Milestone 1 built on `grammar-cups-editing` at 7c51c727.
   [Download the debug APK (ZIP)](https://github.com/greamses/prep-portal/actions/runs/50486291952/artifacts/17309171952)
   from [the GitHub Actions run](https://github.com/greamses/prep-portal/actions/runs/50486291952).

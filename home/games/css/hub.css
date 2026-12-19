@@ -35,6 +35,38 @@
   border-color: var(--tile, var(--accent-secondary));
 }
 
+.game-preview:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(1rem, 3vw, 2rem);
+  margin-bottom: 1.75rem;
+  border-radius: 1rem;
+  background: linear-gradient(100deg, #140f16 4%, #1b1014db 47%, #24120c70),
+              #140f16 url("/home/games/maze/thumb.jpg") center 42% / cover;
+  color: #fff0cf;
+}
+.game-preview h2 {
+  margin: 0 0 .35rem;
+  font: 700 clamp(1.5rem, 3vw, 2rem)/1.1 Georgia, serif;
+  color: inherit;
+}
+.game-preview p { margin: 0; font-size: .9rem; color: #fff0cf; }
+.game-preview a {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  border-radius: 2rem;
+  padding: .85rem 1.2rem;
+  background: #ffda91;
+  color: #28170d;
+  font-weight: 700;
+  text-decoration: none;
+}
+.game-preview a:is(:hover, :focus-visible) { background: #fff0cf; }
+
 /* Games still in development: inert card, muted paper, no play link.
    Re-states the shared .pp-receipt drop-shadow alongside grayscale since
    `filter` isn't additive across rules — dropping it here would lose the
