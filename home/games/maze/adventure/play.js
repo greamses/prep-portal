@@ -311,8 +311,11 @@ export function createAdventure(ui){
       resume();shieldUntil=now+1700;
     };
     const tag=episode.title+" · Seal "+run.gate;
-    if(beat.you){
-      ui.show(beat.title,"<p><b>You</b>　“"+beat.you+"”</p><p><b>"+guideName()+"</b>　“"+beat.sister+"”</p>",[["Continue",done,true]],tag);
+    if(beat.lines){
+      // Faces, not names: the hero's portrait on the left, the sister's on the right.
+      const face={you:run.hero,her:guideName()};
+      const talk='<div class="talk">'+beat.lines.map(([who,words],i)=>'<div class="line '+who+'" style="--i:'+i+'"><img src="/home/games/maze/adventure/scans/face-'+face[who]+'.jpg" alt="'+(who==="you"?"You":face[who])+'"><p>'+words+'</p></div>').join("")+'</div>';
+      ui.show(beat.title,talk,[["Continue",done,true]],tag);
       return true;
     }
     function choose(index){

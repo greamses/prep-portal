@@ -12,7 +12,10 @@ export function budget(engine,canvas){
   let from=0,frames=0,late=0,fast=0,previous=0,drawMs=0,quality=1;
   function resize(){
     const rect=canvas.getBoundingClientRect(),m=modes[tier];
-    const scale=Math.min(m.scale*quality,Math.sqrt(m.pixels/Math.max(1,rect.width*rect.height)));
+    // Phones have 2–3 device pixels per CSS pixel. Drawing at CSS size and
+    // stretching made everything blurry, so count real pixels, within budget.
+    const dpr=Math.min(window.devicePixelRatio||1,3);
+    const scale=Math.min(m.scale*quality*dpr,Math.sqrt(m.pixels/Math.max(1,rect.width*rect.height)));
     engine.setSize(Math.max(1,Math.round(rect.width*scale)),Math.max(1,Math.round(rect.height*scale)));
   }
   resize();

@@ -22,7 +22,7 @@ globalThis.localStorage={getItem:()=>null};
 globalThis.Audio=class{pause(){}};
 globalThis.window={};
 const {puzzle,clue,code,engraving}=await import("../home/games/maze/adventure/puzzles.js");
-const {question}=await import("../home/games/maze/adventure/reasoning.js");
+const {question,lastQuestion}=await import("../home/games/maze/adventure/reasoning.js");
 
 /* ── 1. Every reasoning question has exactly one answer from its figure. ── */
 const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
@@ -36,6 +36,7 @@ function solve(q){
         t=>t.slice(2).every((v,i)=>v-2*t[i+1]+t[i]===t[2]-2*t[1]+t[0]),                 // constant 2nd difference
         t=>t.slice(2).every((v,i)=>v===t[i]+t[i+1]),                                       // each term = sum of two before
         t=>t.slice(1).every((v,i)=>v-2*t[i]===t[1]-2*t[0])                                 // double then add a constant
+        ,t=>t.slice(3).every((v,i)=>t[i+3]-t[i+2]===t[i+1]-t[i])                          // alternating steps
       ];
       const use=q.type==="chain"?[t=>t.slice(1).every((v,i)=>v-t[i]===t[1]-t[0])]:families;
       const fits=range(0,6000).filter(x=>{const t=d.seq.slice();t[d.hole]=x;return use.some(f=>f(t))});
@@ -83,6 +84,23 @@ function solve(q){
       const rules=[[sum,(o,s1,s2)=>s1+s2-o],[prod,(o,s1,s2)=>s1*s2/o]].filter(([f])=>f(w0)&&f(w1));
       const h=d.hole,o=w2[(h+2)%4],a=w2[(h+1)%4],b=w2[(h+3)%4];
       return only(rules.map(([,g])=>g(o,a,b)),"wheel");
+    }
+    case "steps":{
+      const go=(v,[o,k])=>o==="+"?v+k:o==="−"?v-k:o==="×"?v*k:v/k;
+      if(!d.back)return d.ops.reduce(go,d.start);
+      return only(range(0,1000).filter(x=>d.ops.reduce(go,x)===d.end),"steps reverse");
+    }
+    case "series":{
+      const [a,b,c]=d.shown;
+      if(d.last===undefined)return range(0,d.n-1).reduce((s,i)=>s+a+(b-a)*i,0);
+      const geo=b/a===c/b&&b-a!==c-b,terms=[a];
+      while(terms.at(-1)<d.last)terms.push(geo?terms.at(-1)*b/a:terms.at(-1)+b-a);
+      assert.equal(terms.at(-1),d.last,"series last term");
+      return terms.reduce((x,y)=>x+y,0);
+    }
+    case "shop":{
+      const t=d.basket.reduce((s,[g,q])=>s+d.price[g]*q,0);
+      return d.paid?d.paid-t:t;
     }
     case "gears":return d.turns*d.ta/d.tc;
     case "balance":return d.left.reduce((s,[x,m])=>s+x*m,0)/d.d2;
@@ -169,11 +187,10 @@ for(const tier of ["junior","middle","senior"]){
         assert(!panel.html.includes("Keeper’s note"),"note shown before the lock");
         panel.querySelector("#hint").onclick();
         // Answer wrong once, then right, as a player might.
-        const qs=c.reduce((x,v)=>x*61+v,3)>>>0;
-        const q1=question(qs,tier);
+        const q1=lastQuestion();
         assert(panel.html.includes(tier==="junior"?"Grades 3–5":tier==="middle"?"Grades 6–8":"Grades 9–12"),"wrong band on the lock");
         panel.els.find(e=>e.qr===choices().find(m=>m[2]!==String(solve(q1)))[1]).onclick();
-        const r2=String(solve(question(qs+1,tier)));
+        const r2=String(solve(lastQuestion()));
         panel.els.find(e=>e.qr===choices().find(m=>m[2]===r2)[1]).onclick();
         assert(panel.html.includes("Keeper’s note"),"note not revealed");
         const note=clue(kind,c,tier);
@@ -198,7 +215,7 @@ const prompts=new Set();
 for(let level=0;level<5;level++){
   for(const gate of [1,6]){
     const conversation=encounter({level,gate,seed:7});
-    assert(conversation.you&&conversation.sister);
+    assert(conversation.lines.length>=8&&conversation.lines.every(([w,t])=>["you","her"].includes(w)&&t.length>2));
     assert.equal(encounter({level,gate:gate+1,seed:7})?.title??null,gate===1?null:"The whispering stone");
   }
   for(const gate of [3,7,9]){
@@ -210,7 +227,7 @@ for(let level=0;level<5;level++){
       assert.equal(q.choices[q.correct],refs.choices[refs.correct]);
       assert(q.result&&q.reason);
     }
-    if(gate!==7)assert.equal(refs.reason,encounter({level,gate:gate===3?1:6,seed:0}).sister);
+    if(gate!==7)assert(encounter({level,gate:gate===3?1:6,seed:0}).lines.some(([,t])=>t===refs.reason),"the wrong-answer reason is a line from the talk");
   }
   for(const gate of [0,2,4,5,8,10])assert.equal(encounter({level,gate,seed:7}),null);
 }

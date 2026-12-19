@@ -46,6 +46,28 @@ const gcd=(a,b)=>b?gcd(b,a%b):a;
 const machineRules=[],range30=Array.from({length:31},(_,i)=>i);
 for(let k=-20;k<=20;k++){machineRules.push(x=>x+k,x=>x*x+k);for(let m=2;m<=6;m++)machineRules.push(x=>m*x+k)}
 
+const apply=(v,o,k)=>o==="+"?v+k:o==="−"?v-k:o==="×"?v*k:v/k;
+const inverse={"+":"−","−":"+","×":"÷","÷":"×"};
+// The pattern families a learner is expected to know. A sequence is fair only
+// if exactly one value fills the gap across every family.
+export const seqFamilies=[
+  t=>t.slice(2).every((v,i)=>v-2*t[i+1]+t[i]===t[2]-2*t[1]+t[0]),
+  t=>t.slice(2).every((v,i)=>v===t[i]+t[i+1]),
+  t=>t.slice(1).every((v,i)=>v-2*t[i]===t[1]-2*t[0]),
+  t=>t.slice(3).every((v,i)=>v-t[i+2]===t[i+1]-t[i])  // steps alternate: +a, −b, +a, −b
+];
+function seqAnswers(seq,hole){
+  const out=new Set();
+  for(let x=0;x<=6000;x++){const t=seq.slice();t[hole]=x;if(seqFamilies.some(f=>f(t)))out.add(x)}
+  return [...out];
+}
+const item={
+  pencil:(x,y)=>'<g transform="translate('+(x-20)+' '+(y-6)+')"><rect width="30" height="12" fill="#e0b13a" '+S+'/><path d="M30 0L42 6L30 12Z" fill="#f1dcb0" '+S+'/><rect x="-6" width="6" height="12" fill="#d77" '+S+'/></g>',
+  book:(x,y)=>'<g transform="translate('+(x-16)+' '+(y-14)+')"><rect width="32" height="28" fill="#4f86b8" '+S+'/><path d="M5 0V28" '+S+'/></g>',
+  ball:(x,y)=>'<circle cx="'+x+'" cy="'+y+'" r="14" fill="#d9773f" '+S+'/><path d="M'+(x-14)+' '+y+'Q'+x+' '+(y-8)+' '+(x+14)+' '+y+'" fill="none" '+S+'/>',
+  cup:(x,y)=>'<path d="M'+(x-12)+' '+(y-13)+'H'+(x+12)+'L'+(x+9)+' '+(y+13)+'H'+(x-9)+'Z" fill="#6aa35a" '+S+'/><path d="M'+(x+11)+' '+(y-7)+'q9 0 8 8t-10 6" fill="none" '+S+'/>'
+};
+
 /* ── Generators. Each returns {type,data,text,svg,answer,near}. ─────────── */
 const G={
   // A chain of numbers that rises or falls by the same step.
@@ -178,20 +200,89 @@ const G={
     return {type:"wheel",data:{wheels:w,hole,prod},text:"In every wheel, opposite numbers are linked by the same rule. Find the missing number.",
       svg:figure(480,188,body),answer,near:prod?[s1+s2-opp,s1*s2,answer+1,answer*2]:[s1+s2,opp+s1,answer+2,Math.abs(s1-s2)]};
   },
-  // Sequences that need a second look.
+  // Sequences. Grades 3–5 get alternating steps, doubling and growing gaps;
+  // older bands add sum-of-two and double-plus-a-constant.
   sequence(r,tier){
-    let seq,kind;
-    const k=tier==="senior"?r.int(0,2):0;
-    if(k===0){const s=r.int(1,12),d=r.int(1,6),e=r.int(1,tier==="senior"?4:3);kind="growing";seq=Array.from({length:6},(_,i)=>s+d*i+e*i*(i-1)/2)}
-    else if(k===1){const a=r.int(1,6),b=r.int(2,8);kind="sum";seq=[a,b];while(seq.length<7)seq.push(seq.at(-1)+seq.at(-2))}
-    else{const a=r.int(2,7),c=r.int(1,3)*(r.int(0,1)?1:-1);kind="double";seq=[a];while(seq.length<6)seq.push(seq.at(-1)*2+c)}
+    const kinds=tier==="junior"?["alternate","double","growing"]:tier==="middle"?["growing","alternate","sum","double"]:["growing","sum","double","alternate"];
+    const kind=r.pick(kinds);let seq;
+    if(kind==="growing"){const s=r.int(1,12),d=r.int(1,tier==="junior"?3:6),e=r.int(1,tier==="senior"?4:tier==="junior"?1:3);seq=Array.from({length:6},(_,i)=>s+d*i+e*i*(i-1)/2)}
+    else if(kind==="alternate"){const a=r.int(3,tier==="junior"?9:15),b=r.int(1,a-1),s=r.int(2,20);seq=[s];while(seq.length<7)seq.push(seq.at(-1)+(seq.length%2?a:-b))}
+    else if(kind==="sum"){const a=r.int(1,6),b=r.int(2,8);seq=[a,b];while(seq.length<7)seq.push(seq.at(-1)+seq.at(-2))}
+    else{const a=r.int(2,7),c=tier==="junior"?0:r.int(1,3)*(r.int(0,1)?1:-1);seq=[a];while(seq.length<6)seq.push(seq.at(-1)*2+c)}
     if(seq.some(v=>v<1))return G.sequence(r,tier);
     const n=seq.length,hole=r.int(2,n-1),answer=seq[hole];
+    if(seqAnswers(seq,hole).length!==1)return G.sequence(r,tier);
     const gap=440/n;
     const body=seq.map((v,i)=>{const x=20+gap*(i+.5),sq=i%2;
       return (sq?box(x-28,64,56,56,soft):'<circle cx="'+x+'" cy="92" r="30" fill="'+soft+'" '+S+'/>')+T(x,92,i===hole?"?":v,v>99?17:21)}).join("");
     return {type:"sequence",data:{seq,hole,kind},text:"The numbers follow a pattern. Find the missing number.",svg:figure(480,180,body),answer,
       near:[answer+1,answer-1,2*seq[hole-1]-seq[hole-2],seq[hole-1]+seq[1]-seq[0]]};
+  },
+  // Multistep: a number passes through two to four operations in turn.
+  steps(r,tier){
+    const n=tier==="junior"?r.int(2,3):tier==="middle"?3:4,back=r.int(0,tier==="junior"?3:tier==="middle"?2:1)===0;
+    const start=r.int(tier==="junior"?2:3,tier==="junior"?15:25);let v=start;const ops=[];
+    for(let i=0;i<n;i++){
+      const opts=[["+",r.int(2,tier==="junior"?15:30)],["−",r.int(2,Math.min(v-1,tier==="junior"?9:20))],["×",r.int(2,tier==="junior"?3:5)]];
+      if(tier!=="junior")for(const k of [2,3,4,5])if(v%k===0&&v>k){opts.push(["÷",k]);break}
+      const ok=opts.filter(([o,k])=>{const w=apply(v,o,k);return w>0&&w<=(tier==="senior"?400:tier==="middle"?200:120)&&k>=2&&(!ops.length||ops.at(-1)[0]!==o&&ops.at(-1)[0]!==inverse[o])});
+      if(!ok.length)return G.steps(r,tier);
+      const op=r.pick(ok);ops.push(op);v=apply(v,...op);
+    }
+    const end=v,items=n+2,w=460/items;
+    let body="";
+    for(let i=0;i<items;i++){
+      const x=10+w*(i+.5);
+      if(i)body+=arrow(x-w+w*.36,90,x-w*.36,90);
+      if(i===0||i===items-1){const label=i===0?(back?"?":start):(back?end:"?");
+        body+='<circle cx="'+x+'" cy="90" r="'+Math.min(30,w*.3)+'" fill="'+soft+'" '+S+'/>'+T(x,90,label,label>99?17:21)}
+      else{const [o,k]=ops[i-1];body+=box(x-w*.28,66,w*.56,48,"#e6d3a8")+T(x,90,o+k,w<70?17:20)}
+    }
+    body+=T(10+w*.5,140,"IN",13,"#6b5430")+T(10+w*(items-.5),140,"OUT",13,"#6b5430");
+    const answer=back?start:end,rev=ops.slice().reverse().reduce((x,[o,k])=>apply(x,o,k),back?end:start);
+    return {type:"steps",data:{start,end,ops,back},text:back?"A number went through every step and came out as "+end+". Which number went in?":"Start at the left and do each step in order. Which number comes out?",
+      svg:figure(480,160,body),answer,near:[Number.isInteger(rev)?rev:answer+2,answer+ops[0][1],answer-1,answer+1]};
+  },
+  // Series: add every term of a growing pattern.
+  series(r,tier){
+    if(tier==="junior"){
+      const s=r.int(1,3),d=r.int(1,2),n=r.int(5,7),u=13,shown=[s,s+d,s+2*d];
+      let body="";
+      shown.forEach((h,k)=>{const x=60+k*84;for(let j=0;j<h;j++)body+=box(x,150-u*(j+1),u*2,u,"#d9a95a");body+=T(x+u,166,"Step "+(k+1),13,"#6b5430",400)});
+      body+=T(310,100,"…",30)+box(346,66,116,68,soft)+T(404,88,"Steps 1–"+n,15,"#6b5430")+T(404,114,"?",24);
+      const answer=n*s+d*n*(n-1)/2;
+      return {type:"series",data:{shown,n,geo:false},text:"Each step has the same number more blocks than the step before. How many blocks are in steps 1 to "+n+" altogether?",
+        svg:figure(480,180,body),answer,near:[s+d*(n-1),answer-(s+d*(n-1)),answer+s+d*n,n*shown[2]]};
+    }
+    const geo=tier==="senior"&&r.int(0,1)===1;
+    let terms,n;
+    if(geo){const s=r.int(1,5),q=r.int(2,3);n=r.int(5,q===2?8:6);terms=Array.from({length:n},(_,i)=>s*q**i)}
+    else{const s=r.int(1,9),d=r.int(2,6);n=tier==="senior"?r.int(10,20):r.int(6,12);terms=Array.from({length:n},(_,i)=>s+d*i)}
+    const shown=terms.slice(0,3),last=terms.at(-1),answer=terms.reduce((a,b)=>a+b,0);
+    const cells=[...shown,"…",last],w=74;let body="";
+    cells.forEach((v,i)=>{const x=24+i*(w+16);
+      if(i)body+=T(x-8,80,"+",22);
+      body+=v==="…"?T(x+w/2,80,"…",26):box(x,52,w,56,soft)+T(x+w/2,80,v,v>999?16:21)});
+    body+=T(240,140,"= ?",26);
+    return {type:"series",data:{shown,last,geo},text:"The terms follow one pattern from the first to the last. Add them all.",
+      svg:figure(480,170,body),answer,near:[answer-last,answer+last,last*n,answer+shown[0]]};
+  },
+  // Shopping: read the price tags, total the basket, maybe give change.
+  shop(r,tier){
+    const goods=r.mix(["pencil","book","ball","cup"]).slice(0,3),junior=tier==="junior";
+    const price={};for(const g of goods)price[g]=junior?r.int(2,12):r.int(5,40);
+    const kinds=junior?2:3,basket=goods.slice(0,kinds).map(g=>[g,r.int(junior?1:2,junior?3:5)]);
+    const total=basket.reduce((s,[g,q])=>s+price[g]*q,0);
+    const change=!junior||r.int(0,1)===1;
+    const paid=change?[20,50,100,200,500,1000].find(x=>x>total):null;
+    let body="";
+    goods.forEach((g,i)=>{const x=46+i*150;body+=item[g](x,52)+'<path d="M'+(x+24)+' 40h56l12 14l-12 14h-56z" fill="#fff8e8" '+S+'/>'+T(x+52,54,"₦"+price[g],18)});
+    body+='<path d="M30 100H450" stroke="#b59a6a" stroke-dasharray="6 5"/>';
+    basket.forEach(([g,q],i)=>{const x=50+i*118;body+=T(x+14,140,q+" ×",20)+item[g](x+62,140)});
+    if(paid)body+=box(380,118,84,46,"#cfe0c0")+T(422,141,"₦"+paid,18);
+    const answer=paid?paid-total:total;
+    return {type:"shop",data:{price,basket,paid},text:paid?"The basket shows what Ada buys. She pays with the note on the right. How much change does she get?":"The basket shows what Ada buys. How much does she spend altogether?",
+      svg:figure(480,180,body),answer,near:paid?[total,answer+price[basket[0][0]],Math.abs(answer-price[basket[1][0]]),answer+10]:[total-price[basket[0][0]],basket.reduce((s,[g])=>s+price[g],0),total+1,total+price[basket[1][0]]]};
   },
   // Gear trains: teeth decide how many times the last wheel turns.
   gears(r){
@@ -234,21 +325,41 @@ const G={
   }
 };
 export const bank={
-  junior:["chain","pyramid","machine","shapes","totals","grid"],
-  middle:["triangle","wheel","grid","machine","shapes","sequence","pyramid"],
-  senior:["wheel","triangle","grid","machine","shapes","sequence","gears","balance"]
+  junior:["steps","sequence","shop","series","chain","pyramid","machine","shapes","totals","grid"],
+  middle:["steps","sequence","series","shop","triangle","wheel","grid","machine","shapes","pyramid"],
+  senior:["wheel","triangle","grid","machine","shapes","sequence","gears","balance","steps","series"]
 };
+
+// The locks deal from a shuffled deck per band, so a type comes back only
+// after every other type has had its turn, and no figure is ever repeated.
+const decks={},shown=new Set();
+let latest=null;
+// The question most recently dealt; the test harness solves it from its data.
+export const lastQuestion=()=>latest;
+function deal(tier,rng){
+  let d=decks[tier];
+  if(!d||!d.length){
+    const last=d?.last;
+    d=bank[tier].map(t=>[rng(),t]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+    if(d[0]===last)d.push(d.shift());
+    decks[tier]=d;
+  }
+  const t=d.shift();d.last=t;return t;
+}
 
 export function question(seed,tier="senior"){
   tier=tierOf(tier);
   const rng=randomSource(Math.imul(seed>>>0,2654435761)>>>0);
   const int=(lo,hi)=>lo+Math.floor(rng()*(hi-lo+1));
   const r={int,pick:a=>a[int(0,a.length-1)],mix:a=>a.map(v=>[rng(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1])};
-  const q=G[r.pick(bank[tier])](r,tier);
+  const type=deal(tier,rng);
+  let q;
+  for(let tries=0;tries<20;tries++){q=G[type](r,tier);if(!shown.has(type+JSON.stringify(q.data)))break}
+  shown.add(type+JSON.stringify(q.data));
   const set=[q.answer];
   for(const v of q.near)if(Number.isInteger(v)&&v>=0&&!set.includes(v)&&set.length<4)set.push(v);
   for(let d=1;set.length<4;d++)for(const v of [q.answer+d,q.answer-d])if(v>=0&&!set.includes(v)&&set.length<4)set.push(v);
-  return {type:q.type,data:q.data,tier,text:q.text,svg:q.svg,answer:String(q.answer),choices:r.mix(set).map(String)};
+  return latest={type:q.type,data:q.data,tier,text:q.text,svg:q.svg,answer:String(q.answer),choices:r.mix(set).map(String)};
 }
 
 export function quizHTML(q){
