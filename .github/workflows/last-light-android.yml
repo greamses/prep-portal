@@ -68,9 +68,12 @@ jobs:
         run: |
           set -eo pipefail
           "$G" --headless --import 2>&1 | tee "$RUNNER_TEMP/import"
-          timeout 120 "$G" --headless --audio-driver Dummy -s res://tests/play.gd 2>&1 | tee "$RUNNER_TEMP/play"
+          timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" "$G" --rendering-method gl_compatibility --audio-driver Dummy -s res://tests/play.gd 2>&1 | tee "$RUNNER_TEMP/play"
           grep -q 'Chapter smoke test passed' "$RUNNER_TEMP/play"
           ! grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/import" "$RUNNER_TEMP/play" || exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: last-light-preview, path: apps/last-light/build/preview/, retention-days: 5}
       - name: Export APK
         working-directory: apps/last-light
         run: |

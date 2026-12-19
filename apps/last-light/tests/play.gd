@@ -13,10 +13,19 @@ func expect(ok,label):
 		quit(1)
 		assert(ok,label)
 
+func capture(id):
+	if DisplayServer.get_name()=="headless": return
+	await RenderingServer.frame_post_draw
+	var image=root.get_texture().get_image()
+	expect(image!=null and image.get_width()>=1280,"render")
+	DirAccess.make_dir_recursive_absolute("res://build/preview")
+	image.save_jpg("res://build/preview/"+id+".jpg",0.91)
+
 func run():
 	game=Game.new()
 	game.testing=true
 	root.add_child(game)
+	await capture("title")
 	game.grades()
 	game.choose("middle")
 	game.new_run("middle",91)
@@ -42,15 +51,20 @@ func run():
 	touch.pressed=false
 	game._input(touch)
 	game.stick=Vector2.ZERO
+	await capture("maze")
 	game.world.hero.position=game.world.chests[0].at
 	game.nearby()
 	game.use()
 	expect(game.mode=="coffer","chest")
+	await capture("coffer")
 	game.answer(game.quiz.choices.find(game.quiz.answer))
 	game.resume()
 	for i in 10:
 		if i==0 or i==5:
 			var a=game.world.party[0 if i==0 else 1]
+			game.world.hero.position=game.world.point(game.world.maze.first[i]+3)
+			await physics_frame
+			await capture("prisoner"+str(i))
 			game.prisoner(a)
 			game.release(a)
 			expect(a.rescued,"prisoner")
@@ -62,6 +76,7 @@ func run():
 			game.answer(game.quiz.choices.find(game.quiz.answer))
 		expect(game.mode=="bench","gate "+str(i))
 		await process_frame
+		await capture(game.gate.kind)
 		Checks.follow(game.gate)
 		game.ui.rig.rebuild()
 		game.unseal()
@@ -69,7 +84,9 @@ func run():
 		expect(game.run.gate==i+1,"unlock "+str(i))
 		if game.mode=="story":
 			var beat=game.Story.encounter(game.data,0,i+1,91)
-			if beat.has("lines"): game.story(4)
+			if beat.has("lines"):
+				await capture("talk"+str(i))
+				game.story(4)
 			else: game.decide(beat.correct)
 			game.end_story()
 		if i==3:
@@ -92,11 +109,13 @@ func run():
 	expect(game.mode=="lost" and game.book.run.has("shift"),"timer")
 	game.restore()
 	expect(game.mode=="live","retry")
+	game.change("quiz")
 	var deck=game.Deck.new(game.data)
 	for tier in ["junior","middle","senior"]:
 		for i in 10:
 			var q=deck.question(i+1,tier)
 			game.ui.quiz(q,game.data,game.answer,game.resume,"",false)
 			await process_frame
+			if tier=="middle": await capture("q-"+q.type)
 	print("Chapter smoke test passed")
 	quit(0)
