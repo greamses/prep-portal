@@ -3,6 +3,7 @@ extends SceneTree
 const Game=preload("res://game.gd")
 const Checks=preload("res://tests/checks.gd")
 var game
+var taps=0
 
 func _initialize():
 	call_deferred("run")
@@ -89,6 +90,18 @@ func run():
 		expect(game.mode=="bench","gate "+str(i))
 		await process_frame
 		await capture(game.gate.kind)
+		# Exercise the same GUI hit test used by Android's emulated mouse.
+		var rig=game.ui.rig
+		rig.changed.connect(func(): taps+=1)
+		var click=InputEventMouseButton.new()
+		click.button_index=MOUSE_BUTTON_LEFT
+		click.position=rig.get_global_transform_with_canvas()*rig.zones[0][0].get_center()
+		click.pressed=true
+		root.push_input(click,true)
+		click.pressed=false
+		root.push_input(click,true)
+		expect(taps==i+1,"device hit test "+game.gate.kind)
+		game.gate.reset()
 		Checks.follow(game.gate)
 		game.ui.rig.rebuild()
 		game.unseal()

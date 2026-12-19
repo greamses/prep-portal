@@ -75,8 +75,12 @@ jobs:
         working-directory: apps/last-light
         run: |
           set -eo pipefail
-          xvfb-run -a "$G" --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --import 2>&1 | tee "$RUNNER_TEMP/import"
-          timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" "$G" --rendering-method gl_compatibility --audio-driver Dummy -s res://tests/play.gd 2>&1 | tee "$RUNNER_TEMP/play"
+          if ! compgen -G '/usr/share/vulkan/icd.d/lvp*.json' >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+          fi
+          xvfb-run -a "$G" --rendering-method mobile --audio-driver Dummy --import 2>&1 | tee "$RUNNER_TEMP/import"
+          timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" "$G" --rendering-method mobile --audio-driver Dummy -s res://tests/play.gd 2>&1 | tee "$RUNNER_TEMP/play"
           grep -q 'Chapter smoke test passed' "$RUNNER_TEMP/play"
           ! grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/import" "$RUNNER_TEMP/play" || exit 1
       - uses: actions/upload-artifact@v4
@@ -88,7 +92,24 @@ jobs:
           mkdir -p build
           "$G" --headless --export-debug Android build/last-light-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/last-light-debug.apk
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging build/last-light-debug.apk | grep -E "sdkVersion|targetSdkVersion|native-code|^package:"
+          apkanalyzer manifest print build/last-light-debug.apk > "$RUNNER_TEMP/manifest.xml"
+          python3 - "$RUNNER_TEMP/manifest.xml" <<'PY'
+          import sys, xml.etree.ElementTree as ET, zipfile
+          root = ET.parse(sys.argv[1]).getroot()
+          android = "{http://schemas.android.com/apk/res/android}"
+          assert root.get("package") == "ng.com.prepportal.lastlight"
+          assert any(p.get(android+"name") == "android.permission.INTERNET" for p in root.findall("uses-permission"))
+          assert any(a.get(android+"name") == "android.intent.category.LAUNCHER" for a in root.iter("category"))
+          for feature in root.findall("uses-feature"):
+              assert feature.get(android+"required", "true").lower() in ("true", "false", "0", "1")
+          sdk = root.find("uses-sdk")
+          assert int(sdk.get(android+"minSdkVersion")) <= 26
+          print("Android API", sdk.get(android+"minSdkVersion"), "target", sdk.get(android+"targetSdkVersion"))
+          with zipfile.ZipFile("build/last-light-debug.apk") as apk:
+              assert "lib/arm64-v8a/libgodot_android.so" in apk.namelist()
+              assert not any(p.startswith("assets/tests/") for p in apk.namelist())
+          print("Verified ARM64 library, manifest, launcher and internet permission")
+          PY
           unzip -p build/last-light-debug.apk assets/content/story.json | cmp - content/story.json
       - uses: actions/upload-artifact@v4
         with: {name: last-light-content, path: apps/last-light/build/updates/, if-no-files-found: error}
