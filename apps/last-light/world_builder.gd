@@ -326,10 +326,11 @@ func follow(dt):
 		var hit=space.intersect_ray(query)
 		if hit: max_boom=minf(max_boom,maxf(0.18,(hit.position-query.from).dot(-forward)-0.19))
 	boom=minf(max_boom,lerpf(boom,max_boom,1-exp(-9*dt)))
-	camera.position=head-forward*boom+Vector3.UP*(0.18+boom*0.19)
-	camera.look_at(head+forward*0.65-Vector3.UP*0.22)
+	# Lift the viewpoint in confined corners so the hero stays in frame.
+	var close=1.0-smoothstep(0.24,2.05,boom)
+	camera.position=head-forward*boom+Vector3.UP*(0.18+boom*0.19+1.3*close)
+	camera.look_at(head+forward*0.65-Vector3.UP*(0.36+close*0.16))
 	camera.fov=63+maxf(0,2-boom)*9
-	actor.node.visible=boom>0.52
 
 func walk(stick,dt):
 	var dir=Vector3(stick.x,0,stick.y).rotated(Vector3.UP,-yaw)

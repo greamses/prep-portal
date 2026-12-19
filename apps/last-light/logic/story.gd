@@ -46,15 +46,15 @@ static func fresh(level, seed_value):
 	return {"level":level,"seed":seed_value,"seals":10,"misses":0,"gate":0,"health":100,
 		"heals":2,"arrows":6,"loot":[],"notes":[],"freed":[],"weapon":"Recurve","hero":"Erika","bow":true}
 
-static func save(book):
-	var f = FileAccess.open(SAVE+".tmp", FileAccess.WRITE)
+static func save(book,path=SAVE):
+	var f = FileAccess.open(path+".tmp", FileAccess.WRITE)
 	if not f:
 		return false
 	f.store_string(JSON.stringify(book))
 	f.flush()
 	var ok = f.get_error() == OK
 	f.close()
-	return ok and DirAccess.rename_absolute(SAVE+".tmp", SAVE) == OK
+	return ok and DirAccess.rename_absolute(path+".tmp", path) == OK
 
 static func encounter(data, level, gate, seed_value):
 	var a = data.accounts[level][0 if gate < 5 else 1]

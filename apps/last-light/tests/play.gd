@@ -52,6 +52,18 @@ func run():
 	game._input(touch)
 	game.stick=Vector2.ZERO
 	await capture("maze")
+	var original_yaw=game.world.yaw
+	touch.pressed=true
+	touch.position=game.ui.frame.position+Vector2(940,350)*game.ui.frame.scale
+	game._input(touch)
+	drag.relative=Vector2(145,0)*game.ui.frame.scale
+	drag.position=touch.position+drag.relative
+	game._input(drag)
+	await physics_frame
+	await physics_frame
+	expect(game.world.yaw>original_yaw+0.5,"camera drag")
+	touch.pressed=false
+	game._input(touch)
 	game.world.hero.position=game.world.chests[0].at
 	game.nearby()
 	game.use()
@@ -80,7 +92,11 @@ func run():
 		Checks.follow(game.gate)
 		game.ui.rig.rebuild()
 		game.unseal()
-		await create_timer(0.35).timeout
+		# Software rendering may take several frames to play both halves of the pull.
+		for frame in 150:
+			if game.mode!="handle": break
+			await process_frame
+		expect(game.mode!="handle","stalled handle")
 		expect(game.run.gate==i+1,"unlock "+str(i))
 		if game.mode=="story":
 			var beat=game.Story.encounter(game.data,0,i+1,91)
@@ -90,6 +106,10 @@ func run():
 			else: game.decide(beat.correct)
 			game.end_story()
 		if i==3:
+			var slot="user://test-slot.json"
+			expect(game.Story.save(game.book,slot),"save to disk")
+			game.book=game.Story.read(slot)
+			DirAccess.remove_absolute(slot)
 			game.restore()
 			await physics_frame
 			expect(game.run.gate==4 and game.world.party[0].rescued,"checkpoint resume")

@@ -80,5 +80,6 @@ jobs:
           mkdir -p build
           "$G" --headless --export-debug Android build/last-light-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/last-light-debug.apk
+          unzip -p build/last-light-debug.apk assets/content/story.json | cmp - content/story.json
       - uses: actions/upload-artifact@v4
         with: {name: last-light-debug-apk, path: apps/last-light/build/last-light-debug.apk, if-no-files-found: error}
