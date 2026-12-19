@@ -30,10 +30,10 @@ function gallows(scene){
 }
 
 // Only build a death trap on the third rejected answer.
-export function judgment(world,player,run){
+export function judgment(world,player,run,seen=false){
   const {scene,hero,prop,boulder}=world;
   const p=player.body.position;
-  const type=(run.gate+run.level)%names.length;
+  const type=seen?2:(run.gate+run.level)%names.length;
   let move,impact=1.42;
   if(type===0){
     const rock=boulder.clone("keystone",null);
@@ -92,5 +92,5 @@ export function judgment(world,player,run){
     move=closingWalls(scene,player);fx("gate");impact=1.5;
   }
   move(0);
-  return {name:names[type],move,impact,frozen:type===2};
+  return {name:names[type],move,impact,frozen:type===2,walls:type===4,crush:type===0||type===4};
 }

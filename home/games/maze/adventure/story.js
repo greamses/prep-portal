@@ -44,7 +44,7 @@ chapters.forEach((chapter,i)=>{
 });
 export const endings=[
   ["Break the pact","At dawn, two strangers emerge from the ruins. You cannot recall her name. She takes your hand and, together, you walk toward the village."],
-  ["Keep the flame","You take the crown. The seven walk free as human beings. Every winter Medea returns with two bowls of soup, and you remember everything."]
+  ["Keep the flame","You take the crown. The prisoners you led to daylight are free. Every winter Medea returns with two bowls of soup, and you remember everything."]
 ];
 export function randomSource(seed) {
   let n=seed>>>0;
@@ -52,7 +52,7 @@ export function randomSource(seed) {
 }
 
 export function fresh(level=0,seed=Math.floor(Math.random()*4294967296)){
-  return {level,seed,seals:gateCount,misses:0,gate:0,health:100,heals:2,arrows:6,loot:[],notes:[],weapon:"Recurve",hero:"Erika",bow:true};
+  return {level,seed,seals:gateCount,misses:0,gate:0,health:100,heals:2,arrows:6,loot:[],notes:[],freed:[],weapon:"Recurve",hero:"Erika",bow:true};
 }
 const key="last-light-v1";
 export function readBook(){

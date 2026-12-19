@@ -38,7 +38,7 @@ async function rigFactory(scene, dir, meshFile, clips, height) {
   });
   for (const group of base.animationGroups.splice(0)) group.dispose();
   tracks.forEach((track, i) => {
-    if (Object.keys(clips)[i] !== "death") stripRootMotion(track.animationGroups[0]);
+    if (!dir.endsWith("/adventure/rigs/") && Object.keys(clips)[i] !== "death") stripRootMotion(track.animationGroups[0]);
   });
 
   return () => {
@@ -157,4 +157,15 @@ export function placeholderCharacter(scene) {
   part(B.MeshBuilder.CreateCapsule("lL", { height: 0.7, radius: 0.1 }, scene), dark, -0.12, 0.4, 0);
   part(B.MeshBuilder.CreateCapsule("lR", { height: 0.7, radius: 0.1 }, scene), dark, 0.12, 0.4, 0);
   return { root, groups: {}, play() {}, footOffset: 0, ok: false };
+}
+
+// Each specialist uses the movement clips exported with that character.
+export function loadSpecialist(scene,hero){
+  const sword=hero==="Maria";
+  return loadRig(scene,"/home/games/maze/adventure/rigs/",sword?"maria.glb":"ninja.glb",sword?{
+    idle:"sword-idle.glb",walk:"sword-walk.glb",run:"sword-run.glb",death:"sword-death.glb",
+    attack:"sword-attack.glb",slash:"sword-slash.glb"
+  }:{
+    idle:"shadow-idle.glb",walk:"sneak.glb",run:"shadow-run.glb",death:"shadow-death.glb"
+  },1.73);
 }

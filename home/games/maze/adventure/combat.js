@@ -16,9 +16,9 @@ function unpack(motion,nodes){
 
 // Aim each bone in its own coordinates after the Mixamo pose is evaluated.
 // The inverse matrix includes the handedness and unit scale of the imported rig.
-function kit(scene,player,run,state,bow,motion){
+function kit(scene,player,run,state,bow,motion,groups){
   const nodes=new Map(player.model.getDescendants().map(n=>[n.name.replace(/^.*:/,""),n]));
-  const clips=unpack(motion,nodes);
+  const clips=motion?unpack(motion,nodes):null;
   const restored=[];
   const tumble=new B.TransformNode("tumble",scene);
   tumble.parent=player.body;player.model.parent=tumble;
@@ -36,8 +36,8 @@ function kit(scene,player,run,state,bow,motion){
   scene.onBeforeAnimationsObservable.add(()=>{
     // Unwind grip and aim corrections before restoring the base animation.
     while(restored.length){
-      const [joint,q]=restored.pop();
-      joint.rotationQuaternion.copyFrom(q);
+      const [joint,q,position]=restored.pop();
+      (position?joint.position:joint.rotationQuaternion).copyFrom(q);
     }
   });
   scene.onAfterAnimationsObservable.add(()=>{
@@ -47,7 +47,21 @@ function kit(scene,player,run,state,bow,motion){
     const ramp=Math.min(1,t/.24,(1-t)/.24);
     const weight=ramp*ramp*(3-2*ramp);
 
-    if(swing){
+    if(swing&&run.hero==="Maria"){
+      // Blend a complete sampled pose. The blade is already skinned to Maria's hand.
+      const segment=[[groups.attack,.02,.83],[groups.slash,.16,.53],[groups.slash,.48,.94]][swing.index];
+      const [group,start,end]=segment;
+      const frame=group.from+(group.to-group.from)*(start+t*(end-start));
+      for(const {target,animation} of group.targetedAnimations){
+        if(animation.targetProperty==="position"){
+          const from=target.position.clone();restored.push([target,from,true]);
+          target.position.y+=(animation.evaluate(frame).y-from.y)*weight;continue;
+        }
+        if(!target.rotationQuaternion||animation.targetProperty!=="rotationQuaternion")continue;
+        const base=target.rotationQuaternion.clone();restored.push([target,base]);
+        rot.SlerpToRef(base,animation.evaluate(frame),weight,target.rotationQuaternion);
+      }
+    }else if(swing){
       const clip=clips[swing.index],frame=t*(clip.length-1);
       const a=clip[Math.floor(frame)],b=clip[Math.ceil(frame)],u=frame%1;
       for(let i=0;i<a.rotations.length;i++){
@@ -63,6 +77,39 @@ function kit(scene,player,run,state,bow,motion){
     const guard=state.block?1:0;
     tumble.rotation.x=state.roll>0?(1-state.roll/.52)*Math.PI*2:0;
     tumble.position.y=state.roll>0?-.23*Math.sin(Math.PI*state.roll/.52):0;
+    if(state.fall){
+      const {type,time}=state.fall;
+      const bend=(name,axis,angle)=>{
+        const joint=nodes.get(name);
+        if(!joint?.rotationQuaternion)return;
+        const base=joint.rotationQuaternion.clone();restored.push([joint,base]);
+        joint.rotationQuaternion.copyFrom(base.multiply(rot.RotationAxis(axis,angle)));
+      };
+      const x=V.Right(),z=V.Forward(),y=V.Up();
+      const shock=Math.sin(Math.min(1,time/.48)*Math.PI),side=Math.min(1,time/.87);
+      if(type==="crush"){
+        const snap=delay=>Math.min(1,Math.max(0,(time-delay)*12));
+        bend("LeftLeg",x,1.48*snap(.02));bend("RightUpLeg",z,-.97*snap(.09));
+        bend("RightArm",y,-1.42*snap(.16));bend("LeftForeArm",z,1.88*snap(.22));
+        bend("Spine",y,.57*snap(.27));bend("Neck",z,-.52*snap(.32));
+      }else if(type==="sand"||type==="pit"){
+        for(const [name,sign] of [["Left",-1],["Right",1]]){
+          const thrash=Math.sin(10*time+sign*1.4);
+          aim(name+"Arm",name+"ForeArm",dir(sign*.58,.52+.5*thrash,.32),1);
+          aim(name+"ForeArm",name+"Hand",dir(sign*.25,1,.45*thrash),1);
+          bend(name+"UpLeg",x,.48*thrash);
+        }
+        bend("Spine",z,.16*Math.sin(8*time));
+      }else if(type==="sting"){
+        bend("Spine",x,-.68*shock);bend("Neck",x,-.41*shock);
+        bend("RightForeArm",z,1.36*side);bend("LeftArm",x,.35*Math.sin(28*time)*(1-side));
+      }else if(type==="pierced"){
+        bend("Spine",x,.86*shock);bend("Head",z,.5*side);
+        bend("LeftArm",x,-1.34*shock);bend("RightArm",x,-1.34*shock);
+      }else if(type==="twist"){
+        bend("Spine",y,-1.07*side);bend("LeftLeg",x,1.2*side);bend("RightArm",z,.75*side);
+      }
+    }
     const visible=run.health>0&&!state.roll&&!state.opening;
     if(!visible){bow.pose(nodes,dir,yaw,false);return}
     player.body.computeWorldMatrix(true);tumble.computeWorldMatrix(true);
@@ -77,13 +124,18 @@ function kit(scene,player,run,state,bow,motion){
       }
       bow.pose(nodes,dir,yaw,false);return;
     }
-    if(state.draw){
+    if(run.hero==="Ninja"&&(state.draw||state.throwTime>0)){
+      const follow=state.draw?0:1-state.throwTime/.26;
+      aim("RightArm","RightForeArm",dir(.84,.23,-.38+2*follow),1);
+      aim("RightForeArm","RightHand",dir(-.38,.88-1.1*follow,.31+follow),1);
+      aim("LeftArm","LeftForeArm",dir(-.6,-.13,.84),1);
+    }else if(state.draw){
       const pull=Math.min(1,state.draw.time/.55);
       aim("LeftArm","LeftForeArm",dir(.18,.05,1),1);
       aim("LeftForeArm","LeftHand",dir(.14,-.14,1),1);
       aim("RightArm","RightForeArm",dir(.85,.14,.7-1.3*pull),1);
       aim("RightForeArm","RightHand",dir(-1,.16,1.3-.72*pull),1);
-    }else{
+    }else if(swing?run.hero!=="Maria":guard||!["Ninja","Maria"].includes(run.hero)){
       for(const [side,sign] of [["Right",1],["Left",-1]]){
         const up=guard||swing;
         aim(side+"Arm",side+"ForeArm",dir(sign*.34,-1,up?.58:.12),(up?.96:.3)*(1-weight));
@@ -99,6 +151,10 @@ function kit(scene,player,run,state,bow,motion){
         }
       }
     }
+    if(state.jump&&run.hero==="Ninja"){
+      const k=1-state.jump/.79;
+      tumble.rotation.x=Math.PI*2*k*k*(3-2*k);
+    }
     if(state.jump){
       const bend=Math.sin(Math.PI*state.jump/.79);
       aim("RightUpLeg","RightLeg",dir(.06,-.45,1),bend*.87);
@@ -109,10 +165,11 @@ function kit(scene,player,run,state,bow,motion){
   });
 }
 
-export function combat(scene,player,run,foes,notify,motion){
+export function combat(scene,player,run,foes,notify,motion,groups){
+  const sword=run.hero==="Maria",ninja=run.hero==="Ninja";
   const s={energy:100,jump:0,roll:0,combo:0,block:false,swing:null,invincible:0,flash:0,light:0};
   const bow=run.bow?archery(scene,player,run,s,notify,strike):{draw(){},pose(){},update(){},cancel(){}};
-  kit(scene,player,run,s,bow,motion);
+  kit(scene,player,run,s,bow,motion,groups);
   let nextCombo=0,guardWindow=0,regen=0,exhausted=false;
   const spend=n=>{
     if(s.energy<n){notify("Catch your breath");return false}
@@ -127,11 +184,12 @@ export function combat(scene,player,run,foes,notify,motion){
   }
   function strike(e,power,stun){
     scene.spill(e.mesh.position,e.life<=power?1.56:.85);
-    e.life-=power;e.stun=stun;e.wind=0;e.recover=.85;
+    e.life-=power;e.stun=e.kind.scorpion?Math.min(stun,.32):stun;e.wind=0;e.recover=e.kind.scorpion?.32:.85;
     e.play("idle");fx("hit");
     if(e.life<=0){
       e.life=0;e.stun=Infinity;e.awake=false;e.dead=true;
-      e.mesh.rotation.x=-1.38;
+      if(e.kind.scorpion){e.mesh.scaling.y=.38;e.mesh.rotation.z=.19}
+      else e.mesh.rotation.x=-1.38;
       notify(e.boss?"The keeper has fallen":"Hunter defeated");
     }
   }
@@ -159,13 +217,13 @@ export function combat(scene,player,run,foes,notify,motion){
     if(action==="hit"&&s.swing&&s.swing.left<=s.swing.duration*.7)s.swing.queued={heavy};
     if(action==="roll"||action==="hit")bow.cancel();
     if(s.swing)return;
-    if(action==="roll"&&spend(25)){s.roll=.52;s.block=false;fx("slash")}
+    if(action==="roll"&&spend(ninja?16:25)){s.roll=.52;s.block=false;fx("slash")}
     if(action==="bow"){bow.draw(e);return}
     if(action==="hit"&&spend(heavy?29:12)){
       s.combo=nextCombo>0?s.combo%3+1:1;
       const index=heavy?2:s.combo-1;
-      const duration=heavy?.67:index===2?.59:.43;
-      s.swing={index,impact:motion.clips[index].impact,heavy,duration,left:duration,landed:false};nextCombo=duration+.52;
+      const duration=sword?[.76,.84,1.03][index]:heavy?.67:index===2?.59:.43;
+      s.swing={index,impact:sword?[.55,.55,.44][index]:motion.clips[index].impact,heavy,duration,left:duration,landed:false};nextCombo=duration+.52;
     }
   }
   // Keep the strike committed until the cutting edge clears its target.
@@ -188,10 +246,10 @@ export function combat(scene,player,run,foes,notify,motion){
     if(block&&!s.block)guardWindow=.26;
     s.block=block;
     if(block)s.energy=Math.max(0,s.energy-3*dt);
-    if(s.jump)input.speed=5.6;
+    if(s.jump)input.speed=ninja?6.5:5.6;
     else if(s.roll){
       if(Math.hypot(input.x,input.y)<.1)input.y=1;
-      input.speed=6.4;
+      input.speed=ninja?8.7:6.4;
     }else if(s.swing)input.speed=0;
     else if(block||s.draw)input.speed=1.55;
     else if(exhausted)input.speed=3.35;
@@ -210,8 +268,8 @@ export function combat(scene,player,run,foes,notify,motion){
         a.landed=true;
         const yaw=player.body.rotation.y;
         const ahead=e&&(e.mesh.position.x-pos.x)*Math.sin(yaw)+(e.mesh.position.z-pos.z)*Math.cos(yaw);
-        if(e&&e.life>0&&ahead>=dist*.4&&foes.inReach(e,pos,1.72)){
-          const damage=(run.bow?[18,23,27]:[26,32,39])[s.combo-1];
+        if(e&&e.life>0&&ahead>=dist*.4&&foes.inReach(e,pos,sword?2.48:1.72)){
+          const damage=(sword?[37,42,51]:run.bow?[18,23,27]:[26,32,39])[s.combo-1];
           strike(e,damage*(a.heavy?2:1)+(s.combo===3?12:0),a.heavy?.85:.24);
         }
       }
@@ -228,7 +286,7 @@ export function combat(scene,player,run,foes,notify,motion){
       }else if(e.wind>0){
         e.wind-=dt;
         if(e.wind<=0){
-          e.recover=e.boss?.8:1.25;
+          e.recover=e.kind.scorpion?.58:e.boss?.8:1.25;
           if(!protectedNow&&foes.inReach(e,pos,e.reach+.35)){
             if(s.block&&guardWindow>0){strike(e,28,1.65);notify("Parry");fx("clang")}
             else if(s.block&&s.energy>=16){spend(16);fx("clang")}

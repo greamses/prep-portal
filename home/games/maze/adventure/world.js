@@ -1,3 +1,4 @@
+import {cageIndices} from "./prisoners.js";
 import {hazards,blood} from "./hazards.js";
 import {CFG} from "../js/config.js";
 import {layout} from "./layout.js";
@@ -134,6 +135,7 @@ export async function build(engine,run){
   }
   const hazardsLive=hazards(scene,path,grid,gates,prop,run.anchor);
   const clear=new Set(hazardsLive.list.flatMap(h=>path.slice(h.index-1,h.index+3).map(k=>k.join())));
+  for(const i of cageIndices(first,run.level))clear.add(path[i].join());
   for(const row of grid)for(const k of row){
     const pos=point([k.r,k.c]);
     if(!pathCells.has([k.r,k.c].join())&&[k.n,k.e,k.s,k.w].filter(Boolean).length===3&&items.length<gates.length+7){

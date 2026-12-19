@@ -4,274 +4,42 @@
     <meta charset="UTF-8" />
     <!-- seo:head -->
     <!-- Written by scripts/seo.mjs from scripts/seo/pages.mjs. Edit the registry, not this block. -->
-    <title>3D Maze: Find the Exit Before the Hunters Find You | Prep Portal</title>
-    <meta name="description" content="Find your way out of a new 3D maze every game. Plan a route, open riddle gates and reach the glowing exit before the hunters catch you." />
+    <title>3D Maze | The Last Light | Prep Portal</title>
+    <meta name="description" content="Lead the sisters through five haunted mazes. Inspect strange mechanisms, outwit the hunters and free the prisoners before the walls close." />
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
     <link rel="canonical" href="https://www.prepportal.com.ng/home/games/maze/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Prep Portal" />
     <meta property="og:locale" content="en_NG" />
     <meta property="og:url" content="https://www.prepportal.com.ng/home/games/maze/" />
-    <meta property="og:title" content="3D Maze: Find the Exit Before the Hunters Find You" />
-    <meta property="og:description" content="Find your way out of a new 3D maze every game. Plan a route, open riddle gates and reach the glowing exit before the hunters catch you." />
+    <meta property="og:title" content="3D Maze | The Last Light" />
+    <meta property="og:description" content="Lead the sisters through five haunted mazes. Inspect strange mechanisms, outwit the hunters and free the prisoners before the walls close." />
     <meta property="og:image" content="https://www.prepportal.com.ng/og-image.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="3D Maze: Find the Exit Before the Hunters Find You" />
-    <meta name="twitter:description" content="Find your way out of a new 3D maze every game. Plan a route, open riddle gates and reach the glowing exit before the hunters catch you." />
+    <meta name="twitter:title" content="3D Maze | The Last Light" />
+    <meta name="twitter:description" content="Lead the sisters through five haunted mazes. Inspect strange mechanisms, outwit the hunters and free the prisoners before the walls close." />
     <meta name="twitter:image" content="https://www.prepportal.com.ng/og-image.png" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/home/games/maze/#page","url":"https://www.prepportal.com.ng/home/games/maze/","name":"3D Maze: Find the Exit Before the Hunters Find You","description":"Find your way out of a new 3D maze every game. Plan a route, open riddle gates and reach the glowing exit before the hunters catch you.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Learning games","teaches":["Randomly generated mazes, from small to huge","Spatial reasoning and route planning","Riddle gates that only open to the right answer"],"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Learning games","item":"https://www.prepportal.com.ng/home/games/"},{"@type":"ListItem","position":3,"name":"3D Maze","item":"https://www.prepportal.com.ng/home/games/maze/"}]}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["WebPage","LearningResource"],"@id":"https://www.prepportal.com.ng/home/games/maze/#page","url":"https://www.prepportal.com.ng/home/games/maze/","name":"3D Maze | The Last Light","description":"Lead the sisters through five haunted mazes. Inspect strange mechanisms, outwit the hunters and free the prisoners before the walls close.","inLanguage":"en-NG","isPartOf":{"@id":"https://www.prepportal.com.ng/#website"},"provider":{"@id":"https://www.prepportal.com.ng/#org"},"learningResourceType":"Learning games","teaches":["Five chapters and two endings","Spatial reasoning and route planning","Quantitative reasoning and mechanical puzzles"],"isAccessibleForFree":true,"audience":{"@type":"EducationalAudience","educationalRole":"student"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://www.prepportal.com.ng/"},{"@type":"ListItem","position":2,"name":"Learning games","item":"https://www.prepportal.com.ng/home/games/"},{"@type":"ListItem","position":3,"name":"3D Maze","item":"https://www.prepportal.com.ng/home/games/maze/"}]}]}</script>
     <link rel="stylesheet" href="/utils/components/about.css" />
     <!-- /seo:head -->
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
-    />
-
-    <link rel="icon" type="image/svg+xml" href="/logo/logo-light.svg" />
-    <meta name="theme-color" content="#7cc47c" />
-
-    <!-- Shared theme + nav -->
-    <link rel="stylesheet" href="/home/css/main.css" />
-    <link rel="stylesheet" href="/utils/components/nav.css" />
-
-    <!-- Techy monospace for the maze UI -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Oswald:wght@500;600;700&family=Metal+Mania&family=Share+Tech+Mono&display=swap"
-      rel="stylesheet"
-    />
-
-    <link rel="stylesheet" href="/home/games/maze/css/game.css" />
-
-    <!-- Firebase import map (the shared nav imports /firebase-init.js) -->
-    <script type="importmap">
-      {
-        "imports": {
-          "firebase/app": "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js",
-          "firebase/auth": "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js",
-          "firebase/firestore": "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js",
-          "firebase/storage": "https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js"
-        }
-      }
-    </script>
-    <script type="module" src="/utils/auth/premium-guard.js"></script>
-    <!-- Babylon.js is fetched with download progress by js/main.js so the load
-         screen can show a real percentage. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="refresh" content="0;url=/home/games/maze/adventure/">
+    <script>location.replace("/home/games/maze/adventure/"+location.search+location.hash)</script>
   </head>
-
-  <body>
-    <nav class="site-nav" data-nav="main"></nav>
-
-    <main class="maze-page">
-      <div class="maze-stage">
-        <canvas
-          id="maze-canvas"
-          class="maze-canvas"
-          touch-action="none"
-        ></canvas>
-
-        <div class="mz-intro">
-          <div class="mz-kicker">Survival mode</div>
-          <h1>Dread<br>Maze</h1>
-          <p>Outrun the hunter.<br>Reach the green exit.</p>
-          <strong>Move to enter</strong>
-          <a class="mz-campaign" href="/home/games/maze/adventure/">Story mode &middot; The Last Light</a>
-        </div>
-
-        <div class="maze-hud">
-          <span class="maze-title">
-            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="20" height="20"><rect x="2.6" y="2.6" width="18.8" height="18.8" rx="2" fill="var(--accent-secondary)"/><rect x="5.4" y="5.4" width="13.2" height="2" rx="1" fill="#fff"/><rect x="5.4" y="5.4" width="2" height="9" rx="1" fill="#fff"/><rect x="9.6" y="9.6" width="9" height="2" rx="1" fill="#fff"/><rect x="9.6" y="9.6" width="2" height="9" rx="1" fill="#fff"/><rect x="13.8" y="13.8" width="4.8" height="2" rx="1" fill="#fff"/><circle cx="16.4" cy="17.4" r="1.5" fill="var(--accent-danger)"/></svg>
-            Dread Maze
-          </span>
-          <div class="maze-hud-actions">
-            <button type="button" class="maze-btn maze-btn--icon" id="maze-audio" aria-label="Mute sound" aria-pressed="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M3 9h4l5-5v16l-5-5H3z"/>
-                <path class="sound-waves" d="M15 8q4 4 0 8m3-11q7 7 0 14"/>
-                <path class="sound-off" d="m15 9 6 6m0-6-6 6"/>
-              </svg>
-            </button>
-            <button type="button" id="maze-new" aria-label="New maze" class="maze-btn">
-              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M19.6 12a7.6 7.6 0 1 1-2.3-5.4" fill="none" stroke="var(--accent-secondary)" stroke-width="3.2" stroke-linecap="round"/><path d="M13.6 7.2l6.4-3.4.4 6.8z" fill="var(--accent-danger)"/></svg>
-              <span class="mz-new-text">New maze</span>
-            </button>
-            <button
-              type="button"
-              id="maze-settings-btn"
-              class="maze-btn maze-btn--icon"
-              title="Settings"
-              aria-label="Settings"
-            >
-              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="10.6" y="1.6" width="2.8" height="4.4" rx="1.2" fill="var(--accent-secondary)" transform="rotate(0 12 12)"/><rect x="10.6" y="1.6" width="2.8" height="4.4" rx="1.2" fill="var(--accent-secondary)" transform="rotate(45 12 12)"/><rect x="10.6" y="1.6" width="2.8" height="4.4" rx="1.2" fill="var(--accent-secondary)" transform="rotate(90 12 12)"/><rect x="10.6" y="1.6" width="2.8" height="4.4" rx="1.2" fill="var(--accent-secondary)" transform="rotate(135 12 12)"/><rect x="10.6" y="1.6" width="2.8" height="4.4" rx="1.2" fill="var(--accent-secondary)" transform="rotate(180 12 12)"/><rect x="10.6" y="1.6" width="2.8" height="4.4" rx="1.2" fill="var(--accent-secondary)" transform="rotate(225 12 12)"/><rect x="10.6" y="1.6" width="2.8" height="4.4" rx="1.2" fill="var(--accent-secondary)" transform="rotate(270 12 12)"/><rect x="10.6" y="1.6" width="2.8" height="4.4" rx="1.2" fill="var(--accent-secondary)" transform="rotate(315 12 12)"/><circle cx="12" cy="12" r="6.6" fill="var(--accent-secondary)"/><circle cx="12" cy="12" r="3.4" fill="#fff"/><circle cx="12" cy="12" r="1.7" fill="var(--accent-danger)"/></svg>
-            </button>
-            <button
-              type="button"
-              id="maze-fs"
-              class="maze-btn maze-btn--icon"
-              title="Fullscreen"
-              aria-label="Toggle fullscreen"
-            >
-              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="mz-fs-enter"><path d="M3 9.4V4.6A1.6 1.6 0 0 1 4.6 3h4.8v2.8H5.8v3.6zM21 9.4V4.6A1.6 1.6 0 0 0 19.4 3h-4.8v2.8h3.6v3.6zM3 14.6v4.8A1.6 1.6 0 0 0 4.6 21h4.8v-2.8H5.8v-3.6zM21 14.6v4.8a1.6 1.6 0 0 1-1.6 1.6h-4.8v-2.8h3.6v-3.6z" fill="var(--accent-secondary)"/></svg>
-              <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="mz-fs-exit"><path d="M9.4 3v4.8A1.6 1.6 0 0 1 7.8 9.4H3V6.6h3.6V3zM14.6 3v4.8a1.6 1.6 0 0 0 1.6 1.6H21V6.6h-3.6V3zM9.4 21v-4.8a1.6 1.6 0 0 0-1.6-1.6H3v2.8h3.6V21zM14.6 21v-4.8a1.6 1.6 0 0 1 1.6-1.6H21v2.8h-3.6V21z" fill="var(--accent-danger)"/></svg>
-            </button>
-          </div>
-        </div>
-
-        <div class="maze-hint" id="maze-hint" hidden></div>
-
-        <!-- grace-period countdown / "hunters active" flash -->
-        <div class="maze-grace" id="maze-grace" hidden></div>
-
-        <!-- Minimap (top-down view of the maze, player + exit) -->
-        <canvas
-          id="maze-map"
-          class="maze-map"
-          width="156"
-          height="156"
-          aria-label="Maze map"
-        ></canvas>
-
-        <!-- Analog movement stick (reuses the studio joystick design) -->
-        <div class="mz-joy" id="mz-joy" aria-hidden="true">
-          <div id="mz-joy-ring" class="mz-joy-ring">
-            <span class="mz-joy-dish" aria-hidden="true"></span>
-            <div id="mz-joy-knob" class="mz-joy-knob">
-              <span class="mz-joy-knob-cap"></span>
-            </div>
-          </div>
-        </div>
-
-        <div class="mz-result mz-result--win" id="maze-win" hidden>
-          <div class="mz-result-inner">
-            <div class="mz-rule mz-rule--top"><i></i><i></i></div>
-            <div class="mz-result-text">
-              <h2>VICTORY</h2>
-              <p>You reached the exit</p>
-            </div>
-            <div class="mz-rule mz-rule--bottom"><i></i><i></i></div>
-            <button type="button" id="maze-again" class="maze-btn mz-result-btn">
-              Play again
-            </button>
-          </div>
-        </div>
-
-        <!-- riddle gate (ancient wooden panel) -->
-        <div class="maze-riddle" id="maze-riddle" hidden>
-          <div class="mz-riddle-card" role="dialog" aria-labelledby="mz-riddle-tag" aria-describedby="mz-riddle-q">
-            <svg class="mz-ward" viewBox="0 0 220 62" aria-hidden="true" fill="none" stroke="currentColor">
-              <path d="M0 31h69l41-29 41 29h69M32 36h37l41 24 41-24h37M110 2v10m0 38v10"/>
-              <circle cx="110" cy="31" r="23" stroke-dasharray="1 3" stroke-width="3"/>
-              <path d="M81 31q29-29 58 0-29 29-58 0z" stroke-width="2"/>
-              <circle cx="110" cy="31" r="10" fill="#a32213"/>
-              <path d="M110 20q-6 11 0 22 6-11 0-22" fill="#100706"/>
-            </svg>
-            <div class="mz-riddle-tag" id="mz-riddle-tag">⚜ LOCKED GATE ⚜</div>
-            <p class="mz-riddle-q" id="mz-riddle-q"></p>
-            <div class="mz-riddle-row">
-              <input type="text" id="mz-riddle-input" class="mz-riddle-input" aria-label="Riddle answer" placeholder="Your answer…" autocomplete="off" autocapitalize="off" spellcheck="false" />
-              <button type="button" class="mz-riddle-go" id="mz-riddle-go">Unseal</button>
-            </div>
-            <p class="mz-riddle-fb" id="mz-riddle-fb" role="status"></p>
-          </div>
-        </div>
-
-        <div class="mz-result mz-result--lose" id="maze-lose" hidden>
-          <div class="mz-result-inner">
-            <div class="mz-rule mz-rule--top"><i></i><i></i></div>
-            <div class="mz-result-text">
-              <h2>DEFEAT</h2>
-              <p>A hunter caught you</p>
-            </div>
-            <div class="mz-rule mz-rule--bottom"><i></i><i></i></div>
-            <button type="button" id="maze-retry" class="maze-btn mz-result-btn">
-              Try again
-            </button>
-          </div>
-        </div>
-
-        <!-- Settings panel -->
-        <div class="maze-settings" id="maze-settings" hidden>
-          <div class="mz-set-card">
-            <div class="mz-set-head"><span>SETTINGS</span><button type="button" id="mz-set-close" aria-label="Close">&#10005;</button></div>
-            <label class="mz-set-row">Maze size
-              <select id="mz-set-size">
-                <option value="S">Small</option>
-                <option value="M">Medium</option>
-                <option value="L">Large</option>
-                <option value="XL">Huge</option>
-              </select>
-            </label>
-            <label class="mz-set-row">Riddle gates
-              <span>10 per maze</span>
-            </label>
-            <label class="mz-set-row">Hunter
-              <select id="mz-set-hunter"><option value="mixed">Random</option></select>
-            </label>
-            <label class="mz-set-row">Camera
-              <select id="mz-set-cam"><option value="Close">Close</option><option value="Normal">Normal</option><option value="Far">Far</option></select>
-            </label>
-            <label class="mz-set-row">Scene
-              <select id="mz-set-scene">
-                <option value="dungeon">Dungeon</option>
-                <option value="grass">Grass</option>
-                <option value="forest">Forest</option>
-                <option value="ice">Ice</option>
-              </select>
-            </label>
-            <button type="button" class="mz-set-apply" id="mz-set-apply">APPLY &amp; RESTART</button>
-          </div>
-        </div>
-
-        <!-- Game load screen — terminal boot style -->
-        <div class="maze-loader" id="maze-loader">
-          <div class="maze-loader-card">
-            <div class="mz-load-head">
-              <span class="mz-load-title">Dread Maze</span>
-            </div>
-            <div class="mz-bar" id="mz-bar" aria-hidden="true"></div>
-            <div class="mz-load-status">
-              <span id="maze-loader-pct">00%</span>
-              <span class="mz-load-sep">//</span>
-              <span id="maze-loader-status">booting…</span>
-            </div>
-
-            <div class="mz-log" id="mz-log" aria-hidden="true"></div>
-
-            <div class="mz-controls">
-              <div class="mz-controls-h">// CONTROLS</div>
-              <ul>
-                <li><b>WASD / STICK</b><span>move</span></li>
-                <li><b>DRAG / Q E</b><span>turn the camera</span></li>
-                <li><b>SHIFT</b><span>run</span></li>
-                <li><b>FIND</b><span>the green exit</span></li>
-                <li><b>AVOID</b><span>the hunter</span></li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
-    </main>
-
-    <script type="module" src="/home/games/maze/js/main.js"></script>
-    <script type="module" src="/utils/components/nav-builder.js"></script>
+  <body style="background:#100b09;color:#ffdda0">
+    <a style="color:inherit" href="/home/games/maze/adventure/">Play The Last Light</a>
     <!-- seo:about -->
-    <section id="pp-about" class="pp-about" data-access="premium" hidden>
+    <section id="pp-about" class="pp-about" data-access="free">
       <nav class="pp-about-crumbs" aria-label="Breadcrumb">
         <a href="/">Home</a> <span aria-hidden="true">/</span> <a href="/home/games/">Learning games</a> <span aria-hidden="true">/</span> <span aria-current="page">3D Maze</span>
       </nav>
-      <h1 class="pp-about-title">3D Maze: Find the Exit Before the Hunters Find You</h1>
-      <p class="pp-about-intro">A new maze is built every time you play. Find a route to the glowing exit while hunters search the corridors for you, and answer the riddle on a sealed gate to get through it. It rewards a good memory, a sense of direction and a calm head.</p>
+      <h1 class="pp-about-title">3D Maze | The Last Light</h1>
+      <p class="pp-about-intro">Search the passages for prisoners and study each gate with a magnifying glass. Use the numbers and symbols you find to solve ten timed locks in every chapter.</p>
       <ul class="pp-about-points">
-        <li>Randomly generated mazes, from small to huge</li>
+        <li>Five chapters and two endings</li>
         <li>Spatial reasoning and route planning</li>
-        <li>Riddle gates that only open to the right answer</li>
+        <li>Quantitative reasoning and mechanical puzzles</li>
       </ul>
-      <p class="pp-about-note">3D Maze opens with a Prep Portal plan. Sign in to continue, or see what a plan includes.</p>
-      <p class="pp-about-actions">
-        <a class="pp-about-btn pp-about-btn--main" data-pp-login rel="nofollow" href="/?login=1&amp;next=%2Fhome%2Fgames%2Fmaze%2F">Sign in or create an account</a>
-        <a class="pp-about-btn" href="/subscribe.html#plans">See the plans</a>
-      </p>
       <h2 class="pp-about-more">More learning games</h2>
       <ul class="pp-about-links">
         <li><a href="/home/games/">Games</a></li>

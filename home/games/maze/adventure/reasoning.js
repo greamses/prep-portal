@@ -1,16 +1,56 @@
-// Quantitative-reasoning DIAGRAM locks, in the style of entrance-exam QR
-// papers: number triangles, wheels, pyramids, grids, arrow machines and
-// figure sequences. A right answer opens a clue coffer (or a gate's Clue
-// button); the inscription inside then gives the gate answer.
 import {randomSource} from "./story.js";
 
 const ink="#2a1806",paper="#efdfb8";
 const T=(x,y,s,size=20,extra="")=>'<text x="'+x+'" y="'+y+'" text-anchor="middle" dominant-baseline="central" font-size="'+size+'" font-weight="700" fill="'+(s==="?"?"#9a1e10":ink)+'" '+extra+'>'+s+'</text>';
 const svg=(w,h,body)=>'<svg class="qr-fig" viewBox="0 0 '+w+' '+h+'" role="img" font-family="Georgia,serif"><rect width="'+w+'" height="'+h+'" fill="'+paper+'"/>'+body+'</svg>';
-const line='stroke="'+ink+'" stroke-width="2.4" fill="none"';
-
+// Generate integer solutions first. The other choices represent mistakes
+// such as ignoring the empty vessel, leakage, or the second axle.
+function apparatus(type,int,options){
+  const line='stroke="#71461c" stroke-width="3" fill="none"';
+  const bar=(x,y,w,h)=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" fill="#ab7542" stroke="#4a2810" stroke-width="2"/>';
+  const wheel=(x,y,r)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="#d8a657" stroke="#593918" stroke-width="6" stroke-dasharray="6 3"/><circle cx="'+x+'" cy="'+y+'" r="'+(r-4)+'" '+line+'/>';
+  let text,fig,answer,near,values;
+  if(type==="cistern"){
+    const a=int(5,12),b=int(4,9),leak=int(1,4),start=int(8,27),time=int(5,14),total=start+(a+b-leak)*time;
+    values=[a,b,leak,start,total];answer=time;
+    text="Both pumps run while the drain leaks. How many minutes until the tank fills?";
+    fig=bar(58,36,12,84)+bar(70,108,190,12)+bar(260,36,12,84)+'<path d="M70 82Q121 71 166 82T260 82V108H70Z" fill="#72a7a0"/>'+T(165,64,total+" L capacity",16)+T(165,95,start+" L now",16)+T(81,17,"+"+a+" L/min ↓",16)+T(224,17,"+"+b+" L/min ↓",16)+T(171,133,"Leak −"+leak+" L/min",15);
+    near=[time+1,time-1,Math.ceil(total/(a+b-leak)),Math.round((total-start)/(a+b))];
+  }else if(type==="hoist"){
+    const a=int(2,6),b=int(2,5),weight=int(4,11)*b,empty=int(2,5),load=weight*a/b-empty;
+    values=[a,b,weight,empty];answer=load;
+    text="Balance the hoist. The empty basket already weighs "+empty+" kg. How many kg must go inside?";
+    fig='<path d="M165 54l-18 68h36z" fill="#73522d"/>'+bar(165-21*a,44,21*(a+b),11)+T(165-11*a,24,a+" m",16)+T(165+11*b,24,b+" m",16)+'<path d="M'+(165-21*a)+' 55v38m'+(21*(a+b))+' -38v38" '+line+'/>'+bar(130-21*a,88,70,35)+bar(130+21*b,88,70,35)+T(165-21*a,105,weight+" kg",16)+T(165+21*b,105,"? kg",16);
+    near=[load+empty,load+2*empty,Math.round(weight*b/a),load-1];
+  }else if(type==="axles"){
+    const a=int(2,4)*6,b=int(5,8)*6,c=int(2,4)*6,d=int(5,8)*6,turns=b*d/36*int(2,5);
+    values=[a,b,c,d,turns];answer=turns*a*c/(b*d);
+    text="The numbers are tooth counts. B and C share a shaft. A turns "+turns+" times. How many turns does D make?";
+    fig=[a,b,c,d].map((n,j)=>wheel(44+j*80,64,32)+T(44+j*80,64,n,17)+T(44+j*80,116,"ABCD"[j],16)).join("")+bar(152,58,27,12)+'<path d="M76 64h16m144 0h16" '+line+'/>';
+    near=[turns*a/b,turns*c/d,answer+2,answer-2];
+  }else if(type==="oil"){
+    const a=int(2,6),b=int(2,5),batch=int(4,9),burn=int(1,3),total=(a+b)*batch;
+    values=[a,b,total,burn];answer=a*(batch-burn);
+    text="The lamps share "+total+" mL of oil in the ratio shown. Each burns "+burn+" mL per hour. How much remains in A after "+a+" hours?";
+    fig=[0,1].map(j=>{const x=87+156*j;return bar(x-30,99,60,9)+bar(x-27,38,54,8)+'<path d="M'+(x-20)+' 46q-14 25 0 53h40q14-28 0-53Z" '+line+'/>'+T(x,71,j?"B":"A",23)}).join("")+T(165,22,a+"  :  "+b,22);
+    near=[a*batch,b*batch-a*burn,answer+burn,answer-1];
+  }else if(type==="codewheel"){
+    const stop=int(10,24),step=int(5,9),start=int(0,stop-1),turn=int(5,12),back=int(7,17);
+    values=[stop,start,step,turn,back];answer=((start+step*turn-back)%stop+stop)%stop;
+    text="A dial runs from 0 to "+(stop-1)+". Advance "+step+" notches "+turn+" times, then reverse "+back+". Where does it stop?";
+    fig=wheel(165,72,54)+T(165,72,start,30)+T(165,102,"START",12)+T(60,70,"+"+step+" × "+turn,17)+T(269,70,"−"+back,18);
+    near=[(answer+1)%stop,(answer+back)%stop,(answer+stop-1)%stop,(answer+2)%stop];
+  }else{
+    const a=int(2,5),b=int(6,10),c=int(2,4),w=int(3,7),sum=(a+b)*w,removed=c*w;
+    values=[a,b,c,sum];answer=removed;
+    text="The two chain lengths total "+sum+" m. Both have identical links. How many metres are "+c+" links?";
+    fig=[a,b].map((n,k)=>Array.from({length:n},(_,i)=>'<ellipse cx="'+(30+i*28)+'" cy="'+(40+57*k)+'" rx="19" ry="'+(i%2?7:13)+'" fill="none" stroke="#71502d" stroke-width="5"/>').join("")).join("");
+    near=[sum/b*c,sum/a*c,answer+w,answer-w,answer+1];
+  }
+  return {type,values,text,answer,svg:svg(330,148,fig),choices:options(answer,near)};
+}
 export function question(seed){
-  const rng=randomSource(seed);
+  const rng=randomSource(Math.imul(seed,2654435761));
   const int=(lo,hi)=>lo+Math.floor(rng()*(hi-lo+1));
   const pick=a=>a[int(0,a.length-1)];
   const mix=a=>a.map(v=>[rng(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
@@ -21,89 +61,7 @@ export function question(seed){
     for(let d=1;set.length<4;d++)for(const v of [answer+d,answer-d])if(v>=0&&!set.includes(v)&&set.length<4)set.push(v);
     return set;
   };
-  let q;
-  switch(int(0,5)){
-    case 0:{ // Number triangles: the middle comes from the three corners.
-      const rules=[
-        [(a,b,c)=>a+b+c,"sum"],[(a,b,c)=>a*b+c,"ab+c"],[(a,b,c)=>(a+b)*c,"(a+b)c"],
-        [(a,b,c)=>a*b-c,"ab-c"],[(a,b,c)=>a*(b+c),"a(b+c)"]
-      ];
-      const [rule,name]=pick(rules);
-      const tri=()=>{let t;do t=[int(1,9),int(1,9),int(1,9)];while(rule(...t)<=0);return t};
-      // Re-roll until no other rule fits both examples with a different answer.
-      let sets;
-      do sets=[tri(),tri(),tri()];
-      while(rules.some(([r])=>r!==rule&&r(...sets[0])===rule(...sets[0])&&r(...sets[1])===rule(...sets[1])&&r(...sets[2])!==rule(...sets[2])));
-      const answer=rule(...sets[2]);
-      const fig=sets.map((t,k)=>{const x=60+105*k;const mid=k<2?rule(...t):"?";
-        return '<path d="M'+x+' 18 L'+(x+46)+' 112 L'+(x-46)+' 112Z" '+line+'/>'+T(x,30,t[0],17)+T(x-34,102,t[1],17)+T(x+34,102,t[2],17)+T(x,78,mid,22)}).join("");
-      q={type:"triangle",rule:name,sets,text:"Each triangle follows the same rule. Find the missing number.",
-        svg:svg(330,130,fig),answer,choices:options(answer,rules.filter(r=>r[1]!==name).map(r=>r[0](...sets[2])))};
-      break;
-    }
-    case 1:{ // Wheels: opposite sectors balance by the same rule.
-      const prod=rng()<.5;
-      const wheel=()=>{
-        if(prod){const x=int(2,6),y=int(2,6),z=int(2,6);return [x*y,x*z,z,y]} // top·bottom = right·left
-        const a=int(2,15),c=int(2,15),b=int(2,a+c-2);return [a,b,c,a+c-b];
-      };
-      // The example wheel must not also fit the other rule.
-      const fits=(v,p)=>p?v[0]*v[2]===v[1]*v[3]:v[0]+v[2]===v[1]+v[3];
-      let w;do w=[wheel(),wheel()];while(fits(w[0],!prod));
-      const hole=int(0,3),answer=w[1][hole];
-      const fig=w.map((v,k)=>{const cx=85+160*k,cy=75,r=58;
-        return '<circle cx="'+cx+'" cy="'+cy+'" r="'+r+'" '+line+'/><path d="M'+(cx-r*.707)+' '+(cy-r*.707)+' L'+(cx+r*.707)+' '+(cy+r*.707)+' M'+(cx+r*.707)+' '+(cy-r*.707)+' L'+(cx-r*.707)+' '+(cy+r*.707)+'" '+line+'/>'
-          +[[0,-36],[36,0],[0,36],[-36,0]].map(([dx,dy],j)=>T(cx+dx,cy+dy,k===1&&j===hole?"?":v[j],18)).join("")}).join("");
-      const o=w[1],opp=(hole+2)%4,side=[(hole+1)%4,(hole+3)%4];
-      const wrong=prod?[o[side[0]]+o[side[1]]-o[opp],o[side[0]]*o[side[1]]]:[o[side[0]]*o[side[1]]/o[opp],o[opp]+o[side[0]]];
-      q={type:"wheel",rule:prod?"product":"sum",wheels:w,hole,text:"Opposite parts of both wheels follow the same rule. Find the missing number.",
-        svg:svg(330,150,fig),answer,choices:options(answer,wrong)};
-      break;
-    }
-    case 2:{ // Number pyramid: each brick is the sum of the two below it.
-      const base=[int(2,12),int(2,12),int(2,12)],mid=[base[0]+base[1],base[1]+base[2]],top=mid[0]+mid[1];
-      const cells=[[165,22,top],[130,62,mid[0]],[200,62,mid[1]],[95,102,base[0]],[165,102,base[1]],[235,102,base[2]]];
-      const hole=int(0,5),answer=cells[hole][2];
-      const fig=cells.map(([x,y,v],j)=>'<rect x="'+(x-35)+'" y="'+(y-18)+'" width="70" height="36" '+line+'/>'+T(x,y,j===hole?"?":v,18)).join("");
-      q={type:"pyramid",cells:cells.map(c=>c[2]),hole,text:"Each brick is the sum of the two bricks below it. Find the missing number.",
-        svg:svg(330,128,fig),answer,choices:options(answer,[answer+base[1],Math.abs(answer-base[1]),answer*2])};
-      break;
-    }
-    case 3:{ // Grid: every row follows one rule.
-      const rules=[[(a,b)=>a+b,"a+b"],[(a,b)=>a*b,"a×b"],[(a,b)=>2*a+b,"2a+b"],[(a,b)=>a*b-a,"ab-a"],[(a,b)=>(a+b)*2,"2(a+b)"]];
-      const [rule,name]=pick(rules);
-      let rows;
-      do rows=[0,1,2].map(()=>{const a=int(2,9),b=int(2,9);return [a,b,rule(a,b)]});
-      while(rules.some(([r])=>r!==rule&&r(rows[0][0],rows[0][1])===rows[0][2]&&r(rows[1][0],rows[1][1])===rows[1][2]&&r(rows[2][0],rows[2][1])!==rows[2][2]));
-      const answer=rows[2][2];
-      const fig=rows.map((r,y)=>r.map((v,x)=>'<rect x="'+(75+60*x)+'" y="'+(8+44*y)+'" width="60" height="44" '+line+'/>'+T(105+60*x,30+44*y,y===2&&x===2?"?":v,19)).join("")).join("");
-      q={type:"grid",rule:name,rows,text:"Each row follows the same rule. Find the missing number.",
-        svg:svg(330,148,fig),answer,choices:options(answer,rules.filter(r=>r[1]!==name).map(r=>r[0](rows[2][0],rows[2][1])))};
-      break;
-    }
-    case 4:{ // Arrow machine: input → output by one rule; sometimes run it backwards.
-      const m=int(2,5),k=int(-3,7),f=x=>m*x+k;
-      const ins=mix([2,3,4,5,6,7,8]).slice(0,3);
-      const back=rng()<.4,answer=back?ins[2]:f(ins[2]);
-      const fig=ins.map((x,j)=>{const y=24+42*j,last=j===2;
-        return '<rect x="70" y="'+(y-15)+'" width="56" height="30" '+line+'/>'+T(98,y,last&&back?"?":x,18)
-          +'<path d="M134 '+y+' H198 M190 '+(y-6)+' L198 '+y+' L190 '+(y+6)+'" '+line+'/>'
-          +'<rect x="206" y="'+(y-15)+'" width="56" height="30" '+line+'/>'+T(234,y,last&&!back?"?":f(x),18)}).join("");
-      q={type:"machine",m,k,ins,back,text:"The machine changes each number by the same rule. Find the missing number.",
-        svg:svg(330,140,fig),answer,choices:options(answer,back?[ins[2]+1,f(ins[2])-k,Math.round(f(ins[2])/m)]:[f(ins[2])-k,m*ins[2]+k+m,ins[2]+k])};
-      break;
-    }
-    default:{ // Figure sequence: numbered shapes in a row with one missing.
-      const kind=int(0,2),s=int(1,8),d=int(2,6);
-      const terms=Array.from({length:6},(_,i)=>kind===0?s+d*i:kind===1?s+i*(i+1)/2*(d>3?2:1)+i:s*2**Math.min(i,5));
-      const seq=kind===2?Array.from({length:5},(_,i)=>s*2**i):terms.slice(0,5);
-      const hole=int(2,4),answer=seq[hole];
-      const fig=seq.map((v,j)=>{const x=37+64*j,shape=j%2?'<rect x="'+(x-25)+'" y="40" width="50" height="50" '+line+'/>':'<circle cx="'+x+'" cy="65" r="27" '+line+'/>';
-        return shape+T(x,65,j===hole?"?":v,18)}).join("");
-      q={type:"sequence",seq,hole,text:"The numbers in the shapes follow a pattern. Find the missing number.",
-        svg:svg(330,130,fig),answer,choices:options(answer,[seq[hole-1]*2,seq[hole-1]+seq[1]-seq[0]+1,answer+2])};
-    }
-  }
+  const q=apparatus(pick(["cistern","hoist","axles","oil","codewheel","chain"]),int,options);
   return {...q,answer:String(q.answer),choices:mix(q.choices.map(String))};
 }
 

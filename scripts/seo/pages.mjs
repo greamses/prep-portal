@@ -831,14 +831,14 @@ export const PAGES = [
     file: "home/games/maze/index.html",
     section: "games",
     name: "3D Maze",
-    title: "3D Maze: Find the Exit Before the Hunters Find You",
-    desc: "Find your way out of a new 3D maze every game. Plan a route, open riddle gates and reach the glowing exit before the hunters catch you.",
+    title: "3D Maze | The Last Light",
+    desc: "Lead the sisters through five haunted mazes. Inspect strange mechanisms, outwit the hunters and free the prisoners before the walls close.",
     intro:
-      "A new maze is built every time you play. Find a route to the glowing exit while hunters search the corridors for you, and answer the riddle on a sealed gate to get through it. It rewards a good memory, a sense of direction and a calm head.",
+      "Search the passages for prisoners and study each gate with a magnifying glass. Use the numbers and symbols you find to solve ten timed locks in every chapter.",
     points: [
-      "Randomly generated mazes, from small to huge",
+      "Five chapters and two endings",
       "Spatial reasoning and route planning",
-      "Riddle gates that only open to the right answer",
+      "Quantitative reasoning and mechanical puzzles",
     ],
   },
 

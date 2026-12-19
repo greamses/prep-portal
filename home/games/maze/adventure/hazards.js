@@ -17,7 +17,7 @@ export function hazards(scene,path,grid,gates,prop,anchor=0){
   }
   let order=0,sand;
   for(let i=7;i<path.length-5;i+=13){
-    if(Math.abs(anchor-i)<2){i-=12;continue}
+    if(Math.abs(anchor-i)<2||i===gates[4].pathIndex+4){i-=12;continue}
     // Leave room before the seal for the floor spikes and after it for the coffer.
     if(gates.some(g=>i>=g.pathIndex-4&&i<=g.pathIndex+3)){i-=12;continue}
     const [r,c]=path[i],cell=grid[r][c];
@@ -72,8 +72,8 @@ export function hazards(scene,path,grid,gates,prop,anchor=0){
   const surface=new B.Mesh("causeway",scene);data.applyToMesh(surface);
   surface.material=ground.material;surface.material.backFaceCulling=false;
   ground.setEnabled(false);
-  function update(pos,s,dt,notify){
-    sand?.animate(dt);
+  function update(pos,s,dt){
+    sand?.animate(dt,pos);
     for(const h of list){
       const d=range(pos,h.pos);
       if(h.spent||d>7&&h.elapsed<0)continue;
@@ -82,17 +82,14 @@ export function hazards(scene,path,grid,gates,prop,anchor=0){
       if(Math.abs(across)>1.98&&h.elapsed<0)continue;
       if(h.kind==="sand"){
         if(!s.climb&&Math.abs(along)<2.43&&pos.y<.96)return "sand";
-        if(Math.abs(along)<5.6)notify(s.climb?"Move forward to crawl":"Quicksand - grab the wall net",240);
         continue;
       }
       if(h.kind==="pit"){
         if(Math.abs(along)<.8&&pos.y<.96)return "pit";
-        if(Math.abs(along)<3.4)notify("Jump the gap",220);
         continue;
       }
       const drop=h.kind==="drop";
       if(h.elapsed<0){
-        if(Math.abs(along)<4.3)notify(drop?"Pressure plate · roll as it clicks":"Spikes in the wall · dodge",300);
         if(Math.abs(along)>(drop?1.68:2.1))continue;
         h.elapsed=0;fx("latch");
         if(drop)h.tread.scaling.y=.55;
@@ -111,7 +108,7 @@ export function hazards(scene,path,grid,gates,prop,anchor=0){
     }
     return null;
   }
-  return {list,update};
+  return {list,update,sink:sand?.animate};
 }
 
 export function blood(scene){

@@ -45,7 +45,7 @@ function home(){
   const resume=book.run;
   show("The Last Light",'<p>Four shards. Seven prisoners. One name you cannot remember.</p>',[
     [resume.anchor||resume.gate||book.unlocked?"Continue · "+chapters[resume.level].title:"Begin the escape",()=>chooseHero(resume),true],
-    ["Chapters",select],["Controls",help],["Classic maze",()=>location.href="/home/games/maze/"]
+    ["Chapters",select],["Controls",help]
   ]);
   $("veil").className="title";
   $("panel").insertAdjacentHTML("afterbegin",emblem);
@@ -53,10 +53,18 @@ function home(){
   h.outerHTML="<h1>The Last Light</h1>";
 }
 function chooseHero(run){
-  show("Choose your survivor",'<p>The other sister will lead you through the passages.</p><div class="survivors"><button data-hero="Erika"><img src="/home/games/maze/adventure/scans/Erika.jpg" alt="">Erika Archer <small>Recurve bow &amp; boxing</small></button><button data-hero="Medea"><img src="/home/games/maze/adventure/scans/Medea.jpg" alt="">Medea <small>Heavy blows &amp; stronger healing</small></button></div>',[["Back",home]],"The sisters");
+  const cast=[
+    ["Erika","Erika Archer","Recurve bow","Recurve"],
+    ["Medea","Medea","Boxing & healing","Fists"],
+    ["Maria","Maria","Sword combos","Sword"],
+    ["Ninja","Ninja","Stars & swift rolls","Steel stars"]
+  ];
+  const portraits=cast.map(([id,title,role])=>'<button data-hero="'+id+'"><img src="/home/games/maze/adventure/scans/'+id+'.jpg" alt="">'+title+'<small>'+role+'</small></button>').join("");
+  show("Choose your survivor",'<div class="survivors">'+portraits+'</div>',[["Back",home]],"The escape");
   for(const b of $("panel").querySelectorAll("[data-hero]")){
-    b.classList.toggle("chosen",run.hero===b.dataset.hero);
-    b.onclick=()=>intro({...run,hero:b.dataset.hero,bow:b.dataset.hero==="Erika",weapon:b.dataset.hero==="Erika"?"Recurve":"Fists"});
+    const hero=b.dataset.hero;
+    b.classList.toggle("chosen",run.hero===hero);
+    b.onclick=()=>intro({...run,hero,bow:hero==="Erika"||hero==="Ninja",weapon:cast.find(c=>c[0]===hero)[3]});
   }
 }
 function tale(text,run){return run.hero==="Medea"?text.replaceAll("Medea","Erika"):text}
@@ -71,7 +79,7 @@ function select(){
   });
 }
 function help(){
-  show("Field guide",'<p>Follow your sister to the seals. Search brass chests for journal clues. Heal before a fight and dodge flashing floor plates.</p><p class="small">WASD / stick · move　 Drag / Q R · turn<br>Shift / full stick · sprint　 E · use　 I · journal<br>Click / J · strike　 Hold and release · heavy<br>Right click / K · guard　 Space · roll<br>H · heal　 Hold B to aim, release to shoot　 L · lantern　 P · stats</p><p>Guard just before impact to parry. Chain three punches with J. Walk over spent arrows to recover them. Jump with F. Roll under falling spikes with Space. One spike hit kills.</p><p class="small">Reach the blue checkpoint before the walls crush you and the maze shifts. At quicksand, use the net at the bank and move forward to crawl across.</p><p class="small">Environment scans by Poly Haven</p>',[["Back",home]]);
+  show("Field guide",'<p>Follow your sister to the seals. Free captives at iron cages. Use the lens at each gate to inspect engravings. Solve the coffer locks for hints.</p><p class="small">WASD / stick · move　 Drag / Q R · turn<br>Shift / full stick · sprint　 E · use　 I · journal<br>Click / J · strike　 Hold and release · heavy<br>Right click / K · guard　 Space · roll<br>H · heal　 Hold B to aim, release to shoot　 L · lantern　 P · stats</p><p>Guard just before impact to parry. Chain attacks with J. B draws Erika’s bow or a ninja star. Recover projectiles by walking over them. Jump with F.</p><p class="small">Reach the blue checkpoint before the walls crush you and the maze shifts.</p><p class="small">Environment scans by Poly Haven</p>',[["Back",home]]);
 }
 function intro(run){
   music(run.level);
@@ -96,7 +104,7 @@ async function launch(run){
     if(!window.BABYLON.GLTFFileLoader)await library("https://cdn.jsdelivr.net/npm/babylonjs-loaders@7/babylonjs.loaders.min.js");
     if(!app){
       const {createAdventure}=await import("./play.js");
-      app=createAdventure({show,home,checkpoint,shiftMaze,recordMisses,complete,retry:()=>launch(book.run)});
+      app=createAdventure({show,home,checkpoint,casualties,shiftMaze,recordMisses,complete,retry:()=>launch(book.run)});
     }
     await app.start(structuredClone(run));
   }catch(err){
@@ -112,6 +120,12 @@ function shiftMaze(shift){
   book.run.shift=shift;
   saveBook(book);
 }
+function casualties(ids){
+  if(!ids.length)return;
+  book.run.freed=(book.run.freed||[]).filter(id=>!ids.includes(id));
+  book.run.lost=[...new Set([...(book.run.lost||[]),...ids])];
+  saveBook(book);
+}
 function checkpoint(run){
   book.run=structuredClone(run);
   return saveBook(book);
@@ -120,14 +134,15 @@ function complete(run){
   const c=chapters[run.level];
   if(run.level<4){
     const next=fresh(run.level+1);
+    next.freed=run.freed.slice();
     next.hero=run.hero;next.bow=run.bow;
     next.heals=Math.max(2,run.heals);next.lantern=run.lantern;
     if(run.weapon!=="Dagger")next.weapon=run.weapon;
     book.unlocked=Math.max(book.unlocked,next.level);
     checkpoint(next);
-    show(c.fragment+" recovered","<p>"+tale(c.revelation,run)+"</p>",[["Continue",()=>intro(next),true],["Chapters",select]],"Chapter complete");
+    show(c.fragment+" recovered","<p>"+tale(c.revelation,run)+"</p><p class=small>"+run.freed.length+" of seven prisoners reached safety.</p>",[["Continue",()=>intro(next),true],["Chapters",select]],"Chapter complete");
   }else{
-    show("The choice","<p>"+tale(c.revelation,run)+"</p>",endings.map(([title,text],i)=>[title,()=>{
+    show("The choice","<p>"+tale(c.revelation,run)+"</p><p class=small>"+run.freed.length+" of seven prisoners reached safety.</p>",endings.map(([title,text],i)=>[title,()=>{
       if(!book.endings.includes(i))book.endings.push(i);
       book.run=fresh(4);saveBook(book);
       show(title,"<p>"+tale(text,run)+"</p>",[["Chapters",select],["Return",home]],"Endings found · "+book.endings.length+" of 2");

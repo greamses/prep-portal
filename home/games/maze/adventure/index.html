@@ -30,12 +30,15 @@
       <symbol id="icon-hit" viewBox="0 0 32 32"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M3 10a2.6 2.6 0 0 1 5.2 0v4.5a.8.8 0 0 0 1.6 0V6.8a2.6 2.6 0 0 1 5.2 0v7a.8.8 0 0 0 1.6 0V5a2.6 2.6 0 0 1 5.2 0v7.8a.8.8 0 0 0 1.6 0V7.6a2.6 2.6 0 0 1 5.2 0V15H17a3.9 3.9 0 0 0 0 7.8h2v-1.7h-2a2.2 2.2 0 0 1 0-4.4h11.6V20l-5 6v3H9v-3l-6-7Z"/></symbol>
       <symbol id="icon-heal" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M16 29 4.5 17.3C-3 8.5 8-1 16 7.4 24-1 35 8.5 27.5 17.3ZM14 10v4h-4v4h4v4h4v-4h4v-4h-4v-4Z"/></symbol>
       <symbol id="icon-light" viewBox="0 0 32 32"><path d="M12 8V6a4 4 0 0 1 8 0v2M6 12l5-4h10l5 4ZM8 12l1 13h14l1-13M7 28h18"/><path fill="currentColor" stroke="none" d="M16 14c0 3-4 4-3 7a3.2 3.2 0 0 0 6-1c.2-2-1-4-3-6Z"/><path d="M2 17h2m24 0h2"/></symbol>
+      <symbol id="icon-star" viewBox="0 0 32 32"><path d="M16 2 20 11 30 16 21 20 16 30 12 21 2 16 11 12Z"/><circle cx="16" cy="16" r="3"/></symbol>
+      <symbol id="icon-blade" viewBox="0 0 32 32"><path d="M9 20 24 4 29 3 28 9 13 24M5 17 16 28M11 22 4 29M2 27 6 31M12 21 24 9"/></symbol>
       <symbol id="icon-bow" viewBox="0 0 32 32"><path d="M4 4Q24 8 28 28" stroke-width="3"/><path d="M4 4v24h24" stroke-width="1.5"/><path d="M5 27 28 4m-8 2 8-2-2 8M8 24v-5m0 5h5"/></symbol>
       <symbol id="icon-pause" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M7 5h6v22H7zm12 0h6v22h-6Z"/></symbol>
       <symbol id="icon-pack" viewBox="0 0 32 32"><path d="M11 8V6q0-3 5-3t5 3v2M5 15q0-7 7-7h8q7 0 7 7v11q0 3-3 3H8q-3 0-3-3ZM5 13l8 4m6 0 8-4M13 15h6v6h-6Z"/></symbol>
       <symbol id="icon-seal" viewBox="0 0 32 32"><path d="M6 28V13a10 10 0 0 1 20 0v15ZM3 28h26"/><circle cx="16" cy="15" r="3" fill="currentColor"/><path stroke-width="3.5" d="M16 16v6"/></symbol>
       <symbol id="icon-chest" viewBox="0 0 32 32"><path d="M3 14V11q0-5 5-5h16q5 0 5 5v15H3ZM3 14h10m6 0h10M13 12h6v7h-6ZM8 6v20M24 6v20"/></symbol>
       <symbol id="icon-net" viewBox="0 0 32 32"><path d="M6 3 3 29M15 3l-3 26M23 3l-3 26M30 3l-3 26M5 6q11 4 24 0M4 15q11 4 24 0M3 24q11 4 24 0"/></symbol>
+      <symbol id="icon-talk" viewBox="0 0 32 32"><path d="M4 5h24v17H15l-9 6v-6H4ZM9 11h14M9 16h9"/></symbol>
     </defs>
   </svg>
   <div id="shade"></div>
@@ -54,6 +57,7 @@
       <canvas width="200" height="200" id="map"></canvas>
     </section>
     <div id="objective"></div>
+    <div id="gaze" hidden></div>
     <div id="deadline" role="timer" hidden></div>
     <div id="drawPower" hidden><span>Draw</span><i id="charge"></i></div>
     <div id="notice" role="status"></div>
@@ -68,7 +72,7 @@
       <button data-action="light" aria-label="Lantern" title="Lantern"><svg class="glyph" aria-hidden="true"><use href="#icon-light"/></svg></button>
       <button data-action="bow" aria-label="Bow" title="Bow"><svg class="glyph" aria-hidden="true"><use href="#icon-bow"/></svg></button>
     </div>
-    <div id="keys">WASD move · Drag / Q R turn · Shift sprint · E use · J punch · B bow · K guard · Space roll / F jump · H heal · I bag</div>
+    <div id="keys">WASD move · Drag / Q R turn · Shift sprint · E use · J attack · B ranged · K guard · Space roll / F jump · H heal · I bag</div>
   </div>
   <div id="veil"><section id="panel" aria-live="polite"></section></div>
   <output id="stats" hidden></output>

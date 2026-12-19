@@ -112,7 +112,10 @@ export function mount3d(kind,pick){
   let t0=performance.now();
   scene.onBeforeRenderObservable.add(()=>{
     const now=performance.now(),dt=Math.min(.05,(now-t0)/1000);t0=now;
-    build.tick?.(dt,now/1000);
+    const t=now/1000;
+    spot.intensity=258+6*Math.sin(t*5)+4*Math.sin(t*13.7);
+    spot.position.x=-4.5+.055*Math.sin(t*2.8);
+    build.tick?.(dt,t);
   });
   engine.runRenderLoop(()=>scene.render());
   const fit=new ResizeObserver(()=>{engine.resize();frame()});fit.observe(canvas);
