@@ -8,7 +8,8 @@ permissions:
   contents: read
 env:
   GODOT_VERSION: "4.4.1"
-  CONTENT_VERSION: "1"
+  # Every build is a new content version; installed apps fetch newer ones.
+  CONTENT_VERSION: ${{ github.run_number }}
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -36,6 +37,11 @@ jobs:
           unzip -q editor.zip
           unzip -q templates.zip 'templates/android*'
           rm editor.zip templates.zip
+      - name: Stamp the bundled content version
+        working-directory: apps/last-light
+        run: |
+          sed -i "s/^const BUNDLED=.*/const BUNDLED=$CONTENT_VERSION/" updates.gd
+          grep -q "^const BUNDLED=$CONTENT_VERSION$" updates.gd
       - name: Configure debug export
         run: |
           V=$GODOT_VERSION
@@ -116,6 +122,24 @@ jobs:
           print("Verified ARM64 library, manifest, launcher and internet permission")
           PY
           unzip -p build/last-light-debug.apk assets/content/story.json | cmp - content/story.json
+      - name: Export the full update pack
+        working-directory: apps/last-light
+        run: |
+          set -eo pipefail
+          # The whole game minus the fixed shell, for in-app updates.
+          mkdir -p build/updates
+          file="content-$CONTENT_VERSION.pck"
+          "$G" --headless --export-pack Android "build/updates/$file" 2>&1 | tee "$RUNNER_TEMP/pack-export"
+          ! grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/pack-export" || exit 1
+          base=$(sed -n 's/^const BASE="\(.*\)"$/\1/p' updates.gd)
+          build=$(sed -n 's/^const BUILD=\([0-9]*\)$/\1/p' updates.gd)
+          size=$(stat -c %s "build/updates/$file")
+          sha=$(sha256sum "build/updates/$file" | cut -d' ' -f1)
+          [ "$size" -gt 100000 ] && [ -n "$base" ] && [ -n "$build" ]
+          printf '{"version":%s,"min_app":%s,"url":"%s%s","size":%s,"sha256":"%s"}\n' \
+            "$CONTENT_VERSION" "$build" "$base" "$file" "$size" "$sha" > build/updates/manifest.json
+          cat build/updates/manifest.json
+          unzip -l "build/updates/$file" >/dev/null 2>&1 || true
       - uses: actions/upload-artifact@v4
         with: {name: last-light-content, path: apps/last-light/build/updates/, if-no-files-found: error}
       - uses: actions/upload-artifact@v4

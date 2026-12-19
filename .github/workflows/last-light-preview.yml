@@ -35,6 +35,12 @@ jobs:
           run-id: ${{ steps.source.outputs.run }}
           name: last-light-debug-apk
           path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.source.outputs.run }}
+          name: last-light-content
+          path: updates
       - name: Publish the original APK as a versioned preview
         run: |
           set -euo pipefail
@@ -49,3 +55,22 @@ jobs:
 
           SHA-256: $sha"
           echo "$file $sha" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish the in-app update and the latest APK
+        run: |
+          set -euo pipefail
+          tag=last-light-updates
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --target "$COMMIT" --prerelease --latest=false \
+              --title "The Last Light · in-app updates" \
+              --notes "Installed apps download the newest content pack listed in manifest.json. Do not delete."
+          fi
+          pck=$(ls updates/content-*.pck)
+          jq -e --arg f "$(basename "$pck")" '.url | endswith($f)' updates/manifest.json
+          cp "The-Last-Light-$VERSION-preview.apk" The-Last-Light.apk
+          # The pack goes up before the manifest that names it.
+          gh release upload "$tag" "$pck" The-Last-Light.apk --clobber
+          gh release upload "$tag" updates/manifest.json --clobber
+          # Keep the two newest packs so a half-finished download can finish.
+          gh release view "$tag" --json assets --jq '.assets[].name' | grep '^content-[0-9]*\.pck$' \
+            | sort -t- -k2 -n | head -n -2 | while read -r old; do gh release delete-asset "$tag" "$old" --yes; done
+          echo "Update: $(cat updates/manifest.json)" >> "$GITHUB_STEP_SUMMARY"

@@ -29,12 +29,13 @@ var testing=false
 var turn_delta=0.0
 
 func _ready():
-	var updated=false
-	if OS.has_feature("android") and not testing:
-		var updates=preload("res://updates.gd").new()
-		add_child(updates)
-		updated=updates.mount()
-		updates.check()
+	# boot.gd mounted any update before loading this script.
+	var updated=get_meta("updated",false)
+	var updates=get_meta("updates",null)
+	if updates:
+		updates.app_needed.connect(app_notice)
+		updates.staged.connect(func():
+			if mode=="title": ui.text("Update downloaded. It applies next time you open the game.",240,560,800,36,19,ui.GOLD))
 	data=Story.read(Story.DATA)
 	ui=Screen.new()
 	add_child(ui)
@@ -58,6 +59,14 @@ func title():
 		world.queue_free()
 		world=null
 	ui.cover(not book.run.is_empty() and not book.run.get("finished",false),grades,restore,guide)
+	var updates=get_meta("updates",null)
+	if updates and updates.needs_app: app_notice()
+
+# Only shown when an update needs a newer app shell than this install.
+func app_notice():
+	if mode!="title": return
+	var updates=get_meta("updates")
+	ui.word("Get the new app","Download the new version of the app",510,600,260,44,func():OS.shell_open(updates.APP_URL),true)
 
 func guide():
 	change("guide")

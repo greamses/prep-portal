@@ -1,14 +1,15 @@
 extends SceneTree
 const Updates=preload("res://updates.gd")
 const Story=preload("res://logic/story.gd")
-const OUT="res://build/updates/"
+const OUT="res://build/pack-test/"
 const SLOT="res://build/update-test/"
 
 func _initialize():
 	call_deferred("test")
 
 func test():
-	# Build the data-only pack. Keep scripts and project settings in the APK.
+	# A small pack for the recovery checks. The real update is the full
+	# --export-pack made after the APK, published by last-light-preview.yml.
 	DirAccess.make_dir_recursive_absolute(OUT)
 	DirAccess.make_dir_recursive_absolute(SLOT)
 	var version=int(OS.get_environment("CONTENT_VERSION"))

@@ -1,12 +1,23 @@
 extends Node
-# Only mount at startup. A run must never mix two versions of the story.
+# Only mount at startup, from boot.gd, before any game script loads. A pack
+# is a full export of the game, so it replaces scripts, scenes, puzzles,
+# models and textures. Only boot.gd and this file stay as shipped.
+signal app_needed
+signal staged
 const Story=preload("res://logic/story.gd")
-const BASE="https://www.prepportal.com.ng/apps/last-light/updates/"
-const BUILD=2
+# Packs live on a rolling GitHub release so publishing never needs a site deploy.
+const BASE="https://github.com/greamses/prep-portal/releases/download/last-light-updates/"
+const APP_URL="https://www.prepportal.com.ng/downloads/last-light.apk"
+# Bump BUILD when boot.gd, updates.gd, permissions, plugins or the engine
+# change: packs built for a newer shell then ask players for the new app.
+const BUILD=3
+# CI writes the build's run number here, so a fresh install never
+# downloads the pack it already contains.
 const BUNDLED=1
 const MAX_BYTES=128*1024*1024
 var folder="user://"
 var installed=BUNDLED
+var needs_app=false
 
 static func filename(version):
 	return "content-%d.pck"%version
@@ -53,7 +64,9 @@ func download(url,limit,path=""):
 	add_child(req)
 	req.timeout=45 if path else 6
 	req.use_threads=true
-	req.max_redirects=0
+	# GitHub release downloads redirect to its file host. The pack is still
+	# checked against the manifest's size and SHA-256 before it is used.
+	req.max_redirects=4
 	req.accept_gzip=false
 	req.body_size_limit=limit
 	req.download_file=path
@@ -73,6 +86,12 @@ func check():
 	var parsed=JSON.new()
 	if parsed.parse(body.get_string_from_utf8())!=OK: return
 	var info=Story.integers(parsed.data)
+	if info is Dictionary and info.get("min_app") is int and info.min_app>BUILD:
+		needs_app=true
+		app_needed.emit()
+		return
 	if not compatible(info): return
-	if await download(info.url,info.size,partial)!=null and stage(info): return
+	if await download(info.url,info.size,partial)!=null and stage(info):
+		staged.emit()
+		return
 	if FileAccess.file_exists(partial): DirAccess.remove_absolute(partial)
