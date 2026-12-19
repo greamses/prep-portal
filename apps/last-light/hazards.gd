@@ -16,9 +16,12 @@ var glow
 func setup(w):
 	world=w
 	steel=StandardMaterial3D.new()
-	steel.albedo_color=Color("b8b2aa")
-	steel.metallic=0.85
-	steel.roughness=0.32
+	# Pale, only half metallic: full metal turns black in the dim maze.
+	steel.albedo_color=Color("e2ddd4")
+	steel.metallic=0.35
+	steel.roughness=0.4
+	steel.emission_enabled=true
+	steel.emission=Color("3a2a20")
 	glow=StandardMaterial3D.new()
 	glow.albedo_color=Color("f45127")
 	glow.emission_enabled=true
@@ -60,7 +63,7 @@ func setup(w):
 		plate.position.y=0.015
 		root.add_child(plate)
 		var teeth=rack(root,Vector3.UP,2.0,2.0)
-		teeth.position.y=-0.55
+		teeth.position.y=-0.85
 		spikes.append({"pos":root.position,"warn":warn,"teeth":teeth,"phase":float(g)*1.3})
 
 # A bed of iron cones pointing along `up`, sized w by d.
@@ -69,8 +72,8 @@ func rack(parent,up,w,d):
 	parent.add_child(bed)
 	var cone=CylinderMesh.new()
 	cone.top_radius=0.0
-	cone.bottom_radius=0.075
-	cone.height=0.6
+	cone.bottom_radius=0.085
+	cone.height=0.8
 	cone.radial_segments=6
 	var rows=int(d/0.36)
 	var cols=int(w/0.36)
@@ -79,7 +82,7 @@ func rack(parent,up,w,d):
 			var m=MeshInstance3D.new()
 			m.mesh=cone
 			m.material_override=steel
-			m.position=Vector3((c-(cols-1)/2.0)*0.36,0.3,(r-(rows-1)/2.0)*0.36)
+			m.position=Vector3((c-(cols-1)/2.0)*0.36,0.4,(r-(rows-1)/2.0)*0.36)
 			bed.add_child(m)
 	if up.dot(Vector3.UP)<-0.99: bed.basis=Basis(Vector3.RIGHT,PI)
 	else: bed.basis=Basis(Quaternion(Vector3.UP,up.normalized()))
@@ -152,7 +155,7 @@ func update(dt,p,move):
 		var t=fmod(clock+s.phase,3.8)
 		var height=clampf(minf((t-2.84)/0.12,(3.66-t)/0.32),0,1)
 		s.warn.emission_energy_multiplier=2.6 if t>2.1 else 0.15
-		s.teeth.position.y=-0.55+0.9*height*height*(3-2*height)
+		s.teeth.position.y=-0.85+1.1*height*height*(3-2*height)
 		if height>0.42 and p.distance_to(s.pos)<1.33 and not rolling and not airborne and hurt.is_empty():
 			hurt=["spikes",40,-1]
 	for h in list:

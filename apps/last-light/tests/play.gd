@@ -104,9 +104,10 @@ func run():
 	for h in traps.list:
 		if h.kind in seen: continue
 		seen[h.kind]=true
-		var from=game.world.point(h.index-2)
+		# Slots are straight, so one cell back looks right down the trap.
+		var from=game.world.point(h.index-1)
 		game.world.hero.position=from
-		var ahead=h.pos-from
+		var ahead=game.world.point(h.index+1)-from
 		game.world.yaw=atan2(ahead.x,-ahead.z)
 		game.world.actor.node.rotation.y=PI-game.world.yaw
 		if h.kind!="pit":
@@ -122,9 +123,12 @@ func run():
 	expect(game.run.health<health,"falling in a pit hurts")
 	expect(game.world.hero.position.distance_to(pit.pos)>3,"pit respawns behind it")
 	var seal=traps.spikes[game.run.gate]
-	game.world.hero.position=game.world.point(maxi(0,game.world.path_index(seal.pos)-2))
+	var at=game.world.path_index(seal.pos)
+	game.world.hero.position=game.world.point(maxi(0,at-1))
 	var toward=seal.pos-game.world.hero.position
+	game.world.actor.node.rotation.y=atan2(toward.x,toward.z)
 	game.world.yaw=atan2(toward.x,-toward.z)
+	for i in 90: await physics_frame
 	traps.clock=3.1-seal.phase
 	for i in 2: await physics_frame
 	await capture("trap-seal")
