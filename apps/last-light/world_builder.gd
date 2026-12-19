@@ -92,7 +92,7 @@ func light_at(parent,p,color,energy,radius):
 func build(layout,run,data):
 	maze=layout
 	surface("stone","b7c2dd","old_stone_wall",0,true)
-	surface("paving","99939f","stone_floor",0,true)
+	surface("paving","ffffff","stone_floor",0,true)
 	surface("timber","925b39","brown_planks_03")
 	surface("iron","b9aba1","rusty_metal_02",0.46)
 	surface("brass","e2aa59","",0.66)
@@ -106,16 +106,23 @@ func build(layout,run,data):
 		mat.emission_energy_multiplier=2.5
 	var env=Environment.new()
 	env.background_mode=Environment.BG_COLOR
-	env.background_color=Color("121223")
+	# Same palette as the web dungeon (js/config.js themes.dungeon, js/engine.js lights).
+	env.background_color=Color("10121b")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color=Color("b1c8ff")
-	env.ambient_light_energy=0.52
+	env.ambient_light_color=Color("c9c6c0")
+	env.ambient_light_energy=0.34
 	env.fog_enabled=true
-	env.fog_light_color=Color("242339")
-	env.fog_density=0.051
+	env.fog_light_color=Color("292839")
+	env.fog_density=0.055
+	env.tonemap_mode=Environment.TONE_MAPPER_FILMIC
 	var sky=WorldEnvironment.new()
 	sky.environment=env
 	add_child(sky)
+	var sun=DirectionalLight3D.new()
+	sun.light_color=Color(1,0.91,0.79)
+	sun.light_energy=0.3
+	sun.rotation=Vector3(-1.05,0.84,0)
+	add_child(sun)
 	wall_body=StaticBody3D.new()
 	add_child(wall_body)
 	walls()
@@ -139,8 +146,8 @@ func build(layout,run,data):
 	shape.shape=capsule
 	shape.position.y=0.9
 	hero.add_child(shape)
-	actor=person("hero",hero,1.73)
-	lantern=light_at(hero,Vector3(0,1.59,0),"ffbc74",3.9,6.8)
+	actor=person("maria" if run.get("hero","Ninja")=="Maria" else "hero",hero,1.73)
+	lantern=light_at(hero,Vector3(0,1.59,0),"ec8a42",3.6,7.0)
 	camera=Camera3D.new()
 	camera.near=0.055
 	camera.far=55
@@ -194,22 +201,10 @@ func door(i,opened):
 	var dir=point(cut+1)-point(cut)
 	gate.rotation.y=atan2(-dir.x,-dir.z)
 	var blocker=collision(gate,Vector3(0,1.9,0),Vector3(3.88,3.8,0.29))
-	box(gate,Vector3(3.8,3.84,0.25),Vector3(0,1.92,0),"timber")
-	for y in [0.23,1.1,2.75,3.6]:
-		box(gate,Vector3(3.74,0.15,0.06),Vector3(0,y,0.143),"iron")
-		for x in [-1.57,-0.4,0.4,1.57]:
-			post(gate,0.048,0.07,Vector3(x,y,0.17),"brass").rotation.x=PI/2
-	for x in [-1.66,0,1.66]:
-		box(gate,Vector3(0.15,3.8,0.07),Vector3(x,1.9,0.145),"iron")
-	for r in [0.44,0.54]:
-		ring(gate,r,0.034,Vector3(0,1.88,0.21),"brass").rotation.x=PI/2
-	post(gate,0.44,0.06,Vector3(0,1.88,0.2),"ink").rotation.x=PI/2
-	var number=Label3D.new()
-	number.text="%02d"%(i+1)
-	number.font_size=116
-	number.modulate=Color("ffdc8f")
-	number.position=Vector3(0,1.88,0.25)
-	gate.add_child(number)
+	# The web gate is large_castle_door.glb scaled 1.42 (×1.49 wide) from the floor.
+	var model=load("res://content/large_castle_door.glb").instantiate()
+	gate.add_child(model)
+	model.scale=Vector3(1.42*1.49,1.42,1.42)
 	light_at(gate,Vector3(0,2.4,0.95),"ff9b43",2.4,3.8)
 	doors.append({"node":gate,"at":at,"shape":blocker})
 	if opened:
@@ -230,14 +225,18 @@ func coffer(i,opened):
 	var root=group(self,p)
 	root.rotation.y=atan2(dir.x,dir.z)+PI
 	collision(wall_body,p+Vector3.UP*0.36,Vector3(1.14,0.74,1.14))
-	box(root,Vector3(1.05,0.48,0.68),Vector3(0,0.24,0),"timber")
-	var hinge=group(root,Vector3(0,0.48,-0.34))
-	box(hinge,Vector3(1.07,0.15,0.69),Vector3(0,0.075,0.34),"timber")
-	for x in [-0.37,0.37]:
-		box(root,Vector3(0.08,0.5,0.7),Vector3(x,0.25,0),"iron")
-		box(hinge,Vector3(0.08,0.17,0.71),Vector3(x,0.075,0.34),"brass")
-	box(hinge,Vector3(0.17,0.2,0.05),Vector3(0,0,0.7),"brass")
-	if opened: hinge.rotation.x=-1.85
+	var forge=load("res://content/forge.glb").instantiate()
+	var body=forge.find_child("coffer",true,false)
+	var lid=forge.find_child("lid",true,false)
+	body.get_parent().remove_child(body)
+	lid.get_parent().remove_child(lid)
+	forge.free()
+	root.add_child(body)
+	body.transform=Transform3D.IDENTITY
+	var hinge=group(root,Vector3(0,0.46,0.31))
+	hinge.add_child(lid)
+	lid.transform=Transform3D(Basis.IDENTITY,Vector3(0,-0.46,-0.31))
+	if opened: hinge.rotation.x=1.91
 	chests.append({"at":p,"hinge":hinge})
 
 func person(id,parent,h):
@@ -341,6 +340,6 @@ func walk(stick,dt):
 		actor.node.rotation.y=lerp_angle(actor.node.rotation.y,atan2(dir.x,dir.z),1-exp(-16*dt))
 	actor.anim.play("run" if moving else "idle",0.15)
 	lamp_phase+=dt
-	lantern.light_energy=3.95+0.13*sin(lamp_phase*9.1)+0.06*sin(lamp_phase*17)
+	lantern.light_energy=3.6+0.13*sin(lamp_phase*9.1)+0.06*sin(lamp_phase*17)
 	follow(dt)
 	update_party(dt)

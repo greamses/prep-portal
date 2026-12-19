@@ -16,7 +16,8 @@ func expect(ok,label):
 
 func check_icons():
 	for b in game.ui.page.find_children("*","Button",true,false):
-		expect(b.icon!=null and b.text.is_empty() and not b.tooltip_text.is_empty(),"icon missing: "+b.name)
+		# A button shows an icon or words, never both, and always describes itself.
+		expect((b.icon!=null)!=(not b.text.is_empty()) and not b.tooltip_text.is_empty(),"button label: "+b.name)
 
 func capture(id):
 	check_icons()
@@ -36,6 +37,11 @@ func run():
 	await capture("controls")
 	game.grades()
 	await capture("grades")
+	game.new_run("junior",5,"Maria")
+	await physics_frame
+	await physics_frame
+	expect(game.world.actor.anim.has_animation("run"),"Maria rig")
+	await capture("maria")
 	game.choose("middle")
 	await capture("intro")
 	game.new_run("middle",91)

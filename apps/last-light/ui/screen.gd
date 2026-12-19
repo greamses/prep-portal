@@ -137,7 +137,75 @@ func button(id,description,x,y,w,h,fn,primary=false,round_shape=false):
 	n.pressed.connect(fn)
 	return n
 
-func clear(dim=true,framed=true):
+# Text buttons styled like the web game's: Cinzel capitals, red primary,
+# dark secondary, thin gold edge, square corners.
+func word(label,description,x,y,w,h,fn,primary=false):
+	var n=put(Button.new(),x,y,w,h)
+	n.mouse_filter=Control.MOUSE_FILTER_STOP
+	n.focus_mode=Control.FOCUS_ALL
+	n.text=label.to_upper()
+	n.tooltip_text=description
+	n.add_theme_font_override("font",display)
+	n.add_theme_font_size_override("font_size",17)
+	n.add_theme_constant_override("outline_size",0)
+	for state in ["normal","hover","focus","pressed"]:
+		var bg="8a2a1b" if primary else "120c0dcc"
+		if state=="hover": bg="a3361f" if primary else "3a2116"
+		if state=="pressed": bg="b85427"
+		var edge="e0a35c" if primary else "8f6a45"
+		if state=="focus": edge="ffda91"
+		n.add_theme_stylebox_override(state,boxstyle(bg,edge,0,2 if primary else 1))
+		n.add_theme_color_override("font_"+state+"_color",Color("ffe9c7") if primary else Color("e6c79a"))
+	n.pressed.connect(fn)
+	return n
+
+# A pointy-sided hexagon behind an icon, like the gate toolbar on the web.
+func hexbutton(id,description,x,y,fn):
+	var w=66.0
+	var h=58.0
+	var back=put(Control.new(),x,y,w,h)
+	back.draw.connect(func():
+		var pts=PackedVector2Array([Vector2(w*0.22,0),Vector2(w*0.78,0),Vector2(w,h*0.5),Vector2(w*0.78,h),Vector2(w*0.22,h),Vector2(0,h*0.5)])
+		back.draw_colored_polygon(pts,Color("1b1310e6"))
+		pts.append(pts[0])
+		back.draw_polyline(pts,Color("6e5136"),1.5,true))
+	var n=button(id,description,x,y,w,h,fn)
+	n.add_theme_constant_override("icon_max_width",24)
+	for state in ["normal","hover","focus","pressed"]:
+		n.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	n.add_theme_color_override("icon_normal_color",Color("e9cf9d"))
+	return n
+
+# The gate room: a dark stone wall, a rusty side rail with two slots, the
+# toolbar (back, reset, clock, try-lamps) and the room's title.
+func gate_room(title,number,tries,back,reset=Callable()):
+	clear(false)
+	var wall=put(TextureRect.new(),0,0,1280,720)
+	wall.texture=load("res://content/old_stone_wall_diff.jpg")
+	wall.stretch_mode=TextureRect.STRETCH_TILE
+	wall.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	wall.modulate=Color(0.46,0.4,0.34)
+	var shade=put(ColorRect.new(),0,0,1280,74)
+	shade.color=Color(0.05,0.035,0.03,0.55)
+	var rail=put(TextureRect.new(),1166,0,114,720)
+	rail.texture=load("res://content/rusty_metal_02_diff.jpg")
+	rail.stretch_mode=TextureRect.STRETCH_TILE
+	rail.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	rail.modulate=Color(0.5,0.4,0.33)
+	var seam=put(ColorRect.new(),1160,0,8,720)
+	seam.color=Color(0,0,0,0.5)
+	panel(1178,14,88,88,"1a120ee0","7d5a3a",0)
+	hexbutton("back","Back",20,9,back)
+	if reset.is_valid(): hexbutton("reset","Reset device",160,9,reset)
+	panel(228,21,80,36,"0b0807f2","00000000",0)
+	timer=text("",228,19,80,38,24,Color("f3dfb6"),display)
+	for i in 3:
+		var lit=i<tries
+		panel(320+i*20,31,14,14,"d34a30" if lit else "3a1f18","ff9a6e" if lit else "57352a",7)
+	caps(title,380,14,560,50,29,Color("e9c78a"))
+	var tag=caps("Gate %d / 10"%number,1166,676,110,36,15,Color("e9c78a"))
+	return tag
+
 	if page:
 		page.hide()
 		page.queue_free()
@@ -159,32 +227,71 @@ func header(tag,title):
 
 func cover(resume,choose,play,guide):
 	clear(true,false)
-	pic("icons/compass.svg",541,60,198,198)
-	caps("The Last Light",40,267,1200,135,107,Color("702519"))
-	caps("The Last Light",40,261,1200,135,107,PALE)
-	text("Four shards. Seven prisoners. One name you cannot remember.",90,400,1100,65,34,PALE,BODY)
-	button("play","Continue" if resume else "Begin the escape",568,505,144,100,play if resume else choose,true)
-	if resume: button("new","New journey",452,515,85,80,choose)
-	button("help","Controls",743,515,85,80,guide)
-	if not resume: button("pack","Chapter I",452,515,85,80,chapter.bind(choose,guide))
+	pic("icons/compass.svg",580,78,120,120)
+	caps("Dread Maze",440,200,400,28,15,Color("b08a5c"))
+	caps("The Last",240,228,800,96,82,Color("702519"))
+	caps("The Last",240,224,800,96,82,PALE)
+	caps("Light",240,316,800,96,82,Color("702519"))
+	caps("Light",240,312,800,96,82,PALE)
+	text("Four shards. Seven prisoners. One name you cannot remember.",190,412,900,44,24,PALE,BODY)
+	if resume:
+		word("Continue","Continue the escape",398,478,196,46,play,true)
+		word("New journey","Start again",606,478,150,46,choose)
+		word("Controls","Controls",768,478,124,46,guide)
+	else:
+		word("Begin the escape","Begin the escape",388,478,212,46,choose,true)
+		word("Chapters","Chapter I",612,478,132,46,chapter.bind(choose,guide))
+		word("Controls","Controls",756,478,132,46,guide)
 
 func chapter(choose,guide):
 	card("Chapter I","The Awakening","Break all ten seals. The clock keeps running at each gate. Three wrong attempts cost a life.",[
 		["play","Begin the escape",choose,true],["back","Back",func():cover(false,choose,Callable(),guide)]])
 
-func grades(data,choose,back):
-	clear()
-	header("The escape","Who is playing?")
+const HEROES=[["Erika","Erika Archer","Recurve bow"],["Medea","Medea","Boxing & healing"],["Maria","Maria","Sword combos"],["Ninja","Ninja","Stars & swift rolls"]]
+const PLAYABLE=["Ninja","Maria"]
+var picked_grade="senior"
+
+func grades(data,choose,back,grade="senior"):
+	picked_grade=grade
+	clear(true,false)
+	panel(200,26,880,668,"1b1012f2","8a6239",0)
+	panel(207,33,866,654,"00000000","4a3222",0)
+	caps("The escape",240,46,800,24,14,Color("b08a5c"))
+	caps("Choose your survivor",240,70,800,56,38,PALE)
+	caps("Who is playing?",240,128,800,22,13,Color("b08a5c"))
+	var bands=["junior","middle","senior"]
+	var hints=["The note gives the answer","The note explains the rule","Cryptic notes and harder locks"]
 	for i in 3:
-		var id=["junior","middle","senior"][i]
-		var x=89+i*374
-		var b=button("tier"+str(i+1),data.tiers[id].label,x,236,354,257,choose.bind(id))
-		b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		var id=bands[i]
+		var chosen=id==picked_grade
+		var b=word(data.tiers[id].label,hints[i],236+i*272,154,264,58,func():grades(data,choose,back,id))
+		b.add_theme_font_size_override("font_size",16)
 		b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP
-		b.add_theme_constant_override("icon_max_width",63)
-		caps(data.tiers[id].label,x+5,316,344,59,31,PALE)
-		text(["The note gives the answer","The note explains the rule","Cryptic notes and harder locks"][i],x+25,381,304,90,27,MUTED,BODY)
-	button("back","Back",593,550,94,80,back)
+		b.alignment=HORIZONTAL_ALIGNMENT_CENTER
+		if chosen:
+			for state in ["normal","hover","focus","pressed"]:
+				b.add_theme_stylebox_override(state,boxstyle("3a2416","f1c46d",0,3))
+		text(hints[i],236+i*272,194,264,16,12,MUTED,BODY)
+	for i in 4:
+		var who=HEROES[i]
+		var x=236+i*204
+		var open=who[0] in PLAYABLE
+		var slot=panel(x,232,196,302,"1a1010","8a6239",0)
+		var face=pic(who[0]+".jpg",x+3,235,190,236)
+		face.modulate=Color.WHITE if open else Color(0.42,0.38,0.36)
+		var glow=put(ColorRect.new(),x+3,390,190,141)
+		glow.color=Color(0.45,0.12,0.08,0.5)
+		caps(who[1],x,468,196,30,19,PALE)
+		text(who[2] if open else "Coming in the next update",x,496,196,26,15,MUTED,BODY)
+		if open:
+			var pick=put(Button.new(),x,232,196,302)
+			pick.mouse_filter=Control.MOUSE_FILTER_STOP
+			pick.tooltip_text="Play as "+who[1]
+			pick.icon=symbol("play")
+			pick.self_modulate=Color(1,1,1,0)
+			pick.name="Hero"+who[0]
+			pick.pressed.connect(func():choose.call(picked_grade,who[0]))
+	word("Back","Back",594,560,92,40,back)
 
 func card(tag,title,words,options):
 	clear()
@@ -200,9 +307,11 @@ func card(tag,title,words,options):
 			b.add_theme_constant_override("icon_max_width",45)
 			text(opt[1],195,y+1,929,83,26,PALE,BODY)
 		else:
-			var x=584+int((i-(options.size()-1)*0.5)*145)
+			var x=575+int((i-(options.size()-1)*0.5)*190)
 			if responses: x-=73
-			button(opt[0],opt[1],x,500,112,91,opt[2],opt.size()>3 and opt[3])
+			word(opt[1],opt[1],x-50,520,230,50,opt[2],opt.size()>3 and opt[3])
+
+var hero="Ninja"
 
 func talk(beat,offset,advance):
 	clear()
@@ -212,12 +321,12 @@ func talk(beat,offset,advance):
 		var you=line[0]=="you"
 		var y=116+i*118
 		var x=91 if you else 224
-		var face=pic("face-Ninja.jpg" if you else "face-Medea.jpg",x+(0 if you else 872),y+24,80,80)
+		var face=pic("face-"+hero+".jpg" if you else "face-Medea.jpg",x+(0 if you else 872),y+24,80,80)
 		panel(face.position.x,face.position.y,80,80,"00000000","c9a25a")
 		var left=x+(94 if you else 0)
 		panel(left,y,858,104,"f3e7cc" if you else "e4d3ae","bb8d55",12)
 		text(line[1],left+15,y+3,828,98,26,INK,BODY)
-	button("forward","Continue" if offset+4>=beat.lines.size() else "Next",583,599,114,76,advance,true)
+	word("Continue" if offset+4>=beat.lines.size() else "Next","Continue",560,610,160,48,advance,true)
 
 func guide(back):
 	clear()
@@ -264,22 +373,39 @@ func hud(pause_game,use,heal,journal,world,run):
 	action=button("seal","Examine seal",584,534,112,112,use,true,true)
 	action.visible=false
 
-func quiz(q,data,submit,leave,warning,coffer):
-	clear()
-	caps("Reasoning lock    /    "+data.tiers[q.tier].label,225,44,830,56,25)
-	button("back","Back",59,47,90,75,leave)
-	timer=text("",1040,43,167,60,26,GOLD)
-	text(q.text,160,100,960,90,28,PALE,BODY)
-	panel(290,197,700,309,"f7eacc","d7ae63")
-	var figure=put(Diagram.new(),300,200,680,303)
+func quiz(q,data,submit,leave,warning,coffer,number=1):
+	gate_room("A locked coffer" if coffer else "Reasoning lock",number,3,leave)
+	var veil=put(ColorRect.new(),0,74,1160,646)
+	veil.color=Color(0,0,0,0.38)
+	# Card: cream paper, dark header strip, bold question, figure, A–D.
+	panel(178,92,804,606,"fbf3df","8a5a2b",0)
+	panel(184,98,792,594,"00000000","c99a5c",0)
+	var head=panel(186,100,788,42,"2a1a10","2a1a10",0)
+	caps("Reasoning lock",204,100,400,42,15,Color("f1dcb4")).horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	var band=caps(data.tiers[q.tier].label,560,100,396,42,15,Color("e3b062"))
+	band.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var ask=text(q.text,210,148,740,74,25,INK,BODY)
+	ask.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	panel(206,226,748,334,"fbf3df","e1cfa8",0)
+	var figure=put(Diagram.new(),214,232,732,322)
 	figure.question=q
-	text(warning if warning else ("Coffer" if coffer else "Keeper’s note"),217,510,846,44,23,GOLD,BODY)
+	var said=text(warning,206,560,748,34,20,Color("a3241a"),BODY)
+	if warning.is_empty(): said.text="Coffer" if coffer else "Answer to open the keeper’s note"
+	if warning.is_empty(): said.add_theme_color_override("font_color",Color("7a6040"))
 	for i in 4:
-		var x=99+i*273
-		var b=button("check","Choose "+q.choices[i],x,561,258,93,submit.bind(i))
-		b.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
-		b.add_theme_constant_override("icon_max_width",39)
-		text(q.choices[i],x+44,561,203,93,34)
+		var x=206+i*190
+		var b=put(Button.new(),x,598,178,74)
+		b.mouse_filter=Control.MOUSE_FILTER_STOP
+		b.tooltip_text="Choose "+q.choices[i]
+		b.text="   "+q.choices[i]
+		b.add_theme_font_override("font",display)
+		b.add_theme_font_size_override("font_size",28)
+		for state in ["normal","hover","focus","pressed"]:
+			b.add_theme_stylebox_override(state,boxstyle("fffaf0" if state=="normal" else "f3e2bf","24170b",0,2))
+			b.add_theme_color_override("font_"+state+"_color",INK)
+		b.pressed.connect(submit.bind(i))
+		var letter=panel(x+22,622,28,28,"24170b","24170b",14)
+		caps("ABCD"[i],x+22,622,28,28,15,Color("fbf3df"))
 
 func readable(s,g):
 	s=s.replace('<span class="etch-copy">',"\n").replace("</span>","")
@@ -287,31 +413,45 @@ func readable(s,g):
 	return s.replace("↝","→")
 
 func bench(g,number,tries,back,unlock):
-	clear()
-	button("back","Back",60,50,91,76,back)
-	caps("Seal %02d    /    %s"%[number,g.data.titles[g.kind]],164,47,840,72,32)
-	timer=text("",1010,49,193,60,28)
-	panel(57,139,697,422,"140d09ca","a16f42")
-	rig=put(Device.new(),66,157,680,380)
+	gate_room(g.data.titles[g.kind],number,tries,back,func():g.reset();rig.reveal=false;rig.rebuild())
+	rig=put(Device.new(),40,96,760,424)
 	rig.mouse_filter=Control.MOUSE_FILTER_STOP
 	rig.setup(g)
-	button("reset","Reset device",62,581,98,77,func():g.reset();rig.reveal=false;rig.rebuild())
-	strip=text("",181,571,549,96,22,GOLD)
+	var plaque=panel(170,548,500,64,"2b1b10e6","8a6239",0)
+	strip=text("",176,548,488,64,20,GOLD)
 	var inscription=readable(g.mark(),g)
 	if g.tier=="senior":
 		strip.text="·   ·   ·    ◇    ·   ·   ·"
-		lens=button("lens","Inspect",640,581,98,77,magnify.bind(inscription))
-		strip.size.x=445
-	panel(778,139,437,272,"ead1a7","a8783f")
-	caps("Keeper’s note",792,150,410,43,21,Color("6f3618"))
-	note=text(readable(g.note(),g),795,194,403,203,24,INK,BODY)
-	handle=pic("handle.svg",808,426,136,216)
+		lens=button("lens","Inspect",1178,116,88,88,magnify.bind(inscription))
+		lens.add_theme_constant_override("icon_max_width",52)
+		for state in ["normal","hover","focus","pressed"]:
+			lens.add_theme_stylebox_override(state,boxstyle("1a120ee0" if state=="normal" else "3a2416","7d5a3a" if state=="normal" else "e9c78a",0,2))
+	else:
+		plaque.visible=false
+	# Parchment note pinned to the wall, slightly askew.
+	var paper=panel(846,150,304,196,"e8d3a3","c7a66b",0)
+	paper.pivot_offset=paper.size/2
+	paper.rotation=-0.03
+	paper.get_theme_stylebox("panel").shadow_color=Color(0,0,0,0.45)
+	paper.get_theme_stylebox("panel").shadow_size=8
+	var pin=panel(990,156,14,14,"8a8780","4a4640",7)
+	pin.pivot_offset=pin.size/2
+	var heading=caps("Keeper’s note",860,172,276,24,13,Color("8a5a2b"))
+	heading.rotation=-0.03
+	note=text(readable(g.note(),g),862,196,272,140,21,INK,BODY)
+	note.rotation=-0.03
+	# Iron backplate and brass lever, then the gold UNSEAL plate.
+	handle=pic("handle.svg",970,360,138,218)
 	handle.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	handle.pivot_offset=Vector2(45,77)
-	button("unlock","Unseal",994,462,127,104,unlock,true)
-	var trigger=button("unlock","Pull the handle",790,420,157,233,unlock)
+	var trigger=button("unlock","Pull the handle",960,356,158,226,unlock)
 	trigger.self_modulate=Color(1,1,1,0)
-	feedback=text("%d attempts left"%tries,930,585,266,69,23,GOLD,BODY)
+	var plate=word("Unseal","Turn the handle to unseal",968,588,142,30,unlock,false)
+	plate.add_theme_font_size_override("font_size",15)
+	for state in ["normal","hover","focus","pressed"]:
+		plate.add_theme_stylebox_override(state,boxstyle("c9a04e" if state=="normal" else "e3bc63","7a5a22",0,1))
+		plate.add_theme_color_override("font_"+state+"_color",Color("2a1a0a"))
+	feedback=text("",846,630,304,40,18,Color("f0cf95"),BODY)
 
 func magnify(inscription):
 	if lens.icon==symbol("lens"):

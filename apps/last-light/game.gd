@@ -74,18 +74,19 @@ func journal():
 
 func grades():
 	change("grades")
-	ui.grades(data,choose,title)
+	ui.grades(data,choose,title,book.get("grade","senior"))
 
-func choose(grade):
+func choose(grade,hero="Ninja"):
 	change("intro")
-	ui.card(data.tiers[grade].label,data.chapters[0].title,data.chapters[0].line,[
-		["enter","Enter the maze",new_run.bind(grade,randi()),true],["back","Back",grades]])
+	book.grade=grade
+	ui.card("Chapter 1 / 5",data.chapters[0].title,data.chapters[0].line,[
+		["enter","Enter",new_run.bind(grade,randi(),hero),true],["back","Back",grades]])
 
-func new_run(grade,seed_value):
+func new_run(grade,seed_value,hero="Ninja"):
 	run=Story.fresh(0,seed_value)
 	run.merge({"grade":grade,"anchor":0,"lost":[]})
-	run.hero="Ninja"
-	run.weapon="Steel stars"
+	run.hero=hero
+	run.weapon="Sword" if hero=="Maria" else "Steel stars"
 	book.grade=grade
 	deck=Deck.new(data)
 	checkpoint()
@@ -115,6 +116,7 @@ func restore():
 	exhausted=false
 	var maze=Layout.new(data.chapters[0].size).generate(run.seed,run.get("shift",{}))
 	maze.milestones(run.anchor)
+	ui.hero=run.get("hero","Ninja")
 	world=World.new()
 	add_child(world)
 	world.build(maze,run,{"cages":Story.cages(data,0,maze.first)})
@@ -212,7 +214,7 @@ func open_gate():
 func show_question(coffer,warning=""):
 	change("coffer" if coffer else "quiz")
 	quiz=deck.question(coffer_seed,run.grade) if coffer else gate.question(deck)
-	ui.quiz(quiz,data,answer,resume,warning,coffer)
+	ui.quiz(quiz,data,answer,resume,warning,coffer,run.gate+1)
 	tick_label()
 
 func answer(i):
@@ -233,7 +235,7 @@ func answer(i):
 		if run.gate==1: run.lantern=true
 		elif run.gate%2: run.heals+=1
 		else: run.arrows+=6
-		world.create_tween().tween_property(world.chests[run.gate].hinge,"rotation:x",-1.85,0.6)
+		world.create_tween().tween_property(world.chests[run.gate].hinge,"rotation:x",1.91,0.6)
 		checkpoint()
 		change("note")
 		ui.card("Coffer  /  seal %02d"%(run.gate+1),"Keeper’s note",ui.readable(gate.note(),gate),[["forward","Continue",resume,true]])

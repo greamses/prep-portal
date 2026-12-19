@@ -13,11 +13,11 @@ def read(name):
     return json.loads(b[20:20+n]), bytearray(b[28+n:])
 
 
-def actor(body, idle, filename):
+def actor(body, idle, filename, run="shadow-run"):
     data, buf = read(body)
     data["animations"] = []
     nodes = {v.get("name"): i for i, v in enumerate(data["nodes"])}
-    for action, motion in [("idle", idle), ("run", "shadow-run")]:
+    for action, motion in [("idle", idle), ("run", run)]:
         src, binary = read(motion)
         clip = src["animations"][0]
         clip["name"] = action
@@ -29,7 +29,7 @@ def actor(body, idle, filename):
                 continue
             target["node"] = nodes[name]
             mapped.append(ch)
-            if name.endswith("Hips") and target["path"] == "translation" and body != "ninja":
+            if name.endswith("Hips") and target["path"] == "translation" and body not in ("ninja", "maria"):
                 acc = src["accessors"][clip["samplers"][ch["sampler"]]["output"]]
                 view = src["bufferViews"][acc["bufferView"]]
                 offset = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
@@ -61,3 +61,4 @@ def actor(body, idle, filename):
 actor("ninja", "shadow-idle", "hero")
 actor("prisoners/peasant", "prisoner-idle", "iria")
 actor("prisoners/girlscout", "prisoner-idle", "anwen")
+actor("maria", "sword-idle", "maria", "sword-run")
