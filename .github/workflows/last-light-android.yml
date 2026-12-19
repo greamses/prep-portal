@@ -67,7 +67,7 @@ jobs:
         working-directory: apps/last-light
         run: |
           set -eo pipefail
-          "$G" --headless --import 2>&1 | tee "$RUNNER_TEMP/import"
+          xvfb-run -a "$G" --rendering-method gl_compatibility --audio-driver Dummy --import 2>&1 | tee "$RUNNER_TEMP/import"
           timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" "$G" --rendering-method gl_compatibility --audio-driver Dummy -s res://tests/play.gd 2>&1 | tee "$RUNNER_TEMP/play"
           grep -q 'Chapter smoke test passed' "$RUNNER_TEMP/play"
           ! grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/import" "$RUNNER_TEMP/play" || exit 1
@@ -80,6 +80,7 @@ jobs:
           mkdir -p build
           "$G" --headless --export-debug Android build/last-light-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/last-light-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging build/last-light-debug.apk | grep -E "sdkVersion|targetSdkVersion|native-code|^package:"
           unzip -p build/last-light-debug.apk assets/content/story.json | cmp - content/story.json
       - uses: actions/upload-artifact@v4
         with: {name: last-light-debug-apk, path: apps/last-light/build/last-light-debug.apk, if-no-files-found: error}
