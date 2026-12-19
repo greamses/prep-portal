@@ -79,7 +79,7 @@ jobs:
             sudo apt-get update -qq
             sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
           fi
-          xvfb-run -a "$G" --rendering-method mobile --audio-driver Dummy --import 2>&1 | tee "$RUNNER_TEMP/import"
+          xvfb-run -a "$G" --rendering-method gl_compatibility --audio-driver Dummy --import 2>&1 | tee "$RUNNER_TEMP/import"
           timeout 240 xvfb-run -a -s "-screen 0 1600x900x24" "$G" --rendering-method mobile --audio-driver Dummy -s res://tests/play.gd 2>&1 | tee "$RUNNER_TEMP/play"
           grep -q 'Chapter smoke test passed' "$RUNNER_TEMP/play"
           ! grep -q 'SCRIPT ERROR' "$RUNNER_TEMP/import" "$RUNNER_TEMP/play" || exit 1
@@ -89,10 +89,15 @@ jobs:
       - name: Export APK
         working-directory: apps/last-light
         run: |
-          mkdir -p build
+          mkdir -p build android/build
+          unzip -q ~/godot/templates/android_source.zip -d android/build
+          echo "$GODOT_VERSION.stable" > android/.build_version
+          touch android/build/.gdignore
+          chmod +x android/build/gradlew
           "$G" --headless --export-debug Android build/last-light-debug.apk
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify build/last-light-debug.apk
           apkanalyzer manifest print build/last-light-debug.apk > "$RUNNER_TEMP/manifest.xml"
+          cat "$RUNNER_TEMP/manifest.xml"
           python3 - "$RUNNER_TEMP/manifest.xml" <<'PY'
           import sys, xml.etree.ElementTree as ET, zipfile
           root = ET.parse(sys.argv[1]).getroot()
@@ -103,7 +108,7 @@ jobs:
           for feature in root.findall("uses-feature"):
               assert feature.get(android+"required", "true").lower() in ("true", "false", "0", "1")
           sdk = root.find("uses-sdk")
-          assert int(sdk.get(android+"minSdkVersion")) <= 26
+          assert int(sdk.get(android+"minSdkVersion")) == 26
           print("Android API", sdk.get(android+"minSdkVersion"), "target", sdk.get(android+"targetSdkVersion"))
           with zipfile.ZipFile("build/last-light-debug.apk") as apk:
               assert "lib/arm64-v8a/libgodot_android.so" in apk.namelist()
