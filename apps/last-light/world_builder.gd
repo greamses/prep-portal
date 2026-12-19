@@ -91,7 +91,7 @@ func light_at(parent,p,color,energy,radius):
 
 func build(layout,run,data):
 	maze=layout
-	surface("stone","b7c2dd","old_stone_wall",0,true)
+	surface("stone","8f8a86","old_stone_wall",0,true)
 	surface("paving","ffffff","stone_floor",0,true)
 	surface("timber","925b39","brown_planks_03")
 	surface("iron","b9aba1","rusty_metal_02",0.46)
@@ -110,7 +110,7 @@ func build(layout,run,data):
 	env.background_color=Color("10121b")
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color=Color("c9c6c0")
-	env.ambient_light_energy=0.34
+	env.ambient_light_energy=0.24
 	env.fog_enabled=true
 	env.fog_light_color=Color("292839")
 	env.fog_density=0.055
@@ -120,7 +120,7 @@ func build(layout,run,data):
 	add_child(sky)
 	var sun=DirectionalLight3D.new()
 	sun.light_color=Color(1,0.91,0.79)
-	sun.light_energy=0.3
+	sun.light_energy=0.2
 	sun.rotation=Vector3(-1.05,0.84,0)
 	add_child(sun)
 	wall_body=StaticBody3D.new()

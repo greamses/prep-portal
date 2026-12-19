@@ -155,7 +155,7 @@ func word(label,description,x,y,w,h,fn,primary=false):
 		var edge="e0a35c" if primary else "8f6a45"
 		if state=="focus": edge="ffda91"
 		n.add_theme_stylebox_override(state,boxstyle(bg,edge,0,2 if primary else 1))
-		n.add_theme_color_override("font_"+state+"_color",Color("ffe9c7") if primary else Color("e6c79a"))
+		n.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("ffe9c7") if primary else Color("e6c79a"))
 	n.pressed.connect(fn)
 	return n
 
@@ -403,7 +403,7 @@ func quiz(q,data,submit,leave,warning,coffer,number=1):
 		b.add_theme_font_size_override("font_size",28)
 		for state in ["normal","hover","focus","pressed"]:
 			b.add_theme_stylebox_override(state,boxstyle("fffaf0" if state=="normal" else "f3e2bf","24170b",0,2))
-			b.add_theme_color_override("font_"+state+"_color",INK)
+			b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",INK)
 		b.pressed.connect(submit.bind(i))
 		var letter=panel(x+22,622,28,28,"24170b","24170b",14)
 		caps("ABCD"[i],x+22,622,28,28,15,Color("fbf3df"))
@@ -430,16 +430,16 @@ func bench(g,number,tries,back,unlock):
 	else:
 		plaque.visible=false
 	# Parchment note pinned to the wall, slightly askew.
-	var paper=panel(846,150,304,196,"e8d3a3","c7a66b",0)
+	var paper=panel(846,140,304,250,"e8d3a3","c7a66b",0)
 	paper.pivot_offset=paper.size/2
 	paper.rotation=-0.03
 	paper.get_theme_stylebox("panel").shadow_color=Color(0,0,0,0.45)
 	paper.get_theme_stylebox("panel").shadow_size=8
-	var pin=panel(990,156,14,14,"8a8780","4a4640",7)
+	var pin=panel(990,146,14,14,"8a8780","4a4640",7)
 	pin.pivot_offset=pin.size/2
-	var heading=caps("Keeper’s note",860,172,276,24,13,Color("8a5a2b"))
+	var heading=caps("Keeper’s note",860,162,276,24,13,Color("8a5a2b"))
 	heading.rotation=-0.03
-	note=text(readable(g.note(),g),862,196,272,140,21,INK,BODY)
+	note=text(readable(g.note(),g),862,186,272,196,19,INK,BODY)
 	note.rotation=-0.03
 	# Iron backplate and brass lever, then the gold UNSEAL plate.
 	handle=pic("handle.svg",970,360,138,218)
@@ -451,7 +451,7 @@ func bench(g,number,tries,back,unlock):
 	plate.add_theme_font_size_override("font_size",15)
 	for state in ["normal","hover","focus","pressed"]:
 		plate.add_theme_stylebox_override(state,boxstyle("c9a04e" if state=="normal" else "e3bc63","7a5a22",0,1))
-		plate.add_theme_color_override("font_"+state+"_color",Color("2a1a0a"))
+		plate.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",Color("2a1a0a"))
 	feedback=text("",846,630,304,40,18,Color("f0cf95"),BODY)
 
 func magnify(inscription):
