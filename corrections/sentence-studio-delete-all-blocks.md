@@ -17,4 +17,4 @@ Delete all blocks clears the whole canvas in one action.
 Test ALL options in that right-click dropdown/menu, one by one, to ensure every option works, not only delete. Fix any other broken option found the same way.
 
 ## When done
-Delete this correction file (corrections/sentence-studio-delete-all-blocks.md) once the fix is completed and tested, and close issue #13.
+Delete this correction FILE only (corrections/sentence-studio-delete-all-blocks.md) once the fix is completed and tested, and close issue #13. Do NOT delete the corrections folder, other corrections may come in there.
