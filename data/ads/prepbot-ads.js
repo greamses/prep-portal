@@ -214,7 +214,7 @@ export const ADS = [
     headline: "Sit a paper against the clock",
     say: "Pick a class, a subject and a topic, and sit the paper the way the real one runs — timed, marked, and gone through afterwards.",
     cta: "Sit one",
-    href: "/exam-archive/national/exams/index.html",
+    href: "/exam-archive/national/exams/",
   },
   {
     id: "theory",

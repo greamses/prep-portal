@@ -197,8 +197,8 @@ export const PAGES = [
     file: "prep-math/graphing/index.html",
     section: "maths",
     name: "Graph Predictor",
-    title: "Graph Predictor: Read a Graph and Find Its Equation",
-    desc: "Look at a straight-line graph and type the equation you think it shows. Your answer is plotted instantly beside it, so you can see how gradient and intercept change the line.",
+    title: "Graph Predictor: Guess the Graph's Equation",
+    desc: "A graph-guessing game: look at the line, type the equation you think matches and see yours drawn over it. Learn gradient and intercept by eye. Free.",
     intro:
       "The Graph Predictor shows you a graph and asks for its equation. Type what you think it is and your line is plotted at once next to the real one, so a wrong gradient or intercept is something you can see and correct. It builds the habit of reading y = mx + c straight off a graph.",
     points: [
@@ -313,8 +313,8 @@ export const PAGES = [
     file: "prep-math/activity/fruit-sums/index.html",
     section: "maths",
     name: "Fruit Sums",
-    title: "Fruit Sums: Picture Equations That Teach Simultaneous Equations",
-    desc: "Fruit picture puzzles where each fruit stands for a number. Solve the lines to find every fruit, then switch to letters and see the same puzzle as algebra.",
+    title: "Fruit Maths Puzzles: What Is Each Fruit Worth?",
+    desc: "Picture maths puzzles where each fruit stands for a number. Solve the rows to find every fruit, then switch to letters and see it as simultaneous equations.",
     intro:
       "Every line is a sum of fruits with a total. Each fruit stands for a number; a fruit can come more than once (apple + apple + apple), squared (apple × apple) or times another fruit. Work out what each fruit is worth, write the value of each part in the box above it, and answer the last line. Switch on letters and the same puzzle becomes simultaneous equations: a + b = 20, a + c = 16, b + c = 6. A new puzzle is made every time, and each one has exactly one answer.",
     points: [
@@ -362,8 +362,8 @@ export const PAGES = [
     file: "prep-math/activity/cartesian-art/index.html",
     section: "maths",
     name: "Cartesian Art",
-    title: "Cartesian Art: Plot Coordinates to Draw a Picture",
-    desc: "Plot points on a coordinate plane, join them up and a picture appears, then paint it. A coordinate-plotting art studio for practising all four quadrants.",
+    title: "Cartesian Art: Draw Pictures with Coordinates",
+    desc: "Free coordinate art: plot points in all four quadrants, join them and a picture appears, then paint it. Practise reading and plotting coordinates as you draw.",
     intro:
       "Cartesian Art gives you a list of coordinates and a grid. Plot each point, join them in order and a drawing appears, ready to paint. It is the most enjoyable way there is to practise reading and plotting (x, y) in all four quadrants.",
     points: [
@@ -699,8 +699,8 @@ export const PAGES = [
     file: "home/games/flappy-bird/flappy.html",
     section: "games",
     name: "Math Flappy Bird",
-    title: "Math Flappy Bird: Fly and Answer Times Tables",
-    desc: "Flap the bird through the pipes while you answer sums from a table you choose: addition, subtraction, multiplication or division. One slip ends the flight.",
+    title: "Flappy Maths: Flappy Bird Times Tables Game",
+    desc: "Flappy bird with maths: fly through the pipes by answering times tables or addition, subtraction and division sums from a table you pick. Free, no download.",
     intro:
       "Flappy Bird, with a sum to answer between the pipes. Choose an operation and a table, then keep the bird flying while you pick the right answers. It is number-fact practice you will want to repeat.",
     points: [
@@ -802,8 +802,8 @@ export const PAGES = [
     file: "home/games/free-throw/index.html",
     section: "games",
     name: "Free Throw",
-    title: "FPV Free Throw: A First-Person Basketball Game",
-    desc: "A realistic first-person basketball free-throw game. Set your aim, judge the power and release. The ball follows a real projectile path to the hoop.",
+    title: "Free Throw Game: 3D Basketball Shooting Online",
+    desc: "Shoot basketball free throws in first person. Set your aim, judge the power and release; the ball flies on a real projectile path. Free, no download.",
     intro:
       "Stand at the free-throw line and shoot. You control the angle of your aim and the power of the throw, and the ball flies on a true projectile path, so getting it in is a matter of judging angle and speed.",
     points: [
@@ -847,8 +847,8 @@ export const PAGES = [
     file: "virtual-lab/index.html",
     section: "labs",
     name: "Virtual Lab",
-    title: "Virtual Science Lab: Chemistry Practicals & Engines in 3D",
-    desc: "Science you can handle on screen: chemistry practicals with glassware that pours and burners that heat, and a 3D V8 engine you strip down and run.",
+    title: "Virtual Chemistry Lab: Free 3D Practicals",
+    desc: "Do chemistry practicals online in a free virtual lab: titration in 3D, a 2D bench for gas and ion tests, glassware that pours. Plus a V8 engine to strip down.",
     intro:
       "Not every school has a stocked laboratory, and no school lets you repeat a practical twenty times. The Virtual Lab does. Carry out chemistry practicals with glassware that pours and burners that heat, and take an engine apart to see what moves what.",
     points: [
@@ -862,8 +862,8 @@ export const PAGES = [
     file: "virtual-lab/chemistry/index.html",
     section: "labs",
     name: "Chemistry Lab (3D)",
-    title: "3D Virtual Chemistry Lab: Titration & Reactions Online",
-    desc: "A 3D virtual chemistry lab. Walk up to the bench, pick up the glassware, mix solutions, run a titration and observe the reactions, all in first person.",
+    title: "3D Chemistry Practical Lab: Titration Online",
+    desc: "Run a chemistry practical in a 3D virtual lab: fill the burette, add indicator and titrate to the end point, then watch other reactions. Free in your browser.",
     intro:
       "A chemistry laboratory you can walk around. Pick up burettes, pipettes and flasks from a real bench, mix solutions and watch what happens. It is the nearest thing to being in the lab, for the times you cannot be.",
     points: [
@@ -877,8 +877,8 @@ export const PAGES = [
     access: "login",
     section: "labs",
     name: "Chemistry Bench",
-    title: "Chemistry Bench: Build Your Own Experiment Online",
-    desc: "An open chemistry bench and a drawer of loose apparatus. Clamp, stopper and pipe it together, add acids, alkalis, salts and metals, heat them, and test the gases and ions.",
+    title: "Chemistry Bench: Free Online Chemistry Lab",
+    desc: "Do chemistry experiments online, free. Clamp, stopper and pipe lab apparatus, add acids, alkalis, salts and metals, heat them and test the gases and ions.",
     intro:
       "The bench starts empty. Open the drawer, take out test tubes, flasks, stoppers, delivery tubes and burners, and put your own experiment together. Add the chemicals, heat them, collect the gas and test it, and a notebook records what you observe. A guide can do five experiments on the bench first, then watch you repeat them.",
     points: [

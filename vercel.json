@@ -9,6 +9,8 @@
     }
   },
   "redirects": [
+    { "source": "/index.html", "destination": "/", "permanent": true },
+    { "source": "/:path*/index.html", "destination": "/:path*/", "permanent": true },
     { "source": "/downloads/last-light.apk", "destination": "https://github.com/greamses/prep-portal/releases/download/last-light-updates/The-Last-Light.apk", "permanent": false },
     { "source": "/exam-archive/national/geometry", "destination": "/exam-archive/national/drills/", "permanent": true },
     { "source": "/exam-archive/national/geometry/:path*", "destination": "/exam-archive/national/drills/", "permanent": true },

@@ -1,0 +1,35 @@
+{
+  "_about": "Search title + meta description per blog post, keyed by <subjectKey>/<slug>. export-blog-posts.js uses these instead of the post title and opening paragraph; the on-page headline stays the post title. Titles: 50 characters or fewer (\" | Prep Portal\" is added), in the words people search, taken from Search Console. Descriptions: 140-155 characters, the answer first. See .claude/skills/seo-growth.",
+  "animals/octopus-intelligence-solves-puzzles-opens-jars-recognizes-hu": {
+    "title": "Octopus Intelligence: Facts and Abilities",
+    "desc": "Octopuses open jars, solve mazes and remember human faces, and two-thirds of their neurons sit in their arms. The facts behind the smartest invertebrate."
+  },
+  "plants/bristlecone-pine-the-oldest-living-thing-on-earth-trees-that": {
+    "title": "Bristlecone Pine: Oldest Living Thing on Earth",
+    "desc": "The oldest living thing on Earth is a bristlecone pine: Methuselah is over 4,850 years old, older than the pyramids. How these slow trees survive so long."
+  },
+  "animals/yeti-crab-fuzzy-white-claws-that-farm-bacteria-for-food-in-d": {
+    "title": "Yeti Crab: Where It Lives and What It Eats",
+    "desc": "Yeti crabs live by hot vents on the deep sea floor and eat bacteria they farm on the hairs of their own claws. Where they live, what they eat, and how."
+  },
+  "animals/star-nosed-mole-nose-with-22-pink-tentacles-that-feel-faster": {
+    "title": "Star-Nosed Mole: The Mole with 22 Pink Tentacles",
+    "desc": "The star-nosed mole has 22 pink tentacles on its nose. It feels its way through dark, wet soil and can find and eat a bug in under one second."
+  },
+  "animals/honeybee-waggle-dance-tells-sisters-exactly-where-flowers-ar": {
+    "title": "Honeybee Waggle Dance: How Bees Give Directions",
+    "desc": "How honeybees use the waggle dance to show each other where flowers are: the length of the waggle gives the distance, its angle to the sun the direction."
+  },
+  "animals/caecilian-legless-amphibian-that-feeds-babies-its-own-skin": {
+    "title": "Caecilians: Legless Amphibians Like Giant Worms",
+    "desc": "Caecilians are legless amphibians that look like giant worms and burrow in tropical soil, in Nigeria too. Some mothers grow skin for their babies to eat."
+  },
+  "animals/tasmanian-tiger-the-dog-like-marsupial-that-vanished-in-1936": {
+    "title": "Tasmanian Tiger: The Extinct Marsupial Dog",
+    "desc": "The Tasmanian tiger looked like a striped dog but carried its young in a pouch. The last known one died in 1936. What it was and why it disappeared."
+  },
+  "animals/naked-mole-rat-wrinkly-nearly-hairless-and-feels-no-pain-fro": {
+    "title": "Naked Mole Rat: The Mole Rat with No Fur",
+    "desc": "The naked mole rat has almost no fur, wrinkly pink skin and big digging teeth, and it does not feel the burn of hot peppers. Meet this odd underground animal."
+  }
+}

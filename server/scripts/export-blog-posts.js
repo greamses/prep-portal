@@ -35,6 +35,13 @@ const ROOT = path.join(__dirname, "..", "..");
 const DATA_OUT_DIR = path.join(ROOT, "data", "blogs");
 const SITEMAP_OUT = path.join(ROOT, "sitemap-blogs.xml");
 
+// Search title + description overrides, keyed "<subjectKey>/<slug>" (see the
+// file's _about). The on-page headline stays the post's own title.
+let SEO_OVERRIDES = {};
+try {
+  SEO_OVERRIDES = JSON.parse(fs.readFileSync(path.join(__dirname, "blog-seo.json"), "utf8"));
+} catch (_) {}
+
 // Mirrors blogs/js/data.js SUBJECTS — keep both in sync when adding a subject.
 const SUBJECTS = [
   {
@@ -248,7 +255,10 @@ function renderPostPage({ subject, post, slug }) {
   const clsLbl = getClassLabel(post.classLevel);
   const clsCls = getClassStyle(post.classLevel);
   const url = `${SITE}/blogs/${subject.key}/${slug}/`;
-  const desc = metaDescription(post);
+  const seo = SEO_OVERRIDES[`${subject.key}/${slug}`] || {};
+  const desc = seo.desc || metaDescription(post);
+  const headTitle = seo.title ? `${seo.title} | Prep Portal` : `${post.title} — ${subjLbl} | Prep Portal`;
+  const socialTitle = seo.title || post.title;
   const image = post.featuredImage || `${SITE}/og-image.png`;
   const publishedIso = post.publishedAt ? new Date(ms(post.publishedAt)).toISOString() : null;
   const dateLabel = publishedIso
@@ -295,7 +305,7 @@ function renderPostPage({ subject, post, slug }) {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${escHtml(post.title)} — ${escHtml(subjLbl)} | Prep Portal</title>
+    <title>${escHtml(headTitle)}</title>
     <meta name="description" content="${escHtml(desc)}" />
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="${url}" />
@@ -303,13 +313,13 @@ function renderPostPage({ subject, post, slug }) {
     <link rel="icon" type="image/svg+xml" href="/logo/logo-light.svg" />
 
     <meta property="og:type" content="article" />
-    <meta property="og:title" content="${escHtml(post.title)}" />
+    <meta property="og:title" content="${escHtml(socialTitle)}" />
     <meta property="og:description" content="${escHtml(desc)}" />
     <meta property="og:url" content="${url}" />
     <meta property="og:image" content="${escHtml(image)}" />
     <meta property="og:site_name" content="Prep Portal" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="${escHtml(post.title)}" />
+    <meta name="twitter:title" content="${escHtml(socialTitle)}" />
     <meta name="twitter:description" content="${escHtml(desc)}" />
     <meta name="twitter:image" content="${escHtml(image)}" />
 
