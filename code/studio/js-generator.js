@@ -4,10 +4,15 @@
 
 function exprToJS(block) {
   if (!block) return 'undefined';
-  const f = n => block.getFieldValue(n) || '';
+  /* a field holding 0 is still 0 (|| '' used to turn it into nothing) */
+  const f = n => { const v = block.getFieldValue(n); return v == null ? '' : v; };
   const expr = name => exprToJS(block.getInputTargetBlock(name));
   
   switch (block.type) {
+    case 'js_expr_raw':
+      return f('CODE') || 'undefined';
+    case 'js_group':
+      return `(${expr('VALUE')})`;
     case 'js_string':
       return `"${f('TEXT')}"`;
     case 'js_template_literal':
@@ -147,7 +152,8 @@ function exprToJS(block) {
 function blockToJS(block, indent = 0) {
   if (!block) return '';
   const pad = '  '.repeat(indent);
-  const f = n => block.getFieldValue(n) || '';
+  /* a field holding 0 is still 0 (|| '' used to turn it into nothing) */
+  const f = n => { const v = block.getFieldValue(n); return v == null ? '' : v; };
   
   const stmt = (name, ind) => {
     let child = block.getInputTargetBlock(name);
@@ -162,6 +168,8 @@ function blockToJS(block, indent = 0) {
   const expr = name => exprToJS(block.getInputTargetBlock(name));
   
   switch (block.type) {
+    case 'js_raw':
+      return String(f('CODE')).split('\n').map(l => pad + l).join('\n') + '\n';
     case 'js_declare':
       return `${pad}${f('KIND')} ${f('NAME')} = ${expr('VALUE')};\n`;
     case 'js_assign':
@@ -180,8 +188,13 @@ function blockToJS(block, indent = 0) {
       return `${pad}${expr('ARR')}.forEach((${f('ITEM')}) => {\n${stmt('BODY', indent + 1)}${pad}});\n`;
     case 'js_if':
       return `${pad}if (${expr('CONDITION')}) {\n${stmt('BODY', indent + 1)}${pad}}\n`;
-    case 'js_if_else':
+    case 'js_if_else': {
+      /* an else holding only another if is written "else if" */
+      const only = block.getInputTargetBlock('ELSE');
+      if (only && !only.getNextBlock() && (only.type === 'js_if' || only.type === 'js_if_else'))
+        return `${pad}if (${expr('CONDITION')}) {\n${stmt('DO', indent + 1)}${pad}} else ${blockToJS(only, indent).trimStart()}`;
       return `${pad}if (${expr('CONDITION')}) {\n${stmt('DO', indent + 1)}${pad}} else {\n${stmt('ELSE', indent + 1)}${pad}}\n`;
+    }
     case 'js_for':
       return `${pad}for (let ${f('VAR')} = ${f('FROM')}; ${f('VAR')} < ${f('TO')}; ${f('VAR')}++) {\n${stmt('BODY', indent + 1)}${pad}}\n`;
     case 'js_for_of':

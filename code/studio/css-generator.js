@@ -14,6 +14,8 @@ function getSelectorString(block) {
       return '#' + f('ID');
     case 'css_selector_pseudo':
       return f('PSEUDO');
+    case 'css_selector_raw':
+      return f('SEL');
     case 'css_selector_attr':
       return `[${f('ATTR')}="${f('VALUE')}"]`;
     case 'css_selector_combinator': {
@@ -100,6 +102,8 @@ function blockToCSS(block, indent = 0) {
     }
     case 'css_custom':
       return `${pad}${f('PROP')}: ${f('VAL')};\n`;
+    case 'css_raw':
+      return f('CSS').split('\n').map(l => pad + l).join('\n') + '\n';
     case 'css_transition':
       return `${pad}transition: ${f('VAL')};\n`;
     case 'css_transform':

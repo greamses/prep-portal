@@ -45,13 +45,13 @@ if (typeof Blockly !== 'undefined') {
       "type": "css_color_value_picker",
       "message0": "%1",
       "args0": [{
-        "type": "field_colour",
+        "type": "field_input",
         "name": "COLOR",
-        "colour": "#ff0000"
+        "text": "#ff0000"
       }],
       "output": "CSS_COLOR",
       "colour": 180,
-      "tooltip": "Pick any color from the wheel."
+      "tooltip": "Any colour, typed: #ff8800, rgb(255 136 0), hsl(30 100% 50%), tomato"
     },
     
     // ── Color value: hex input ──

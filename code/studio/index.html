@@ -92,6 +92,10 @@
             <span class="file-name">index.html</span>
             <span style="flex:1"></span>
             <span id="code-line-count">0 lines</span>
+            <button type="button" id="ide-status" class="ide-status is-ok pp-plain" data-tip="No problems">blocks in step</button>
+            <button type="button" id="btn-ide-help" class="pp-dock-btn pp-plain" data-tip="Keyboard shortcuts (F1)" aria-label="Keyboard shortcuts">
+              <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M2 6h20v12H2zm2 2v2h2V8zm3 0v2h2V8zm3 0v2h2V8zm3 0v2h2V8zm3 0v2h4V8zM4 11v2h3v-2zm4 0v2h2v-2zm3 0v2h2v-2zm3 0v2h2v-2zm3 0v2h3v-2zM6 14v2h12v-2z" fill="currentColor" fill-rule="evenodd"/></svg>
+            </button>
             <button type="button" id="btn-import-html" class="pp-dock-btn pp-plain" data-tip="Turn HTML into blocks" aria-label="Turn HTML into blocks">
               <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7.4 3.4 9 5 5 9l4 4-1.6 1.6L1.8 9zM13 13h3v-1.5a1.5 1.5 0 0 1 3 0V13h3v8h-9zM12.5 3.5h5V1l4.5 4-4.5 4V6.5h-5z" fill="currentColor"/></svg>
             </button>
@@ -171,12 +175,14 @@
   <script src="./modules/html/tags.js"></script>
   <script src="./modules/html/more.js"></script>
   <script src="./modules/html/checks.js"></script>
+  <script src="./modules/html/lint.js"></script>
   <script src="./modules/html/import.js"></script>
   
   <script src="./modules/css/css-selectors.js"></script>
   <script src="./modules/css/css-layout.js"></script>
   <script src="./modules/css/css-color.js"></script>
   <script src="./modules/css/css-animation.js"></script>
+  <script src="./modules/css/css-code.js"></script>
   
   <script src="./modules/js/js-variables.js"></script>
   <script src="./modules/js/js-dom.js"></script>
@@ -187,6 +193,9 @@
   <script src="./modules/js/js-string.js"></script>
   <script src="./modules/js/js-array.js"></script>
   <script src="./modules/js/js-object.js"></script>
+  <!-- acorn reads typed JavaScript (code panel, HTML import); pinned -->
+  <script src="https://cdn.jsdelivr.net/npm/acorn@8.14.0/dist/acorn.js"></script>
+  <script src="./modules/js/js-code.js"></script>
   
   <script src="./extensions/phaser/phaser-scene.js"></script>
   <script src="./extensions/phaser/phaser-assets.js"></script>
@@ -204,6 +213,8 @@
 <script src="html-generator.js"></script>
 <script src="css-generator.js"></script>
 <script src="js-generator.js"></script>
+<!-- the code panel as an editor (CodeMirror 6); the read-only view stays if it cannot load -->
+<script type="module" src="ide.js"></script>
 <script src="script.js"></script>
   
   <script type="module" src="/utils/components/nav-builder.js"></script>

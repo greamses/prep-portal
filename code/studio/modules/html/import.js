@@ -133,10 +133,24 @@
       }
       case 'base': return finish({ type: 'html_base', fields: { HREF: get('href') } }, el, ['href']);
       case 'style':
-      case 'script':
-        /* the code inside belongs to the CSS / JS tabs; keep it whole */
-        if (el.textContent.trim()) return raw(el);
-        return finish({ type: tag === 'style' ? 'html_style' : 'html_script' }, el, []);
+      case 'script': {
+        /* the code inside becomes CSS / JS blocks (the CSS / JS tabs show them
+           too, see BlockSync.adopt). Code the readers cannot take stays whole. */
+        const json = { type: tag === 'style' ? 'html_style' : 'html_script' };
+        const code = el.textContent;
+        if (code.trim()) {
+          const type = (el.getAttribute('type') || '').toLowerCase();
+          if (tag === 'script' && type && !/javascript|^module$/.test(type)) return raw(el);
+          let first = null;
+          try {
+            if (tag === 'style' && window.CSSCode) first = CSSCode.toBlocks(code);
+            if (tag === 'script' && window.JSCode && JSCode.ready()) first = JSCode.toBlocks(code);
+          } catch (e) { return raw(el); }
+          if (!first) return raw(el);
+          json.inputs = { [tag === 'style' ? 'STYLE' : 'SCRIPT']: { block: first } };
+        }
+        return finish(json, el, []);
+      }
       case 'a': {
         const target = get('target');
         const known = ['_blank', '_self', '_parent', '_top'].includes(target);
@@ -296,7 +310,7 @@
   }
 
   /* put the blocks on the workspace, below what is there (or instead of it) */
-  function load(ws, html, replace) {
+  function load(ws, html, replace, quiet) {
     const tops = toBlocks(html);
     if (!tops.length) return 0;
     Blockly.Events.setGroup(true);
@@ -306,11 +320,14 @@
       if (!replace) ws.getTopBlocks(false).forEach(b => { const r = b.getBoundingRectangle(); y = Math.max(y, r.bottom + 40); });
       let count = 0;
       tops.forEach(json => {
-        const b = Blockly.serialization.blocks.append({ ...json, x: 20, y }, ws);
+        const b = Blockly.serialization.blocks.append({ ...json, x: 90, y }, ws);   // clear of the drawer rail
         count += b.getDescendants(false).length;
         y = b.getBoundingRectangle().bottom + 40;
       });
-      ws.scrollCenter();
+      /* filled <style>/<script> blocks hand their blocks to the CSS / JS tabs */
+      if (typeof BlockSync !== 'undefined' && BlockSync.adopt)
+        ws.getAllBlocks(false).filter(b => b.type === 'html_style' || b.type === 'html_script').forEach(b => BlockSync.adopt(b));
+      if (!quiet) ws.scrollCenter();
       return count;
     } finally {
       Blockly.Events.setGroup(false);

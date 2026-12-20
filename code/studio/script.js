@@ -48,7 +48,7 @@ function toolboxEntry(entry) {
 const CSS_TOOLBOX_CATEGORIES = {
   selectors: [
     'css_rule', 'css_selector_tag', 'css_selector_class', 'css_selector_id',
-    'css_selector_pseudo', 'css_selector_attr', 'css_selector_combinator'
+    'css_selector_pseudo', 'css_selector_attr', 'css_selector_combinator', 'css_selector_raw', 'css_raw'
   ],
   layout: ['css_display', 'css_box_model', 'css_size'],
   color: [
@@ -63,7 +63,7 @@ const JS_TOOLBOX_CATEGORIES = {
   variables: [
     'js_declare', 'js_assign', 'js_compound_assign', 'js_increment',
     'js_string', 'js_template_literal', 'js_number', 'js_bool',
-    'js_nullish', 'js_var_ref', 'js_typeof'
+    'js_nullish', 'js_var_ref', 'js_typeof', 'js_group', 'js_expr_raw', 'js_raw'
   ],
   control: [
     'js_if', 'js_if_else', 'js_for', 'js_for_of',
@@ -209,8 +209,10 @@ function defineCustomBlocks() {
   },
   {
     "type": "css_color",
-    "message0": "color: %1;",
-    "args0": [{ "type": "field_colour", "name": "VAL", "colour": "#ff0000" }],
+    /* field_colour is not in this Blockly (it moved to a plugin), so the
+       colour comes from a colour block, like background */
+    "message0": "color: %1 ;",
+    "args0": [{ "type": "input_value", "name": "VAL", "check": "CSS_COLOR" }],
     "previousStatement": "CSS_PROP",
     "nextStatement": "CSS_PROP",
     "colour": 160
@@ -453,7 +455,31 @@ const BlockSync = (() => {
     initialSync();
   }
   
-  return { init, isInternalContainer };
+  /* an html <style>/<script> block that arrived already filled (HTML typed
+     into the code panel or the import box): give its CSS / JS tab container
+     the same blocks, so the two stay one */
+  function adopt(htmlBlock) {
+    if (!htmlBlock || (htmlBlock.type !== 'html_style' && htmlBlock.type !== 'html_script')) return;
+    createContainer(htmlBlock);
+    const containerId = htmlToContainer.get(htmlBlock.id);
+    const isStyle = htmlBlock.type === 'html_style';
+    const ws = isStyle ? workspaceCss : workspaceJs;
+    const container = containerId && ws.getBlockById(containerId);
+    if (!container) return;
+    const xml = serializeStatementInput(htmlBlock, isStyle ? 'STYLE' : 'SCRIPT');
+    syncLock = true;
+    try {
+      clearStatementInput(container, 'BODY');
+      pasteIntoStatementInput(container, 'BODY', xml, ws);
+    } finally { syncLock = false; }
+  }
+
+  /* every container, with its html block (the code panel edits them) */
+  function containers() {
+    return [...htmlToContainer.entries()].map(([htmlId, cId]) => ({ htmlId, containerId: cId }));
+  }
+
+  return { init, isInternalContainer, adopt, containers };
 })();
 
 // ══════════════════════════════════════════════
@@ -642,7 +668,8 @@ function setLangMode(lang) {
   if (lang === 'html' && workspaceHtml) Blockly.svgResize(workspaceHtml);
   if (lang === 'css' && workspaceCss) Blockly.svgResize(workspaceCss);
   if (lang === 'js' && workspaceJs) Blockly.svgResize(workspaceJs);
-  if (activeTab === 'code') updateCode();
+  /* the editor sits beside the blocks on a wide screen, so it follows the tab too */
+  if (activeTab === 'code' || (window.StudioIDE && StudioIDE.ready)) updateCode();
   const extBtn = document.getElementById('btn-extensions');
   if (extBtn) extBtn.classList.toggle('hidden', lang !== 'js');
 }
@@ -678,6 +705,15 @@ function updatePreview() {
 }
 
 function updateCode() {
+  /* the editor (ide.js), once it has loaded: it shows the code and lets it be typed */
+  if (window.StudioIDE && StudioIDE.ready) {
+    const fileName = document.querySelector('.file-name');
+    const names = { html: 'index.html', css: 'style.css', js: 'script.js' };
+    if (fileName) fileName.textContent = names[currentLangMode];
+    const code = currentLangMode === 'html' ? generateHTMLCode() : currentLangMode === 'css' ? generateCSSCode() : generateJSCode();
+    StudioIDE.show(code, currentLangMode);
+    return;
+  }
   const pre = document.getElementById('code-output');
   const lnums = document.getElementById('line-nums');
   const cnt = document.getElementById('code-line-count');
