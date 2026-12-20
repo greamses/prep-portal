@@ -1,9 +1,10 @@
 /* ============================================================================
    Cartesian Art — the graphing panel (type an equation, see it drawn)
    ----------------------------------------------------------------------------
-   A Desmos-style list of lines in the "Graph" rail panel. Each line is typed
-   as plain linear maths (y = x^2/4, r = 1 + cos(theta)); when it is not being
-   edited it is shown typeset. A coloured dot opens the line's style strip
+   A Desmos-style list of lines in the "Graph" rail panel. Each line is a maths
+   field you type INTO the drawing of (the Algebra Moves box editor, through
+   utils/components/box-math-input.js): / makes a fraction, ^ a power, and the
+   learner only ever sees typeset maths, never the line of syntax beneath it. A coloured dot opens the line's style strip
    (show/hide, colour, dash, thickness, "Make a shape" to paint it).
 
    A line like `a = 2` becomes a slider; any letter used but not defined
@@ -15,8 +16,8 @@ import { analyze, fmtNum } from "./graph-model.js";
 import { setItems, initGraph, initTrace, shapePoints } from "./graph.js";
 import { addShape, setCursor, showAll } from "./state.js";
 import { niceStep } from "./scale.js";
-import { toTeX } from "/utils/components/math-linear.js";
-import { mathNode, mathReady, whenMathDrawn, preloadMath } from "/utils/components/sticky-math.js";
+import { preloadMath } from "/utils/components/sticky-math.js";
+import { createBoxMath } from "/utils/components/box-math-input.js";
 
 const KEY = "ca-graph-v1";
 const COLORS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
@@ -27,6 +28,7 @@ let selectedId = null;
 let deg = false;
 let analysis = { results: new Map(), params: {} };
 const anim = new Map(); // row id → { raf, dir, last }
+const fields = new Map(); // row id → its maths field (box-math-input.js)
 
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -139,22 +141,27 @@ function rowEl(r) {
   li.innerHTML = `
     <button type="button" class="ca-eq-dot" title="Colour and style" aria-label="Colour and style"><span></span></button>
     <div class="ca-eq-main">
-      <div class="ca-eq-field">
-        <input type="text" class="ca-eq-input" spellcheck="false" autocomplete="off" autocapitalize="off"
-               aria-label="Equation" />
-        <div class="ca-eq-math" aria-hidden="true"></div>
-      </div>
-      <div class="ca-eq-live" aria-hidden="true"></div>
+      <div class="ca-eq-field"><div class="ca-eq-box"></div></div>
       <div class="ca-eq-sub"></div>
     </div>
     <button type="button" class="ca-eq-del" title="Delete this line" aria-label="Delete this line">${ICON.close}</button>
     <div class="ca-eq-style" hidden></div>`;
-  const input = $(".ca-eq-input", li);
-  input.value = r.src;
-  input.placeholder = rows[0] === r ? "Type an equation, e.g. y = x^2" : "";
   if (r.table) {
     li.classList.add("ca-eq-row--table");
     $(".ca-eq-field", li).innerHTML = tableHtml(r);
+  } else {
+    const f = createBoxMath({
+      host: $(".ca-eq-box", li),
+      relations: true,                                   // < > ≤ ≥ | for regions
+      placeholder: rows[0] === r ? "Type an equation, e.g. y = x²" : "",
+      onChange: (text) => onRowText(r, text),
+    });
+    f.input.classList.add("ca-eq-input");
+    if (keypadEl && !keypadEl.hidden) f.input.inputMode = "none";   // the keypad is the keyboard
+    f.set(r.src);
+    // a line saved before reads back in the field's own spelling (x^2 → x^(2), <= → ≤)
+    if (r.src.trim()) r.src = f.value;
+    fields.set(r.id, f);
   }
   paintDot(li, r);
   return li;
@@ -168,66 +175,24 @@ function paintDot(li, r) {
 
 function renderList() {
   listEl.innerHTML = "";
+  fields.clear();
   for (const r of rows) listEl.appendChild(rowEl(r));
-  rows.forEach((r) => updateMath(r));
 }
+
+/** What was typed into a line's field. */
+function onRowText(r, text) {
+  r.src = text;
+  // always keep one empty line at the bottom to type into
+  if (rows[rows.length - 1] === r && r.src.trim()) insertAfter(r);
+  refreshSoon();
+  save();
+}
+
+/** Show a line's src in its field (after a slider, the keypad or a load changed it). */
+const showSrc = (r) => fields.get(r.id)?.set(r.src);
 
 const rowOf = (el) => rows.find((r) => r.id === +el.closest(".ca-eq-row")?.dataset.id);
 const liOf = (r) => listEl.querySelector(`.ca-eq-row[data-id="${r.id}"]`);
-
-/* ── typeset display ─────────────────────────────────────────────────────── */
-
-function updateMath(r) {
-  const li = liOf(r);
-  if (!li || r.table) return;
-  const box = $(".ca-eq-math", li);
-  const input = $(".ca-eq-input", li);
-  const editing = document.activeElement === input;
-  const show = !editing && r.src.trim() && mathReady();
-  li.classList.toggle("is-typeset", !!show);
-  if (!show) return;
-  if (box.dataset.src === r.src) return;
-  box.dataset.src = r.src;
-  box.innerHTML = "";
-  try {
-    const node = mathNode(toTeX(r.src));
-    node.removeAttribute("title");
-    node.removeAttribute("contenteditable");
-    box.appendChild(node);
-  } catch {
-    li.classList.remove("is-typeset");
-  }
-}
-
-/* The row being typed in keeps its plain text field (caret, keypad and all) and shows
-   the typeset maths UNDER it as it goes. It changes only when the line reads as maths;
-   while a line is half-typed the last good version stays, faded, instead of an error. */
-function updateLive(r) {
-  const li = liOf(r);
-  if (!li || r.table) return;
-  const box = $(".ca-eq-live", li);
-  const editing = document.activeElement === $(".ca-eq-input", li);
-  if (!box || !editing || !r.src.trim() || !mathReady()) {
-    li.classList.remove("is-live", "is-stale");
-    if (box && !editing) { box.innerHTML = ""; delete box.dataset.src; }
-    return;
-  }
-  const res = analysis.results.get(r.id);
-  // "y = ax" before a has a slider still reads as maths
-  const ok = res && res.kind !== "empty" && (res.kind !== "error" || (res.missing || []).length);
-  if (ok && box.dataset.src !== r.src) {
-    try {
-      const node = mathNode(toTeX(r.src));
-      node.removeAttribute("title");
-      node.removeAttribute("contenteditable");
-      node.setAttribute("tabindex", "-1");
-      box.replaceChildren(node);
-      box.dataset.src = r.src;
-    } catch { /* keep the last good one */ }
-  }
-  li.classList.toggle("is-live", !!box.dataset.src);
-  li.classList.toggle("is-stale", box.dataset.src !== r.src);
-}
 
 /* ── analysis → the sub-line and the plot ───────────────────────────────── */
 
@@ -250,8 +215,6 @@ function refresh() {
     }
   }
   setItems(plot);
-  const typing = rows.find((r) => liOf(r)?.contains(document.activeElement));
-  if (typing) updateLive(typing);
 }
 
 function paintSub(r, res) {
@@ -355,9 +318,7 @@ function setSliderValue(r, v) {
   const d = Math.min(8, Math.max(places(sliderStep(r.slider)), places(r.slider.min)));
   const name = (r.src.split("=")[0] || "").trim();
   r.src = `${name} = ${Number(v.toFixed(d))}`;
-  const li = liOf(r);
-  if (li) $(".ca-eq-input", li).value = r.src;
-  updateMath(r);
+  showSrc(r);
   refresh();
 }
 
@@ -457,10 +418,8 @@ async function openKeypad() {
     if (!kpRow || !rows.includes(kpRow)) return;
     if (kp.value === kpRow.src) return;
     kpRow.src = kp.value;
-    const li = liOf(kpRow);
-    if (li) $(".ca-eq-input", li).value = kpRow.src;
+    showSrc(kpRow);
     if (rows[rows.length - 1] === kpRow && kpRow.src.trim()) insertAfter(kpRow);
-    updateMath(kpRow);
     refreshSoon();
     save();
   }, 0);
@@ -516,10 +475,9 @@ function loadIntoKeypad(r) {
 function focusRow(r, atEnd = true) {
   const li = liOf(r);
   if (!li) return;
-  const input = $(".ca-eq-input", li);
-  if (!input) { li.querySelector(".ca-tbl-in")?.focus(); return; }   // a table: its first cell
-  input.focus();
-  if (atEnd) input.setSelectionRange(input.value.length, input.value.length);
+  const f = fields.get(r.id);
+  if (!f) { li.querySelector(".ca-tbl-in")?.focus(); return; }   // a table: its first cell
+  f.focus(atEnd);
 }
 
 function select(r) {
@@ -535,6 +493,7 @@ function deleteRow(r) {
   rows.splice(i, 1);
   if (!rows.length) rows.push(newRow());
   liOf(r)?.remove();
+  fields.delete(r.id);
   if (!listEl.children.length) renderList();
   if (selectedId === r.id) selectedId = null;
   refresh();
@@ -574,13 +533,7 @@ function wire() {
       save();
       return;
     }
-    if (e.target.classList.contains("ca-eq-input")) {
-      r.src = e.target.value;
-      // always keep one empty line at the bottom to type into
-      if (rows[rows.length - 1] === r && r.src.trim()) insertAfter(r);
-      refreshSoon();
-      save();
-    } else if (e.target.classList.contains("ca-eq-op")) {
+    if (e.target.classList.contains("ca-eq-op")) {
       const v = +e.target.value;
       r.opacity = v / 100;
       e.target.style.setProperty("--p", `${v}%`);
@@ -621,8 +574,6 @@ function wire() {
     if (!r) return;
     if (e.target.classList.contains("ca-eq-input")) {
       if (kp && !keypadEl.hidden) { loadIntoKeypad(r); return; }
-      liOf(r).classList.remove("is-typeset");
-      updateLive(r);
     }
     select(r);
   });
@@ -630,8 +581,6 @@ function wire() {
     const r = rowOf(e.target);
     if (!r || !e.target.classList.contains("ca-eq-input")) return;
     setTimeout(() => {
-      updateMath(r);
-      updateLive(r);
       const res = analysis.results.get(r.id);
       if (res) paintSub(r, res);
     }, 0);
@@ -668,7 +617,6 @@ function wire() {
     const r = rowOf(e.target);
     if (!r) return;
     const t = e.target;
-    if (t.closest(".ca-eq-math")) { focusRow(r); return; }
     if (t.closest(".ca-eq-dot")) { select(r); openStyle(r); return; }
     if (t.closest(".ca-eq-del")) { deleteRow(r); return; }
     if (t.closest(".ca-eq-play")) { play(r); return; }
@@ -788,6 +736,7 @@ export function initGraphPanel() {
   const setKp = async (on) => {
     if (!keypadEl) return;
     keypadEl.hidden = !on;
+    fields.forEach((f) => { f.input.inputMode = on ? "none" : "text"; });
     kpBtn?.classList.toggle("is-active", on);
     kpBtn?.setAttribute("aria-pressed", on ? "true" : "false");
     if (!on) {
@@ -811,7 +760,6 @@ export function initGraphPanel() {
 
   refresh();
   preloadMath();
-  whenMathDrawn(() => rows.forEach(updateMath));
 }
 
 function escape(s) {
