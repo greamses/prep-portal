@@ -16,16 +16,30 @@ let currentLangMode = 'html';
 const TOOLBOX_CATEGORIES = {
   /* one block per family of tags, the tag chosen from its dropdown
      (modules/html/tags.js), and each drawer named for what it builds */
-  page: ['html_root', 'html_part', 'html_title', 'html_meta', 'html_link', 'html_style', 'html_script'],
+  page: [{ kind: 'label', text: 'A whole page, ready to fill' }, 'STARTER_PAGE',
+         { kind: 'label', text: 'Parts of a page' },
+         'html_root', 'html_part', 'html_title', 'html_meta', 'html_link', 'html_base',
+         'html_style', 'html_script', 'html_wrapper', 'html_comment'],
   layout: ['html_region', 'html_box'],
-  text: ['html_block_text', 'html_text', 'html_format', 'html_br'],
+  text: ['html_block_text', 'html_text', 'html_inline', 'html_format', 'html_entity', 'html_br', 'html_rule', 'html_raw'],
   links: ['html_a', 'html_nav_a'],
-  media: ['html_img', 'html_av', 'html_source', 'html_iframe', 'html_figure_part'],
-  lists: ['html_list', 'html_li'],
+  media: ['html_img', 'html_av', 'html_source', 'html_track', 'html_figure_part', 'html_iframe', 'html_embed', 'html_map', 'html_area'],
+  lists: ['html_list', 'html_li', 'html_desc'],
   table: ['html_table', 'html_caption', 'html_table_part', 'html_tr', 'html_cell', 'html_colgroup', 'html_col'],
-  form: ['html_form', 'html_label', 'html_input', 'html_textarea', 'html_btn', 'html_select', 'html_choice', 'html_fieldset', 'html_legend', 'html_datalist', 'html_output'],
-  attributes: ['html_attrs', 'attr_id', 'attr_class', 'attr_style', 'attr_src', 'attr_href']
+  form: ['html_form', 'html_label', 'html_input', 'html_textarea', 'html_btn', 'html_select', 'html_choice', 'html_fieldset', 'html_legend', 'html_datalist', 'html_output', 'html_gauge'],
+  interactive: ['html_disclose'],
+  drawing: ['html_svg', 'svg_rect', 'svg_circle', 'svg_ellipse', 'svg_line', 'svg_poly', 'svg_path', 'svg_text', 'svg_group', 'html_canvas'],
+  attributes: [{ kind: 'label', text: 'Any attribute' }, 'attr_any', 'attr_flag', 'attr_custom',
+               { kind: 'label', text: 'Several at once' }, 'html_attrs',
+               { kind: 'label', text: 'Quick ones' }, 'attr_id', 'attr_class', 'attr_style', 'attr_src', 'attr_href', 'attr_value', 'attr_width', 'attr_height']
 };
+
+/* a toolbox entry: a block name, 'STARTER_PAGE' (modules/html/more.js),
+   or an object passed through whole (a label, a ready-built stack) */
+function toolboxEntry(entry) {
+  if (entry === 'STARTER_PAGE') return window.HTML_STARTER_PAGE || { kind: 'block', type: 'html_root' };
+  return typeof entry === 'string' ? { kind: 'block', type: entry } : entry;
+}
 
 // ── Toolbox Categories (CSS) ──────────────────
 const CSS_TOOLBOX_CATEGORIES = {
@@ -98,6 +112,8 @@ const CATS = [
   { label: '', color: '#2E7D32', shadow: '#1a4d1d', svg: '<path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2z" fill="white"/>' },
   { label: '', color: '#C62828', shadow: '#8b0000', svg: '<path d="M20 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14H5v-3h6v3zm0-5H5V9h6v3z" fill="white"/>' },
   { label: '', color: '#1565C0', shadow: '#003483', svg: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5z" fill="white"/>' },
+  { label: '', color: '#455A64', shadow: '#263238', svg: '<path d="M12 2a5 5 0 0 0-3 9v4.5L6.5 15 5 16.5l5.5 5.5H18l1-7-6-2.3V7a1 1 0 0 1 2 0v3h1.5A5 5 0 0 0 12 2z" fill="white"/>' },
+  { label: '', color: '#8E24AA', shadow: '#5c007a', svg: '<path d="M3 3h8v8H3zm10 4a4 4 0 1 1 8 0 4 4 0 0 1-8 0zM3 21l4-8 4 8zm10-7h8v7h-8z" fill="white"/>' },
   { label: '', color: '#00897B', shadow: '#00594d', svg: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z" fill="white"/>' }
 ];
 
@@ -520,7 +536,7 @@ function refreshToolboxForLang(lang) {
       kind: 'category',
       name: icon.label || '\u200B'.repeat(idx + 1),
       colour: icon.color,
-      contents: baseCats[catKey].map(type => ({ kind: 'block', type }))
+      contents: baseCats[catKey].map(toolboxEntry)
     });
   });
   
@@ -693,7 +709,7 @@ function initBlockly() {
       kind: 'category',
       name: catConfig[i]?.label !== '' ? catConfig[i]?.label : '\u200B'.repeat(i + 1),
       colour: catConfig[i]?.color,
-      contents: cats[cat].map(type => ({ kind: 'block', type }))
+      contents: cats[cat].map(toolboxEntry)
     }))
   });
   

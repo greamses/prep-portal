@@ -16,22 +16,33 @@
   if (typeof Blockly === 'undefined') return;
 
   const PAGE = '#FFB800', LAYOUT = '#AD1457', TEXT = '#FF6000',
-        MEDIA = '#7B1FA2', LISTS = '#2E7D32', TABLE = '#C62828', FORM = '#1565C0';
+        MEDIA = '#7B1FA2', LISTS = '#2E7D32', TABLE = '#C62828', FORM = '#1565C0',
+        INTERACT = '#455A64';
 
   /* every family block: <TAG attrs> … </TAG>, closing tag kept in step */
   const FAMILIES = {
     html_part:    { colour: PAGE,   tags: ['head', 'body'],
                     tip: 'The two parts of a page: head (settings, title) and body (what you see)' },
-    html_region:  { colour: LAYOUT, tags: ['header', 'nav', 'main', 'section', 'article', 'aside', 'footer'],
-                    tip: 'A named area of the page: header, nav, main, section, article, aside or footer' },
+    html_region:  { colour: LAYOUT, tags: ['header', 'nav', 'main', 'section', 'article', 'aside', 'footer', 'hgroup', 'search'],
+                    tip: 'A named area of the page: header, nav, main, section, article, aside, footer, hgroup (a heading with its subtitle) or search' },
     html_box:     { colour: LAYOUT, tags: ['div', 'span'],
                     tip: 'A box with no meaning of its own: div starts a new line, span sits inside a line' },
-    html_block_text: { colour: TEXT, tags: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'blockquote', 'pre'],
-                    tip: 'A heading (h1 is the biggest), a paragraph, a quote or preformatted text' },
+    html_block_text: { colour: TEXT, tags: ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'blockquote', 'pre', 'address'],
+                    tip: 'A heading (h1 is the biggest), a paragraph, a quote, preformatted text or contact details (address)' },
+    html_inline:  { colour: TEXT,   tags: ['strong', 'em', 'b', 'i', 'u', 's', 'mark', 'small', 'sub', 'sup',
+                                           'code', 'kbd', 'samp', 'var', 'abbr', 'q', 'cite', 'dfn', 'time',
+                                           'data', 'del', 'ins', 'bdi', 'bdo', 'ruby', 'rt', 'rp'],
+                    tip: 'Words with a job inside a line: strong, em, mark, code, time, abbr… Other blocks can go inside (a link in bold text)' },
+    html_desc:    { colour: LISTS,  tags: ['dl', 'dt', 'dd'],
+                    tip: 'A word list: dl holds it, dt is a word, dd is what the word means' },
+    html_disclose: { colour: INTERACT, tags: ['details', 'summary', 'dialog'],
+                    tip: 'details opens and shuts when you click its summary; dialog is a pop-up box' },
+    html_wrapper: { colour: PAGE,   tags: ['noscript', 'template'],
+                    tip: 'noscript shows only when JavaScript is off; template holds HTML that is not shown until a script copies it' },
     html_list:    { colour: LISTS,  tags: ['ul', 'ol'],
                     tip: 'A list: ul has bullets, ol has numbers. Put li items inside' },
-    html_figure_part: { colour: MEDIA, tags: ['figure', 'figcaption'],
-                    tip: 'figure holds a picture; figcaption is the words under it' },
+    html_figure_part: { colour: MEDIA, tags: ['figure', 'figcaption', 'picture'],
+                    tip: 'figure holds a picture; figcaption is the words under it; picture offers several image files (source blocks, then an img)' },
     html_table_part: { colour: TABLE, tags: ['thead', 'tbody', 'tfoot'],
                     tip: 'The top, middle or bottom rows of a table' },
     html_cell:    { colour: TABLE,  tags: ['td', 'th'],
@@ -69,17 +80,18 @@
     init() {
       this.jsonInit({
         colour: MEDIA,
-        message0: '<%1 src= %2 %3 controls> %4 </%5>',
+        message0: '<%1 src= %2 %3 controls %4 > %5 </%6>',
         args0: [
           { type: 'field_dropdown', name: 'TAG', options: [['video', 'video'], ['audio', 'audio']] },
           { type: 'field_input', name: 'SRC', text: 'clip.mp4' },
           { type: 'input_value', name: 'ATTR', check: 'HtmlAttribute' },
+          { type: 'field_checkbox', name: 'CONTROLS', checked: true },
           { type: 'input_statement', name: 'CONTENT' },
           { type: 'field_label_serializable', name: 'CLOSE', text: 'video' }
         ],
         previousStatement: null,
         nextStatement: null,
-        tooltip: 'A video or a sound with play controls'
+        tooltip: 'A video or a sound. Tick controls for the play buttons; add autoplay, loop, muted or poster from the Attributes drawer'
       });
       this.getField('TAG').setValidator(v => { this.setFieldValue(v, 'CLOSE'); return v; });
     }
