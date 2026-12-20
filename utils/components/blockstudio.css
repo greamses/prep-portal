@@ -1496,3 +1496,54 @@ html[data-theme="dark"].pp-studio-dock .pp-dock-bed { box-shadow: inset 1px 0 0 
 /* the value boxes in a block: paper with a faint ink edge, so a child can
    see at a glance which words can be changed */
 .blocklyDraggable .blocklyEditableText > rect.blocklyFieldRect { stroke: rgba(42, 39, 35, 0.22) !important; }
+
+/* ── HTML into blocks (code/studio/modules/html/import.js) ─────────────────
+   A receipt in a <dialog>: paste HTML, get blocks. */
+dialog.html-import {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+/* .pp-receipt says display:block, which would keep a shut dialog on screen */
+dialog.html-import:not([open]) { display: none; }
+dialog.html-import::backdrop { background: rgba(42, 39, 35, 0.32); }
+.html-import__paper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.6rem 1.6rem 1.8rem;
+}
+.html-import__bar { display: flex; align-items: center; gap: 8px; }
+.html-import__bar h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-heading, "Unbounded", sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.html-import__hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+.html-import textarea {
+  width: 100%;
+  min-height: 16rem;
+  resize: vertical;
+  padding: 0.8rem;
+  font: 0.8rem/1.6 var(--font-mono, "JetBrains Mono", monospace);
+  color: var(--ink);
+  background: var(--surface-secondary, #f4f0e8);
+  border: var(--border-subtle);
+  border-radius: 0;
+  tab-size: 2;
+}
+.html-import textarea:focus-visible { outline: 2px solid var(--accent-secondary); outline-offset: 1px; }
+.html-import__actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }

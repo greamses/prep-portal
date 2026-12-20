@@ -44,7 +44,7 @@
   const FLAG_NAMES = [
     'required', 'disabled', 'checked', 'selected', 'readonly', 'multiple', 'autofocus',
     'hidden', 'open', 'autoplay', 'loop', 'muted', 'controls', 'playsinline',
-    'reversed', 'novalidate', 'download', 'defer', 'async', 'inert', 'allowfullscreen'
+    'reversed', 'novalidate', 'download', 'defer', 'async', 'nomodule', 'inert', 'allowfullscreen'
   ];
 
   Blockly.defineBlocksWithJsonArray([
@@ -448,32 +448,214 @@
     }
   };
 
-  /* the starter page: a whole page with its head already set up */
-  window.HTML_STARTER_PAGE = {
+  /* ── object / param ─────────────────────────────────────── */
+  Blockly.defineBlocksWithJsonArray([
+    {
+      type: 'html_object',
+      colour: MEDIA,
+      message0: '<object data= %1 type= %2 %3 > %4 </object>',
+      args0: [
+        { type: 'field_input', name: 'DATA', text: 'file.pdf' },
+        { type: 'field_input', name: 'TYPE', text: 'application/pdf' },
+        ATTR,
+        { type: 'input_statement', name: 'CONTENT' }
+      ],
+      ...STMT,
+      tooltip: 'Puts another file inside the page. What you put inside shows if the file cannot'
+    },
+    {
+      type: 'html_param',
+      colour: MEDIA,
+      message0: '<param name= %1 value= %2 >',
+      args0: [
+        { type: 'field_input', name: 'NAME', text: 'autoplay' },
+        { type: 'field_input', name: 'VALUE', text: 'false' }
+      ],
+      ...STMT,
+      tooltip: 'A setting handed to an object'
+    }
+  ]);
+
+  /* ── an attribute that points at an id on the page ─────────────
+     The dropdown lists the ids already used, and keeps whatever was
+     chosen even when that id is not there (yet). */
+  class FieldIdPick extends Blockly.FieldDropdown {
+    constructor() {
+      super(function () {
+        const ids = window.HTMLChecks ? window.HTMLChecks.idsIn(this.getSourceBlock()?.workspace) : [];
+        const cur = this.getValue();
+        const list = [...new Set([cur, ...ids].filter(Boolean))];
+        return list.length ? list.map(v => [v, v]) : [['(give something an id first)', 'my-id']];
+      });
+    }
+    doClassValidation_(v) { return typeof v === 'string' ? v : null; }
+    static fromJson() { return new FieldIdPick(); }
+  }
+  if (!Blockly.registry.hasItem(Blockly.registry.Type.FIELD, 'field_id_pick'))
+    Blockly.fieldRegistry.register('field_id_pick', FieldIdPick);
+
+  Blockly.defineBlocksWithJsonArray([
+    {
+      type: 'attr_ref',
+      colour: ATTRS,
+      message0: '%1 = "%2"',
+      args0: [
+        { type: 'field_dropdown', name: 'NAME', options: [
+          ['for (label → input)', 'for'], ['list (input → datalist)', 'list'],
+          ['href="#…" (jump to)', 'href'], ['form', 'form'], ['aria-describedby', 'aria-describedby'],
+          ['aria-labelledby', 'aria-labelledby'], ['headers', 'headers'],
+          ['popovertarget', 'popovertarget'], ['usemap="#…"', 'usemap']
+        ] },
+        { type: 'field_id_pick', name: 'VALUE' }
+      ],
+      output: 'HtmlAttribute',
+      tooltip: 'An attribute that points at something else on the page, picked by its id'
+    }
+  ]);
+
+  /* ── maths (MathML) ─────────────────────────────────────── */
+  const MATH = '#2E7D32';
+  Blockly.defineBlocksWithJsonArray([
+    {
+      type: 'html_math',
+      colour: MATH,
+      message0: '<math display= %1 %2 > %3 </math>',
+      args0: [
+        { type: 'field_dropdown', name: 'DISPLAY', options: [['in the line', 'inline'], ['on its own line', 'block']] },
+        ATTR,
+        { type: 'input_statement', name: 'CONTENT' }
+      ],
+      ...STMT,
+      tooltip: 'Maths written so the browser lays it out: fractions, roots, powers. Put the maths blocks inside'
+    },
+    {
+      type: 'math_token',
+      colour: MATH,
+      message0: '<%1> %2',
+      args0: [
+        { type: 'field_dropdown', name: 'TAG', options: [['mn number', 'mn'], ['mi letter', 'mi'], ['mo sign', 'mo'], ['mtext words', 'mtext']] },
+        { type: 'field_input', name: 'TEXT', text: 'x' }
+      ],
+      ...STMT,
+      tooltip: 'One piece of maths: a number (mn), a letter (mi), a sign like + = × (mo) or words (mtext)'
+    },
+    {
+      type: 'math_frac',
+      colour: MATH,
+      message0: 'fraction %1 top %2 bottom %3',
+      args0: [
+        { type: 'input_dummy' },
+        { type: 'input_statement', name: 'TOP' },
+        { type: 'input_statement', name: 'BOTTOM' }
+      ],
+      ...STMT,
+      tooltip: '<mfrac>: one thing over another'
+    },
+    {
+      type: 'math_power',
+      colour: MATH,
+      message0: '%1 %2 base %3 %4 %5',
+      args0: [
+        { type: 'field_dropdown', name: 'TAG', options: [['power (msup)', 'msup'], ['small below (msub)', 'msub']] },
+        { type: 'input_dummy' },
+        { type: 'input_statement', name: 'BASE' },
+        { type: 'field_label_serializable', name: 'WORD', text: 'raised' },
+        { type: 'input_statement', name: 'SCRIPT' }
+      ],
+      ...STMT,
+      tooltip: 'x² (msup, a power) or x₁ (msub, a small number below)'
+    },
+    {
+      type: 'math_root',
+      colour: MATH,
+      message0: '%1 %2 of %3 %4',
+      args0: [
+        { type: 'field_dropdown', name: 'TAG', options: [['square root (msqrt)', 'msqrt'], ['root (mroot)', 'mroot']] },
+        { type: 'input_dummy' },
+        { type: 'input_statement', name: 'BASE' },
+        { type: 'input_statement', name: 'INDEX' }
+      ],
+      ...STMT,
+      tooltip: 'A square root, or (mroot) a root with its own small number: the second slot is that number'
+    },
+    {
+      type: 'math_row',
+      colour: MATH,
+      message0: '<mrow> %1 %2 </mrow>',
+      args0: [{ type: 'input_dummy' }, { type: 'input_statement', name: 'CONTENT' }],
+      ...STMT,
+      tooltip: 'Keeps several pieces of maths together as one, like brackets do'
+    }
+  ]);
+  /* the label between base and script follows the choice */
+  const power = Blockly.Blocks['math_power'], powerInit = power.init;
+  power.init = function () {
+    powerInit.call(this);
+    this.getField('TAG').setValidator(v => { this.setFieldValue(v === 'msup' ? 'raised' : 'below', 'WORD'); return v; });
+  };
+
+  /* ── starter pages ──────────────────────────────────────── */
+  const T = text => ({ block: { type: 'html_text', fields: { TEXT: text } } });
+  const chain = list => list.reduceRight((next, b) => next ? { ...b, next: { block: next } } : b, null);
+  const tag = (type, t, content, extra = {}) => ({ type, fields: { TAG: t, CLOSE: t }, ...(content ? { inputs: { CONTENT: { block: content } } } : {}), ...extra });
+  const page = (title, bodyBlocks) => ({
     kind: 'block', type: 'html_root',
     inputs: { CONTENT: { block: {
       type: 'html_part', fields: { TAG: 'head', CLOSE: 'head' },
-      inputs: { CONTENT: { block: {
-        type: 'html_meta', fields: { KIND: 'charset', CONTENT: 'UTF-8' },
-        next: { block: {
-          type: 'html_meta', fields: { KIND: 'viewport', CONTENT: 'width=device-width, initial-scale=1' },
-          next: { block: {
-            type: 'html_title',
-            inputs: { CONTENT: { block: { type: 'html_text', fields: { TEXT: 'My page' } } } }
-          } }
-        } }
-      } } },
-      next: { block: {
-        type: 'html_part', fields: { TAG: 'body', CLOSE: 'body' },
-        inputs: { CONTENT: { block: {
-          type: 'html_block_text', fields: { TAG: 'h1', CLOSE: 'h1' },
-          inputs: { CONTENT: { block: { type: 'html_text', fields: { TEXT: 'Hello!' } } } },
-          next: { block: {
-            type: 'html_block_text', fields: { TAG: 'p', CLOSE: 'p' },
-            inputs: { CONTENT: { block: { type: 'html_text', fields: { TEXT: 'This is my first page.' } } } }
-          } }
-        } } }
-      } }
+      inputs: { CONTENT: { block: chain([
+        { type: 'html_meta', fields: { KIND: 'charset', CONTENT: 'UTF-8' } },
+        { type: 'html_meta', fields: { KIND: 'viewport', CONTENT: 'width=device-width, initial-scale=1' } },
+        { type: 'html_title', inputs: { CONTENT: T(title) } }
+      ]) } },
+      next: { block: { type: 'html_part', fields: { TAG: 'body', CLOSE: 'body' }, inputs: { CONTENT: { block: chain(bodyBlocks) } } } }
     } } }
+  });
+  const idAttr = id => ({ ATTR: { block: { type: 'attr_id', fields: { VALUE: id } } } });
+  const field = (id, words, type) => [
+    { type: 'html_label', inputs: { ATTR: { block: { type: 'attr_ref', fields: { NAME: 'for', VALUE: id } } }, CONTENT: T(words) } },
+    { type: 'html_input', fields: { TYPE: type, NAME: id }, inputs: idAttr(id) },
+    { type: 'html_br' }
+  ];
+  const row = (tagName, cells) => ({ type: 'html_tr', inputs: { CONTENT: { block: chain(cells.map(c => tag('html_cell', tagName, T(c).block))) } } });
+  const navLink = (href, words) => ({ type: 'html_li', inputs: { CONTENT: { block: { type: 'html_nav_a', fields: { HREF: href, TEXT: words } } } } });
+
+  window.HTML_STARTERS = {
+    page: page('My page', [
+      tag('html_block_text', 'h1', T('Hello!').block),
+      tag('html_block_text', 'p', T('This is my first page.').block)
+    ]),
+    form: page('Sign up', [
+      tag('html_block_text', 'h1', T('Join the club').block),
+      { type: 'html_form', inputs: { CONTENT: { block: chain([
+        ...field('name', 'Your name', 'text'),
+        ...field('email', 'Email', 'email'),
+        ...field('age', 'Age', 'number'),
+        { type: 'html_btn', fields: { TYPE: 'submit' }, inputs: { CONTENT: T('Join') } }
+      ]) } } }
+    ]),
+    table: page('My timetable', [
+      tag('html_block_text', 'h1', T('My timetable').block),
+      { type: 'html_table', inputs: { CONTENT: { block: chain([
+        { type: 'html_caption', inputs: { CONTENT: T('Monday') } },
+        tag('html_table_part', 'thead', row('th', ['Time', 'Subject'])),
+        tag('html_table_part', 'tbody', chain([row('td', ['8:00', 'Maths']), row('td', ['9:00', 'English'])]))
+      ]) } } }
+    ]),
+    nav: page('My site', [
+      tag('html_region', 'header', chain([
+        tag('html_block_text', 'h1', T('My site').block),
+        tag('html_region', 'nav', tag('html_list', 'ul', chain([
+          navLink('#home', 'Home'), navLink('#about', 'About'), navLink('#contact', 'Contact')
+        ])))
+      ])),
+      tag('html_region', 'main', chain([
+        tag('html_region', 'section', null, { inputs: { ATTR: idAttr('home').ATTR, CONTENT: { block: tag('html_block_text', 'h2', T('Home').block) } } }),
+        tag('html_region', 'section', null, { inputs: { ATTR: idAttr('about').ATTR, CONTENT: { block: tag('html_block_text', 'h2', T('About').block) } } }),
+        tag('html_region', 'section', null, { inputs: { ATTR: idAttr('contact').ATTR, CONTENT: { block: tag('html_block_text', 'h2', T('Contact').block) } } })
+      ])),
+      tag('html_region', 'footer', tag('html_block_text', 'p', chain([{ type: 'html_entity', fields: { CODE: '&copy;' } }, T('2026 Me').block])))
+    ])
   };
+
+  window.HTML_STARTER_PAGE = window.HTML_STARTERS.page;
 })();

@@ -37,10 +37,10 @@
                     tip: 'A word list: dl holds it, dt is a word, dd is what the word means' },
     html_disclose: { colour: INTERACT, tags: ['details', 'summary', 'dialog'],
                     tip: 'details opens and shuts when you click its summary; dialog is a pop-up box' },
-    html_wrapper: { colour: PAGE,   tags: ['noscript', 'template'],
-                    tip: 'noscript shows only when JavaScript is off; template holds HTML that is not shown until a script copies it' },
-    html_list:    { colour: LISTS,  tags: ['ul', 'ol'],
-                    tip: 'A list: ul has bullets, ol has numbers. Put li items inside' },
+    html_wrapper: { colour: PAGE,   tags: ['noscript', 'template', 'slot'],
+                    tip: 'noscript shows only when JavaScript is off; template holds HTML a script copies in later; slot is a gap inside a template that a web component fills' },
+    html_list:    { colour: LISTS,  tags: ['ul', 'ol', 'menu'],
+                    tip: 'A list: ul has bullets, ol has numbers, menu is a list of commands or buttons. Put li items inside' },
     html_figure_part: { colour: MEDIA, tags: ['figure', 'figcaption', 'picture'],
                     tip: 'figure holds a picture; figcaption is the words under it; picture offers several image files (source blocks, then an img)' },
     html_table_part: { colour: TABLE, tags: ['thead', 'tbody', 'tfoot'],
@@ -107,4 +107,7 @@
   });
 
   window.HTML_FAMILY_TYPES = Object.keys(FAMILIES).concat('html_av');
+  /* tag → family block, for turning typed HTML back into blocks (import.js) */
+  window.HTML_FAMILY_OF_TAG = {};
+  Object.entries(FAMILIES).forEach(([type, def]) => def.tags.forEach(t => { window.HTML_FAMILY_OF_TAG[t] = type; }));
 })();

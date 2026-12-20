@@ -15,6 +15,9 @@ function attributePairs(attrBlock, out = []) {
     }
   } else if (t === 'attr_any') {
     out.push([v('NAME'), v('VALUE')]);
+  } else if (t === 'attr_ref') {
+    const name = v('NAME');
+    out.push([name, (name === 'href' || name === 'usemap') ? '#' + v('VALUE') : v('VALUE')]);
   } else if (t === 'attr_flag') {
     out.push([v('NAME'), null]);
   } else if (t === 'attr_custom') {
@@ -42,6 +45,44 @@ function processAttributes(attrBlock, fixed = []) {
    (an &entity; typed on purpose still works) */
 const escapeText = s => String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/* ── inline text ──────────────────────────────────────────────
+   Words, links, bold, code… sit inside a line. Written one per line
+   they would gain a space ("here ." before a full stop), so a run of
+   them is written on one line, a space between pieces except before
+   punctuation, after an opening bracket, and around <br>. */
+const INLINE_TAGS = new Set(['a', 'strong', 'em', 'b', 'i', 'u', 's', 'mark', 'small', 'sub', 'sup',
+  'code', 'kbd', 'samp', 'var', 'abbr', 'q', 'cite', 'dfn', 'time', 'data', 'del', 'ins', 'bdi', 'bdo',
+  'ruby', 'rt', 'rp', 'span', 'math']);
+const INLINE_LEAVES = new Set(['html_text', 'html_entity', 'html_format', 'html_nav_a', 'html_br', 'math_token']);
+const MATH_TYPES = new Set(['html_math', 'math_token', 'math_frac', 'math_power', 'math_root', 'math_row']);
+
+function contentBlocks(block, name = 'CONTENT') {
+  const out = [];
+  let c = block && block.getInputTargetBlock(name);
+  while (c) { out.push(c); c = c.getNextBlock(); }
+  return out;
+}
+
+function isInlineBlock(b) {
+  if (!b) return false;
+  if (INLINE_LEAVES.has(b.type)) return true;
+  if (MATH_TYPES.has(b.type)) return true;
+  const tag = b.type === 'html_a' ? 'a' : (b.getField('TAG') ? b.getFieldValue('TAG') : '');
+  const container = b.type === 'html_a' || ((window.HTML_FAMILY_TYPES || []).includes(b.type) && INLINE_TAGS.has(tag));
+  return container && contentBlocks(b).every(isInlineBlock);
+}
+
+function joinInline(parts) {
+  let out = '';
+  parts.forEach(p => {
+    if (!p) return;
+    const glue = out && !/^[.,;:!?)\]}%…]/.test(p) && !/[(\[{]$/.test(out)
+      && !/<br>$/.test(out) && !/^<br[ >]/.test(p) && p !== '&nbsp;' && !/&nbsp;$/.test(out);
+    out += (glue ? ' ' : '') + p;
+  });
+  return out;
+}
+
 function blockToHTML(block, indent = 0) {
   if (!block) return '';
   const pad = '  '.repeat(indent);
@@ -57,7 +98,30 @@ function blockToHTML(block, indent = 0) {
     }
     return out;
   };
-  const wrap = (tag, attrs) => `${pad}<${tag}${attrs}>\n${stmt('CONTENT', indent + 1)}${pad}</${tag}>\n`;
+  /* children: runs of inline blocks become one line each */
+  const kids = (name, ind) => {
+    const list = contentBlocks(block, name);
+    let out = '', run = [];
+    const flush = () => { if (run.length) out += '  '.repeat(ind) + joinInline(run) + '\n'; run = []; };
+    list.forEach(c => {
+      if (isInlineBlock(c)) run.push(blockToHTML(c, 0).trim());
+      else { flush(); out += blockToHTML(c, ind); }
+    });
+    flush();
+    return out;
+  };
+  const inlineKids = name => joinInline(contentBlocks(block, name).map(c => blockToHTML(c, 0).trim()));
+  const wrap = (tag, attrs, name = 'CONTENT') => {
+    const list = contentBlocks(block, name);
+    const open = `${pad}<${tag}${attrs}>`;
+    if (tag === 'pre') return `${open}${list.map(c => blockToHTML(c, 0).trim()).join('\n')}</${tag}>\n`;
+    if (list.every(isInlineBlock)) {
+      const line = `${open}${inlineKids(name)}</${tag}>`;
+      if (INLINE_TAGS.has(tag) || line.length <= 100) return line + '\n';
+    }
+    return `${open}\n${kids(name, indent + 1)}${pad}</${tag}>\n`;
+  };
+  const mathPart = name => { const k = contentBlocks(block, name); return k.length === 1 ? blockToHTML(k[0], 0).trim() : `<mrow>${k.map(c => blockToHTML(c, 0).trim()).join('')}</mrow>`; };
   const opt = n => f(n) === '' ? undefined : f(n);
 
   /* the family blocks (modules/html/tags.js): the tag comes from the dropdown */
@@ -70,13 +134,13 @@ function blockToHTML(block, indent = 0) {
 
   switch (block.type) {
     case 'html_root':
-      return `<!DOCTYPE html>\n<html${processAttributes(null, [['lang', opt('LANG')]])}>\n${stmt('CONTENT', 1)}</html>\n`;
+      return `<!DOCTYPE html>\n<html${processAttributes(null, [['lang', opt('LANG')]])}>\n${kids('CONTENT', 1)}</html>\n`;
     case 'html_head':
-      return `${pad}<head${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</head>\n`;
+      return wrap('head', getAttrs());
     case 'html_body':
-      return `${pad}<body${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</body>\n`;
+      return wrap('body', getAttrs());
     case 'html_title':
-      return `${pad}<title${getAttrs()}>${stmt('CONTENT', 0).trim()}</title>\n`;
+      return `${pad}<title${getAttrs()}>${inlineKids('CONTENT')}</title>\n`;
     case 'html_meta': {
       const kind = f('KIND');
       if (!kind) return `${pad}<meta${getAttrs()}>\n`;
@@ -124,14 +188,32 @@ function blockToHTML(block, indent = 0) {
       return `${pad}<text${getAttrs(['x', f('X')], ['y', f('Y')], ['fill', opt('FILL')])}>${escapeText(f('TEXT'))}</text>\n`;
     case 'svg_group':
       return wrap('g', getAttrs());
+    case 'html_object':
+      return wrap('object', getAttrs(['data', f('DATA')], ['type', opt('TYPE')]));
+    case 'html_param':
+      return `${pad}<param${getAttrs(['name', f('NAME')], ['value', f('VALUE')])}>\n`;
+    case 'html_math':
+      return `${pad}<math${getAttrs(['display', f('DISPLAY') === 'block' ? 'block' : undefined])}>${contentBlocks(block).map(c => blockToHTML(c, 0).trim()).join('')}</math>\n`;
+    case 'math_token':
+      return `${pad}<${f('TAG')}>${escapeText(f('TEXT'))}</${f('TAG')}>\n`;
+    case 'math_frac':
+      return `${pad}<mfrac>${mathPart('TOP')}${mathPart('BOTTOM')}</mfrac>\n`;
+    case 'math_power':
+      return `${pad}<${f('TAG')}>${mathPart('BASE')}${mathPart('SCRIPT')}</${f('TAG')}>\n`;
+    case 'math_root':
+      return f('TAG') === 'mroot'
+        ? `${pad}<mroot>${mathPart('BASE')}${mathPart('INDEX')}</mroot>\n`
+        : `${pad}<msqrt>${contentBlocks(block, 'BASE').map(c => blockToHTML(c, 0).trim()).join('')}</msqrt>\n`;
+    case 'math_row':
+      return `${pad}<mrow>${contentBlocks(block).map(c => blockToHTML(c, 0).trim()).join('')}</mrow>\n`;
     case 'html_gauge':
       return wrap(f('TAG'), getAttrs(['value', f('VALUE')], ['max', f('MAX')]));
     case 'html_header':
-      return `${pad}<header${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</header>\n`;
+      return wrap('header', getAttrs());
     case 'html_main':
-      return `${pad}<main${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</main>\n`;
+      return wrap('main', getAttrs());
     case 'html_footer':
-      return `${pad}<footer${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</footer>\n`;
+      return wrap('footer', getAttrs());
     case 'html_style': {
       let child = block.getInputTargetBlock('STYLE');
       let cssContent = '';
@@ -151,10 +233,7 @@ function blockToHTML(block, indent = 0) {
       return `${pad}<script${getAttrs()}>\n${jsContent}${pad}</script>\n`;
     }
     case 'html_element': {
-      const tag = f('TAG');
-      const attrs = getAttrs();
-      const content = stmt('CONTENT', indent + 1);
-      return `${pad}<${tag}${attrs}>\n${content}${pad}</${tag}>\n`;
+      return wrap(f('TAG'), getAttrs());
     }
     case 'html_br':
       return `${pad}<br${getAttrs()}>\n`;
@@ -162,7 +241,7 @@ function blockToHTML(block, indent = 0) {
       return wrap('a', getAttrs(['href', opt('HREF')], ['target', f('TARGET') && f('TARGET') !== 'same' ? f('TARGET') : undefined],
         ['rel', f('TARGET') === '_blank' ? 'noopener' : undefined]));
     case 'html_nav':
-      return `${pad}<nav${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</nav>\n`;
+      return wrap('nav', getAttrs());
     case 'html_nav_a':
       /* a quick one-line link: goes inside a <nav> (Layout drawer) or anywhere */
       return `${pad}<a href="${escapeAttr(f('HREF'))}">${escapeText(f('TEXT'))}</a>\n`;
@@ -177,64 +256,64 @@ function blockToHTML(block, indent = 0) {
     case 'html_iframe':
       return wrap('iframe', getAttrs(['src', f('SRC')]));
     case 'html_figure':
-      return `${pad}<figure${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</figure>\n`;
+      return wrap('figure', getAttrs());
     case 'html_figcaption':
-      return `${pad}<figcaption${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</figcaption>\n`;
+      return wrap('figcaption', getAttrs());
     case 'html_ul':
-      return `${pad}<ul${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</ul>\n`;
+      return wrap('ul', getAttrs());
     case 'html_ol':
-      return `${pad}<ol${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</ol>\n`;
+      return wrap('ol', getAttrs());
     case 'html_li':
-      return `${pad}<li${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</li>\n`;
+      return wrap('li', getAttrs());
     case 'html_table':
-      return `${pad}<table${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</table>\n`;
+      return wrap('table', getAttrs());
     case 'html_caption':
-      return `${pad}<caption${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</caption>\n`;
+      return wrap('caption', getAttrs());
     case 'html_colgroup':
-      return `${pad}<colgroup${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</colgroup>\n`;
+      return wrap('colgroup', getAttrs());
     case 'html_col':
       return `${pad}<col${getAttrs()}>\n`;
     case 'html_thead':
-      return `${pad}<thead${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</thead>\n`;
+      return wrap('thead', getAttrs());
     case 'html_tbody':
-      return `${pad}<tbody${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</tbody>\n`;
+      return wrap('tbody', getAttrs());
     case 'html_tfoot':
-      return `${pad}<tfoot${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</tfoot>\n`;
+      return wrap('tfoot', getAttrs());
     case 'html_tr':
-      return `${pad}<tr${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</tr>\n`;
+      return wrap('tr', getAttrs());
     case 'html_td':
-      return `${pad}<td${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</td>\n`;
+      return wrap('td', getAttrs());
     case 'html_th':
-      return `${pad}<th${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</th>\n`;
+      return wrap('th', getAttrs());
     case 'html_form':
-      return `${pad}<form${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</form>\n`;
+      return wrap('form', getAttrs());
     case 'html_label':
-      return `${pad}<label${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</label>\n`;
+      return wrap('label', getAttrs());
     case 'html_input':
       return `${pad}<input${getAttrs(['type', opt('TYPE')], ['name', opt('NAME')])}>\n`;
     case 'html_textarea':
       /* textarea keeps every space and newline inside it, so no indenting */
-      return `${pad}<textarea${getAttrs()}>${stmt('CONTENT', 0).trim()}</textarea>\n`;
+      return `${pad}<textarea${getAttrs()}>${contentBlocks(block).map(c => blockToHTML(c, 0).trim()).join('\n')}</textarea>\n`;
     case 'html_btn':
       return wrap('button', getAttrs(['type', opt('TYPE')]));
     case 'html_select':
-      return `${pad}<select${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</select>\n`;
+      return wrap('select', getAttrs());
     case 'html_optgroup':
-      return `${pad}<optgroup${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</optgroup>\n`;
+      return wrap('optgroup', getAttrs());
     case 'html_option':
-      return `${pad}<option${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</option>\n`;
+      return wrap('option', getAttrs());
     case 'html_fieldset':
-      return `${pad}<fieldset${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</fieldset>\n`;
+      return wrap('fieldset', getAttrs());
     case 'html_legend':
-      return `${pad}<legend${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</legend>\n`;
+      return wrap('legend', getAttrs());
     case 'html_datalist':
-      return `${pad}<datalist${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</datalist>\n`;
+      return wrap('datalist', getAttrs());
     case 'html_output':
-      return `${pad}<output${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</output>\n`;
+      return wrap('output', getAttrs());
     case 'html_div':
-      return `${pad}<div${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</div>\n`;
+      return wrap('div', getAttrs());
     case 'html_span':
-      return `${pad}<span${getAttrs()}>\n${stmt('CONTENT', indent + 1)}${pad}</span>\n`;
+      return wrap('span', getAttrs());
     case 'html_text':
       return `${pad}${escapeText(f('TEXT'))}\n`;
     case 'html_format':

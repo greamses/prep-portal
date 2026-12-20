@@ -16,28 +16,31 @@ let currentLangMode = 'html';
 const TOOLBOX_CATEGORIES = {
   /* one block per family of tags, the tag chosen from its dropdown
      (modules/html/tags.js), and each drawer named for what it builds */
-  page: [{ kind: 'label', text: 'A whole page, ready to fill' }, 'STARTER_PAGE',
+  page: [{ kind: 'label', text: 'Whole pages, ready to fill' }, 'STARTER:page', 'STARTER:form', 'STARTER:table', 'STARTER:nav',
          { kind: 'label', text: 'Parts of a page' },
          'html_root', 'html_part', 'html_title', 'html_meta', 'html_link', 'html_base',
          'html_style', 'html_script', 'html_wrapper', 'html_comment'],
   layout: ['html_region', 'html_box'],
   text: ['html_block_text', 'html_text', 'html_inline', 'html_format', 'html_entity', 'html_br', 'html_rule', 'html_raw'],
   links: ['html_a', 'html_nav_a'],
-  media: ['html_img', 'html_av', 'html_source', 'html_track', 'html_figure_part', 'html_iframe', 'html_embed', 'html_map', 'html_area'],
+  media: ['html_img', 'html_av', 'html_source', 'html_track', 'html_figure_part', 'html_iframe', 'html_embed', 'html_object', 'html_param', 'html_map', 'html_area'],
   lists: ['html_list', 'html_li', 'html_desc'],
   table: ['html_table', 'html_caption', 'html_table_part', 'html_tr', 'html_cell', 'html_colgroup', 'html_col'],
   form: ['html_form', 'html_label', 'html_input', 'html_textarea', 'html_btn', 'html_select', 'html_choice', 'html_fieldset', 'html_legend', 'html_datalist', 'html_output', 'html_gauge'],
   interactive: ['html_disclose'],
+  maths: ['html_math', 'math_token', 'math_frac', 'math_power', 'math_root', 'math_row'],
   drawing: ['html_svg', 'svg_rect', 'svg_circle', 'svg_ellipse', 'svg_line', 'svg_poly', 'svg_path', 'svg_text', 'svg_group', 'html_canvas'],
   attributes: [{ kind: 'label', text: 'Any attribute' }, 'attr_any', 'attr_flag', 'attr_custom',
+               { kind: 'label', text: 'Point at an id' }, 'attr_ref',
                { kind: 'label', text: 'Several at once' }, 'html_attrs',
                { kind: 'label', text: 'Quick ones' }, 'attr_id', 'attr_class', 'attr_style', 'attr_src', 'attr_href', 'attr_value', 'attr_width', 'attr_height']
 };
 
-/* a toolbox entry: a block name, 'STARTER_PAGE' (modules/html/more.js),
+/* a toolbox entry: a block name, 'STARTER:name' (a whole page, modules/html/more.js),
    or an object passed through whole (a label, a ready-built stack) */
 function toolboxEntry(entry) {
-  if (entry === 'STARTER_PAGE') return window.HTML_STARTER_PAGE || { kind: 'block', type: 'html_root' };
+  if (typeof entry === 'string' && entry.startsWith('STARTER:'))
+    return (window.HTML_STARTERS || {})[entry.slice(8)] || { kind: 'block', type: 'html_root' };
   return typeof entry === 'string' ? { kind: 'block', type: entry } : entry;
 }
 
@@ -113,6 +116,7 @@ const CATS = [
   { label: '', color: '#C62828', shadow: '#8b0000', svg: '<path d="M20 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h15c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-9 14H5v-3h6v3zm0-5H5V9h6v3z" fill="white"/>' },
   { label: '', color: '#1565C0', shadow: '#003483', svg: '<path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 3c1.93 0 3.5 1.57 3.5 3.5z" fill="white"/>' },
   { label: '', color: '#455A64', shadow: '#263238', svg: '<path d="M12 2a5 5 0 0 0-3 9v4.5L6.5 15 5 16.5l5.5 5.5H18l1-7-6-2.3V7a1 1 0 0 1 2 0v3h1.5A5 5 0 0 0 12 2z" fill="white"/>' },
+  { label: '', color: '#2E7D32', shadow: '#1a4d1d', svg: '<path d="M3 11h8v2H3zm1-6h2v2h2v2H6v2H4V9H2V7h2zm10 1h7v2h-7zm0 10h7v2h-7zm2.5-3.5h2v2h-2zm0-4h2v2h-2zM3 17l1.4-1.4 1.6 1.6 1.6-1.6L9 17l-1.6 1.6L9 20.2l-1.4 1.4L6 20l-1.6 1.6L3 20.2l1.6-1.6z" fill="white"/>' },
   { label: '', color: '#8E24AA', shadow: '#5c007a', svg: '<path d="M3 3h8v8H3zm10 4a4 4 0 1 1 8 0 4 4 0 0 1-8 0zM3 21l4-8 4 8zm10-7h8v7h-8z" fill="white"/>' },
   { label: '', color: '#00897B', shadow: '#00594d', svg: '<path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25z" fill="white"/>' }
 ];
@@ -242,27 +246,29 @@ function defineCustomBlocks() {
   Blockly.defineBlocksWithJsonArray([
   {
     "type": "html_style",
-    "message0": "<style> %1 %2 </style>",
+    "message0": "<style %1 > %2 %3 </style>",
     "args0": [
+      { "type": "input_value", "name": "ATTR", "check": "HtmlAttribute" },
       { "type": "input_dummy" },
       { "type": "input_statement", "name": "STYLE" }
     ],
     "previousStatement": null,
     "nextStatement": null,
     "colour": 270,
-    "tooltip": "Internal CSS styles"
+    "tooltip": "CSS for this page. The rules come from the CSS tab. Add media=\"print\" and similar from Attributes"
   },
   {
     "type": "html_script",
-    "message0": "<script> %1 %2 </script>",
+    "message0": "<script %1 > %2 %3 </script>",
     "args0": [
+      { "type": "input_value", "name": "ATTR", "check": "HtmlAttribute" },
       { "type": "input_dummy" },
       { "type": "input_statement", "name": "SCRIPT" }
     ],
     "previousStatement": null,
     "nextStatement": null,
     "colour": 330,
-    "tooltip": "Internal JavaScript"
+    "tooltip": "JavaScript for this page, from the JS tab. For a separate file, plug in src = \"game.js\" (and defer) from Attributes"
   }]);
   
   Blockly.defineBlocksWithJsonArray([
@@ -759,6 +765,10 @@ function initBlockly() {
   workspaceHtml.addChangeListener(onWorkspaceChange);
   workspaceCss.addChangeListener(onWorkspaceChange);
   workspaceJs.addChangeListener(onWorkspaceChange);
+
+  /* warnings on misplaced blocks, and typed HTML → blocks (modules/html) */
+  if (window.HTMLChecks) HTMLChecks.attach(workspaceHtml);
+  if (window.HTMLImport) HTMLImport.attach(workspaceHtml);
 }
 
 
