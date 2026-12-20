@@ -915,47 +915,9 @@ header {
    studio's Material palette onto ours before a block is defined.
    ═══════════════════════════════════════════════ */
 
-/* ── the canvas and the flyout ──────────────────────────────────────────── */
-.blocklyMainBackground { fill: var(--app-bg) !important; }
-.blocklyFlyoutBackground,
-.blocklyFlyout > .blocklyScrollbarHorizontal,
-.blocklyFlyout > .blocklyScrollbarVertical { fill: var(--surface-secondary) !important; }
+/* ── the canvas, the blocks, their menus: utils/components/blocks-look.css,
+   shared with every other page that has blocks (Circuit Bench, Maker) ──── */
 .blockly-container { background: var(--app-bg); }
-/* pastel blocks want ink on them, the way our sticky notes do */
-.blocklyText { fill: var(--ink) !important; font-family: var(--font-mono) !important; }
-.blocklyFlyoutLabelText { fill: var(--text-secondary) !important; font-family: var(--font-display) !important; }
-.blocklyEditableText > rect { fill: var(--surface-primary) !important; }
-.blocklyEditableText > text { fill: var(--ink) !important; }
-.blocklyPath { stroke: rgba(42, 39, 35, 0.22) !important; }
-.blocklyDropdownMenu, .blocklyWidgetDiv .goog-menu {
-  background: var(--surface-primary) !important;
-  border: var(--border-subtle) !important;
-  border-radius: 0 !important;
-  box-shadow: var(--shadow-md) !important;
-}
-/* The zelos renderer writes menu items in WHITE, for its own dark menus.
-   Ours are paper, so the words were white on white: write them in ink. */
-.blocklyDropDownDiv .blocklyMenuItemContent,
-.blocklyWidgetDiv .blocklyMenuItemContent,
-.blocklyMenuItem { color: var(--ink) !important; font-family: var(--font-mono) !important; }
-.blocklyMenuItemHighlight { background: rgba(42, 39, 35, 0.08) !important; }
-[data-theme="dark"] .blocklyMenuItemHighlight { background: rgba(255, 255, 255, 0.1) !important; }
-.blocklyMenuItemCheckbox { filter: none; }
-/* the same white on the block itself: the chosen word of a dropdown and its
-   little arrow (an <image> zelos draws white). Blocks are pastel paper in
-   both themes, so the ink here is fixed, like a sticky note's. */
-/* zelos says ".zelos-renderer.<theme> .blocklyDropdownText { fill:#fff
-   !important }" (three classes), so this needs four */
-/* :is() covers the flyout too, which is its own <svg class="blocklyFlyout"> */
-:is(.blocklySvg, .blocklyFlyout) .blocklyDraggable .blocklyText.blocklyDropdownText { fill: #2a2723 !important; }
-.blocklyDraggable .blocklyEditableText > image { filter: brightness(0.18); }
-.blocklyTooltipDiv {
-  background: var(--ink) !important;
-  color: var(--surface-primary) !important;
-  border-radius: 0 !important;
-  font-family: var(--font-mono) !important;
-  opacity: 1 !important;
-}
 
 /* ── the rail of categories ─────────────────────────────────────────────── */
 .sidebar-container {
@@ -1049,8 +1011,6 @@ header {
 }
 
 /* ── dark mode: the theme flips, and so does the studio ─────────────────── */
-[data-theme="dark"] .blocklyPath { stroke: rgba(255, 255, 255, 0.16) !important; }
-[data-theme="dark"] .blocklyText { fill: #1c1a17 !important; }
 [data-theme="dark"] .side-item:hover { background: rgba(255, 255, 255, 0.06); }
 [data-theme="dark"] .lang-toggler { background: rgba(255, 255, 255, 0.08); }
 [data-theme="dark"] .bottom-tabs::before,
