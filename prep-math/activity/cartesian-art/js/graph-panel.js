@@ -48,6 +48,13 @@ function save() {
    plotting as "(1, 2), (3, 4)" (the table writes that list as the row's src), so a table needs
    nothing new from the grapher. A blank pair is always waiting at the bottom. */
 const tableOf = (o) => (Array.isArray(o.table) ? { table: [...o.table.map((c) => [String(c[0] ?? ""), String(c[1] ?? "")]), ["", ""]] } : {});
+/* A region's fill opacity, 0–1. Absent = the translucent default (graph.js), so old
+   graphs and links look exactly as they did. */
+const REGION_OPACITY = 0.28;
+const opacityOf = (o) => {
+  const v = Number(o.opacity);
+  return o.opacity != null && Number.isFinite(v) ? { opacity: Math.min(1, Math.max(0, v)) } : {};
+};
 const num = (t) => /^\s*-?(\d+\.?\d*|\.\d+)\s*$/.test(t);
 function tableSrc(r) {
   return r.table.filter(([x, y]) => num(x) && num(y)).map(([x, y]) => `(${x.trim()}, ${y.trim()})`).join(", ");
@@ -63,8 +70,9 @@ function tableHtml(r) {
 export function getGraphRows() {
   return rows
     .filter((r) => r.src.trim() || r.table)
-    .map(({ src, color, style, width, hidden, label, slider, range, table, from }) => {
+    .map(({ src, color, style, width, hidden, label, slider, range, table, from, opacity }) => {
       const o = { src, color };
+      if (opacity != null) o.opacity = opacity;
       if (table) o.table = table.filter((c) => c[0] !== "" || c[1] !== "");
       if (style !== "solid") o.style = style;
       if (width !== "normal") o.width = width;
@@ -83,7 +91,7 @@ export function setGraphRows(list) {
   stopAll();
   rows = list.map((o) => newRow(String(o.src || ""), {
     color: o.color || undefined, style: o.style || "solid", width: o.width || "normal",
-    hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, from: o.from, ...tableOf(o),
+    hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, from: o.from, ...opacityOf(o), ...tableOf(o),
   }));
   rows.forEach((r, i) => { if (!r.color) r.color = COLORS[i % COLORS.length]; });
   rows.push(newRow());
@@ -136,6 +144,7 @@ function rowEl(r) {
                aria-label="Equation" />
         <div class="ca-eq-math" aria-hidden="true"></div>
       </div>
+      <div class="ca-eq-live" aria-hidden="true"></div>
       <div class="ca-eq-sub"></div>
     </div>
     <button type="button" class="ca-eq-del" title="Delete this line" aria-label="Delete this line">${ICON.close}</button>
@@ -190,6 +199,36 @@ function updateMath(r) {
   }
 }
 
+/* The row being typed in keeps its plain text field (caret, keypad and all) and shows
+   the typeset maths UNDER it as it goes. It changes only when the line reads as maths;
+   while a line is half-typed the last good version stays, faded, instead of an error. */
+function updateLive(r) {
+  const li = liOf(r);
+  if (!li || r.table) return;
+  const box = $(".ca-eq-live", li);
+  const editing = document.activeElement === $(".ca-eq-input", li);
+  if (!box || !editing || !r.src.trim() || !mathReady()) {
+    li.classList.remove("is-live", "is-stale");
+    if (box && !editing) { box.innerHTML = ""; delete box.dataset.src; }
+    return;
+  }
+  const res = analysis.results.get(r.id);
+  // "y = ax" before a has a slider still reads as maths
+  const ok = res && res.kind !== "empty" && (res.kind !== "error" || (res.missing || []).length);
+  if (ok && box.dataset.src !== r.src) {
+    try {
+      const node = mathNode(toTeX(r.src));
+      node.removeAttribute("title");
+      node.removeAttribute("contenteditable");
+      node.setAttribute("tabindex", "-1");
+      box.replaceChildren(node);
+      box.dataset.src = r.src;
+    } catch { /* keep the last good one */ }
+  }
+  li.classList.toggle("is-live", !!box.dataset.src);
+  li.classList.toggle("is-stale", box.dataset.src !== r.src);
+}
+
 /* ── analysis → the sub-line and the plot ───────────────────────────────── */
 
 let refreshTimer = 0;
@@ -206,10 +245,13 @@ function refresh() {
     paintSub(r, res);
     if (res.kind === "curve" || res.kind === "region" || res.kind === "points") {
       plot.push({ id: r.id, color: r.color, style: r.style, width: r.width, hidden: r.hidden,
-        label: r.label, result: res, selected: r.id === selectedId });
+        label: r.label, result: res, selected: r.id === selectedId,
+        opacity: r.opacity ?? REGION_OPACITY });
     }
   }
   setItems(plot);
+  const typing = rows.find((r) => liOf(r)?.contains(document.activeElement));
+  if (typing) updateLive(typing);
 }
 
 function paintSub(r, res) {
@@ -229,17 +271,10 @@ function paintSub(r, res) {
   if (res.kind === "error") {
     const chips = (res.missing || []).map((v) =>
       `<button type="button" class="ca-eq-chip" data-add="${v}">add slider: ${v}</button>`).join("");
-    // a half-typed line is normal: only complain once they pause
+    // a half-typed line is normal: say nothing until they leave the line
     sub.innerHTML = chips || typing
       ? (chips ? chips : "")
       : `<span class="ca-eq-err">${escape(res.error)}</span>`;
-    if (!chips && typing) {
-      clearTimeout(li._errT);
-      li._errT = setTimeout(() => {
-        const now = analysis.results.get(r.id);
-        if (now && now.kind === "error" && !(now.missing || []).length) sub.innerHTML = `<span class="ca-eq-err">${escape(now.error)}</span>`;
-      }, 900);
-    }
     return;
   }
   if (res.kind === "value" || res.kind === "constant") {
@@ -365,6 +400,8 @@ function openStyle(r) {
   if (!open) return;
   const res = analysis.results.get(r.id) || {};
   const isPts = res.kind === "points";
+  const isRegion = res.kind === "region";
+  const op = Math.round((r.opacity ?? REGION_OPACITY) * 100);
   const canShape = res.kind === "points" || (res.curves && res.curves[0] && res.curves[0].type !== "implicit");
   strip.innerHTML = `
     <div class="ca-eq-style-row">
@@ -378,6 +415,11 @@ function openStyle(r) {
           <svg viewBox="0 0 30 10" aria-hidden="true"><line x1="3" y1="5" x2="27" y2="5" stroke="var(--ink)" stroke-width="${w === "thin" ? 1.4 : w === "thick" ? 4.6 : 2.6}" stroke-linecap="round"/></svg></button>`).join("")}
       ${isPts ? `<button type="button" class="ca-eq-opt ${r.label ? "is-active" : ""}" data-act="label">Label</button>` : ""}
     </div>
+    ${isRegion ? `<label class="ca-eq-style-row ca-eq-opacity" title="How solid the shaded region is">
+      <span>Fill</span>
+      <input type="range" class="ca-eq-op" min="0" max="100" step="5" value="${op}" aria-label="Fill opacity" style="--p:${op}%" />
+      <output>${op}%</output>
+    </label>` : ""}
     ${canShape ? `<button type="button" class="ca-soft-btn ca-soft-btn--sm ca-eq-mkshape" data-act="shape" title="Copy this curve onto the grid as a shape you can paint">${ICON.shape}Make a shape</button>` : ""}`;
   strip.hidden = false;
 }
@@ -538,6 +580,14 @@ function wire() {
       if (rows[rows.length - 1] === r && r.src.trim()) insertAfter(r);
       refreshSoon();
       save();
+    } else if (e.target.classList.contains("ca-eq-op")) {
+      const v = +e.target.value;
+      r.opacity = v / 100;
+      e.target.style.setProperty("--p", `${v}%`);
+      const out = e.target.parentElement.querySelector("output");
+      if (out) out.textContent = `${v}%`;
+      refresh();
+      save();
     } else if (e.target.classList.contains("ca-eq-range-input")) {
       paintTrack(e.target);
       setSliderValue(r, parseFloat(e.target.value));
@@ -572,6 +622,7 @@ function wire() {
     if (e.target.classList.contains("ca-eq-input")) {
       if (kp && !keypadEl.hidden) { loadIntoKeypad(r); return; }
       liOf(r).classList.remove("is-typeset");
+      updateLive(r);
     }
     select(r);
   });
@@ -580,6 +631,7 @@ function wire() {
     if (!r || !e.target.classList.contains("ca-eq-input")) return;
     setTimeout(() => {
       updateMath(r);
+      updateLive(r);
       const res = analysis.results.get(r.id);
       if (res) paintSub(r, res);
     }, 0);
@@ -670,7 +722,7 @@ export function initGraphPanel() {
       deg = !!saved.deg;
       rows = saved.rows.map((o) => newRow(String(o.src || ""), {
         color: o.color, style: o.style || "solid", width: o.width || "normal",
-        hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, from: o.from, ...tableOf(o),
+        hidden: !!o.hidden, label: !!o.label, slider: o.slider, range: o.range, from: o.from, ...opacityOf(o), ...tableOf(o),
       }));
     }
   } catch {}

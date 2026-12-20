@@ -48,7 +48,7 @@ export function redrawPoints() {
         "M " + px.map((p) => `${p.x} ${p.y}`).join(" L ") + (shape.closed ? " Z" : "");
       if (shape.closed) {
         const f = el("path", { d, class: "ca-shape-fill" }, S); // faint pre-paint fill
-        if (shape.fillColor) f.setAttribute("style", `fill:${shape.fillColor}`);
+        if (shape.fillColor) { f.setAttribute("style", `fill:${shape.fillColor}`); f.setAttribute("data-painted", ""); }
       }
       const line = el("path", {
         d,

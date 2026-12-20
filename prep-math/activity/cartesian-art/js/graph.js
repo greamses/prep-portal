@@ -206,7 +206,7 @@ function marching(F, v, cell = 5) {
 }
 
 /** A soft bitmap of where `test` holds, as a data URL. */
-function regionImage(test, v, color, cell = 4) {
+function regionImage(test, v, color, cell = 4) {   // a finer cell when solid, so the edge is not blocky
   const cols = Math.ceil(v.w / cell) + 1, rows = Math.ceil(v.h / cell) + 1;
   const cv = document.createElement("canvas");
   cv.width = cols;
@@ -267,10 +267,11 @@ function curvePaths(c, v) {
 function built(it, v) {
   const res = it.result;
   const c = cache.get(res);
-  if (c && c.key === v.key && c.color === it.color) return c;
-  const out = { key: v.key, color: it.color, paths: [], region: null };
+  const cell = (it.opacity ?? 0.28) >= 0.6 ? 2 : 4;
+  if (c && c.key === v.key && c.color === it.color && c.cell === cell) return c;
+  const out = { key: v.key, color: it.color, cell, paths: [], region: null };
   for (const cv of res.curves || []) out.paths.push(curvePaths(cv, v));
-  if (res.kind === "region" && res.region) out.region = regionImage(res.region, v, it.color);
+  if (res.kind === "region" && res.region) out.region = regionImage(res.region, v, it.color, cell);
   cache.set(res, out);
   return out;
 }

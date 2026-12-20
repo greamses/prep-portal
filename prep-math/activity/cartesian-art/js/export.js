@@ -33,7 +33,7 @@ function token(name, fallback) {
 }
 
 /** Clone the live SVG, inline computed styles, and drop unwanted layers. */
-function snapshotSvg({ grid = true, points = true, mascot = false } = {}) {
+function snapshotSvg({ grid = true, points = true, outlines = true, mascot = false } = {}) {
   const live = $("#ca-stage svg");
   if (!live) return null;
   const clone = live.cloneNode(true);
@@ -54,7 +54,10 @@ function snapshotSvg({ grid = true, points = true, mascot = false } = {}) {
   // remove layers the user switched off
   const drop = [];
   if (!grid) drop.push(".ca-layer--grid", ".ca-layer--axes");
-  if (!points) drop.push(".ca-layer--points", ".ca-layer--shape");
+  // dots + their coordinate labels only: outlines, fills and graphs stay
+  if (!points) drop.push(".ca-layer--points");
+  // outlines only: a painted fill stays; the faint unpainted tint goes with its outline
+  if (!outlines) drop.push(".ca-layer--shape .ca-shape-line", ".ca-layer--shape .ca-shape-fill:not([data-painted])");
   if (!mascot) drop.push(".ca-layer--mascot");
   drop.push(".ca-layer--ghost", ".ca-layer--tfghost", ".ca-layer--anim", ".ca-graph-hover", ".ca-graph-pois"); // helpers, never in the art
   drop.forEach((sel) => clone.querySelectorAll(sel).forEach((n) => n.remove()));
@@ -225,12 +228,14 @@ export function initExport() {
   const preview = $("#export-preview");
   const optGrid = $("#export-grid");
   const optPoints = $("#export-points");
+  const optOutlines = $("#export-outlines");
   const linkField = $("#export-link");
   const copyBtn = $("#export-copy");
 
   const readOpts = () => ({
     grid: !!optGrid?.checked,
     points: !!optPoints?.checked,
+    outlines: !!optOutlines?.checked,
     mascot: false,
     scale: 2,
   });
@@ -245,7 +250,7 @@ export function initExport() {
   }
 
   const open = () => {
-    if (!allPoints().length) return;
+    if (!allPoints().length && !getGraphRows().length) return;   // an all-equation picture can be shared too
     if (linkField) linkField.value = shareUrl();
     overlay.classList.add("is-open");
     refreshPreview();
@@ -260,6 +265,7 @@ export function initExport() {
 
   optGrid?.addEventListener("change", refreshPreview);
   optPoints?.addEventListener("change", refreshPreview);
+  optOutlines?.addEventListener("change", refreshPreview);
 
   $("#export-download")?.addEventListener("click", () => downloadPNG(readOpts()));
   $("#export-print")?.addEventListener("click", () => printArt(readOpts()));

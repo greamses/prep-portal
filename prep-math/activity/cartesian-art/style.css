@@ -2024,6 +2024,28 @@ body:has(.wb-tools--left.is-shut) .ca-studio .ca-dock--float { left: 28px; }
 .ca-eq-math .pp-note__eq { display: inline-flex; }
 .ca-eq-row.is-typeset .ca-eq-input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .ca-eq-row.is-typeset .ca-eq-math { display: flex; }
+/* the typeset maths under the line being typed (the field stays editable above it) */
+.ca-eq-live {
+  display: none;
+  min-height: 26px;
+  margin: 0 6px 4px;
+  padding: 3px 6px;
+  align-items: center;
+  overflow-x: auto;
+  color: var(--ink);
+  font-size: 1rem;
+  background: color-mix(in srgb, var(--accent-secondary) 6%, transparent);
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+.ca-eq-live .pp-note__eq { display: inline-flex; }
+.ca-eq-row.is-live .ca-eq-live { display: flex; }
+.ca-eq-row.is-stale .ca-eq-live { opacity: 0.45; }
+.ca-eq-row--table .ca-eq-live { display: none !important; }
+/* a region's fill opacity */
+.ca-eq-opacity { gap: 8px; font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-secondary); }
+.ca-eq-opacity input { flex: 1; min-width: 90px; accent-color: var(--accent-secondary); }
+.ca-eq-opacity output { min-width: 3.2em; text-align: right; font-weight: 600; color: var(--ink); }
 .ca-eq-sub { padding: 0 6px; font-family: var(--font-mono); font-size: 0.72rem; }
 .ca-eq-sub:empty { display: none; }
 .ca-eq-err { color: var(--accent-danger); }
