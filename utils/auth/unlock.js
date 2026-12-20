@@ -32,7 +32,7 @@ import { UI } from "/utils/components/ui-icons.js";
 
 const CONFIG = {
   apiKey: "AIzaSyA2N3uI_XfSIVsto2Ku1g_qSezmD3qFmbk",
-  authDomain: "prep-portal-2026.firebaseapp.com",
+  authDomain: "www.prepportal.com.ng",   // sign-in runs through our own domain (vercel.json proxies /__/ to Firebase): some networks block firebaseapp.com
   projectId: "prep-portal-2026",
   storageBucket: "prep-portal-2026.firebasestorage.app",
   messagingSenderId: "837672918701",

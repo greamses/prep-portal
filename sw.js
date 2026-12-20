@@ -56,6 +56,8 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
   if (!request.url.startsWith(self.location.origin)) return;
+  // Google sign-in pages, proxied from Firebase: never cached, never touched
+  if (new URL(request.url).pathname.startsWith("/__/")) return;
 
   const cacheFresh = (response) => {
     if (response && response.status === 200 && response.type === "basic") {
