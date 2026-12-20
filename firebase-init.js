@@ -19,7 +19,7 @@ import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA2N3uI_XfSIVsto2Ku1g_qSezmD3qFmbk",
-  authDomain: "www.prepportal.com.ng",   // sign-in runs through our own domain (vercel.json proxies /__/ to Firebase): some networks block firebaseapp.com
+  authDomain: "prep-portal-2026.firebaseapp.com",
   projectId: "prep-portal-2026",
   storageBucket: "prep-portal-2026.firebasestorage.app",
   messagingSenderId: "837672918701",

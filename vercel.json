@@ -35,7 +35,6 @@
   ],
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index.js" },
-    { "source": "/__/:path*", "destination": "https://prep-portal-2026.firebaseapp.com/__/:path*" },
     { "source": "/w/:code", "destination": "/writing/index.html" },
     { "source": "/wb/:code", "destination": "/workbook-play/index.html" },
     { "source": "/paper/:code", "destination": "/paper-play/index.html" }

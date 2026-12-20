@@ -33,7 +33,7 @@ import {
    other copies of this config do not carry, because nothing else needed it. */
 const FIREBASE = {
   apiKey: "AIzaSyA2N3uI_XfSIVsto2Ku1g_qSezmD3qFmbk",
-  authDomain: "www.prepportal.com.ng",   // sign-in runs through our own domain (vercel.json proxies /__/ to Firebase): some networks block firebaseapp.com
+  authDomain: "prep-portal-2026.firebaseapp.com",
   /* europe-west1, not firebaseio.com: a database made outside the United
      States answers on its own hostname, and the default one 404s — which
      looks exactly like a broken feature. `node scripts/deploy-db-rules.mjs`
