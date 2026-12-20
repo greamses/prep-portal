@@ -522,3 +522,16 @@
 /* a cover whose content is already a paper (the instructions page): scrolls, the paper at the top */
 .pp-cover--bare { place-items: start center; padding: 1rem 1rem 5.5rem; }
 .pp-cover--bare .pp-cover__holder { position: relative; z-index: 1; width: 100%; display: flex; flex-direction: column; align-items: center; }
+
+/* ── LOCK BADGE ──────────────────────────────────────────────────────────
+   The small padlock on a control whose feature needs a plan (utils/auth/unlock.js
+   adds it). The control stays pressable: pressing it shows the unlock receipt. */
+.pp-lock-badge {
+  position: absolute; top: -6px; right: -6px; z-index: 2;
+  display: inline-grid; place-items: center;
+  width: 20px; height: 20px; border-radius: 50%;
+  background: var(--paper, #fffdf8);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--ink, #2a2723) 22%, transparent);
+  pointer-events: none;
+}
+.pp-lock-badge svg { width: 14px; height: 14px; display: block; }

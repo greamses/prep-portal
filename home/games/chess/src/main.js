@@ -9,6 +9,7 @@ import { ChessGame } from "./game.js";
 import { createHUD } from "./hud.js";
 import { createInteraction } from "./interaction.js";
 import { DIFFICULTY } from "./ai.js";
+import { unlockOr } from "/utils/auth/unlock.js";
 
 const canvas = document.getElementById("scene");
 const { renderer, scene, camera, controls } = createScene(canvas);
@@ -37,17 +38,27 @@ document.getElementById("btn-new").addEventListener("click", () => {
   if (game.history.length === 0 || confirm("Start a new game?")) interaction.newGame();
 });
 
-/* ---------- AI opponent (cycles Off → Easy → Medium → Hard) ---------- */
+/* ---------- AI opponent (cycles Off → Easy → Medium → Hard) ----------
+   The game is free to everyone. Hard is the Premium level (feature "games-3d",
+   part "chess"): picking it without a plan shows the unlock receipt and the
+   cycle goes back round to 2 Players. */
 const AI_MODES = [
   { label: "2 Players", depth: null },
   { label: "AI · Easy", depth: DIFFICULTY.easy },
   { label: "AI · Medium", depth: DIFFICULTY.medium },
-  { label: "AI · Hard", depth: DIFFICULTY.hard },
+  { label: "AI · Hard", depth: DIFFICULTY.hard, premium: true },
 ];
+const HARD_COPY = {
+  title: "Hard is a Premium level",
+  text: "Easy and Medium are free, as often as you like. Hard looks a whole move further ahead, so loose pieces and lazy checks get punished.",
+  points: ["The Hard computer, every game", "PrepBot help as you learn, beyond the free questions", "Every Premium game, lab and workbook on Prep Portal"],
+};
 let aiMode = 0;
 const aiLabel = document.getElementById("ai-label");
-document.getElementById("btn-ai").addEventListener("click", () => {
-  aiMode = (aiMode + 1) % AI_MODES.length;
+document.getElementById("btn-ai").addEventListener("click", async () => {
+  let next = (aiMode + 1) % AI_MODES.length;
+  if (AI_MODES[next].premium && !(await unlockOr("games-3d", "chess", HARD_COPY))) next = 0;
+  aiMode = next;
   const mode = AI_MODES[aiMode];
   aiLabel.textContent = mode.label;
   interaction.setAI(mode.depth);

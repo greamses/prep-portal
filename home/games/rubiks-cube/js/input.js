@@ -19,6 +19,7 @@ import {
   newScramble,
 } from "./game-flow.js";
 import { openModal, closeModal } from "./modal.js";
+import { accessFor, unlockOr, lockIcon } from "/utils/auth/unlock.js";
 import { togglePad } from "./ui.js";
 import { toggleStates, selectState } from "./practice.js";
 import {
@@ -461,17 +462,48 @@ document
   .querySelectorAll("[data-slice]")
   .forEach((b) => wirePress(b, b.dataset.slice, SLICES[b.dataset.slice], 0));
 
+/* Learn is free to everyone. Practice (the OLL/PLL drills) and Camera (scan a
+   real cube and follow its solution) are Premium: feature "games-3d", part
+   "rubiks-cube". Without a plan the button shows a lock, and pressing it shows
+   the unlock receipt instead of opening the mode. */
+const PREMIUM_MODES = {
+  algo: {
+    title: "Practice is a Premium mode",
+    text: "Learn is free: solve the boxed scramble step by step as often as you like. Practice drills every OLL and PLL case, the triggers and the patterns speed solvers train on.",
+    points: ["Every OLL and PLL case, played on the cube", "Camera: scan your own cube and follow its solution", "Every Premium game, lab and workbook on Prep Portal"],
+  },
+  scan: {
+    title: "Camera is a Premium mode",
+    text: "Learn is free. Camera scans the real cube in your hands, mirrors it here, and walks you through solving it, one move at a time.",
+    points: ["Scan your own cube and follow its solution", "Practice: drill every OLL and PLL case", "Every Premium game, lab and workbook on Prep Portal"],
+  },
+};
 const startBtns = document.querySelectorAll('[data-act="start"]');
 startBtns.forEach((b) =>
-  b.addEventListener("click", () => {
+  b.addEventListener("click", async () => {
+    const mode = b.dataset.mode || "challenge";
+    if (PREMIUM_MODES[mode] && !(await unlockOr("games-3d", "rubiks-cube", PREMIUM_MODES[mode]))) return;
     if (b.classList.contains("mode-switch-btn")) {
       startBtns.forEach((o) =>
         o.classList.toggle("mode-switch-btn--active", o === b),
       );
     }
-    setTimeout(() => openModal(b.dataset.mode || "challenge"), 320);
+    setTimeout(() => openModal(mode), 320);
   }),
 );
+accessFor("games-3d", "rubiks-cube").then(({ allowed }) => {
+  if (allowed) return;
+  startBtns.forEach((b) => {
+    if (!PREMIUM_MODES[b.dataset.mode] || b.querySelector(".pp-lock-badge")) return;
+    const badge = document.createElement("span");
+    badge.className = "pp-lock-badge";
+    badge.innerHTML = lockIcon(14);
+    b.appendChild(badge);
+    const word = b.querySelector(".hover-word");
+    if (word) word.textContent += " (Premium)";
+    b.setAttribute("aria-label", `${b.getAttribute("aria-label") || ""} (Premium)`.trim());
+  });
+});
 document
   .querySelectorAll('[data-act="exit"]')
   .forEach((b) => b.addEventListener("click", closeModal));

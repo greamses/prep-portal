@@ -13,6 +13,7 @@ const admin = require("firebase-admin");
 const Anthropic = require("@anthropic-ai/sdk");
 const { authenticate } = require("../middleware/auth");
 const access = require("../lib/access");
+const allowance = require("../lib/ai-allowance");
 const { GEMINI_MODELS, GROQ_DEFAULT_MODEL, CLAUDE_DEFAULT_MODEL, SITE_CHAT_MODELS } = require("../ai-models");
 
 const GEMINI_BASE_WHITELIST = "https://generativelanguage.googleapis.com/";
@@ -415,6 +416,20 @@ module.exports = function () {
     res.end();
   }
 
+  // ── GET /api/ai/allowance — free PrepBot questions left today ─
+  // { limit, used, left, unlimited }. unlimited: the learner's plan (or the
+  // admin's settings) let them ask PrepBot without counting.
+  router.get("/allowance", authenticate, async (req, res) => {
+    try {
+      const verdict = await access.canUse(req, "prepbot", "chat");
+      if (verdict.allowed) return res.json({ unlimited: true });
+      if (verdict.reason !== "premium-required") return res.json({ unlimited: false, limit: 0, used: 0, left: 0, off: true });
+      return res.json({ unlimited: false, ...(await allowance.peek(req.user.uid)) });
+    } catch (e) {
+      return res.status(500).json({ error: e.message });
+    }
+  });
+
   // ── POST /api/ai/chat — PrepBot ──────────────────────────────
   // Fallback chain: Groq → Claude → Gemini (each skipped if key absent).
   // Pass { stream:true } for an NDJSON token stream; otherwise a single JSON reply.
@@ -424,12 +439,30 @@ module.exports = function () {
     // un-bypassable backstop: refusals go out as normal chat text in either
     // response shape so the widget never breaks its streaming contract.
     const verdict = await access.canUse(req, "prepbot", "chat");
+    /* A signed-in learner without a plan gets a few free questions a day
+       (lib/ai-allowance.js). What is left goes back in a header, so the chat
+       can say "2 free questions left today". */
+    let freeOut = null;
+    if (!verdict.allowed && verdict.reason === "premium-required" && req.user && req.user.uid) {
+      try {
+        const a = await allowance.take(req.user.uid);
+        if (a.ok) {
+          verdict.allowed = true;
+          res.setHeader("X-PrepBot-Free-Left", String(a.left));
+          res.setHeader("X-PrepBot-Free-Limit", String(a.limit));
+        } else freeOut = a;
+      } catch (e) {
+        console.error("[/api/ai/chat allowance]", e.message);
+      }
+    }
     if (!verdict.allowed) {
       const premiumWall = verdict.reason === "premium-required";
-      const text = premiumWall
-        ? "PrepBot is a premium feature. Upgrade your plan at /subscribe.html to chat with PrepBot."
-        : "PrepBot is currently unavailable. Please check back later.";
-      const provider = premiumWall ? "premium_required" : "feature_disabled";
+      const text = !premiumWall
+        ? "PrepBot is currently unavailable. Please check back later."
+        : freeOut && freeOut.limit > 0
+          ? `That was your ${freeOut.limit} free question${freeOut.limit === 1 ? "" : "s"} for today. They come back tomorrow, or go Premium for unlimited help from PrepBot: /subscribe.html`
+          : "PrepBot is a premium feature. Upgrade your plan at /subscribe.html to chat with PrepBot.";
+      const provider = !premiumWall ? "feature_disabled" : freeOut ? "allowance_used" : "premium_required";
       if (req.body && req.body.stream) {
         res.setHeader("Content-Type", "application/x-ndjson; charset=utf-8");
         res.write(JSON.stringify({ type: "delta", text }) + "\n");

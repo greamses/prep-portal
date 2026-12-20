@@ -69,6 +69,38 @@ Failure policy: client fails **open** to registry defaults (a network blip never
 hard-blocks a page); server user-reads fail **closed** (last cached verdict,
 then "not premium") — the server is the real enforcement.
 
+## Open pages, locked features (2026-12-20 pilot)
+
+A page can be open to everyone (no page guard, so Google reads the real page
+and a visitor can use its core) while a plan still pays for features INSIDE
+it. `utils/auth/unlock.js` is the client half:
+
+- `accessFor(featureId, partId)` → `{ user, allowed, reason }` (reason "login"
+  when nobody is signed in), through the same `resolveUserAccess`.
+- `unlockOr(featureId, partId, { title, text, points })` at the moment of use:
+  true to go ahead, otherwise it shows the unlock receipt (pp-cover.js: See the
+  plans / Sign in / Not now) and returns false.
+- `showUnlock({ need: "premium" | "login" | "off", ... })` for any other case.
+- `.pp-lock-badge` (components.css) is the padlock on a locked control.
+
+Pilot pages and what is locked (the feature's existing premium state now means
+"the extras"):
+
+| Page | Free to everyone | Locked (feature/part) |
+|---|---|---|
+| /home/games/chess/ | 2 players, AI Easy + Medium | AI Hard (`games-3d`/`chess`) |
+| /home/games/rubiks-cube/ | Learn mode | Practice + Camera modes (`games-3d`/`rubiks-cube`) |
+| /virtual-lab/chemistry-2d/ | the whole bench (feature `chemistry-bench` is free) | refills need an account and are bought; PrepBot here is `prepbot`/`bench` |
+| /prep-math/activity/algebra-workbook/ | chapters 1–2, on screen | chapters 3+ (`prep-math-activities`/`algebra-workbook`, via the builder's `free: { chapters, feature, part }`), printing (server, print-pass) |
+
+PrepBot: a signed-in learner without a plan gets `aiQuota.freeDailyQuestions`
+(default 3, admin Settings) questions a day. `/api/ai/chat` spends one from
+`aiAllowance/{uid}` (server/lib/ai-allowance.js, Lagos day) when `canUse`
+says premium-required, and returns `X-PrepBot-Free-Left`; when they are gone
+the reply's provider is `allowance_used` and the widget shows the unlock
+receipt. `GET /api/ai/allowance` reports what is left. A signed-out visitor
+sees the launcher and is asked to sign in.
+
 ## Adding a NEW feature — checklist
 
 1. **Add ONE entry to `FEATURES`** in `utils/features.js`:

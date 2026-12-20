@@ -1454,6 +1454,13 @@ If (and only if) you're pointing the student to one specific page from the site 
         throw new Error(errJson.error || `Server error ${res.status}`);
       }
 
+      const freeLeft = res.headers.get("X-PrepBot-Free-Left");
+      if (freeLeft !== null) {
+        freeAllowance.left = Number(freeLeft);
+        freeAllowance.limit = Number(res.headers.get("X-PrepBot-Free-Limit")) || freeAllowance.limit;
+      }
+      let doneProvider = "";
+
       // ── Stream the NDJSON reply with a typewriter reveal ──
       hideTyping();
       const botUI = createBotBubble();
@@ -1490,6 +1497,7 @@ If (and only if) you're pointing the student to one specific page from the site 
           } else if (evt.type === "usage") {
             applyUsage(evt);
           } else if (evt.type === "done") {
+            doneProvider = evt.provider || "";
             streaming = false;
           }
         }
@@ -1516,6 +1524,15 @@ If (and only if) you're pointing the student to one specific page from the site 
       botUI.bubble.innerHTML = formatMessageHTML(cleanReply);
       addSpeakerFooter(botUI.bubble, cleanReply);
       await typesetMath(botUI.wrap);
+
+      /* A free account's daily questions: say how many are left, and when the
+         server says they are used up, show what Premium opens. */
+      if (doneProvider === "allowance_used" || doneProvider === "premium_required") {
+        freeAllowance.left = 0;
+        showPrepbotUnlock("premium");
+      } else if (freeLeft !== null) {
+        noteFreeLeft();
+      }
 
       // The tutor says the reply in its own voice, and does what it said it would.
       const tutor = window.__prepbotPage;
@@ -2095,7 +2112,9 @@ If (and only if) you're pointing the student to one specific page from the site 
   // server enforces the same registry on /api/ai/chat. Profile is cached per
   // uid so a back-and-forth session doesn't read users/{uid} repeatedly.
   let _pbProfile = { uid: null, profile: null };
-  // Verdict: "ok" | "login" | "subscribe" | "off".
+  // Verdict: "ok" | "trial" | "login" | "off". "trial" = signed in without a
+  // plan: PrepBot opens, and the server counts the free questions a day
+  // (server/lib/ai-allowance.js) before it says "go Premium".
   async function prepbotVerdict() {
     const user = auth.currentUser;
     if (!user) return "login";
@@ -2116,13 +2135,55 @@ If (and only if) you're pointing the student to one specific page from the site 
         email: user.email,
       });
       if (v.allowed) return "ok";
-      return v.reason === "premium-required" ? "subscribe" : "off";
+      return v.reason === "premium-required" ? "trial" : "off";
     } catch (_) {
       // Resolver unavailable → legacy behaviour: premium flag decides.
-      return _pbProfile.profile && _pbProfile.profile.isPremium ? "ok" : "subscribe";
+      return _pbProfile.profile && _pbProfile.profile.isPremium ? "ok" : "trial";
     }
   }
-  function goSubscribe() { window.location.href = "/subscribe.html#plans"; }
+  /* The unlock receipt (utils/auth/unlock.js): sign in, or see the plans. */
+  async function showPrepbotUnlock(need) {
+    try {
+      const { showUnlock } = await import("/utils/auth/unlock.js");
+      if (need === "login") {
+        showUnlock({
+          need: "login",
+          title: "Sign in to ask PrepBot",
+          text: `A free account gets ${freeAllowance.limit || 3} PrepBot questions a day: step-by-step help with whatever is on your screen.`,
+        });
+      } else {
+        showUnlock({
+          title: "That was today's free PrepBot help",
+          text: `Your ${freeAllowance.limit || 3} free questions come back tomorrow. Premium lets you ask PrepBot as much as you need.`,
+          points: ["Unlimited PrepBot questions and hints", "PrepBot reads its answers aloud", "Every Premium game, lab and workbook on Prep Portal"],
+          signedIn: true,
+        });
+      }
+    } catch (_) {
+      window.location.href = need === "login" ? "/?login=1" : "/subscribe.html#plans";
+    }
+  }
+  /* Free questions left today for a "trial" learner: { limit, left } once known. */
+  const freeAllowance = { limit: 0, left: null };
+  function noteFreeLeft() {
+    if (freeAllowance.left === null) return;
+    const n = freeAllowance.left;
+    appendMessage("bot", n > 0
+      ? `You have ${n} free question${n === 1 ? "" : "s"} left today.`
+      : "That was your last free question today. They come back tomorrow, or go Premium to keep asking.");
+  }
+  async function loadFreeAllowance() {
+    try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (!idToken) return;
+      const r = await fetch(API_BASE + "/api/ai/allowance", { headers: { Authorization: `Bearer ${idToken}` } });
+      const d = await r.json();
+      if (d && !d.unlimited && Number.isFinite(d.left)) {
+        freeAllowance.limit = d.limit;
+        freeAllowance.left = d.left;
+      }
+    } catch (_) { /* the count is a courtesy; the server still decides */ }
+  }
 
   /* The SMALL window: the same chat, opened beside whatever asked for it (the
      PrepBot teacher's A key) instead of filling the side of the screen. */
@@ -2170,10 +2231,14 @@ If (and only if) you're pointing the student to one specific page from the site 
     }
     if (isOpen) {
       // Confirm asynchronously and bounce if the user isn't entitled.
-      prepbotVerdict().then((v) => {
-        if (v === "login") { toggleChat(false); window.openAuthModal?.("login"); return; }
-        if (v === "subscribe") { toggleChat(false); goSubscribe(); return; }
+      prepbotVerdict().then(async (v) => {
+        if (v === "login") { toggleChat(false); showPrepbotUnlock("login"); return; }
         if (v === "off") { toggleChat(false); return; } // silently unavailable
+        if (v === "trial" && freeAllowance.left === null) {
+          await loadFreeAllowance();
+          if (freeAllowance.left === 0) { toggleChat(false); showPrepbotUnlock("premium"); return; }
+          noteFreeLeft();
+        }
       });
     }
     win.classList.toggle("open", isOpen);
@@ -2493,9 +2558,11 @@ If (and only if) you're pointing the student to one specific page from the site 
    * and the user is premium). Free / logged-out / feature-off users never see it
    * (no flash: it starts `pb-locked` in the markup). Re-checked on auth change. */
   async function updateFabVisibility() {
-    let v = "subscribe";
+    let v = "off";
     try { v = await prepbotVerdict(); } catch (_) {}
-    const locked = v !== "ok";
+    /* Everyone sees PrepBot unless it is switched off: a visitor is asked to
+       sign in, a free account gets its daily questions, a plan gets the rest. */
+    const locked = v === "off";
     fabWrap.classList.toggle("pb-locked", locked);
     document.getElementById("chat-fab-restore")?.classList.toggle("pb-locked", locked);
     if (locked) { popup.classList.remove("visible"); win.classList.remove("open"); }
@@ -2503,6 +2570,7 @@ If (and only if) you're pointing the student to one specific page from the site 
   updateFabVisibility();
   auth.onAuthStateChanged(() => {
     _pbProfile = { uid: null, profile: null }; // force a fresh entitlement check
+    freeAllowance.limit = 0; freeAllowance.left = null;
     updateFabVisibility();
   });
 

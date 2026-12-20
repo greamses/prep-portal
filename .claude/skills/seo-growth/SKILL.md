@@ -170,6 +170,18 @@ will not fix that. What does:
 5. **Freshness.** Update the page meaningfully (new example, new section) rather than just
    touching it; lastmod comes from git.
 
+6. **Check the gate first.** As of 2026-12-20, 51 of the 69 registered pages sit behind
+   `login-guard.js` or `premium-guard.js` (38 premium). A signed-out visitor, Googlebot included,
+   gets a 0–6 s "Checking your access…" veil and then only the `#pp-about` panel with a sign-in
+   button, never the tool. Almost every page stuck on pages 2–3 (all the workbooks, Pythagoras,
+   circle theorems, card tricks, the 3D lab) is premium; the free pages (graphing, exams,
+   theory) rank on page 1. And a searcher who does click lands on a sign-in wall and goes back,
+   which pulls the ranking down further. For a gated page, the real fix is a usable free
+   sample a signed-out visitor can try (the guard already supports `<html data-pp-demo>` +
+   `?demo=1`), gating saving, progress and the rest of the content, plus a thick about panel
+   (worked example, sample page images, FAQs). Never show Google content a person would not
+   see (that is cloaking). Whether to open a page up is the user's business call: ask.
+
 Re-check after 28 days. If a page has not moved, read the top 3 results for its main query
 (WebSearch / web-fetch) and write down what they have that we do not.
 

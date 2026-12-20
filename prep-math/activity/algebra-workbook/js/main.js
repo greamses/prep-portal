@@ -48,6 +48,8 @@ mountBuilder({
   subject: SUBJECT,
   /* printing needs a subscription — see /utils/components/workbook/print-pass.js */
   print: { workbook: WORKBOOK.id, label: WORKBOOK.label },
+  /* the page is open to everyone; chapters 1 and 2 are free, the rest need a plan */
+  free: { chapters: 2, feature: "prep-math-activities", part: WORKBOOK.id },
   interactive: LIVE,
   store: "aw-workbook-v1",
   groups: GROUPS,

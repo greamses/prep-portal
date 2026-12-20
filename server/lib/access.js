@@ -47,7 +47,7 @@ let _config = null; // { states, parts, aiQuota }
 let _configAt = 0;
 
 // boardTurnsPerDay / boardVoiceCharsPerDay: PrepBoard's daily caps (lib/board-usage.js)
-const AI_QUOTA_DEFAULTS = { windowTokens: 10000, monthTokens: 300000, boardTurnsPerDay: 60, boardVoiceCharsPerDay: 15000 };
+const AI_QUOTA_DEFAULTS = { windowTokens: 10000, monthTokens: 300000, boardTurnsPerDay: 60, boardVoiceCharsPerDay: 15000, freeDailyQuestions: 3 };
 
 async function getSiteConfig() {
   if (_config && Date.now() - _configAt < CONFIG_TTL_MS) return _config;
@@ -70,6 +70,10 @@ async function getSiteConfig() {
         const v = Number(d.aiQuota[k]);
         if (Number.isFinite(v) && v > 0) merged.aiQuota[k] = v;
       }
+      /* free PrepBot questions a day for a signed-in learner without a plan
+         (lib/ai-allowance.js); 0 is allowed and means none */
+      const fq = Number(d.aiQuota.freeDailyQuestions);
+      if (Number.isFinite(fq) && fq >= 0) merged.aiQuota.freeDailyQuestions = Math.floor(fq);
     }
     _config = merged;
     _configAt = Date.now();

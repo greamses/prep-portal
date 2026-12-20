@@ -874,7 +874,7 @@ export const PAGES = [
   },
   {
     file: "virtual-lab/chemistry-2d/index.html",
-    access: "login",
+    access: "free",
     section: "labs",
     name: "Chemistry Bench",
     title: "Chemistry Bench: Free Online Chemistry Lab",

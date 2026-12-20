@@ -4071,3 +4071,9 @@ html[data-wb-holding="eraser"] .wb-scribble { cursor: cell; }
 
 /* a tool not on this person's rail (tool-access.js) is hidden, not removed */
 .wb-tools [hidden], .wb-tools__fly [hidden], .wb-side [hidden], .wb-side__fly [hidden] { display: none !important; }
+
+/* A chapter that needs a plan (rail.js `free`): readable, not tickable. The
+   row stays pressable so it can say what Premium opens. */
+.wb-pick.is-locked { opacity: 0.55; cursor: pointer; }
+.wb-pick.is-locked .wb-pick__blurb em { font-style: normal; font-weight: 700; }
+.wb-tabs .builder-tab { position: relative; }

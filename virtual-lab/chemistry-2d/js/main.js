@@ -37,6 +37,7 @@ import { TEMPLATES as MOLECULES, build as buildMolecule, fitBox as fitBoxOf, mol
 import { initSketch } from "./sketch.js";
 import { account, onAccount, useRefill, buyRefills, keepStock, PACK } from "./account.js";
 import { mountTooltips } from "/utils/components/tooltip.js";
+import { showUnlock } from "/utils/auth/unlock.js";
 
 const KEY = "chem-bench-v3";
 const PAGE_MAX = 14;          // entries to a page of the notebook; the next one goes overleaf
@@ -1929,6 +1930,15 @@ let refilling = false;
 let demoMode = false;
 async function refill(it) {
   if (refilling) return;
+  /* the bench is open to everyone; refills are kept with an account */
+  if (!account.user) {
+    showUnlock({
+      need: "login",
+      title: "Sign in to refill bottles",
+      text: `Refills are kept with your account: a pack of ${PACK.refills} costs \u20a6${PACK.naira.toLocaleString("en-NG")}, and one refill fills any bottle. Everything else on the bench stays free.`,
+    });
+    return;
+  }
   refilling = true;
   const name = reagent(it.key).name;
   try {

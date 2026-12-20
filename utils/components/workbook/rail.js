@@ -29,6 +29,11 @@
                  free for anyone.
      interactive  { protractor } — the paper can be done on screen and
                  marked (interactive.js); `protractor` is the instrument's SVG
+     free      { chapters, feature, part } — the page is open to everyone, and
+                 only its first `chapters` chapters are free: the rest carry a
+                 padlock for anyone the registry (feature/part) does not let in,
+                 and pressing one shows the unlock receipt (utils/auth/unlock.js).
+                 Without it every chapter is open to whoever reaches the page.
      })
    ========================================================================== */
 
@@ -44,6 +49,7 @@ import { UI } from "/utils/components/ui-icons.js";
 import { mountDownload } from "/utils/components/doc-export.js";
 import { mountTooltips } from "/utils/components/tooltip.js";
 import { openMyWorkbooks, workbookId } from "./myworkbooks.js";
+import { accessFor, unlockOr, lockIcon } from "/utils/auth/unlock.js";
 
 const $ = (id) => document.getElementById(id);
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -51,6 +57,11 @@ const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
 export function mountBuilder(cfg) {
   const { subject, store, glyphs = {}, groups, title, starter = {}, extra = {} } = cfg;
   const exercises = subject.exercises;
+  /* Chapters from this index on are locked (see `free` above). Infinity until
+     the registry has answered: a subscriber never sees a padlock flash, and
+     nobody's saved picks are touched while the answer is on its way. */
+  let lockedFrom = Infinity;
+  const free = cfg.free || null;
   /* A workbook whose printing needs a subscription gets the check; any other
      prints free, so its pages are always cleared for the printer. */
   let pass = null;
@@ -130,15 +141,51 @@ export function mountBuilder(cfg) {
       });
       host.appendChild(bar);
     }
-    chapters.forEach((ch) => {
+    chapters.forEach((ch, j) => {
       const flow = document.createElement("div");
       flow.className = "wb-picks__flow";
       /* No role on the panels: the tab bar is the ONE tablist on the page and
          its buttons are the only things with a tab role. */
       host.appendChild(flow);
       ch.groups.forEach((g) => fillGroup(flow, g, chosen));
+      flow.querySelectorAll(".wb-pick").forEach((row) => { row.dataset.chapter = String(j); });
     });
     if (tabbed) { showTab(tabAt); countTabs(); }
+    applyLocks();
+  }
+
+  /* A locked chapter can be looked through (what is in it is the reason to
+     subscribe) but not ticked: its rows are greyed, its tab wears a padlock,
+     and pressing a row shows what Premium opens. */
+  function applyLocks() {
+    const host = $("wb-picks");
+    if (!host) return;
+    host.querySelectorAll(".wb-pick").forEach((row) => {
+      const lock = Number(row.dataset.chapter) >= lockedFrom;
+      row.classList.toggle("is-locked", lock);
+      if (lock) row.querySelector('[data-role="on"]').checked = false;
+    });
+    host.querySelectorAll(".wb-tabs .builder-tab").forEach((tab, j) => {
+      const lock = j >= lockedFrom;
+      const badge = tab.querySelector(".pp-lock-badge");
+      if (lock && !badge) {
+        const b = document.createElement("span");
+        b.className = "pp-lock-badge";
+        b.innerHTML = lockIcon(14);
+        tab.appendChild(b);
+        tab.dataset.tip = `${tab.getAttribute("aria-label")} (Premium)`;
+      } else if (!lock && badge) badge.remove();
+    });
+  }
+
+  function lockedCopy() {
+    const n = free.chapters;
+    const all = chaptersOf().length;
+    return {
+      title: `Chapters ${n + 1} to ${all} are Premium`,
+      text: `${n === 1 ? "Chapter 1 is" : n === 2 ? "Chapters 1 and 2 are" : `Chapters 1 to ${n} are`} free: build a paper, do it on screen and have it marked. Premium opens the rest of this workbook.`,
+      points: [`All ${all} chapters of this workbook, on screen`, "Print any workbook you build", "Every Premium game, lab and workbook on Prep Portal"],
+    };
   }
 
   /* A group is one box, so the list's columns never part a heading from its
@@ -165,6 +212,11 @@ export function mountBuilder(cfg) {
         `</span>` +
         `<input class="wb-pick__count" data-role="count" type="number" min="1" max="40" ` +
         `value="${n || ex.defaultCount}" aria-label="How many ${ex.label} questions" />`;
+      row.addEventListener("click", (e) => {
+        if (!row.classList.contains("is-locked")) return;
+        e.preventDefault();
+        unlockOr(free.feature, free.part, lockedCopy());
+      });
       group.appendChild(row);
     });
   }
@@ -231,11 +283,12 @@ export function mountBuilder(cfg) {
     document.querySelectorAll(".wb-pick").forEach((row) => {
       const ex = exercises.find((e) => e.id === row.dataset.id);
       const why = ex && subject.unavailable ? subject.unavailable(ex, o) : null;
+      const locked = row.classList.contains("is-locked");
       row.classList.toggle("is-off", !!why);
-      row.querySelector('[data-role="on"]').disabled = !!why;
-      row.querySelector('[data-role="count"]').disabled = !!why;
+      row.querySelector('[data-role="on"]').disabled = !!why || locked;
+      row.querySelector('[data-role="count"]').disabled = !!why || locked;
       const blurb = row.querySelector(".wb-pick__blurb");
-      if (ex) blurb.innerHTML = why ? `<em>${why}</em> — ${ex.blurb}` : ex.blurb;
+      if (ex) blurb.innerHTML = locked ? `<em>Premium</em> — ${ex.blurb}` : why ? `<em>${why}</em> — ${ex.blurb}` : ex.blurb;
     });
     /* the exercise list is set like the paper: names, blurbs, group labels
        (what is already set is skipped, and every formula is cached) */
@@ -517,6 +570,15 @@ export function mountBuilder(cfg) {
   })();
 
   function start() {
+    if (free) {
+      accessFor(free.feature, free.part).then((v) => {
+        if (v.allowed) return;
+        lockedFrom = free.chapters;
+        applyLocks();
+        render();
+        countTabs();
+      });
+    }
     const saved = load();
     if (extra.write) extra.write(saved || {});
     fillPicks(linked.picks || saved?.chosen || starter);

@@ -75,6 +75,9 @@ module.exports = function () {
           const n = Math.floor(Number(b.aiQuota[k]));
           if (Number.isFinite(n) && n > 0) q[k] = Math.min(n, QUOTA_MAX);
         }
+        /* free PrepBot questions a day (0 = none, at most 50) */
+        const fq = Math.floor(Number(b.aiQuota.freeDailyQuestions));
+        if (Number.isFinite(fq) && fq >= 0) q.freeDailyQuestions = Math.min(fq, 50);
         if (Object.keys(q).length) patch.aiQuota = q;
       }
       await ref().set(patch, { merge: true });

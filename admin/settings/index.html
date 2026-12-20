@@ -120,6 +120,13 @@
           </div>
           <input class="st-num" type="number" min="1" step="10000" data-quota="monthTokens" placeholder="300000" />
         </div>
+        <div class="st-row">
+          <div class="st-row-main">
+            <div class="st-row-label">Free questions a day</div>
+            <div class="st-row-desc">PrepBot questions a signed-in learner without a plan may ask each day (0 = none).</div>
+          </div>
+          <input class="st-num" type="number" min="0" step="1" data-quota="freeDailyQuestions" placeholder="3" />
+        </div>
       </div>
 
       <div class="st-card">
@@ -168,7 +175,7 @@
     }
 
     let config = { features: {}, featureParts: {}, aiQuota: {}, archiveEnabled: false, hideOriginals: false };
-    const QUOTA_DEFAULTS = { windowTokens: 10000, monthTokens: 300000 };
+    const QUOTA_DEFAULTS = { windowTokens: 10000, monthTokens: 300000, freeDailyQuestions: 3 };
 
     function flash(text, ok = true) {
       msg.textContent = text; msg.className = "st-msg " + (ok ? "st-msg--ok" : "st-msg--err");
@@ -327,14 +334,16 @@
     function renderQuota() {
       document.querySelectorAll(".st-num").forEach((inp) => {
         const k = inp.dataset.quota;
-        inp.value = Number(config.aiQuota && config.aiQuota[k]) || QUOTA_DEFAULTS[k];
+        const v = Number(config.aiQuota && config.aiQuota[k]);
+        inp.value = Number.isFinite(v) && (v > 0 || (k === "freeDailyQuestions" && config.aiQuota && k in config.aiQuota)) ? v : QUOTA_DEFAULTS[k];
       });
     }
     document.querySelectorAll(".st-num").forEach((inp) => {
       inp.addEventListener("change", async () => {
         const k = inp.dataset.quota;
         const n = Math.floor(Number(inp.value));
-        if (!Number.isFinite(n) || n <= 0) { renderQuota(); return flash("Enter a positive number.", false); }
+        const floor = k === "freeDailyQuestions" ? 0 : 1;
+        if (!Number.isFinite(n) || n < floor) { renderQuota(); return flash(floor ? "Enter a positive number." : "Enter 0 or more.", false); }
         inp.disabled = true;
         try {
           const d = await save({ aiQuota: { [k]: n } });
