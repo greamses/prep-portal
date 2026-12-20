@@ -17,31 +17,22 @@
 //
 // If CodeMirror cannot load (no network), the old read-only view stays.
 // ─────────────────────────────────────────────────────────────
-const CM = 'https://esm.sh/';
+import { loadEditor, showKeys, COMMON_KEYS } from '/utils/components/code-editor.js';
+/* CodeMirror, with the site's colours and look (utils/components/code-editor.js) */
+const cm = await loadEditor();
+const {
+  EditorView, basicSetup, EditorState, Compartment, Prec, Annotation, keymap,
+  linter, lintGutter, openLintPanel, forceLinting, indentWithTab,
+  snippetCompletion, startCompletion, colours, look
+} = cm;
 const [
-  { EditorView, basicSetup },
-  { EditorState, Compartment, Prec, Annotation },
-  { keymap },
   { html, htmlLanguage },
   { css, cssLanguage },
-  { javascript, javascriptLanguage, scopeCompletionSource },
-  { linter, lintGutter, openLintPanel, forceLinting },
-  { indentWithTab },
-  { snippetCompletion, startCompletion },
-  { HighlightStyle, syntaxHighlighting },
-  { tags: t }
+  { javascript, javascriptLanguage, scopeCompletionSource }
 ] = await Promise.all([
-  import(CM + 'codemirror@6'),
-  import(CM + '@codemirror/state@6'),
-  import(CM + '@codemirror/view@6'),
-  import(CM + '@codemirror/lang-html@6'),
-  import(CM + '@codemirror/lang-css@6'),
-  import(CM + '@codemirror/lang-javascript@6'),
-  import(CM + '@codemirror/lint@6'),
-  import(CM + '@codemirror/commands@6'),
-  import(CM + '@codemirror/autocomplete@6'),
-  import(CM + '@codemirror/language@6'),
-  import(CM + '@lezer/highlight@1')
+  import('https://esm.sh/@codemirror/lang-html@6'),
+  import('https://esm.sh/@codemirror/lang-css@6'),
+  import('https://esm.sh/@codemirror/lang-javascript@6')
 ]);
 
 /* ── where the editor lives ─────────────────────────────── */
@@ -397,49 +388,13 @@ const stepOverClose = Prec.highest(EditorView.inputHandler.of((v, from, to, text
 
 /* ── shortcuts ──────────────────────────────────────────── */
 const SHORTCUTS = [
-  ['Ctrl+Space', 'Suggestions'],
   ['Ctrl+S', 'Update the blocks now'],
   ['Ctrl+Enter', 'Run the page'],
   ['Shift+Alt+F', 'Tidy the code (as the blocks write it)'],
-  ['Ctrl+/', 'Comment or uncomment the line'],
-  ['Ctrl+F', 'Find and replace'],
-  ['Ctrl+D', 'Select the next match too'],
-  ['Ctrl+click', 'Another cursor'],
-  ['Alt+↑ / Alt+↓', 'Move the line up / down'],
-  ['Shift+Alt+↑ / ↓', 'Copy the line up / down'],
-  ['Ctrl+Shift+K', 'Delete the line'],
-  ['Ctrl+] · Ctrl+[', 'Indent · outdent'],
-  ['Ctrl+Shift+[ · ]', 'Fold · unfold'],
-  ['Ctrl+Shift+M', 'List the problems'],
-  ['F8', 'Next problem'],
   ['Alt+1 · 2 · 3', 'HTML · CSS · JS'],
-  ['Ctrl+Z · Ctrl+Y', 'Undo · redo'],
-  ['Esc then Tab', 'Leave the editor (Tab indents inside it)'],
-  ['F1', 'This list']
+  ...COMMON_KEYS
 ];
-
-function showHelp() {
-  let dlg = document.getElementById('ide-help');
-  if (!dlg) {
-    dlg = document.createElement('dialog');
-    dlg.id = 'ide-help';
-    dlg.className = 'studio-sheet pp-receipt';
-    dlg.setAttribute('aria-labelledby', 'ide-help-title');
-    dlg.innerHTML = `
-      <form method="dialog" class="pp-receipt__paper studio-sheet__paper">
-        <div class="html-import__bar">
-          <h2 id="ide-help-title">Keyboard shortcuts</h2>
-          <button type="submit" class="pp-dock-btn pp-plain" data-tip="Close" aria-label="Close">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5.6 3.5 12 9.9l6.4-6.4 2.1 2.1L14.1 12l6.4 6.4-2.1 2.1L12 14.1l-6.4 6.4-2.1-2.1L9.9 12 3.5 5.6z" fill="currentColor"/></svg>
-          </button>
-        </div>
-        <p class="html-import__hint">In the code panel. On a Mac, Cmd for Ctrl and Option for Alt.</p>
-        <dl class="ide-keys">${SHORTCUTS.map(([k, w]) => `<dt><kbd>${k}</kbd></dt><dd>${w}</dd>`).join('')}</dl>
-      </form>`;
-    document.body.appendChild(dlg);
-  }
-  dlg.showModal();
-}
+const showHelp = () => showKeys(SHORTCUTS);
 
 function tidy() {
   if (!apply()) return true;
@@ -465,42 +420,6 @@ const studioKeys = Prec.highest(keymap.of([
   indentWithTab
 ]));
 
-/* ── colours: tokens of the site's own palette, so dark mode flips them ─ */
-const colours = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.operatorKeyword], color: 'var(--ide-keyword)', fontWeight: '600' },
-  { tag: [t.string, t.special(t.string), t.attributeValue], color: 'var(--ide-string)' },
-  { tag: [t.number, t.bool, t.null, t.atom, t.unit], color: 'var(--ide-number)' },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--ide-comment)', fontStyle: 'italic' },
-  { tag: [t.tagName, t.angleBracket], color: 'var(--ide-tag)' },
-  { tag: [t.attributeName, t.propertyName], color: 'var(--ide-attr)' },
-  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: 'var(--ide-fn)' },
-  { tag: [t.definition(t.variableName), t.className, t.typeName], color: 'var(--ide-def)' },
-  { tag: [t.labelName, t.constant(t.name), t.standard(t.name)], color: 'var(--ide-number)' },
-  { tag: [t.operator, t.punctuation, t.bracket], color: 'var(--ide-punct)' },
-  { tag: t.invalid, color: 'var(--ide-error)' }
-]);
-
-const look = EditorView.theme({
-  '&': { height: '100%', fontSize: '0.78rem', backgroundColor: 'transparent', color: 'var(--ink)' },
-  '.cm-scroller': { fontFamily: 'var(--font-mono, "JetBrains Mono", monospace)', lineHeight: '1.65' },
-  '.cm-content': { caretColor: 'var(--ink)', padding: '12px 0' },
-  '.cm-gutters': { backgroundColor: 'var(--surface-secondary)', color: 'var(--text-tertiary)', border: 'none' },
-  '.cm-activeLine': { backgroundColor: 'var(--ide-active-line)' },
-  '.cm-activeLineGutter': { backgroundColor: 'var(--ide-active-line)', color: 'var(--ink)' },
-  '&.cm-focused': { outline: 'none' },
-  '.cm-cursor': { borderLeftColor: 'var(--ink)' },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': { backgroundColor: 'var(--ide-selection) !important' },
-  '.cm-matchingBracket': { backgroundColor: 'var(--ide-match)', outline: 'none' },
-  '.cm-tooltip': { border: 'var(--border-subtle)', backgroundColor: 'var(--surface-primary)', color: 'var(--ink)', borderRadius: '0', boxShadow: '0 6px 18px rgba(42,39,35,.14)' },
-  '.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--font-mono, monospace)', fontSize: '0.74rem' },
-  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--ide-selection)', color: 'var(--ink)' },
-  '.cm-completionDetail': { color: 'var(--text-tertiary)', fontStyle: 'normal', marginLeft: '0.8em' },
-  '.cm-diagnostic': { fontFamily: 'var(--font-mono, monospace)', fontSize: '0.74rem', padding: '4px 8px' },
-  '.cm-panels': { backgroundColor: 'var(--surface-secondary)', color: 'var(--ink)', borderColor: 'transparent' },
-  '.cm-panel.cm-search input, .cm-panel.cm-search button': { borderRadius: '0', fontFamily: 'var(--font-mono, monospace)' },
-  '.cm-foldPlaceholder': { backgroundColor: 'var(--ide-selection)', border: 'none', borderRadius: '0' }
-});
-
 /* ── the editor ─────────────────────────────────────────── */
 
 const view = new EditorView({
@@ -512,7 +431,7 @@ const view = new EditorView({
       stepOverClose,
       basicSetup,
       language.of(LANGS.html()),
-      syntaxHighlighting(colours),
+      colours,
       look,
       lintGutter(),
       lintSource,

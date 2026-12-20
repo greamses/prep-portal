@@ -1,0 +1,96 @@
+/* ============================================================================
+   CODE EDITOR — colours and the shortcuts sheet (utils/components/code-editor.js)
+   ----------------------------------------------------------------------------
+   Used by Code Studio's code panel and the Circuit Bench / Maker code sheet.
+   Token colours are the site's palette, darkened for ink on paper and lifted
+   for dark mode. The editor adds this sheet itself the first time it loads.
+   ========================================================================== */
+:root {
+  --ide-keyword: #a8336b;
+  --ide-string: #2f7a3a;
+  --ide-number: #b45309;
+  --ide-comment: #8a847a;
+  --ide-tag: #1d5fa8;
+  --ide-attr: #7a3fa0;
+  --ide-fn: #0f766e;
+  --ide-def: #8a5a00;
+  --ide-punct: #6b655c;
+  --ide-error: #c0392b;
+  --ide-active-line: rgba(255, 184, 0, 0.09);
+  --ide-selection: rgba(111, 183, 232, 0.32);
+  --ide-match: rgba(111, 183, 232, 0.35);
+}
+[data-theme="dark"] {
+  --ide-keyword: #f49ac1;
+  --ide-string: #9ad99a;
+  --ide-number: #ffc285;
+  --ide-comment: #8f8a99;
+  --ide-tag: #8cc8ff;
+  --ide-attr: #d7b4ff;
+  --ide-fn: #7fe0d2;
+  --ide-def: #ffd98a;
+  --ide-punct: #b0aba0;
+  --ide-error: #ff8f80;
+  --ide-active-line: rgba(255, 255, 255, 0.05);
+  --ide-selection: rgba(124, 192, 236, 0.3);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ide-keyword: #f49ac1; --ide-string: #9ad99a; --ide-number: #ffc285; --ide-comment: #8f8a99;
+    --ide-tag: #8cc8ff; --ide-attr: #d7b4ff; --ide-fn: #7fe0d2; --ide-def: #ffd98a; --ide-punct: #b0aba0;
+    --ide-error: #ff8f80; --ide-active-line: rgba(255, 255, 255, 0.05); --ide-selection: rgba(124, 192, 236, 0.3);
+  }
+}
+.ide-host { flex: 1; min-width: 0; height: 100%; overflow: hidden; }
+.ide-host .cm-editor { height: 100%; }
+
+/* ── the shortcuts sheet: a receipt in a <dialog> ───────────────────────── */
+dialog.studio-sheet {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  width: min(640px, calc(100vw - 24px));
+  max-height: calc(100vh - 48px);
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+}
+/* .pp-receipt says display:block, which would keep a shut dialog on screen */
+dialog.studio-sheet:not([open]) { display: none; }
+dialog.studio-sheet::backdrop { background: rgba(42, 39, 35, 0.32); }
+.studio-sheet__paper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1.6rem 1.6rem 1.8rem;
+}
+.studio-sheet__bar { display: flex; align-items: center; gap: 8px; }
+.studio-sheet__bar h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-heading, "Unbounded", sans-serif);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.studio-sheet__hint { margin: 0; font: 400 0.78rem/1.5 var(--font-mono, "JetBrains Mono", monospace); color: var(--text-secondary); }
+.ide-keys {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 18px;
+  margin: 0;
+  max-height: 60vh;
+  overflow: auto;
+  font: 400 0.78rem/1.5 var(--font-mono, "JetBrains Mono", monospace);
+}
+.ide-keys dt { margin: 0; }
+.ide-keys dd { margin: 0; color: var(--text-secondary); align-self: center; }
+.ide-keys kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  font: 600 0.7rem/1.4 var(--font-mono, monospace);
+  background: var(--surface-secondary);
+  border: var(--border-subtle);
+  border-radius: 0;
+}

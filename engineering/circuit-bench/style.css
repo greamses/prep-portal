@@ -185,3 +185,9 @@ body { margin: 0; padding: 0 !important; background: var(--surface-secondary, #f
 @media (max-width: 760px) {
   .cb.is-long .cb-rail--left { top: 7.6rem; bottom: auto; align-items: flex-start; }
 }
+/* the typed view as an editor (shared/code/editor.js): it takes the textarea's place */
+.cb-script.is-replaced { display: none !important; }
+.cb-script--ide { display: flex; padding: 0; overflow: hidden; white-space: normal; }
+.cb-script--ide[hidden] { display: none; }
+.cb-script--ide .cm-editor { flex: 1; min-width: 0; height: 100%; }
+.cb-key[hidden] { display: none; }

@@ -7,6 +7,7 @@
    .is-coding while the sheet is open. */
 import { LANGS, toBlocks, CodeError } from "./languages.js";
 import { createBlocks } from "./blocks.js";
+import { mountEditor } from "./editor.js";
 
 /**
  * o: {
@@ -21,6 +22,26 @@ import { createBlocks } from "./blocks.js";
 export function createCoder(o) {
   const $ = (id) => document.getElementById(id);
   let editor = null, loading = null, reading = 0;
+  /* the typed view's editor (editor.js): it writes into #script, which stays the text */
+  let ide = null, ideLoading = null;
+  const put = (text) => { $("script").value = text; ide?.set(text, o.get().lang); };
+  function ideUp() {
+    if (ide || ideLoading) return;
+    ideLoading = mountEditor($("script"), {
+      lang: () => o.get().lang,
+      moves: () => o.kit() === "moves",
+      check(text) {
+        try { LANGS[o.get().lang].read(text, o.kit()); return null; } catch (e) {
+          if (e instanceof CodeError) return { line: e.line, message: e.message };
+          throw e;
+        }
+      },
+      now: () => readNow(),
+      tidy: () => LANGS[o.get().lang].write(o.get().program, o.kit()),
+      pick(lang) { $("lang").value = lang; $("lang").dispatchEvent(new Event("change")); },
+      run() { const run = document.getElementById("run"); if (run && run.getAttribute("aria-pressed") !== "true") run.click(); },
+    }).then((made) => { ide = made; show(); }).catch(() => { ideLoading = null; });   // no editor: the plain textarea stays
+  }
   const note = (text, bad = false) => { $("codeNote").textContent = text; $("codeNote").classList.toggle("is-bad", bad); };
   const told = () => { const { lang, typing } = o.get(); note(typing ? `${LANGS[lang].name}. Type here: the blocks follow what you write.` : o.lead?.() || "Blocks. Snap them together; the code key shows the same program as code."); };
   const isOpen = () => document.querySelector(".cb").classList.contains("is-coding");
@@ -32,7 +53,9 @@ export function createCoder(o) {
     $("lang").closest("label").hidden = !typing;
     $("lang").value = lang;
     for (const [id, on] of [["viewBlocks", !typing], ["viewText", typing]]) $(id).setAttribute("aria-pressed", String(on));
-    if (typing) $("script").value = LANGS[lang].write(program, o.kit());
+    if (typing) put(LANGS[lang].write(program, o.kit()));
+    ide?.visible(typing);
+    if (typing) ideUp();
     told();
   }
   function blocksUp() {
@@ -65,20 +88,22 @@ export function createCoder(o) {
   $("viewText").addEventListener("click", () => { o.set({ typing: true }); show(); });
   $("lang").addEventListener("change", () => { o.set({ lang: $("lang").value }); show(); });
   /* typed code is read a moment after the typing stops: when it reads, it runs and the blocks follow */
+  function readNow() {
+    clearTimeout(reading);
+    try {
+      const steps = LANGS[o.get().lang].read($("script").value, o.kit()), blocks = toBlocks(steps, o.kit());
+      o.set({ blocks });
+      editor?.load(blocks);
+      o.use(steps);
+      told();
+    } catch (e) {
+      if (!(e instanceof CodeError)) throw e;
+      note(`Line ${e.line}: ${e.message} Until it is fixed, the last working code runs.`, true);
+    }
+  }
   $("script").addEventListener("input", () => {
     clearTimeout(reading);
-    reading = setTimeout(() => {
-      try {
-        const steps = LANGS[o.get().lang].read($("script").value, o.kit()), blocks = toBlocks(steps, o.kit());
-        o.set({ blocks });
-        editor?.load(blocks);
-        o.use(steps);
-        told();
-      } catch (e) {
-        if (!(e instanceof CodeError)) throw e;
-        note(`Line ${e.line}: ${e.message} Until it is fixed, the last working code runs.`, true);
-      }
-    }, 500);
+    reading = setTimeout(readNow, 500);
   });
   $("script").addEventListener("keydown", (e) => {
     // Tab indents (Python needs it); Escape lets Tab move on again
