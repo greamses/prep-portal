@@ -191,5 +191,108 @@
     }, 50);
   }
 
-  global.BlockStudioTheme = { ours, wash, accent, hueOf, theme, options, railName, MAP };
+  /* ── Blockly's questions, asked ON the page ──────────────────────────────
+     "Delete all 3 blocks?" (the workspace menu's Delete N Blocks) went to the
+     browser's own confirm(). A browser that blocks or dismisses dialogs — an
+     embedded view, a tester's automated browser, a tap outside on some phones —
+     answers "no" without anyone seeing it, so the menu seemed to do nothing.
+     Blockly lets a page supply its own dialogs; these are a small card over the
+     studio, answered with a click, Enter or Escape. */
+  const ASK_CSS = `
+.bs-ask { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; background: rgba(40, 32, 20, .28); }
+.bs-ask__card { min-width: min(320px, 90vw); max-width: 90vw; padding: 18px 20px 16px; background: var(--surface-primary, #fffdf8); color: var(--ink, #2b2620); box-shadow: 0 10px 30px rgba(0,0,0,.18); font: 600 0.98rem/1.45 var(--font-mono, monospace); }
+.bs-ask__msg { margin: 0 0 14px; }
+.bs-ask__row { display: flex; gap: 10px; justify-content: flex-end; }`;
+  function ask(message, withCancel) {
+    return new Promise((resolve) => {
+      if (!document.getElementById("bs-ask-css")) {
+        const st = document.createElement("style");
+        st.id = "bs-ask-css"; st.textContent = ASK_CSS;
+        document.head.appendChild(st);
+      }
+      const back = document.createElement("div");
+      back.className = "bs-ask";
+      back.innerHTML = `<div class="bs-ask__card" role="alertdialog" aria-modal="true">
+          <p class="bs-ask__msg"></p>
+          <div class="bs-ask__row">
+            ${withCancel ? '<button type="button" class="pp-sticky--c3" data-no>Cancel</button>' : ""}
+            <button type="button" class="pp-sticky--c0" data-yes>${withCancel ? "Yes" : "OK"}</button>
+          </div></div>`;
+      back.querySelector(".bs-ask__msg").textContent = String(message || "");
+      const done = (yes) => { document.removeEventListener("keydown", onKey, true); back.remove(); resolve(yes); };
+      const onKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
+        else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); done(true); }
+      };
+      back.addEventListener("click", (e) => {
+        if (e.target.closest("[data-yes]")) done(true);
+        else if (e.target.closest("[data-no]") || e.target === back) done(false);
+      });
+      document.addEventListener("keydown", onKey, true);
+      document.body.appendChild(back);
+      back.querySelector("[data-yes]").focus();
+    });
+  }
+  function dialogs(B) {
+    if (!B || !B.dialog || B.dialog.__ppAsk) return !!(B && B.dialog);
+    B.dialog.setConfirm((message, callback) => { ask(message, true).then(callback); });
+    B.dialog.setAlert((message, callback) => { ask(message, false).then(() => callback && callback()); });
+    B.dialog.__ppAsk = true;
+    return true;
+  }
+  if (!dialogs(global.Blockly)) {
+    let tries = 0;
+    const t = setInterval(() => { if (dialogs(global.Blockly) || ++tries > 40) clearInterval(t); }, 50);
+  }
+
+  /* ── "Clean up Blocks" clear of the rail ─────────────────────────────────
+     The canvas runs under the category rail (the flyout is shifted past it), and
+     Blockly's own clean-up stacks every block at the canvas's left edge — i.e.
+     behind the rail, half hidden. This does the same stacking (top to bottom, in
+     reading order) but at the first column the learner can actually see, and as
+     ONE step for Undo. */
+  function railEdge(ws) {
+    const svg = ws.getParentSvg && ws.getParentSvg();
+    const area = svg && svg.closest(".workspace-area");
+    const rail = area && [...area.querySelectorAll(".sidebar-container")].find((r) => !r.classList.contains("hidden") && r.offsetWidth);
+    return rail ? rail.getBoundingClientRect().right + 16 : null;
+  }
+  function cleanUpClear(B, ws) {
+    const blocks = ws.getTopBlocks(true).filter((b) => b.isMovable());
+    if (!blocks.length) return;
+    const edge = railEdge(ws);
+    const b0 = blocks[0], xy0 = b0.getRelativeToSurfaceXY();
+    const originX = b0.getSvgRoot().getBoundingClientRect().left - xy0.x * ws.scale;   // screen x of workspace x = 0
+    const x0 = edge == null ? 0 : Math.max(0, (edge - originX) / ws.scale);
+    const gap = (ws.getRenderer && ws.getRenderer().getConstants().MIN_BLOCK_HEIGHT) || 24;
+    B.Events.setGroup(true);
+    ws.setResizesEnabled(false);
+    try {
+      let y = 0;
+      for (const b of blocks) {
+        const xy = b.getRelativeToSurfaceXY();
+        b.moveBy(x0 - xy.x, y - xy.y, ["cleanup"]);
+        b.snapToGrid && b.snapToGrid();
+        y = b.getRelativeToSurfaceXY().y + b.getHeightWidth().height + gap;
+      }
+    } finally {
+      ws.setResizesEnabled(true);
+      B.Events.setGroup(false);
+    }
+  }
+  function cleanUp(B) {
+    const reg = B && B.ContextMenuRegistry && B.ContextMenuRegistry.registry;
+    const item = reg && reg.getItem("cleanWorkspace");
+    if (!item) return false;
+    if (item.__pp) return true;
+    item.callback = (scope) => cleanUpClear(B, scope.workspace);
+    item.__pp = true;
+    return true;
+  }
+  if (!cleanUp(global.Blockly)) {
+    let tries = 0;
+    const t = setInterval(() => { if (cleanUp(global.Blockly) || ++tries > 40) clearInterval(t); }, 50);
+  }
+
+  global.BlockStudioTheme = { ours, wash, accent, hueOf, theme, options, railName, MAP, ask };
 })(typeof window !== "undefined" ? window : globalThis);

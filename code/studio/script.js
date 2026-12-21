@@ -16,10 +16,11 @@ let currentLangMode = 'html';
 const TOOLBOX_CATEGORIES = {
   /* one block per family of tags, the tag chosen from its dropdown
      (modules/html/tags.js), and each drawer named for what it builds */
-  page: [{ kind: 'label', text: 'Whole pages, ready to fill' }, 'STARTER:page', 'STARTER:form', 'STARTER:table', 'STARTER:nav',
-         { kind: 'label', text: 'Parts of a page' },
-         'html_root', 'html_part', 'html_title', 'html_meta', 'html_link', 'html_base',
+  page: ['html_root', 'html_part', 'html_title', 'html_meta', 'html_link', 'html_base',
          'html_style', 'html_script', 'html_wrapper', 'html_comment'],
+  /* whole pages, ready to fill (modules/html/more.js): a drawer of their own, apart from
+     the page's parts, the way the 3D extensions keep their Starters */
+  starters: [{ kind: 'label', text: 'Whole pages, ready to fill' }, 'STARTER:page', 'STARTER:form', 'STARTER:table', 'STARTER:nav'],
   layout: ['html_region', 'html_box'],
   text: ['html_block_text', 'html_text', 'html_inline', 'html_format', 'html_entity', 'html_br', 'html_rule', 'html_raw'],
   links: ['html_a', 'html_nav_a'],
@@ -108,6 +109,8 @@ const JS_TOOLBOX_CATEGORIES = {
 // ── Sidebar Styling (HTML) ────────────────────
 const CATS = [
   { label: '', color: '#FFB800', shadow: '#b38200', svg: '<path d="M14 2H6a2 2 0 0 0-2 2v16c0 1.1.89 2 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 1.5L18.5 8H13V3.5z" fill="white"/>' },
+  // starters: pages stacked, ready to use
+  { label: '', color: '#1976D2', shadow: '#0d47a1', svg: '<path d="M8 2h10a2 2 0 0 1 2 2v12h-2V4H8zM4 6h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zm2 4v2h6v-2zm0 4v2h6v-2z" fill="white"/>' },
   { label: '', color: '#AD1457', shadow: '#6d0030', svg: '<path d="M3 3h8v8H3zm10 0h8v5h-8zM3 13h8v8H3zm10-3h8v11h-8z" fill="white"/>' },
   { label: '', color: '#FF6000', shadow: '#b34000', svg: '<path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z" fill="white"/>' },
   { label: '', color: '#00BFA5', shadow: '#007a69', svg: '<path d="M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7a5 5 0 0 0 0 10h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2z" fill="white"/>' },
