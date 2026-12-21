@@ -16,6 +16,8 @@ const LIVE_ICON = `<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="
   + `<path d="M7.6 7.4a6.4 6.4 0 0 0 0 9.2M16.4 7.4a6.4 6.4 0 0 1 0 9.2" fill="none" stroke="var(--accent-secondary,#6aa5d8)" stroke-width="2.2" stroke-linecap="round"/>`
   + `<path d="M4.6 4.6a10.4 10.4 0 0 0 0 14.8M19.4 4.6a10.4 10.4 0 0 1 0 14.8" fill="none" stroke="var(--accent-warning,#e0a63a)" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 /** Everything inside the frame: the canvas, the rail and the keypad drawer. */
+import { CANVASES_ICON } from "/utils/components/canvas-shelf.js";
+
 export function shellHTML() {
   return `
       <div class="am-paint" aria-hidden="true"></div>
@@ -32,6 +34,10 @@ export function shellHTML() {
                   aria-expanded="false" aria-controls="am-drawer"
                   data-tip="New: put a problem on the canvas" aria-label="Put a problem on the canvas">
             ${UI.plus(17)}
+          </button>
+          <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-canvases"
+                  data-tip="Your canvases: start a new one, or go back to another" aria-label="Your canvases">
+            ${CANVASES_ICON(17)}
           </button>
           <button class="pp-sticky pp-note-btn am-tool am-tool--plain" type="button" id="am-pinkey" hidden
                   data-tip="Pin a sticky note on the canvas" aria-label="Pin a sticky note on the canvas">

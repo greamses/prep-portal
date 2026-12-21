@@ -10,7 +10,8 @@
        so a link reproduces the outline + fill; the PNG carries the full paint.
    ========================================================================== */
 
-import { state, subscribe, loadShape, allPoints } from "./state.js";
+import { state, subscribe, loadShape, allPoints, DEFAULT_GRID } from "./state.js";
+import { brushImage, putBrush, reset as resetHistory } from "./history.js";
 import { layout } from "./grid.js";
 import { getPaintCanvas } from "./paint.js";
 import { getGraphRows, setGraphRows, getGraphFills, setGraphFills } from "./graph-panel.js";
@@ -180,6 +181,34 @@ export function serializeArt() {
 export function shareUrl() {
   const base = location.origin + location.pathname;
   return `${base}#art=${serializeArt()}`;
+}
+
+/* ── a whole canvas, for the canvases shelf ───────────────────────────────── */
+
+/** Everything on the canvas: the share link's payload plus the brushwork. */
+export function artData() {
+  return { ...JSON.parse(b64decode(serializeArt())), b: brushImage() || null };
+}
+/** Put a canvas back (from artData). */
+export function loadArt(data) {
+  if (!data || typeof data !== "object") return blankArt();
+  setGraphRows(Array.isArray(data.e) ? data.e : []);
+  setGraphFills(Array.isArray(data.fl) ? data.fl : []);
+  const grid = data.g ? { xMin: data.g[0], xMax: data.g[1], yMin: data.g[2], yMax: data.g[3] } : { ...DEFAULT_GRID };
+  const shapes = (Array.isArray(data.s) ? data.s : []).map((sh) => ({
+    points: (sh.p || []).map(([x, y]) => ({ x, y })), closed: !!sh.c, fillColor: sh.f || null, strokeColor: sh.k || null,
+  }));
+  loadShape({ shapes, grid });
+  putBrush(data.b || null);
+  resetHistory();
+}
+/** A clean canvas. */
+export function blankArt() {
+  setGraphRows([]);
+  setGraphFills([]);
+  loadShape({ shapes: [], grid: { ...DEFAULT_GRID } });
+  putBrush(null);
+  resetHistory();
 }
 
 /** If the URL carries an ?#art= token, load that drawing into the studio. */

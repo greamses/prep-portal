@@ -45,6 +45,7 @@ import { systemMatrix, linearForm } from "./system-matrix.js";
 import { readValue } from "./formulas.js";
 import * as A from "./ast.js";
 import { shellHTML } from "./shell.js";
+import { createCanvasShelf } from "/utils/components/canvas-shelf.js";
 import { mountTooltips, setTip } from "/utils/components/tooltip.js";
 import { heroPaint } from "/utils/components/nav-icons.js";
 const SUBS = "₀₁₂₃₄₅₆₇₈₉";
@@ -623,6 +624,21 @@ function restoreBoard() {
     try { ctx.apply(key, data); } catch { /* one bad entry does not lose the rest */ }
   }
   boardJson = JSON.stringify(liveCtx().items());
+  wires?.retrack();
+}
+/** Put a whole board on the canvas in place of the one there (a canvas from the shelf). */
+function loadBoard(saved) {
+  const ctx = liveCtx();
+  const now = Object.keys(ctx.items());
+  // wires first, then cards; empty notes are not items, so they go by hand
+  for (const k of now.filter((k) => k.startsWith("link_"))) { try { ctx.apply(k, null); } catch { /* already gone */ } }
+  for (const k of now.filter((k) => !k.startsWith("link_"))) { try { ctx.apply(k, null); } catch { /* already gone */ } }
+  for (const f of [...freeNotes]) { try { f.takeOff(); } catch { /* already gone */ } }
+  if (saved && typeof saved === "object") {
+    for (const [k, d] of Object.entries(saved)) { try { ctx.apply(k, d); } catch { /* one bad entry does not lose the rest */ } }
+  }
+  boardJson = JSON.stringify(liveCtx().items());
+  try { localStorage.setItem(BOARD_KEY(), boardJson); } catch { /* storage off or full */ }
   wires?.retrack();
 }
 function keepBoard() {
@@ -1365,6 +1381,16 @@ export async function mountAlgebraMoves(frame, { drawer = true } = {}) {
   if (joining) setTimeout(() => liveNow().joinAs(joining.toUpperCase()), 0);
   else restoreBoard();
   keepBoard();
+  // Several canvases: the shelf puts this board away and brings another out.
+  const shelfBtn = $("#am-canvases");
+  if (shelfBtn) createCanvasShelf({
+    button: shelfBtn,
+    key: `am:${location.pathname}`,
+    capture: () => liveCtx().items(),
+    restore: (data) => { loadBoard(data); say("Back on this canvas.", "ok"); },
+    blank: () => { loadBoard(null); say("A clean canvas. Your other one is kept: the canvases button brings it back.", "ok"); },
+    canSwitch: () => !live?.live,
+  });
   // PrepBot's corner: checked as the sheet moves, and a few times a second for
   // everything else that can grow into it (a card's new line, the keypad, a panel).
   canvas.onMove(dockBot);

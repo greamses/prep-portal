@@ -24,7 +24,8 @@ import { initTransforms } from "./transforms.js";
 import { initHistory } from "./history.js";
 import { initPuzzleMode } from "./puzzle-mode.js";
 import { initLibrary } from "./library.js";
-import { initExport, loadFromUrl } from "./export.js";
+import { initExport, loadFromUrl, artData, loadArt, blankArt } from "./export.js";
+import { createCanvasShelf } from "/utils/components/canvas-shelf.js";
 import { initAiGenerate } from "./ai-generate.js";
 import { initGallery, keepDraft } from "./gallery.js";
 import { initTaskPanel } from "./task-panel.js";
@@ -65,6 +66,9 @@ function init() {
   initGallery();
   initGraphPanel(); // before loadFromUrl, so a shared link's equations land
   loadFromUrl(); // a shared ?#art= link rehydrates the drawing before baseline
+  // several canvases: the Graph panel's shelf puts this one away and brings another out
+  const shelfBtn = document.getElementById("eq-canvases");
+  if (shelfBtn) createCanvasShelf({ button: shelfBtn, key: "ca-art", capture: artData, restore: loadArt, blank: blankArt });
   keepDraft(); // the drawing in progress is kept, and comes back when the studio is opened again
   initHistory(); // last: baseline snapshot needs the brush bridge registered
 

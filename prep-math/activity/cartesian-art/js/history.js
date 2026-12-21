@@ -19,6 +19,10 @@ let restoring = false;
 let getImg = () => null;
 let putImg = () => {};
 
+/** The brushwork as a picture, and putting one back (the canvases shelf, export.js). */
+export const brushImage = () => getImg();
+export const putBrush = (url) => putImg(url);
+
 export function registerCanvas(getDataURL, putDataURL) {
   getImg = getDataURL;
   putImg = putDataURL;

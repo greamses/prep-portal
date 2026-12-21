@@ -30,6 +30,24 @@ export function initGeoGebra() {
   new GGBApplet(params, 'ggb-element').inject();
 }
 
+/** Draw a target graph on a fresh plane, framed for its kind (a saved canvas comes back this way too). */
+export function showTarget(eq) {
+  if (!state.ggbApplet) return;
+  updateState('currentTargetEquation', eq);
+  state.ggbApplet.reset();
+  state.ggbApplet.deleteObject('g');
+  state.ggbApplet.evalCommand(eq);
+  state.ggbApplet.setColor('f', 59, 130, 246);
+  state.ggbApplet.setLineThickness('f', 3);
+  if (eq.includes('^2') || eq.includes('²')) {
+    state.ggbApplet.setCoordSystem(-6, 6, -4, 10);
+  } else if (eq.includes('sin') || eq.includes('cos') || eq.includes('tan')) {
+    state.ggbApplet.setCoordSystem(-Math.PI * 2, Math.PI * 2, -2, 2);
+  } else {
+    state.ggbApplet.setCoordSystem(-6, 6, -6, 6);
+  }
+}
+
 export function generateNewProblem() {
   if (!state.ggbApplet) return;
   
@@ -52,22 +70,7 @@ export function generateNewProblem() {
   
   console.log('New equation:', newEquation);
   
-  updateState('currentTargetEquation', newEquation);
-  
-  state.ggbApplet.reset();
-  state.ggbApplet.deleteObject('g');
-  state.ggbApplet.evalCommand(newEquation);
-  state.ggbApplet.setColor('f', 59, 130, 246);
-  state.ggbApplet.setLineThickness('f', 3);
-  
-  // Adjust coordinate system based on equation type
-  if (newEquation.includes('^2') || newEquation.includes('²')) {
-    state.ggbApplet.setCoordSystem(-6, 6, -4, 10);
-  } else if (newEquation.includes('sin') || newEquation.includes('cos') || newEquation.includes('tan')) {
-    state.ggbApplet.setCoordSystem(-Math.PI * 2, Math.PI * 2, -2, 2);
-  } else {
-    state.ggbApplet.setCoordSystem(-6, 6, -6, 6);
-  }
+  showTarget(newEquation);
   
   if (dom.feedbackBox) {
     dom.feedbackBox.textContent = `New ${currentTopic.toLowerCase()} graph — start typing!`;
