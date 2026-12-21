@@ -124,23 +124,26 @@ function texOf(root) {
 /* \class lives in MathJax's html extension, which loads itself on first use — and a first
    use inside the synchronous tex2svg would fail. Ask for it once, the asynchronous way. */
 let primed = null;
+let classReady = false;          // true only once \class is really defined
 function prime() {
   if (primed) return primed;
   const MJ = window.MathJax;
   if (!MJ?.tex2svgPromise) return Promise.resolve(false);
-  primed = MJ.tex2svgPromise("\\class{a}{x}").then(() => true, () => false);
+  primed = (MJ.startup?.promise || Promise.resolve())
+    .then(() => MJ.tex2svgPromise("\\class{a}{x}"))
+    .then(() => { classReady = true; return true; }, () => false);
   return primed;
 }
 const waiting = new Set();
 function whenTypeset(fn) {
   const ready = () => typeof window.MathJax?.tex2svg === "function";
-  if (ready()) { prime().then(fn); return; }
+  if (ready()) { prime().then(() => { if (classReady) fn(); }); return; }
   waiting.add(fn);
   if (waiting.size > 1) return;
   const t = setInterval(() => {
     if (!ready()) return;
     clearInterval(t);
-    prime().then(() => { const all = [...waiting]; waiting.clear(); all.forEach((f) => f()); });
+    prime().then(() => { const all = [...waiting]; waiting.clear(); if (classReady) all.forEach((f) => f()); });
   }, 200);
 }
 
@@ -152,6 +155,8 @@ function typeset(tex) {
   try {
     const svg = MJ.tex2svg(tex, { display: false }).querySelector("svg");
     if (!svg || svg.querySelector("[data-mjx-error], merror")) return null;
+    // an undefined command is not an error to MathJax: it is drawn as red text
+    if ([...svg.querySelectorAll("[fill='red'], [stroke='red'], [color='red']")].length) return null;
     return svg;
   } finally {
     if (out?.options && was !== undefined) out.options.fontCache = was;
@@ -278,7 +283,7 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
     if (!made.tex) { typed.textContent = ""; drawn = ""; }
     else if (made.tex !== drawn) {
       let svg = null;
-      if (typeof window.MathJax?.tex2svg === "function" && primed) {
+      if (typeof window.MathJax?.tex2svg === "function" && classReady) {
         try { svg = typeset(made.tex); } catch { svg = null; }
       }
       if (svg) { typed.replaceChildren(svg); drawn = made.tex; }

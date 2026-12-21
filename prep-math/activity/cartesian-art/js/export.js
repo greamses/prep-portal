@@ -13,7 +13,7 @@
 import { state, subscribe, loadShape, allPoints } from "./state.js";
 import { layout } from "./grid.js";
 import { getPaintCanvas } from "./paint.js";
-import { getGraphRows, setGraphRows } from "./graph-panel.js";
+import { getGraphRows, setGraphRows, getGraphFills, setGraphFills } from "./graph-panel.js";
 
 const $ = (s) => document.querySelector(s);
 
@@ -171,6 +171,8 @@ export function serializeArt() {
   };
   const eq = getGraphRows();
   if (eq.length) payload.e = eq;
+  const fl = getGraphFills();
+  if (fl.length) payload.fl = fl;
   return b64encode(JSON.stringify(payload));
 }
 
@@ -187,6 +189,7 @@ export function loadFromUrl() {
   try {
     const data = JSON.parse(b64decode(m[1]));
     if (Array.isArray(data.e)) setGraphRows(data.e);
+    if (Array.isArray(data.fl)) setGraphFills(data.fl);
     const grid = data.g
       ? { xMin: data.g[0], xMax: data.g[1], yMin: data.g[2], yMax: data.g[3] }
       : null;
@@ -250,7 +253,7 @@ export function initExport() {
   }
 
   const open = () => {
-    if (!allPoints().length && !getGraphRows().length) return;   // an all-equation picture can be shared too
+    if (!allPoints().length && !getGraphRows().length && !getGraphFills().length) return;   // an all-equation picture can be shared too
     if (linkField) linkField.value = shareUrl();
     overlay.classList.add("is-open");
     refreshPreview();

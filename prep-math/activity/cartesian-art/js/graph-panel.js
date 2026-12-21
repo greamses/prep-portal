@@ -10,10 +10,16 @@
    A line like `a = 2` becomes a slider; any letter used but not defined
    offers a slider for it. The lines persist in localStorage and travel in the
    share link (export.js reads getGraphRows / setGraphRows).
+
+   The bucket fills an area the lines close off (graph.js works the paint out
+   from where it was tapped, so it follows the equations), joins more areas to a
+   fill, or cuts areas out of one. Fills save and share with the lines.
    ========================================================================== */
 
 import { analyze, fmtNum } from "./graph-model.js";
-import { setItems, initGraph, initTrace, shapePoints } from "./graph.js";
+import { setItems, initGraph, initTrace, shapePoints, setFills, fillWindow, probeArea, fillAt } from "./graph.js";
+import { setClickHook } from "./zoom.js";
+import { clientToMath } from "./grid.js";
 import { addShape, setCursor, showAll } from "./state.js";
 import { niceStep } from "./scale.js";
 import { preloadMath } from "/utils/components/sticky-math.js";
@@ -41,7 +47,184 @@ function newRow(src = "", extra = {}) {
 }
 
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify({ rows: getGraphRows(), deg })); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify({ rows: getGraphRows(), deg, fills: getGraphFills() })); } catch {}
+}
+
+/* ── FILLS ──────────────────────────────────────────────────────────────── */
+
+let fills = [];          // [{ id, win, seeds:[[x,y]], cuts:[[x,y]], color, opacity }]
+let fid = 0;
+let fillOn = false;
+let fillMode = "fill";   // fill | add | cut
+let fillColor = COLORS[0];
+let fillOpacity = 1;
+let chosen = null;       // the fill Add and Cut work on
+const fillUndo = [], fillRedo = [];
+
+const r6 = (n) => Number(Number(n).toPrecision(7));
+const cleanFill = (f) => ({
+  id: f.id, color: f.color, opacity: f.opacity ?? 1,
+  win: { x0: r6(f.win.x0), x1: r6(f.win.x1), y0: r6(f.win.y0), y1: r6(f.win.y1), w: f.win.w | 0, h: f.win.h | 0 },
+  seeds: (f.seeds || []).map(([x, y]) => [r6(x), r6(y)]), cuts: (f.cuts || []).map(([x, y]) => [r6(x), r6(y)]),
+});
+const okFill = (f) => f && f.win && [f.win.x0, f.win.x1, f.win.y0, f.win.y1].every(Number.isFinite)
+  && f.win.x1 > f.win.x0 && f.win.y1 > f.win.y0 && f.win.w > 0 && f.win.h > 0 && f.win.w * f.win.h <= 4e6 && Array.isArray(f.seeds);
+
+/** The fills as plain data (for saving and the share link). */
+export function getGraphFills() { return fills.map(cleanFill); }
+/** Replace the fills (from a share link). */
+export function setGraphFills(list) {
+  if (!Array.isArray(list)) return;
+  fills = list.filter(okFill).map((f) => ({ ...cleanFill(f), id: ++fid }));
+  chosen = null;
+  setFills(fills);
+  if (listEl) save();
+}
+
+const fillMsg = (t) => { const m = $("#eq-fillmsg"); if (m) m.textContent = t; };
+const OPEN = "That area is not closed: the lines around it leave a gap or run off the graph, so the paint would spill. Close it with another line, or a restriction such as {0 ≤ x ≤ 4}.";
+
+function fillButtons() {
+  const u = $("#eq-fill-undo"), r = $("#eq-fill-redo"), d = $("#eq-fill-del");
+  if (u) u.disabled = !fillUndo.length;
+  if (r) r.disabled = !fillRedo.length;
+  if (d) d.disabled = !chosen;
+}
+function fillChanged() { setFills(fills); save(); fillButtons(); }
+function remember() {
+  fillUndo.push(JSON.stringify({ fills, chosen: chosen && chosen.id }));
+  if (fillUndo.length > 60) fillUndo.shift();
+  fillRedo.length = 0;
+}
+function restoreFills(snap) {
+  const o = JSON.parse(snap);
+  fills = o.fills;
+  chosen = fills.find((f) => f.id === o.chosen) || null;
+  fillChanged();
+}
+function fillUndoStep() {
+  if (!fillUndo.length) return;
+  fillRedo.push(JSON.stringify({ fills, chosen: chosen && chosen.id }));
+  restoreFills(fillUndo.pop());
+  fillMsg("Undone.");
+}
+function fillRedoStep() {
+  if (!fillRedo.length) return;
+  fillUndo.push(JSON.stringify({ fills, chosen: chosen && chosen.id }));
+  restoreFills(fillRedo.pop());
+  fillMsg("Redone.");
+}
+
+function onFillTap(e) {
+  const m = clientToMath(e.clientX, e.clientY);
+  if (!m || !isFinite(m.x) || !isFinite(m.y)) return;
+  const at = [r6(m.x), r6(m.y)];
+  if (fillMode === "cut") {
+    if (!chosen) {
+      const f = fillAt(m.x, m.y);
+      if (!f) { fillMsg("Tap a painted area first: that is the fill to cut from."); return; }
+      chosen = f; fillButtons();
+      fillMsg("Now tap the area to cut out of it. Only the part they share is taken away.");
+      return;
+    }
+    if (!probeArea(chosen.win, m.x, m.y)) { fillMsg(OPEN); return; }
+    remember();
+    chosen.cuts.push(at);
+    fillChanged();
+    fillMsg("Cut out. Tap another area to cut more from the same fill.");
+    return;
+  }
+  if (fillMode === "add" && chosen) {
+    if (!probeArea(chosen.win, m.x, m.y)) { fillMsg(OPEN); return; }
+    remember();
+    chosen.seeds.push(at);
+    fillChanged();
+    fillMsg("Added to the fill.");
+    return;
+  }
+  const win = fillWindow();
+  if (!probeArea(win, m.x, m.y)) { fillMsg(OPEN); return; }
+  remember();
+  const f = { id: ++fid, win, seeds: [at], cuts: [], color: fillColor, opacity: fillOpacity };
+  fills.push(f);
+  chosen = f;
+  fillChanged();
+  fillMsg(fillMode === "add"
+    ? "Filled. Tap more areas to join them to this fill."
+    : "Filled. Tap another area for a new fill, or use Add or Cut on this one.");
+}
+
+function setFillOn(on) {
+  fillOn = on;
+  const bar = $("#eq-fillbar"), btn = $("#eq-fill");
+  if (bar) bar.hidden = !on;
+  btn?.classList.toggle("is-active", on);
+  btn?.setAttribute("aria-pressed", on ? "true" : "false");
+  setClickHook(on ? onFillTap : null);
+  document.getElementById("ca-stage")?.classList.toggle("ca-filling", on);
+  if (on) {
+    dock.classList.remove("is-folded");
+    fillMsg(fillMode === "cut" ? "Tap a painted area, then the area to cut out of it." : "Tap inside an area the lines close off.");
+  }
+}
+
+function initFills() {
+  const cols = $("#eq-fillcols");
+  if (cols) {
+    cols.innerHTML = COLORS.map((c) => `<button type="button" class="ca-eq-col${c === fillColor ? " is-active" : ""}" data-col="${c}" style="--c:${c}" aria-label="Colour"></button>`).join("");
+    cols.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-col]");
+      if (!b) return;
+      fillColor = b.dataset.col;
+      cols.querySelectorAll(".ca-eq-col").forEach((x) => x.classList.toggle("is-active", x === b));
+      if (chosen && chosen.color !== fillColor) { remember(); chosen.color = fillColor; fillChanged(); }
+    });
+  }
+  const op = $("#eq-fillop"), out = $("#eq-fillop-out");
+  let opStart = null;
+  op?.addEventListener("pointerdown", () => { opStart = chosen ? JSON.stringify({ fills, chosen: chosen.id }) : null; });
+  op?.addEventListener("input", () => {
+    fillOpacity = +op.value / 100;
+    op.style.setProperty("--p", `${op.value}%`);
+    if (out) out.textContent = `${op.value}%`;
+    if (chosen) { chosen.opacity = fillOpacity; setFills(fills); }
+  });
+  op?.addEventListener("change", () => {
+    if (!chosen) return;
+    fillUndo.push(opStart || JSON.stringify({ fills, chosen: chosen.id }));
+    fillRedo.length = 0;
+    opStart = null;
+    fillChanged();
+  });
+  $("#eq-fillbar .ca-eq-fillmodes")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-fm]");
+    if (!b) return;
+    fillMode = b.dataset.fm;
+    b.parentElement.querySelectorAll("[data-fm]").forEach((x) => x.classList.toggle("is-active", x === b));
+    fillMsg(fillMode === "fill" ? "Tap inside an area the lines close off."
+      : fillMode === "add" ? (chosen ? "Tap another area to join it to the chosen fill." : "Tap an area to start a fill, then more areas to join to it.")
+      : (chosen ? "Tap the area to cut out of the chosen fill." : "Tap a painted area, then the area to cut out of it."));
+  });
+  $("#eq-fill")?.addEventListener("click", () => setFillOn(!fillOn));
+  $("#eq-fill-undo")?.addEventListener("click", fillUndoStep);
+  $("#eq-fill-redo")?.addEventListener("click", fillRedoStep);
+  $("#eq-fill-del")?.addEventListener("click", () => {
+    if (!chosen) return;
+    remember();
+    fills = fills.filter((f) => f !== chosen);
+    chosen = null;
+    fillChanged();
+    fillMsg("Fill removed.");
+  });
+  // Ctrl+Z / Ctrl+Y belong to the fills while the bucket is out
+  document.addEventListener("keydown", (e) => {
+    if (!fillOn || !(e.ctrlKey || e.metaKey) || e.target.closest?.("input, textarea, [contenteditable]")) return;
+    const k = e.key.toLowerCase();
+    if (k === "z" && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); fillUndoStep(); }
+    else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); fillRedoStep(); }
+  }, true);
+  setFills(fills);
+  fillButtons();
 }
 
 /* ── A TABLE OF VALUES ────────────────────────────────────────────────────
@@ -666,6 +849,7 @@ export function initGraphPanel() {
 
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved && Array.isArray(saved.fills)) fills = saved.fills.filter(okFill).map((f) => ({ ...cleanFill(f), id: ++fid }));
     if (saved && Array.isArray(saved.rows)) {
       deg = !!saved.deg;
       rows = saved.rows.map((o) => newRow(String(o.src || ""), {
@@ -705,6 +889,7 @@ export function initGraphPanel() {
   });
   $("#eq-clear")?.addEventListener("click", () => {
     stopAll();
+    if (fills.length) { remember(); fills = []; chosen = null; setFills(fills); fillButtons(); }
     rows = [newRow()];
     selectedId = null;
     renderList();
@@ -759,6 +944,7 @@ export function initGraphPanel() {
   });
 
   refresh();
+  initFills();
   preloadMath();
 }
 

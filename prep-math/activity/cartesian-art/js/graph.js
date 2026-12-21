@@ -53,8 +53,13 @@ function view() {
     key: [a.x, b.x, a.y, b.y, layout.w, layout.h].map((v) => v.toPrecision(10)).join(","),
   };
 }
-const X = (x) => layout.ox + x * layout.unitX;
-const Y = (y) => layout.oy - y * layout.unitY;
+/* The samplers below draw in SCREEN pixels. A fill (further down) needs the same curves in
+   a raster of its own, over a fixed window of the plane; MAP, while set, is that raster's
+   mapping, so one set of samplers serves both. */
+let MAP = null;
+const X = (x) => (MAP ? MAP.X(x) : layout.ox + x * layout.unitX);
+const Y = (y) => (MAP ? MAP.Y(y) : layout.oy - y * layout.unitY);
+const pxToMath = (px, py) => (MAP ? MAP.toMath(px, py) : toMath(px, py));
 
 /* ── sampling ────────────────────────────────────────────────────────────── */
 
@@ -161,7 +166,7 @@ function marching(F, v, cell = 5) {
   const cols = Math.ceil(v.w / cell), rows = Math.ceil(v.h / cell);
   const vals = new Float64Array((cols + 1) * (rows + 1));
   const at = (px, py) => {
-    const m = toMath(px, py);
+    const m = pxToMath(px, py);
     try { const r = F(m.x, m.y); return typeof r === "number" ? r : NaN; } catch { return NaN; }
   };
   for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) vals[j * (cols + 1) + i] = at(i * cell, j * cell);
@@ -378,6 +383,15 @@ function draw() {
   const v = view();
   poiList = [];
 
+  // painted areas sit under every line
+  for (const f of fills) {
+    const r = fillImage(f);
+    if (!r || !r.url) continue;
+    el("image", { href: r.url, x: X(f.win.x0), y: Y(f.win.y1),
+      width: (f.win.x1 - f.win.x0) * layout.unitX, height: (f.win.y1 - f.win.y0) * layout.unitY,
+      preserveAspectRatio: "none", opacity: f.opacity ?? 1, class: "ca-graph-fill" }, L);
+  }
+
   for (const it of items) {
     if (it.hidden) continue;
     const res = it.result;
@@ -525,3 +539,193 @@ export function shapePoints(result, max = 48) {
 }
 
 export { toPx };
+
+
+/* ── filling an area the equations close off ─────────────────────────────────
+   A fill is a paint bucket on the graph. It remembers WHERE it was tapped (seeds)
+   and where areas were cut out of it (cuts), each a point in the plane, plus a
+   fixed window of the plane around where it was made. Every time the lines change
+   it is worked out again: the visible curves are drawn as walls into a raster of
+   that window, the area around each seed is flooded, the areas around the cuts
+   are flooded and taken away. So editing an equation moves the paint with it, and
+   the equations themselves are never touched.
+
+   An area whose flood reaches the edge of the window is not closed: the colour
+   would spill into the open plane, so that seed paints nothing and is reported. */
+
+let fills = [];                 // [{ id, win:{x0,x1,y0,y1,w,h}, seeds:[[x,y]], cuts:[[x,y]], color, opacity }]
+const fillCache = new Map();    // fill id → { items, sig, url, mask, open }
+const WALL = 2.2;               // wall thickness, raster pixels
+
+export function setFills(list) {
+  fills = Array.isArray(list) ? list : [];
+  draw();
+}
+
+/** A window of the plane for a new fill: the view, half as much again on every side. */
+export function fillWindow() {
+  const v = view();
+  const sx = (v.xHi - v.xLo) / 2, sy = (v.yHi - v.yLo) / 2;
+  const W = v.w * 2, H = v.h * 2;
+  const k = Math.min(1, Math.sqrt(900000 / (W * H)));
+  return { x0: v.xLo - sx, x1: v.xHi + sx, y0: v.yLo - sy, y1: v.yHi + sy, w: Math.max(50, Math.round(W * k)), h: Math.max(50, Math.round(H * k)) };
+}
+
+function curvesIn(win) {
+  const sx = win.w / (win.x1 - win.x0), sy = win.h / (win.y1 - win.y0);
+  const v = { xLo: win.x0, xHi: win.x1, yLo: win.y0, yHi: win.y1, w: win.w, h: win.h };
+  const polys = [], segs = [];
+  MAP = { X: (x) => (x - win.x0) * sx, Y: (y) => (win.y1 - y) * sy, toMath: (px, py) => ({ x: win.x0 + px / sx, y: win.y1 - py / sy }) };
+  try {
+    for (const it of items) {
+      if (it.hidden || !it.result || !it.result.curves) continue;
+      for (const c of it.result.curves) {
+        try {
+          if (c.type === "fnx") polys.push(...sampleFn(c.f, v.xLo, v.xHi, Math.ceil(v.w), X, Y, v.h));
+          else if (c.type === "fny") polys.push(...sampleFn(c.f, v.yLo, v.yHi, Math.ceil(v.h), Y, X, v.w).map((l) => l.map(([a, b]) => [b, a])));
+          else if (c.type === "param") polys.push(...sampleParam(c.fx, c.fy, c.t0, c.t1, v));
+          else if (c.type === "implicit") segs.push(...marching(c.F, v, 3));
+        } catch { /* a line that cannot be drawn walls nothing off */ }
+      }
+    }
+  } finally {
+    MAP = null;
+  }
+  return { polys, segs };
+}
+
+const wallCache = new Map();    // window key → { items, wall }
+function walls(win) {
+  const key = [win.x0, win.x1, win.y0, win.y1, win.w, win.h].join(",");
+  const c = wallCache.get(key);
+  if (c && c.items === items) return c.wall;
+  const { polys, segs } = curvesIn(win);
+  const cv = document.createElement("canvas");
+  cv.width = win.w; cv.height = win.h;
+  const g = cv.getContext("2d");
+  g.lineWidth = WALL; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = "#000";
+  g.beginPath();
+  for (const l of polys) {
+    if (l.length < 2) continue;
+    g.moveTo(l[0][0], l[0][1]);
+    for (let i = 1; i < l.length; i++) g.lineTo(l[i][0], l[i][1]);
+  }
+  for (let i = 0; i + 1 < segs.length; i += 2) { g.moveTo(segs[i][0], segs[i][1]); g.lineTo(segs[i + 1][0], segs[i + 1][1]); }
+  g.stroke();
+  const a = g.getImageData(0, 0, win.w, win.h).data;
+  const wall = new Uint8Array(win.w * win.h);
+  for (let i = 0; i < wall.length; i++) wall[i] = a[i * 4 + 3] > 40 ? 1 : 0;
+  if (wallCache.size > 12) wallCache.clear();
+  wallCache.set(key, { items, wall });
+  return wall;
+}
+
+/** The area around (x, y), as a mask; null when it is not closed off. */
+function flood(win, wall, x, y) {
+  const w = win.w, h = win.h;
+  let px = Math.round(((x - win.x0) / (win.x1 - win.x0)) * w);
+  let py = Math.round(((win.y1 - y) / (win.y1 - win.y0)) * h);
+  if (px < 1 || py < 1 || px >= w - 1 || py >= h - 1) return null;
+  // tapped right on a line: the nearest open pixel
+  if (wall[py * w + px]) {
+    let best = null;
+    for (let r = 1; r <= 4 && !best; r++) {
+      for (let dy = -r; dy <= r && !best; dy++) for (let dx = -r; dx <= r; dx++) {
+        const qx = px + dx, qy = py + dy;
+        if (qx > 0 && qy > 0 && qx < w - 1 && qy < h - 1 && !wall[qy * w + qx]) { best = [qx, qy]; break; }
+      }
+    }
+    if (!best) return null;
+    [px, py] = best;
+  }
+  const m = new Uint8Array(w * h);
+  const st = new Int32Array(w * h);
+  let sp = 0;
+  const s0 = py * w + px;
+  m[s0] = 1; st[sp++] = s0;
+  while (sp) {
+    const i = st[--sp];
+    const ix = i % w, iy = (i - ix) / w;
+    if (ix === 0 || iy === 0 || ix === w - 1 || iy === h - 1) return null;   // reached the edge: open
+    const n = [i - 1, i + 1, i - w, i + w];
+    for (let k = 0; k < 4; k++) {
+      const j = n[k];
+      if (!m[j] && !wall[j]) { m[j] = 1; st[sp++] = j; }
+    }
+  }
+  return m;
+}
+
+/** Grow a mask into the wall pixels beside it, so paint meets the line with no gap. */
+function intoWalls(m, wall, w, h, passes = 2) {
+  for (let p = 0; p < passes; p++) {
+    const add = [];
+    for (let i = w; i < m.length - w; i++) {
+      if (m[i] || !wall[i]) continue;
+      if (m[i - 1] || m[i + 1] || m[i - w] || m[i + w]) add.push(i);
+    }
+    for (const i of add) m[i] = 1;
+  }
+  return m;
+}
+
+/** Work a fill out: its mask, which seeds are open, and a picture of it. */
+function computeFill(f) {
+  const win = f.win, w = win.w, h = win.h;
+  const wall = walls(win);
+  const mask = new Uint8Array(w * h);
+  const open = [];
+  (f.seeds || []).forEach(([x, y], k) => {
+    const m = flood(win, wall, x, y);
+    if (!m) { open.push(k); return; }
+    for (let i = 0; i < m.length; i++) if (m[i]) mask[i] = 1;
+  });
+  intoWalls(mask, wall, w, h);
+  for (const [x, y] of f.cuts || []) {
+    const m = flood(win, wall, x, y);
+    if (!m) continue;
+    intoWalls(m, wall, w, h);
+    for (let i = 0; i < m.length; i++) if (m[i]) mask[i] = 0;
+  }
+  return { mask, open };
+}
+
+function fillImage(f) {
+  const sig = JSON.stringify([f.win, f.seeds, f.cuts, f.color]);
+  const c = fillCache.get(f.id);
+  if (c && c.items === items && c.sig === sig) return c;
+  const { mask, open } = computeFill(f);
+  const [r, g, b] = hexRgb(f.color);
+  const cv = document.createElement("canvas");
+  cv.width = f.win.w; cv.height = f.win.h;
+  const cx = cv.getContext("2d");
+  const img = cx.createImageData(f.win.w, f.win.h);
+  let any = false;
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    any = true;
+    const o = i * 4;
+    img.data[o] = r; img.data[o + 1] = g; img.data[o + 2] = b; img.data[o + 3] = 255;
+  }
+  let url = null;
+  if (any) { cx.putImageData(img, 0, 0); url = cv.toDataURL(); }
+  const out = { items, sig, url, mask, open };
+  fillCache.set(f.id, out);
+  return out;
+}
+
+/** Would a fill tapped at (x, y) in this window be closed? */
+export function probeArea(win, x, y) {
+  return !!flood(win, walls(win), x, y);
+}
+
+/** The topmost fill painted at (x, y), or null. */
+export function fillAt(x, y) {
+  for (let k = fills.length - 1; k >= 0; k--) {
+    const f = fills[k], r = fillImage(f), win = f.win;
+    const px = Math.round(((x - win.x0) / (win.x1 - win.x0)) * win.w);
+    const py = Math.round(((win.y1 - y) / (win.y1 - win.y0)) * win.h);
+    if (px >= 0 && py >= 0 && px < win.w && py < win.h && r.mask[py * win.w + px]) return f;
+  }
+  return null;
+}

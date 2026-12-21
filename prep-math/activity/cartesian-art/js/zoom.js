@@ -151,7 +151,13 @@ function updatePinch() {
   );
 }
 
+/* Another tool can take a plain click on the plane (the Graph panel's fill bucket):
+   while it is set, a click goes to it and the cursor and double-tap points stay put. */
+let clickHook = null;
+export function setClickHook(fn) { clickHook = fn || null; }
+
 function clickPlace(e, stage) {
+  if (clickHook) { clickHook(e); return; }
   if (stage.classList.contains("ca-painting")) return;
   const r = stage.getBoundingClientRect();
   const l = toLattice(e.clientX - r.left, e.clientY - r.top);
@@ -161,6 +167,7 @@ function clickPlace(e, stage) {
 /* Double-click / double-tap: drop a point here, or remove the one already on
    this lattice cell. Snaps to the lattice first so it lands exactly on grid. */
 function toggleAt(clientX, clientY, stage) {
+  if (clickHook) return;
   if (stage.classList.contains("ca-painting")) return;
   const r = stage.getBoundingClientRect();
   const l = toLattice(clientX - r.left, clientY - r.top);
