@@ -275,6 +275,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
     (filmId
       ? `<button class="mm-tv-btn" data-tv="save" type="button" aria-label="Download this film's thumbnail" title="Download this film's thumbnail (D)" aria-keyshortcuts="D">${UI.download(22)}</button>`
       : `<button class="mm-tv-btn" data-tv="save" type="button" aria-label="Download this explanation" title="Download this explanation (D)" aria-keyshortcuts="D">${UI.download(22)}</button>`) +
+    `<button class="mm-tv-btn is-on" data-tv="bot" type="button" aria-pressed="true" aria-label="Hide PrepBot from the screen" data-tip="PrepBot on the screen: hide it so it does not cover the film (B)" aria-keyshortcuts="B">${UI.bot(22)}</button>` +
     `<button class="mm-tv-btn" data-tv="cc" type="button" aria-pressed="false" aria-label="Subtitles" data-tip="Subtitles: PrepBot's words on the screen (T)">${UI.speech(22)}</button>` +
     `<button class="mm-tv-btn" data-tv="full" type="button" aria-label="Fullscreen" title="Full screen (F)" aria-keyshortcuts="F">${ICON_FULLSCREEN}</button>` +
     `<button class="mm-tv-btn" data-tv="hide" type="button" aria-label="Hide the controls for more room" data-tip="Hide the controls for more room (C)" aria-keyshortcuts="C">${ICON_TUCK}</button>` +
@@ -560,6 +561,7 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
     else if (e.key === "ArrowLeft") stepTo(index - 1);
     else if (e.key === " " && !e.target.closest?.("input, textarea, button")) { e.preventDefault(); toggle(); }
     else if ((e.key === "f" || e.key === "F") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.("input, textarea")) { e.preventDefault(); q("full").click(); }
+    else if ((e.key === "b" || e.key === "B") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.("input, textarea")) { e.preventDefault(); q("bot")?.click(); }
     else if ((e.key === "d" || e.key === "D") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest?.("input, textarea")) { e.preventDefault(); q("save").click(); }
   };
   /**
@@ -1052,6 +1054,25 @@ export async function openTv({ title = "", build = () => {}, steps: told = [], o
   q("cc")?.addEventListener("click", () => teacher.toggleBubble());
   window.addEventListener("prepbot-bubble", paintCc);
   paintCc();
+
+  /* PREPBOT OFF THE SCREEN (*"a button to toggle off prepbot on the video [so] it doesn't
+     obstruct"*): the robot goes, the lesson does not — it still talks, and the subtitles (if
+     they are on) stay where they were. Remembered for every film (B). */
+  let botShown = true;
+  try { botShown = localStorage.getItem("mm-tv-bot") !== "off"; } catch { /* storage off: shown */ }
+  const paintBot = () => {
+    const k = q("bot");
+    k?.setAttribute("aria-pressed", String(botShown));
+    k?.classList.toggle("is-on", botShown);
+    k?.setAttribute("aria-label", botShown ? "Hide PrepBot from the screen" : "Show PrepBot on the screen");
+    screen.classList.toggle("mm-tv-screen--nobot", !botShown);
+  };
+  q("bot")?.addEventListener("click", () => {
+    botShown = !botShown;
+    try { localStorage.setItem("mm-tv-bot", botShown ? "on" : "off"); } catch { /* not kept */ }
+    paintBot();
+  });
+  paintBot();
 
   /* ── MAKE A VIDEO FILE ON GITHUB (admin; server/routes/admin.js /render-film) ───────────────
      *"I was hoping I can just click and download the video without watching it"*. The film is

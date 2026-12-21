@@ -57,6 +57,8 @@
   right: 8px;
   z-index: 7; /* above .mm-tv-curtain (6) so PrepBot stays visible pulling it open */
 }
+/* PrepBot switched off the screen (the Tools key, or B): the robot goes, its words stay */
+.mm-tv-screen--nobot .mm-prepbot-avatar-wrap { visibility: hidden !important; pointer-events: none; }
 
 /* The actual scrollable animation surface — kept separate from
    .mm-tv-screen so the step sticker (pinned in the screen, below) never
