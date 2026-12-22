@@ -336,7 +336,7 @@ function extremaOf(f, lo, hi, n = 600) {
 
 function pois(v) {
   const list = [];
-  const fnx = items.filter((it) => !it.hidden && it.result.curves)
+  const fnx = items.filter((it) => !it.hidden && !it.ghost && it.result.curves)
     .flatMap((it) => it.result.curves.filter((c) => c.type === "fnx").map((c) => ({ it, f: c.f })));
   const sel = items.find((it) => it.selected && !it.hidden);
   if (sel && sel.result.curves) {
@@ -383,17 +383,21 @@ function draw() {
   const v = view();
   poiList = [];
 
-  // painted areas sit under every line
+  // painted areas sit under every line. A "shadow" is a fill drawn shifted by (dx, dy) —
+  // the Move bar's preview — from the picture already worked out, so dragging stays smooth.
   for (const f of fills) {
-    const r = fillImage(f);
+    if (f.hidden) continue;
+    const src = f.shadowOf || f;
+    const r = fillImage(src);
     if (!r || !r.url) continue;
-    el("image", { href: r.url, x: X(f.win.x0), y: Y(f.win.y1),
-      width: (f.win.x1 - f.win.x0) * layout.unitX, height: (f.win.y1 - f.win.y0) * layout.unitY,
-      preserveAspectRatio: "none", opacity: f.opacity ?? 1, class: "ca-graph-fill" }, L);
+    const dx = f.shadowOf ? f.dx || 0 : 0, dy = f.shadowOf ? f.dy || 0 : 0;
+    el("image", { href: r.url, x: X(src.win.x0 + dx), y: Y(src.win.y1 + dy),
+      width: (src.win.x1 - src.win.x0) * layout.unitX, height: (src.win.y1 - src.win.y0) * layout.unitY,
+      preserveAspectRatio: "none", opacity: f.opacity ?? src.opacity ?? 1, class: "ca-graph-fill" }, L);
   }
 
   for (const it of items) {
-    if (it.hidden) continue;
+    if (it.hidden || it.ghost) continue;
     const res = it.result;
     if (res.kind === "points") {
       const g = el("g", { class: "ca-graph-pts" }, L);
@@ -486,7 +490,7 @@ export function initTrace(stage) {
     const m = clientToMath(e.clientX, e.clientY);
     let hit = null; bd = 12;
     for (const it of items) {
-      if (it.hidden || !it.result.curves) continue;
+      if (it.hidden || it.ghost || !it.result.curves) continue;
       for (const c of it.result.curves) {
         try {
           if (c.type === "fnx") {
@@ -554,6 +558,7 @@ export { toPx };
    would spill into the open plane, so that seed paints nothing and is reported. */
 
 let fills = [];                 // [{ id, win:{x0,x1,y0,y1,w,h}, seeds:[[x,y]], cuts:[[x,y]], color, opacity }]
+                                //  or a preview: { shadowOf: fill, dx, dy } / a fill with hidden: true
 const fillCache = new Map();    // fill id → { items, sig, url, mask, open }
 const WALL = 2.2;               // wall thickness, raster pixels
 
@@ -578,7 +583,8 @@ function curvesIn(win) {
   MAP = { X: (x) => (x - win.x0) * sx, Y: (y) => (win.y1 - y) * sy, toMath: (px, py) => ({ x: win.x0 + px / sx, y: win.y1 - py / sy }) };
   try {
     for (const it of items) {
-      if (it.hidden || !it.result || !it.result.curves) continue;
+      // a Move preview is not yet a line (it walls nothing); a ghost (the original being moved) still is
+      if (it.hidden || it.preview || !it.result || !it.result.curves) continue;
       for (const c of it.result.curves) {
         try {
           if (c.type === "fnx") polys.push(...sampleFn(c.f, v.xLo, v.xHi, Math.ceil(v.w), X, Y, v.h));
@@ -722,6 +728,7 @@ export function probeArea(win, x, y) {
 /** The topmost fill painted at (x, y), or null. */
 export function fillAt(x, y) {
   for (let k = fills.length - 1; k >= 0; k--) {
+    if (fills[k].shadowOf || fills[k].hidden) continue;
     const f = fills[k], r = fillImage(f), win = f.win;
     const px = Math.round(((x - win.x0) / (win.x1 - win.x0)) * win.w);
     const py = Math.round(((win.y1 - y) / (win.y1 - win.y0)) * win.h);

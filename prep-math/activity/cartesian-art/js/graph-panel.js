@@ -20,6 +20,7 @@ import { analyze, fmtNum } from "./graph-model.js";
 import { setItems, initGraph, initTrace, shapePoints, setFills, fillWindow, probeArea, fillAt } from "./graph.js";
 import { setClickHook } from "./zoom.js";
 import { clientToMath } from "./grid.js";
+import { translateLine } from "./translate.js";
 import { addShape, setCursor, showAll } from "./state.js";
 import { niceStep } from "./scale.js";
 import { preloadMath } from "/utils/components/sticky-math.js";
@@ -77,7 +78,7 @@ export function setGraphFills(list) {
   if (!Array.isArray(list)) return;
   fills = list.filter(okFill).map((f) => ({ ...cleanFill(f), id: ++fid }));
   chosen = null;
-  setFills(fills);
+  pushFills();
   if (listEl) save();
 }
 
@@ -85,34 +86,41 @@ const fillMsg = (t) => { const m = $("#eq-fillmsg"); if (m) m.textContent = t; }
 const OPEN = "That area is not closed: the lines around it leave a gap or run off the graph, so the paint would spill. Close it with another line, or a restriction such as {0 ≤ x ≤ 4}.";
 
 function fillButtons() {
-  const u = $("#eq-fill-undo"), r = $("#eq-fill-redo"), d = $("#eq-fill-del");
-  if (u) u.disabled = !fillUndo.length;
-  if (r) r.disabled = !fillRedo.length;
+  const d = $("#eq-fill-del");
+  for (const id of ["#eq-fill-undo", "#eq-move-undo"]) { const u = $(id); if (u) u.disabled = !fillUndo.length; }
+  for (const id of ["#eq-fill-redo", "#eq-move-redo"]) { const r = $(id); if (r) r.disabled = !fillRedo.length; }
   if (d) d.disabled = !chosen;
 }
-function fillChanged() { setFills(fills); save(); fillButtons(); }
+function fillChanged() { pushFills(); save(); fillButtons(); }
+/* one undo history for the fills and the Move bar: a step is the fills AND the lines */
+const snap = () => JSON.stringify({ fills, chosen: chosen && chosen.id, rows: getGraphRows() });
 function remember() {
-  fillUndo.push(JSON.stringify({ fills, chosen: chosen && chosen.id }));
+  fillUndo.push(snap());
   if (fillUndo.length > 60) fillUndo.shift();
   fillRedo.length = 0;
 }
-function restoreFills(snap) {
-  const o = JSON.parse(snap);
+function restoreFills(text) {
+  const o = JSON.parse(text);
+  if (Array.isArray(o.rows)) {
+    pick.clear(); pickFills.clear();
+    setGraphRows(o.rows);
+    paintPickCount();
+  }
   fills = o.fills;
   chosen = fills.find((f) => f.id === o.chosen) || null;
   fillChanged();
 }
 function fillUndoStep() {
   if (!fillUndo.length) return;
-  fillRedo.push(JSON.stringify({ fills, chosen: chosen && chosen.id }));
+  fillRedo.push(snap());
   restoreFills(fillUndo.pop());
-  fillMsg("Undone.");
+  fillMsg("Undone."); moveMsg("Undone.");
 }
 function fillRedoStep() {
   if (!fillRedo.length) return;
-  fillUndo.push(JSON.stringify({ fills, chosen: chosen && chosen.id }));
+  fillUndo.push(snap());
   restoreFills(fillRedo.pop());
-  fillMsg("Redone.");
+  fillMsg("Redone."); moveMsg("Redone.");
 }
 
 function onFillTap(e) {
@@ -155,6 +163,7 @@ function onFillTap(e) {
 }
 
 function setFillOn(on) {
+  if (on && moveOn) setMoveOn(false);
   fillOn = on;
   const bar = $("#eq-fillbar"), btn = $("#eq-fill");
   if (bar) bar.hidden = !on;
@@ -187,7 +196,7 @@ function initFills() {
     fillOpacity = +op.value / 100;
     op.style.setProperty("--p", `${op.value}%`);
     if (out) out.textContent = `${op.value}%`;
-    if (chosen) { chosen.opacity = fillOpacity; setFills(fills); }
+    if (chosen) { chosen.opacity = fillOpacity; pushFills(); }
   });
   op?.addEventListener("change", () => {
     if (!chosen) return;
@@ -223,7 +232,7 @@ function initFills() {
     if (k === "z" && !e.shiftKey) { e.preventDefault(); e.stopImmediatePropagation(); fillUndoStep(); }
     else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); e.stopImmediatePropagation(); fillRedoStep(); }
   }, true);
-  setFills(fills);
+  pushFills();
   fillButtons();
 }
 
@@ -317,12 +326,231 @@ const ICON = {
   shape: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20 7.6v7.2L12 21.2 4 14.8V7.6z" fill="var(--accent-secondary)"/><circle cx="12" cy="2.8" r="2.2" fill="var(--accent-danger)"/><circle cx="20" cy="7.6" r="2" fill="var(--accent-primary)"/><circle cx="4" cy="7.6" r="2" fill="var(--accent-primary)"/></svg>',
 };
 
+/* ── MOVE: duplicate and translate a drawing made of equations ─────────────
+   Tick the lines (and tap the fills) that make one drawing, then move it by
+   (Δx, Δy) — as a copy, or the drawing itself. The lines are rewritten by
+   translate.js (y = f(x − Δx) + Δy …), the fills' tap points and windows move
+   with them, so the result is still equations, still editable, and its fill
+   (holes and all) comes along without painting it again. The preview is live
+   while the sliders move; Play animates it from (0, 0); Apply commits it, once. */
+
+let moveOn = false;
+let dup = true;                 // a copy (true) or the drawing itself (false)
+const pick = new Set();         // row ids
+const pickFills = new Set();    // fill ids
+let tx = 0, ty = 0;             // the displacement asked for
+let cx = 0, cy = 0;             // the displacement shown now (the animation runs cx → tx)
+let animT = 1, animRaf = 0;
+const PREV = 1e6;               // preview rows' ids
+const STILL = new Set(["slider", "constant", "value", "truth", "empty", "error"]);
+
+const moveMsg = (t) => { const m = $("#eq-movemsg"); if (m) m.textContent = t; };
+const movable = (r) => (r.src.trim() || r.table) && !STILL.has((analysis.results.get(r.id) || {}).kind);
+
+function previewRows() {
+  if (!moveOn || (!cx && !cy)) return [];
+  return rows.filter((r) => pick.has(r.id) && movable(r)).map((r) => {
+    const t = translateLine(r.src, cx, cy);
+    return { id: PREV + r.id, src: t.src, color: r.color, style: r.style, width: r.width, label: r.label, opacity: r.opacity, skip: t.skip };
+  }).filter((p) => !p.skip);
+}
+
+function displayFills() {
+  if (!moveOn || (!cx && !cy) || !pickFills.size) return fills;
+  const out = fills.map((f) => (pickFills.has(f.id) && !dup ? { ...f, hidden: true } : f));
+  for (const f of fills) if (pickFills.has(f.id)) out.push({ id: `s${f.id}`, shadowOf: f, dx: cx, dy: cy });
+  return out;
+}
+function pushFills() { setFills(displayFills()); }
+
+function paintPickCount() {
+  const n = rows.filter((r) => pick.has(r.id)).length, f = pickFills.size;
+  const el = $("#eq-movecount");
+  if (el) el.textContent = `${n} line${n === 1 ? "" : "s"}, ${f} fill${f === 1 ? "" : "s"}`;
+  listEl?.querySelectorAll(".ca-eq-pick").forEach((cb) => { cb.checked = pick.has(+cb.closest(".ca-eq-row").dataset.id); });
+}
+
+const fmtIn = (v) => String(Number(Number(v).toFixed(6)));
+function paintMoveInputs() {
+  const span = Math.max(20, Math.ceil(Math.max(Math.abs(tx), Math.abs(ty)) * 1.2));
+  for (const [axis, v] of [["x", cx], ["y", cy]]) {
+    const r = $(`#eq-move-${axis}r`), n = $(`#eq-move-${axis}n`);
+    if (r) { r.min = -span; r.max = span; if (document.activeElement !== r) r.value = v; r.style.setProperty("--p", `${((v + span) / (2 * span)) * 100}%`); }
+    if (n && document.activeElement !== n) n.value = fmtIn(v);
+  }
+  const play = $("#eq-move-play");
+  if (play) {
+    const on = !!animRaf;
+    play.classList.toggle("is-active", on);
+    play.setAttribute("aria-label", on ? "Pause" : "Play the move");
+    play.innerHTML = on ? MOVE_ICON.pause : MOVE_ICON.play;
+  }
+}
+
+function stopAnim() { cancelAnimationFrame(animRaf); animRaf = 0; }
+function playMove(fromStart = false) {
+  if (!tx && !ty) { moveMsg("Choose how far to move it first: the Δx and Δy sliders."); return; }
+  if (animRaf) { stopAnim(); paintMoveInputs(); return; }       // pause
+  if (fromStart || animT >= 1) animT = 0;
+  // the readouts count along with the move, so a box being typed in lets go first
+  if (document.activeElement?.closest?.(".ca-eq-axis")) document.activeElement.blur();
+  let last = performance.now();
+  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  const tick = (now) => {
+    animT = Math.min(1, animT + (now - last) / 1600);
+    last = now;
+    const e = ease(animT);
+    cx = tx * e; cy = ty * e;
+    refresh();
+    paintMoveInputs();
+    if (animT < 1) animRaf = requestAnimationFrame(tick);
+    else { animRaf = 0; cx = tx; cy = ty; refresh(); paintMoveInputs(); }
+  };
+  animRaf = requestAnimationFrame(tick);
+  paintMoveInputs();
+}
+
+function setOffset(axis, v) {
+  if (!isFinite(v)) return;
+  stopAnim();
+  animT = 1;
+  if (axis === "x") { tx = cx = v; } else { ty = cy = v; }
+  refresh();
+  paintMoveInputs();
+}
+
+function shiftFill(f, dx, dy) {
+  f.win = { ...f.win, x0: f.win.x0 + dx, x1: f.win.x1 + dx, y0: f.win.y0 + dy, y1: f.win.y1 + dy };
+  f.seeds = (f.seeds || []).map(([x, y]) => [x + dx, y + dy]);
+  f.cuts = (f.cuts || []).map(([x, y]) => [x + dx, y + dy]);
+  return f;
+}
+
+function applyMove() {
+  stopAnim();
+  const picked = rows.filter((r) => pick.has(r.id) && movable(r));
+  if (!picked.length && !pickFills.size) { moveMsg("Tick the lines of the drawing first (and tap its fills on the graph)."); return; }
+  if (!tx && !ty) { moveMsg("Choose how far to move it first: the Δx and Δy sliders."); return; }
+  remember();
+  const polar = [];
+  if (dup) {
+    const copies = [];
+    for (const r of picked) {
+      const t = translateLine(r.src, tx, ty);
+      if (t.skip) { polar.push(r); continue; }
+      copies.push(newRow(t.src, { color: r.color, style: r.style, width: r.width, label: r.label, ...(r.opacity != null ? { opacity: r.opacity } : {}) }));
+    }
+    const at = picked.length ? Math.max(...picked.map((r) => rows.indexOf(r))) + 1 : rows.length - 1;
+    rows.splice(at, 0, ...copies);
+    const made = [...pickFills].map((id) => fills.find((f) => f.id === id)).filter(Boolean)
+      .map((f) => shiftFill({ ...JSON.parse(JSON.stringify(f)), id: ++fid }, tx, ty));
+    fills.push(...made);
+    // the copy is now the chosen drawing: Apply again moves another step along
+    pick.clear(); copies.forEach((c) => pick.add(c.id));
+    pickFills.clear(); made.forEach((f) => pickFills.add(f.id));
+  } else {
+    for (const r of picked) {
+      const t = translateLine(r.src, tx, ty);
+      if (t.skip) { polar.push(r); continue; }
+      r.src = t.src;
+      delete r.table;
+    }
+    for (const f of fills) if (pickFills.has(f.id)) shiftFill(f, tx, ty);
+  }
+  if (!rows.length || rows[rows.length - 1].src.trim() || rows[rows.length - 1].table) rows.push(newRow());
+  const what = `${dup ? "Copied and moved" : "Moved"} by (${fmtIn(tx)}, ${fmtIn(ty)}).`;
+  tx = ty = cx = cy = 0; animT = 1;
+  renderList();
+  refresh();
+  save();
+  fillButtons();
+  paintMoveInputs();
+  paintPickCount();
+  moveMsg(polar.length ? `${what} ${polar.length} polar line${polar.length > 1 ? "s" : ""} (r = …) cannot be moved this way and stayed put.` : `${what} Undo puts it back.`);
+}
+
+function onMoveTap(e) {
+  const m = clientToMath(e.clientX, e.clientY);
+  if (!m) return;
+  const f = fillAt(m.x, m.y);
+  if (!f) { moveMsg("No fill there. Tap a painted area to take it along, or tick lines in the list."); return; }
+  if (pickFills.has(f.id)) pickFills.delete(f.id); else pickFills.add(f.id);
+  paintPickCount();
+  refresh();
+  moveMsg(pickFills.has(f.id) ? "That fill comes along." : "That fill stays behind.");
+}
+
+function setMoveOn(on) {
+  if (on && fillOn) setFillOn(false);
+  moveOn = on;
+  stopAnim();
+  if (!on) { cx = cy = 0; tx = ty = 0; animT = 1; }
+  const bar = $("#eq-movebar"), btn = $("#eq-move");
+  if (bar) bar.hidden = !on;
+  btn?.classList.toggle("is-active", on);
+  btn?.setAttribute("aria-pressed", on ? "true" : "false");
+  listEl?.classList.toggle("is-picking", on);
+  setClickHook(on ? onMoveTap : null);
+  if (on) {
+    dock.classList.remove("is-folded");
+    moveMsg("Tick the lines of the drawing, tap its fills on the graph, then choose Δx and Δy.");
+  }
+  paintMoveInputs();
+  paintPickCount();
+  refresh();
+}
+
+const MOVE_ICON = {
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.4 19.6 12 7 19.6z" fill="var(--accent-success)"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.4" width="4.2" height="15.2" fill="var(--accent-secondary)"/><rect x="13.8" y="4.4" width="4.2" height="15.2" fill="var(--accent-secondary)"/></svg>',
+};
+
+function initMove() {
+  $("#eq-move")?.addEventListener("click", () => setMoveOn(!moveOn));
+  $("#eq-movebar .ca-eq-movemodes")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mm]");
+    if (!b) return;
+    dup = b.dataset.mm === "copy";
+    b.parentElement.querySelectorAll("[data-mm]").forEach((x) => x.classList.toggle("is-active", x === b));
+    refresh();
+  });
+  for (const axis of ["x", "y"]) {
+    $(`#eq-move-${axis}r`)?.addEventListener("input", (e) => setOffset(axis, parseFloat(e.target.value)));
+    const n = $(`#eq-move-${axis}n`);
+    n?.addEventListener("input", () => { const v = parseFloat(n.value); if (isFinite(v)) setOffset(axis, v); });
+    n?.addEventListener("change", () => paintMoveInputs());
+  }
+  $("#eq-move-reset")?.addEventListener("click", () => { stopAnim(); tx = ty = cx = cy = 0; animT = 1; refresh(); paintMoveInputs(); moveMsg("Back to (0, 0)."); });
+  $("#eq-move-play")?.addEventListener("click", () => playMove(false));
+  $("#eq-move-replay")?.addEventListener("click", () => { stopAnim(); playMove(true); });
+  $("#eq-move-apply")?.addEventListener("click", applyMove);
+  $("#eq-move-undo")?.addEventListener("click", fillUndoStep);
+  $("#eq-move-redo")?.addEventListener("click", fillRedoStep);
+  $("#eq-move-all")?.addEventListener("click", () => {
+    rows.forEach((r) => { if (movable(r)) pick.add(r.id); });
+    fills.forEach((f) => pickFills.add(f.id));
+    paintPickCount();
+    refresh();
+  });
+  $("#eq-move-none")?.addEventListener("click", () => { pick.clear(); pickFills.clear(); paintPickCount(); refresh(); });
+  listEl.addEventListener("change", (e) => {
+    const cb = e.target.closest(".ca-eq-pick");
+    if (!cb) return;
+    const id = +cb.closest(".ca-eq-row").dataset.id;
+    if (cb.checked) pick.add(id); else pick.delete(id);
+    paintPickCount();
+    refresh();
+  });
+  paintMoveInputs();
+}
+
 function rowEl(r) {
   const li = document.createElement("div");
   li.className = "ca-eq-row";
   li.dataset.id = r.id;
   li.innerHTML = `
     <button type="button" class="ca-eq-dot" title="Colour and style" aria-label="Colour and style"><span></span></button>
+    <input type="checkbox" class="ca-eq-pick" aria-label="Move this line with the drawing" ${pick.has(r.id) ? "checked" : ""} />
     <div class="ca-eq-main">
       <div class="ca-eq-field"><div class="ca-eq-box"></div></div>
       <div class="ca-eq-sub"></div>
@@ -386,18 +614,27 @@ function refreshSoon() {
 }
 
 function refresh() {
-  analysis = analyze(rows, { deg });
+  const prev = previewRows();
+  analysis = analyze(prev.length ? [...rows, ...prev] : rows, { deg });
+  const moving = prev.length && !dup;          // the originals are hidden, but still wall their fills
+  const drawn = (res) => res.kind === "curve" || res.kind === "region" || res.kind === "points";
   const plot = [];
   for (const r of rows) {
     const res = analysis.results.get(r.id) || { kind: "empty" };
     paintSub(r, res);
-    if (res.kind === "curve" || res.kind === "region" || res.kind === "points") {
+    if (drawn(res)) {
       plot.push({ id: r.id, color: r.color, style: r.style, width: r.width, hidden: r.hidden,
         label: r.label, result: res, selected: r.id === selectedId,
-        opacity: r.opacity ?? REGION_OPACITY });
+        opacity: r.opacity ?? REGION_OPACITY, ghost: !!(moving && pick.has(r.id)) });
     }
   }
+  for (const p of prev) {
+    const res = analysis.results.get(p.id);
+    if (res && drawn(res)) plot.push({ id: p.id, color: p.color, style: p.style, width: p.width, hidden: false,
+      label: p.label, result: res, selected: false, opacity: p.opacity ?? REGION_OPACITY, preview: true });
+  }
   setItems(plot);
+  pushFills();
 }
 
 function paintSub(r, res) {
@@ -889,7 +1126,7 @@ export function initGraphPanel() {
   });
   $("#eq-clear")?.addEventListener("click", () => {
     stopAll();
-    if (fills.length) { remember(); fills = []; chosen = null; setFills(fills); fillButtons(); }
+    if (fills.length) { remember(); fills = []; chosen = null; pushFills(); fillButtons(); }
     rows = [newRow()];
     selectedId = null;
     renderList();
@@ -945,6 +1182,7 @@ export function initGraphPanel() {
 
   refresh();
   initFills();
+  initMove();
   preloadMath();
 }
 

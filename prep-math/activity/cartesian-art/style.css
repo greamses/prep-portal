@@ -2387,3 +2387,25 @@ body.ca-fs .ca-fs-exit { display: block; }
 #eq-fill.is-active { background: color-mix(in srgb, var(--accent-secondary) 22%, transparent); }
 .ca-stage.ca-filling, .ca-filling svg { cursor: crosshair; }
 .ca-eq-fillmodes button.is-active { background: var(--surface-primary); box-shadow: inset 0 0 0 2px var(--accent-secondary); }
+
+/* ── duplicate & move (graph-panel.js initMove) ─────────────────────────── */
+.ca-eq-movebar { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-bottom: var(--border-subtle); background: color-mix(in srgb, var(--accent-primary) 7%, transparent); }
+.ca-eq-movebar[hidden] { display: none; }
+.ca-eq-moverow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ca-eq-movebar .ca-tool-group button { width: 34px; height: 32px; display: grid; place-items: center; padding: 0; }
+.ca-eq-movebar .ca-tool-group svg { width: 20px; height: 20px; }
+.ca-eq-movemodes button.is-active { background: var(--surface-primary); box-shadow: inset 0 0 0 2px var(--accent-secondary); }
+.ca-eq-movecount { flex: 1; font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-secondary); }
+.ca-eq-movelink { padding: 3px 8px; font-family: var(--font-mono); font-size: 0.72rem; }
+.ca-eq-axis { display: grid; grid-template-columns: 26px minmax(0, 1fr) 92px; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 700; }
+.ca-eq-axis input[type="range"] { width: 100%; accent-color: var(--accent-secondary); }
+.ca-eq-axis input[type="number"] { width: 100%; padding: 4px 6px; font-family: var(--font-mono); font-size: 0.82rem; border: var(--border-subtle); background: var(--surface-primary); color: var(--ink); }
+.ca-eq-moveacts button { width: 34px; height: 32px; display: grid; place-items: center; padding: 0; }
+.ca-eq-moveacts button:disabled { opacity: 0.4; cursor: default; }
+.ca-eq-moveacts svg { width: 19px; height: 19px; }
+.ca-eq-moveacts .ca-eq-apply { margin-left: auto; width: 44px; }
+#eq-move.is-active, #eq-move-play.is-active { background: color-mix(in srgb, var(--accent-secondary) 22%, transparent); }
+/* the tick box a line gets while the Move bar is out (it stands where the colour dot was) */
+.ca-eq-pick { display: none; position: absolute; left: 9px; top: 12px; width: 17px; height: 17px; margin: 0; accent-color: var(--accent-secondary); z-index: 1; cursor: pointer; }
+.ca-eq-list.is-picking .ca-eq-pick { display: block; }
+.ca-eq-list.is-picking .ca-eq-dot span { visibility: hidden; }
