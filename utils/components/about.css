@@ -114,3 +114,15 @@ section#pp-about {
 /* full screen is for the page's own work: the about section stays out of it */
 :root:fullscreen .pp-about,
 :root:-webkit-full-screen .pp-about { display: none !important; }
+
+/* depth for search (scripts/seo.mjs: sections + faq) */
+.pp-about-sub { margin: 26px 0 8px; font-family: var(--font-display, inherit); font-size: 1.1rem; line-height: 1.3; }
+.pp-about-text { margin: 0 0 12px; line-height: 1.6; }
+.pp-about-list { margin: 0 0 16px; padding-left: 22px; line-height: 1.55; }
+#pp-about .pp-about-list li { display: list-item; }
+.pp-about-faq { margin: 0 0 20px; }
+.pp-about-faq dt { margin: 14px 0 4px; font-weight: 700; }
+.pp-about-faq dd { margin: 0; line-height: 1.6; }
+#pp-about .pp-about-list { padding-left: 20px; list-style: square; }
+#pp-about ol.pp-about-list { list-style: decimal; padding-left: 24px; }
+#pp-about .pp-about-list li { margin: 0 0 4px; }

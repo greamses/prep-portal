@@ -2127,3 +2127,10 @@ body:has(.embed-overlay.active) {
   .blog-filter .pp-select-menu.pp-receipt,
   .blog-filter:nth-child(n+2) .pp-select-menu.pp-receipt { left: 0; right: 0; width: auto; max-width: none; top: calc(100% + 10px); }
 }
+
+/* Keep reading: links to the neighbouring posts (export-blog-posts.js renderRelated) */
+.post-related { margin: 2.4rem 0 1rem; padding-top: 1.2rem; border-top: var(--border-subtle, 1px solid rgba(0,0,0,.1)); }
+.post-related__title { margin: 0 0 0.7rem; font-family: var(--font-display, inherit); font-size: 1.05rem; }
+.post-related__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.5rem 1.2rem; }
+.post-related__list a { color: var(--ink, inherit); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent-secondary, #6aa5d8) 60%, transparent); text-underline-offset: 3px; line-height: 1.4; }
+.post-related__list a:hover { text-decoration-color: currentColor; }

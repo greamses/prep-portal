@@ -238,6 +238,25 @@ function aboutBlock(page, access, html) {
   L.push(`      <ul class="pp-about-points">`);
   for (const pt of page.points) L.push(`        <li>${esc(pt)}</li>`);
   L.push("      </ul>");
+  /* Depth for search: worked sections and the questions people ask, as plain visible text
+     (shown to every visitor, signed in or not — never text only a crawler sees). A page on
+     Google's pages 2–3 needs this more than a new title (.claude/skills/seo-growth §5). */
+  const SUB = H === "h1" ? "h2" : "h3";
+  for (const sec2 of page.sections || []) {
+    L.push(`      <${SUB} class="pp-about-sub">${esc(sec2.h)}</${SUB}>`);
+    for (const para of [].concat(sec2.p || [])) L.push(`      <p class="pp-about-text">${esc(para)}</p>`);
+    if (sec2.list) {
+      L.push(`      <${sec2.ordered ? "ol" : "ul"} class="pp-about-list">`);
+      for (const it of sec2.list) L.push(`        <li>${esc(it)}</li>`);
+      L.push(`      </${sec2.ordered ? "ol" : "ul"}>`);
+    }
+  }
+  if (page.faq && page.faq.length) {
+    L.push(`      <${SUB} class="pp-about-sub">Questions people ask</${SUB}>`);
+    L.push(`      <dl class="pp-about-faq">`);
+    for (const f of page.faq) L.push(`        <dt>${esc(f.q)}</dt>\n        <dd>${esc(f.a)}</dd>`);
+    L.push("      </dl>");
+  }
   if (gated) {
     const next = encodeURIComponent(urlPath(page.file));
     L.push(`      <p class="pp-about-note">${

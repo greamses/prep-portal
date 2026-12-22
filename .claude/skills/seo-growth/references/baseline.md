@@ -101,3 +101,17 @@ Blog titles/descriptions now come from `server/scripts/blog-seo.json` (exporter 
 | tasmanian tiger | Tasmanian tiger: The dog-like marsupial that vanished in 1936… | Tasmanian Tiger: The Extinct Marsupial Dog |
 | naked mole rat | Naked mole rat: Wrinkly, nearly hairless… | Naked Mole Rat: The Mole Rat with No Fur |
 Descriptions rewritten answer-first for all of the above. Re-check CTR for these pages on/after 2027-01-17 (28 days).
+
+### 2026-12-22 · pass 2 (indexing + depth + title length)
+No fresh GSC pull (Chrome extension not connected; Search Console API not enabled for the Firebase project). Worked from the 2026-12-20 baseline.
+- **Discovered-not-indexed blog posts**: each post had ONE inbound link (blog index). Exporter now writes a "Keep reading" block of 6 neighbour links on every post (same subject first, labelled with the search title). The 8 stuck posts now have 3–8 inbound links. 12 more posts got search titles/descriptions in blog-seo.json (basilisk, fainting goat, lyrebird, orangutan, peregrine falcon, raven, tardigrade, wood frog, radio, light bulb, cell, prokaryotes).
+- **Depth** (new `sections` + `faq` fields in pages.mjs, rendered by seo.mjs as visible about-block text): crawlable words went from 60–100 to 260–520 on chemistry-2d, chemistry (3D), algebra/maths/statistics/word-problems workbooks, pulleys.
+- **Honest chemistry titles**: the 3D lab has no burette titration; titration searches now point at the Chemistry Bench (which has the WAEC-style titrations and ion/gas tests).
+  | Page | Old title | New title |
+  |---|---|---|
+  | /virtual-lab/chemistry-2d/ | Chemistry Bench: Free Online Chemistry Lab | Chemistry Practical Online: Titration & Tests |
+  | /virtual-lab/chemistry/ | 3D Chemistry Practical Lab: Titration Online | Virtual Chemistry Lab 3D: Acids, Bases and pH |
+- **Title length**: 40 registered titles were over 60 characters with " | Prep Portal" (cut off in results). All now ≤ 46 + brand. Notable: maths-workbook → "Printable Maths Worksheets with Answers"; algebra-workbook → "Algebra Workbook with Answers: JSS to SS3"; exams → "Free CBT Practice Test by Class and Subject".
+- Indexing NOT requested (no Chrome). Request next pass: chemistry-2d, the 8 blog posts, maths/algebra/statistics/word-problems workbooks, pulleys, chemistry.
+- Biggest remaining lever (user decision): a free sample on premium pages.
+Re-check on/after 2027-01-19.

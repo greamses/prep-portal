@@ -31,5 +31,53 @@
   "animals/naked-mole-rat-wrinkly-nearly-hairless-and-feels-no-pain-fro": {
     "title": "Naked Mole Rat: The Mole Rat with No Fur",
     "desc": "The naked mole rat has almost no fur, wrinkly pink skin and big digging teeth, and it does not feel the burn of hot peppers. Meet this odd underground animal."
+  },
+  "animals/basilisk-lizard-the-jesus-lizard-that-sprints-across-rivers": {
+    "title": "Basilisk Lizard: How It Runs on Water",
+    "desc": "The basilisk lizard runs across water on its back legs, slapping its wide feet down fast enough to stay up before it sinks. How the Jesus lizard does it."
+  },
+  "animals/fainting-goat-muscles-freeze-and-tips-over-when-scared-like": {
+    "title": "Fainting Goats: Why They Fall Over When Scared",
+    "desc": "Fainting goats do not faint. An inherited condition, myotonia congenita, locks their leg muscles stiff for a few seconds when startled, so they tip over."
+  },
+  "animals/lyrebird-can-copy-chainsaws-camera-shutters-and-car-alarms-p": {
+    "title": "Lyrebird: The Bird That Copies Chainsaws",
+    "desc": "Australia’s lyrebird copies almost any sound it hears: other birds, camera shutters, car alarms, even chainsaws. How it mimics so well, and why it does."
+  },
+  "animals/orangutan-the-tool-using-ape-that-remembers-where-every-frui": {
+    "title": "Orangutan Facts: The Tool-Using Ape",
+    "desc": "Orangutans use sticks as tools and leaves as umbrellas, and remember where hundreds of fruit trees grow in the rainforest. Facts about the clever red ape."
+  },
+  "animals/peregrine-falcon-the-cliff-diving-bird-that-drops-faster-tha": {
+    "title": "Peregrine Falcon: The Fastest Animal on Earth",
+    "desc": "Peregrine falcons dive at over 300 km/h, faster than any other animal. How the falcon’s shape, eyes and nostrils let it catch other birds in mid-air."
+  },
+  "animals/raven-cognition-outsmarts-chimpanzees-plans-for-the-future-h": {
+    "title": "How Smart Are Ravens? Raven Intelligence Facts",
+    "desc": "Ravens plan for the future, solve puzzles, remember faces and match chimpanzees on some thinking tests. What scientists have found out about raven brains."
+  },
+  "animals/tardigrade-the-0-5-mm-water-bear-that-survives-freezing-boil": {
+    "title": "Tardigrades: The Water Bears That Survive Space",
+    "desc": "Tardigrades are 0.5 mm water bears that survive freezing, boiling, drying out and even open space by shutting their bodies down. How they manage it."
+  },
+  "animals/wood-frog-freezes-solid-all-winter-heart-stops-then-thaws-an": {
+    "title": "Wood Frog: The Frog That Freezes Solid",
+    "desc": "Each winter the wood frog freezes: its heart stops and about two-thirds of its body water turns to ice. In spring it thaws and hops away. How it survives."
+  },
+  "engineering/radio-how-voices-travel-through-the-air-without-any-wires": {
+    "title": "How Does Radio Work? Sound Without Wires",
+    "desc": "Radio turns sound into radio waves that cross the air at the speed of light, and a receiver turns them back into sound. How radio works, explained simply."
+  },
+  "engineering/the-invention-of-the-light-bulb": {
+    "title": "Who Invented the Light Bulb? How It Works",
+    "desc": "Joseph Swan and Thomas Edison made the first long-lasting electric bulbs around 1879. Who invented the light bulb, and how a hot filament gives out light."
+  },
+  "humanbody/basic-units-of-life": {
+    "title": "The Cell: Basic Unit of Life Explained",
+    "desc": "The cell is the basic unit of life: every living thing is made of one or more cells. What a cell is, its main parts and what each does, for JSS students."
+  },
+  "humanbody/prokaryotes-and-eukaryotes": {
+    "title": "Prokaryotes vs Eukaryotes: Key Differences",
+    "desc": "Prokaryotes are simple cells with no nucleus, like bacteria. Eukaryotes keep their DNA in a nucleus, like plant and animal cells. The differences, explained."
   }
 }
