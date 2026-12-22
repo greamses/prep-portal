@@ -34,11 +34,16 @@ const el = (name, attrs = {}, parent = null) => {
 
 export const DASH = { solid: null, dashed: "9 7", dotted: "0.5 7" };
 
-/** Give the plotter the panel's current rows. */
-export function setItems(list) {
+/** Give the plotter the panel's current rows. `key` names the lines as they are (their text,
+    the sliders' values): while it stays the same, the fills' walls are the same, so a fill is
+    not flooded again just because the list was rebuilt (every frame of a Move preview). */
+let itemsKey = null;
+export function setItems(list, key = null) {
   items = list;
+  itemsKey = key;
   draw();
 }
+const wallsId = () => itemsKey ?? items;
 
 export function initGraph() {
   onRender(draw);
@@ -390,10 +395,19 @@ function draw() {
     const src = f.shadowOf || f;
     const r = fillImage(src);
     if (!r || !r.url) continue;
-    const dx = f.shadowOf ? f.dx || 0 : 0, dy = f.shadowOf ? f.dy || 0 : 0;
-    el("image", { href: r.url, x: X(src.win.x0 + dx), y: Y(src.win.y1 + dy),
+    const img = el("image", { href: r.url, x: X(src.win.x0), y: Y(src.win.y1),
       width: (src.win.x1 - src.win.x0) * layout.unitX, height: (src.win.y1 - src.win.y0) * layout.unitY,
       preserveAspectRatio: "none", opacity: f.opacity ?? src.opacity ?? 1, class: "ca-graph-fill" }, L);
+    // a shadow is the same picture carried by the move's map (x, y) → (Ax + By + E, Cx + Dy + F),
+    // written as the screen's own matrix (the screen flips y and may scale x and y differently)
+    if (f.shadowOf) {
+      const m = f.m || { A: 1, B: 0, C: 0, D: 1, E: f.dx || 0, F: f.dy || 0 };
+      const ux = layout.unitX, uy = layout.unitY, ox = layout.ox, oy = layout.oy;
+      const a = m.A, c = (-m.B * ux) / uy, b = (-m.C * uy) / ux, d = m.D;
+      const e = ox - a * ox + (m.B * ux / uy) * oy + ux * m.E;
+      const g = oy + (m.C * uy / ux) * ox - d * oy - uy * m.F;
+      img.setAttribute("transform", `matrix(${a} ${b} ${c} ${d} ${e} ${g})`);
+    }
   }
 
   for (const it of items) {
@@ -604,7 +618,7 @@ const wallCache = new Map();    // window key → { items, wall }
 function walls(win) {
   const key = [win.x0, win.x1, win.y0, win.y1, win.w, win.h].join(",");
   const c = wallCache.get(key);
-  if (c && c.items === items) return c.wall;
+  if (c && c.items === wallsId()) return c.wall;
   const { polys, segs } = curvesIn(win);
   const cv = document.createElement("canvas");
   cv.width = win.w; cv.height = win.h;
@@ -622,7 +636,7 @@ function walls(win) {
   const wall = new Uint8Array(win.w * win.h);
   for (let i = 0; i < wall.length; i++) wall[i] = a[i * 4 + 3] > 40 ? 1 : 0;
   if (wallCache.size > 12) wallCache.clear();
-  wallCache.set(key, { items, wall });
+  wallCache.set(key, { items: wallsId(), wall });
   return wall;
 }
 
@@ -699,7 +713,7 @@ function computeFill(f) {
 function fillImage(f) {
   const sig = JSON.stringify([f.win, f.seeds, f.cuts, f.color]);
   const c = fillCache.get(f.id);
-  if (c && c.items === items && c.sig === sig) return c;
+  if (c && c.items === wallsId() && c.sig === sig) return c;
   const { mask, open } = computeFill(f);
   const [r, g, b] = hexRgb(f.color);
   const cv = document.createElement("canvas");
@@ -715,7 +729,7 @@ function fillImage(f) {
   }
   let url = null;
   if (any) { cx.putImageData(img, 0, 0); url = cv.toDataURL(); }
-  const out = { items, sig, url, mask, open };
+  const out = { items: wallsId(), sig, url, mask, open };
   fillCache.set(f.id, out);
   return out;
 }

@@ -20,7 +20,7 @@ import { analyze, fmtNum } from "./graph-model.js";
 import { setItems, initGraph, initTrace, shapePoints, setFills, fillWindow, probeArea, fillAt } from "./graph.js";
 import { setClickHook } from "./zoom.js";
 import { clientToMath } from "./grid.js";
-import { translateLine } from "./translate.js";
+import { translateLine, transformLine, affineOf, applyAffine } from "./translate.js";
 import { addShape, setCursor, showAll } from "./state.js";
 import { niceStep } from "./scale.js";
 import { preloadMath } from "/utils/components/sticky-math.js";
@@ -94,6 +94,11 @@ function fillButtons() {
 function fillChanged() { pushFills(); save(); fillButtons(); }
 /* one undo history for the fills and the Move bar: a step is the fills AND the lines */
 const snap = () => JSON.stringify({ fills, chosen: chosen && chosen.id, rows: getGraphRows() });
+function pushUndo(text) {
+  fillUndo.push(text);
+  if (fillUndo.length > 60) fillUndo.shift();
+  fillRedo.length = 0;
+}
 function remember() {
   fillUndo.push(snap());
   if (fillUndo.length > 60) fillUndo.shift();
@@ -323,42 +328,60 @@ const ICON = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.4 19.6 12 7 19.6z" fill="var(--accent-success)"/></svg>',
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.4" width="4.2" height="15.2" fill="var(--accent-secondary)"/><rect x="13.8" y="4.4" width="4.2" height="15.2" fill="var(--accent-secondary)"/></svg>',
   eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.4c5 0 8.6 4.4 9.6 6.6-1 2.2-4.6 6.6-9.6 6.6S3.4 14.2 2.4 12C3.4 9.8 7 5.4 12 5.4z" fill="var(--accent-secondary)"/><circle cx="12" cy="12" r="3.6" fill="#fff"/><circle cx="12" cy="12" r="1.8" fill="var(--ink)"/></svg>',
+  bounce: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h15M15 5.5 19 9l-4 3.5M20 15H5M9 11.5 5 15l4 3.5" fill="none" stroke="var(--accent-secondary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  loop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5" fill="none" stroke="var(--accent-secondary)" stroke-width="2.4" stroke-linecap="round"/><path d="M17.6 2.8 17.4 7.6 12.8 7" fill="none" stroke="var(--accent-danger)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  once: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h13M12 8l4 4-4 4" fill="none" stroke="var(--accent-secondary)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="18" y="6" width="2.6" height="12" fill="var(--accent-danger)"/></svg>',
+  stepFwd: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5.5 15 12 5 18.5z" fill="var(--accent-success)"/><rect x="16" y="5.5" width="3" height="13" fill="var(--accent-secondary)"/></svg>',
+  stepBack: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5.5 9 12l10 6.5z" fill="var(--accent-success)"/><rect x="5" y="5.5" width="3" height="13" fill="var(--accent-secondary)"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12a7 7 0 1 0 2.1-5" fill="none" stroke="var(--accent-secondary)" stroke-width="2.4" stroke-linecap="round"/><path d="M6.4 2.8 6.6 7.6 11.2 7" fill="none" stroke="var(--accent-danger)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   shape: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 20 7.6v7.2L12 21.2 4 14.8V7.6z" fill="var(--accent-secondary)"/><circle cx="12" cy="2.8" r="2.2" fill="var(--accent-danger)"/><circle cx="20" cy="7.6" r="2" fill="var(--accent-primary)"/><circle cx="4" cy="7.6" r="2" fill="var(--accent-primary)"/></svg>',
 };
 
-/* ── MOVE: duplicate and translate a drawing made of equations ─────────────
-   Tick the lines (and tap the fills) that make one drawing, then move it by
-   (Δx, Δy) — as a copy, or the drawing itself. The lines are rewritten by
-   translate.js (y = f(x − Δx) + Δy …), the fills' tap points and windows move
-   with them, so the result is still equations, still editable, and its fill
-   (holes and all) comes along without painting it again. The preview is live
-   while the sliders move; Play animates it from (0, 0); Apply commits it, once. */
+/* ── MOVE: duplicate and transform a drawing made of equations ─────────────
+   Tick the lines (and tap the fills) that make one drawing, then move it — slide
+   by (Δx, Δy), rotate about a point, reflect in a line or a point, or dilate
+   from a centre — as a copy, or the drawing itself. The lines are rewritten by
+   translate.js (y = f(x − Δx) + Δy for a slide; the inverse map put in place of
+   x and y for the rest), the fills' tap points and windows go through the same
+   map, so the result is still equations, still editable, and its fill (holes and
+   all) comes along without painting it again. The preview is live while the
+   controls move; Play animates it from "not moved"; Apply commits it, once. */
 
 let moveOn = false;
 let dup = true;                 // a copy (true) or the drawing itself (false)
+let mkind = "translate";        // translate | rotate | reflect | dilate
+const mp = { dx: 0, dy: 0, angle: 0, cx: 0, cy: 0, k: 1, mirror: "x=c", c: 0 };
 const pick = new Set();         // row ids
 const pickFills = new Set();    // fill ids
-let tx = 0, ty = 0;             // the displacement asked for
-let cx = 0, cy = 0;             // the displacement shown now (the animation runs cx → tx)
-let animT = 1, animRaf = 0;
+let animT = 1, animRaf = 0;     // how far along the shown move is (1 = all the way)
 const PREV = 1e6;               // preview rows' ids
 const STILL = new Set(["slider", "constant", "value", "truth", "empty", "error"]);
 
+const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+const nowMap = () => affineOf(mkind, mp, ease(animT));
+const isNone = (m) => [m.A - 1, m.B, m.C, m.D - 1, m.E, m.F].every((v) => Math.abs(v) < 1e-12);
 const moveMsg = (t) => { const m = $("#eq-movemsg"); if (m) m.textContent = t; };
 const movable = (r) => (r.src.trim() || r.table) && !STILL.has((analysis.results.get(r.id) || {}).kind);
 
+/** A line moved: a slide keeps the tidy y = f(x − Δx) + Δy form, the rest go through the map. */
+function moveLine(src, t) {
+  if (mkind === "translate") { const e = ease(t); return translateLine(src, mp.dx * e, mp.dy * e); }
+  return transformLine(src, affineOf(mkind, mp, ease(t)));
+}
+
 function previewRows() {
-  if (!moveOn || (!cx && !cy)) return [];
+  if (!moveOn || isNone(nowMap())) return [];
   return rows.filter((r) => pick.has(r.id) && movable(r)).map((r) => {
-    const t = translateLine(r.src, cx, cy);
+    const t = moveLine(r.src, animT);
     return { id: PREV + r.id, src: t.src, color: r.color, style: r.style, width: r.width, label: r.label, opacity: r.opacity, skip: t.skip };
   }).filter((p) => !p.skip);
 }
 
 function displayFills() {
-  if (!moveOn || (!cx && !cy) || !pickFills.size) return fills;
+  const m = nowMap();
+  if (!moveOn || isNone(m) || !pickFills.size) return fills;
   const out = fills.map((f) => (pickFills.has(f.id) && !dup ? { ...f, hidden: true } : f));
-  for (const f of fills) if (pickFills.has(f.id)) out.push({ id: `s${f.id}`, shadowOf: f, dx: cx, dy: cy });
+  for (const f of fills) if (pickFills.has(f.id)) out.push({ id: `s${f.id}`, shadowOf: f, m });
   return out;
 }
 function pushFills() { setFills(displayFills()); }
@@ -371,13 +394,32 @@ function paintPickCount() {
 }
 
 const fmtIn = (v) => String(Number(Number(v).toFixed(6)));
+/* the inputs show the move as it is NOW: during Play they count along */
 function paintMoveInputs() {
-  const span = Math.max(20, Math.ceil(Math.max(Math.abs(tx), Math.abs(ty)) * 1.2));
-  for (const [axis, v] of [["x", cx], ["y", cy]]) {
-    const r = $(`#eq-move-${axis}r`), n = $(`#eq-move-${axis}n`);
-    if (r) { r.min = -span; r.max = span; if (document.activeElement !== r) r.value = v; r.style.setProperty("--p", `${((v + span) / (2 * span)) * 100}%`); }
-    if (n && document.activeElement !== n) n.value = fmtIn(v);
-  }
+  const e = ease(animT);
+  const shown = {
+    dx: mp.dx * (mkind === "translate" ? e : 1), dy: mp.dy * (mkind === "translate" ? e : 1),
+    angle: mp.angle * (mkind === "rotate" ? e : 1), k: mkind === "dilate" ? 1 + (mp.k - 1) * e : mp.k,
+    cx: mp.cx, cy: mp.cy, c: mp.c,
+  };
+  const SPAN = { dx: Math.max(20, Math.ceil(Math.abs(mp.dx) * 1.2)), dy: Math.max(20, Math.ceil(Math.abs(mp.dy) * 1.2)), angle: 360, k: Math.max(4, Math.ceil(Math.abs(mp.k) * 1.2)) };
+  $("#eq-movebar")?.querySelectorAll("[data-mv]").forEach((inp) => {
+    const key = inp.dataset.mv, v = shown[key];
+    if (v == null) return;
+    if (inp.type === "range") {
+      const span = SPAN[key] || 20;
+      inp.min = -span; inp.max = span;
+      if (document.activeElement !== inp) inp.value = v;
+      inp.style.setProperty("--p", `${((v + span) / (2 * span)) * 100}%`);
+    } else if (document.activeElement !== inp) inp.value = fmtIn(v);
+  });
+  $("#eq-movebar")?.querySelectorAll("[data-mkpanel]").forEach((pn) => { pn.hidden = !pn.dataset.mkpanel.split(" ").includes(mkind); });
+  // the centre is for rotating, enlarging, or reflecting in a POINT
+  const cr = $("#eq-movebar .ca-eq-centrerow");
+  if (cr && mkind === "reflect" && mp.mirror !== "point") cr.hidden = true;
+  const mir = $("#eq-move-mirror");
+  if (mir && document.activeElement !== mir) mir.value = mp.mirror;
+  $("#eq-movebar")?.querySelectorAll("[data-mirrorneeds]").forEach((pn) => { pn.hidden = mkind !== "reflect" || !pn.dataset.mirrorneeds.split(" ").includes(mp.mirror); });
   const play = $("#eq-move-play");
   if (play) {
     const on = !!animRaf;
@@ -389,89 +431,143 @@ function paintMoveInputs() {
 
 function stopAnim() { cancelAnimationFrame(animRaf); animRaf = 0; }
 function playMove(fromStart = false) {
-  if (!tx && !ty) { moveMsg("Choose how far to move it first: the Δx and Δy sliders."); return; }
+  if (isNone(affineOf(mkind, mp, 1))) { moveMsg("Choose the move first: how far, what angle, which mirror or what scale."); return; }
   if (animRaf) { stopAnim(); paintMoveInputs(); return; }       // pause
   if (fromStart || animT >= 1) animT = 0;
-  // the readouts count along with the move, so a box being typed in lets go first
-  if (document.activeElement?.closest?.(".ca-eq-axis")) document.activeElement.blur();
+  if (document.activeElement?.closest?.("#eq-movebar")) document.activeElement.blur();
   let last = performance.now();
-  const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
   const tick = (now) => {
     animT = Math.min(1, animT + (now - last) / 1600);
     last = now;
-    const e = ease(animT);
-    cx = tx * e; cy = ty * e;
     refresh();
     paintMoveInputs();
-    if (animT < 1) animRaf = requestAnimationFrame(tick);
-    else { animRaf = 0; cx = tx; cy = ty; refresh(); paintMoveInputs(); }
+    animRaf = animT < 1 ? requestAnimationFrame(tick) : 0;
+    if (!animRaf) paintMoveInputs();
   };
   animRaf = requestAnimationFrame(tick);
   paintMoveInputs();
 }
 
-function setOffset(axis, v) {
-  if (!isFinite(v)) return;
+function setParam(key, v) {
+  if (key !== "mirror" && !isFinite(v)) return;
   stopAnim();
   animT = 1;
-  if (axis === "x") { tx = cx = v; } else { ty = cy = v; }
+  mp[key] = v;
   refresh();
   paintMoveInputs();
 }
 
-function shiftFill(f, dx, dy) {
-  f.win = { ...f.win, x0: f.win.x0 + dx, x1: f.win.x1 + dx, y0: f.win.y0 + dy, y1: f.win.y1 + dy };
-  f.seeds = (f.seeds || []).map(([x, y]) => [x + dx, y + dy]);
-  f.cuts = (f.cuts || []).map(([x, y]) => [x + dx, y + dy]);
+/** A fill carried by the map: its tap points, and a window around where its old one lands. */
+function moveFill(f, m) {
+  const corners = [[f.win.x0, f.win.y0], [f.win.x1, f.win.y0], [f.win.x0, f.win.y1], [f.win.x1, f.win.y1]].map(([x, y]) => applyAffine(m, x, y));
+  const xs = corners.map((c) => c[0]), ys = corners.map((c) => c[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const ppx = f.win.w / (f.win.x1 - f.win.x0), ppy = f.win.h / (f.win.y1 - f.win.y0);
+  let w = (x1 - x0) * ppx, h = (y1 - y0) * ppy;
+  const k = Math.min(1, Math.sqrt(1600000 / Math.max(1, w * h)));
+  w = Math.max(50, Math.round(w * k)); h = Math.max(50, Math.round(h * k));
+  f.win = { x0, x1, y0, y1, w, h };
+  f.seeds = (f.seeds || []).map(([x, y]) => applyAffine(m, x, y));
+  f.cuts = (f.cuts || []).map(([x, y]) => applyAffine(m, x, y));
   return f;
 }
 
+const KIND_WORD = { translate: "Moved", rotate: "Rotated", reflect: "Reflected", dilate: "Enlarged" };
 function applyMove() {
+  const btn = $("#eq-move-apply");
+  if (btn?.dataset.busy) return;                 // one Apply at a time: it commits once
+  if (performance.now() - appliedAt < 900) return;   // a double click: the first one did it
   stopAnim();
+  if (btn) { btn.dataset.busy = "1"; btn.disabled = true; }
+  moveMsg("Working…");
+  // let "Working…" reach the screen before the work starts
+  requestAnimationFrame(() => setTimeout(() => {
+    try { commitMove(); }
+    catch (err) {
+      console.error("Move: Apply failed", err);
+      moveMsg(`That move could not be applied (${err && err.message ? err.message : err}). Nothing was changed.`);
+    } finally {
+      if (btn) { delete btn.dataset.busy; btn.disabled = false; }
+    }
+  }, 0));
+}
+
+let appliedAt = 0;
+function commitMove() {
+  const m = affineOf(mkind, mp, 1);
   const picked = rows.filter((r) => pick.has(r.id) && movable(r));
   if (!picked.length && !pickFills.size) { moveMsg("Tick the lines of the drawing first (and tap its fills on the graph)."); return; }
-  if (!tx && !ty) { moveMsg("Choose how far to move it first: the Δx and Δy sliders."); return; }
-  remember();
-  const polar = [];
+  if (isNone(m)) { moveMsg("Choose the move first: how far, what angle, which mirror or what scale."); return; }
+  if (mkind === "dilate" && Math.abs(mp.k) < 1e-9) { moveMsg("A scale of 0 squashes the drawing to a point: choose another scale."); return; }
+  // work everything out first; nothing changes until all of it is ready
+  const before = snap();
+  const left = [];
   if (dup) {
     const copies = [];
     for (const r of picked) {
-      const t = translateLine(r.src, tx, ty);
-      if (t.skip) { polar.push(r); continue; }
+      const t = moveLine(r.src, 1);
+      if (t.skip) { left.push(r); continue; }
       copies.push(newRow(t.src, { color: r.color, style: r.style, width: r.width, label: r.label, ...(r.opacity != null ? { opacity: r.opacity } : {}) }));
     }
+    const made = [...pickFills].map((id) => fills.find((f) => f.id === id)).filter(Boolean)
+      .map((f) => moveFill({ ...JSON.parse(JSON.stringify(f)), id: ++fid }, m));
+    if (!copies.length && !made.length) { moveMsg("Nothing in the selection can be moved this way."); return; }
+    pushUndo(before);
     const at = picked.length ? Math.max(...picked.map((r) => rows.indexOf(r))) + 1 : rows.length - 1;
     rows.splice(at, 0, ...copies);
-    const made = [...pickFills].map((id) => fills.find((f) => f.id === id)).filter(Boolean)
-      .map((f) => shiftFill({ ...JSON.parse(JSON.stringify(f)), id: ++fid }, tx, ty));
     fills.push(...made);
+    // only the new lines are built: the rest of the list is left alone
+    const after = rows[at - 1] ? liOf(rows[at - 1]) : null;
+    let ref = after;
+    for (const c of copies) {
+      const li = rowEl(c);
+      if (ref) ref.after(li); else listEl.prepend(li);
+      ref = li;
+    }
     // the copy is now the chosen drawing: Apply again moves another step along
     pick.clear(); copies.forEach((c) => pick.add(c.id));
     pickFills.clear(); made.forEach((f) => pickFills.add(f.id));
   } else {
-    for (const r of picked) {
-      const t = translateLine(r.src, tx, ty);
-      if (t.skip) { polar.push(r); continue; }
+    const moved = picked.map((r) => [r, moveLine(r.src, 1)]);
+    pushUndo(before);
+    for (const [r, t] of moved) {
+      if (t.skip) { left.push(r); continue; }
+      const wasTable = !!r.table;
       r.src = t.src;
       delete r.table;
+      if (wasTable) liOf(r)?.replaceWith(rowEl(r)); else showSrc(r);
     }
-    for (const f of fills) if (pickFills.has(f.id)) shiftFill(f, tx, ty);
+    for (const f of fills) if (pickFills.has(f.id)) moveFill(f, m);
   }
-  if (!rows.length || rows[rows.length - 1].src.trim() || rows[rows.length - 1].table) rows.push(newRow());
-  const what = `${dup ? "Copied and moved" : "Moved"} by (${fmtIn(tx)}, ${fmtIn(ty)}).`;
-  tx = ty = cx = cy = 0; animT = 1;
-  renderList();
+  if (!rows.length || rows[rows.length - 1].src.trim() || rows[rows.length - 1].table) {
+    const blank = newRow();
+    rows.push(blank);
+    listEl.appendChild(rowEl(blank));
+  }
+  appliedAt = performance.now();
+  const what = `${dup ? "Copied and " + KIND_WORD[mkind].toLowerCase() : KIND_WORD[mkind]}.`;
+  if (mkind === "translate") { mp.dx = mp.dy = 0; }
+  animT = 1;
   refresh();
   save();
   fillButtons();
   paintMoveInputs();
   paintPickCount();
-  moveMsg(polar.length ? `${what} ${polar.length} polar line${polar.length > 1 ? "s" : ""} (r = …) cannot be moved this way and stayed put.` : `${what} Undo puts it back.`);
+  moveMsg(left.length ? `${what} ${left.length} polar line${left.length > 1 ? "s" : ""} (r = …) cannot be moved this way and stayed put.` : `${what} Undo puts it back.`);
 }
 
 function onMoveTap(e) {
   const m = clientToMath(e.clientX, e.clientY);
   if (!m) return;
+  // "Pick the centre / mirror on the graph" is waiting for this tap
+  if (pickingPoint) {
+    const r6p = (v) => Number(v.toFixed(2));
+    if (pickingPoint === "c") setParam("c", r6p(mp.mirror === "y=c" ? m.y : m.x));
+    else { mp.cx = r6p(m.x); setParam("cy", r6p(m.y)); }
+    pickingPoint = null;
+    moveMsg(`Centre set to (${fmtIn(mp.cx)}, ${fmtIn(mp.cy)}).`);
+    return;
+  }
   const f = fillAt(m.x, m.y);
   if (!f) { moveMsg("No fill there. Tap a painted area to take it along, or tick lines in the list."); return; }
   if (pickFills.has(f.id)) pickFills.delete(f.id); else pickFills.add(f.id);
@@ -479,12 +575,14 @@ function onMoveTap(e) {
   refresh();
   moveMsg(pickFills.has(f.id) ? "That fill comes along." : "That fill stays behind.");
 }
+let pickingPoint = null;
 
 function setMoveOn(on) {
   if (on && fillOn) setFillOn(false);
   moveOn = on;
   stopAnim();
-  if (!on) { cx = cy = 0; tx = ty = 0; animT = 1; }
+  animT = 1;
+  if (!on) { mp.dx = mp.dy = 0; pickingPoint = null; }
   const bar = $("#eq-movebar"), btn = $("#eq-move");
   if (bar) bar.hidden = !on;
   btn?.classList.toggle("is-active", on);
@@ -493,7 +591,7 @@ function setMoveOn(on) {
   setClickHook(on ? onMoveTap : null);
   if (on) {
     dock.classList.remove("is-folded");
-    moveMsg("Tick the lines of the drawing, tap its fills on the graph, then choose Δx and Δy.");
+    moveMsg("Tick the lines of the drawing, tap its fills on the graph, then choose the move.");
   }
   paintMoveInputs();
   paintPickCount();
@@ -507,20 +605,42 @@ const MOVE_ICON = {
 
 function initMove() {
   $("#eq-move")?.addEventListener("click", () => setMoveOn(!moveOn));
-  $("#eq-movebar .ca-eq-movemodes")?.addEventListener("click", (e) => {
+  const bar = $("#eq-movebar");
+  bar?.querySelector(".ca-eq-movemodes")?.addEventListener("click", (e) => {
     const b = e.target.closest("[data-mm]");
     if (!b) return;
     dup = b.dataset.mm === "copy";
     b.parentElement.querySelectorAll("[data-mm]").forEach((x) => x.classList.toggle("is-active", x === b));
     refresh();
   });
-  for (const axis of ["x", "y"]) {
-    $(`#eq-move-${axis}r`)?.addEventListener("input", (e) => setOffset(axis, parseFloat(e.target.value)));
-    const n = $(`#eq-move-${axis}n`);
-    n?.addEventListener("input", () => { const v = parseFloat(n.value); if (isFinite(v)) setOffset(axis, v); });
-    n?.addEventListener("change", () => paintMoveInputs());
-  }
-  $("#eq-move-reset")?.addEventListener("click", () => { stopAnim(); tx = ty = cx = cy = 0; animT = 1; refresh(); paintMoveInputs(); moveMsg("Back to (0, 0)."); });
+  bar?.querySelector(".ca-eq-movekinds")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mk]");
+    if (!b) return;
+    stopAnim();
+    mkind = b.dataset.mk;
+    animT = 1;
+    b.parentElement.querySelectorAll("[data-mk]").forEach((x) => x.classList.toggle("is-active", x === b));
+    refresh();
+    paintMoveInputs();
+  });
+  bar?.addEventListener("input", (e) => {
+    const inp = e.target.closest("[data-mv]");
+    if (!inp) return;
+    const v = parseFloat(inp.value);
+    if (isFinite(v)) setParam(inp.dataset.mv, v);
+  });
+  bar?.addEventListener("change", (e) => { if (e.target.closest("[data-mv]")) paintMoveInputs(); });
+  $("#eq-move-mirror")?.addEventListener("change", (e) => setParam("mirror", e.target.value));
+  bar?.querySelectorAll("[data-pickpt]").forEach((b) => b.addEventListener("click", () => {
+    pickingPoint = b.dataset.pickpt;
+    moveMsg(pickingPoint === "c" ? "Tap the graph where the mirror line goes." : "Tap the graph at the centre.");
+  }));
+  $("#eq-move-reset")?.addEventListener("click", () => {
+    stopAnim();
+    Object.assign(mp, { dx: 0, dy: 0, angle: 0, k: 1 });
+    animT = 1;
+    refresh(); paintMoveInputs(); moveMsg("Back to no move.");
+  });
   $("#eq-move-play")?.addEventListener("click", () => playMove(false));
   $("#eq-move-replay")?.addEventListener("click", () => { stopAnim(); playMove(true); });
   $("#eq-move-apply")?.addEventListener("click", applyMove);
@@ -633,7 +753,9 @@ function refresh() {
     if (res && drawn(res)) plot.push({ id: p.id, color: p.color, style: p.style, width: p.width, hidden: false,
       label: p.label, result: res, selected: false, opacity: p.opacity ?? REGION_OPACITY, preview: true });
   }
-  setItems(plot);
+  // the lines as they are: while this is unchanged the fills need no new flood
+  const key = `${deg ? "d" : "r"}|` + rows.map((r) => `${r.id}:${r.hidden ? 1 : 0}:${r.src}`).join("\n");
+  setItems(plot, key);
   pushFills();
 }
 
@@ -698,6 +820,13 @@ function paintSlider(r, sub, value) {
         <input type="range" class="ca-eq-range-input" aria-label="Value" />
         <input type="text" class="ca-eq-mini" data-sl="max" aria-label="Highest" />
         <input type="text" class="ca-eq-mini ca-eq-step" data-sl="step" aria-label="Step" title="Step: how far one move of the slider goes (empty = automatic)" placeholder="step" />
+      </div>
+      <div class="ca-eq-slplay">
+        <button type="button" class="ca-eq-slbtn" data-slact="mode" aria-label="Play mode"></button>
+        <button type="button" class="ca-eq-slbtn ca-eq-slspeed" data-slact="speed" aria-label="Speed"></button>
+        <button type="button" class="ca-eq-slbtn" data-slact="stepback" aria-label="One step back" data-tip="One step back">${ICON.stepBack}</button>
+        <button type="button" class="ca-eq-slbtn" data-slact="stepfwd" aria-label="One step on" data-tip="One step on">${ICON.stepFwd}</button>
+        <button type="button" class="ca-eq-slbtn" data-slact="reset" aria-label="Back to the start value" data-tip="Back to where Play started">${ICON.reset}</button>
       </div>`;
   }
   const range = $(".ca-eq-range-input", sub);
@@ -709,6 +838,12 @@ function paintSlider(r, sub, value) {
   const st = $('[data-sl="step"]', sub);
   if (document.activeElement !== st) st.value = s.step > 0 ? s.step : "";
   paintTrack(range);
+  // playback mode and speed, shown on their keys
+  const MODE = { bounce: ["Back and forth", ICON.bounce], loop: ["Round and round: back to the start each time", ICON.loop], once: ["Once, then stop", ICON.once] };
+  const mode = s.mode || "bounce", speed = s.speed || 1;
+  const mk = $('[data-slact="mode"]', sub), sk = $('[data-slact="speed"]', sub);
+  if (mk && mk.dataset.mode !== mode) { mk.dataset.mode = mode; mk.innerHTML = MODE[mode][1]; mk.setAttribute("data-tip", `Play: ${MODE[mode][0]}`); mk.setAttribute("aria-label", `Play mode: ${MODE[mode][0]}`); }
+  if (sk && sk.dataset.speed !== String(speed)) { sk.dataset.speed = String(speed); sk.textContent = `${speed === 0.5 ? "½" : speed}×`; sk.setAttribute("data-tip", "Speed"); }
   // only when it changes: rebuilding the icon every frame swallows the click
   const btn = $(".ca-eq-play", sub);
   const playing = anim.has(r.id) ? "1" : "0";
@@ -744,8 +879,19 @@ function setSliderValue(r, v) {
 
 /* ── slider play ─────────────────────────────────────────────────────────── */
 
+/* Play a slider. Modes: bounce (back and forth), loop (back to the start each time), once
+   (to the top, then stop). Speed ×½ … ×4. Several sliders can play at once; the value it
+   started from is kept, so Reset puts it back. One playing slider is not an undo step. */
+const startValue = new Map();   // row id → value when Play was pressed
 function play(r) {
   if (anim.has(r.id)) { stop(r.id); refresh(); save(); return; }
+  const s0 = r.slider || {};
+  const res0 = analysis.results.get(r.id);
+  if (res0 && res0.kind === "slider") {
+    startValue.set(r.id, res0.value);
+    // once / loop from the top start again from the bottom
+    if ((s0.mode === "once" || s0.mode === "loop") && res0.value >= s0.max) setSliderValue(r, s0.min);
+  }
   const a = { dir: 1, last: performance.now(), raf: 0 };
   anim.set(r.id, a);
   const tick = (now) => {
@@ -753,10 +899,15 @@ function play(r) {
     if (!res || res.kind !== "slider") { stop(r.id); return; }
     const s = r.slider;
     const span = s.max - s.min;
-    let v = res.value + a.dir * span * ((now - a.last) / 4000);
+    let v = res.value + a.dir * span * ((now - a.last) / 4000) * (s.speed || 1);
     a.last = now;
-    if (v >= s.max) { v = s.max; a.dir = -1; }
-    if (v <= s.min) { v = s.min; a.dir = 1; }
+    const mode = s.mode || "bounce";
+    if (v >= s.max) {
+      if (mode === "once") { setSliderValue(r, s.max); stop(r.id); refresh(); save(); return; }
+      if (mode === "loop") v = s.min;
+      else { v = s.max; a.dir = -1; }
+    }
+    if (v <= s.min && a.dir < 0) { v = s.min; a.dir = 1; }
     setSliderValue(r, onStep(s, v));
     a.raf = requestAnimationFrame(tick);
   };
@@ -1040,6 +1191,22 @@ function wire() {
     if (t.closest(".ca-eq-dot")) { select(r); openStyle(r); return; }
     if (t.closest(".ca-eq-del")) { deleteRow(r); return; }
     if (t.closest(".ca-eq-play")) { play(r); return; }
+    const sa = t.closest("[data-slact]");
+    if (sa && r.slider) {
+      const s = r.slider, res = analysis.results.get(r.id), act = sa.dataset.slact;
+      if (act === "mode") s.mode = { bounce: "loop", loop: "once", once: "bounce" }[s.mode || "bounce"];
+      else if (act === "speed") s.speed = { 0.5: 1, 1: 2, 2: 4, 4: 0.5 }[s.speed || 1];
+      else if (res && res.kind === "slider" && (act === "stepfwd" || act === "stepback")) {
+        stop(r.id);
+        setSliderValue(r, onStep(s, Math.min(s.max, Math.max(s.min, res.value + (act === "stepfwd" ? 1 : -1) * sliderStep(s)))));
+      } else if (act === "reset") {
+        stop(r.id);
+        setSliderValue(r, startValue.has(r.id) ? startValue.get(r.id) : s.min);
+      }
+      refresh();
+      save();
+      return;
+    }
     const chip = t.closest(".ca-eq-chip");
     if (chip) {
       const n = insertAfter(r, `${chip.dataset.add} = 1`);

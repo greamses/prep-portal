@@ -159,3 +159,113 @@ export function translateLine(src, dx, dy) {
   // anything else: F(x − Δx, y − Δy)
   return { src: substitute(main, map) + tail };
 }
+
+/* ── any affine move: rotate, reflect, dilate (and translate) ─────────────────
+   A move is the map  (x, y) → (A·x + B·y + E,  C·x + D·y + F).  An equation is moved by
+   putting the INVERSE map in place of x and y (a point is on the new curve when the point
+   it came from was on the old one), so every kind of line — explicit, implicit, a region,
+   and the {…} restrictions too, which are tested point by point — moves the same way.
+   `t` (0 … 1) is how far along the move is, for the Play animation: at 0 nothing moves. */
+
+const tidy = (v) => (Math.abs(v) < 1e-12 ? 0 : Math.abs(v - 1) < 1e-12 ? 1 : Math.abs(v + 1) < 1e-12 ? -1 : Number(v.toPrecision(9)));
+
+/** The map for a move of `kind` with parameters `p`, a fraction `t` of the way along. */
+export function affineOf(kind, p, t = 1) {
+  const a = +p.cx || 0, b = +p.cy || 0;
+  if (kind === "rotate" || (kind === "reflect" && p.mirror === "point")) {
+    const deg = kind === "rotate" ? (+p.angle || 0) * t : 180 * t;
+    const th = (deg * Math.PI) / 180, c = Math.cos(th), s = Math.sin(th);
+    return { A: c, B: -s, C: s, D: c, E: a - c * a + s * b, F: b - s * a - c * b };
+  }
+  if (kind === "dilate") {
+    const k = 1 + ((p.k ?? 1) - 1) * t;
+    return { A: k, B: 0, C: 0, D: k, E: a * (1 - k), F: b * (1 - k) };
+  }
+  if (kind === "reflect") {
+    const f = 1 - 2 * t, c = +p.c || 0;                       // folds across the mirror as t runs 0 → 1
+    if (p.mirror === "y=c") return { A: 1, B: 0, C: 0, D: f, E: 0, F: c * (1 - f) };
+    if (p.mirror === "y=x") return { A: 1 - t, B: t, C: t, D: 1 - t, E: 0, F: 0 };
+    if (p.mirror === "y=-x") return { A: 1 - t, B: -t, C: -t, D: 1 - t, E: 0, F: 0 };
+    return { A: f, B: 0, C: 0, D: 1, E: c * (1 - f), F: 0 };   // x = c
+  }
+  return { A: 1, B: 0, C: 0, D: 1, E: (+p.dx || 0) * t, F: (+p.dy || 0) * t };
+}
+
+/** The map that undoes `m` (null when it squashes the plane flat). */
+export function invertAffine(m) {
+  const det = m.A * m.D - m.B * m.C;
+  if (Math.abs(det) < 1e-12) return null;
+  const A = m.D / det, B = -m.B / det, C = -m.C / det, D = m.A / det;
+  return { A, B, C, D, E: -(A * m.E + B * m.F), F: -(C * m.E + D * m.F) };
+}
+
+/** a·x + b·y + e, written tidily ("x", "-y + 3", "0.866x + 0.5y - 1.2") */
+function linear(a, b, e) {
+  const terms = [];
+  const term = (k, v) => {
+    k = tidy(k);
+    if (k === 0) return;
+    const sign = k < 0 ? "-" : "+";
+    const mag = Math.abs(k);
+    terms.push([sign, v ? (mag === 1 ? v : `${fmt(mag)}${v}`) : fmt(mag)]);
+  };
+  term(a, "x"); term(b, "y"); term(e, "");
+  if (!terms.length) return "0";
+  return terms.map(([s, t], i) => (i === 0 ? (s === "-" ? `-${t}` : t) : ` ${s} ${t}`)).join("");
+}
+
+export const applyAffine = (m, x, y) => [m.A * x + m.B * y + m.E, m.C * x + m.D * y + m.F];
+const isIdentity = (m) => [m.A - 1, m.B, m.C, m.D - 1, m.E, m.F].every((v) => Math.abs(v) < 1e-12);
+
+/**
+ * The line moved by the map `m`.
+ *   → { src }                 the moved line
+ *   → { src, skip: "polar" }  r = … cannot be written this way, left as it was
+ *   → { src, skip: "flat" }   a move that squashes the plane (scale 0)
+ */
+export function transformLine(src, m) {
+  const text = String(src || "");
+  if (!text.trim() || isIdentity(m)) return { src: text };
+  if (/^\s*r\s*=/.test(text)) return { src: text, skip: "polar" };
+  const inv = invertAffine(m);
+  if (!inv) return { src: text, skip: "flat" };
+
+  // a list of points, or a parametric pair: each (a, b) is carried forward by the map
+  const { main, blocks } = splitRestrictions(text);
+  if (/^\s*\(/.test(main) && !/[=<>≤≥]/.test(main)) {
+    const tuples = splitTop(main);
+    const num = (t) => new RegExp(`^${NUM}$`).test(t.trim());
+    const moved = tuples.map((tp) => {
+      const mm = /^\s*\((.*)\)\s*$/.exec(tp);
+      if (!mm) return null;
+      const ab = splitTop(mm[1]);
+      if (ab.length !== 2) return null;
+      if (num(ab[0]) && num(ab[1])) {
+        const [x, y] = applyAffine(m, parseFloat(ab[0].replace(/\s/g, "")), parseFloat(ab[1].replace(/\s/g, "")));
+        return `(${fmt(tidy(x))}, ${fmt(tidy(y))})`;
+      }
+      const X = `(${ab[0].trim()})`, Y = `(${ab[1].trim()})`;
+      const part = (a, b, e) => {
+        const bits = [];
+        if (tidy(a)) bits.push(tidy(a) === 1 ? X : tidy(a) === -1 ? `-${X}` : `${fmt(tidy(a))}${X}`);
+        if (tidy(b)) bits.push(tidy(b) === 1 ? Y : tidy(b) === -1 ? `-${Y}` : `${fmt(tidy(b))}${Y}`);
+        let s = bits.join(" + ").replace(/\+ -/g, "- ") || "0";
+        if (tidy(e)) s += plus(tidy(e));
+        return s;
+      };
+      return `(${part(m.A, m.B, m.E)}, ${part(m.C, m.D, m.F)})`;
+    });
+    if (moved.every(Boolean)) {
+      const tail = blocks.length ? blocks.map((bk) => ` {${substitute(bk, { x: `(${linear(inv.A, inv.B, inv.E)})`, y: `(${linear(inv.C, inv.D, inv.F)})` })}}`).join("") : "";
+      return { src: moved.join(", ") + tail };
+    }
+  }
+
+  const X = linear(inv.A, inv.B, inv.E), Y = linear(inv.C, inv.D, inv.F);
+  const map = {};
+  if (X !== "x") map.x = /^-?[a-z]$/.test(X) ? X : `(${X})`;
+  if (Y !== "y") map.y = /^-?[a-z]$/.test(Y) ? Y : `(${Y})`;
+  // "-x" in place of x inside x^2 must stay bracketed
+  for (const k of Object.keys(map)) if (map[k].startsWith("-")) map[k] = `(${map[k]})`;
+  return { src: substitute(text, map) };
+}

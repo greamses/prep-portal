@@ -288,8 +288,47 @@
                 <button type="button" id="eq-move-all" class="ca-eq-movelink" data-tip="Choose every line and fill">All</button>
                 <button type="button" id="eq-move-none" class="ca-eq-movelink" data-tip="Choose nothing">None</button>
               </div>
-              <label class="ca-eq-axis"><span>Δx</span><input type="range" id="eq-move-xr" min="-20" max="20" step="0.01" value="0" aria-label="Move across, Δx" /><input type="number" id="eq-move-xn" step="any" value="0" aria-label="Δx, exactly" /></label>
-              <label class="ca-eq-axis"><span>Δy</span><input type="range" id="eq-move-yr" min="-20" max="20" step="0.01" value="0" aria-label="Move up, Δy" /><input type="number" id="eq-move-yn" step="any" value="0" aria-label="Δy, exactly" /></label>
+              <div class="ca-tool-group ca-eq-movekinds" role="group" aria-label="Which move">
+                <button type="button" data-mk="translate" class="is-active" aria-label="Slide" data-tip="Slide by Δx, Δy">
+                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="2.5" y="8" width="8" height="8" fill="var(--accent-secondary)"/><path d="M11 12h10M18 9l3 3-3 3" fill="none" stroke="var(--accent-danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" data-mk="rotate" aria-label="Rotate" data-tip="Rotate about a centre">
+                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.4 5" fill="none" stroke="var(--accent-secondary)" stroke-width="2.4" stroke-linecap="round"/><path d="M2.6 4.6 4.8 10l5.2-2.6" fill="none" stroke="var(--accent-danger)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="12" r="2" fill="var(--ink)"/></svg>
+                </button>
+                <button type="button" data-mk="reflect" aria-label="Reflect" data-tip="Reflect in a line or a point">
+                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M3 18 9.5 6v12z" fill="var(--accent-secondary)"/><path d="M21 18 14.5 6v12z" fill="none" stroke="var(--accent-secondary)" stroke-width="1.8" stroke-dasharray="2.5 2"/><path d="M12 3v18" stroke="var(--accent-danger)" stroke-width="2" stroke-dasharray="3 2"/></svg>
+                </button>
+                <button type="button" data-mk="dilate" aria-label="Dilate" data-tip="Enlarge or shrink from a centre">
+                  <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="3" y="11" width="7" height="7" fill="var(--accent-secondary)"/><rect x="3" y="4" width="17" height="14" fill="none" stroke="var(--accent-primary)" stroke-width="2"/><path d="M10 11l6-5" stroke="var(--accent-danger)" stroke-width="2" stroke-linecap="round"/></svg>
+                </button>
+              </div>
+              <div data-mkpanel="translate">
+                <label class="ca-eq-axis"><span>Δx</span><input type="range" id="eq-move-xr" data-mv="dx" min="-20" max="20" step="0.01" value="0" aria-label="Move across, Δx" /><input type="number" id="eq-move-xn" data-mv="dx" step="any" value="0" aria-label="Δx, exactly" /></label>
+                <label class="ca-eq-axis"><span>Δy</span><input type="range" id="eq-move-yr" data-mv="dy" min="-20" max="20" step="0.01" value="0" aria-label="Move up, Δy" /><input type="number" id="eq-move-yn" data-mv="dy" step="any" value="0" aria-label="Δy, exactly" /></label>
+              </div>
+              <div data-mkpanel="rotate" hidden>
+                <label class="ca-eq-axis"><span>θ°</span><input type="range" data-mv="angle" min="-360" max="360" step="0.5" value="0" aria-label="Angle, degrees anticlockwise" /><input type="number" id="eq-move-angle" data-mv="angle" step="any" value="0" aria-label="Angle in degrees, exactly" /></label>
+              </div>
+              <div data-mkpanel="dilate" hidden>
+                <label class="ca-eq-axis"><span>k</span><input type="range" data-mv="k" min="-4" max="4" step="0.01" value="1" aria-label="Scale factor" /><input type="number" id="eq-move-k" data-mv="k" step="any" value="1" aria-label="Scale factor, exactly" /></label>
+              </div>
+              <div data-mkpanel="reflect" hidden class="ca-eq-moverow">
+                <label class="ca-eq-mirror"><span>in</span>
+                  <select id="eq-move-mirror" aria-label="Mirror">
+                    <option value="x=c">the line x = c</option>
+                    <option value="y=c">the line y = c</option>
+                    <option value="y=x">the line y = x</option>
+                    <option value="y=-x">the line y = −x</option>
+                    <option value="point">a point</option>
+                  </select>
+                </label>
+                <label class="ca-eq-centre" data-mirrorneeds="x=c y=c"><span>c</span><input type="number" id="eq-move-c" data-mv="c" step="any" value="0" aria-label="c, where the mirror line is" /></label>
+                <button type="button" class="ca-eq-pickpt" data-pickpt="c" data-mirrorneeds="x=c y=c" aria-label="Tap the graph to place the mirror" data-tip="Tap the graph to place the mirror"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="12" cy="10" r="6" fill="var(--accent-danger)"/><circle cx="12" cy="10" r="2.2" fill="#fff"/><path d="M12 16v6" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/></svg></button>
+              </div>
+              <div data-mkpanel="rotate dilate reflect" class="ca-eq-moverow ca-eq-centrerow">
+                <label class="ca-eq-centre" data-mirrorneeds-off><span>centre (</span><input type="number" id="eq-move-cx" data-mv="cx" step="any" value="0" aria-label="Centre x" /><span>,</span><input type="number" id="eq-move-cy" data-mv="cy" step="any" value="0" aria-label="Centre y" /><span>)</span></label>
+                <button type="button" class="ca-eq-pickpt" data-pickpt="centre" aria-label="Tap the graph to place the centre" data-tip="Tap the graph to place the centre"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="12" cy="10" r="6" fill="var(--accent-danger)"/><circle cx="12" cy="10" r="2.2" fill="#fff"/><path d="M12 16v6" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/></svg></button>
+              </div>
               <div class="ca-eq-moverow ca-eq-moveacts">
                 <button type="button" id="eq-move-play" aria-label="Play the move" data-tip="Play the move from (0, 0)"></button>
                 <button type="button" id="eq-move-replay" aria-label="Replay" data-tip="Replay from (0, 0)">
