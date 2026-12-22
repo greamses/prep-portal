@@ -115,3 +115,9 @@ No fresh GSC pull (Chrome extension not connected; Search Console API not enable
 - Indexing NOT requested (no Chrome). Request next pass: chemistry-2d, the 8 blog posts, maths/algebra/statistics/word-problems workbooks, pulleys, chemistry.
 - Biggest remaining lever (user decision): a free sample on premium pages.
 Re-check on/after 2027-01-19.
+
+### 2026-12-22 · fresh pull (GSC, last 28 days: ~2026-11-24 → 12-21)
+Totals: 141 clicks · 4.14K impressions · CTR 3.4% · avg position 9.8. Indexed **80** (up from 65), not indexed 575: 442 crawled-not-indexed (438 assets; pages: maths-typing, polygon-angles/index.html, raven, lyrebird), 98 alternate canonical, 15 redirect, 16 discovered-not-indexed (8 blog posts fixed today; english spelling/vocabulary/writing workbooks, chess, crossmath, snakes-ladders, exam-maker, transversals), 2 404, 1 noindex, 1 robots.
+Top pages (28 d, clicks/impr/pos): / 19/498/5.5 · /virtual-lab/ 24/485/8.3 · chemistry-2d 9/425/8.9 · exams 15/360/6.8 · chemistry (3D) 18/226/13.4 · octopus 1/225/7.1 · bristlecone 0/132/8.1 · flappy 3/126/8.9 · theory 3/99/6.6 · cartesian-art 2/87/5.7 · pulleys 1/85/11.8 · star-nosed mole 0/81/9.2 · fruit-sums 0/77/6 · free-throw 4/76/7.5 · graphing 2/63/7.4 · gears 6/60/26.9 · algebra-workbook 0/60/17.4 · maths-workbook 0/52/35.6 · word-problems 0/49/14 · pythagoras 2/48/19.5 · statistics 0/41/10.1.
+Indexing requested 2026-12-22: chemistry-2d, maths/algebra/word-problems/statistics workbooks, pulleys, tardigrade, peregrine falcon. 3D lab: "Something went wrong" twice (the live test likely times out on the 3D page) — it is already indexed. NEXT: orangutan, basilisk, fainting goat, light bulb, cell, prokaryotes, raven, lyrebird, maths-typing, then the discovered english workbooks / games / exam-maker / transversals.
+X-Robots-Tag: noindex added for .js/.mjs/.css/.json (vercel.json).

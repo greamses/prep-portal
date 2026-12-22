@@ -40,9 +40,10 @@
     { "source": "/paper/:code", "destination": "/paper-play/index.html" }
   ],
   "headers": [
-    { "source": "/(.*).js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] },
-    { "source": "/(.*).mjs", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] },
-    { "source": "/(.*).css", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }] },
+    { "source": "/(.*).js", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }, { "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/(.*).mjs", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }, { "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/(.*).css", "headers": [{ "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }, { "key": "X-Robots-Tag", "value": "noindex" }] },
+    { "source": "/(.*).json", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
     { "source": "/(dashboard|partner|activity|admin-cbt|admin-cbt-edit|admin-partners).html", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] },
     { "source": "/(admin|w|wb|paper|paper-play|workbook-play|tools|logo)/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] },
     { "source": "/api/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
