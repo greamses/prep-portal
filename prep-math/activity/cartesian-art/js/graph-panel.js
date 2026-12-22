@@ -20,7 +20,7 @@ import { analyze, fmtNum } from "./graph-model.js";
 import { setItems, initGraph, initTrace, shapePoints, setFills, fillWindow, probeArea, fillAt } from "./graph.js";
 import { setClickHook } from "./zoom.js";
 import { clientToMath } from "./grid.js";
-import { translateLine, transformLine, affineOf, applyAffine } from "./translate.js";
+import { translateLine, moveExact, affineOf, applyAffine } from "./translate.js";
 import { addShape, setCursor, showAll } from "./state.js";
 import { niceStep } from "./scale.js";
 import { preloadMath } from "/utils/components/sticky-math.js";
@@ -366,14 +366,14 @@ const movable = (r) => (r.src.trim() || r.table) && !STILL.has((analysis.results
 /** A line moved: a slide keeps the tidy y = f(x − Δx) + Δy form, the rest go through the map. */
 function moveLine(src, t) {
   if (mkind === "translate") { const e = ease(t); return translateLine(src, mp.dx * e, mp.dy * e); }
-  return transformLine(src, affineOf(mkind, mp, ease(t)));
+  return moveExact(src, affineOf(mkind, mp, ease(t)));
 }
 
 function previewRows() {
   if (!moveOn || isNone(nowMap())) return [];
   return rows.filter((r) => pick.has(r.id) && movable(r)).map((r) => {
     const t = moveLine(r.src, animT);
-    return { id: PREV + r.id, src: t.src, color: r.color, style: r.style, width: r.width, label: r.label, opacity: r.opacity, skip: t.skip };
+    return { id: PREV + r.id, src: t.src, range: t.range || r.range, color: r.color, style: r.style, width: r.width, label: r.label, opacity: r.opacity, skip: t.skip };
   }).filter((p) => !p.skip);
 }
 
@@ -507,7 +507,8 @@ function commitMove() {
     for (const r of picked) {
       const t = moveLine(r.src, 1);
       if (t.skip) { left.push(r); continue; }
-      copies.push(newRow(t.src, { color: r.color, style: r.style, width: r.width, label: r.label, ...(r.opacity != null ? { opacity: r.opacity } : {}) }));
+      const range = t.range || r.range;
+      copies.push(newRow(t.src, { color: r.color, style: r.style, width: r.width, label: r.label, ...(range ? { range: { ...range } } : {}), ...(r.opacity != null ? { opacity: r.opacity } : {}) }));
     }
     const made = [...pickFills].map((id) => fills.find((f) => f.id === id)).filter(Boolean)
       .map((f) => moveFill({ ...JSON.parse(JSON.stringify(f)), id: ++fid }, m));
@@ -534,6 +535,7 @@ function commitMove() {
       if (t.skip) { left.push(r); continue; }
       const wasTable = !!r.table;
       r.src = t.src;
+      if (t.range) r.range = { ...t.range };
       delete r.table;
       if (wasTable) liOf(r)?.replaceWith(rowEl(r)); else showSrc(r);
     }

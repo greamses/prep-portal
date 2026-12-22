@@ -2421,3 +2421,9 @@ body.ca-fs .ca-fs-exit { display: block; }
 .ca-eq-slbtn { width: 30px; height: 26px; display: grid; place-items: center; padding: 0; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; }
 .ca-eq-slbtn svg { width: 16px; height: 16px; }
 .ca-eq-slspeed { width: 38px; }
+/* The menu's box stretches down over the hidden items even when it is shut: it must not
+   catch clicks meant for what is under it (the Graph dock's Apply, 2026-12-22). Only the
+   toggle, and the items once open, take the pointer. */
+.ca-menu { pointer-events: none; }
+.ca-menu > #ca-menu-btn, .ca-menu > button { pointer-events: auto; }
+.ca-menu.is-open .ca-menu-items, .ca-menu.is-open .ca-menu-items * { pointer-events: auto; }

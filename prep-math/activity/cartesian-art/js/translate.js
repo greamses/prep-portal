@@ -269,3 +269,111 @@ export function transformLine(src, m) {
   for (const k of Object.keys(map)) if (map[k].startsWith("-")) map[k] = `(${map[k]})`;
   return { src: substitute(text, map) };
 }
+
+/* ── keeping moved lines EXACT ────────────────────────────────────────────────
+   Substituting the inverse map into y = f(x) gives a correct equation, but one the grapher
+   can only trace as an IMPLICIT curve: on a coarse grid, and broken up wherever a
+   {restriction} cuts it. A drawing made of short restricted pieces (the letter R) then
+   comes out gapped, and its fill floods out through the gaps (correction 2026-12-22).
+   So a line that is solved for x or y stays solved:
+     · a map that only scales or swaps the axes (reflections, dilations, quarter turns)
+       is solved back into y = … or x = …, with its restriction worked out as numbers;
+     · any other turn makes a restricted line a PARAMETRIC curve: the point (t, f(t)) carried
+       through the map, for t over the restriction — exact and continuous at any angle.
+   Everything else falls back to transformLine. */
+
+const EPS = 1e-12;
+const wrapIf = (s) => (/^[a-z]$/.test(s) ||   // "-x" keeps its brackets: (-x)^2 is not -x^2
+   /^\(.*\)$/.test(s) && balanced(s.slice(1, -1)) ? s : `(${s})`);
+function balanced(s) { let d = 0; for (const c of s) { if (c === "(") d++; else if (c === ")" && --d < 0) return false; } return d === 0; }
+
+/** k·w + c tidily, e.g. "2x - 1", "-y", "0.5x" */
+function lin1(k, w, c) {
+  k = tidy(k); c = tidy(c);
+  let s = k === 0 ? "" : k === 1 ? w : k === -1 ? `-${w}` : `${fmt(k)}${w}`;
+  if (c) s = s ? `${s}${plus(c)}` : fmt(c);
+  return s || "0";
+}
+
+/** "k(g) + c" tidily */
+function scaleShift(g, k, c) {
+  k = tidy(k); c = tidy(c);
+  let s = k === 1 ? g : k === -1 ? `-${wrapIf(g)}` : `${fmt(k)}${wrapIf(g)}`;
+  return c ? `${s}${plus(c)}` : s;
+}
+
+/** a single numeric chain  a ≤ v ≤ b  (or < ), else null */
+function chainOf(body) {
+  const m = new RegExp(`^\\s*(${NUM})\\s*(${REL})\\s*([xyt])\\s*(${REL})\\s*(${NUM})\\s*$`).exec(body);
+  if (!m) return null;
+  const a = parseFloat(m[1].replace(/\s/g, "")), b = parseFloat(m[5].replace(/\s/g, ""));
+  return { lo: Math.min(a, b), hi: Math.max(a, b), v: m[3], op1: m[2], op2: m[4] };
+}
+
+/** A restriction re-written for new axes: each original variable is  k·w + c  in the new ones. */
+function moveRestrictionLinear(body, O) {
+  return splitTop(body).map((part) => {
+    const ch = chainOf(part);
+    if (ch && O[ch.v]) {
+      const { k, w, c } = O[ch.v];
+      const u1 = (ch.lo - c) / k, u2 = (ch.hi - c) / k;
+      const op = ch.op1 === ch.op2 ? ch.op1 : "≤";
+      return `${fmt(tidy(Math.min(u1, u2)))} ${op} ${w} ${op} ${fmt(tidy(Math.max(u1, u2)))}`;
+    }
+    const map = {};
+    for (const v of ["x", "y"]) if (O[v]) map[v] = wrapIf(lin1(O[v].k, O[v].w, O[v].c));
+    return substitute(part.trim(), map);
+  }).join(", ");
+}
+
+/**
+ * The line moved by the map `m`, kept exact where it can be.
+ *   → { src }                  the moved line
+ *   → { src, range }           a parametric line, t from range.min to range.max
+ *   → { src, skip }            as transformLine
+ */
+export function moveExact(src, m) {
+  const text = String(src || "");
+  if (!text.trim()) return { src: text };
+  const inv = invertAffine(m);
+  if (!inv || /^\s*r\s*=/.test(text)) return transformLine(text, m);
+  const { main, blocks } = splitRestrictions(text);
+  const solved = /^\s*([xy])\s*=(.*)$/.exec(main);
+  if (!solved || hasVar(solved[2], solved[1]) || /[<>≤≥=]/.test(solved[2])) return transformLine(text, m);
+  const v = solved[1], u = v === "y" ? "x" : "y", rhs = solved[2].trim();
+
+  const diag = Math.abs(inv.B) < EPS && Math.abs(inv.C) < EPS;
+  const swap = Math.abs(inv.A) < EPS && Math.abs(inv.D) < EPS;
+  if (diag || swap) {
+    // each ORIGINAL variable as  k·(new variable) + c
+    const O = diag
+      ? { x: { k: inv.A, w: "x", c: inv.E }, y: { k: inv.D, w: "y", c: inv.F } }
+      : { x: { k: inv.B, w: "y", c: inv.E }, y: { k: inv.C, w: "x", c: inv.F } };
+    // O[v] = g(O[u])  →  w_v = (g(O[u]) − c_v) / k_v
+    const g = substitute(rhs, { [u]: wrapIf(lin1(O[u].k, O[u].w, O[u].c)) });
+    const body = scaleShift(g, 1 / O[v].k, -O[v].c / O[v].k);
+    const tail = blocks.map((b) => ` {${moveRestrictionLinear(b, O)}}`).join("");
+    return { src: `${O[v].w} = ${body}${tail}` };
+  }
+
+  // a real turn: a line restricted on its own variable becomes parametric
+  if (blocks.length === 1) {
+    const ch = chainOf(blocks[0]);
+    if (ch && ch.v === u) {
+      const g = wrapIf(substitute(rhs, { [u]: "t" }));
+      const P = v === "y" ? ["t", g] : [g, "t"];
+      const comb = (a, b, e) => {
+        const bits = [];
+        for (const [k, s] of [[tidy(a), P[0]], [tidy(b), P[1]]]) {
+          if (!k) continue;
+          bits.push(k === 1 ? s : k === -1 ? `-${s}` : `${fmt(k)}${s}`);
+        }
+        let out = bits.join(" + ").replace(/\+ -/g, "- ") || "0";
+        if (tidy(e)) out += plus(tidy(e));
+        return out;
+      };
+      return { src: `(${comb(m.A, m.B, m.E)}, ${comb(m.C, m.D, m.F)})`, range: { min: fmt(ch.lo), max: fmt(ch.hi) } };
+    }
+  }
+  return transformLine(text, m);
+}
