@@ -71,6 +71,17 @@ const cleanFill = (f) => ({
 const okFill = (f) => f && f.win && [f.win.x0, f.win.x1, f.win.y0, f.win.y1].every(Number.isFinite)
   && f.win.x1 > f.win.x0 && f.win.y1 > f.win.y0 && f.win.w > 0 && f.win.h > 0 && f.win.w * f.win.h <= 4e6 && Array.isArray(f.seeds);
 
+/** Is there anything the graph DRAWS: a visible curve, region or set of points, or a fill?
+    (A slider on its own draws nothing.) Export uses it, so an all-equation picture can be saved. */
+export function hasGraphArt() {
+  if (fills.length) return true;
+  return rows.some((r) => {
+    if (r.hidden) return false;
+    const k = (analysis.results.get(r.id) || {}).kind;
+    return k === "curve" || k === "region" || k === "points";
+  });
+}
+
 /** The fills as plain data (for saving and the share link). */
 export function getGraphFills() { return fills.map(cleanFill); }
 /** Replace the fills (from a share link). */
@@ -91,7 +102,7 @@ function fillButtons() {
   for (const id of ["#eq-fill-redo", "#eq-move-redo"]) { const r = $(id); if (r) r.disabled = !fillRedo.length; }
   if (d) d.disabled = !chosen;
 }
-function fillChanged() { pushFills(); save(); fillButtons(); }
+function fillChanged() { pushFills(); save(); fillButtons(); window.dispatchEvent(new Event("ca-graph-changed")); }
 /* one undo history for the fills and the Move bar: a step is the fills AND the lines */
 const snap = () => JSON.stringify({ fills, chosen: chosen && chosen.id, rows: getGraphRows() });
 function pushUndo(text) {
@@ -759,6 +770,8 @@ function refresh() {
   const key = `${deg ? "d" : "r"}|` + rows.map((r) => `${r.id}:${r.hidden ? 1 : 0}:${r.src}`).join("\n");
   setItems(plot, key);
   pushFills();
+  // tell the rest of the studio (Export) that what the graph draws may have changed
+  window.dispatchEvent(new Event("ca-graph-changed"));
 }
 
 function paintSub(r, res) {

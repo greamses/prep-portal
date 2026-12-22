@@ -14,7 +14,7 @@ import { state, subscribe, loadShape, allPoints, DEFAULT_GRID } from "./state.js
 import { brushImage, putBrush, reset as resetHistory } from "./history.js";
 import { layout } from "./grid.js";
 import { getPaintCanvas } from "./paint.js";
-import { getGraphRows, setGraphRows, getGraphFills, setGraphFills } from "./graph-panel.js";
+import { getGraphRows, setGraphRows, getGraphFills, setGraphFills, hasGraphArt } from "./graph-panel.js";
 
 const $ = (s) => document.querySelector(s);
 
@@ -282,7 +282,7 @@ export function initExport() {
   }
 
   const open = () => {
-    if (!allPoints().length && !getGraphRows().length && !getGraphFills().length) return;   // an all-equation picture can be shared too
+    if (!allPoints().length && !hasGraphArt()) return;   // an all-equation picture can be shared too
     if (linkField) linkField.value = shareUrl();
     overlay.classList.add("is-open");
     refreshPreview();
@@ -322,10 +322,12 @@ export function initExport() {
     }
   });
 
-  // gate the export FAB: only meaningful once something is drawn
+  // gate the export FAB: only meaningful once something is drawn — plotted points, or a
+  // picture made of equations and fills (no dummy points needed)
   const sync = () => {
-    openBtn.disabled = allPoints().length === 0;
+    openBtn.disabled = allPoints().length === 0 && !hasGraphArt();
   };
   subscribe(sync);
+  window.addEventListener("ca-graph-changed", sync);
   sync();
 }
