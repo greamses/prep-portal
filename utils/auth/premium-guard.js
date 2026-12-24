@@ -29,6 +29,7 @@ import {
   getFirestore, doc, getDoc,
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
 import { featureAndPartForPath, resolveUserAccess, isAdminUser } from "/utils/features.js";
+import { takeTry, enterSample, triesUsedNote } from "/utils/auth/sample.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA2N3uI_XfSIVsto2Ku1g_qSezmD3qFmbk",
@@ -97,9 +98,10 @@ function addDemoLink(about) {
 // sign-in button, rather than being bounced to the home page: a search crawler
 // is a signed-out visitor too, and a page that only ever redirects can never
 // be listed. Pages without the block keep the plain redirect.
-function showAbout() {
+function showAbout(signedIn = false) {
   const about = document.getElementById("pp-about");
   if (!about) return false;
+  triesUsedNote(about, takeTry(), signedIn);
   const next = encodeURIComponent(location.pathname + location.search);
   about.querySelectorAll("[data-pp-login]").forEach((a) => {
     a.href = "/?login=1&next=" + next;
@@ -119,7 +121,22 @@ function toLogin() {
   const next = encodeURIComponent(location.pathname + location.search);
   location.replace("/?login=1&next=" + next);
 }
+/* A visitor without a seat on a page that gives free tries (utils/auth/sample.js):
+   in on a try while there is one left, else the about panel with the way in. */
+function trySample(signedIn) {
+  const v = takeTry();
+  if (v.open) {
+    enterSample(v, signedIn);
+    const about = document.getElementById("pp-about");
+    if (about) about.hidden = false;
+    reveal();
+    return true;
+  }
+  if (v.offered && signedIn) return showAbout(true);
+  return false;
+}
 function toSubscribe() {
+  if (trySample(true)) return;
   veil.textContent = "Redirecting to plans…";
   location.replace("/subscribe.html#plans");
 }
@@ -217,7 +234,7 @@ async function cbtSeat(user) {
 
 onAuthStateChanged(auth, async (user) => {
   clearTimeout(veilTimeout);
-  if (!user) return enterDemo() || toLogin();
+  if (!user) return enterDemo() || trySample(false) || toLogin();
 
   // Which feature (and sub-part — e.g. an individual 3D game) does this page
   // belong to, and what's the admin's setting + this user's override for it?

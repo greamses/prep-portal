@@ -104,6 +104,8 @@ export function mountEnglishBook({
     subject: SUBJECT,
     /* printing needs a subscription — /utils/components/workbook/print-pass.js */
     print: { workbook: id, label },
+    /* the page is open to everyone; chapter 1 is free, the rest need a plan */
+    free: { chapters: 1, feature: "english-workbooks", part: id },
     /* AN ENGLISH PAGE IS NOT A MATHS PAGE. Left to itself the rail offers a
        calculator, six written boards, a place value chart and the algebra
        canvas — not one of which helps a child draft a paragraph or pick a

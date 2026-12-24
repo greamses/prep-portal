@@ -181,6 +181,11 @@ will not fix that. What does:
    `?demo=1`), gating saving, progress and the rest of the content, plus a thick about panel
    (worked example, sample page images, FAQs). Never show Google content a person would not
    see (that is cloaking). Whether to open a page up is the user's business call: ask.
+   **Decided 2026-12-23 (user chose "first chapter free"):** workbooks have no guard and pass
+   `free: { chapters: 1 }` to the builder (chapter 1 on screen, the rest padlocked; printing and
+   saving need a plan / sign-in); every other premium registered page gives **3 free tries** per
+   visitor (`utils/auth/sample.js`, used by both guards; `data-pp-sample="open"` for a hub,
+   `data-pp-no-sample` to opt out). Google, a signed-out visitor, reads the real tool.
 
 Re-check after 28 days. If a page has not moved, read the top 3 results for its main query
 (WebSearch / web-fetch) and write down what they have that we do not.

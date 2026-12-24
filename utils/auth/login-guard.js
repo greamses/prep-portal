@@ -23,6 +23,7 @@ import {
 import {
   getAuth, onAuthStateChanged,
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js";
+import { takeTry, enterSample, triesUsedNote } from "/utils/auth/sample.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyA2N3uI_XfSIVsto2Ku1g_qSezmD3qFmbk",
@@ -92,6 +93,7 @@ function addDemoLink(about) {
 function showAbout() {
   const about = document.getElementById("pp-about");
   if (!about) return false;
+  triesUsedNote(about, takeTry(), false);
   const next = encodeURIComponent(location.pathname + location.search);
   about.querySelectorAll("[data-pp-login]").forEach((a) => {
     a.href = "/?login=1&next=" + next;
@@ -106,6 +108,19 @@ function showAbout() {
   return true;
 }
 
+/* A page that gives free tries (utils/auth/sample.js): a signed-out visitor is
+   let in while one is left. On a premium page the premium guard decides the
+   same way, from the same count. */
+function trySample() {
+  const v = takeTry();
+  if (!v.open) return false;
+  enterSample(v, false);
+  const about = document.getElementById("pp-about");
+  if (about) about.hidden = false;
+  reveal();
+  return true;
+}
+
 function toLogin() {
   if (showAbout()) return;
   const next = encodeURIComponent(location.pathname + location.search);
@@ -114,6 +129,6 @@ function toLogin() {
 
 onAuthStateChanged(auth, (user) => {
   clearTimeout(veilTimeout);
-  if (!user) return enterDemo() || toLogin();
+  if (!user) return enterDemo() || trySample() || toLogin();
   reveal(); // signed in → allow
 });
