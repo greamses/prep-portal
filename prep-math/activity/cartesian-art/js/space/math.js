@@ -54,7 +54,7 @@ export function language(vars, definitions = "") {
 
   // Bound expanded work as well as input length, including nested calls.
   function scalar(root, allow) {
-    let budget = 480;
+    let budget = 700;
     const dependencies = new Set();
     // Expand once so a function's local inputs cannot shadow another
     // function's global sliders in the Canvas evaluator.
@@ -121,7 +121,8 @@ export function language(vars, definitions = "") {
     if (n.k !== "tuple" || n.items.length !== count) fail("Enter " + count + " coordinates separated by commas.");
     return n.items.map((item) => scalar(item, allow));
   }
-  function surface(text) {
+  // In a part made of strands, i is the number of the strand.
+  function surface(text, strands) {
     // The optional left side is a label. A height graph is the same UV patch.
     const src = text.trim().replace(/^[A-Za-z]+\s*\(\s*u\s*,\s*v\s*\)\s*=\s*/, "");
     if (/^z\s*=/.test(src)) {
@@ -135,7 +136,7 @@ export function language(vars, definitions = "") {
       swap(n);
       return [scalar({ k: "var", name: "u" }, "u"), scalar({ k: "var", name: "v" }, "v"), scalar(n, "uvt")];
     }
-    return tuple(src, 3, "uvt");
+    return tuple(src, 3, strands ? "uvti" : "uvt");
   }
   function colour(text) {
     const src = text.replace(

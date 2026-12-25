@@ -21,7 +21,7 @@ function fill(el, l) {
 function net(model) {
   const out = [];
   for (const p of model.patches) {
-    if (!p.visible || p.alpha < 0.5) continue;
+    if (!p.visible || p.alpha < 0.5 || p.strands > 1) continue;
     const crowd = p.matrices.length > 48;
     const U = crowd ? 6 : 16, V = crowd ? 4 : 10, grid = [];
     for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++)

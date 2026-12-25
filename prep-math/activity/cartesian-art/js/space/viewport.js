@@ -142,6 +142,7 @@ export async function viewport(root, start, save, labelEvents) {
     if (gl) {
       const { webgl } = await import("./webgl.js");
       renderer = webgl(canvas, gl);
+      canvas.addEventListener("learning", (e) => (get(".space-learning").textContent = `Getting the model ready: ${e.detail}%`));
       gpu = true;
     }
   } catch (e) {
@@ -197,14 +198,19 @@ export async function viewport(root, start, save, labelEvents) {
     last = now;
     busy = true;
     let again = false;
+    const drawn = model;
+    const waiting = setTimeout(() => stage.classList.add("is-learning"), 350);
     try {
-      again = await renderer.draw(model, cam, detail, time, drag || pace.shifting || (running && detail === 3), doc, isolate);
+      again = await renderer.draw(model, cam, detail, time, drag || pace.shifting || (running && detail === 3), doc, isolate, () => model !== drawn);
     } catch (error) {
       console.error(error);
       get("#space-status").textContent = "The picture stopped. Go back to 2D and open 3D again.";
       running = false;
       return;
     } finally {
+      clearTimeout(waiting);
+      stage.classList.remove("is-learning");
+      get(".space-learning").textContent = "Getting the model ready";
       busy = false;
     }
     labels.paint(model, cam, !drag && !pace.shifting, labelsOn);

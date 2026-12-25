@@ -1,3 +1,5 @@
+import { realistic } from "./realistic.js";
+
 // Every lesson uses exactly the same editable patches and transforms as a new drawing.
 // Coordinates have z up. Surface angles are radians, pose controls are degrees.
 export const cone = "F(u,v) = ((1-v) cos(u), (1-v) sin(u), 2v)";
@@ -267,7 +269,7 @@ function freePlot() {
     ],
   };
 }
-export const lessons = { cone: starter, tree, santa, flower, free: freePlot };
+export const lessons = { cone: starter, tree, santa, real: realistic, flower, free: freePlot };
 export function lesson(name) {
   const doc = lessons[name]();
   doc.step = doc.steps.length - 1;

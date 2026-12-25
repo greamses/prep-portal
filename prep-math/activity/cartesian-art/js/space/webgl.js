@@ -1,45 +1,51 @@
 import * as T from "/virtual-lab/motorlab/three.module.js";
 import { fineness } from "./model.js";
-import { SUN, lightShader, record } from "./studio.js";
+import { SUN, STUFF, lightShader, mistBytes, pileShader, record, surfaces } from "./studio.js";
 
 // Shared UV lattice. All copies of a patch use one draw call. Only changing
 // a formula changes shader source. Domain, pose, time and sliders are data.
 const shared = `
   uniform float sliders[16];
   uniform float t;
-  uniform int pass; // 0 the picture, 1 the plain shadow on the floor, 2 depth alone, 3 the record for Realistic
+  uniform bool flat_; // the plain shadow on the floor
   varying vec3 localPoint;
   varying vec3 worldPoint;
   varying float copy;
+  varying vec3 along;
   varying vec3 surfaceNormal;
   varying vec2 param;
   float powerOf(float a, float b) {
     if (b == 0.0) return 1.0;
     if (a < 0.0 && b == floor(b)) return pow(-a,b) * (1.0-2.0*mod(b,2.0));
-    return pow(a,b);
+    return pow(max(a,0.),b);
   }
 `;
-function shaders(p) {
+/* A part has up to three shaders, each made when it is first wanted: "plain" for the everyday
+   picture, "record" for what the Realistic lamp reads, and "depth" for what the lamp can see.
+   They are kept apart because a graphics chip builds a shader again for every kind of picture it
+   draws into, and that would stop the page. */
+function shaders(p, kind) {
   const vertexShader =
     shared +
     `
     uniform vec4 limits;
     uniform float each; // copies of the group round this part
-    vec3 surface(float u, float v) {
+    uniform float strands, thinned; // drawn, and how many of the whole set each stands for
+    vec3 surface(float u, float v, float i) {
       return vec3(${p.xyz.map((s) => s.code).join(",")});
     }
     void main() {
-      copy = floor(float(gl_InstanceID)/each);
+      // strands of one copy come together; when only some are drawn they are taken evenly
+      float i = floor(mod(float(gl_InstanceID),strands)*thinned);
+      copy = strands > 1. ? i : floor(float(gl_InstanceID)/each);
       param = mix(limits.xz, limits.yw, uv);
-      vec2 eps = .0004 * (limits.yw - limits.xz);
-      localPoint = surface(param.x,param.y);
+      vec2 eps = .0006 * (limits.yw - limits.xz);
+      localPoint = surface(param.x,param.y,i);
+      along = vec3(0.,0.,1.);
       vec4 world = instanceMatrix * vec4(localPoint,1.);
       worldPoint = world.xyz;
-      if (pass == 2) {
-        gl_Position = projectionMatrix * viewMatrix * world;
-        return;
-      }
-      if (pass == 1) {
+      ${kind === "depth" ? "gl_Position = projectionMatrix * viewMatrix * world;\n    }" : `
+      if (flat_) {
         // Project the same deformed geometry onto the floor along the light ray.
         world.xy += vec2(.52,.62) * world.z / .87;
         world.z = 0.;
@@ -50,13 +56,26 @@ function shaders(p) {
       // Take the limiting normal from just inside instead of normalizing zero.
       vec2 inner = clamp(param, limits.xz+eps, limits.yw-eps);
       float u = inner.x, v = inner.y;
-      vec3 du = surface(u+eps.x,v)-surface(u-eps.x,v);
-      vec3 dv = surface(u,v+eps.y)-surface(u,v-eps.y);
+      vec3 here = surface(u,v,i);
+      vec3 du = surface(u+eps.x,v,i)-here;
+      vec3 dv = surface(u,v+eps.y,i)-here;
       mat3 pose = mat3(instanceMatrix);
+      along = pose*dv;
       vec3 normalDir = cross(normalize(pose*du), normalize(pose*dv));
       surfaceNormal = dot(normalDir,normalDir)>1e-12 ? normalize(normalDir) : vec3(0.,0.,1.);
       gl_Position = projectionMatrix * viewMatrix * world;
-    }`;
+    }`}`;
+  if (kind === "depth")
+    return {
+      vertexShader,
+      fragmentShader: `
+    uniform vec4 finish;
+    layout(location = 0) out highp vec4 picture;
+    void main() {
+      if (finish.z < .5) discard;
+      picture = vec4(1.);
+    }`,
+    };
   const fragmentShader =
     shared +
     `
@@ -64,10 +83,8 @@ function shaders(p) {
     uniform vec4 finish;
     uniform vec3 solid;
     uniform bool fineGrain;
-    ${record}
     layout(location = 0) out highp vec4 picture;
-    layout(location = 1) out highp vec4 way;
-    layout(location = 2) out highp vec4 stuff;
+    ${kind === "record" ? record + "layout(location = 1) out highp vec4 way;\n    layout(location = 2) out highp vec4 stuff;" : ""}
     vec3 rgb(float r,float g,float b) { return clamp(vec3(r,g,b)/255.,0.,1.); }
     vec3 wheel(float h) {
       return clamp(2.*abs(mod(h/60.+vec3(0.,4.,2.),6.)-3.)-3.,-1.,1.);
@@ -81,13 +98,7 @@ function shaders(p) {
     }
     vec3 blend(vec3 a,vec3 b,float w) { return mix(a,b,clamp(w,0.,1.)); }
     void main() {
-      way = stuff = vec4(0.);
-      if (pass == 2) {
-        if (finish.z < .5) discard;
-        picture = vec4(1.);
-        return;
-      }
-      if (pass == 1) {
+      if (flat_) {
         if (finish.z < 1.) discard;
         picture = vec4(.009,.007,.014,.14);
         return;
@@ -96,12 +107,13 @@ function shaders(p) {
       vec3 pigment = ${p.paint.dependencies.size ? p.paint.code : "solid"};
       vec3 n=normalize(surfaceNormal);
       if (dot(n,eye)<0.) n=-n;
-      if (pass == 3) {
-        picture = vec4(clamp(pigment,0.,1.),finish.x);
-        way = packed(relief(n,feel.x*(1.-.85*finish.y)));
-        stuff = vec4(finish.y,feel.y,finish.w,1.);
-        return;
-      }
+      ${kind === "record" ? `
+        float rough = finish.x;
+        ${surfaces[p.stuff] || surfaces.plain}
+        picture = vec4(clamp(pigment,0.,1.),clamp(rough,0.,1.));
+        way = packed(${p.stuff === "hair" ? "normalize(along+1e-9)" : "n"});
+        stuff = vec4(finish.y,feel.y,finish.w,${((STUFF[p.stuff] || 0) + 1).toFixed(1)}/10.);
+    }` : `
       vec3 sun=normalize(vec3(-.52,-.62,.87));
       float rough=finish.x, metal=finish.y;
       float light=.68+.35*max(0.,dot(n,sun))+.09*n.z;
@@ -119,7 +131,7 @@ function shaders(p) {
       result += mix(vec3(1.),pigment,metal*.55)*shine*(1.-rough)*(.43+.62*metal);
       result += .09*pow(max(0.,1.-abs(dot(n,eye))),3.);
       picture=vec4(result,finish.z);
-    }`;
+    }`}`;
   return { vertexShader, fragmentShader };
 }
 
@@ -133,17 +145,21 @@ const FINE = {
 // reaches the last. It starts low and climbs while the graphics chip answers quickly.
 const REAL = {
   still: [
-    { alone: 64, crowd: 28, triangles: 400e3, sun: 1024, ratio: 1.25, taps: [8, 8] },
-    { alone: 128, crowd: 64, triangles: 1.6e6, sun: 2048, ratio: 1.5, taps: [16, 14] },
-    { alone: 192, crowd: 96, triangles: 5e6, sun: 4096, ratio: 2, taps: [32, 24] },
+    { alone: 64, crowd: 28, triangles: 400e3, sun: 1024, ratio: 1.25, taps: [8, 8], fine: 0.6, strands: 0.3, passes: 24 },
+    { alone: 128, crowd: 64, triangles: 1.6e6, sun: 2048, ratio: 1.5, taps: [16, 14], fine: 0.8, strands: 0.6, passes: 64 },
+    { alone: 192, crowd: 96, triangles: 5e6, sun: 4096, ratio: 2, taps: [32, 24], fine: 1, strands: 1, passes: 96 },
   ],
   moving: [
-    { alone: 24, crowd: 12, triangles: 60e3, sun: 1024, side: 480 },
-    { alone: 40, crowd: 20, triangles: 200e3, sun: 1024, side: 800 },
-    { alone: 90, crowd: 40, triangles: 1e6, sun: 2048, side: 1600 },
+    { alone: 24, crowd: 12, triangles: 60e3, sun: 1024, side: 480, fine: 0.3, strands: 0.1 },
+    { alone: 40, crowd: 20, triangles: 200e3, sun: 1024, side: 800, fine: 0.45, strands: 0.22 },
+    { alone: 90, crowd: 40, triangles: 1e6, sun: 2048, side: 1600, fine: 0.7, strands: 0.5 },
   ],
 };
 const FAR = 2000;
+// A resting picture goes on improving for this long at most; a machine that could not show
+// enough of it in that time keeps the first one. It appears once this many are on the pile.
+const REST = 6000,
+  ENOUGH = 10;
 
 export function webgl(canvas, context) {
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
@@ -154,11 +170,14 @@ export function webgl(canvas, context) {
   const lattice = new Map();
   const eye = new T.Vector3(),
     matrix = new T.Matrix4();
+  const mist = new T.Data3DTexture(mistBytes(), 32, 32, 32);
+  mist.needsUpdate = true;
   const uniforms = {
     eye: { value: eye },
     sliders: { value: new Float32Array(16) },
     t: { value: 0 },
-    pass: { value: 0 },
+    flat_: { value: false },
+    mistMap: { value: mist },
     fineGrain: { value: false },
     colours: { value: null },
     ways: { value: null },
@@ -171,11 +190,19 @@ export function webgl(canvas, context) {
     sunMap: { value: null },
     sunMatrix: { value: new T.Matrix4() },
     sunSpan: { value: new T.Vector2(1, FAR) },
+    sunWay: { value: new T.Vector3(...SUN).normalize() },
+    skyMap: { value: null },
+    skyMatrix: { value: new T.Matrix4() },
+    skyWay: { value: new T.Vector3(0, 0, 1) },
+    pile: { value: null },
+    share: { value: 0 },
     eyeMap: { value: null },
     eyeSpan: { value: FAR },
     pixel: { value: new T.Vector3(1, 1, 1) },
   };
   renderer.autoClear = false;
+  renderer.debug.checkShaderErrors = false; // asking for the report stops the page until each shader is built
+  renderer.outputColorSpace = T.LinearSRGBColorSpace; // colours are finished here: one program serves page and targets
   let resolution, previous, sunFor = {}, sunPicture, eyePicture;
   const power = { still: 0, moving: 0 },
     most = { still: 2, moving: 2 };
@@ -185,11 +212,38 @@ export function webgl(canvas, context) {
     sheet = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ ...lightShader, uniforms, depthFunc: T.AlwaysDepth }));
   sheet.frustumCulled = false;
   lamp.add(sheet);
+  const once = sheet.material,
+    twice = new T.ShaderMaterial({ ...lightShader, defines: { AGAIN: 1 }, uniforms, depthFunc: T.AlwaysDepth });
 
   function remove(mesh) {
     scene.remove(mesh);
-    mesh.material.dispose();
+    for (const m of Object.values(mesh.userData.looks)) m.dispose();
     mesh.dispose();
+  }
+  /** The lattice a part is traced on: its own, when it asks for one. */
+  function grid(p, fine, share) {
+    const k = fine(p);
+    const [nu, nv] = p.fine
+      ? [p.strands > 1 ? p.fine[0] : Math.max(10, Math.round(p.fine[0] * share)), Math.max(4, Math.round(p.fine[1] * share))]
+      : [k, k / 2];
+    const key = nu + "x" + nv;
+    if (!lattice.has(key)) lattice.set(key, new T.PlaneGeometry(1, 1, nu, nv));
+    return lattice.get(key);
+  }
+  /** Dress every part for one kind of picture. True when a shader had to be made for it. */
+  function wear(kind) {
+    let made = false;
+    for (const mesh of batches.values()) {
+      const { looks, own, part } = mesh.userData;
+      if (!looks[kind]) {
+        made = true;
+        looks[kind] = new T.ShaderMaterial({ ...shaders(part, kind), glslVersion: T.GLSL3, side: T.DoubleSide, uniforms: own });
+      }
+      const mat = (mesh.material = looks[kind]);
+      mat.transparent = part.alpha < 1;
+      mat.depthWrite = !mat.transparent;
+    }
+    return made;
   }
   const same = (a, b) => a.length === b.length && a.every((f, i) => f === b[i]);
   function sync(model, detail, drag) {
@@ -209,55 +263,58 @@ export function webgl(canvas, context) {
     for (const p of model.patches) {
       live.add(p.id);
       let mesh = batches.get(p.id);
-      const n = fine(p);
-      if (!lattice.has(n)) lattice.set(n, new T.PlaneGeometry(1, 1, n, n / 2));
-      const formulas = [...p.xyz.map((f) => f.code), p.paint.dependencies.size ? p.paint.code : "solid"];
+      const n = grid(p, fine, real ? real.fine : [0.4, 0.6, 0.8][detail] * (drag ? 0.6 : 1));
+      const drawn = p.strands > 1 ? Math.max(1, Math.round(p.strands * (real ? real.strands : [0.2, 0.4, 0.8][detail] * (drag ? 0.4 : 1)))) : 1;
+      const formulas = [...p.xyz.map((f) => f.code), p.paint.dependencies.size ? p.paint.code : "solid", p.stuff];
       if (mesh && !same(mesh.userData.formulas, formulas)) {
         remove(mesh);
         mesh = null;
       }
       const count = p.matrices.length;
       if (!mesh || mesh.userData.room < count) {
-        const material =
-          mesh?.material ||
-          new T.ShaderMaterial({
-            ...shaders(p),
-            glslVersion: T.GLSL3,
-            side: T.DoubleSide,
-            uniforms: {
-              ...uniforms,
-              limits: { value: new T.Vector4() },
-              finish: { value: new T.Vector4() },
-              feel: { value: new T.Vector2() },
-              solid: { value: new T.Vector3() },
-              each: { value: 1 },
-            },
-          });
+        const looks = mesh?.userData.looks || {},
+          taught = mesh?.userData.taught || {};
+        const own = mesh?.userData.own || {
+          ...uniforms,
+          limits: { value: new T.Vector4() },
+          finish: { value: new T.Vector4() },
+          feel: { value: new T.Vector2() },
+          solid: { value: new T.Vector3() },
+          each: { value: 1 },
+          strands: { value: 1 },
+          thinned: { value: 1 },
+        };
         if (mesh) {
           scene.remove(mesh);
           mesh.dispose();
         }
         // room to grow, so that a slider adding copies does not make a new mesh for each one
         const room = 2 ** Math.ceil(Math.log2(count));
-        mesh = new T.InstancedMesh(lattice.get(n), material, room);
-        mesh.userData = { formulas, room };
+        mesh = new T.InstancedMesh(n, undefined, room);
+        mesh.userData = { formulas, room, looks, own, taught };
         mesh.frustumCulled = false; // positions are generated on the GPU
         batches.set(p.id, mesh);
         scene.add(mesh);
       }
       mesh.visible = p.visible;
-      mesh.geometry = lattice.get(n);
-      const mat = mesh.material;
-      mat.uniforms.limits.value.set(...p.range);
-      mat.uniforms.solid.value.set(...p.rgb);
-      mat.uniforms.finish.value.set(p.rough, p.metal, p.alpha, p.glow);
-      mat.uniforms.feel.value.set(p.bump, p.thin);
-      mat.uniforms.each.value = count / p.copies;
-      mat.transparent = p.alpha < 1;
-      mat.depthWrite = !mat.transparent;
+      mesh.geometry = n;
+      const own = mesh.userData.own;
+      mesh.userData.part = p;
+      own.limits.value.set(...p.range);
+      own.solid.value.set(...p.rgb);
+      own.finish.value.set(p.rough, p.metal, p.alpha, p.glow);
+      own.feel.value.set(p.bump, p.thin);
+      own.each.value = count / p.copies;
+      own.strands.value = drawn;
+      own.thinned.value = p.strands / drawn;
+      if (mesh.instanceMatrix.meshPerAttribute !== drawn) {
+        // one pose serves all the strands of a copy
+        mesh.instanceMatrix = new T.InstancedBufferAttribute(mesh.instanceMatrix.array, 16, false, drawn);
+        mesh.userData.pose = null;
+      }
+      mesh.count = count * drawn;
       if (p.matrices !== mesh.userData.pose) {
         p.matrices.forEach((m, i) => mesh.setMatrixAt(i, matrix.set(...m, 0, 0, 0, 1)));
-        mesh.count = count;
         mesh.instanceMatrix.needsUpdate = true;
         mesh.userData.pose = p.matrices;
       }
@@ -279,17 +336,58 @@ export function webgl(canvas, context) {
       depthTexture: new T.DepthTexture(w, h, T.UnsignedIntType),
     });
   }
-  function take(target, from, pass) {
+  function take(target, from, kind) {
     // a picture cannot be read while it is being taken
-    for (const k of ["sunMap", "eyeMap", "colours", "ways", "stuff"]) uniforms[k].value = null;
-    uniforms.pass.value = pass;
+    for (const k of ["sunMap", "skyMap", "eyeMap", "colours", "ways", "stuff"]) uniforms[k].value = null;
+    wear(kind);
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(scene, from);
     renderer.setRenderTarget(null);
-    uniforms.pass.value = 0;
+  }
+  /** The first use of a shader stops the graphics chip while it is built. So each part is drawn
+      once, tiny, into the kind of picture it is for, with a rest for the page after each. */
+  let tiny, gone = false;
+  async function teach(kind, stale) {
+    wear(kind);
+    const todo = [...batches.values()].filter((m) => m.visible && !m.userData.taught[kind]);
+    if (todo.length < 6) return; // too few to notice
+    tiny ||= depthPicture(null, 4, 4, 3);
+    let done = 0;
+    for (const mesh of todo) {
+      canvas.dispatchEvent(new CustomEvent("learning", { detail: Math.round((100 * done++) / todo.length) }));
+      const all = [...batches.values()], seen = all.map((m) => m.visible), count = mesh.count;
+      for (const m of all) m.visible = m === mesh;
+      mesh.count = 1;
+      take(tiny, camera, kind);
+      all.forEach((m, k) => (m.visible = seen[k]));
+      mesh.count = count;
+      mesh.userData.taught[kind] = true;
+      context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed);
+      await new Promise((r) => setTimeout(r));
+      if (gone || stale()) return; // something newer is waiting; what was learned is kept
+    }
   }
   const bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+  /** What a lamp far away in this direction sees. */
+  function aim(way, span, z, matrix) {
+    sunCamera.left = sunCamera.bottom = -span / 2;
+    sunCamera.right = sunCamera.top = span / 2;
+    sunCamera.position.copy(way).multiplyScalar(FAR / 2);
+    sunCamera.position.z += z;
+    const flat = Math.abs(way.z) > 0.95;
+    sunCamera.up.set(0, flat ? 1 : 0, flat ? 0 : 1);
+    sunCamera.lookAt(0, 0, z);
+    sunCamera.updateProjectionMatrix();
+    sunCamera.updateMatrixWorld();
+    matrix.copy(bias).multiply(sunCamera.projectionMatrix).multiply(sunCamera.matrixWorldInverse);
+  }
+  const lampWay = new T.Vector3(...SUN).normalize(),
+    lampSide = new T.Vector3(1, -1, 0).normalize(),
+    lampUp = new T.Vector3().crossVectors(lampSide, lampWay).normalize();
+  lampSide.crossVectors(lampWay, lampUp);
+  // Halton's sequence: every new point falls in the widest gap left by the ones before
+  const spread = (n, b) => { let f = 1, r = 0; for (; n; n = Math.floor(n / b)) { f /= b; r += f * (n % b); } return r; };
   /** The sun does not move with the reader, so its picture is kept while the model only turns. */
   function sunlight(model, cam, t, drag, side) {
     const span = 1.7 * cam.size;
@@ -297,26 +395,150 @@ export function webgl(canvas, context) {
     if (sunFor.model === model && sunFor.key === key && (drag || sunFor.side >= side && !sunFor.rough)) return;
     sunFor = { model, key, side, rough: drag };
     sunPicture = depthPicture(sunPicture, side, side);
-    sunCamera.left = sunCamera.bottom = -span / 2;
-    sunCamera.right = sunCamera.top = span / 2;
-    sunCamera.position.set(...SUN).normalize().multiplyScalar(FAR / 2);
-    sunCamera.position.z += cam.z;
-    sunCamera.up.set(0, 0, 1);
-    sunCamera.lookAt(0, 0, cam.z);
-    sunCamera.updateProjectionMatrix();
-    sunCamera.updateMatrixWorld();
-    uniforms.sunMatrix.value.copy(bias).multiply(sunCamera.projectionMatrix).multiply(sunCamera.matrixWorldInverse);
+    uniforms.sunWay.value.copy(lampWay);
+    aim(lampWay, span, cam.z, uniforms.sunMatrix.value);
     uniforms.sunSpan.value.set(span, FAR);
     uniforms.slack.value = Math.max(0.011, (drag ? 5 : 2.5) * (span / side));
-    take(sunPicture, sunCamera, 2);
+    take(sunPicture, sunCamera, "depth");
   }
 
+  let resting = null, pileOne, pileAll, soft; // the picture being improved
+  const pileSheet = new T.Mesh(sheet.geometry, new T.ShaderMaterial({ ...pileShader, uniforms, depthTest: false, depthWrite: false }));
+  pileSheet.frustumCulled = false;
+  const heap = new T.Scene();
+  heap.add(pileSheet);
+  function floats(old, w, h) {
+    if (old?.width === w && old.height === h) return old;
+    old?.dispose();
+    return new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+  }
+
+  function look(cam, dx = 0, dy = 0) {
+    const w = cam.width / cam.scale, h = cam.height / cam.scale;
+    eye.set(...cam.eye);
+    camera.left = w * (dx - 0.5);
+    camera.right = w * (dx + 0.5);
+    camera.top = h * (dy + 0.5);
+    camera.bottom = h * (dy - 0.5);
+    camera.position.copy(eye).multiplyScalar(FAR / 2);
+    camera.position.z += cam.z;
+    camera.up.set(...cam.up);
+    camera.lookAt(0, 0, cam.z);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+  }
+  /** The record of the parts, lit, into a target or onto the page. */
+  function light(cam, w, h, ratio, target) {
+    // see-through parts leave no record: they are laid over the lit picture
+    const glass = [...batches.values()].filter((m) => m.visible && m.userData.part.alpha < 1);
+    for (const m of glass) m.visible = false;
+    eyePicture = depthPicture(eyePicture, w, h, 3);
+    take(eyePicture, camera, "record");
+    uniforms.eyeMap.value = eyePicture.depthTexture;
+    [uniforms.colours.value, uniforms.ways.value, uniforms.stuff.value] = eyePicture.textures;
+    uniforms.sunMap.value = sunPicture.depthTexture;
+    uniforms.skyMap.value = soft?.depthTexture || null;
+    uniforms.pixel.value.set(1 / w, 1 / h, cam.scale * ratio);
+    uniforms.eyeView.value = camera.matrixWorldInverse;
+    uniforms.eyeBack.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(lamp, camera);
+    if (glass.length) {
+      const solid = [...batches.values()].filter((m) => m.visible);
+      for (const m of solid) m.visible = false;
+      for (const m of glass) m.visible = true;
+      wear("plain");
+      renderer.render(scene, camera);
+      for (const m of solid) m.visible = true;
+    }
+    renderer.setRenderTarget(null);
+  }
+  /** One more picture on the pile. True while another would still help. */
+  function improve(model, cam, t, set) {
+    const r = resting, now = performance.now();
+    if (r.done >= set.passes || now - r.begun > REST) return false;
+    // a page that answers late is worse than a plainer picture
+    if (r.done === 3 && (now - r.begun) / 3 > 420 && power.still > 0) {
+      most.still = --power.still;
+      resting = null;
+      return true;
+    }
+    // no hope of enough pictures in the time: the first one stays
+    if (r.done === 3 && ((now - r.begun) / 3) * ENOUGH > REST) return false;
+    const { w, h, ratio } = r, k = ++r.done, span = 1.7 * cam.size, side = Math.min(2048, set.sun);
+    const turn = 2 * Math.PI * spread(k, 2), out = 0.17 * Math.sqrt(spread(k, 3));
+    const way = uniforms.sunWay.value.copy(lampWay).addScaledVector(lampSide, out * Math.cos(turn)).addScaledVector(lampUp, out * Math.sin(turn)).normalize();
+    sunFor = {}; // the sun's own picture is used up here
+    sunPicture = depthPicture(sunPicture, side, side);
+    aim(way, span, cam.z, uniforms.sunMatrix.value);
+    uniforms.slack.value = Math.max(0.011, 2.5 * (span / side));
+    take(sunPicture, sunCamera, "depth");
+    const z = 1 - 1.35 * spread(k, 5), flat = Math.sqrt(Math.max(0, 1 - z * z)), round = 2 * Math.PI * spread(k, 7);
+    uniforms.skyWay.value.set(flat * Math.cos(round), flat * Math.sin(round), z);
+    soft = depthPicture(soft, side / 2, side / 2);
+    aim(uniforms.skyWay.value, span, cam.z, uniforms.skyMatrix.value);
+    take(soft, sunCamera, "depth");
+    look(cam, (spread(k, 2) - 0.5) / w, (spread(k, 3) - 0.5) / h);
+    sheet.material = twice;
+    pileOne = floats(pileOne, w, h);
+    if (k === 1) {
+      pileAll = floats(pileAll, w, h);
+      renderer.setRenderTarget(pileAll);
+      renderer.clear();
+    }
+    light(cam, w, h, ratio, pileOne);
+    sheet.material = once;
+    const m = pileSheet.material;
+    const lay = (from, to, share) => {
+      uniforms.pile.value = from.texture;
+      uniforms.share.value = share;
+      m.transparent = share === 0;
+      m.blending = share === 0 ? T.CustomBlending : T.NoBlending;
+      m.blendSrc = m.blendDst = T.OneFactor;
+      renderer.setRenderTarget(to);
+      renderer.render(heap, camera);
+      uniforms.pile.value = null;
+    };
+    lay(pileOne, pileAll, 0);
+    if (k >= ENOUGH) {
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      lay(pileAll, null, 1 / k);
+    }
+    renderer.setRenderTarget(null);
+    // wait for the chip, so that pictures are not ordered faster than it can take them
+    context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed);
+    return true;
+  }
+  const averages = !!(context.getExtension("EXT_color_buffer_float") || context.getExtension("EXT_color_buffer_half_float"));
+
   return {
-    draw(model, cam, detail, t, drag) {
+    async draw(model, cam, detail, t, drag, doc, isolate, stale = () => false) {
       const real = detail === 3;
       const set = REAL[drag ? "moving" : "still"][power[drag ? "moving" : "still"]];
-      const begun = performance.now();
+      let begun = performance.now();
+      const scenery = real && !drag && JSON.stringify([cam, t, power.still]);
+      if (resting && resting.model === model && resting.scenery === scenery) return improve(model, cam, t, set);
+      resting = null;
       sync(model, detail, drag);
+      // New shaders are learned in the background: the page stays awake, the last picture stays up.
+      look(cam);
+      const jobs = [];
+      for (const kind of real ? ["depth", "record"] : ["plain"]) if (wear(kind)) jobs.push(renderer.compileAsync(scene, camera));
+      if (real && !power.ready) {
+        power.ready = true;
+        jobs.push(renderer.compileAsync(lamp, camera));
+        sheet.material = twice;
+        jobs.push(renderer.compileAsync(lamp, camera));
+        sheet.material = once;
+      }
+      if (jobs.length) {
+        await Promise.all(jobs);
+        begun = performance.now();
+      }
+      if (real) await teach("record", stale);
+      if (gone || stale()) return true;
       uniforms.t.value = t;
       uniforms.fineGrain.value = detail === 2 && !drag;
       const ratio = drag
@@ -327,67 +549,45 @@ export function webgl(canvas, context) {
       const w = Math.max(1, Math.round(cam.width * ratio)),
         h = Math.max(1, Math.round(cam.height * ratio));
       if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
-      eye.set(...cam.eye);
-      camera.left = -cam.width / (2 * cam.scale);
-      camera.right = -camera.left;
-      camera.top = cam.height / (2 * cam.scale);
-      camera.bottom = -camera.top;
-      camera.position.copy(eye).multiplyScalar(FAR / 2);
-      camera.position.z += cam.z;
-      camera.up.set(...cam.up);
-      camera.lookAt(0, 0, cam.z);
-      camera.updateProjectionMatrix();
+      look(cam);
       if (real) {
         sunlight(model, cam, t, drag, set.sun);
         if (!drag) uniforms.taps.value.set(...set.taps);
-        // see-through parts leave no record: they are laid over the lit picture
-        const glass = [...batches.values()].filter((m) => m.visible && m.material.transparent);
-        for (const m of glass) m.visible = false;
-        eyePicture = depthPicture(eyePicture, w, h, 3);
-        take(eyePicture, camera, 3);
-        uniforms.eyeMap.value = eyePicture.depthTexture;
-        [uniforms.colours.value, uniforms.ways.value, uniforms.stuff.value] = eyePicture.textures;
-        uniforms.sunMap.value = sunPicture.depthTexture;
-        uniforms.pixel.value.set(1 / w, 1 / h, cam.scale * ratio);
-        uniforms.eyeView.value = camera.matrixWorldInverse;
-        uniforms.eyeBack.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).invert();
         uniforms.still.value = !drag;
-        renderer.clear();
-        renderer.render(lamp, camera);
-        if (glass.length) {
-          const solid = [...batches.values()].filter((m) => m.visible);
-          for (const m of solid) m.visible = false;
-          for (const m of glass) m.visible = true;
-          renderer.render(scene, camera);
-          for (const m of solid) m.visible = true;
-        }
+        light(cam, w, h, ratio, null);
       } else {
         renderer.clear();
         if (!drag && detail === 2 && cam.eye[2] > 0) {
-          uniforms.pass.value = 1;
+          uniforms.flat_.value = true;
           renderer.render(scene, camera);
           renderer.clearDepth();
-          uniforms.pass.value = 0;
+          uniforms.flat_.value = false;
         }
         renderer.render(scene, camera);
       }
-      if (!real || drag || most.still === 0) return false;
-      if (power.still === most.still && power.proved) return false;
-      // Wait for the chip, to learn what this picture cost. Only until the right step is known.
-      context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed);
-      const cost = performance.now() - begun;
-      const warm = power.warm === power.still; // the first go also builds the shaders: it says nothing
-      power.warm = power.still;
-      if (!warm) return true;
-      if (cost > 450 && power.still > 0) {
-        most.still = --power.still;
-        power.proved = true;
-      } else if (cost < 110 && power.still < most.still) power.still++;
-      else {
+      if (!real || drag) return false;
+      if (!power.proved) {
+        // Wait for the chip, to learn what this picture cost. Only until the right step is known.
+        context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed);
+        const cost = performance.now() - begun;
+        const warm = power.warm === model && power.at === power.still; // the first go also builds the shaders
+        power.warm = model;
+        power.at = power.still;
+        if (!warm) return true;
+        if (cost > 450 && power.still > 0) {
+          most.still = --power.still;
+          power.proved = true;
+          return true;
+        }
+        if (cost < 110 && power.still < most.still) {
+          power.still++;
+          return true;
+        }
         most.still = power.still;
         power.proved = true;
-        return false;
       }
+      if (!averages) return false;
+      resting = { model, scenery, w, h, ratio, done: 0, begun: performance.now() };
       return true;
     },
     /** How long a frame takes while turning: finer when there is time to spare, never up again after a stumble. */
@@ -398,15 +598,19 @@ export function webgl(canvas, context) {
       return true;
     },
     get power() {
-      return power.still + "/" + power.moving;
+      return power.still + "/" + power.moving + "/" + (resting?.done || 0);
     },
     dispose() {
       for (const mesh of batches.values()) remove(mesh);
       for (const g of lattice.values()) g.dispose();
       sunPicture?.dispose();
-      eyePicture?.dispose();
+      gone = true;
+      mist.dispose();
+      for (const x of [eyePicture, soft, tiny, pileOne, pileAll]) x?.dispose();
+      pileSheet.material.dispose();
       sheet.geometry.dispose();
-      sheet.material.dispose();
+      once.dispose();
+      twice.dispose();
       renderer.dispose();
     },
   };

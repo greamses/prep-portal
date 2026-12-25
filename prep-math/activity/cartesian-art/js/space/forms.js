@@ -38,11 +38,16 @@ export function readColour(text) {
   const args = call ? splitTop(call[2]) : [];
   if (args.length !== 3) return { mode: "own" };
   if (call[1] !== "mix" && call[1] !== "gradient") return { mode: call[1], parts: args };
-  return HEX.test(args[0]) && HEX.test(args[1]) ? { mode: "blend", a: args[0], b: args[1], amount: args[2] } : { mode: "own" };
+  // either end of a blend may be a blend itself
+  const [a, b] = args.slice(0, 2).map((s) => {
+    const end = readColour(s);
+    return end.mode === "solid" ? end.a : end.mode === "blend" ? end : null;
+  });
+  return a && b ? { mode: "blend", a, b, amount: args[2] } : { mode: "own" };
 }
 export function writeColour(c) {
   if (c.mode === "solid") return c.a;
-  if (c.mode === "blend") return `mix(${c.a}, ${c.b}, ${c.amount})`;
+  if (c.mode === "blend") return `mix(${[c.a, c.b].map((x) => (typeof x === "string" ? x : writeColour(x))).join(", ")}, ${c.amount})`;
   return `${c.mode}(${c.parts.join(", ")})`;
 }
 

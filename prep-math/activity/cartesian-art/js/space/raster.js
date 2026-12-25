@@ -57,7 +57,8 @@ export function rasterizer() {
     const fine = fineness(model, lines, lines, drag ? 60000 : 240000);
     const visible = new Set();
     for (const p of model.patches) {
-      if (!p.visible || p.alpha === 0) continue;
+      // strands are too fine for this grid: the shape underneath them stands in
+      if (!p.visible || p.alpha === 0 || p.strands > 1) continue;
       visible.add(p.id);
       const nx = fine(p),
         ny = nx / 2;

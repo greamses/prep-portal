@@ -90,6 +90,10 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 
 #ca-space .space-total { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-secondary); }
 
+/* a new model is being taught to the graphics chip */
+#ca-space .space-learning { position: absolute; left: 50%; top: 14px; z-index: 2; margin: 0; padding: 6px 14px; transform: translateX(-50%); visibility: hidden; background: var(--surface-primary); box-shadow: var(--shadow-sm); font-family: var(--font-mono); font-size: 0.75rem; }
+#ca-space .is-learning .space-learning { visibility: visible; }
+
 /* rows */
 #ca-space .ca-eq-row { grid-template-columns: 34px minmax(0, 1fr) auto; border-left: 0; }
 #ca-space .space-error { grid-column: 2 / -1; padding: 0 6px 6px; font-family: var(--font-mono); font-size: 0.72rem; }

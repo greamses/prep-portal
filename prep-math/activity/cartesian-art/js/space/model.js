@@ -10,6 +10,7 @@ export const defaults = {
   metal: 0,
   alpha: 1,
   glow: 0,
+  strands: 1, // the same surface drawn this many times, told apart by i in its equation
   bump: 0.12, // fine relief on the surface, and
   thin: 0, // how much light comes through it: both are for the Realistic picture
 };
@@ -20,7 +21,7 @@ export const labelDefaults = {
 };
 
 /** What one model may hold. Every copy of a part is drawn in one go, so this can be generous. */
-export const MOST = { copies: 8192, parts: 16384 };
+export const MOST = { copies: 8192, parts: 16384, strands: 40000 };
 
 const rad = Math.PI / 180;
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
@@ -141,7 +142,9 @@ export function createModel() {
         nodes.set(id, { matrices, active, inside, copies: n.repeat });
         if (n.eq === undefined) continue;
         field = "eq";
-        const xyz = cached("eq:" + n.eq, () => math.surface(n.eq));
+        const many = n.strands > 1;
+        check(Number.isInteger(n.strands) && n.strands > 0 && n.strands <= MOST.strands, `Use 1 to ${MOST.strands} strands.`);
+        const xyz = cached("eq:" + many + n.eq, () => math.surface(n.eq, many));
         field = "range";
         const range = n.range.map((s) => cached("limit:" + s, () => math.bound(s)).run(vars));
         check(
@@ -190,7 +193,8 @@ export function createModel() {
         return { ...l, at, value, visible };
       });
       const parts = patches.reduce((sum, p) => sum + (p.visible ? p.matrices.length : 0), 0);
-      return { patches, parts, labels, vars, nodes, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
+      const strands = patches.reduce((sum, p) => sum + (p.visible && p.strands > 1 ? p.strands * p.matrices.length : 0), 0);
+      return { patches, parts, strands, labels, vars, nodes, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
     } catch (e) {
       return { error: e.message, id, field };
     }
@@ -216,7 +220,7 @@ export function project(cam, x, y, z) {
 /** How finely to draw each part so that the whole picture stays within a number of triangles.
     A part that stands alone keeps its smooth outline; a part of a crowd gives some up. */
 export function fineness(model, alone, crowd, triangles) {
-  const many = model.patches.reduce((sum, p) => sum + (p.visible && p.matrices.length >= 4 ? p.matrices.length : 0), 0);
+  const many = model.patches.reduce((sum, p) => sum + (p.visible && p.strands === 1 && !p.fine && p.matrices.length >= 4 ? p.matrices.length : 0), 0);
   const share = Math.max(4, 2 * Math.floor(Math.sqrt(triangles / Math.max(1, many)) / 2));
   return (p) => (p.matrices.length >= 4 ? Math.min(crowd, share) : alone);
 }
