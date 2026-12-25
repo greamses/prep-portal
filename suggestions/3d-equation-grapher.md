@@ -8,6 +8,17 @@ Build a Christmas tree one equation at a time. Start with a tapered surface, the
 
 For a starter cone, plot F(u,v) = ((1-v) cos(u), (1-v) sin(u), 2v) over 0 ≤ u ≤ 2π and 0 ≤ v ≤ 1. Editing the height or radius should immediately update the preview.
 
+## Advanced classroom example — modelling Santa with equations
+
+Let students build a rotatable character in stages. Each stage should expose the equations behind the visible parts.
+
+1. Start with a sphere. Scale and deform the parametric surface to shape the head. Mirror an ear across the centre plane to demonstrate symmetry.
+2. Define one tapered, curved beard strand as a reusable function. Repeat it with different lengths, positions and rotations. Let students adjust a shared curl parameter and see all strands update.
+3. Add a hat, coat, belt, gloves, boots and a sack of gifts. Group parts around local pivots so rotating the arm moves the glove and cuff together. Keep each part independently editable.
+4. Use equations to colour the cheeks and vary fabric shading. Recalculate surface normals after deformation so light follows the folds. Compare matte cloth with a reflective buckle.
+
+Support named functions, bounded repetition, translation, rotation, scaling, reflection and nested groups. Let students isolate any group and reveal its equations, then restore the full model.
+
 ## Colour and shading
 
 - Support a colour wheel, RGB, HSV, HSL, colour mixing and gradients. Show a swatch beside each colour expression.
@@ -26,3 +37,5 @@ Start in Lite mode. Offer Standard and High settings with manual override. Adjus
 ## Acceptance checks
 
 Verify the cone and tree on both device classes. Record load time, memory use and frame rate during rotation. Check that idle rendering stops, colour changes work, invalid equations recover, and switching modes preserves student work. Repeat with WebGL disabled to check the fallback.
+
+For the Santa example, rotate the head and verify that the ears, beard and hat follow while the torso stays fixed. Change the curl parameter and check that only dependent parts update. Compare the character in Lite and High modes on both device classes, recording frame times and checking that reduced detail preserves the pose and colours.
