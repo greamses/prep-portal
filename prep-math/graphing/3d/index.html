@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>3D Grapher | Prep Portal</title>
+    <meta name="description" content="Type an equation and turn it into a 3D surface you can spin. Watch Santa get built from 111 equations, then change any of them." />
+    <link rel="icon" type="image/svg+xml" href="/logo/logo-light.svg" />
+    <meta name="theme-color" content="#f4c95d" />
+    <script>
+      try {
+        const t = localStorage.getItem("pp-theme");
+        if (t === "dark" || t === "light") document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+    <link rel="stylesheet" href="/utils/components/theme.css" />
+    <link rel="stylesheet" href="/utils/components/components.css" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <div class="g3-paint" aria-hidden="true"></div>
+    <div class="g3">
+      <header class="g3-top">
+        <a class="g3-back" href="/prep-math/graphing/index.html" aria-label="Back to the 2D grapher">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" /></svg>
+        </a>
+        <h1>3D Grapher</h1>
+        <nav class="g3-mode" aria-label="Graph type">
+          <a href="/prep-math/graphing/index.html">2D</a><a href="./index.html" aria-current="page">3D</a>
+        </nav>
+      </header>
+
+      <section class="g3-side" aria-label="Equations">
+        <ol id="rows" class="g3-rows"></ol>
+        <div class="g3-tools">
+          <button id="add" class="pp-pill" type="button">Add equation</button>
+          <button id="cone" class="pp-pill" type="button">Cone</button>
+          <button id="wave" class="pp-pill" type="button">Wave</button>
+          <button id="clear" class="pp-pill" type="button">Clear</button>
+        </div>
+      </section>
+
+      <section class="g3-stage" aria-label="3D graph">
+        <canvas id="view" tabindex="0" aria-label="3D graph. Drag to turn, scroll or pinch to zoom, arrow keys to turn, plus and minus to zoom."></canvas>
+        <span class="g3-ax" id="ax-x">x</span><span class="g3-ax" id="ax-y">y</span><span class="g3-ax" id="ax-z">z</span>
+        <p id="say" class="pp-sticky pp-sticky--c0 pp-sticky--tape g3-say" aria-live="polite" hidden></p>
+        <p id="nogl" class="g3-nogl" hidden>This browser can't draw 3D graphs. You can still use the 2D grapher.</p>
+        <div class="g3-play">
+          <button id="play" class="pp-btn" type="button">Build Santa</button>
+          <button id="skip" class="pp-btn pp-btn--ghost" type="button" hidden>Skip to the end</button>
+          <label>Speed <select id="speed"><option value="0.5">Half</option><option value="1" selected>Normal</option><option value="3">Fast</option></select></label>
+          <label>Detail <select id="quality"><option value="lite">Lite</option><option value="standard" selected>Standard</option><option value="high">High</option></select></label>
+          <span id="credit" class="g3-credit"></span>
+        </div>
+        <progress id="bar" max="1" value="0" aria-label="Build progress" hidden></progress>
+      </section>
+    </div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

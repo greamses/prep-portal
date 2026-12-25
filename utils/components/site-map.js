@@ -157,6 +157,7 @@ export const SITE_PAGES = [
   { id: "transversals", title: "Transversals", href: "/prep-math/activity/transversals/index.html", category: "math", blurb: "Learn parallel lines and angles.", keywords: ["transversals", "parallel lines"] },
   { id: "cartesian-art", title: "Cartesian Art", href: "/prep-math/activity/cartesian-art/index.html", category: "math", blurb: "Plot points on a coordinate plane to draw, then paint, a picture.", keywords: ["cartesian art", "coordinate plane", "plotting points", "graph art"] },
   { id: "graphing", title: "Function Grapher", href: "/prep-math/graphing/index.html", category: "math", blurb: "Interactive function grapher and calculator.", keywords: ["graphing", "grapher", "plot a function", "graphing calculator"] },
+  { id: "graphing-3d", title: "3D Grapher", href: "/prep-math/graphing/3d/index.html", category: "math", blurb: "Type equations and spin the 3D surfaces they make. Watch Santa get built.", keywords: ["3d grapher", "3d graph", "surfaces", "parametric", "santa", "graphing calculator"] },
   { id: "manim-lab", title: "Manim Lab", href: "/prep-math/manim-lab/index.html", category: "math", blurb: "Animated math concept explainer videos.", keywords: ["manim", "animation", "explainer video"] },
   {
     id: "virtual-lab",
