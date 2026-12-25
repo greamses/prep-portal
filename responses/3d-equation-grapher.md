@@ -1,6 +1,6 @@
 # 3D equation grapher
 
-**Status — In progress, 2026-12-25.** The editor and lessons are implemented locally on `grammar-cups-editing`. Verification on a physical entry-level Android phone remains open.
+**Status — In progress, 2026-12-25.** The editor and lessons are live. Verification on a physical entry-level Android phone remains open.
 
 The [suggestion on GitHub](https://github.com/greamses/prep-portal/blob/2875a794/suggestions/3d-equation-grapher.md) is on `main`. The working branch already has the equation panel, so the new mode lives there.
 

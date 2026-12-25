@@ -1,7 +1,7 @@
 /* The 3D half of the Graph panel. It lives in the studio, in the same place as the 2D panel and
    built from the same rows, dots, sliders and typeset fields: the plane gains an axis, the
    learner does not learn a second tool. */
-import { createModel, defaults } from "./model.js";
+import { createModel, defaults, labelDefaults, sample } from "./model.js";
 import { cone, lesson } from "./lessons.js";
 import { sliderNames } from "./math.js";
 import { viewport } from "./viewport.js";
@@ -53,6 +53,11 @@ const ICON = {
   zoomOut: svg(`<circle cx="10.5" cy="10.5" r="7.5" fill="${BLUE}"/>${stroke("M16.5 16.5 21 21", "var(--ink)", 2.8)}${stroke("M7.2 10.500h6.6", "#fff", 2)}`),
   home: svg(`<path d="M12 3 21.5 11.500H18.500V20.500H5.500V11.500H2.500z" fill="${BLUE}"/><rect x="10" y="14" width="4" height="6.5" fill="#fff"/>`),
   floor: svg(`<path d="M7 5h10l5 14H2z" fill="${BLUE}"/><path d="M4.8 11.500h14.400M12 5v14M9.5 5 7 19M14.5 5 17 19" stroke="#fff" stroke-width="1.3"/>`),
+  tag: svg(`<path d="M3 4h9.500L21.5 13 13 21.5 3 11.5z" fill="${GOLD}"/><circle cx="7.5" cy="8.5" r="1.9" fill="${RED}"/>`),
+  copy: svg(`<rect x="3" y="3" width="12" height="12" fill="${BLUE}"/><rect x="9" y="9" width="12" height="12" fill="${GOLD}"/>`),
+  undo: svg(`<path d="M9 5 3.5 10 9 15v-3.200c4.4 0 7.4 1.3 9.5 4.7-.6-4.9-3.6-8.4-9.5-9.100z" fill="${BLUE}"/>`),
+  redo: svg(`<path d="M15 5l5.5 5L15 15v-3.200c-4.4 0-7.4 1.3-9.5 4.7.6-4.9 3.6-8.4 9.5-9.100z" fill="${BLUE}"/>`),
+  present: svg(`<rect x="2.5" y="5" width="13" height="14" fill="${BLUE}"/><path d="M17 10.5 22 7v10l-5-3.5z" fill="${RED}"/>`),
   detail: svg(`<path d="M12 2.5 21 7.500v9L12 21.5 3 16.500v-9z" fill="${BLUE}"/><path d="M12 12 21 7.500v9l-9 5z" fill="${GOLD}"/><path d="M12 12v9.500L3 16.500v-9z" fill="${RED}"/>`),
   play: PLOT.play,
   pause: PLOT.pause,
@@ -83,15 +88,18 @@ function layout(root) {
         ["zoomIn", "Zoom in", "space-in"],
         ["zoomOut", "Zoom out", "space-out"],
         ["home", "Back to the first view", "space-home"],
-        ["floor", "Axes and grid", "space-grid"],
+        ["floor", "Axes and numbers", "space-grid"],
+        ["tag", "Labels", "space-tags"],
         ["detail", "Detail", "space-quality"],
         ["play", "Run time", "space-time"],
       ].map(([icon, words, id]) => glyph(icon, words, `id="${id}" data-tip-side="left"`, "ca-fab")).join("")}
       <button type="button" class="ca-fab" id="space-full" aria-label="Fullscreen" data-tip="Fullscreen" data-tip-side="left">${borrowed("#ca-fullscreen-btn")}</button>
+      ${glyph("present", "Presentation: only the graph and its equations", 'id="space-present" aria-pressed="false" data-tip-side="left"', "ca-fab")}
     </div>
     <div class="ca-dock ca-dock--graph is-open space-dock">
       <div class="ca-dock-head">
         <span class="ca-dock-title">Graph 3D</span>
+        ${glyph("undo", "Undo", 'data-act="undo" disabled')}${glyph("redo", "Redo", 'data-act="redo" disabled')}
         <button type="button" id="space-close" class="pp-sticky pp-sticky--c3 pp-note-btn" data-tip="Back to the flat graph">2D</button>
         <button type="button" class="ca-dock-btn ca-eq-fold" id="space-fold" aria-label="Fold the panel" data-tip="Fold the panel" aria-pressed="false">${borrowed("#eq-fold")}</button>
       </div>
@@ -101,6 +109,7 @@ function layout(root) {
           ${tool("slider", "New slider", "slider")}
           ${tool("fn", "New function, to use inside the others", "fn")}
           ${tool("group", "New group: parts that move together", "group")}
+          ${tool("tag", "New label", "label")}
           <button type="button" class="ca-soft-btn ca-soft-btn--sm" data-act="keypad" aria-label="Keypad" data-tip="Keypad" aria-pressed="false">${borrowed("#eq-kp")}</button>
           ${tool("help", "What can I type?", "help")}
           ${tool("restore", "Put this model back as it was", "restore")}
@@ -208,8 +217,12 @@ async function init(start) {
     }
   }
 
-  viewer = await viewport(root, start, save);
+  viewer = await viewport(root, start, save, {
+    onPick(id) { panes.clear(); panes.set(id, "label"); draw(); row(id)?.scrollIntoView({ block: "nearest" }); },
+    onMove(id, dx, dy) { Object.assign(findLabel(id), { dx, dy }); update(); },
+  });
   const find = (id) => doc.nodes.find((n) => n.id === id);
+  const findLabel = (id) => (doc.labels || []).find((l) => l.id === id);
   const row = (id) => [...list.querySelectorAll("[data-node]")].find((el) => el.dataset.node === id);
   const fnLines = () => (doc.functions ? doc.functions.split("\n") : []);
 
@@ -240,8 +253,53 @@ async function init(start) {
     valid[current] = structuredClone(doc);
     for (const p of model.patches) row(p.id)?.querySelector(".ca-eq-dot")?.style.setProperty("--c", p.swatch);
     viewer.set(model, { ...valid[current], view: doc.view }, isolate);
-    if (keep) save();
+    if (keep) { record(); save(); }
   }
+
+  /* ── undo: one step for each change, a burst of typing being one change ──── */
+  const histories = {};
+  const past = () => (histories[current] ||= { back: [], now: null, on: [], at: 0 });
+  const bare = (d) => JSON.stringify({ ...d, view: 0, step: 0, steps: 0 });
+  function paintUndo() {
+    get('[data-act="undo"]').disabled = !past().back.length;
+    get('[data-act="redo"]').disabled = !past().on.length;
+  }
+  function record() {
+    const h = past(), text = bare(doc), now = performance.now();
+    if (h.now?.text !== text) {
+      if (h.now && !(now - h.at < 700 && h.back.length && !h.on.length)) h.back.push(h.now);
+      if (h.back.length > 80) h.back.shift();
+      h.on = [];
+      h.now = { text, step: doc.step };
+      h.at = now;
+    }
+    paintUndo();
+  }
+  function travel(from, to) {
+    const h = past();
+    if (!h[from].length) return;
+    stopPlay();
+    // the caret goes back to the same field once the rows are drawn again
+    const fields = [...list.querySelectorAll(".bxm-input")], at = fields.indexOf(document.activeElement);
+    // a line left half-typed is not a step: undo first returns to the last one that worked
+    if (from === "back" && bare(doc) !== h.now.text) h.back.push(h.now);
+    else h[to].push(h.now);
+    h.now = h[from].pop();
+    h.at = 0;
+    doc = docs[current] = { ...JSON.parse(h.now.text), view: doc.view, steps: doc.steps, step: h.now.step };
+    if (isolate && !find(isolate)) isolate = "";
+    for (const id of [...panes.keys()]) if (!find(id) && !findLabel(id)) panes.delete(id);
+    draw();
+    if (at >= 0) list.querySelectorAll(".bxm-input")[at]?.focus({ preventScroll: true });
+    paintUndo();
+  }
+  root.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.type === "text" && !e.target.classList.contains("bxm-input")) return;
+    const k = e.key.toLowerCase();
+    if (k !== "z" && k !== "y") return;
+    e.preventDefault();
+    k === "y" || e.shiftKey ? travel("on", "back") : travel("back", "on");
+  }, true);
 
   /* ── typeset fields ─────────────────────────────────────────────────────── */
   let pad = null, keyed = null;
@@ -370,7 +428,7 @@ async function init(start) {
         ? `<button type="button" class="space-glyph" data-act="place" aria-label="Move or repeat this group" data-tip="Move or repeat this group">${ICON.folder}</button>`
         : `<button type="button" class="ca-eq-dot${n.hidden ? " is-hidden" : ""}" data-act="paint" aria-label="Colour" data-tip="Colour"><span></span></button>`}
       <button type="button" class="space-name" data-act="${group ? "fold" : "eq"}" aria-expanded="${group ? openGroups.has(n.id) : open}">
-        <span class="space-chev">${ICON.chevron}</span><span>${esc(n.name)}</span><span class="space-count"></span></button>
+        <span class="space-chev">${ICON.chevron}</span><span class="space-called">${esc(n.name)}</span><span class="space-count"></span></button>
       <span class="space-acts">
         ${group ? glyph("only", isolate === n.id ? "Show everything again" : "Show only this group", `data-act="solo" aria-pressed="${isolate === n.id}"`) : ""}
         ${glyph("eye", n.hidden ? "Show" : "Hide", `data-act="hide" aria-pressed="${!n.hidden}"`)}
@@ -389,13 +447,22 @@ async function init(start) {
   function paintBody(n, host) {
     const pane = panes.get(n.id);
     host.replaceChildren();
+    const top = node(`<div class="space-line"></div>`);
     if (!isGroup(n)) {
       const tabs = node(`<div class="ca-tool-group" role="group" aria-label="What to change">
         ${[["surface", "eq", "Equation"], ["paint", "paint", "Colour and material"], ["place", "place", "Position and copies"]]
           .map(([icon, p, words]) => glyph(p === "eq" ? "fn" : icon, words, `data-act="${p}" aria-pressed="${p === pane}"`, "ca-tool" + (p === pane ? " is-active" : ""))).join("")}
       </div>`);
-      host.append(tabs);
+      top.append(tabs);
     }
+    const name = node(`<input type="text" class="space-text" maxlength="40" aria-label="Name" value="${esc(n.name)}">`);
+    name.addEventListener("input", () => {
+      n.name = name.value;
+      row(n.id).querySelector(".space-called").textContent = n.name;
+      update();
+    });
+    top.append(name, node(glyph("tag", "Label this part on the graph", 'data-act="label"')), node(glyph("copy", "Duplicate", 'data-act="copy"')));
+    host.append(top);
     ({ eq: eqPane, paint: paintPane, place: placePane })[pane](n, host);
   }
 
@@ -514,6 +581,103 @@ async function init(start) {
     setMath(host);
   }
 
+  function labelRow(l) {
+    const open = panes.has(l.id);
+    const li = node(`<div class="ca-eq-row space-part space-tagrow${l.hidden ? " is-off" : ""}${open ? " is-openpart" : ""}" data-node="${esc(l.id)}" style="--depth:0">
+      <span class="space-glyph" aria-hidden="true">${ICON.tag}</span>
+      <button type="button" class="space-name" data-act="label-open" aria-expanded="${open}"><span class="space-chev">${ICON.chevron}</span><span class="space-title"></span></button>
+      <span class="space-acts">${glyph("eye", l.hidden ? "Show" : "Hide", `data-act="hide" aria-pressed="${!l.hidden}"`)}${glyph("close", "Delete", 'data-act="remove"')}</span>
+      ${open ? '<div class="space-body"></div>' : ""}
+      <div class="ca-eq-err space-error"></div>
+    </div>`);
+    const title = () => {
+      const el = li.querySelector(".space-title");
+      el.replaceChildren(l.text || "", ...(l.math ? [" ", mathSpan(l.math)] : []));
+      if (!l.text && !l.math) el.textContent = l.coords ? "Coordinates" : "Label";
+    };
+    title();
+    if (open) labelPane(l, li.querySelector(".space-body"), title);
+    return li;
+  }
+  function labelPane(l, host, title) {
+    const words = node(`<label class="space-line"><span class="space-word">Words</span><input type="text" class="space-text" maxlength="60" value="${esc(l.text || "")}"></label>`);
+    words.querySelector("input").addEventListener("input", (e) => { l.text = e.target.value; title(); update(); });
+    const maths = node('<div class="space-line"><span class="space-word">Maths</span><span class="space-wide" data-slot="f"></span></div>');
+    field(slot(maths, "f"), l.math || "", "Maths on the label", (t) => { l.math = t; title(); });
+    const flags = node('<div class="space-flags"></div>');
+    for (const [k, says] of [["value", "Show its value"], ["coords", "Show the coordinates"], ["leader", "Line to the point"], ["behind", "Hide it behind surfaces"]]) {
+      const box = node(`<label><input type="checkbox" ${(l[k] ?? labelDefaults[k]) ? "checked" : ""}> ${says}</label>`);
+      box.querySelector("input").addEventListener("change", (e) => { l[k] = e.target.checked; title(); update(); });
+      flags.append(box);
+    }
+    const parts = forms.readVector(l.at);
+    const long = parts.some((t) => t.length > 5);
+    const at = node(`<div class="space-triple${long ? " is-long" : ""}"><span class="space-word">At</span>${["x", "y", "z"]
+      .map((axis, i) => `<span class="space-one"><span data-math="${axis}${long ? " =" : ""}"></span><span data-slot="${i}"></span></span>`).join("")}<span></span></div>`);
+    parts.forEach((value, i) => field(slot(at, i), value, "Label " + "xyz"[i], (t) => { parts[i] = t; l.at = forms.writeVector(parts); }));
+    const line = node(`<div class="space-line"><span class="space-word">On</span><select aria-label="Part it belongs to"><option value="">The graph</option>${doc.nodes
+      .filter((n) => n.stage <= doc.step).map((n) => `<option value="${esc(n.id)}" ${n.id === l.parent ? "selected" : ""}>${esc(n.name)}</option>`).join("")}</select>
+      <span class="space-sizes" role="group" aria-label="Size">${["s", "m", "l"].map((s) => `<button type="button" class="ca-math-btn${s === (l.size || "m") ? " is-active" : ""}" data-size="${s}" aria-label="Size ${s.toUpperCase()}">A</button>`).join("")}</span></div>`);
+    line.querySelector("select").addEventListener("change", (e) => {
+      l.parent = e.target.value;
+      l.at = l.parent ? middle(find(l.parent)) : "0, 0, 0";
+      draw();
+    });
+    line.querySelectorAll("[data-size]").forEach((b) => b.addEventListener("click", () => {
+      l.size = b.dataset.size;
+      line.querySelectorAll("[data-size]").forEach((x) => x.classList.toggle("is-active", x === b));
+      update();
+    }));
+    const inks = node('<div class="ca-eq-style-row"></div>');
+    for (const hex of INKS) {
+      const b = node(`<button type="button" class="ca-eq-col${hex === (l.color || labelDefaults.color) ? " is-active" : ""}" style="--c:${hex}" aria-label="Colour"></button>`);
+      b.addEventListener("click", () => { l.color = hex; inks.querySelectorAll(".ca-eq-col").forEach((x) => x.classList.toggle("is-active", x === b)); update(); });
+      inks.append(b);
+    }
+    host.append(words, maths, flags, at, line, inks, node("<p>Drag the label on the graph to move it off its point.</p>"));
+    setMath(host);
+  }
+  /** Where a new label of a part should point: the middle of the surface, in its own coordinates. */
+  function middle(n) {
+    const p = model?.patches.find((x) => x.id === n?.id);
+    if (!p) return "0, 0, 0";
+    const sum = [0, 0, 0];
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 5; j++) {
+      const q = sample(p, model.vars, p.range[0] + (i / 8) * (p.range[1] - p.range[0]), p.range[2] + ((j + 0.5) / 5) * (p.range[3] - p.range[2]));
+      for (const k of [0, 1, 2]) sum[k] += q[k] / 40;
+    }
+    return sum.map((v) => String(Number(v.toFixed(2)))).join(", ");
+  }
+  function freshId(stem) {
+    let k = doc.nodes.length + (doc.labels?.length || 0) + 1;
+    while (find(stem + k) || findLabel(stem + k)) k++;
+    return stem + k;
+  }
+  function addLabel(n) {
+    const l = { id: freshId("label"), stage: doc.step, text: n ? n.name : "Label", math: "", at: middle(n), parent: n?.id || isolate, color: INKS[1] };
+    (doc.labels ||= []).push(l);
+    panes.clear();
+    panes.set(l.id, "label");
+    draw();
+    row(l.id)?.scrollIntoView({ block: "nearest" });
+    row(l.id)?.querySelector(".space-text").select();
+  }
+  /** A part again, with everything inside it and the labels on it. */
+  function duplicate(n) {
+    const ids = new Map(), made = [];
+    for (const one of doc.nodes) {
+      if (one !== n && !ids.has(one.parent)) continue;
+      const id = freshId("part") + "c" + made.length;
+      ids.set(one.id, id);
+      made.push({ ...structuredClone(one), id, custom: true, ...(one === n ? { name: n.name + " copy" } : { parent: ids.get(one.parent) }) });
+    }
+    doc.nodes.push(...made);
+    for (const l of [...(doc.labels || [])]) if (ids.has(l.parent)) doc.labels.push({ ...structuredClone(l), id: freshId("label"), parent: ids.get(l.parent) });
+    reveal(made[0].id, "place");
+    draw();
+    row(made[0].id)?.scrollIntoView({ block: "nearest" });
+  }
+
   /* ── the whole panel ────────────────────────────────────────────────────── */
   function drawGuide() {
     const [title, hint] = doc.steps[doc.step], count = doc.steps.length;
@@ -540,6 +704,7 @@ async function init(start) {
       if (n.id !== isolate && around.some((id) => !openGroups.has(id))) continue;
       rows.push(nodeRow(n, chain.length, doc.step < n.repeatFrom ? 1 : n.repeat || 1));
     }
+    rows.push(...(doc.labels || []).filter((l) => (l.stage || 0) <= doc.step).map(labelRow));
     rows.push(...fnLines().map(fnRow));
     list.replaceChildren(...rows);
     body.scrollTop = at;
@@ -600,7 +765,7 @@ async function init(start) {
   function run(k, b) {
     if (playing.has(k)) playing.delete(k); else playing.set(k, 1);
     paintPlay(b, playing.has(k));
-    if (!playing.size) { save(); return; }
+    if (!playing.size) { record(); save(); return; }
     if (playRaf) return;
     let last = performance.now();
     const tick = (now) => {
@@ -624,7 +789,8 @@ async function init(start) {
     if (!b) return;
     if (b.dataset.lesson) { select(b.dataset.lesson); return; }
     if (b.dataset.step) { setStep(+b.dataset.step); return; }
-    const n = find(b.closest("[data-node]")?.dataset.node);
+    const id = b.closest("[data-node]")?.dataset.node;
+    const n = find(id) || findLabel(id);
     const act = b.dataset.act;
     switch (act) {
       case "prev": setStep(doc.step - 1); break;
@@ -648,7 +814,14 @@ async function init(start) {
         draw();
         break;
       }
+      case "undo": travel("back", "on"); break;
+      case "redo": travel("on", "back"); break;
+      case "label": addLabel(n); break;
+      case "label-open": { const shut = panes.has(id); panes.clear(); if (!shut) panes.set(id, "label"); draw(); break; }
+      case "copy": duplicate(n); break;
       case "remove":
+        if (findLabel(id)) { doc.labels = doc.labels.filter((l) => l !== n); draw(); break; }
+        if (doc.labels) doc.labels = doc.labels.filter((l) => l.parent !== n.id);
         for (const child of doc.nodes) if (child.parent === n.id) child.parent = n.parent;
         doc.nodes.splice(doc.nodes.indexOf(n), 1);
         if (isolate === n.id) isolate = "";
@@ -697,6 +870,13 @@ async function init(start) {
         break;
     }
   });
+  // the line being typed stays in sight; the list is otherwise left where it was scrolled
+  for (const type of ["focusin", "input"]) list.addEventListener(type, (e) => {
+    if (!e.target.matches(".bxm-input")) return;
+    const box = body.getBoundingClientRect(), line = e.target.parentElement.getBoundingClientRect();
+    if (line.bottom > box.bottom - 8) body.scrollTop += line.bottom - box.bottom + 24;
+    else if (line.top < box.top + 8) body.scrollTop -= box.top - line.top + 24;
+  });
   // leaving a line that cannot be read: say why now
   list.addEventListener("focusout", () => setTimeout(() => {
     if (root.dataset.error && !list.contains(document.activeElement)) update();
@@ -719,7 +899,16 @@ async function init(start) {
   };
   get("#space-home").onclick = () => { Object.assign(doc.view, lesson(current).view); update(); };
   get("#space-full").onclick = () => document.querySelector("#ca-fullscreen-btn")?.click();
+  const present = (on) => {
+    document.documentElement.classList.toggle("ca-present", on);
+    get("#space-present").setAttribute("aria-pressed", String(on));
+    setTip(get("#space-present"), on ? "Bring the controls back" : "Presentation: only the graph and its equations", "left");
+    get("#space-present").setAttribute("aria-label", get("#space-present").dataset.tip);
+    window.dispatchEvent(new Event("resize"));
+  };
+  get("#space-present").onclick = () => present(!document.documentElement.classList.contains("ca-present"));
   get("#space-close").onclick = () => {
+    present(false);
     stopPlay();
     viewer.pause();
     save();

@@ -1,4 +1,5 @@
 import { camera, project } from "./model.js";
+import { labelLayer } from "./labels.js";
 import { ICON } from "../graph-panel.js";
 import { setTip } from "/utils/components/tooltip.js";
 
@@ -7,7 +8,7 @@ const nice = (span) => {
   return [1, 2, 5, 10].map((k) => k * p).find((s) => s >= span);
 };
 /** The same paper as the flat graph: fine lines, inked axes with arrowheads, numbered ticks. */
-function graphPaper(canvas, cam, on) {
+function graphPaper(canvas, cam, on, numbers) {
   const ratio = Math.min(2, devicePixelRatio);
   if (canvas.width !== Math.round(cam.width * ratio) || canvas.height !== Math.round(cam.height * ratio)) {
     canvas.width = Math.round(cam.width * ratio);
@@ -57,7 +58,7 @@ function graphPaper(canvas, cam, on) {
     g.fillText(name, to[0] + ux * 18, to[1] + uy * 18);
     // numbers, unless this axis is turned so far away that they would pile up
     const gap = (length / (i === 2 ? top : 2.08 * size)) * step;
-    if (gap < 15) continue;
+    if (gap < 15 || !numbers) continue;
     const every = gap < 30 ? 2 : 1;
     g.font = "14px " + face;
     // to one side of the axis: below the flat ones, left of the upright one
@@ -119,7 +120,7 @@ function canvasRenderer(canvas) {
   };
 }
 
-export async function viewport(root, start, save) {
+export async function viewport(root, start, save, labelEvents) {
   const get = (s) => root.querySelector(s);
   const stage = get(".space-stage"),
     view = get(".space-view"); // wider than the stage by the panel, so its middle is the free part's
@@ -127,9 +128,11 @@ export async function viewport(root, start, save) {
   const quality = get("#space-quality");
   const LEVELS = [["auto", "Automatic"], ["0", "Light"], ["1", "Standard"], ["2", "High"]];
   let level = "auto",
-    gridOn = true;
+    axes = 2, // 2 all, 1 without numbers, 0 none
+    labelsOn = true;
   const play = get("#space-time"),
     grid = get("#space-grid");
+  const labels = labelLayer(view, labelEvents), tags = get("#space-tags");
   const pointers = new Map();
   let renderer,
     gpu = false;
@@ -183,9 +186,9 @@ export async function viewport(root, start, save) {
       h = view.clientHeight;
     if (!w || !h) return;
     const cam = camera(doc.view, w, h);
-    const key = JSON.stringify([cam, gridOn, document.documentElement.dataset.theme, fonts]);
+    const key = JSON.stringify([cam, axes, document.documentElement.dataset.theme, fonts]);
     if (key !== gridKey) {
-      graphPaper(get(".space-paper"), cam, gridOn);
+      graphPaper(get(".space-paper"), cam, axes > 0, axes > 1);
       gridKey = key;
     }
     if (running && last) time += Math.min(0.12, (now - last) / 1000);
@@ -201,6 +204,7 @@ export async function viewport(root, start, save) {
     } finally {
       busy = false;
     }
+    labels.paint(model, cam, !drag, labelsOn);
     load ||= Math.round(performance.now() - start);
     stage.dataset.frames = String(++frames);
     if (drag) {
@@ -276,14 +280,23 @@ export async function viewport(root, start, save) {
   get("#space-in").onclick = () => zoom(1.2);
   get("#space-out").onclick = () => zoom(1 / 1.2);
   function paintKeys() {
-    grid.setAttribute("aria-pressed", String(gridOn));
-    grid.classList.toggle("is-active", gridOn);
+    grid.dataset.axes = axes;
+    grid.classList.toggle("is-active", axes > 0);
+    setTip(grid, ["Axes: hidden", "Axes: no numbers", "Axes and numbers"][axes], "left");
+    grid.setAttribute("aria-label", grid.dataset.tip);
+    tags.classList.toggle("is-active", labelsOn);
+    tags.setAttribute("aria-pressed", String(labelsOn));
     quality.dataset.level = level;
     setTip(quality, "Detail: " + LEVELS.find(([k]) => k === level)[1], "left");
     quality.setAttribute("aria-label", quality.dataset.tip);
   }
   grid.onclick = () => {
-    gridOn = !gridOn;
+    axes = (axes + 2) % 3;
+    paintKeys();
+    request();
+  };
+  tags.onclick = () => {
+    labelsOn = !labelsOn;
     paintKeys();
     request();
   };

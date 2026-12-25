@@ -70,7 +70,7 @@ Legend: ✅ done · 🟡 partial · ⬜ missing. "Where" = the page or file that
 | Capability | Status | Where / note |
 |---|---|---|
 | 3D solids, nets, surface area and volume | 🟡 | Surface Area activity |
-| 3D graphing (surfaces, planes, lines), 3D transforms | 🟡 | [Graph → 3D](3d-equation-grapher.md) supports parametric surfaces, height graphs and nested transforms. Dedicated line and plane constructions remain open. |
+| 3D graphing (surfaces, planes, lines), 3D transforms | 🟡 | [Graph → 3D](3d-equation-grapher.md) supports parametric surfaces, height graphs and nested transforms. [Labels, undo and a presentation mode](3d-graph-live-math-editor.md) are in. Dedicated line and plane constructions remain open. |
 
 ## 8. Classroom, authoring, interoperability
 | Capability | Status | Where / note |

@@ -186,6 +186,7 @@ const CSS = `
 .bxm-input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; margin: 0; pointer-events: none; caret-color: transparent; }
 .bxm-typed { display: inline-flex; align-items: center; white-space: nowrap; padding-right: 8px; }
 .bxm-typed svg { overflow: visible; }
+.bxm.is-all .bxm-typed { background: color-mix(in srgb, var(--accent-secondary, #6ab0e8) 30%, transparent); }
 .bxm-hint { display: none; pointer-events: none; white-space: nowrap; }
 .bxm.is-empty .bxm-hint { display: inline; }
 .bxm-caret { position: absolute; width: 2px; background: currentColor; pointer-events: none; animation: bxm-blink 1s step-end infinite; }
@@ -394,9 +395,24 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
     }
   }
 
+  /* Ctrl+A takes the whole line: the next key replaces it. Copy and cut take the line. */
+  let all = false;
+  const setAll = (on) => { all = on; host.classList.toggle("is-all", on); };
+  const replaceAll = () => { if (all) { ed.clear(); setAll(false); return true; } return false; };
+  input.addEventListener("keydown", (e) => {
+    const cmd = e.ctrlKey || e.metaKey;
+    if (cmd && e.key.toLowerCase() === "a") { e.preventDefault(); setAll(ed.root.items.length > 0); return; }
+    if (!cmd && !["Shift", "Control", "Meta", "Alt"].includes(e.key) && e.key.length > 1 && !/^(Backspace|Delete)$/.test(e.key)) setAll(false);
+  });
+  for (const kind of ["copy", "cut"]) input.addEventListener(kind, (e) => {
+    e.preventDefault();
+    e.clipboardData?.setData("text/plain", ed.serialize().text);
+    if (kind === "cut") { ed.clear(); setAll(false); render(true); }
+  });
   input.addEventListener("beforeinput", (e) => {
     const t = e.inputType || "";
     e.preventDefault();
+    if (/^(insert|delete)/.test(t) && replaceAll() && t.startsWith("delete")) { render(true); return; }
     if (t === "insertText" || t === "insertCompositionText" || t === "insertReplacementText") {
       const data = e.data || "";
       if ([...data].length > 1 && t !== "insertCompositionText") { ed.insertText(normalizeLine(data)); }
@@ -409,6 +425,7 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
   });
   input.addEventListener("paste", (e) => {
     e.preventDefault();
+    replaceAll();
     ed.insertText(normalizeLine(e.clipboardData?.getData("text") || ""));
     render(true);
   });
@@ -427,6 +444,7 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
   });
   for (const ev of ["focus", "blur"]) input.addEventListener(ev, () => {
     host.classList.toggle("is-focused", ev === "focus");
+    setAll(false);
     if (ev === "blur") host.scrollLeft = 0;          // a long line, left alone, reads from its start
     placeBar();
   });
@@ -439,6 +457,7 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
     const box = host.getBoundingClientRect();
     const x = e.clientX - box.left + host.scrollLeft, y = e.clientY - box.top;
     input.focus({ preventScroll: true });
+    setAll(false);
     let best = null;
     for (const s of spots(pieces())) {
       const sx = s.x + host.scrollLeft;

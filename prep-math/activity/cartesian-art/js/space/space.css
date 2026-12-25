@@ -49,6 +49,45 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 #ca-space .space-dots button { flex: 1; height: 16px; padding: 6px 0; border: 0; background: color-mix(in srgb, var(--ink) 14%, transparent); background-clip: content-box; cursor: pointer; }
 #ca-space .space-dots button.is-done { background-color: var(--accent-secondary); }
 
+/* labels on the graph */
+#ca-space .space-labels { position: absolute; inset: 0; overflow: clip; pointer-events: none; }
+#ca-space .space-labels > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#ca-space .space-labels line { stroke-width: 1.6; }
+#ca-space .space-label {
+  position: absolute; left: 0; top: 0; padding: 3px 9px; white-space: nowrap; pointer-events: auto; cursor: grab; touch-action: none; user-select: none;
+  background: color-mix(in srgb, var(--surface-primary) 92%, transparent); box-shadow: var(--shadow-sm);
+  color: color-mix(in srgb, var(--c) 78%, var(--ink)); font-family: var(--font-mono); font-size: 0.85rem; font-weight: 600;
+}
+#ca-space .space-label .bxm-still { font-size: 1.15em; }
+#ca-space .space-label[data-size="s"] { font-size: 0.7rem; }
+#ca-space .space-label[data-size="l"] { font-size: 1.15rem; }
+#ca-space .space-text { flex: 1; min-width: 0; height: 30px; padding: 2px 8px; border: var(--border-subtle); background: var(--surface-primary); color: var(--ink); font-family: var(--font-mono); font-size: 0.78rem; }
+#ca-space .space-flags { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+#ca-space .space-flags label { display: flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 0.7rem; cursor: pointer; }
+#ca-space .space-flags input { flex: none; accent-color: var(--accent-secondary); }
+#ca-space .space-sizes { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+#ca-space .space-sizes button { min-width: 30px; height: 30px; padding: 0; font-family: var(--font-mono); font-size: 0.8rem; }
+#ca-space .space-sizes [data-size="s"] { font-size: 0.62rem; }
+#ca-space .space-sizes [data-size="l"] { font-size: 1.05rem; }
+#ca-space .ca-dock-head button:disabled { opacity: 0.3; cursor: default; }
+#ca-space .space-keys #space-tags:not(.is-active) { opacity: 0.4; }
+#ca-space .space-keys [data-axes="1"] { opacity: 0.7; }
+
+/* presentation: the graph and its equations, nothing round them */
+.ca-present :is(.site-nav, .ca-paint, #prepbot, .pp-about, #chat-fab, .wb-tools) { display: none !important; }
+.ca-present body { padding-top: 0 !important; overflow: hidden; }
+.ca-present .ca-page { padding: 0; }
+.ca-present .ca-studio { height: 100vh; height: 100dvh; margin-top: 0; }
+.ca-present #ca-space .space-stage { inset: 0; border: 0; box-shadow: none; }
+.ca-present #ca-space .space-keys > :not(#space-present) { display: none; }
+.ca-present #ca-space #space-present { opacity: 0.35; grid-column: -2; }
+.ca-present #ca-space #space-present:is(:hover, :focus-visible) { opacity: 1; }
+.ca-present #ca-space .space-dock .ca-dock-body { max-height: calc(100dvh - 90px); }
+
+/* eight tools stay on one row, however narrow the panel */
+#ca-space .space-dock .ca-eq-foot { flex-wrap: nowrap; }
+#ca-space .space-dock .ca-eq-foot > button { flex: 1 1 0; min-width: 0; padding-inline: 0; }
+
 /* rows */
 #ca-space .ca-eq-row { grid-template-columns: 34px minmax(0, 1fr) auto; border-left: 0; }
 #ca-space .space-error { grid-column: 2 / -1; padding: 0 6px 6px; font-family: var(--font-mono); font-size: 0.72rem; }
@@ -117,12 +156,13 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
   .ca-studio #ca-space .space-dock > .ca-dock-body { max-height: none; min-height: 0; flex: 1; }
   #ca-space .ca-eq-keypad { flex: 0 1 auto; max-height: 34vh; margin: 0; }
   #ca-space .ca-dock-head { cursor: default; }
-  #ca-space .space-keys { top: 8px; right: 8px; }
+  /* eight keys in a column are taller than the graph above the sheet: two columns */
+  #ca-space .space-keys { top: 8px; right: 6px; display: grid; grid-template-columns: repeat(2, 36px); gap: 4px; }
 }
 /* a phone on its side */
 @media (max-height: 480px) {
   .ca-studio #ca-space .space-dock { top: 8px; width: 300px; }
   .ca-studio #ca-space .space-dock .ca-dock-body { max-height: calc(100dvh - 64px); }
-  #ca-space .space-keys { top: 10px; gap: 0; }
+  #ca-space .space-keys { top: 10px; display: grid; grid-template-columns: repeat(2, 32px); gap: 0; }
   #ca-space .space-keys .ca-fab { width: 32px; height: 32px; }
 }

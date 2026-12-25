@@ -12,6 +12,11 @@ export const defaults = {
   glow: 0,
 };
 
+export const labelDefaults = {
+  text: "", math: "", value: false, coords: false, at: "0, 0, 0", parent: "", stage: 0,
+  dx: 0, dy: -34, size: "m", color: "#2d70b3", leader: true, behind: false,
+};
+
 const rad = Math.PI / 180;
 const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
 export const point = (m, x, y, z) => [0, 4, 8].map((j) => m[j] * x + m[j + 1] * y + m[j + 2] * z + m[j + 3]);
@@ -150,7 +155,21 @@ export function createModel() {
             .join("");
         patches.push(patch);
       }
-      return { patches, vars, nodes, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
+      const labels = (doc.labels || []).map((raw) => {
+        const l = { ...labelDefaults, ...raw };
+        id = l.id;
+        field = "at";
+        const host = nodes.get(l.parent);
+        const local = cached("vector:" + l.at, () => math.vector(l.at)).map((f) => f.run({ ...vars, i: 0 }));
+        const at = point(host ? host.matrices[0] : identity, ...local);
+        check(at.every((v) => Number.isFinite(v) && Math.abs(v) < 1e5), "This point is not a place on the graph.");
+        field = "math";
+        const value = l.value && l.math ? cached("limit:" + l.math, () => math.bound(l.math)).run(vars) : null;
+        check(value === null || Number.isFinite(value), "This has no value to show.");
+        const visible = !l.hidden && l.stage <= doc.step && (host ? host.active && host.inside : !isolate);
+        return { ...l, at, value, visible };
+      });
+      return { patches, labels, vars, nodes, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
     } catch (e) {
       return { error: e.message, id, field };
     }
