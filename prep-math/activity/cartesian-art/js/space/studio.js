@@ -129,7 +129,7 @@ const fragment = (p) => `${common}${light}
       base *= .93+.14*noise(local*21.);
       base = mix(base, base*vec3(1.08,.84,.8), .55*smoothstep(.5,.8,noise(local*46.)));
       N=grain(N,local,60.,.07); N=grain(N,local,130.,.16); N=grain(N,local,270.,.16);
-      rough=mix(rough,.34,.5*noise(local*9.));
+      rough=mix(rough,.46,.5*noise(local*9.));
       wrap=vec3(.50,.17,.08);
     } else if (stuff==2) {
       // velvet lies one way or the other: brushed patches are paler, and every edge catches light
