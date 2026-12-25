@@ -49,7 +49,7 @@ const functions = [
   "D(p,v) = 1 - .05exp(-((v-.42)/.035)^2) + .085Z(3.5p + .7sin(3p) + 1.1 + 1.2v)max(0,1-2.35v) + .075Z(5.5p + 1.3sin(2p) - 3v)exp(-((v-.51)/.085)^2) + .065Z(9v - 1.5abs(p) + .7sin(3p) + 1)exp(-((abs(p)-1.25)/.5)^2 - ((v-.68)/.2)^2)*2 + .024Z(8v + 2p + 2sin(2p))*max(0,1-v^4)",
   "K(q) = floor(q/42)",
   "P(q) = 1.42(2R(1.31K(q) + .7) - 1)",
-  "E(p) = -1.03 + .43min(1,(p/.98)^4) + .60(p/1.4)^2",
+  "E(p) = -.93 + .33min(1,(p/.98)^4) + .60(p/1.4)^2",
   "Q(q) = E(P(q)) - .55R(2.17K(q) + 3.1)",
   // how far round its curl a lock has gone; tighter near the tip
   "A(q,v) = 6v + 7v^2 + 6.28R(1.9K(q)+.3)",
@@ -82,16 +82,16 @@ export function realistic() {
     part("tongue", "Tongue", 1, ball, "#a5403d", { ...head, move: "0,-.66,-.665", scale: ".16,.17,.045", stuff: "skin", rough: 0.25 }),
     part("lip", "Lower lip", 1, "(.245u, -.835 + .16u^2 - .032sqrt(max(0,1-u^2))cos(2pi v), -.635 - .066s + (.075 + .073s)u^2 + .030sqrt(max(0,1-u^2))sin(2pi v))", "#b0604f", { ...head, range: ["-1", "1", "0", "1"], fine: [60, 24], stuff: "skin", rough: 0.27 }),
 
-    part("under", "Under the beard", 2, "(.90sin(u)sin(pi v)(1 + .05sin(9u + 5v)), -.48cos(u)sin(pi v)(1 + .05sin(11u + 8v)), -.72cos(pi v))", "#a8977c", { ...head, move: "0,-.36,-1.42", stuff: "hair", rough: 0.9 }),
+    part("under", "Under the beard", 2, "(.90sin(u)sin(pi v)(1 + .05sin(9u + 5v)), -.40cos(u)sin(pi v)(1 + .05sin(11u + 8v)), -.72cos(pi v))", "#a8977c", { ...head, move: "0,-.36,-1.42", stuff: "hair", rough: 0.9 }),
     ...["", "2"].map((n, k) => part("beard" + n, k ? "Beard, lower layer" : "Beard", 2,
-      `(.86sin(P(i))cos(Q(i))(1 + 1.05v - .82v^2) + (.18(1-v^.7) + .05)(R(3.3i)-.5) + .095v cos(A(i,v)) + .14v max(0,R(11i)-.94)*14(R(6i)-.5) + .0068(1-v^4)cos(u), ` +
-      `-.93cos(P(i))cos(Q(i)) - cos(P(i))(${k ? ".06" : ".17"} + .34R(5.1K(i)))sin(1.75v) - .10 + .15(R(5.7i)-.5)(1-.7v) + .085v sin(A(i,v)) + .0068(1-v^4)sin(u), ` +
-      `1.05sin(Q(i)) - V(i)(${k ? ".82" : ".98"} + .10R(7.7i))v^1.2 + .07(R(9.1i)-.5) + .03v sin(A(i,v)))`.replace(/K\(i\)/g, k ? "K(i+30000)" : "K(i)").replace(/([PQAV])\(i/g, k ? "$1(i+30000" : "$1(i"),
+      (`(.86sin(P(i))cos(Q(i))(1 + 1.05v - .82v^2) + (.18(1-v^.7) + .05)(R(3.3i)-.5) + .095v cos(A(i,v)) + .14v max(0,R(11i)-.94)*14(R(6i)-.5) + .0068(1-v^4)cos(u), ` +
+      `-.93cos(P(i))(.5 + .5cos(Q(i))) - cos(P(i))(${k ? ".10" : ".20"} + .32R(5.1K(i)))sin(1.75v) - .10 + .15(R(5.7i)-.5)(1-.7v) + .085v sin(A(i,v)) + .0068(1-v^4)sin(u), ` +
+      `1.05sin(Q(i)) - V(i)(${k ? ".82" : ".98"} + .10R(7.7i))v^1.2 + .07(R(9.1i)-.5) + .03v sin(A(i,v)))`).replace(/([KPQAV])\(i/g, k ? "$1(i+12600" : "$1(i"),
       hairColour, { ...head, ...hair(12000, 26) })),
     part("moustache", "Moustache", 2,
       "(-.045 + .23R(1.9K(i)) + .05R(3.1i) + (.42 + .22R(K(i)+.5))v - .10v^5, " +
       "-1.13 + .20R(1.9K(i))^2 - .13R(5.3i)(1-.7v) - .07sin(pi v) + .36v^2 + .0068(1-v^4)cos(u), " +
-      "-.325 - .05R(2.7K(i)) + (R(4.7i)-.5)(.05 + .09sin(pi v^.7)) + .05sin(pi v) - .22v^1.4 + .36v^3.4 + .010sin(8v+6R(K(i))) + .0068(1-v^4)sin(u))",
+      "-.325 - .05R(2.7K(i)) + (R(4.7i)-.5)(.04 + .12sin(pi v^.6)) + .04sin(pi v) - .30v^1.4 + .50v^3.8 + .010sin(8v+6R(K(i))) + .0068(1-v^4)sin(u))",
       hairColour, { ...sides, ...hair(6000, 18) }),
     part("brow", "Eyebrow", 2,
       "(.10 + .42R(i) + .13v, -.955 + .46R(i)^2 - .03sin(pi v) - .05R(3i) + .10v^2 + .0060(1-v^3)cos(u), .29 + .02s + .06sin(2.7R(i)) - .10R(i)^2 + .075(R(5i)-.5) + .07v - .13v^2 (.4+R(i)) + .0060(1-v^3)sin(u))",
