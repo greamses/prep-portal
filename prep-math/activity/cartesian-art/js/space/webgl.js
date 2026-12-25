@@ -574,12 +574,13 @@ export function webgl(canvas, context) {
         power.warm = model;
         power.at = power.still;
         if (!warm) return true;
-        if (cost > 450 && power.still > 0) {
+        // each picture on the pile is drawn three times: for the lamp, for the sky and for the eye
+        if (cost > (averages ? 150 : 450) && power.still > 0) {
           most.still = --power.still;
           power.proved = true;
           return true;
         }
-        if (cost < 110 && power.still < most.still) {
+        if (cost < (averages ? 60 : 110) && power.still < most.still) {
           power.still++;
           return true;
         }

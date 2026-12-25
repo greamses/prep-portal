@@ -278,6 +278,7 @@ try {
       return { count, ms: Math.round((end - start) / count), fps: ((1000 * count) / (end - start)).toFixed(1) };
     });
     assert(sample.count > 0);
+    if (hardware) assert(+sample.fps > 12, "turning is too slow: " + sample.fps + " fps");
     await wait(450);
     console.log("rotation", sample, await stats());
   };
