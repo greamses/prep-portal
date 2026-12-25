@@ -37,7 +37,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&display=swap"
       rel="stylesheet"
     />
     <link
@@ -304,30 +304,28 @@
                 </button>
               </div>
               <div data-mkpanel="translate">
-                <label class="ca-eq-axis"><span>Δx</span><input type="range" id="eq-move-xr" data-mv="dx" min="-20" max="20" step="0.01" value="0" aria-label="Move across, Δx" /><input type="number" id="eq-move-xn" data-mv="dx" step="any" value="0" aria-label="Δx, exactly" /></label>
-                <label class="ca-eq-axis"><span>Δy</span><input type="range" id="eq-move-yr" data-mv="dy" min="-20" max="20" step="0.01" value="0" aria-label="Move up, Δy" /><input type="number" id="eq-move-yn" data-mv="dy" step="any" value="0" aria-label="Δy, exactly" /></label>
+                <label class="ca-eq-axis"><span data-math="Δx">Δx</span><input type="range" id="eq-move-xr" data-mv="dx" min="-20" max="20" step="0.01" value="0" aria-label="Move across, Δx" /><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-xn" data-mv="dx" value="0" aria-label="Δx, exactly" /></label>
+                <label class="ca-eq-axis"><span data-math="Δy">Δy</span><input type="range" id="eq-move-yr" data-mv="dy" min="-20" max="20" step="0.01" value="0" aria-label="Move up, Δy" /><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-yn" data-mv="dy" value="0" aria-label="Δy, exactly" /></label>
               </div>
               <div data-mkpanel="rotate" hidden>
-                <label class="ca-eq-axis"><span>θ°</span><input type="range" data-mv="angle" min="-360" max="360" step="0.5" value="0" aria-label="Angle, degrees anticlockwise" /><input type="number" id="eq-move-angle" data-mv="angle" step="any" value="0" aria-label="Angle in degrees, exactly" /></label>
+                <label class="ca-eq-axis"><span data-math="θ°">θ°</span><input type="range" data-mv="angle" min="-360" max="360" step="0.5" value="0" aria-label="Angle, degrees anticlockwise" /><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-angle" data-mv="angle" value="0" aria-label="Angle in degrees, exactly" /></label>
               </div>
               <div data-mkpanel="dilate" hidden>
-                <label class="ca-eq-axis"><span>k</span><input type="range" data-mv="k" min="-4" max="4" step="0.01" value="1" aria-label="Scale factor" /><input type="number" id="eq-move-k" data-mv="k" step="any" value="1" aria-label="Scale factor, exactly" /></label>
+                <label class="ca-eq-axis"><span data-math="k">k</span><input type="range" data-mv="k" min="-4" max="4" step="0.01" value="1" aria-label="Scale factor" /><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-k" data-mv="k" value="1" aria-label="Scale factor, exactly" /></label>
               </div>
               <div data-mkpanel="reflect" hidden class="ca-eq-moverow">
-                <label class="ca-eq-mirror"><span>in</span>
-                  <select id="eq-move-mirror" aria-label="Mirror">
-                    <option value="x=c">the line x = c</option>
-                    <option value="y=c">the line y = c</option>
-                    <option value="y=x">the line y = x</option>
-                    <option value="y=-x">the line y = −x</option>
-                    <option value="point">a point</option>
-                  </select>
-                </label>
-                <label class="ca-eq-centre" data-mirrorneeds="x=c y=c"><span>c</span><input type="number" id="eq-move-c" data-mv="c" step="any" value="0" aria-label="c, where the mirror line is" /></label>
+                <div class="ca-eq-mirror" id="eq-move-mirror" role="group" aria-label="Mirror">
+                    <button type="button" class="ca-math-btn" data-mirror="x=c" aria-label="Reflect in the line x = c" data-tip="Reflect in the line x = c"><span data-math="x = c">x = c</span></button>
+                    <button type="button" class="ca-math-btn" data-mirror="y=c" aria-label="Reflect in the line y = c" data-tip="Reflect in the line y = c"><span data-math="y = c">y = c</span></button>
+                    <button type="button" class="ca-math-btn" data-mirror="y=x" aria-label="Reflect in the line y = x" data-tip="Reflect in the line y = x"><span data-math="y = x">y = x</span></button>
+                    <button type="button" class="ca-math-btn" data-mirror="y=-x" aria-label="Reflect in the line y = −x" data-tip="Reflect in the line y = −x"><span data-math="y = -x">y = -x</span></button>
+                    <button type="button" class="ca-math-btn" data-mirror="point" aria-label="Reflect in a point" data-tip="Reflect in a point"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="12" cy="12" r="4.4" fill="var(--accent-danger)"/></svg></button>
+                  </div>
+                <label class="ca-eq-centre" data-mirrorneeds="x=c y=c"><span data-math="c">c</span><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-c" data-mv="c" value="0" aria-label="c, where the mirror line is" /></label>
                 <button type="button" class="ca-eq-pickpt" data-pickpt="c" data-mirrorneeds="x=c y=c" aria-label="Tap the graph to place the mirror" data-tip="Tap the graph to place the mirror"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="12" cy="10" r="6" fill="var(--accent-danger)"/><circle cx="12" cy="10" r="2.2" fill="#fff"/><path d="M12 16v6" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/></svg></button>
               </div>
               <div data-mkpanel="rotate dilate reflect" class="ca-eq-moverow ca-eq-centrerow">
-                <label class="ca-eq-centre" data-mirrorneeds-off><span>centre (</span><input type="number" id="eq-move-cx" data-mv="cx" step="any" value="0" aria-label="Centre x" /><span>,</span><input type="number" id="eq-move-cy" data-mv="cy" step="any" value="0" aria-label="Centre y" /><span>)</span></label>
+                <label class="ca-eq-centre" data-mirrorneeds-off><span>centre (</span><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-cx" data-mv="cx" value="0" aria-label="Centre x" /><span>,</span><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-cy" data-mv="cy" value="0" aria-label="Centre y" /><span>)</span></label>
                 <button type="button" class="ca-eq-pickpt" data-pickpt="centre" aria-label="Tap the graph to place the centre" data-tip="Tap the graph to place the centre"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><circle cx="12" cy="10" r="6" fill="var(--accent-danger)"/><circle cx="12" cy="10" r="2.2" fill="#fff"/><path d="M12 16v6" stroke="var(--ink)" stroke-width="2" stroke-linecap="round"/></svg></button>
               </div>
               <div class="ca-eq-moverow ca-eq-moveacts">

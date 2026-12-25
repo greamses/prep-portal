@@ -1,5 +1,12 @@
 import { camera, project } from "./model.js";
+import { ICON } from "../graph-panel.js";
+import { setTip } from "/utils/components/tooltip.js";
 
+const nice = (span) => {
+  const p = 10 ** Math.floor(Math.log10(span));
+  return [1, 2, 5, 10].map((k) => k * p).find((s) => s >= span);
+};
+/** The same paper as the flat graph: fine lines, inked axes with arrowheads, numbered ticks. */
 function graphPaper(canvas, cam, on) {
   const ratio = Math.min(2, devicePixelRatio);
   if (canvas.width !== Math.round(cam.width * ratio) || canvas.height !== Math.round(cam.height * ratio)) {
@@ -11,33 +18,59 @@ function graphPaper(canvas, cam, on) {
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.clearRect(0, 0, cam.width, cam.height);
   if (!on) return;
+  const ink = style.getPropertyValue("--ink"),
+    face = style.getPropertyValue("--ca-math");
   const at = (x, y, z) => project(cam, x, y, z).slice(0, 2);
-  function line(a, b, ink, alpha) {
+  function line(a, b, alpha, width) {
     g.globalAlpha = alpha;
-    g.strokeStyle = style.getPropertyValue(ink);
+    g.lineWidth = width;
     g.beginPath();
-    g.moveTo(...at(...a));
-    g.lineTo(...at(...b));
+    g.moveTo(...a);
+    g.lineTo(...b);
     g.stroke();
   }
+  g.strokeStyle = g.fillStyle = ink;
+  g.lineCap = "round";
   const span = Math.min(cam.width, cam.height) / cam.scale;
-  const step = 10 ** Math.floor(Math.log10(span / 3));
-  const size = Math.min(25, Math.ceil((0.52 * span) / step)) * step;
-  for (let k = -size; k <= size; k += step) {
-    line([k, -size, 0], [k, size, 0], "--ink", 0.095);
-    line([-size, k, 0], [size, k, 0], "--ink", 0.095);
+  const step = nice(span / 9);
+  const size = Math.max(2, Math.round((0.5 * span) / step)) * step;
+  for (let k = -size; k <= size + step / 2; k += step) {
+    line(at(k, -size, 0), at(k, size, 0), 0.11, 1);
+    line(at(-size, k, 0), at(size, k, 0), 0.11, 1);
   }
-  g.font = "bold 13px " + style.getPropertyValue("--font-mono");
-  for (const [i, colour] of ["--accent-danger", "--accent-success", "--accent-secondary"].entries()) {
-    const end = [0, 0, 0];
-    end[i] = i === 2 ? cam.z + 0.4 * span : 0.43 * span;
-    line([0, 0, 0], end, colour, 0.95);
-    const [x, y] = at(...end);
-    g.fillStyle = style.getPropertyValue("--ink");
-    g.fillText("xyz"[i], x + 4, y - 3);
-    if (i === 0 && step <= end[i]) {
-      const [a, b] = at(step, 0, 0);
-      g.fillText(String(step), a, b + 15);
+  const top = cam.z + 0.43 * span;
+  g.textBaseline = "middle";
+  for (const [i, name] of ["x", "y", "z"].entries()) {
+    const on = (d) => at(...[0, 1, 2].map((j) => (j === i ? d : 0)));
+    const from = on(i === 2 ? 0 : -size),
+      to = on(i === 2 ? top : size * 1.08);
+    const dx = to[0] - from[0], dy = to[1] - from[1], length = Math.hypot(dx, dy);
+    if (length < 40) continue; // looking straight along it
+    const ux = dx / length, uy = dy / length;
+    line(from, to, 1, 1.8);
+    g.beginPath();
+    g.moveTo(to[0] + ux * 5, to[1] + uy * 5);
+    for (const side of [1, -1]) g.lineTo(to[0] - ux * 7 + side * uy * 5, to[1] - uy * 7 - side * ux * 5);
+    g.fill();
+    g.textAlign = "center";
+    g.font = "italic 600 20px " + face;
+    g.fillText(name, to[0] + ux * 18, to[1] + uy * 18);
+    // numbers, unless this axis is turned so far away that they would pile up
+    const gap = (length / (i === 2 ? top : 2.08 * size)) * step;
+    if (gap < 15) continue;
+    const every = gap < 30 ? 2 : 1;
+    g.font = "14px " + face;
+    // to one side of the axis: below the flat ones, left of the upright one
+    const ox = i === 2 ? -8 : (uy > 0 ? -1 : 1) * Math.abs(uy) * 14, oy = i === 2 ? 0 : 13;
+    g.textAlign = i === 2 ? "right" : "center";
+    for (let k = i === 2 ? 1 : -Math.round(size / step); k * step < (i === 2 ? top : size) - step * 0.4; k++) {
+      if (!k) continue;
+      const p = on(k * step);
+      line([p[0] - uy * 3, p[1] + ux * 3], [p[0] + uy * 3, p[1] - ux * 3], 1, 1.4);
+      if (k % every) continue;
+      g.globalAlpha = 0.72;
+      g.fillText(String(Number((k * step).toFixed(6))).replace("-", "−"), p[0] + ox, p[1] + oy);
+      g.globalAlpha = 1;
     }
   }
 }
@@ -88,10 +121,13 @@ function canvasRenderer(canvas) {
 
 export async function viewport(root, start, save) {
   const get = (s) => root.querySelector(s);
-  const stage = get(".space-stage");
+  const stage = get(".space-stage"),
+    view = get(".space-view"); // wider than the stage by the panel, so its middle is the free part's
   let canvas = get(".space-scene");
-  const quality = get("#space-quality"),
-    stats = get("#space-stats");
+  const quality = get("#space-quality");
+  const LEVELS = [["auto", "Automatic"], ["0", "Light"], ["1", "Standard"], ["2", "High"]];
+  let level = "auto",
+    gridOn = true;
   const play = get("#space-time"),
     grid = get("#space-grid");
   const pointers = new Map();
@@ -112,7 +148,6 @@ export async function viewport(root, start, save) {
     canvas.replaceWith(replacement);
     canvas = replacement;
     renderer = canvasRenderer(canvas);
-    get("#space-fallback").hidden = false;
   }
   stage.dataset.engine = gpu ? "webgl" : "canvas";
   let model,
@@ -128,7 +163,8 @@ export async function viewport(root, start, save) {
     drag = false,
     settle,
     detail = 0,
-    gridKey = "";
+    gridKey = "",
+    fonts = false;
   let load = 0,
     frames = 0,
     samples = [],
@@ -143,13 +179,13 @@ export async function viewport(root, start, save) {
     frame = 0;
     if (!active) return;
     dirty = false;
-    const w = stage.clientWidth,
-      h = stage.clientHeight;
+    const w = view.clientWidth,
+      h = view.clientHeight;
     if (!w || !h) return;
     const cam = camera(doc.view, w, h);
-    const key = JSON.stringify([cam, grid.checked, document.documentElement.dataset.theme]);
+    const key = JSON.stringify([cam, gridOn, document.documentElement.dataset.theme, fonts]);
     if (key !== gridKey) {
-      graphPaper(get(".space-paper"), cam, grid.checked);
+      graphPaper(get(".space-paper"), cam, gridOn);
       gridKey = key;
     }
     if (running && last) time += Math.min(0.12, (now - last) / 1000);
@@ -159,7 +195,7 @@ export async function viewport(root, start, save) {
       await renderer.draw(model, cam, detail, time, drag, doc, isolate);
     } catch (error) {
       console.error(error);
-      stats.textContent = "Preview unavailable. Return to 2D and reopen.";
+      get("#space-status").textContent = "The picture stopped. Go back to 2D and open 3D again.";
       running = false;
       return;
     } finally {
@@ -173,7 +209,7 @@ export async function viewport(root, start, save) {
         if (samples.length > 30) samples.shift();
         const ms = samples.reduce((a, b) => a + b, 0) / samples.length;
         rate = Math.round(1000 / ms);
-        if (quality.value === "auto" && samples.length >= 18) {
+        if (level === "auto" && samples.length >= 18) {
           const next = Math.min(2, Math.max(0, detail + (ms > 44 ? -1 : ms < 24 ? 1 : 0)));
           if (next !== detail) {
             detail = next;
@@ -183,16 +219,8 @@ export async function viewport(root, start, save) {
       }
       lastDrag = now;
     } else lastDrag = 0;
-    const heap = performance.memory?.usedJSHeapSize;
-    stats.textContent = [
-      gpu ? "WebGL 2" : "Canvas",
-      ["Lite", "Standard", "High"][detail],
-      load + " ms load",
-      rate ? rate + " fps" : "",
-      heap ? Math.round(heap / 1048576) + " MB JS heap" : "",
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    // for the checks (scripts/check-space-browser.mjs); a learner has no use for it
+    stage.dataset.info = `${gpu ? "WebGL 2" : "Canvas"} · level ${detail} · ${load} ms load${rate ? ` · ${rate} fps` : ""}`;
     if (running || dirty) request();
   }
   function motion() {
@@ -247,23 +275,44 @@ export async function viewport(root, start, save) {
   };
   get("#space-in").onclick = () => zoom(1.2);
   get("#space-out").onclick = () => zoom(1 / 1.2);
-  grid.onchange = request;
-  quality.onchange = () => {
-    detail = Number(quality.value) || 0;
-    samples = [];
-    rate = 0;
+  function paintKeys() {
+    grid.setAttribute("aria-pressed", String(gridOn));
+    grid.classList.toggle("is-active", gridOn);
+    quality.dataset.level = level;
+    setTip(quality, "Detail: " + LEVELS.find(([k]) => k === level)[1], "left");
+    quality.setAttribute("aria-label", quality.dataset.tip);
+  }
+  grid.onclick = () => {
+    gridOn = !gridOn;
+    paintKeys();
     request();
   };
+  quality.onclick = () => {
+    level = LEVELS[(LEVELS.findIndex(([k]) => k === level) + 1) % LEVELS.length][0];
+    detail = Number(level) || 0;
+    samples = [];
+    rate = 0;
+    paintKeys();
+    request();
+  };
+  paintKeys();
   function animate(on) {
     running = on;
     last = 0;
-    play.textContent = on ? "Pause t" : "Play t";
+    play.innerHTML = on ? ICON.pause : ICON.play;
+    setTip(play, on ? "Pause time" : "Run time", "left");
+    play.setAttribute("aria-label", play.dataset.tip);
     play.setAttribute("aria-pressed", String(on));
     request();
   }
   play.onclick = () => animate(!running);
   const resize = new ResizeObserver(request);
-  resize.observe(stage);
+  resize.observe(view);
+  // the axes are lettered in a web font: draw them again when it is here
+  Promise.all(["italic 600 20px", "14px"].map((f) => document.fonts.load(f + ' "STIX Two Text"'))).then(() => {
+    fonts = true;
+    request();
+  }, () => {});
   const theme = new MutationObserver(request);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return {
@@ -271,12 +320,12 @@ export async function viewport(root, start, save) {
       if (doc?.view !== data.view) {
         rate = 0;
         samples = [];
-        if (quality.value === "auto") detail = 0;
+        if (level === "auto") detail = 0;
       }
       model = next;
       doc = data;
       isolate = selection;
-      play.disabled = !model.timed;
+      play.hidden = !model.timed;
       if (!model.timed) animate(false);
       request();
     },

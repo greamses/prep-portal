@@ -43,7 +43,7 @@ export function language(vars, definitions = "") {
       ["x", "y", "z", "u", "v", "t", "i"].includes(m[1]) ||
       defs.size >= 12
     )
-      fail("Give each function a different name, e.g. f(v) = v².");
+      fail("Give each function a different name, e.g. $f(v) = v^2$.");
     const args = m[2].split(",").map((s) => s.trim());
     if (!args.every((s) => variable.test(s) && s !== "e") || new Set(args).size !== args.length)
       fail("Use distinct single letters as inputs.");
@@ -68,7 +68,7 @@ export function language(vars, definitions = "") {
       const def = n.k === "call" && defs.get(n.name);
       if (def) {
         if (path.includes(n.name)) fail("A function cannot call itself.");
-        if (def.args.length !== n.args.length) fail(n.name + " needs " + def.args.length + " inputs.");
+        if (def.args.length !== n.args.length) fail("$" + n.name + "$ needs " + def.args.length + " inputs.");
         const bindings = new Map(def.args.map((key, i) => [key, { node: n.args[i], scope, path }]));
         return expand(def.body, bindings, [...path, n.name]);
       }
@@ -89,7 +89,7 @@ export function language(vars, definitions = "") {
             dependencies.add(n.name);
             return "sliders[" + index + "]";
           }
-          if (!variable.test(n.name) || !allow.includes(n.name)) fail("Unknown variable " + n.name + ".");
+          if (!variable.test(n.name) || !allow.includes(n.name)) fail("Unknown variable $" + n.name + "$.");
           dependencies.add(n.name);
           return n.name;
         }
@@ -102,9 +102,9 @@ export function language(vars, definitions = "") {
         case "pow":
           return "powerOf(" + emit(n.a) + "," + emit(n.b) + ")";
         case "call": {
-          if (!scalarFns.has(n.name)) fail("Unsupported function " + n.name + ".");
+          if (!scalarFns.has(n.name)) fail("$" + n.name + "$ does not work in 3D.");
           const count = ["min", "max"].includes(n.name) ? 2 : 1;
-          if (n.args.length !== count) fail(n.name + " needs " + count + " input(s).");
+          if (n.args.length !== count) fail("$" + n.name + "$ needs " + count + (count > 1 ? " inputs." : " input."));
           return (n.name === "ln" ? "log" : n.name) + "(" + n.args.map(emit).join(",") + ")";
         }
         default:
@@ -150,7 +150,7 @@ export function language(vars, definitions = "") {
     );
     function build(n, depth) {
       if (depth > 5 || n.k !== "call" || !colourNames.includes(n.name) || n.args.length !== 3)
-        fail("Try #328064, rgb(30,140,90), hsv(150,0.6,0.8) or mix(colour, colour, v).");
+        fail("Use one colour, a blend of two, or three channels.");
       const mix = n.name === "mix" || n.name === "gradient";
       const args = n.args.map((a, i) => (mix && i < 2 ? build(a, depth + 1) : scalar(a, "xyzuvt")));
       const name = mix ? "blend" : n.name;

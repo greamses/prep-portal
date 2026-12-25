@@ -486,7 +486,7 @@ export function createEditor({ relations = false } = {}) {
     };
     const exponentAt = (i) => {
       if (s[i] === "(") { const e = closeAt(s, i); return e < 0 ? null : { text: s.slice(i + 1, e), next: e + 1 }; }
-      const m = /^(-?[0-9]+|[A-Za-zͰ-Ͽ])/.exec(s.slice(i));
+      const m = /^(-?(?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)|[A-Za-zͰ-Ͽ])/.exec(s.slice(i));
       return m ? { text: m[0], next: i + m[0].length } : null;
     };
     const push = (it) => { out.push(it); };

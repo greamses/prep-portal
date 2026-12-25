@@ -7,6 +7,7 @@
    Painting, transforms, sharing and AI land in later phases.
    ========================================================================== */
 
+import { pretty } from "./math-field.js";
 import { state, subscribe, allPoints, squareView, setPosOnly } from "./state.js";
 import { initGrid, clientToMath, toLattice } from "./grid.js";
 import { initZoom, setPanMode, zoomBy, zoomAxisBy } from "./zoom.js";
@@ -77,8 +78,8 @@ function init() {
   const cy = $("#read-y");
   const count = $("#read-count");
   const syncReadout = () => {
-    if (cx) cx.textContent = fmtCoord(state.cursor.x);
-    if (cy) cy.textContent = fmtCoord(state.cursor.y);
+    if (cx) cx.textContent = pretty(fmtCoord(state.cursor.x));
+    if (cy) cy.textContent = pretty(fmtCoord(state.cursor.y));
     if (count) count.textContent = allPoints().length;
   };
   subscribe(syncReadout);
@@ -94,7 +95,7 @@ function init() {
       return;
     }
     const l = toLattice(...svgPixelArgs(e));
-    if (hov) hov.textContent = `(${fmtCoord(l.x)}, ${fmtCoord(l.y)})`;
+    if (hov) hov.textContent = pretty(`(${fmtCoord(l.x)}, ${fmtCoord(l.y)})`);
   });
   stage.addEventListener("pointerleave", () => {
     if (hov) hov.textContent = "—";

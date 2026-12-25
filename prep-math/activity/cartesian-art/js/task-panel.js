@@ -64,7 +64,7 @@ function render() {
     body.className = "ca-task-line-body";
     body.innerHTML =
       `<span class="ca-task-line-name">Line ${i + 1}</span>` +
-      `<span class="ca-task-coords">${coordText(ln.points)}</span>`;
+      `<span class="ca-task-coords">${coordText(ln.points).replace(/-/g, "−")}</span>`;
     row.appendChild(body);
 
     host.appendChild(row);

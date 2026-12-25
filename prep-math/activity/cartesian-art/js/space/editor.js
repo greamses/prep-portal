@@ -1,413 +1,731 @@
+/* The 3D half of the Graph panel. It lives in the studio, in the same place as the 2D panel and
+   built from the same rows, dots, sliders and typeset fields: the plane gains an axis, the
+   learner does not learn a second tool. */
 import { createModel, defaults } from "./model.js";
 import { cone, lesson } from "./lessons.js";
 import { sliderNames } from "./math.js";
 import { viewport } from "./viewport.js";
+import * as forms from "./forms.js";
+import { ICON as PLOT } from "../graph-panel.js";
+import { mountField, constant } from "../math-field.js";
+import { makeDraggable } from "../draggable.js";
+import { mathSpan, richMath, setMath } from "/utils/components/box-math-input.js";
+import { preloadMath } from "/utils/components/sticky-math.js";
+import { setTip } from "/utils/components/tooltip.js";
 import { mountWheel } from "/utils/components/colour-wheel.js";
 import { HOUSE_INKS } from "/utils/components/colour-pop.js";
 
-const key = "ca-surfaces-v1";
-const esc = (s) =>
-  String(s).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-const opt = (value, label, selected) =>
-  `<option value="${esc(value)}" ${selected === value ? "selected" : ""}>${esc(label)}</option>`;
-const text = (field, v, label) =>
-  `<label>${label}<input type="text" data-field="${field}" maxlength="240" value="${esc(v)}" /></label>`;
-const isGroup = (n) => n.eq === undefined;
-const labels = {
+const KEY = "ca-surfaces-v1";
+const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
+const MODELS = { cone: "Cone", tree: "Tree", santa: "Santa", free: "My graph" };
+const SLIDER_WORDS = {
   cone: { r: "Radius", h: "Height" },
   tree: { b: "Reach" },
   santa: { a: "Head", b: "Wave", c: "Curl" },
-  free: { a: "Height" },
+  free: {},
+};
+const MATERIAL = { rough: "Rough", metal: "Metal", alpha: "Solid", glow: "Glow" };
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const isGroup = (n) => n.eq === undefined;
+const tidy = (v) => String(Number(Number(v).toFixed(4)));
+
+const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const BLUE = "var(--accent-secondary)", RED = "var(--accent-danger)", GREEN = "var(--accent-success)", GOLD = "var(--accent-primary)";
+const stroke = (d, c = BLUE, w = 2.4) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const ICON = {
+  surface: svg(`<path d="M3 16c4-9 7 2 10-6 1.6-4 5-4 8-3v9c-4-2-6 1-9 3s-6 1-9-3z" fill="${BLUE}"/>${stroke("M18 2.500v6M15 5.500h6", GREEN, 2.6)}`),
+  slider: svg(`<rect x="2.5" y="10.8" width="19" height="2.8" fill="${BLUE}"/><circle cx="9" cy="12.2" r="4.4" fill="${RED}"/>${stroke("M18.5 2.500v5M16 5h5", GREEN, 2.4)}`),
+  group: svg(`<rect x="3" y="9" width="12" height="12" fill="${BLUE}"/><rect x="7" y="5" width="12" height="12" fill="${GOLD}" opacity=".85"/>${stroke("M20 1.500v5M17.5 4h5", GREEN, 2.2)}`),
+  fn: svg(`${stroke("M13.5 4.500c-3-1.5-4.5 0-5 3L7 17c-.5 2.5-1.7 3.3-3.5 2.700M5 10.500h7")}${stroke("M14.5 12l5.5 6.500M20 12l-5.5 6.5", RED, 2.2)}`),
+  help: svg(`<circle cx="12" cy="12" r="9.6" fill="${BLUE}"/>${stroke("M9.2 9.300c.2-3.6 5.8-3.4 5.6 0-.1 1.9-2.8 2-2.8 4.2", "#fff", 2.2)}<circle cx="12" cy="17.3" r="1.4" fill="#fff"/>`),
+  restore: PLOT.reset,
+  folder: svg(`<rect x="3" y="8" width="11" height="11" fill="${BLUE}"/><rect x="8.5" y="4" width="11" height="11" fill="${GOLD}" opacity=".9"/>`),
+  chevron: svg(stroke("M9 5.5 15.5 12 9 18.5")),
+  only: svg(`<circle cx="12" cy="12" r="3.4" fill="${RED}"/>${stroke("M3.5 8V3.500H8M16 3.500h4.500V8M20.5 16v4.500H16M8 20.500H3.500V16")}`),
+  eye: PLOT.eye,
+  close: PLOT.close,
+  prev: svg(stroke("M15 5.5 8.5 12 15 18.5")),
+  next: svg(stroke("M9 5.5 15.5 12 9 18.5")),
+  paint: svg(`<path d="M10.2 3.2 18.6 11.6 11 19.200a2 2 0 0 1-2.8 0L3.6 14.600a2 2 0 0 1 0-2.800z" fill="${BLUE}"/><path d="M19.8 14.500c1.4 2 2 3 2 4a2 2 0 0 1-4 0c0-1 .6-2 2-4z" fill="${RED}"/>`),
+  place: svg(`${stroke("M12 13V3.500M12 13l8 5M12 13l-8 5")}<circle cx="12" cy="13" r="2.6" fill="${RED}"/>`),
+  zoomIn: svg(`<circle cx="10.5" cy="10.5" r="7.5" fill="${BLUE}"/>${stroke("M16.5 16.5 21 21", "var(--ink)", 2.8)}${stroke("M10.5 7.200v6.600M7.2 10.500h6.6", "#fff", 2)}`),
+  zoomOut: svg(`<circle cx="10.5" cy="10.5" r="7.5" fill="${BLUE}"/>${stroke("M16.5 16.5 21 21", "var(--ink)", 2.8)}${stroke("M7.2 10.500h6.6", "#fff", 2)}`),
+  home: svg(`<path d="M12 3 21.5 11.500H18.500V20.500H5.500V11.500H2.500z" fill="${BLUE}"/><rect x="10" y="14" width="4" height="6.5" fill="#fff"/>`),
+  floor: svg(`<path d="M7 5h10l5 14H2z" fill="${BLUE}"/><path d="M4.8 11.500h14.400M12 5v14M9.5 5 7 19M14.5 5 17 19" stroke="#fff" stroke-width="1.3"/>`),
+  detail: svg(`<path d="M12 2.5 21 7.500v9L12 21.5 3 16.500v-9z" fill="${BLUE}"/><path d="M12 12 21 7.500v9l-9 5z" fill="${GOLD}"/><path d="M12 12v9.500L3 16.500v-9z" fill="${RED}"/>`),
+  play: PLOT.play,
+  pause: PLOT.pause,
 };
 
-function controls(raw, parents) {
-  const n = { ...defaults, ...raw };
-  const group = isGroup(n);
-  return `
-    <div class="space-fields">
-    ${
-      group
-        ? ""
-        : `
-      <label>Surface · radians<textarea rows="2" data-field="eq" maxlength="480">${esc(n.eq)}</textarea></label>
-      <div class="space-range">${n.range
-        .map(
-          (v, i) => `<label>${["u from", "u to", "v from", "v to"][i]}
-        <input type="text" data-limit="${i}" value="${esc(v)}" maxlength="80"></label>`,
-        )
-        .join("")}</div>
-      <div class="space-colour"><label>Colour<input type="text" data-field="color" maxlength="480" value="${esc(n.color)}"></label>
-        <button data-act="wheel" aria-label="Choose a solid colour" aria-expanded="false" class="space-swatch"></button>
-      </div>
-      <div class="space-wheel" hidden></div>
-      <details class="space-material"><summary>Lighting &amp; material</summary>
-        ${Object.entries({ rough: "Roughness", metal: "Metalness", alpha: "Opacity", glow: "Emission" })
-          .map(
-            ([k, s]) =>
-              `<label>${s}<input type="range" min="0" max="1" step=".01" data-field="${k}" value="${n[k]}"></label>`,
-          )
-          .join("")}
-      </details>`
-    }
-    <details ${group ? "open" : ""}>
-      <summary>Position &amp; copies</summary>
-      <div class="space-fields">
-        <div class="space-pair">
-          <label>Parent<select data-field="parent">${opt("", "Origin", n.parent)}${parents.map((p) => opt(p.id, p.name, n.parent)).join("")}</select></label>
-          <label>Copies<input type="number" min="1" max="32" data-field="repeat" value="${esc(n.repeat)}" ${n.single ? "disabled" : ""}></label>
-        </div>
-        ${text("move", n.move, "Translate · x, y, z")}
-        ${text("turn", n.turn, "Rotate · x°, y°, z°")}
-        ${text("scale", n.scale, "Scale · x, y, z")}
-        <p>Each copy has a number i starting at 0. Try 0, 0, 30i for a ring. A negative scale reflects an axis.</p>
-      </div>
-    </details>
-    ${n.custom ? `<button class="space-action" data-act="remove">Remove ${group ? "group" : "surface"}</button>` : ""}
-    </div>`;
+/** An icon that is a button: the picture is on it, the words are its tip. */
+const glyph = (icon, words, attrs = "", cls = "ca-dock-btn") =>
+  `<button type="button" class="${cls}" aria-label="${esc(words)}" data-tip="${esc(words)}" ${attrs}>${ICON[icon]}</button>`;
+const tool = (icon, words, act, cls = "") => glyph(icon, words, `data-act="${act}"`, "ca-soft-btn ca-soft-btn--sm " + cls);
+
+function node(html) {
+  const t = document.createElement("template");
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild;
 }
 
 function layout(root) {
+  const borrowed = (id) => document.querySelector(id + " svg")?.outerHTML || "";
   root.innerHTML = `
-    <header>
-      <h2 id="space-title">3D Graph</h2>
-      <div class="space-lessons" role="group" aria-label="Model">
-        <button data-lesson="cone">Cone</button><button data-lesson="tree">Tree</button><button data-lesson="santa">Santa</button><button data-lesson="free">My graph</button>
+    <div class="space-stage">
+      <div class="space-view">
+        <canvas class="space-paper" aria-hidden="true"></canvas>
+        <canvas class="space-scene" tabindex="0" role="img" aria-label="3D graph. Drag or use the arrow keys to turn it. Pinch, scroll or press plus and minus to zoom."></canvas>
       </div>
-      <button id="space-close" class="pp-sticky pp-sticky--c3 pp-note-btn">Back to 2D</button>
-    </header>
-    <main>
-      <section class="space-preview" aria-label="3D preview">
-        <div class="space-stage">
-          <canvas class="space-paper" aria-hidden="true"></canvas>
-          <canvas class="space-scene" tabindex="0" aria-label="3D model. Drag or use arrow keys to turn. Pinch or use plus and minus to zoom."></canvas>
-          <div class="space-camera">
-            <button id="space-out" aria-label="Zoom out">−</button><button id="space-home">Reset view</button><button id="space-in" aria-label="Zoom in">+</button>
-          </div>
-          <div id="space-stats"></div>
+    </div>
+    <div class="space-keys" role="toolbar" aria-label="View">
+      ${[
+        ["zoomIn", "Zoom in", "space-in"],
+        ["zoomOut", "Zoom out", "space-out"],
+        ["home", "Back to the first view", "space-home"],
+        ["floor", "Axes and grid", "space-grid"],
+        ["detail", "Detail", "space-quality"],
+        ["play", "Run time", "space-time"],
+      ].map(([icon, words, id]) => glyph(icon, words, `id="${id}" data-tip-side="left"`, "ca-fab")).join("")}
+      <button type="button" class="ca-fab" id="space-full" aria-label="Fullscreen" data-tip="Fullscreen" data-tip-side="left">${borrowed("#ca-fullscreen-btn")}</button>
+    </div>
+    <div class="ca-dock ca-dock--graph is-open space-dock">
+      <div class="ca-dock-head">
+        <span class="ca-dock-title">Graph 3D</span>
+        <button type="button" id="space-close" class="pp-sticky pp-sticky--c3 pp-note-btn" data-tip="Back to the flat graph">2D</button>
+        <button type="button" class="ca-dock-btn ca-eq-fold" id="space-fold" aria-label="Fold the panel" data-tip="Fold the panel" aria-pressed="false">${borrowed("#eq-fold")}</button>
+      </div>
+      <div class="ca-dock-body">
+        <div class="ca-eq-foot">
+          ${tool("surface", "New surface", "surface", "ca-soft-btn--accent")}
+          ${tool("slider", "New slider", "slider")}
+          ${tool("fn", "New function, to use inside the others", "fn")}
+          ${tool("group", "New group: parts that move together", "group")}
+          <button type="button" class="ca-soft-btn ca-soft-btn--sm" data-act="keypad" aria-label="Keypad" data-tip="Keypad" aria-pressed="false">${borrowed("#eq-kp")}</button>
+          ${tool("help", "What can I type?", "help")}
+          ${tool("restore", "Put this model back as it was", "restore")}
         </div>
-        <div class="space-tools">
-          <label>Detail <select id="space-quality">
-            <option value="auto">Auto</option><option value="0">Lite</option><option value="1">Standard</option><option value="2">High</option>
-          </select></label>
-          <label><input id="space-grid" type="checkbox" checked> Grid</label>
-          <button class="space-action" id="space-time" disabled>Play t</button>
-          <span>Drag to turn · pinch or scroll to zoom</span>
+        <div class="space-models" role="group" aria-label="Model">${Object.entries(MODELS)
+          .map(([k, name]) => `<button type="button" class="ca-soft-btn ca-soft-btn--sm" data-lesson="${k}">${name}</button>`)
+          .join("")}</div>
+        <div class="space-help" id="space-help" hidden></div>
+        <div class="space-guide" id="space-guide"></div>
+        <p class="ca-eq-err" id="space-status" role="status"></p>
+        <div class="ca-eq-list" id="space-list"></div>
+      </div>
+      <div class="ca-eq-keypad" id="space-keypad" hidden>
+        <div class="ca-dock-head ca-eq-keypad-head">
+          <span class="ca-dock-title">Keypad</span>
+          ${glyph("close", "Close the keypad", 'data-act="keypad"')}
         </div>
-        <p id="space-fallback" hidden>Canvas · simple shading, no gloss, metal, glow or shadows.</p>
-      </section>
-      <section class="space-editor" aria-label="Model equations" spellcheck="false">
-        <div id="space-guide"></div>
-        <div id="space-params"></div>
-        <div class="space-add">
-          <button class="space-action" data-act="slider">+ Slider</button>
-          <button class="space-action" data-act="group">+ Group</button>
-          <button class="space-action" data-act="surface">+ Surface</button>
-        </div>
-        <details id="space-fns"><summary>Named functions</summary>
-          <label>One per line · try f(v) = 1 − v<textarea rows="3" id="space-functions" maxlength="1500"></textarea></label>
-          <p class="space-error"></p>
-        </details>
-        <details><summary>Equation guide</summary>
-          <p>Use (x, y, z) expressions in u and v, or z = sin(x) cos(y) with u for x and v for y. Use pi, ^, sin, cos, tan, sqrt, ln, exp, abs, min and max. Angles in formulas use radians.</p>
-          <p>Colours read local x, y, z, u, v and time t in seconds. Try rgb(30,140,90), hsv(60t,0.8,1), hsl(210,0.8,0.5) or mix(#1355ac,#ffc444,v). Hue uses degrees. Other HSV and HSL values run from 0 to 1.</p>
-          <p>Move a group to set its pivot. Children use its local coordinates. To mirror an ear, make two copies and use 1−2i, 1, 1 as the group scale.</p>
-        </details>
-        <div id="space-filter"></div>
-        <p id="space-status" role="status"></p>
-        <div id="space-parts"></div>
-        <button id="space-reset" class="space-action">Restore this lesson</button>
-      </section>
-    </main>`;
+        <div class="ca-eq-keypad-host"></div>
+      </div>
+    </div>`;
+  const help = root.querySelector("#space-help");
+  for (const line of [
+    "A height: $z = sin(x) cos(y)$.",
+    "Or a surface traced by two numbers, one line each for $x$, $y$ and $z$. A cone is $x = (1-v)cos(u)$, $y = (1-v)sin(u)$, $z = 2v$.",
+    "Angles are in radians, so a full turn is $2pi$. You can use sin, cos, tan, sqrt, ln, exp, abs, min and max.",
+    "Colour amounts can use $x$, $y$, $z$, $u$, $v$ and the time $t$.",
+    "In a repeated part, $i$ is the copy number, counting from $0$. A turn of $30i$ makes a ring.",
+  ]) help.append(richMath(document.createElement("p"), line));
 }
 
-let dialog, viewer;
+let root, viewer, recentre;
+
+/* While 3D is out the flat studio is still underneath: nothing there may take a key or a tap. */
+function show(on) {
+  root.hidden = !on;
+  for (const el of root.parentElement.children) if (el !== root) el.inert = on;
+}
+window.addEventListener("keydown", (e) => {
+  if (root && !root.hidden && e.target === document.body) e.stopImmediatePropagation();
+}, true);
+
 export async function openSpace(start) {
-  if (dialog) {
-    dialog.showModal();
+  if (root) {
+    show(true);
+    recentre();
     viewer.resume();
+    root.querySelector(".space-scene").focus({ preventScroll: true });
     return;
   }
-  const root = document.createElement("dialog");
-  root.id = "ca-space";
-  root.setAttribute("aria-labelledby", "space-title");
   const css = document.createElement("link");
   css.rel = "stylesheet";
   css.href = new URL("./space.css", import.meta.url);
-  const ready = new Promise((resolve, reject) => {
+  await new Promise((resolve, reject) => {
     css.onload = resolve;
     css.onerror = reject;
+    document.head.append(css);
   });
-  document.head.append(css);
+  root = document.createElement("section");
+  root.id = "ca-space";
+  root.setAttribute("aria-label", "3D graph");
   layout(root);
-  await ready;
-  document.body.append(root);
-  root.addEventListener("keydown", (e) => e.stopPropagation());
-  root.addEventListener("keyup", (e) => e.stopPropagation());
-  root.querySelector("#space-close").onclick = () => root.close();
-  root.showModal();
+  document.querySelector("#ca-studio").append(root);
+  for (const type of ["keydown", "keyup"]) root.addEventListener(type, (e) => e.stopPropagation());
   try {
-    await init(root, start);
-    dialog = root;
-    if (!root.open) viewer.pause();
+    show(true);
+    preloadMath();
+    await init(start);
+    root.querySelector(".space-scene").focus({ preventScroll: true });
   } catch (e) {
+    show(false);
     root.remove();
+    root = null;
     throw e;
   }
 }
 
-async function init(root, start) {
+async function init(start) {
   const get = (s) => root.querySelector(s);
-  const editor = get(".space-editor");
+  const list = get("#space-list"), dock = get(".space-dock"), body = get(".space-dock > .ca-dock-body");
   const prepare = createModel();
-  const docs = {},
-    valid = {};
-  let current = "cone",
-    doc,
-    isolate = "",
-    model;
+  const docs = {}, valid = {};
+  const panes = new Map();       // part id → the pane it is open at: eq | paint | place
+  const openGroups = new Set();
+  const playing = new Map();     // slider letter → direction
+  let current = "cone", doc, isolate = "", model, playRaf = 0, quiet = 0;
+
   try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if (saved && Object.hasOwn(labels, saved.current)) current = saved.current;
-    for (const k of Object.keys(labels)) {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    if (saved && Object.hasOwn(MODELS, saved.current)) current = saved.current;
+    for (const k of Object.keys(MODELS)) {
       const data = saved?.docs?.[k];
-      if (data && !prepare(data).error) valid[k] = data;
+      if (!data || prepare(data).error) continue;
+      // the words of a lesson come from the page, so a saved model never shows old ones
+      data.steps = lesson(k).steps;
+      data.step = Math.min(data.step, data.steps.length - 1);
+      valid[k] = data;
     }
   } catch {}
   function save() {
     if (valid[current] && doc) valid[current].view = { ...doc.view };
     try {
-      localStorage.setItem(key, JSON.stringify({ current, docs: valid }));
+      localStorage.setItem(KEY, JSON.stringify({ current, docs: valid }));
     } catch {
-      get("#space-status").textContent = "Storage unavailable. Keep this tab open to retain your work.";
+      get("#space-status").textContent = "This browser is not keeping your work. Leave the page open to hold on to it.";
     }
-  }
-  viewer = await viewport(root, start, save);
-  root.addEventListener("close", () => {
-    viewer.pause();
-    save();
-  });
-  const find = (id) => doc.nodes.find((n) => n.id === id);
-  const row = (id) => [...root.querySelectorAll("[data-node]")].find((el) => el.dataset.node === id);
-  function update() {
-    const next = prepare(doc, isolate);
-    const status = get("#space-status");
-    root.querySelectorAll(".space-error").forEach((el) => {
-      el.textContent = "";
-    });
-    root.querySelectorAll("[aria-invalid]").forEach((el) => el.removeAttribute("aria-invalid"));
-    if (next.error) {
-      const target = next.id === "functions" ? get("#space-fns") : row(next.id);
-      if (target) {
-        target.querySelector(".space-error").textContent = next.error;
-        const field =
-          target.querySelector('[data-field="' + next.field + '"]') || target.querySelector("[data-limit], textarea");
-        field?.setAttribute("aria-invalid", "true");
-      }
-      status.textContent = "Last valid preview · " + (find(next.id)?.name || "Functions") + " · " + next.error;
-      return;
-    }
-    status.textContent = "";
-    model = next;
-    valid[current] = structuredClone(doc);
-    for (const p of model.patches) {
-      row(p.id)
-        ?.querySelectorAll(".space-swatch")
-        .forEach((el) => {
-          el.style.backgroundColor = p.swatch;
-        });
-    }
-    viewer.set(model, { ...valid[current], view: doc.view }, isolate);
-    save();
   }
 
-  function display(openId) {
-    const [title, hint] = doc.steps[doc.step];
-    const count = doc.steps.length;
-    root.querySelectorAll("[data-lesson]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lesson === current));
-    get("#space-guide").innerHTML = `
-      <div class="space-step">
-      ${
-        count === 1
-          ? `<h3>${esc(title)}</h3>`
-          : `<button data-act="prev" aria-label="Previous step" ${doc.step === 0 ? "disabled" : ""}>‹</button>
-         <select id="space-step" aria-label="Lesson step">${doc.steps.map(([s], i) => opt(i, i + 1 + " / " + count + " · " + s, doc.step)).join("")}</select>
-         <button data-act="next" aria-label="Next step" ${doc.step + 1 === count ? "disabled" : ""}>›</button>`
+  viewer = await viewport(root, start, save);
+  const find = (id) => doc.nodes.find((n) => n.id === id);
+  const row = (id) => [...list.querySelectorAll("[data-node]")].find((el) => el.dataset.node === id);
+  const fnLines = () => (doc.functions ? doc.functions.split("\n") : []);
+
+  /* ── the graph follows what is typed; a line that cannot be read says so under itself ── */
+  function sayError(next) {
+    const home = next.id === "functions" ? get(".space-fnrow:last-of-type") : row(next.id);
+    const place = home?.querySelector(".space-error") || get("#space-status");
+    const letter = /^Unknown variable \$(\w)\$/.exec(next.error)?.[1];
+    if (letter && sliderNames.includes(letter)) {
+      const b = node(`<button type="button" class="ca-eq-chip" data-act="slider" data-letter="${letter}">add slider: </button>`);
+      b.append(mathSpan(letter));
+      place.replaceChildren(b);
+      return;
+    }
+    const say = () => { home?.classList.add("is-error"); richMath(place, next.error); };
+    // half a line is normal while it is being typed
+    if (home?.contains(document.activeElement)) quiet = setTimeout(say, 900);
+    else say();
+  }
+  function update(keep = true) {
+    const next = prepare(doc, isolate);
+    clearTimeout(quiet);
+    root.querySelectorAll(".space-error, #space-status").forEach((el) => el.replaceChildren());
+    list.querySelectorAll(".is-error").forEach((el) => el.classList.remove("is-error"));
+    root.dataset.error = next.error || "";
+    if (next.error) { sayError(next); return; }
+    model = next;
+    valid[current] = structuredClone(doc);
+    for (const p of model.patches) row(p.id)?.querySelector(".ca-eq-dot")?.style.setProperty("--c", p.swatch);
+    viewer.set(model, { ...valid[current], view: doc.view }, isolate);
+    if (keep) save();
+  }
+
+  /* ── typeset fields ─────────────────────────────────────────────────────── */
+  let pad = null, keyed = null;
+  const padEl = get("#space-keypad");
+  function field(host, value, label, set) {
+    // .5 is written 0.5
+    const f = mountField(host, { value: String(value).replace(/(?<![\d.])\.(?=\d)/g, "0."), label, onChange: (t) => { set(t); update(); } });
+    f.put = (t) => { f.set(t); set(f.value); update(); };
+    f.input.inputMode = padEl.hidden ? "text" : "none";
+    f.input.addEventListener("focus", () => key(f));
+    f.input.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      const all = [...list.querySelectorAll(".bxm-input")];
+      (all[all.indexOf(f.input) + 1] || f.input).focus();
+    });
+    return f;
+  }
+  function key(f) {
+    if (padEl.hidden || !pad) return;
+    keyed = f;
+    list.querySelectorAll(".is-keyed").forEach((el) => el.classList.remove("is-keyed"));
+    f.input.parentElement.classList.add("is-keyed");
+    pad.set(f.value);
+  }
+  async function setKeypad(on) {
+    padEl.hidden = !on;
+    list.querySelectorAll(".bxm-input").forEach((el) => { el.inputMode = on ? "none" : "text"; });
+    get('.ca-eq-foot [data-act="keypad"]').classList.toggle("is-active", on);
+    get('.ca-eq-foot [data-act="keypad"]').setAttribute("aria-pressed", String(on));
+    if (!on) {
+      keyed = null;
+      list.querySelectorAll(".is-keyed").forEach((el) => el.classList.remove("is-keyed"));
+      return;
+    }
+    if (!pad) {
+      const [{ needCss }, { createKeypad }] = await Promise.all([
+        import("/utils/components/workbook/panels.js"),
+        import("/prep-math/activity/algebra-moves/js/keypad.js"),
+      ]);
+      needCss("/prep-math/activity/algebra-moves/style.css");
+      pad = createKeypad(padEl.querySelector(".ca-eq-keypad-host"), { relations: true });
+      padEl.querySelector(".am-key--go")?.setAttribute("aria-label", "Done");
+      const pull = () => setTimeout(() => { if (keyed && pad.value !== keyed.value) keyed.put(pad.value); }, 0);
+      for (const [type, isGo] of [
+        ["pointerdown", (e) => e.target.closest(".am-key--go")],
+        ["keydown", (e) => e.key === "Enter" && e.target.classList.contains("am-line")],
+        ["input", () => false],
+        ["paste", () => false],
+      ]) padEl.addEventListener(type, (e) => {
+        if (!isGo(e)) { pull(); return; }
+        e.preventDefault();
+        e.stopPropagation();
+        setKeypad(false);
+      }, true);
+    }
+    const first = list.querySelector(".bxm.is-focused .bxm-input") || list.querySelector("[data-node] .bxm-input") || list.querySelector(".bxm-input");
+    first?.focus({ preventScroll: true });
+  }
+
+  /* ── rows ───────────────────────────────────────────────────────────────── */
+  const slot = (host, name) => host.querySelector(`[data-slot="${name}"]`);
+
+  function sliderRow(k) {
+    const range = doc.vars[k];
+    const words = SLIDER_WORDS[current][k];
+    const own = current === "free" || !Object.hasOwn(lesson(current).vars, k);
+    const li = node(`<div class="ca-eq-row space-slider" data-param="${k}">
+      <button type="button" class="ca-eq-play" data-act="run" aria-label="Play" data-tip="Play">${PLOT.play}</button>
+      <div class="ca-eq-main">
+        <div class="space-line"><span data-math="${k} ="></span><span class="space-wide" data-slot="value"></span>${words ? `<span class="space-word">${words}</span>` : ""}</div>
+        <div class="ca-eq-slider"><span data-slot="min"></span><input type="range" class="ca-eq-range-input" aria-label="${words || k}"><span data-slot="max"></span></div>
+      </div>
+      ${own ? glyph("close", "Delete this slider", 'data-act="drop-slider"', "ca-eq-del") : "<span></span>"}
+      <div class="ca-eq-err space-error"></div>
+    </div>`);
+    setMath(li);
+    const input = li.querySelector("input[type=range]");
+    const value = mountField(slot(li, "value"), { value: tidy(range[0]), label: `Value of ${k}`, onCommit: (t) => {
+      const v = constant(t);
+      if (Number.isFinite(v)) { range[1] = Math.min(range[1], v); range[2] = Math.max(range[2], v); range[0] = v; }
+      li.paint();
+      update();
+    } });
+    const ends = [1, 2].map((at) => mountField(slot(li, at === 1 ? "min" : "max"), {
+      value: tidy(range[at]), label: at === 1 ? "Lowest" : "Highest", onCommit: (t) => {
+        const v = constant(t);
+        if (Number.isFinite(v) && (at === 1 ? v < range[2] : v > range[1])) range[at] = v;
+        range[0] = Math.min(range[2], Math.max(range[1], range[0]));
+        li.paint();
+        update();
+      },
+    }));
+    li.paint = () => {
+      input.min = range[1];
+      input.max = range[2];
+      input.step = range[3];
+      input.value = range[0];
+      input.style.setProperty("--p", `${((range[0] - range[1]) / (range[2] - range[1])) * 100}%`);
+      value.show(tidy(range[0]));
+      ends.forEach((f, i) => f.show(tidy(range[i + 1])));
+    };
+    input.addEventListener("input", () => { range[0] = +input.value; li.paint(); update(); });
+    li.paint();
+    return li;
+  }
+
+  function fnRow(src, at) {
+    const li = node(`<div class="ca-eq-row space-fnrow" data-fn="${at}">
+      <span class="space-glyph" aria-hidden="true">${ICON.fn}</span>
+      <div class="ca-eq-main"><span class="space-wide" data-slot="fn"></span></div>
+      ${glyph("close", "Delete this function", 'data-act="drop-fn"', "ca-eq-del")}
+      <div class="ca-eq-err space-error"></div>
+    </div>`);
+    field(slot(li, "fn"), src, "Function", (t) => {
+      const lines = fnLines();
+      lines[at] = t;
+      doc.functions = lines.join("\n");
+    });
+    return li;
+  }
+
+  function nodeRow(n, depth, repeat) {
+    const group = isGroup(n), open = panes.has(n.id);
+    const li = node(`<div class="ca-eq-row space-part${group ? " space-group" : ""}${n.hidden ? " is-off" : ""}${open ? " is-openpart" : ""}" data-node="${esc(n.id)}" style="--depth:${Math.min(depth, 4)}">
+      ${group
+        ? `<button type="button" class="space-glyph" data-act="place" aria-label="Move or repeat this group" data-tip="Move or repeat this group">${ICON.folder}</button>`
+        : `<button type="button" class="ca-eq-dot${n.hidden ? " is-hidden" : ""}" data-act="paint" aria-label="Colour" data-tip="Colour"><span></span></button>`}
+      <button type="button" class="space-name" data-act="${group ? "fold" : "eq"}" aria-expanded="${group ? openGroups.has(n.id) : open}">
+        <span class="space-chev">${ICON.chevron}</span><span>${esc(n.name)}</span><span class="space-count"></span></button>
+      <span class="space-acts">
+        ${group ? glyph("only", isolate === n.id ? "Show everything again" : "Show only this group", `data-act="solo" aria-pressed="${isolate === n.id}"`) : ""}
+        ${glyph("eye", n.hidden ? "Show" : "Hide", `data-act="hide" aria-pressed="${!n.hidden}"`)}
+        ${n.custom ? glyph("close", "Delete", 'data-act="remove"') : ""}
+      </span>
+      ${open ? '<div class="space-body"></div>' : ""}
+      <div class="ca-eq-err space-error"></div>
+    </div>`);
+    if (repeat > 1) li.querySelector(".space-count").textContent = "×" + repeat;
+    if (open) paintBody(n, li.querySelector(".space-body"));
+    const patch = model?.patches.find((p) => p.id === n.id);
+    if (patch) li.querySelector(".ca-eq-dot")?.style.setProperty("--c", patch.swatch);
+    return li;
+  }
+
+  function paintBody(n, host) {
+    const pane = panes.get(n.id);
+    host.replaceChildren();
+    if (!isGroup(n)) {
+      const tabs = node(`<div class="ca-tool-group" role="group" aria-label="What to change">
+        ${[["surface", "eq", "Equation"], ["paint", "paint", "Colour and material"], ["place", "place", "Position and copies"]]
+          .map(([icon, p, words]) => glyph(p === "eq" ? "fn" : icon, words, `data-act="${p}" aria-pressed="${p === pane}"`, "ca-tool" + (p === pane ? " is-active" : ""))).join("")}
+      </div>`);
+      host.append(tabs);
+    }
+    ({ eq: eqPane, paint: paintPane, place: placePane })[pane](n, host);
+  }
+
+  function eqPane(n, host) {
+    const surface = forms.readSurface(n.eq);
+    const names = surface.form === "height" ? ["z"] : ["x", "y", "z"];
+    names.forEach((name, i) => {
+      const line = node(`<div class="space-line"><span data-math="${name} ="></span><span class="space-wide" data-slot="f"></span></div>`);
+      field(slot(line, "f"), surface.parts[i], name, (t) => { surface.parts[i] = t; n.eq = forms.writeSurface(surface); });
+      host.append(line);
+    });
+    const range = [...(n.range || defaults.range)];
+    const letters = surface.form === "height" ? ["x", "y"] : ["u", "v"];
+    const limits = node('<div class="space-limits"></div>');
+    letters.forEach((k, j) => {
+      const line = node(`<div class="ca-eq-range"><span data-slot="lo"></span><span data-math="≤ ${k} ≤"></span><span data-slot="hi"></span></div>`);
+      ["lo", "hi"].forEach((end, e) => field(slot(line, end), range[2 * j + e], `${k} ${e ? "to" : "from"}`, (t) => { range[2 * j + e] = t; n.range = range; }));
+      limits.append(line);
+    });
+    host.append(limits);
+    setMath(host);
+    if (n.custom) {
+      const other = surface.form === "height" ? "Trace it with $u$ and $v$" : "Use a height instead";
+      host.append(richMath(node('<button type="button" class="ca-soft-btn ca-soft-btn--sm" data-act="form"></button>'), other));
+    }
+  }
+
+  function paintPane(n, host) {
+    let c = forms.readColour(n.color);
+    const put = () => { n.color = forms.writeColour(c); update(); };
+    const swatch = () => model?.patches.find((p) => p.id === n.id)?.swatch || "#278bc1";
+    const modes = [["solid", "One colour"], ["blend", "Blend"], ["hsv", "HSV"], ["rgb", "RGB"]];
+    if (c.mode === "hsl") modes.push(["hsl", "HSL"]);
+    const bar = node(`<div class="space-modes" role="group" aria-label="Kind of colour">${modes
+      .map(([m, words]) => `<button type="button" class="ca-soft-btn ca-soft-btn--sm" data-mode="${m}" aria-pressed="${m === c.mode}">${words}</button>`).join("")}</div>`);
+    bar.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-mode]");
+      if (!b || b.dataset.mode === c.mode) return;
+      c = forms.convertColour(b.dataset.mode, c.a || swatch());
+      put();
+      paintBody(n, host);
+    });
+    host.append(bar);
+    const wheel = node('<div class="space-wheel" hidden></div>');
+    const ink = (which, label) => {
+      const b = node(`<button type="button" class="ca-eq-col" style="--c:${c[which]}" aria-label="${label}" data-tip="${label}"></button>`);
+      b.addEventListener("click", () => {
+        const same = wheel.dataset.for === which && !wheel.hidden;
+        wheel.replaceChildren();
+        wheel.hidden = same;
+        wheel.dataset.for = which;
+        if (!same) mountWheel(wheel, { value: c[which], inks: HOUSE_INKS, onChange: (hex) => { c[which] = hex; b.style.setProperty("--c", hex); put(); } });
+      });
+      return b;
+    };
+    if (c.mode === "solid") {
+      const line = node('<div class="ca-eq-style-row"></div>');
+      line.append(ink("a", "Mix your own colour"), node('<span class="space-gap"></span>'));
+      for (const hex of INKS) {
+        const b = node(`<button type="button" class="ca-eq-col${hex === c.a ? " is-active" : ""}" style="--c:${hex}" aria-label="Colour"></button>`);
+        b.addEventListener("click", () => { c.a = hex; put(); paintBody(n, host); });
+        line.append(b);
       }
-      </div><p>${esc(hint)}</p>`;
-    get("#space-params").innerHTML = Object.entries(doc.vars)
-      .map(
-        ([k, [value, min, max, step]]) => `
-      <label><span>${esc(labels[current][k] || "Value")} · ${k}</span>
-        <input type="range" data-param="${k}" min="${min}" max="${max}" step="${step}" value="${value}">
-        <output>${value}</output></label>`,
-      )
-      .join("");
-    get("#space-functions").value = doc.functions;
-    const available = doc.nodes.filter((n) => n.stage <= doc.step && (n.until == null || doc.step <= n.until));
-    const groups = available.filter(isGroup);
-    get("#space-filter").innerHTML = groups.length
-      ? `<label>Show<select id="space-isolate">${opt("", "Whole model", isolate)}${groups.map((g) => opt(g.id, g.name, isolate)).join("")}</select></label>`
-      : "";
-    const parents = [],
-      fragments = [];
-    const featured =
-      available.find((n) => n.stage === doc.step && !isGroup(n)) || available.find((n) => n.repeatFrom === doc.step);
-    const defaultOpen = openId || isolate || featured?.id;
-    for (const n of available) {
+      host.append(line);
+    } else if (c.mode === "blend") {
+      const line = node('<div class="space-line"></div>');
+      const amount = node('<span class="space-wide"></span>');
+      line.append(ink("a", "From this colour"), node('<span class="space-word">to</span>'), ink("b", "To this colour"), node('<span class="space-word">by</span>'), amount);
+      host.append(line);
+      field(amount, c.amount, "How far along the blend, 0 to 1", (t) => { c.amount = t; n.color = forms.writeColour(c); });
+    } else if (c.parts) {
+      [...c.mode].forEach((k, i) => {
+        const line = node(`<div class="space-line"><span data-math="${k.toUpperCase()} ="></span><span class="space-wide" data-slot="f"></span></div>`);
+        field(slot(line, "f"), c.parts[i], k.toUpperCase(), (t) => { c.parts[i] = t; n.color = forms.writeColour(c); });
+        host.append(line);
+      });
+      setMath(host);
+    } else host.append(node("<p>This part mixes its colour in its own way. Choose one of these to replace it.</p>"));
+    host.append(wheel);
+    for (const [k, words] of Object.entries(MATERIAL)) {
+      const now = () => `${Math.round(100 * (n[k] ?? defaults[k]))}%`;
+      const line = node(`<label class="ca-eq-opacity ca-eq-style-row"><span>${words}</span><input type="range" min="0" max="1" step=".01" value="${n[k] ?? defaults[k]}" style="--p:${now()}"><output>${now()}</output></label>`);
+      line.querySelector("input").addEventListener("input", (e) => {
+        n[k] = +e.target.value;
+        e.target.style.setProperty("--p", now());
+        line.querySelector("output").textContent = now();
+        update();
+      });
+      host.append(line);
+    }
+  }
+
+  function placePane(n, host) {
+    for (const [k, words, unit] of [["move", "Move", ""], ["turn", "Turn", "°"], ["scale", "Size", ""]]) {
+      const parts = forms.readVector(n[k] || defaults[k]);
+      const long = parts.some((t) => t.length > 5);
+      const line = node(`<div class="space-triple${long ? " is-long" : ""}"><span class="space-word">${words}</span>${["x", "y", "z"]
+        .map((axis, i) => `<span class="space-one"><span data-math="${axis}${long ? " =" : ""}"></span><span data-slot="${i}"></span></span>`).join("")}<span class="space-word">${unit}</span></div>`);
+      parts.forEach((value, i) => field(slot(line, i), value, `${words} ${"xyz"[i]}`, (t) => { parts[i] = t; n[k] = forms.writeVector(parts); }));
+      host.append(line);
+    }
+    const single = doc.step < n.repeatFrom;
+    const at = doc.nodes.indexOf(n);
+    const groups = doc.nodes.filter((g, i) => isGroup(g) && i < at && g.stage <= n.stage);
+    const line = node(`<div class="space-line"><span class="space-word">Copies</span><span data-slot="copies"></span>
+      ${groups.length ? `<label class="space-in"><span class="space-word">In</span><select aria-label="Group it belongs to"><option value="">No group</option>${groups
+        .map((g) => `<option value="${esc(g.id)}" ${g.id === n.parent ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}</div>`);
+    if (single) slot(line, "copies").append(mathSpan("1"));
+    else field(slot(line, "copies"), n.repeat ?? 1, "Copies", (t) => {
+      n.repeat = constant(t);
+      row(n.id).querySelector(".space-count").textContent = n.repeat > 1 ? "×" + n.repeat : "";
+    });
+    line.querySelector("select")?.addEventListener("change", (e) => { n.parent = e.target.value; draw(); });
+    host.append(line);
+    if ((n.repeat ?? 1) > 1 && !single) host.append(richMath(document.createElement("p"), "$i$ is the copy number: $0, 1, 2$ and so on."));
+    setMath(host);
+  }
+
+  /* ── the whole panel ────────────────────────────────────────────────────── */
+  function drawGuide() {
+    const [title, hint] = doc.steps[doc.step], count = doc.steps.length;
+    const guide = get("#space-guide");
+    guide.hidden = current === "free";
+    guide.innerHTML = `<div class="space-step"><b>${esc(title)}</b>${count > 1
+      ? `${glyph("prev", "Previous step", `data-act="prev" ${doc.step === 0 ? "disabled" : ""}`)}<span class="space-of"></span>${glyph("next", "Next step", `data-act="next" ${doc.step + 1 === count ? "disabled" : ""}`)}` : ""}</div>
+      ${count > 1 ? `<div class="space-dots" role="group" aria-label="Steps">${doc.steps.map(([s], i) => `<button type="button" data-step="${i}" class="${i <= doc.step ? "is-done" : ""}" aria-label="Step ${i + 1}: ${esc(s)}" data-tip="${esc(s)}" ${i === doc.step ? 'aria-current="step"' : ""}></button>`).join("")}</div>` : ""}<p></p>`;
+    guide.querySelector(".space-of")?.append(`${doc.step + 1} of ${count}`);
+    richMath(guide.querySelector("p"), hint);
+  }
+  function draw() {
+    root.querySelectorAll("[data-lesson]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lesson === current)));
+    drawGuide();
+    const at = body.scrollTop;
+    const rows = Object.keys(doc.vars).map(sliderRow);
+    for (const n of doc.nodes) {
+      if (n.stage > doc.step || (n.until != null && doc.step > n.until)) continue;
       const chain = [];
       for (let p = n.parent; p; p = find(p)?.parent) chain.push(p);
-      if (!isolate || n.id === isolate || chain.includes(isolate)) {
-        const expanded = n.id === defaultOpen;
-        const shown = doc.step < n.repeatFrom ? { ...n, single: true, repeat: 1 } : n;
-        fragments.push(`
-          <article data-node="${esc(n.id)}" class="${isGroup(n) ? "space-group" : ""}" style="--depth:${chain.length}">
-            <div class="space-line">
-              <input type="checkbox" data-field="hidden" aria-label="Show ${esc(n.name)}" ${n.hidden ? "" : "checked"}>
-              <button data-act="expand" aria-expanded="${expanded}">
-                ${isGroup(n) ? "" : '<span class="space-swatch"></span>'}${esc(n.name)}<span class="space-count">${shown.repeat > 1 ? "× " + shown.repeat : ""}</span>
-              </button>
-              ${isGroup(n) ? `<button data-act="solo" class="space-action">${isolate === n.id ? "Show all" : "Isolate"}</button>` : ""}
-            </div>
-            <div class="space-body" ${expanded ? "" : "hidden"}>${controls(
-              shown,
-              parents.filter((p) => p.stage <= n.stage),
-            )}</div>
-            <p class="space-error"></p>
-          </article>`);
-      }
-      if (isGroup(n)) parents.push(n);
+      if (isolate && n.id !== isolate && !chain.includes(isolate)) continue;
+      // folded away inside a group (when one group is on show, the ones round it do not count)
+      const around = isolate ? chain.slice(0, chain.indexOf(isolate) + 1) : chain;
+      if (n.id !== isolate && around.some((id) => !openGroups.has(id))) continue;
+      rows.push(nodeRow(n, chain.length, doc.step < n.repeatFrom ? 1 : n.repeat || 1));
     }
-    get("#space-parts").innerHTML = fragments.join("");
+    rows.push(...fnLines().map(fnRow));
+    list.replaceChildren(...rows);
+    body.scrollTop = at;
     update();
+  }
+  function reveal(id, pane) {
+    for (let p = find(id)?.parent; p; p = find(p)?.parent) openGroups.add(p);
+    panes.clear();
+    panes.set(id, pane);
+  }
+  /** Arrive at a step with the part it is about already open. */
+  function arrive() {
+    stopPlay();
+    isolate = "";
+    panes.clear();
+    openGroups.clear();
+    const here = doc.nodes.filter((n) => !isGroup(n) && n.stage <= doc.step && (n.until == null || doc.step <= n.until));
+    const featured = here.find((n) => n.stage === doc.step) || here.find((n) => n.repeatFrom === doc.step);
+    if (featured && (doc.step < doc.steps.length - 1 || here.length === 1)) reveal(featured.id, "eq");
+    draw();
+    body.scrollTop = 0;
   }
   function select(name) {
     current = name;
     doc = docs[name] ||= structuredClone(valid[name] || lesson(name));
-    isolate = "";
     if (valid[name] && prepare(doc).error) viewer.set(prepare(valid[name]), valid[name], "");
-    display();
-    editor.scrollTop = 0;
+    arrive();
   }
-  function setStep(i) {
-    doc.step = i;
-    isolate = "";
-    display();
-    editor.scrollTop = 0;
-  }
+  function setStep(i) { doc.step = i; arrive(); }
+
   function add(group) {
-    let index = doc.nodes.length + 1;
-    while (find("part" + index)) index++;
-    const id = "part" + index;
-    const n = { id, name: (group ? "Group " : "Surface ") + index, stage: doc.step, custom: true, parent: isolate };
-    if (!group) Object.assign(n, { eq: cone, color: "#278bc1" });
+    let k = doc.nodes.length + 1;
+    while (find("part" + k)) k++;
+    const id = "part" + k;
+    const n = { id, name: (group ? "Group " : "Surface ") + k, stage: doc.step, custom: true, parent: isolate };
+    if (!group) Object.assign(n, { eq: cone, color: "#2d70b3" });
     doc.nodes.push(n);
-    display(id);
+    if (group) openGroups.add(id);
+    reveal(id, group ? "place" : "eq");
+    draw();
     row(id)?.scrollIntoView({ block: "nearest" });
-    row(id)?.querySelector("textarea")?.focus({ preventScroll: true });
+    row(id)?.querySelector(".space-body .bxm-input")?.focus({ preventScroll: true });
   }
+  const letterFree = (k) => !Object.hasOwn(doc.vars, k) && !fnLines().some((line) => line.split("(")[0].trim() === k);
+
+  /* ── playing a slider: up and back, like the flat graph's ───────────────── */
+  function stopPlay() {
+    cancelAnimationFrame(playRaf);
+    playRaf = 0;
+    playing.clear();
+    list.querySelectorAll('[data-act="run"]').forEach((b) => paintPlay(b, false));
+  }
+  function paintPlay(b, on) {
+    b.innerHTML = on ? PLOT.pause : PLOT.play;
+    setTip(b, on ? "Pause" : "Play");
+    b.setAttribute("aria-label", on ? "Pause" : "Play");
+  }
+  function run(k, b) {
+    if (playing.has(k)) playing.delete(k); else playing.set(k, 1);
+    paintPlay(b, playing.has(k));
+    if (!playing.size) { save(); return; }
+    if (playRaf) return;
+    let last = performance.now();
+    const tick = (now) => {
+      const passed = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      for (const [name, dir] of playing) {
+        const r = doc.vars[name];
+        r[0] += (dir * (r[2] - r[1]) * passed) / 4;
+        if (r[0] >= r[2] || r[0] <= r[1]) playing.set(name, r[0] >= r[2] ? -1 : 1);
+        r[0] = Number(Math.min(r[2], Math.max(r[1], r[0])).toFixed(4));
+        list.querySelector(`[data-param="${name}"]`)?.paint();
+      }
+      update(false);
+      playRaf = playing.size ? requestAnimationFrame(tick) : 0;
+    };
+    playRaf = requestAnimationFrame(tick);
+  }
+
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.lesson) {
-      select(b.dataset.lesson);
-      return;
-    }
-    const article = b.closest("[data-node]"),
-      n = find(article?.dataset.node);
-    switch (b.dataset.act) {
-      case "prev":
-        setStep(doc.step - 1);
-        break;
-      case "next":
-        setStep(doc.step + 1);
-        break;
-      case "expand": {
-        const body = article.querySelector(".space-body");
-        body.hidden = !body.hidden;
-        b.setAttribute("aria-expanded", !body.hidden);
+    if (b.dataset.lesson) { select(b.dataset.lesson); return; }
+    if (b.dataset.step) { setStep(+b.dataset.step); return; }
+    const n = find(b.closest("[data-node]")?.dataset.node);
+    const act = b.dataset.act;
+    switch (act) {
+      case "prev": setStep(doc.step - 1); break;
+      case "next": setStep(doc.step + 1); break;
+      case "eq": case "paint": case "place": {
+        // the same key again shuts it; from inside, it only changes the page
+        const shut = panes.has(n.id) && !b.closest(".ca-tool-group") && (act === "eq" || panes.get(n.id) === act);
+        panes.clear();
+        if (!shut) panes.set(n.id, act);
+        draw();
+        row(n.id)?.scrollIntoView({ block: "nearest" });
         break;
       }
-      case "solo":
-        isolate = isolate === n.id ? "" : n.id;
-        display();
-        break;
-      case "wheel": {
-        const host = article.querySelector(".space-wheel");
-        host.hidden = !host.hidden;
-        b.setAttribute("aria-expanded", !host.hidden);
-        host.replaceChildren();
-        if (!host.hidden)
-          mountWheel(host, {
-            value: model.patches.find((p) => p.id === n.id)?.swatch,
-            inks: HOUSE_INKS,
-            onChange(hex) {
-              article.querySelector('[data-field="color"]').value = hex;
-              n.color = hex;
-              update();
-            },
-          });
+      case "fold": openGroups.has(n.id) ? openGroups.delete(n.id) : openGroups.add(n.id); draw(); break;
+      case "solo": isolate = isolate === n.id ? "" : n.id; if (isolate) openGroups.add(isolate); draw(); break;
+      case "hide": n.hidden = !n.hidden; draw(); break;
+      case "form": {
+        const s = forms.readSurface(n.eq);
+        if (s.form === "height") { n.eq = "(u, v, " + s.parts[0].replace(/(?<![a-z])x(?![a-z])/g, "u").replace(/(?<![a-z])y(?![a-z])/g, "v") + ")"; }
+        else { n.eq = "z = sin(x) cos(y)"; n.range = ["-pi", "pi", "-pi", "pi"]; }
+        draw();
         break;
       }
-      case "slider": {
-        const taken = doc.functions.split("\n").map((line) => line.split("(")[0].trim());
-        const name = [...sliderNames].find((k) => !Object.hasOwn(doc.vars, k) && !taken.includes(k));
-        if (!name) {
-          get("#space-status").textContent = "All slider letters are in use.";
-          return;
-        }
-        doc.vars[name] = [1, -10, 10, 0.1];
-        display();
-        get('[data-param="' + name + '"]').focus();
-        break;
-      }
-      case "surface":
-        add(false);
-        break;
-      case "group":
-        add(true);
-        break;
       case "remove":
         for (const child of doc.nodes) if (child.parent === n.id) child.parent = n.parent;
         doc.nodes.splice(doc.nodes.indexOf(n), 1);
         if (isolate === n.id) isolate = "";
-        display();
+        draw();
+        break;
+      case "surface": add(false); break;
+      case "group": add(true); break;
+      case "run": { const li = b.closest("[data-param]"); run(li.dataset.param, b); break; }
+      case "slider": {
+        const k = b.dataset.letter || [...sliderNames].find(letterFree);
+        if (!k) { get("#space-status").textContent = "Every slider letter is in use."; break; }
+        doc.vars[k] = [1, -10, 10, 0.1];
+        draw();
+        list.querySelector(`[data-param="${k}"]`).scrollIntoView({ block: "nearest" });
+        break;
+      }
+      case "drop-slider": { const k = b.closest("[data-param]").dataset.param; playing.delete(k); delete doc.vars[k]; draw(); break; }
+      case "fn": {
+        const k = [..."fgpqkmnw"].find(letterFree) || "F";
+        doc.functions = [...fnLines(), `${k}(v) = 1 - v^2`].join("\n");
+        draw();
+        const li = list.lastElementChild;
+        li.scrollIntoView({ block: "nearest" });
+        li.querySelector(".bxm-input").focus({ preventScroll: true });
+        break;
+      }
+      case "drop-fn": {
+        const lines = fnLines();
+        lines.splice(+b.closest("[data-fn]").dataset.fn, 1);
+        doc.functions = lines.join("\n");
+        draw();
+        break;
+      }
+      case "keypad": setKeypad(padEl.hidden); break;
+      case "help": {
+        const help = get("#space-help");
+        help.hidden = !help.hidden;
+        b.setAttribute("aria-pressed", String(!help.hidden));
+        b.classList.toggle("is-active", !help.hidden);
+        break;
+      }
+      case "restore":
+        if (!confirm("Put this model back as it was? Your changes to it will go.")) break;
+        docs[current] = lesson(current);
+        select(current);
         break;
     }
   });
-  editor.addEventListener("input", (e) => {
-    const el = e.target,
-      { field, param, limit } = el.dataset;
-    const n = find(el.closest("[data-node]")?.dataset.node);
-    if (el.id === "space-step") {
-      setStep(+el.value);
-      return;
-    }
-    if (el.id === "space-isolate") {
-      isolate = el.value;
-      display();
-      return;
-    }
-    if (el.id === "space-functions") doc.functions = el.value;
-    else if (param) {
-      doc.vars[param][0] = +el.value;
-      el.nextElementSibling.value = el.value;
-    } else if (limit != null) {
-      n.range ||= [...defaults.range];
-      n.range[+limit] = el.value;
-    } else if (field === "hidden") n.hidden = !el.checked;
-    else if (field) n[field] = ["range", "number"].includes(el.type) ? +el.value : el.value;
-    else return;
-    if (field === "repeat") row(n.id).querySelector(".space-count").textContent = n.repeat > 1 ? "× " + n.repeat : "";
-    update();
-  });
-  get("#space-home").onclick = () => {
-    Object.assign(doc.view, lesson(current).view);
-    update();
+  // leaving a line that cannot be read: say why now
+  list.addEventListener("focusout", () => setTimeout(() => {
+    if (root.dataset.error && !list.contains(document.activeElement)) update();
+  }, 0));
+
+  /* ── the panel's place, and the graph's middle beside it ─────────────────── */
+  recentre = () => {
+    const box = dock.getBoundingClientRect(), all = root.getBoundingClientRect();
+    const beside = box.height > all.height * 0.4 && box.width < all.width * 0.6 && box.left - all.left < all.width * 0.3;
+    root.style.setProperty("--space-shift", (beside ? Math.round(box.right - all.left) : 0) + "px");
   };
-  get("#space-reset").onclick = () => {
-    if (!confirm("Replace your edits to this model with the original equations?")) return;
-    docs[current] = lesson(current);
-    select(current);
+  makeDraggable(dock, dock.querySelector(".ca-dock-head"), "ca-dockpos-space");
+  dock.querySelector(".ca-dock-head").addEventListener("pointerup", () => requestAnimationFrame(recentre));
+  new ResizeObserver(recentre).observe(root);
+  get("#space-fold").onclick = ({ currentTarget: b }) => {
+    const on = dock.classList.toggle("is-folded");
+    b.setAttribute("aria-pressed", String(on));
+    setTip(b, on ? "Unfold the panel" : "Fold the panel");
+    recentre();
+  };
+  get("#space-home").onclick = () => { Object.assign(doc.view, lesson(current).view); update(); };
+  get("#space-full").onclick = () => document.querySelector("#ca-fullscreen-btn")?.click();
+  get("#space-close").onclick = () => {
+    stopPlay();
+    viewer.pause();
+    save();
+    show(false);
+    document.querySelector("#eq-3d")?.focus();
   };
   select(current);
+  recentre();
 }

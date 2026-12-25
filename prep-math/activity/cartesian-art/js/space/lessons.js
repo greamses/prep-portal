@@ -27,7 +27,7 @@ function starter() {
   return {
     view: { size: 3.6, z: 1, yaw: 26, pitch: 20, zoom: 1 },
     vars: { r: [1, 0.2, 2, 0.05], h: [2, 0.2, 4, 0.05] },
-    steps: [["A tapered surface", "Turn the cone. Change r for radius and h for height. The tip is at v = 1."]],
+    steps: [["A tapered surface", "Turn the cone. Change $r$ for radius and $h$ for height. The tip is at $v = 1$."]],
     functions: "",
     nodes: [part("cone", "Cone", 0, cone, "mix(#14649d, #63e6bf, v)", null, "r, r, h/2")],
   };
@@ -84,15 +84,15 @@ function tree() {
     vars: { b: [1.92, 1.5, 2.4, 0.01] },
     functions: boxFunction + "\nW(q) = abs(q - 2pi/5 * floor(5q/(2pi)+.5))\nS(q) = 1/(cos(W(q)) + 2.25sin(W(q)))",
     steps: [
-      ["Start with a cone", "As v grows, the radius shrinks. Edit the taper to change the silhouette."],
-      ["Shape a branch", "Try changing the v⁴ term. The branch bends down, then curls up at the tip."],
+      ["Start with a cone", "As $v$ grows, the radius shrinks. Edit the taper to change the silhouette."],
+      ["Shape a branch", "Try changing the $v^4$ term. The branch bends down, then curls up at the tip."],
       [
         "Repeat in rings",
-        "12 branches turn 30° apart. Each higher tier shrinks and twists. Change b to vary their reach.",
+        "12 branches turn $30°$ apart. Each higher tier shrinks and twists. Change $b$ to vary their reach.",
       ],
-      ["Hang ornaments", "Use i for the copy number. Compare the textured bark with the reflective baubles."],
-      ["Top with a star", "S(u) repeats every fifth of a turn. Change the gold gradient or emission."],
-      ["Wrap the gifts", "B rounds a sphere into a box. Try a different exponent in Named functions."],
+      ["Hang ornaments", "Use $i$ for the copy number. Compare the textured bark with the reflective baubles."],
+      ["Top with a star", "$S(u)$ repeats every fifth of a turn. Change the gold blend or the glow."],
+      ["Wrap the gifts", "The function $B(q)$ rounds a sphere into a box. Try a different power in its line."],
     ],
     nodes,
   };
@@ -193,13 +193,13 @@ function santa() {
     vars: { a: [0, -75, 75, 1], c: [0.057, 0, 0.14, 0.001], b: [92, 0, 140, 1] },
     functions: boxFunction + "\nC(q) = c q sin(11q)\nD(q,w) = (1+.23cos(pi w)+.025cos(12q+4w))sin(pi w)",
     steps: [
-      ["Begin with a sphere", "Follow the two angles around the sphere. Turn the head with a."],
-      ["Shape the face", "A negative x scale mirrors the ear. The cheek colour depends on its position."],
-      ["Curl the beard", "Change c. The function C bends all 11 strands, each with its own length and turn."],
-      ["Fit the hat", "Turn a to see which parts follow the head. The hat bends as v grows."],
-      ["Dress the torso", "Compare the cloth with the buckle. Try adjusting metalness and roughness."],
-      ["Wave a mitten", "Move b to rotate one shoulder. The cuff and glove stay attached."],
-      ["Finish the scene", "Isolate a group to explore it. Try a, b and c together, then restore the whole model."],
+      ["Begin with a sphere", "Follow the two angles around the sphere. Turn the head with $a$."],
+      ["Shape the face", "A negative $x$ size mirrors the ear. The cheek colour depends on its position."],
+      ["Curl the beard", "Change $c$. The function $C(q)$ bends all 11 strands, each with its own length and turn."],
+      ["Fit the hat", "Turn $a$ to see which parts follow the head. The hat bends as $v$ grows."],
+      ["Dress the torso", "Compare the cloth with the buckle. Try changing how rough and how metallic they are."],
+      ["Wave a mitten", "Move $b$ to rotate one shoulder. The cuff and glove stay attached."],
+      ["Finish the scene", "Show one group on its own to explore it. Try $a$, $b$ and $c$ together."],
     ],
     nodes,
   };

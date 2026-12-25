@@ -73,6 +73,7 @@ function uprightIn(items) {
 function charTex(c, upright) {
   if (upright) return `\\mathrm{${c}}`;
   if (c === "*") return "\\cdot ";
+  if (c === ".") return "\\text{.}";       // on its own TeX reads a point as punctuation: "2. 5"
   if (c === "%") return "\\%";
   if (c === "{" || c === "}") return "\\" + c;
   if (c === "|") return "\\vert ";
@@ -82,6 +83,11 @@ function charTex(c, upright) {
   if (GREEK_TEX[c]) return GREEK_TEX[c];
   return c;
 }
+
+/** abs(…) is drawn as |…|: is the bracket at k one of those, or the letter at k part of its name? */
+const isAbs = (items, k) => items[k]?.kind === "br" && items.slice(Math.max(0, k - 3), k).map((x) => x.c).join("") === "abs"
+  && !(items[k - 4]?.t === "c" && /[a-z]/i.test(items[k - 4].c));
+const inAbs = (items, k) => items[k].t === "c" && [1, 2, 3].some((n) => isAbs(items, k + n));
 
 /** The boxes as TeX, each piece tagged with the box it sits in and its index there. */
 function texOf(root) {
@@ -94,9 +100,14 @@ function texOf(root) {
     if (!b.items.length) return tag(b, "e", "\\square ");
     const up = uprightIn(b.items);
     return b.items.map((it, k) => {
+      if (inAbs(b.items, k)) return "";
+      if (isAbs(b.items, k)) return tag(b, k, `{\\left|${blk(it.blocks[0])}\\right|}`);
       const t = tag(b, k, item(it, b, k, up.has(k)));
       if (it.t !== "c") return t;
       if (REL[it.c]) return `\\mathrel{${t}}`;
+      // a sign with nothing to its left is a sign, not a subtraction: = −x, (−2, 5)
+      const before = b.items[k - 1];
+      if (BIN.has(it.c) && (!before || (before.t === "c" && (REL[before.c] || BIN.has(before.c) || before.c === ",")))) return `{${t}}`;
       if (BIN.has(it.c)) return `\\mathbin{${t}}`;
       if (it.c === ",") return `\\mathpunct{${t}}`;
       return t;
@@ -110,9 +121,9 @@ function texOf(root) {
       case "pow": return `${b.items[k - 1] ? "{}" : "\\square "}^{${blk(B[0])}}`;
       case "sqrt": return `\\sqrt{${blk(B[0])}}`;
       case "nroot": return `\\sqrt[${blk(B[0])}]{${blk(B[1])}}`;
-      case "br": return `\\left(${blk(B[0])}\\right)`;
+      case "br": return `{\\left(${blk(B[0])}\\right)}`;
       case "list": return `\\left\\{${blk(B[0])}\\right\\}`;
-      case "fn": return `\\mathrm{${it.name}}\\left(${blk(B[0])}\\right)`;
+      case "fn": return it.name === "abs" ? `{\\left|${blk(B[0])}\\right|}` : `\\mathrm{${it.name}}{\\left(${blk(B[0])}\\right)}`;
       case "base": return `${blk(B[0])}_{${blk(B[1])}}`;
       case "logb": return `\\log_{${blk(B[0])}}\\left(${blk(B[1])}\\right)`;
       default: return B.map(blk).join(",");
@@ -179,6 +190,12 @@ const CSS = `
 .bxm.is-empty .bxm-hint { display: inline; }
 .bxm-caret { position: absolute; width: 2px; background: currentColor; pointer-events: none; animation: bxm-blink 1s step-end infinite; }
 .bxm-caret[hidden] { display: none; }
+/* the line of syntax is never what a learner should meet: while MathJax is on its way the
+   field stays quiet, and the plain line appears only if it has not come after 5 seconds */
+.bxm-raw { font-family: "STIX Two Text", "Times New Roman", serif; animation: bxm-late 5s step-end both; }
+@keyframes bxm-late { from { opacity: 0; } to { opacity: 1; } }
+.bxm-still { display: inline-block; white-space: nowrap; }
+.bxm-still svg { overflow: visible; }
 @keyframes bxm-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .bxm-caret { animation: none; } }`;
 function addCss() {
@@ -187,6 +204,45 @@ function addCss() {
   st.id = "bxm-css";
   st.textContent = CSS;
   document.head.appendChild(st);
+}
+
+/* Set mathematics that is only READ: a label, a value, a piece of a sentence. Written in the
+   same linear maths as the fields and drawn by the same typesetter. */
+const stills = new Map();       // line → its drawing (cloned for each use)
+export function mathSpan(src) {
+  addCss();
+  const line = normalizeLine(src);
+  const span = document.createElement("span");
+  span.className = "bxm-still";
+  span.setAttribute("role", "math");
+  span.setAttribute("aria-label", line);
+  const draw = () => {
+    if (!stills.has(line)) {
+      const ed = createEditor({ relations: true });
+      ed.setText(line);
+      let svg = null;
+      try { svg = typeset(texOf(ed.root).tex); } catch { svg = null; }
+      if (stills.size > 600) stills.clear();
+      stills.set(line, svg);
+    }
+    const svg = stills.get(line);
+    span.classList.remove("bxm-raw");
+    if (svg) span.replaceChildren(svg.cloneNode(true)); else span.textContent = line;
+  };
+  if (classReady && typeof window.MathJax?.tex2svg === "function") draw();
+  else { span.textContent = line; span.classList.add("bxm-raw"); whenTypeset(draw); }
+  return span;
+}
+
+/** Words with mathematics between $ signs: "the tip is at $v = 1$". Fills `host` and returns it. */
+export function richMath(host, text) {
+  host.replaceChildren(...String(text).split("$").map((part, i) => (i % 2 ? mathSpan(part) : document.createTextNode(part))));
+  return host;
+}
+
+/** Every [data-math="…"] under `root`, drawn. */
+export function setMath(root) {
+  root.querySelectorAll("[data-math]").forEach((el) => el.replaceChildren(mathSpan(el.dataset.math)));
 }
 
 export function createBoxMath({ host, relations = false, onChange = () => {}, placeholder = "", label = "Equation" }) {
@@ -209,7 +265,7 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
   typed.setAttribute("aria-hidden", "true");
   const hint = document.createElement("span");
   hint.className = "bxm-hint";
-  hint.textContent = placeholder;
+  richMath(hint, placeholder);
   const bar = document.createElement("span");
   bar.className = "bxm-caret";
   bar.hidden = true;
@@ -245,7 +301,7 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
       if (!p.block) continue;
       const ln = line.get(p.block) || { top: p.top, h: p.h };
       if (p.k === "e") { out.push({ block: p.block, i: 0, x: (p.left + p.right) / 2, top: p.top, h: p.h }); continue; }
-      if (p.k === 0) out.push({ block: p.block, i: 0, x: p.left, top: ln.top, h: ln.h });
+      if (p.k === 0 || isAbs(p.block.items, p.k)) out.push({ block: p.block, i: p.k === 0 ? 0 : p.k - 3, x: p.left, top: ln.top, h: ln.h });
       out.push({ block: p.block, i: p.k + 1, x: p.right, top: ln.top, h: ln.h });
     }
     return out;
@@ -260,7 +316,8 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
       return;
     }
     bar.style.transform = "";
-    const at = spots(pieces()).find((s) => s.block === c.block && s.i === c.i);
+    // inside a name that is not drawn (the abs of |x|) the caret stands at the next drawn place
+    const at = spots(pieces()).filter((s) => s.block === c.block && s.i >= c.i).sort((p, q) => p.i - q.i)[0];
     if (!at) { bar.hidden = true; return; }
     const h = Math.max(at.h, 18);
     bar.style.left = `${at.x - 1}px`;
@@ -280,6 +337,7 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
     const text = ed.serialize().text;
     input.value = text;
     host.classList.toggle("is-empty", !made.tex);
+    typed.classList.remove("bxm-raw");
     if (!made.tex) { typed.textContent = ""; drawn = ""; }
     else if (made.tex !== drawn) {
       let svg = null;
@@ -287,7 +345,7 @@ export function createBoxMath({ host, relations = false, onChange = () => {}, pl
         try { svg = typeset(made.tex); } catch { svg = null; }
       }
       if (svg) { typed.replaceChildren(svg); drawn = made.tex; }
-      else { typed.textContent = text; drawn = null; whenTypeset(() => render(false)); }
+      else { typed.textContent = text; typed.classList.toggle("bxm-raw", !classReady); drawn = null; if (!classReady) whenTypeset(() => render(false)); }
     }
     placeBar();
     if (changed) onChange(text);

@@ -1,4 +1,4 @@
-// Run from the repository root with Playwright available. No account or network needed.
+// Run from the repository root with Playwright available. No account needed; MathJax and the fonts come from the network.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
@@ -57,6 +57,8 @@ try {
     if (p.endsWith("/firebase-auth.js")) return js("export const onAuthStateChanged=()=>{};");
     if (p.endsWith("/firebase-firestore.js"))
       return js("export let collection,doc,getDoc,getDocs,addDoc,setDoc,deleteDoc,query,orderBy,serverTimestamp;");
+    // the maths typesetter and its face are part of what is being checked
+    if (/jsdelivr|fonts\.(googleapis|gstatic)/.test(url.host)) return route.continue();
     if (url.host !== "studio.test") return route.abort();
     if (p === "/firebase-init.js") return js("export const auth={}, db={};");
     if (p === path) {
@@ -81,7 +83,20 @@ try {
   const wait = (ms) => page.waitForTimeout(ms);
   const stage = page.locator(".space-stage");
   const frames = async () => Number(await stage.getAttribute("data-frames"));
-  const stats = () => page.locator("#space-stats").textContent();
+  const stats = () => stage.getAttribute("data-info");
+  // Type into a drawn field as a learner does: clear it, then key by key.
+  async function type(field, text) {
+    await field.focus();
+    await page.keyboard.press("End");
+    for (let k = 0; k < 90 && (await field.inputValue()); k++) await page.keyboard.press("Backspace");
+    assert.equal(await field.inputValue(), "");
+    await page.keyboard.type(text);
+  }
+  const quality = async (want) => {
+    const key = page.locator("#space-quality");
+    while ((await key.getAttribute("data-level")) !== want) await key.click();
+  };
+  const open = async (id, pane) => page.click(`[data-node="${id}"] > [data-act="${pane}"]`);
   async function snapshot(name) {
     await wait(320);
     assert.equal(await page.locator("#space-status").textContent(), "");
@@ -93,7 +108,8 @@ try {
           "graph-" + name + (phone ? "-phone" : "") + (fallback ? "-canvas" : "") + ".png",
         ),
       });
-    assert(await page.locator("#ca-space").evaluate((d) => d.scrollWidth <= d.clientWidth + 1), "horizontal overflow");
+    assert.equal(await page.evaluate(() => document.scrollingElement.scrollLeft), 0, "the page slid sideways");
+    assert(await page.locator(".space-dock > .ca-dock-body").evaluate((d) => d.scrollWidth <= d.clientWidth + 1), "horizontal overflow");
   }
   await page.goto("https://studio.test" + path + (full ? "" : "?embed=graph"));
   if (full) await page.click('.ca-toolrail-btn[data-panel="graph"]');
@@ -117,13 +133,66 @@ try {
   const idle = await frames();
   await wait(250);
   assert.equal(await frames(), idle, "stationary preview rendered extra frames");
-  const eq = page.locator('[data-node="cone"] [data-field="eq"]');
-  const color = page.locator('[data-node="cone"] [data-field="color"]');
-  await eq.fill("((cos(u),");
-  await page.waitForSelector(".space-error:not(:empty)");
-  assert.equal(await frames(), idle, "invalid edit changed the preview");
-  await eq.fill("((1-v)cos(u),(1-v)sin(u),2.4v)");
-  await color.fill("hsl(180, .8, .5)");
+  // Every saved line has to survive being read into a typeset field and written out again.
+  const changed = await page.evaluate(async () => {
+    const base = "/prep-math/activity/cartesian-art/js/space/";
+    const [{ lessons, lesson }, { createModel, sample }, forms, { mountField }] = await Promise.all([
+      import(base + "lessons.js"), import(base + "model.js"), import(base + "forms.js"), import(base + "../math-field.js"),
+    ]);
+    const through = (s) => mountField(document.createElement("span"), { value: s, label: "" }).value;
+    const wrong = [];
+    for (const name of Object.keys(lessons)) {
+      const a = lesson(name), b = lesson(name);
+      b.functions = b.functions.split("\n").map(through).join("\n");
+      for (const n of b.nodes) {
+        for (const k of ["move", "turn", "scale"]) if (n[k]) n[k] = forms.writeVector(forms.readVector(n[k]).map(through));
+        if (n.range) n.range = n.range.map(through);
+        if (n.eq === undefined) continue;
+        const s = forms.readSurface(n.eq);
+        n.eq = forms.writeSurface({ ...s, parts: s.parts.map(through) });
+        const c = forms.readColour(n.color);
+        if (c.mode === "own") wrong.push(name + "/" + n.id + " colour has no pane");
+        if (c.parts) c.parts = c.parts.map(through);
+        if (c.amount) c.amount = through(c.amount);
+        n.color = forms.writeColour(c);
+      }
+      const [p, q] = [createModel()(a), createModel()(b)];
+      if (q.error) { wrong.push(name + "/" + q.id + ": " + q.error); continue; }
+      p.patches.forEach((one, i) => {
+        const two = q.patches[i];
+        const values = (x, m) => [...x.matrices.flat(), ...[0.1, 0.45, 0.9].flatMap((f) =>
+          sample(x, m.vars, x.range[0] + f * (x.range[1] - x.range[0]), x.range[2] + f * (x.range[3] - x.range[2])))];
+        const v = values(two, q);
+        if (values(one, p).some((n, k) => !(Math.abs(n - v[k]) < 1e-6))) wrong.push(name + "/" + one.id + " changed");
+      });
+    }
+    return wrong;
+  });
+  assert.deepEqual(changed, []);
+
+  const part = (id) => page.locator(`[data-node="${id}"] .space-body .bxm-input`);
+  const z = part("cone").nth(2);
+  // nothing in the panel is left as a line of syntax
+  await page.waitForFunction(() => {
+    const typed = [...document.querySelectorAll("#ca-space .bxm-typed, #ca-space .bxm-still")].filter((e) => e.offsetParent);
+    return typed.length > 8 && typed.every((e) => e.querySelector("svg"));
+  });
+  await type(z, "2.4v");
+  await wait(300);
+  const drawn = await frames();
+  await page.keyboard.type("+");
+  await wait(200);
+  assert.equal(await frames(), drawn, "invalid edit changed the preview");
+  await page.waitForSelector('[data-node="cone"] .space-error:not(:empty)');
+  await type(z, "k v");
+  await page.click('[data-node="cone"] .space-error [data-act="slider"]');
+  assert.equal(await page.locator('[data-param="k"]').count(), 1);
+  await type(z, "2.4v");
+  await page.click('[data-param="k"] [data-act="drop-slider"]');
+  await open("cone", "paint");
+  await page.click('[data-mode="hsv"]');
+  const hueField = part("cone").first();
+  await type(hueField, "180");
   await snapshot("edited");
   if (phone) {
     const session = await page.context().newCDPSession(page);
@@ -141,15 +210,21 @@ try {
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("ca-surfaces-v1")).docs.cone.view.zoom > 1.2);
     await page.click("#space-home");
   }
-  await color.fill("hsv(60t,1,1)");
+  await type(hueField, "60t");
   await page.click("#space-time");
   const playing = await frames();
   await page.waitForFunction((n) => +document.querySelector(".space-stage").dataset.frames > n + 2, playing);
   await page.click("#space-time");
-  await color.fill("hsl(180, .8, .5)");
-  await page.click('[data-act="wheel"]');
+  await type(hueField, "180");
+  await page.click('[data-mode="solid"]');
+  await page.click(".space-body .ca-eq-col >> nth=0");
   await page.waitForSelector(".space-wheel canvas");
-  await page.click('[data-act="wheel"]');
+  await page.click(".space-body .ca-eq-col >> nth=0");
+  const solid = await page.evaluate(() => JSON.parse(localStorage.getItem("ca-surfaces-v1")).docs.cone.nodes[0].color);
+  await page.click('[data-param="h"] [data-act="run"]');
+  await wait(300);
+  await page.click('[data-param="h"] [data-act="run"]');
+  assert.notEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("ca-surfaces-v1")).docs.cone.vars.h[0]), 2);
   const rotate = async () => {
     // Continuous input in the browser avoids Playwright round trips per frame.
     const sample = await page.evaluate(async () => {
@@ -170,13 +245,13 @@ try {
     await wait(450);
     console.log("rotation", sample, await stats());
   };
-  await page.selectOption("#space-quality", "0");
+  await quality("0");
   await rotate();
   await page.click('[data-lesson="tree"]');
   await snapshot("tree");
-  await page.selectOption("#space-quality", "0");
+  await quality("0");
   const bounds = await page.locator(".space-scene").boundingBox();
-  const x = bounds.x + bounds.width * 0.45,
+  const x = bounds.x + bounds.width * 0.6,
     y = bounds.y + bounds.height * 0.56;
   await page.mouse.move(x, y);
   await page.mouse.down();
@@ -184,41 +259,48 @@ try {
   await page.mouse.up();
   await page.waitForFunction(() => JSON.parse(localStorage.getItem("ca-surfaces-v1")).docs.tree.view.yaw !== 20);
   await rotate();
-  await page.selectOption("#space-step", "0");
+  await page.click('[data-step="0"]');
   await page.click('[data-act="next"]');
-  assert.equal(await page.locator("#space-step").inputValue(), "1");
-  const branch = page.locator('[data-node="fan"] [data-field="eq"]');
-  await branch.fill("(v,(1-v)cos(u),(1-v)sin(u))");
+  assert.equal(await page.locator('.space-dots [aria-current="step"]').getAttribute("data-step"), "1");
+  await type(part("fan").nth(2), "(1-v)sin(u)");
   await page.click('[data-act="next"]');
-  assert.equal(await branch.inputValue(), "(v,(1-v)cos(u),(1-v)sin(u))");
+  assert.equal(await part("fan").nth(2).inputValue(), "(1-v)sin(u)");
   await page.click('[data-lesson="santa"]');
   await snapshot("santa");
   await rotate();
   await page.click("#space-home");
-  await page.selectOption("#space-isolate", "head");
-  await page.locator('[data-param="a"]').press("End");
-  await page.locator('[data-param="c"]').press("End");
+  await page.click('[data-node="head"] [data-act="solo"]');
+  assert.equal(await page.locator('[data-node="body"]').count(), 0);
+  await page.locator('[data-param="a"] input[type="range"]').press("End");
+  await page.locator('[data-param="c"] input[type="range"]').press("End");
   await snapshot("head");
-  await page.selectOption("#space-isolate", "");
-  await page.selectOption("#space-quality", "2");
+  await page.click('[data-node="head"] [data-act="solo"]');
+  await quality("2");
   await snapshot("high");
   await rotate();
   await page.click('[data-lesson="free"]');
-  await page.selectOption("#space-quality", "1");
+  await quality("1");
   await snapshot("wave");
   await page.click('[data-act="group"]');
   await page.click('[data-act="surface"]');
   const custom = page.locator("[data-node]").last();
-  await custom.locator("textarea").fill("z = sin(x)cos(y)");
-  await custom.locator(".space-body summary").last().click();
-  await custom
-    .locator('[data-field="parent"]')
-    .selectOption({ label: await page.locator("[data-node]").nth(-2).locator('[data-act="expand"]').innerText() });
-  await custom.locator('[data-field="repeat"]').fill("33");
+  await custom.locator('[data-act="form"]').click();
+  await type(custom.locator(".space-body .bxm-input").first(), "sin(x)cos(y)");
+  await custom.locator('.space-body [data-act="place"]').click();
+  await custom.locator("select").selectOption({ index: 1 });
+  const copies = page.locator("[data-node]").last().locator(".space-body .bxm-input").last();
+  await type(copies, "33");
   await page.waitForSelector(".space-error:not(:empty)");
-  await custom.locator('[data-field="repeat"]').fill("2");
-  assert.equal(await page.locator("#space-status").textContent(), "");
-  await custom.locator('input[type="checkbox"]').uncheck();
+  await type(copies, "2");
+  await page.waitForSelector(".space-error:not(:empty)", { state: "detached" }).catch(() => {});
+  assert.equal(await page.locator("#ca-space").getAttribute("data-error"), "");
+  await page.locator("[data-node]").last().locator('[data-act="hide"]').click();
+  await page.click('.ca-eq-foot [data-act="fn"]');
+  await page.click('.space-fnrow [data-act="drop-fn"]');
+  await page.click('.ca-eq-foot [data-act="keypad"]');
+  await page.waitForSelector("#space-keypad .am-key");
+  await snapshot("keypad");
+  await page.click('.ca-eq-keypad-head [data-act="keypad"]');
   if (phone) {
     await page.evaluate(() => (document.documentElement.dataset.theme = "dark"));
     for (const [width, height] of [
@@ -228,7 +310,7 @@ try {
       await page.setViewportSize({ width, height });
       await wait(180);
       assert(
-        await page.locator("#ca-space").evaluate((d) => d.scrollWidth <= d.clientWidth + 1),
+        await page.locator(".space-dock > .ca-dock-body").evaluate((d) => d.scrollWidth <= d.clientWidth + 1),
         "small screen overflow",
       );
       assert(await page.locator(".space-stage").evaluate((d) => d.clientHeight > 100));
@@ -239,11 +321,12 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem("ca-graph-v1")), two);
   await page.click("#eq-3d");
   await page.click('[data-lesson="cone"]');
-  assert.match(await eq.inputValue(), /2\.4v/);
+  assert.match(await z.inputValue(), /2\.4v/);
   await page.reload();
+  if (full) await page.locator("#eq-3d").waitFor();
   await page.click("#eq-3d");
-  assert.match(await eq.inputValue(), /2\.4v/);
-  assert.equal(await color.inputValue(), "hsl(180, .8, .5)");
+  assert.match(await z.inputValue(), /2\.4v/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("ca-surfaces-v1")).docs.cone.nodes[0].color), solid);
   assert.deepEqual(errors, []);
   console.log("PASS", phone ? "mobile emulation" : "desktop", fallback ? "Canvas" : "WebGL");
 } finally {

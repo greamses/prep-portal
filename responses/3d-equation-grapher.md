@@ -6,12 +6,13 @@ The [suggestion on GitHub](https://github.com/greamses/prep-portal/blob/2875a794
 
 ## Try it
 
-Open **Cartesian Art → Graph → 3D**. Drag or use the arrow keys to turn. Pinch, scroll or use the zoom buttons to change the view. **Back to 2D** returns to the previous drawing. The 3D code loads on demand. Each model keeps its own last valid equations and camera in this browser, separate from 2D share links and canvases.
+Open **Cartesian Art → Graph → 3D**. The 3D graph opens inside the studio, with its panel where the 2D one stands and built from the same rows, dots, sliders and typeset fields. The **2D** note goes back. Each model keeps its own last valid equations and view in this browser.
 
-- **Cone** starts with the proposed surface. Change the radius and height sliders, the formula or the four range limits.
-- **Tree** and **Santa** open on the complete model. Pick step 1 to build up the scene. In Tree, edit the single branch in step 2, then advance to repeat that same patch across five tiers. In Santa, turn the head with a, wave with b and change the beard curl with c. Isolate a group to inspect its local transforms, then select **Whole model**.
-- **My graph** starts with an editable wave. Add a surface or group, choose its parent and adjust translation, rotation and signed scale. Copy indices start at zero. Each item allows 1–32 copies, with a limit of 256 instances including groups.
-- The colour swatch opens the site's wheel. Expressions support RGB, HSV, HSL, gradients and mixing. Try `hsv(60t, 0.8, 1)`, then **Play t**. The equation guide lists the supported inputs.
+- Every line of maths is typeset, and is typed into as it is drawn. A surface is three lines, $x =$, $y =$ and $z =$, or one height $z =$. Its range reads 0 ≤ u ≤ 2π. Move, turn and size have a box for each axis.
+- A row's dot opens its colour: one colour, a blend of two with an amount, or HSV and RGB channels. The three keys inside a row change its equation, its colour and material, and its position and copies.
+- **Tree** and **Santa** open whole. The bar under the model names steps through building them. Groups fold, hide, or show on their own.
+- The keys along the top add a surface, slider, function or group, open the keypad, explain what can be typed, and put a model back.
+- The keys down the right zoom, return to the first view, hide the axes, set the detail, run time when a colour or surface uses t, and go fullscreen.
 
 The renderer uses the Graph parser and local Three.js. It generates GLSL from validated operations, reuses instanced meshes and changes slider uniforms without rebuilding shaders. Normals follow the deformed surface. Lighting includes a stylised reflection and High adds grain and a projected ground shadow at rest. Canvas samples geometry and colours in a worker with simplified depth and lighting. Numeric domain checks sample nine positions at time zero and can miss singularities between samples or later in an animation.
 

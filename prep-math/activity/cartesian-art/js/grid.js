@@ -152,13 +152,13 @@ function clear(g) {
 /** Format a tick value to the precision implied by its step (no float noise). */
 function fmtTick(v, step) {
   const d = step < 1 ? Math.min(6, Math.ceil(-Math.log10(step) - 1e-9)) : 0;
-  return Number(v.toFixed(d)).toString();
+  return Number(v.toFixed(d)).toString().replace("-", "−");
 }
 
 /** A tick label: compact text, full value on hover. */
 function tick(parent, x, y, cls, v, step) {
   const t = el("text", { x, y, class: cls }, parent);
-  t.textContent = fmtShort(v);
+  t.textContent = fmtShort(v).replace("-", "−");
   const full = fmtTick(v, step);
   if (full !== t.textContent) t.setAttribute("data-tip", full); // the full value, in the site's tooltip
 }

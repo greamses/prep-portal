@@ -24,7 +24,8 @@ import { translateLine, moveExact, affineOf, applyAffine } from "./translate.js"
 import { addShape, setCursor, showAll } from "./state.js";
 import { niceStep } from "./scale.js";
 import { preloadMath } from "/utils/components/sticky-math.js";
-import { createBoxMath } from "/utils/components/box-math-input.js";
+import { createBoxMath, mathSpan, richMath, setMath } from "/utils/components/box-math-input.js";
+import { mountField, constant, pretty, plain, keepMinus } from "./math-field.js";
 
 const KEY = "ca-graph-v1";
 const COLORS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
@@ -270,8 +271,8 @@ function tableSrc(r) {
   return r.table.filter(([x, y]) => num(x) && num(y)).map(([x, y]) => `(${x.trim()}, ${y.trim()})`).join(", ");
 }
 function tableHtml(r) {
-  const cell = (i, j, v) => `<td><input class="ca-tbl-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false"`
-    + ` data-i="${i}" data-j="${j}" value="${escape(v)}" aria-label="${j ? "y" : "x"}, row ${i + 1}" /></td>`;
+  const cell = (i, j, v) => `<td><input class="ca-tbl-in ca-num" type="text" inputmode="text" autocomplete="off" spellcheck="false"`
+    + ` data-i="${i}" data-j="${j}" value="${escape(pretty(v))}" aria-label="${j ? "y" : "x"}, row ${i + 1}" /></td>`;
   return `<table class="ca-tbl"><thead><tr><th><i>x</i></th><th><i>y</i></th></tr></thead><tbody>`
     + r.table.map(([x, y], i) => `<tr>${cell(i, 0, x)}${cell(i, 1, y)}</tr>`).join("") + `</tbody></table>`;
 }
@@ -334,7 +335,7 @@ export function receiveRows(list, from) {
 
 let listEl, keypadEl, dock;
 
-const ICON = {
+export const ICON = {
   close: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="10.6" y="3.6" width="2.8" height="16.8" rx="1.4" fill="var(--accent-danger)" transform="rotate(45 12 12)"/><rect x="10.6" y="3.6" width="2.8" height="16.8" rx="1.4" fill="var(--accent-danger)" transform="rotate(-45 12 12)"/></svg>',
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.4 19.6 12 7 19.6z" fill="var(--accent-success)"/></svg>',
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="4.4" width="4.2" height="15.2" fill="var(--accent-secondary)"/><rect x="13.8" y="4.4" width="4.2" height="15.2" fill="var(--accent-secondary)"/></svg>',
@@ -371,7 +372,7 @@ const STILL = new Set(["slider", "constant", "value", "truth", "empty", "error"]
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 const nowMap = () => affineOf(mkind, mp, ease(animT));
 const isNone = (m) => [m.A - 1, m.B, m.C, m.D - 1, m.E, m.F].every((v) => Math.abs(v) < 1e-12);
-const moveMsg = (t) => { const m = $("#eq-movemsg"); if (m) m.textContent = t; };
+const moveMsg = (t) => { const m = $("#eq-movemsg"); if (m) richMath(m, t); };
 const movable = (r) => (r.src.trim() || r.table) && !STILL.has((analysis.results.get(r.id) || {}).kind);
 
 /** A line moved: a slide keeps the tidy y = f(x − Δx) + Δy form, the rest go through the map. */
@@ -404,7 +405,7 @@ function paintPickCount() {
   listEl?.querySelectorAll(".ca-eq-pick").forEach((cb) => { cb.checked = pick.has(+cb.closest(".ca-eq-row").dataset.id); });
 }
 
-const fmtIn = (v) => String(Number(Number(v).toFixed(6)));
+const fmtIn = (v) => pretty(Number(Number(v).toFixed(6)));
 /* the inputs show the move as it is NOW: during Play they count along */
 function paintMoveInputs() {
   const e = ease(animT);
@@ -429,7 +430,10 @@ function paintMoveInputs() {
   const cr = $("#eq-movebar .ca-eq-centrerow");
   if (cr && mkind === "reflect" && mp.mirror !== "point") cr.hidden = true;
   const mir = $("#eq-move-mirror");
-  if (mir && document.activeElement !== mir) mir.value = mp.mirror;
+  mir?.querySelectorAll("[data-mirror]").forEach((b) => {
+    b.classList.toggle("is-active", b.dataset.mirror === mp.mirror);
+    b.setAttribute("aria-pressed", String(b.dataset.mirror === mp.mirror));
+  });
   $("#eq-movebar")?.querySelectorAll("[data-mirrorneeds]").forEach((pn) => { pn.hidden = mkind !== "reflect" || !pn.dataset.mirrorneeds.split(" ").includes(mp.mirror); });
   const play = $("#eq-move-play");
   if (play) {
@@ -566,7 +570,7 @@ function commitMove() {
   fillButtons();
   paintMoveInputs();
   paintPickCount();
-  moveMsg(left.length ? `${what} ${left.length} polar line${left.length > 1 ? "s" : ""} (r = …) cannot be moved this way and stayed put.` : `${what} Undo puts it back.`);
+  moveMsg(left.length ? `${what} ${left.length} polar line${left.length > 1 ? "s" : ""} (starting $r =$) cannot be moved this way and stayed put.` : `${what} Undo puts it back.`);
 }
 
 function onMoveTap(e) {
@@ -578,7 +582,7 @@ function onMoveTap(e) {
     if (pickingPoint === "c") setParam("c", r6p(mp.mirror === "y=c" ? m.y : m.x));
     else { mp.cx = r6p(m.x); setParam("cy", r6p(m.y)); }
     pickingPoint = null;
-    moveMsg(`Centre set to (${fmtIn(mp.cx)}, ${fmtIn(mp.cy)}).`);
+    moveMsg(`Centre set to $(${fmtIn(mp.cx)}, ${fmtIn(mp.cy)})$.`);
     return;
   }
   const f = fillAt(m.x, m.y);
@@ -639,11 +643,14 @@ function initMove() {
   bar?.addEventListener("input", (e) => {
     const inp = e.target.closest("[data-mv]");
     if (!inp) return;
-    const v = parseFloat(inp.value);
+    const v = parseFloat(plain(inp.value));
     if (isFinite(v)) setParam(inp.dataset.mv, v);
   });
   bar?.addEventListener("change", (e) => { if (e.target.closest("[data-mv]")) paintMoveInputs(); });
-  $("#eq-move-mirror")?.addEventListener("change", (e) => setParam("mirror", e.target.value));
+  $("#eq-move-mirror")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-mirror]");
+    if (b) setParam("mirror", b.dataset.mirror);
+  });
   bar?.querySelectorAll("[data-pickpt]").forEach((b) => b.addEventListener("click", () => {
     pickingPoint = b.dataset.pickpt;
     moveMsg(pickingPoint === "c" ? "Tap the graph where the mirror line goes." : "Tap the graph at the centre.");
@@ -697,7 +704,7 @@ function rowEl(r) {
     const f = createBoxMath({
       host: $(".ca-eq-box", li),
       relations: true,                                   // < > ≤ ≥ | for regions
-      placeholder: rows[0] === r ? "Type an equation, e.g. y = x²" : "",
+      placeholder: rows[0] === r ? "Type an equation, e.g. $y = x^2$" : "",
       onChange: (text) => onRowText(r, text),
     });
     f.input.classList.add("ca-eq-input");
@@ -787,43 +794,62 @@ function paintSub(r, res) {
   }
   delete sub.dataset.slider;
   stop(r.id);
+  if (res.kind !== "curve" || !res.param) delete sub.dataset.range;
 
   if (res.kind === "error") {
-    const chips = (res.missing || []).map((v) =>
-      `<button type="button" class="ca-eq-chip" data-add="${v}">add slider: ${v}</button>`).join("");
+    const chips = (res.missing || []).map((v) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ca-eq-chip";
+      b.dataset.add = v;
+      b.append("add slider: ", mathSpan(v));
+      return b;
+    });
     // a half-typed line is normal: say nothing until they leave the line
-    sub.innerHTML = chips || typing
-      ? (chips ? chips : "")
-      : `<span class="ca-eq-err">${escape(res.error)}</span>`;
+    sub.replaceChildren(...chips);
+    if (!chips.length && !typing) {
+      const err = document.createElement("span");
+      err.className = "ca-eq-err";
+      err.textContent = res.error;
+      sub.append(err);
+    }
     return;
   }
-  if (res.kind === "value" || res.kind === "constant") {
-    sub.innerHTML = `<span class="ca-eq-val">= ${fmtNum(res.value)}</span>`;
-    return;
-  }
-  if (res.kind === "truth") {
-    sub.innerHTML = `<span class="ca-eq-val">${res.value ? "true" : "false"}</span>`;
+  if (res.kind === "value" || res.kind === "constant" || res.kind === "truth") {
+    const val = document.createElement("span");
+    val.className = "ca-eq-val";
+    const shown = res.kind === "truth" ? (res.value ? "true" : "false") : fmtNum(res.value);
+    if (/^[-−]?[\d.]+$/.test(shown)) val.append(mathSpan(`= ${plain(shown)}`));
+    else val.textContent = res.kind === "truth" ? shown : `= ${shown}`;
+    sub.replaceChildren(val);
     return;
   }
   if (res.kind === "curve" && res.param) {
     // parametric / polar: the range of t or θ
-    const rg = r.range || {};
     const name = res.param;
     if (sub.dataset.range === name) return;
     sub.dataset.range = name;
-    sub.innerHTML = `<label class="ca-eq-range">
-        <input type="text" class="ca-eq-mini" data-rg="min" value="${escape(rg.min ?? "0")}" aria-label="${name} from" />
-        <span>≤ ${name} ≤</span>
-        <input type="text" class="ca-eq-mini" data-rg="max" value="${escape(rg.max ?? "2pi")}" aria-label="${name} to" />
-      </label>`;
+    const line = document.createElement("div");
+    line.className = "ca-eq-range";
+    const end = (key, fallback, label) => {
+      const host = document.createElement("span");
+      mountField(host, { value: r.range?.[key] ?? fallback, label, onCommit: (t) => {
+        r.range = { ...(r.range || {}), [key]: t };
+        refresh();
+        save();
+      } });
+      return host;
+    };
+    line.append(end("min", "0", `${name} from`), mathSpan(`≤ ${name} ≤`), end("max", "2pi", `${name} to`));
+    sub.replaceChildren(line);
     return;
   }
-  delete sub.dataset.range;
-  sub.innerHTML = "";
+  sub.replaceChildren();
 }
 
 function paintSlider(r, sub, value) {
   const s = r.slider || (r.slider = { min: -10, max: 10 });
+  delete sub.dataset.range;
   if (value < s.min) s.min = Math.floor(value);
   if (value > s.max) s.max = Math.ceil(value);
   const step = sliderStep(s);
@@ -831,10 +857,10 @@ function paintSlider(r, sub, value) {
     sub.dataset.slider = "1";
     sub.innerHTML = `<div class="ca-eq-slider">
         <button type="button" class="ca-eq-play" title="Play" aria-label="Play">${ICON.play}</button>
-        <input type="text" class="ca-eq-mini" data-sl="min" aria-label="Lowest" />
+        <span data-sl="min"></span>
         <input type="range" class="ca-eq-range-input" aria-label="Value" />
-        <input type="text" class="ca-eq-mini" data-sl="max" aria-label="Highest" />
-        <input type="text" class="ca-eq-mini ca-eq-step" data-sl="step" aria-label="Step" title="Step: how far one move of the slider goes (empty = automatic)" placeholder="step" />
+        <span data-sl="max"></span>
+        <span class="ca-eq-step" data-sl="step" data-tip="Step: how far one move of the slider goes (empty = automatic)"></span>
       </div>
       <div class="ca-eq-slplay">
         <button type="button" class="ca-eq-slbtn" data-slact="mode" aria-label="Play mode"></button>
@@ -843,15 +869,19 @@ function paintSlider(r, sub, value) {
         <button type="button" class="ca-eq-slbtn" data-slact="stepfwd" aria-label="One step on" data-tip="One step on">${ICON.stepFwd}</button>
         <button type="button" class="ca-eq-slbtn" data-slact="reset" aria-label="Back to the start value" data-tip="Back to where Play started">${ICON.reset}</button>
       </div>`;
+    sub.limits = {};
+    for (const [key, label] of [["min", "Lowest"], ["max", "Highest"], ["step", "Step"]])
+      sub.limits[key] = mountField($(`[data-sl="${key}"]`, sub), {
+        label, placeholder: key === "step" ? "step" : "",
+        onCommit: (t) => setLimit(r, key, constant(t)),
+      });
   }
   const range = $(".ca-eq-range-input", sub);
   range.min = s.min; range.max = s.max; range.step = step;
   if (document.activeElement !== range) range.value = value;
-  const lo = $('[data-sl="min"]', sub), hi = $('[data-sl="max"]', sub);
-  if (document.activeElement !== lo) lo.value = s.min;
-  if (document.activeElement !== hi) hi.value = s.max;
-  const st = $('[data-sl="step"]', sub);
-  if (document.activeElement !== st) st.value = s.step > 0 ? s.step : "";
+  sub.limits.min.show(Number(s.min.toFixed(4)));
+  sub.limits.max.show(Number(s.max.toFixed(4)));
+  sub.limits.step.show(s.step > 0 ? s.step : "");
   paintTrack(range);
   // playback mode and speed, shown on their keys
   const MODE = { bounce: ["Back and forth", ICON.bounce], loop: ["Round and round: back to the start each time", ICON.loop], once: ["Once, then stop", ICON.once] };
@@ -867,6 +897,16 @@ function paintSlider(r, sub, value) {
     btn.innerHTML = playing === "1" ? ICON.pause : ICON.play;
     btn.title = playing === "1" ? "Pause" : "Play"; btn.setAttribute("aria-label", btn.title);
   }
+}
+
+/** An end of a slider, or its step, typed in. */
+function setLimit(r, key, v) {
+  if (key === "step") {
+    if (isFinite(v) && v > 0) r.slider.step = v; else delete r.slider.step;
+  } else if (isFinite(v)) r.slider[key] = v;
+  if (r.slider.min >= r.slider.max) r.slider.max = r.slider.min + 1;
+  refresh();
+  save();
 }
 
 /** The slider's step: the one typed, else a tidy twentieth of its range. */
@@ -1103,12 +1143,12 @@ function wire() {
     if (!r) return;
     if (e.target.classList.contains("ca-tbl-in") && r.table) {
       const i = +e.target.dataset.i, j = +e.target.dataset.j;
-      r.table[i][j] = e.target.value;
+      r.table[i][j] = plain(e.target.value);
       /* the last pair started: a blank one appears under it */
       if (i === r.table.length - 1 && (r.table[i][0] || r.table[i][1])) {
         r.table.push(["", ""]);
         const tr = document.createElement("tr");
-        tr.innerHTML = [0, 1].map((k) => `<td><input class="ca-tbl-in" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" data-i="${i + 1}" data-j="${k}" value="" aria-label="${k ? "y" : "x"}, row ${i + 2}" /></td>`).join("");
+        tr.innerHTML = [0, 1].map((k) => `<td><input class="ca-tbl-in ca-num" type="text" inputmode="text" autocomplete="off" spellcheck="false" data-i="${i + 1}" data-j="${k}" value="" aria-label="${k ? "y" : "x"}, row ${i + 2}" /></td>`).join("");
         e.target.closest("tbody").appendChild(tr);
       }
       r.src = tableSrc(r);
@@ -1130,27 +1170,6 @@ function wire() {
     } else if (e.target.classList.contains("ca-eq-range-input")) {
       paintTrack(e.target);
       setSliderValue(r, parseFloat(e.target.value));
-      save();
-    }
-  });
-
-  listEl.addEventListener("change", (e) => {
-    const r = rowOf(e.target);
-    if (!r) return;
-    const t = e.target;
-    if (t.dataset.sl) {
-      const v = parseFloat(t.value);
-      if (t.dataset.sl === "step") {
-        if (isFinite(v) && v > 0) r.slider.step = v; else delete r.slider.step;
-      } else if (isFinite(v)) r.slider[t.dataset.sl] = v;
-      if (r.slider.min >= r.slider.max) r.slider.max = r.slider.min + 1;
-      const sub = $(".ca-eq-sub", liOf(r));
-      refresh();
-      void sub;
-      save();
-    } else if (t.dataset.rg) {
-      r.range = { ...(r.range || {}), [t.dataset.rg]: t.value };
-      refresh();
       save();
     }
   });
@@ -1263,6 +1282,8 @@ export function initGraphPanel() {
   keypadEl = $("#eq-keypad");
   if (!dock || !listEl) return;
 
+  setMath(dock);
+  keepMinus(dock);
   initGraph();
   initTrace($("#ca-stage"));
   $("#eq-3d")?.addEventListener("keydown", (e) => e.stopPropagation());
