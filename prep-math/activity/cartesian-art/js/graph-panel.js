@@ -1265,6 +1265,24 @@ export function initGraphPanel() {
 
   initGraph();
   initTrace($("#ca-stage"));
+  $("#eq-3d")?.addEventListener("keydown", (e) => e.stopPropagation());
+  $("#eq-3d")?.addEventListener("click", async ({ currentTarget: button }) => {
+    if (button.getAttribute("aria-busy") === "true") return;
+    button.setAttribute("aria-busy", "true");
+    button.textContent = "Loading…";
+    const start = performance.now();
+    try {
+      stopAll();
+      stopAnim();
+      refresh();
+      save();
+      const { openSpace } = await import("./space/editor.js");
+      await openSpace(start);
+    } catch (error) {
+      console.error("3D graph", error);
+      alert("The 3D editor could not load. Your 2D graph is still here. Try again when connected.");
+    } finally { button.removeAttribute("aria-busy"); button.textContent = "3D"; }
+  });
 
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) || "null");

@@ -2219,6 +2219,7 @@ body.ca-fs .ca-fs-exit { display: block; }
 .ca-dock--graph.is-folded .ca-dock-body,
 .ca-dock--graph.is-folded .ca-eq-keypad { display: none; }
 .ca-eq-fold svg { transition: transform 0.2s ease; }
+#eq-3d { padding: var(--gap-xs) var(--gap-md); font-size: var(--text-body-sm); }
 .ca-dock--graph.is-folded .ca-eq-fold svg { transform: rotate(180deg); }
 
 /* a narrow window has no room beside the panel: the keypad goes underneath */

@@ -2,7 +2,7 @@
 
 **Status: In progress.** Section 2 (sliders, animation, transformations), the roadmap's first priority, is largely built. The rest is tracked below.
 **Answers:** `suggestions/geogebra-capability-parity-roadmap.md` (kept: the roadmap is long-running)
-**Updated:** 2026-12-22
+**Updated:** 2026-12-25
 
 Legend: ✅ done · 🟡 partial · ⬜ missing. "Where" = the page or file that has it today.
 
@@ -70,7 +70,7 @@ Legend: ✅ done · 🟡 partial · ⬜ missing. "Where" = the page or file that
 | Capability | Status | Where / note |
 |---|---|---|
 | 3D solids, nets, surface area and volume | 🟡 | Surface Area activity |
-| 3D graphing (surfaces, planes, lines), 3D transforms | ⬜ | |
+| 3D graphing (surfaces, planes, lines), 3D transforms | 🟡 | [Graph → 3D](3d-equation-grapher.md) supports parametric surfaces, height graphs and nested transforms. Dedicated line and plane constructions remain open. |
 
 ## 8. Classroom, authoring, interoperability
 | Capability | Status | Where / note |
