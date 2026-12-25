@@ -39,7 +39,7 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 #ca-space #space-status { color: var(--accent-danger); }
 
 #ca-space :is(.space-models, .space-modes) { display: flex; flex-wrap: wrap; gap: 8px; }
-#ca-space .space-models > button { flex: 1 1 auto; }
+#ca-space .space-models > button { flex: 1 1 28%; }
 #ca-space .space-help { display: grid; gap: 6px; padding: 10px; background: color-mix(in srgb, var(--accent-secondary) 9%, var(--surface-primary)); }
 #ca-space .space-guide { padding: 8px 10px 10px; background: color-mix(in srgb, var(--accent-primary) 14%, var(--surface-primary)); }
 #ca-space .space-step { display: flex; align-items: center; gap: 4px; }
@@ -87,6 +87,8 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 /* eight tools stay on one row, however narrow the panel */
 #ca-space .space-dock .ca-eq-foot { flex-wrap: nowrap; }
 #ca-space .space-dock .ca-eq-foot > button { flex: 1 1 0; min-width: 0; padding-inline: 0; }
+
+#ca-space .space-total { margin: 0; text-align: right; font-family: var(--font-mono); font-size: 0.7rem; color: var(--text-secondary); }
 
 /* rows */
 #ca-space .ca-eq-row { grid-template-columns: 34px minmax(0, 1fr) auto; border-left: 0; }

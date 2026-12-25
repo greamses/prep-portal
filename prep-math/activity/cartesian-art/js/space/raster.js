@@ -1,7 +1,7 @@
 // Canvas fallback. Sample each distinct patch once, then reuse its coloured
 // vertices for all instances and camera angles. A small depth buffer keeps
 // intersecting branches and curls in the right order without sorting faces.
-import { createModel, product, sample } from "./model.js";
+import { createModel, fineness, product, sample } from "./model.js";
 
 function triangle(a, b, c, alpha, w, h, pixels, depth) {
   const dx = b[0] - a[0],
@@ -53,17 +53,21 @@ export function rasterizer() {
     const axis = (v, k, offset) => [v[0] * k, v[1] * k, v[2] * k, offset - cam.z * v[2] * k];
     const s = cam.scale * ratio;
     const projection = [...axis(cam.right, s, w / 2), ...axis(cam.up, -s, h / 2), ...axis(cam.eye, s, 0)];
-    const nx = (drag ? [8, 12, 20] : [16, 24, 36])[detail],
-      ny = nx / 2;
+    const lines = (drag ? [8, 12, 20] : [16, 24, 36])[detail];
+    const fine = fineness(model, lines, lines, drag ? 60000 : 240000);
     const visible = new Set();
     for (const p of model.patches) {
       if (!p.visible || p.alpha === 0) continue;
       visible.add(p.id);
+      const nx = fine(p),
+        ny = nx / 2;
       const key = JSON.stringify([
         nx,
+        drag && p.copies > 96,
         p.xyz.map((f) => f.code),
         p.paint.code,
         p.range,
+        p.copies,
         p.deps.map((k) => (k === "t" ? time : model.vars[k])),
       ]);
       let entry = cache.get(p.id);
@@ -74,17 +78,35 @@ export function rasterizer() {
           for (let i = 0; i <= nx; i++)
             vertices.push(sample(p, model.vars, a + ((b - a) * i) / nx, c + ((d - c) * j) / ny, time));
         entry = { key, vertices };
+        if (p.paint.dependencies.has("i")) {
+          // each copy has a colour of its own; in a crowd on the move, neighbours share one
+          entry.stride = drag ? Math.ceil(p.copies / 96) : 1;
+          entry.tints = new Float32Array(3 * Math.ceil(p.copies / entry.stride) * vertices.length);
+          const env = { ...model.vars, t: time };
+          let at = 0;
+          for (env.i = 0; env.i < p.copies; env.i += entry.stride)
+            for (let j = 0; j <= ny; j++)
+              for (let i = 0; i <= nx; i++) {
+                const v = vertices[j * (nx + 1) + i];
+                env.u = a + ((b - a) * i) / nx;
+                env.v = c + ((d - c) * j) / ny;
+                [env.x, env.y, env.z] = v;
+                for (const f of p.paint.run(env)) entry.tints[at++] = f;
+              }
+        }
         cache.set(p.id, entry);
       }
-      for (const pose of p.matrices) {
+      const each = p.matrices.length / p.copies;
+      for (const [which, pose] of p.matrices.entries()) {
         const m = product(projection, pose);
+        const tint = 3 * Math.floor(which / each / (entry.stride || 1)) * entry.vertices.length;
         for (let i = 0; i < entry.vertices.length; i++) {
           const v = entry.vertices[i],
             out = (screen[i] ||= new Float64Array(6));
           for (let j = 0; j < 3; j++) {
             const k = 4 * j;
             out[j] = m[k] * v[0] + m[k + 1] * v[1] + m[k + 2] * v[2] + m[k + 3];
-            out[j + 3] = v[j + 3];
+            out[j + 3] = entry.tints ? entry.tints[tint + 3 * i + j] : v[j + 3];
           }
         }
         for (let j = 0; j < ny; j++)

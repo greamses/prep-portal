@@ -17,14 +17,15 @@ import { HOUSE_INKS } from "/utils/components/colour-pop.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
-const MODELS = { cone: "Cone", tree: "Tree", santa: "Santa", free: "My graph" };
+const MODELS = { cone: "Cone", tree: "Tree", santa: "Santa", flower: "Sunflower", free: "My graph" };
 const SLIDER_WORDS = {
   cone: { r: "Radius", h: "Height" },
   tree: { b: "Reach" },
   santa: { a: "Head", b: "Wave", c: "Curl" },
+  flower: { n: "Seeds", a: "Angle", b: "Bloom" },
   free: {},
 };
-const MATERIAL = { rough: "Rough", metal: "Metal", alpha: "Solid", glow: "Glow" };
+const MATERIAL = { rough: "Rough", metal: "Metal", alpha: "Solid", glow: "Glow", bump: "Relief", thin: "Thin" };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const isGroup = (n) => n.eq === undefined;
@@ -119,6 +120,7 @@ function layout(root) {
           .join("")}</div>
         <div class="space-help" id="space-help" hidden></div>
         <div class="space-guide" id="space-guide"></div>
+        <p class="space-total" id="space-parts"></p>
         <p class="ca-eq-err" id="space-status" role="status"></p>
         <div class="ca-eq-list" id="space-list"></div>
       </div>
@@ -252,7 +254,12 @@ async function init(start) {
     model = next;
     valid[current] = structuredClone(doc);
     for (const p of model.patches) row(p.id)?.querySelector(".ca-eq-dot")?.style.setProperty("--c", p.swatch);
-    viewer.set(model, { ...valid[current], view: doc.view }, isolate);
+    for (const [id, { copies }] of model.nodes) {
+      const count = row(id)?.querySelector(".space-count");
+      if (count) count.textContent = copies > 1 ? "×" + copies : "";
+    }
+    get("#space-parts").textContent = `${model.parts.toLocaleString("en")} ${model.parts === 1 ? "part" : "parts"}`;
+    viewer.set(model, { ...valid[current], view: doc.view }, isolate, playing.size > 0);
     if (keep) { record(); save(); }
   }
 
@@ -437,7 +444,7 @@ async function init(start) {
       ${open ? '<div class="space-body"></div>' : ""}
       <div class="ca-eq-err space-error"></div>
     </div>`);
-    if (repeat > 1) li.querySelector(".space-count").textContent = "×" + repeat;
+    li.querySelector(".space-count").textContent = repeat > 1 ? "×" + repeat : "";
     if (open) paintBody(n, li.querySelector(".space-body"));
     const patch = model?.patches.find((p) => p.id === n.id);
     if (patch) li.querySelector(".ca-eq-dot")?.style.setProperty("--c", patch.swatch);
@@ -553,6 +560,7 @@ async function init(start) {
       });
       host.append(line);
     }
+    host.append(node("<p>Relief and Thin show in Realistic detail: the cube key on the right.</p>"));
   }
 
   function placePane(n, host) {
@@ -572,12 +580,13 @@ async function init(start) {
         .map((g) => `<option value="${esc(g.id)}" ${g.id === n.parent ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}</div>`);
     if (single) slot(line, "copies").append(mathSpan("1"));
     else field(slot(line, "copies"), n.repeat ?? 1, "Copies", (t) => {
-      n.repeat = constant(t);
-      row(n.id).querySelector(".space-count").textContent = n.repeat > 1 ? "×" + n.repeat : "";
+      // a plain number is kept as one; anything else is a formula of the sliders
+      const v = constant(t);
+      n.repeat = Number.isNaN(v) ? t : v;
     });
     line.querySelector("select")?.addEventListener("change", (e) => { n.parent = e.target.value; draw(); });
     host.append(line);
-    if ((n.repeat ?? 1) > 1 && !single) host.append(richMath(document.createElement("p"), "$i$ is the copy number: $0, 1, 2$ and so on."));
+    if ((n.repeat ?? 1) !== 1 && !single) host.append(richMath(document.createElement("p"), "$i$ is the copy number: $0, 1, 2$ and so on. The copies can come from a slider: type its letter."));
     setMath(host);
   }
 
@@ -702,7 +711,7 @@ async function init(start) {
       // folded away inside a group (when one group is on show, the ones round it do not count)
       const around = isolate ? chain.slice(0, chain.indexOf(isolate) + 1) : chain;
       if (n.id !== isolate && around.some((id) => !openGroups.has(id))) continue;
-      rows.push(nodeRow(n, chain.length, doc.step < n.repeatFrom ? 1 : n.repeat || 1));
+      rows.push(nodeRow(n, chain.length, model?.nodes.get(n.id)?.copies || 1));
     }
     rows.push(...(doc.labels || []).filter((l) => (l.stage || 0) <= doc.step).map(labelRow));
     rows.push(...fnLines().map(fnRow));

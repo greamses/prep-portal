@@ -22,7 +22,8 @@ function net(model) {
   const out = [];
   for (const p of model.patches) {
     if (!p.visible || p.alpha < 0.5) continue;
-    const U = 16, V = 10, grid = [];
+    const crowd = p.matrices.length > 48;
+    const U = crowd ? 6 : 16, V = crowd ? 4 : 10, grid = [];
     for (let j = 0; j <= V; j++) for (let i = 0; i <= U; i++)
       grid.push(sample(p, model.vars, p.range[0] + (i / U) * (p.range[1] - p.range[0]), p.range[2] + (j / V) * (p.range[3] - p.range[2])));
     for (const m of p.matrices) {

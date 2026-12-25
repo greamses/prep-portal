@@ -11,7 +11,7 @@ const fail = (msg) => {
 };
 
 function expression(text, names) {
-  if (text.length > 480) fail("Use a shorter expression.");
+  if (text.length > 900) fail("Use a shorter expression.");
   const { items } = parse(text, names);
   if (items.length !== 1 || items[0].ops.length) fail("Enter one expression here.");
   return items[0].exprs[0];
@@ -41,7 +41,7 @@ export function language(vars, definitions = "") {
       names.has(m[1]) ||
       sliders.includes(m[1]) ||
       ["x", "y", "z", "u", "v", "t", "i"].includes(m[1]) ||
-      defs.size >= 12
+      defs.size >= 24
     )
       fail("Give each function a different name, e.g. $f(v) = v^2$.");
     const args = m[2].split(",").map((s) => s.trim());
@@ -54,7 +54,7 @@ export function language(vars, definitions = "") {
 
   // Bound expanded work as well as input length, including nested calls.
   function scalar(root, allow) {
-    let budget = 240;
+    let budget = 480;
     const dependencies = new Set();
     // Expand once so a function's local inputs cannot shadow another
     // function's global sliders in the Canvas evaluator.
@@ -152,7 +152,7 @@ export function language(vars, definitions = "") {
       if (depth > 5 || n.k !== "call" || !colourNames.includes(n.name) || n.args.length !== 3)
         fail("Use one colour, a blend of two, or three channels.");
       const mix = n.name === "mix" || n.name === "gradient";
-      const args = n.args.map((a, i) => (mix && i < 2 ? build(a, depth + 1) : scalar(a, "xyzuvt")));
+      const args = n.args.map((a, i) => (mix && i < 2 ? build(a, depth + 1) : scalar(a, "xyzuvti")));
       const name = mix ? "blend" : n.name;
       return {
         code: name + "(" + args.map((x) => x.code).join(",") + ")",

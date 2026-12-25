@@ -161,7 +161,7 @@ try {
       p.patches.forEach((one, i) => {
         const two = q.patches[i];
         const values = (x, m) => [...x.matrices.flat(), ...[0.1, 0.45, 0.9].flatMap((f) =>
-          sample(x, m.vars, x.range[0] + f * (x.range[1] - x.range[0]), x.range[2] + f * (x.range[3] - x.range[2])))];
+          sample(x, m.vars, x.range[0] + f * (x.range[1] - x.range[0]), x.range[2] + f * (x.range[3] - x.range[2]), 0, 5))];
         const v = values(two, q);
         if (values(one, p).some((n, k) => !(Math.abs(n - v[k]) < 1e-6))) wrong.push(name + "/" + one.id + " changed");
       });
@@ -278,6 +278,16 @@ try {
   await quality("2");
   await snapshot("high");
   await rotate();
+  // hundreds of parts, copies driven by a slider, and the lifelike picture where there is a chip for it
+  await page.click('[data-lesson="flower"]');
+  const real = (await page.locator(".space-stage").getAttribute("data-engine")) === "webgl";
+  assert.equal(await page.locator("#space-quality").getAttribute("data-level"), real ? "3" : "auto");
+  await page.locator('[data-param="n"] input[type="range"]').press("Home");
+  await page.waitForFunction(() => document.querySelector("#space-parts").textContent === "334 parts");
+  await page.locator('[data-param="n"] input[type="range"]').press("End");
+  await page.waitForFunction(() => document.querySelector("#space-parts").textContent === "2,078 parts");
+  await snapshot("flower");
+  await rotate();
   await page.click('[data-lesson="free"]');
   await quality("1");
   await snapshot("wave");
@@ -289,7 +299,7 @@ try {
   await custom.locator('.space-body [data-act="place"]').click();
   await custom.locator("select").selectOption({ index: 1 });
   const copies = page.locator("[data-node]").last().locator(".space-body .bxm-input").last();
-  await type(copies, "33");
+  await type(copies, "9000");
   await page.waitForSelector(".space-error:not(:empty)");
   await type(copies, "2");
   await page.waitForSelector(".space-error:not(:empty)", { state: "detached" }).catch(() => {});
