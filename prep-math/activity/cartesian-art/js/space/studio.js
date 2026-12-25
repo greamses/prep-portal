@@ -5,7 +5,7 @@
    While the model is being turned there is one plain picture, so it stays quick. */
 import * as T from "/virtual-lab/motorlab/three.module.js";
 
-const STUFF = { plain: 0, skin: 1, cloth: 2, leather: 3, hair: 4, metal: 5, eye: 6, burlap: 7, fleece: 8, snow: 9, wood: 10 };
+const STUFF = { plain: 0, skin: 1, cloth: 2, leather: 3, hair: 4, metal: 5, eye: 6, burlap: 7, fleece: 8, snow: 9, wood: 10, fur: 11 };
 const POSES = 16;
 const SAMPLES = [24, 48, 96];
 
@@ -65,12 +65,12 @@ const light = `
   vec3 wall() {
     vec2 q = gl_FragCoord.xy / frame;
     float glow = exp(-2.2*dot(q-vec2(.80,.86),q-vec2(.80,.86))), mid = exp(-3.2*dot(q-vec2(.5,.42),(q-vec2(.5,.42))*vec2(1.,.8)));
-    return vec3(.262,.212,.158)*(.40+.66*mid+.80*glow);
+    return vec3(.330,.258,.196)*(.36+.70*mid+.85*glow);
   }
   // the room: dim and warm, a broad soft fill on the right, two strip lamps behind to edge him
   vec3 room(vec3 d) {
-    vec3 c = mix(vec3(.20,.155,.12), vec3(.36,.33,.31), smoothstep(-.35,.75,d.z));
-    c += vec3(.74,.70,.66) * smoothstep(.30,.95,dot(d,normalize(vec3(.62,-.75,.20))));
+    vec3 c = mix(vec3(.17,.13,.105), vec3(.30,.275,.26), smoothstep(-.35,.75,d.z));
+    c += vec3(.50,.48,.46) * smoothstep(.30,.95,dot(d,normalize(vec3(.62,-.75,.20))));
     c += vec3(5.2,4.7,4.0) * smoothstep(.74,.93,dot(d,normalize(vec3(.74,.55,.50))));
     c += vec3(3.0,2.8,2.6) * smoothstep(.78,.94,dot(d,normalize(vec3(-.82,.48,.35))));
     return c;
@@ -136,18 +136,18 @@ const fragment = (p) => `${common}${light}
       float nap=noise(local*2.6+3.)*.6+noise(local*7.)*.4, worn=smoothstep(.55,.95,noise(local*1.9+9.)*.6+noise(local*5.)*.25+noise(local*31.)*.15);
       base *= .50+.55*nap; base=mix(base,base*1.5+vec3(.02,.008,.007),worn*.6);
       N=grain(N,local,18.,.10); N=grain(N,local,150.,.65);
-      sheen=(base*2.4+vec3(.055,.016,.014))*(.6+.8*nap); wrap=vec3(.10);
+      sheen=(base*3.4+vec3(.085,.020,.017))*(.5+.9*nap); wrap=vec3(.10);
     } else if (stuff==3) {
       float wear=noise(local*vec3(3.,3.,5.))*.6+noise(local*19.)*.4, crack=abs(noise(local*vec3(9.,9.,26.))-.5);
       base*=.55+.75*wear; base=mix(base,base*1.9+vec3(.018,.014,.010),smoothstep(.60,.90,wear)*.45);
       base*=.62+.38*smoothstep(.0,.05,crack);
-      N=grain(N,local,22.,.22); N=grain(N,local,75.,.34); N=grain(N,local,190.,.2);
+      N=grain(N,local,14.,.07); N=grain(N,local,75.,.16); N=grain(N,local,190.,.2);
       rough*=.8+.55*noise(local*13.);
     } else if (stuff==5) {
       float old=noise(local*7.)*.5+noise(local*31.)*.5; rough=clamp(rough*(.7+1.2*old),.05,1.); base*=.42+.75*smoothstep(.2,.7,old); N=grain(N,local,16.,.10); N=grain(N,local,70.,.08);
     } else if (stuff==7) {
-      float weave=.5+.25*sin(local.z*170.+3.*noise(local*8.))+.25*sin(atan(local.y,local.x)*230.);
-      base*=.55+.5*weave*clamp(1.6-length(fwidth(local))*60.,0.,1.)+.28*noise(local*5.);
+      float weave=.5+.27*sin(local.z*95.+3.*noise(local*8.))+.27*sin(atan(local.y,local.x)*125.+2.*noise(local*6.));
+      base*=.38+.80*weave*clamp(1.7-length(fwidth(local))*30.,.35,1.)+.32*noise(local*5.)*noise(local*1.7);
       N=grain(N,local,48.,.4); wrap=vec3(.08); sheen=base*.35;
     } else if (stuff==8) {
       base*=.86+.2*noise(local*13.); N=grain(N,local,9.,.18); N=grain(N,local,60.,.35); wrap=vec3(.45,.42,.38); sheen=base*.3;
@@ -159,12 +159,12 @@ const fragment = (p) => `${common}${light}
     vec3 L=keyDir, H=normalize(L+V);
     float keySeen = seen(keyMap,keyMatrix,world+geo*.012,.0012);
     float skySeen = quick ? .62+.2*geo.z : seen(skyMap,skyMatrix,world+geo*.02,.0025);
-    vec3 sun = vec3(1.,.90,.76)*3.5, c;
+    vec3 sun = vec3(1.,.92,.82)*3.9, c;
     vec3 S = quick ? geo : skyDir;
     vec3 air = room(S) * skySeen;
     if (!quick && skySeen<.5) air = texture(skyLit, (skyMatrix*vec4(world,1.)).xy*.5+.5).rgb * 1.7;
     float nv=max(dot(N,V),0.), edge=pow(1.-nv,5.);
-    if (stuff==4) {
+    if (stuff==4||stuff==11) {
       // a hair shines along its length, and passes on some of the light behind it
       float tl=dot(T0,L), tv=dot(T0,V), sl=sqrt(max(1.-tl*tl,0.)), sv=sqrt(max(1.-tv*tv,0.));
       float shift=.10*(hash(vec3(copy,3.,7.))-.5);
@@ -173,6 +173,7 @@ const fragment = (p) => `${common}${light}
       float facing=.62+.38*max(dot(geo,L),0.);
       c = base*sun*keySeen*(sl*.30*facing+.16*through)
         + sun*keySeen*(.07*pow(cosd,60.)+base*.12*pow(wideD,12.));
+      if (stuff==11) c += base*(vec3(.16,.14,.12)+.10*keySeen)*(.45+.55*max(dot(geo,normalize(L+vec3(0.,0.,1.))),0.));
       c += base*base*vec3(.17,.145,.12);   // pale hair hands light on from strand to strand
       float ts=dot(T0,S);
       c += base*air*sqrt(max(1.-ts*ts,0.))*(quick?.62:1.15);
@@ -211,7 +212,7 @@ const floorShader = {
       float s=quick?1.:seen(skyMap,skyMatrix,world,.003);
       if (backdrop) {
         float far=length(world.xy), lit=.40+.60*k;
-        vec3 c=vec3(.300,.243,.182)*(lit*(quick?.9:.55+.45*mix(1.,s,smoothstep(0.,.4,skyDir.z))));
+        vec3 c=vec3(.375,.300,.232)*(lit*(quick?.9:.55+.45*mix(1.,s,smoothstep(0.,.4,skyDir.z))));
         c*=mix(1.,.62,smoothstep(2.,9.,far));
         frag=vec4(mix(c,wall(),smoothstep(4.,15.,far)),1.);
         return;
@@ -283,13 +284,17 @@ export function studio(renderer) {
         batches.set(p.id, m); scene.add(m);
       }
       m.visible = p.visible;
-      const many = p.strands > 1, share = many ? [0.3, 0.6, 1][detail] * (drag ? 0.45 : 1) : 1;
+      const many = p.strands > 500, share = many ? [0.3, 0.6, 1][detail] * (drag ? 0.45 : 1) : 1;
       const [nu, nv] = p.fine || [48, 32], g = many ? grid(nu, nv) : grid(...[nu, nv].map((n) => Math.max(8, Math.round(n * [0.5, 0.75, 1][detail]))));
       if (m.userData.grid !== g) { m.geometry.index = g.index; m.geometry.setAttribute("uv", g.attributes.uv); m.geometry.setAttribute("position", g.attributes.position); m.userData.grid = g; }
       const n = Math.max(1, Math.round(p.strands * share)), un = m.material.uniforms;
-      un.strands.value = n; un.thin.value = p.strands / n;
       const poses = p.matrices.slice(0, POSES);
-      m.geometry.instanceCount = n * poses.length;
+      m.userData.count = (part) => {
+        const k = Math.max(1, Math.round(n * (many ? part : 1)));
+        un.strands.value = k; un.thin.value = p.strands / k;
+        m.geometry.instanceCount = k * poses.length;
+      };
+      m.userData.count(1);
       poses.forEach((q, i) => un.poses.value[i].set(...q, 0, 0, 0, 1));
       un.limits.value.set(...p.range); un.solid.value.set(...p.rgb);
       un.finish.value.set(p.rough, p.metal, p.alpha, p.glow); un.stuff.value = STUFF[p.stuff] || 0;
@@ -312,9 +317,11 @@ export function studio(renderer) {
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     matrix.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     shared.depthOnly.value = true;
+    for (const m of batches.values()) m.userData.count(0.4); // two hairs in five are enough to cast a shadow
     shared.keyMap.value = shared.skyMap.value = shared.skyLit.value = null; // never read a map while drawing into it
     renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, cam);
     shared.depthOnly.value = false;
+    for (const m of batches.values()) m.userData.count(1);
     shared.keyMap.value = keyT.depthTexture; shared.skyMap.value = skyT.depthTexture; shared.skyLit.value = skyT.texture;
   }
   const spot = new T.Vector3(-0.5, -0.72, 0.56).normalize(), side = new T.Vector3(1, -1, 0).normalize(), up = new T.Vector3().crossVectors(side, spot);

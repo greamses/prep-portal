@@ -22,7 +22,7 @@ const SLIDER_WORDS = {
   cone: { r: "Radius", h: "Height" },
   tree: { b: "Reach" },
   santa: { a: "Head", b: "Wave", c: "Curl" },
-  real: { a: "Head", b: "Elbow" },
+  real: { a: "Head", b: "Elbow", s: "Smile" },
   free: {},
 };
 const MATERIAL = { rough: "Rough", metal: "Metal", alpha: "Solid", glow: "Glow" };

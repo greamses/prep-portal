@@ -147,7 +147,7 @@ test("the lifelike Santa: strands differ, stay finite and spare the fallback", (
   assert.equal(model.look, "studio");
   assert.equal(doc.views.length, doc.steps.length);
   for (const p of model.patches)
-    for (const i of p.strands > 1 ? [0, 1, 777, p.strands - 1] : [0])
+    for (const i of p.strands > 1 ? [0, 1, Math.min(777, p.strands - 1), p.strands - 1] : [0])
       for (const u of [p.range[0], 0.4, p.range[1]])
         for (const v of [p.range[2], 0.31, p.range[3]]) assert(sample(p, model.vars, u, v, 0, i).every(Number.isFinite), p.name);
   const beard = patch(model, "beard");
