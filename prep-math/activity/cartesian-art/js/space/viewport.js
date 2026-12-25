@@ -194,8 +194,9 @@ export async function viewport(root, start, save, labelEvents) {
     if (running && last) time += Math.min(0.12, (now - last) / 1000);
     last = now;
     busy = true;
+    let more = false;
     try {
-      await renderer.draw(model, cam, detail, time, drag, doc, isolate);
+      more = (await renderer.draw(model, cam, detail, time, drag, doc, isolate)) === true;
     } catch (error) {
       console.error(error);
       get("#space-status").textContent = "The picture stopped. Go back to 2D and open 3D again.";
@@ -225,7 +226,7 @@ export async function viewport(root, start, save, labelEvents) {
     } else lastDrag = 0;
     // for the checks (scripts/check-space-browser.mjs); a learner has no use for it
     stage.dataset.info = `${gpu ? "WebGL 2" : "Canvas"} · level ${detail} · ${load} ms load${rate ? ` · ${rate} fps` : ""}`;
-    if (running || dirty) request();
+    if (running || dirty || more) request();
   }
   function motion() {
     drag = true;

@@ -10,6 +10,7 @@ export const defaults = {
   metal: 0,
   alpha: 1,
   glow: 0,
+  strands: 1, // the same surface drawn this many times, told apart by i in its equation
 };
 
 export const labelDefaults = {
@@ -51,8 +52,8 @@ function pose([x, y, z], angles, [a, b, c]) {
 function check(ok, message) {
   if (!ok) throw new Error(message);
 }
-export function sample(patch, vars, u, v, t = 0) {
-  const env = { ...vars, u, v, t };
+export function sample(patch, vars, u, v, t = 0, i = 0) {
+  const env = { ...vars, u, v, t, i };
   const xyz = patch.xyz.map((f) => f.run(env));
   [env.x, env.y, env.z] = xyz;
   return [...xyz, ...patch.paint.run(env)];
@@ -121,7 +122,9 @@ export function createModel() {
         nodes.set(id, { matrices, active, inside });
         if (n.eq === undefined) continue;
         field = "eq";
-        const xyz = cached("eq:" + n.eq, () => math.surface(n.eq));
+        const many = n.strands > 1;
+        check(Number.isInteger(n.strands) && n.strands > 0 && n.strands <= 12000, "Use 1 to 12000 strands.");
+        const xyz = cached("eq:" + many + n.eq, () => math.surface(n.eq, many));
         field = "range";
         const range = n.range.map((s) => cached("limit:" + s, () => math.bound(s)).run(vars));
         check(
@@ -129,7 +132,7 @@ export function createModel() {
           "Each range must increase from a finite lower to an upper bound.",
         );
         field = "color";
-        const paint = cached("color:" + n.color, () => math.colour(n.color));
+        const paint = cached("color:" + many + n.color, () => math.colour(n.color, many));
         const deps = [...new Set([...xyz, paint].flatMap((f) => [...f.dependencies]))];
         const patch = { ...n, range, xyz, paint, deps, matrices, visible: active && inside };
         // Check centre, corners and edge midpoints before replacing a valid mesh.
@@ -169,7 +172,7 @@ export function createModel() {
         const visible = !l.hidden && l.stage <= doc.step && (host ? host.active && host.inside : !isolate);
         return { ...l, at, value, visible };
       });
-      return { patches, labels, vars, nodes, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
+      return { patches, labels, vars, nodes, look: doc.look, bounds: doc.bounds, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
     } catch (e) {
       return { error: e.message, id, field };
     }

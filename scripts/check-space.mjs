@@ -140,3 +140,25 @@ test("fallback raster handles moving cameras and hidden surfaces", () => {
   doc.nodes.forEach((n) => (n.hidden = true));
   assert(!draw({ ...opts, doc }).pixels.some(Boolean));
 });
+
+test("the lifelike Santa: strands differ, stay finite and spare the fallback", () => {
+  const doc = lesson("real"), model = prepare(doc);
+  assert(!model.error, model.error);
+  assert.equal(model.look, "studio");
+  assert.equal(doc.views.length, doc.steps.length);
+  for (const p of model.patches)
+    for (const i of p.strands > 1 ? [0, 1, 777, p.strands - 1] : [0])
+      for (const u of [p.range[0], 0.4, p.range[1]])
+        for (const v of [p.range[2], 0.31, p.range[3]]) assert(sample(p, model.vars, u, v, 0, i).every(Number.isFinite), p.name);
+  const beard = patch(model, "beard");
+  assert.notDeepEqual(sample(beard, model.vars, 0, 0.5, 0, 3), sample(beard, model.vars, 0, 0.5, 0, 900));
+  // a part that is not made of strands has no i, and too many strands are refused
+  const wrong = structuredClone(doc);
+  wrong.nodes.find((n) => n.id === "face").eq = "(u, v, i)";
+  assert.match(prepare(wrong).error, /Unknown variable/);
+  const many = structuredClone(doc);
+  many.nodes.find((n) => n.id === "beard").strands = 50000;
+  assert.match(prepare(many).error, /12000/);
+  const frame = rasterizer()({ doc, cam: camera(doc.view, 160, 200), detail: 0, time: 0, drag: false });
+  assert(frame.pixels.some(Boolean));
+});

@@ -57,7 +57,8 @@ export function rasterizer() {
       ny = nx / 2;
     const visible = new Set();
     for (const p of model.patches) {
-      if (!p.visible || p.alpha === 0) continue;
+      // strands are too fine for this grid: the shape underneath them stands in
+      if (!p.visible || p.alpha === 0 || p.strands > 1) continue;
       visible.add(p.id);
       const key = JSON.stringify([
         nx,

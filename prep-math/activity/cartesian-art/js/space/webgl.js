@@ -1,4 +1,5 @@
 import * as T from "/virtual-lab/motorlab/three.module.js";
+import { studio } from "./studio.js";
 
 // Shared UV lattice. All copies of a patch use one draw call. Only changing
 // a formula changes shader source. Domain, pose, time and sliders are data.
@@ -112,7 +113,7 @@ export function webgl(canvas, context) {
     fineGrain: { value: false },
   };
   renderer.autoClear = false;
-  let resolution, previous;
+  let resolution, previous, lit;
   function remove(mesh) {
     scene.remove(mesh);
     mesh.material.dispose();
@@ -182,6 +183,8 @@ export function webgl(canvas, context) {
   }
   return {
     draw(model, cam, detail, t, drag) {
+      if (model.look === "studio") return (lit ||= studio(renderer)).draw(model, cam, detail, t, drag, canvas);
+      renderer.setRenderTarget(null);
       sync(model, detail, drag);
       uniforms.t.value = t;
       uniforms.fineGrain.value = detail === 2 && !drag;
@@ -211,6 +214,7 @@ export function webgl(canvas, context) {
       renderer.render(scene, camera);
     },
     dispose() {
+      lit?.dispose();
       for (const mesh of batches.values()) remove(mesh);
       for (const g of lattice.values()) g.dispose();
       renderer.dispose();

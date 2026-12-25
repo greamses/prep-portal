@@ -17,11 +17,12 @@ import { HOUSE_INKS } from "/utils/components/colour-pop.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
-const MODELS = { cone: "Cone", tree: "Tree", santa: "Santa", free: "My graph" };
+const MODELS = { cone: "Cone", tree: "Tree", santa: "Santa", real: "Real Santa", free: "My graph" };
 const SLIDER_WORDS = {
   cone: { r: "Radius", h: "Height" },
   tree: { b: "Reach" },
   santa: { a: "Head", b: "Wave", c: "Curl" },
+  real: { a: "Head", b: "Elbow" },
   free: {},
 };
 const MATERIAL = { rough: "Rough", metal: "Metal", alpha: "Solid", glow: "Glow" };
@@ -577,6 +578,11 @@ async function init(start) {
     });
     line.querySelector("select")?.addEventListener("change", (e) => { n.parent = e.target.value; draw(); });
     host.append(line);
+    if (n.strands > 1) {
+      const many = node('<div class="space-line"><span class="space-word">Strands</span><span data-slot="strands"></span></div>');
+      field(slot(many, "strands"), n.strands, "Strands", (t) => { n.strands = constant(t); });
+      host.append(many, richMath(document.createElement("p"), "In the equation, $i$ is the number of the strand."));
+    }
     if ((n.repeat ?? 1) > 1 && !single) host.append(richMath(document.createElement("p"), "$i$ is the copy number: $0, 1, 2$ and so on."));
     setMath(host);
   }
@@ -733,7 +739,12 @@ async function init(start) {
     if (valid[name] && prepare(doc).error) viewer.set(prepare(valid[name]), valid[name], "");
     arrive();
   }
-  function setStep(i) { doc.step = i; arrive(); }
+  function setStep(i) {
+    doc.step = i;
+    const to = doc.views?.[i];
+    if (to) Object.assign(doc.view, { size: to[0], z: to[1], yaw: to[2], pitch: 3, zoom: 1 });
+    arrive();
+  }
 
   function add(group) {
     let k = doc.nodes.length + 1;
