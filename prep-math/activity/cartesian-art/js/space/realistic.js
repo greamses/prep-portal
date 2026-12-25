@@ -31,7 +31,7 @@ const sleeve = ([p, q], [m, n], [x, z], f) => {
 const functions = [
   "R(q) = sin(43q + 1)*437.58 - floor(sin(43q + 1)*437.58)",
   "G(p,q) = exp(-p^2 - q^2)",
-  "H(p,q) = p/sqrt(p^2 + q^2)",
+  "H(p,q) = p (p^2 + q^2)^(-.5)",
   "B(q) = sign(q) abs(q)^0.3",
   // the profile of the nose from the side, then everything that makes a sphere a face
   "N(q) = .27exp(-(7.6(q+.285) - 1.9abs(q+.285))^2) + .12exp(-((q+.03)/.17)^2)",
