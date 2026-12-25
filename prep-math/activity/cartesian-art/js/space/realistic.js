@@ -99,7 +99,7 @@ export function realistic() {
     part("locks", "Hair at the sides", 2,
       "((.80 + .10sin(2.4v) + .07R(5i))sin(1.42 + 1.7R(1.3K(i))) + .13(R(3.1i)-.5)(1-.6v) + .06v cos(A(i,v)) + .0068(1-v^4)cos(u), " +
       "-(.88 + .10sin(2.2v) + .07R(5i))cos(1.42 + 1.7R(1.3K(i))) + .13(R(7.3i)-.5)(1-.6v) + .06v sin(A(i,v)) + .0068(1-v^4)sin(u), " +
-      ".55 - .60R(2.9K(i)) - .10R(8.1i) - (.45 + .45R(4.3K(i)) + .1R(6.7i))v)",
+      ".55 + .40max(0,-cos(1.42 + 1.7R(1.3K(i)))) - .60R(2.9K(i)) - .10R(8.1i) - (.45 + .45R(4.3K(i)) + .1R(6.7i) + .85max(0,-cos(1.42 + 1.7R(1.3K(i)))))v)",
       hairColour, { ...sides, ...hair(6500, 18) }),
 
     part("hat", "Hat", 3,
