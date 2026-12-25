@@ -247,10 +247,10 @@ export function studio(renderer) {
     fragmentShader: `precision highp float; in vec2 at; out vec4 frag; uniform sampler2D map; uniform float scale;
       // the AgX curve: strong reds keep their folds instead of turning into flat red
       vec3 film(vec3 c){
-        c=mat3(.842479,.0423283,.0423757,.0784336,.8784686,.0784336,.0792237,.0791661,.879143)*(c*1.12);
+        c=mat3(.842479,.0423283,.0423757,.0784336,.8784686,.0784336,.0792237,.0791661,.879143)*(c*1.42);
         vec3 x=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.), x2=x*x, x4=x2*x2;
         c=15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+.4298*x2+.1191*x-.00232;
-        c=pow(max(c,0.),vec3(1.22)); float l=dot(c,vec3(.2126,.7152,.0722)); c=l+1.12*(c-l);
+        c=pow(max(c,0.),vec3(1.30)); float l=dot(c,vec3(.2126,.7152,.0722)); c=l+1.12*(c-l);
         return clamp(mat3(1.196879,-.0528969,-.0529716,-.0980209,1.151903,-.0980435,-.0990297,-.0989612,1.151074)*c,0.,1.);
       }
       void main(){ vec4 c=texture(map,at)*scale; float a=clamp(c.a,0.,1.);
