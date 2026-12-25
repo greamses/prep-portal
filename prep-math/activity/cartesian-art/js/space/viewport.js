@@ -129,6 +129,7 @@ export async function viewport(root, start, save, labelEvents) {
   const LEVELS = [["auto", "Automatic"], ["0", "Light"], ["1", "Standard"], ["2", "High"]];
   let level = "auto",
     axes = 2, // 2 all, 1 without numbers, 0 none
+    setAxes = 0, // the same three, for a model standing in front of a backdrop
     labelsOn = true;
   const play = get("#space-time"),
     grid = get("#space-grid");
@@ -174,6 +175,7 @@ export async function viewport(root, start, save, labelEvents) {
     lastDrag = 0,
     rate = 0;
 
+  const shown = () => (model?.set ? setAxes : axes);
   function request() {
     dirty = true;
     if (active && !busy && !frame && model) frame = requestAnimationFrame(draw);
@@ -185,10 +187,11 @@ export async function viewport(root, start, save, labelEvents) {
     const w = view.clientWidth,
       h = view.clientHeight;
     if (!w || !h) return;
-    const cam = camera(doc.view, w, h);
-    const key = JSON.stringify([cam, axes, document.documentElement.dataset.theme, fonts]);
+    const cam = camera(doc.view, w, h, gpu ? doc.lens : 0);
+    cam.set = gpu && !!model.set && !setAxes; // the backdrop goes away when the axes are asked for
+    const key = JSON.stringify([cam, shown(), document.documentElement.dataset.theme, fonts]);
     if (key !== gridKey) {
-      graphPaper(get(".space-paper"), cam, axes > 0, axes > 1);
+      graphPaper(get(".space-paper"), cam, shown() > 0, shown() > 1);
       gridKey = key;
     }
     if (running && last) time += Math.min(0.12, (now - last) / 1000);
@@ -281,9 +284,9 @@ export async function viewport(root, start, save, labelEvents) {
   get("#space-in").onclick = () => zoom(1.2);
   get("#space-out").onclick = () => zoom(1 / 1.2);
   function paintKeys() {
-    grid.dataset.axes = axes;
-    grid.classList.toggle("is-active", axes > 0);
-    setTip(grid, ["Axes: hidden", "Axes: no numbers", "Axes and numbers"][axes], "left");
+    grid.dataset.axes = shown();
+    grid.classList.toggle("is-active", shown() > 0);
+    setTip(grid, ["Axes: hidden", "Axes: no numbers", "Axes and numbers"][shown()], "left");
     grid.setAttribute("aria-label", grid.dataset.tip);
     tags.classList.toggle("is-active", labelsOn);
     tags.setAttribute("aria-pressed", String(labelsOn));
@@ -292,7 +295,8 @@ export async function viewport(root, start, save, labelEvents) {
     quality.setAttribute("aria-label", quality.dataset.tip);
   }
   grid.onclick = () => {
-    axes = (axes + 2) % 3;
+    if (model?.set) setAxes = (setAxes + 2) % 3;
+    else axes = (axes + 2) % 3;
     paintKeys();
     request();
   };
@@ -339,6 +343,7 @@ export async function viewport(root, start, save, labelEvents) {
       model = next;
       doc = data;
       isolate = selection;
+      paintKeys();
       play.hidden = !model.timed;
       if (!model.timed) animate(false);
       request();

@@ -5,7 +5,7 @@
    While the model is being turned there is one plain picture, so it stays quick. */
 import * as T from "/virtual-lab/motorlab/three.module.js";
 
-const STUFF = { plain: 0, skin: 1, cloth: 2, leather: 3, hair: 4, metal: 5, eye: 6, burlap: 7 };
+const STUFF = { plain: 0, skin: 1, cloth: 2, leather: 3, hair: 4, metal: 5, eye: 6, burlap: 7, fleece: 8, snow: 9, wood: 10 };
 const POSES = 16;
 const SAMPLES = [24, 48, 96];
 
@@ -52,19 +52,27 @@ const vertex = (p) => `${common}
 const light = `
   uniform sampler2D keyMap, skyMap;
   uniform mat4 keyMatrix, skyMatrix;
-  uniform vec3 keyDir, skyDir, eye;
+  uniform vec3 keyDir, skyDir, camPos;
+  uniform sampler2D skyLit;
   uniform bool quick;
   float seen(sampler2D map, mat4 m, vec3 p, float bias) {
     vec3 q = (m * vec4(p,1.)).xyz * .5 + .5;
     if (any(lessThan(q.xy,vec2(0.))) || any(greaterThan(q.xy,vec2(1.)))) return 1.;
     return q.z - bias <= texture(map, q.xy).r ? 1. : 0.;
   }
-  // the room: a pale ceiling, a cool window on the right, warm floor, two strip lamps behind
+  // the wall behind him: warm, brighter at the top right, darker in the corners
+  uniform vec2 frame;
+  vec3 wall() {
+    vec2 q = gl_FragCoord.xy / frame;
+    float glow = exp(-2.2*dot(q-vec2(.80,.86),q-vec2(.80,.86))), mid = exp(-3.2*dot(q-vec2(.5,.42),(q-vec2(.5,.42))*vec2(1.,.8)));
+    return vec3(.262,.212,.158)*(.40+.66*mid+.80*glow);
+  }
+  // the room: dim and warm, a broad soft fill on the right, two strip lamps behind to edge him
   vec3 room(vec3 d) {
-    vec3 c = mix(vec3(.30,.25,.21), vec3(.62,.66,.72), smoothstep(-.35,.75,d.z));
-    c += vec3(.55,.68,.9) * smoothstep(.55,.95,dot(d,normalize(vec3(.9,-.35,.25))));
-    c += vec3(2.6,2.5,2.4) * smoothstep(.72,.93,dot(d,normalize(vec3(.72,.62,.42))));
-    c += vec3(1.7,1.75,1.9) * smoothstep(.76,.94,dot(d,normalize(vec3(-.8,.55,.35))));
+    vec3 c = mix(vec3(.20,.155,.12), vec3(.36,.33,.31), smoothstep(-.35,.75,d.z));
+    c += vec3(.74,.70,.66) * smoothstep(.30,.95,dot(d,normalize(vec3(.62,-.75,.20))));
+    c += vec3(5.2,4.7,4.0) * smoothstep(.74,.93,dot(d,normalize(vec3(.74,.55,.50))));
+    c += vec3(3.0,2.8,2.6) * smoothstep(.78,.94,dot(d,normalize(vec3(-.82,.48,.35))));
     return c;
   }`;
 
@@ -103,10 +111,15 @@ const fragment = (p) => `${common}${light}
     return a2/(3.14159*d*d) * .25/((nl*(1.-k)+k)*(nv*(1.-k)+k));
   }
   void main() {
-    if (depthOnly) { frag = vec4(1.); return; }
     float x=local.x, y=local.y, z=local.z, u=param.x, v=param.y, i=copy;
     vec3 base = pow(${p.paint.dependencies.size ? p.paint.code : "solid"}, vec3(2.2));
-    vec3 N=normalize(normalW), V=eye, T0=normalize(tangentW);
+    if (depthOnly) {
+      // seen from the sky, this is what the surface hands on to whatever it covers
+      vec3 g = normalize(cross(dFdx(world),dFdy(world)));
+      frag = vec4(base*(.16+.50*abs(dot(g,keyDir))),1.);
+      return;
+    }
+    vec3 N=normalize(normalW), V=normalize(camPos-world), T0=normalize(tangentW);
     if (dot(N,V)<0.) N=-N;
     vec3 geo=N;
     float rough=finish.x, metal=finish.y;
@@ -115,28 +128,41 @@ const fragment = (p) => `${common}${light}
     if (stuff==1) {
       base *= .93+.14*noise(local*21.);
       base = mix(base, base*vec3(1.08,.84,.8), .55*smoothstep(.5,.8,noise(local*46.)));
-      N=grain(N,local,95.,.10); N=grain(N,local,240.,.12);
-      wrap=vec3(.42,.16,.09);
+      N=grain(N,local,60.,.07); N=grain(N,local,130.,.16); N=grain(N,local,270.,.16);
+      rough=mix(rough,.34,.5*noise(local*9.));
+      wrap=vec3(.50,.17,.08);
     } else if (stuff==2) {
-      base *= .74+.42*noise(local*3.3)*noise(local*9.+4.)+.2*noise(local*70.);
-      N=grain(N,local,14.,.10); N=grain(N,local,130.,.55);
-      sheen=mix(base,vec3(.75,.32,.28),.35)*1.1; wrap=vec3(.12);
+      // velvet lies one way or the other: brushed patches are paler, and every edge catches light
+      float nap=noise(local*2.6+3.)*.6+noise(local*7.)*.4, worn=smoothstep(.55,.95,noise(local*1.9+9.)*.6+noise(local*5.)*.25+noise(local*31.)*.15);
+      base *= .50+.55*nap; base=mix(base,base*1.5+vec3(.02,.008,.007),worn*.6);
+      N=grain(N,local,18.,.10); N=grain(N,local,150.,.65);
+      sheen=(base*2.4+vec3(.055,.016,.014))*(.6+.8*nap); wrap=vec3(.10);
     } else if (stuff==3) {
-      N=grain(N,local,26.,.14); N=grain(N,local,85.,.24);
-      rough*=.85+.4*noise(local*17.); base*=.8+.4*noise(local*11.);
+      float wear=noise(local*vec3(3.,3.,5.))*.6+noise(local*19.)*.4, crack=abs(noise(local*vec3(9.,9.,26.))-.5);
+      base*=.55+.75*wear; base=mix(base,base*1.9+vec3(.018,.014,.010),smoothstep(.60,.90,wear)*.45);
+      base*=.62+.38*smoothstep(.0,.05,crack);
+      N=grain(N,local,22.,.22); N=grain(N,local,75.,.34); N=grain(N,local,190.,.2);
+      rough*=.8+.55*noise(local*13.);
     } else if (stuff==5) {
-      rough*=.75+.6*noise(local*38.); N=grain(N,local,60.,.04);
+      float old=noise(local*7.)*.5+noise(local*31.)*.5; rough=clamp(rough*(.7+1.2*old),.05,1.); base*=.42+.75*smoothstep(.2,.7,old); N=grain(N,local,16.,.10); N=grain(N,local,70.,.08);
     } else if (stuff==7) {
       float weave=.5+.25*sin(local.z*170.+3.*noise(local*8.))+.25*sin(atan(local.y,local.x)*230.);
       base*=.55+.5*weave*clamp(1.6-length(fwidth(local))*60.,0.,1.)+.28*noise(local*5.);
       N=grain(N,local,48.,.4); wrap=vec3(.08); sheen=base*.35;
+    } else if (stuff==8) {
+      base*=.86+.2*noise(local*13.); N=grain(N,local,9.,.18); N=grain(N,local,60.,.35); wrap=vec3(.45,.42,.38); sheen=base*.3;
+    } else if (stuff==9) {
+      N=grain(N,local,7.,.35); N=grain(N,local,40.,.5); N=grain(N,local,160.,.5); wrap=vec3(.22,.26,.32);
+    } else if (stuff==10) {
+      float ring=noise(vec3(local.x*3.,local.y*42.,local.z*42.)); base*=.68+.5*ring; N=grain(N,local*vec3(.2,1.,1.),60.,.18);
     }
     vec3 L=keyDir, H=normalize(L+V);
     float keySeen = seen(keyMap,keyMatrix,world+geo*.012,.0012);
     float skySeen = quick ? .62+.2*geo.z : seen(skyMap,skyMatrix,world+geo*.02,.0025);
-    vec3 sun = vec3(1.,.93,.84)*3.1, c;
+    vec3 sun = vec3(1.,.90,.76)*3.5, c;
     vec3 S = quick ? geo : skyDir;
     vec3 air = room(S) * skySeen;
+    if (!quick && skySeen<.5) air = texture(skyLit, (skyMatrix*vec4(world,1.)).xy*.5+.5).rgb * 1.7;
     float nv=max(dot(N,V),0.), edge=pow(1.-nv,5.);
     if (stuff==4) {
       // a hair shines along its length, and passes on some of the light behind it
@@ -146,8 +172,8 @@ const fragment = (p) => `${common}${light}
       float through=pow(max(dot(-V,L),0.),3.);
       float facing=.62+.38*max(dot(geo,L),0.);
       c = base*sun*keySeen*(sl*.30*facing+.16*through)
-        + sun*keySeen*(.10*pow(cosd,70.)+base*.13*pow(wideD,14.));
-      c += base*vec3(.20,.19,.185);   // pale hair hands light on from strand to strand
+        + sun*keySeen*(.07*pow(cosd,60.)+base*.12*pow(wideD,12.));
+      c += base*base*vec3(.17,.145,.12);   // pale hair hands light on from strand to strand
       float ts=dot(T0,S);
       c += base*air*sqrt(max(1.-ts*ts,0.))*(quick?.62:1.15);
     } else {
@@ -157,7 +183,7 @@ const fragment = (p) => `${common}${light}
       vec3 f0=mix(vec3(stuff==1?.028:.04),base,metal), F=f0+(1.-f0)*pow(1.-max(dot(H,V),0.),5.);
       vec3 diff=base*(1.-metal);
       c = diff*sun*lit*keySeen*.3183*1.55;
-      c += sun*F*ggx(N,H,V,L,max(rough,.05))*max(nl,0.)*keySeen*(stuff==2||stuff==7?.25:.55);
+      c += sun*F*ggx(N,H,V,L,max(rough,.05))*max(nl,0.)*keySeen*(stuff==2||stuff==7||stuff==8?.18:.55);
       float ns=quick?.55:max(dot(N,S),0.);
       if (stuff==1&&!quick) { vec3 w=wrap*.6; c+=diff*air*max((dot(N,S)+w)/(1.+w),0.)*1.25; }
       else c += diff*air*ns*1.3;
@@ -168,7 +194,9 @@ const fragment = (p) => `${common}${light}
       if (sheen.r>0.) c += sheen*pow(1.-nv,2.6)*(air*.55+sun*.10*keySeen*max(nl+.3,0.));
       if (stuff==6) { c += vec3(1.3)*pow(max(dot(N,H),0.),900.)*keySeen; }
     }
-    c += bounce + base*finish.w*2.;
+    if (stuff==9) c += vec3(1.5)*step(.988,hash(floor(local*70.)))*keySeen*pow(nv,2.);
+    if (stuff==1) c += sun*keySeen*.05*ggx(N,H,V,L,.33)*max(dot(N,L),0.)*.35;
+    c += bounce*.6 + base*finish.w*2.;
     frag=vec4(c,1.);
   }`;
 
@@ -176,11 +204,18 @@ const floorShader = {
   vertexShader: `out vec3 world; void main(){ world=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }`,
   fragmentShader: `precision highp float;${light}
     in vec3 world; out vec4 frag;
-    uniform bool depthOnly; uniform vec2 spread;
+    uniform bool depthOnly, backdrop; uniform vec2 spread;
     void main(){
       if (depthOnly) discard;
       float k=seen(keyMap,keyMatrix,world,.0015);
       float s=quick?1.:seen(skyMap,skyMatrix,world,.003);
+      if (backdrop) {
+        float far=length(world.xy), lit=.40+.60*k;
+        vec3 c=vec3(.300,.243,.182)*(lit*(quick?.9:.55+.45*mix(1.,s,smoothstep(0.,.4,skyDir.z))));
+        c*=mix(1.,.62,smoothstep(2.,9.,far));
+        frag=vec4(mix(c,wall(),smoothstep(4.,15.,far)),1.);
+        return;
+      }
       float dark=.50*(1.-k)+(skyDir.z>0.?.75*skyDir.z*(1.-s):0.);
       frag=vec4(vec3(.05,.04,.045)*dark,dark)*smoothstep(1.,.55,length(world.xy-vec2(spread.x,0.))/spread.y);
     }`,
@@ -189,9 +224,9 @@ const full = "out vec2 at; void main(){ at=uv; gl_Position=vec4(position.xy,0.,1
 
 export function studio(renderer) {
   const scene = new T.Scene(), batches = new Map(), grids = new Map();
-  const camera = new T.OrthographicCamera(), lamp = new T.OrthographicCamera(), dome = new T.OrthographicCamera();
+  const camera = new T.PerspectiveCamera(), flat = new T.OrthographicCamera(), lamp = new T.OrthographicCamera(), dome = new T.OrthographicCamera();
   const shared = {
-    sliders: { value: new Float32Array(16) }, t: { value: 0 }, eye: { value: new T.Vector3() },
+    sliders: { value: new Float32Array(16) }, t: { value: 0 }, camPos: { value: new T.Vector3() }, frame: { value: new T.Vector2() }, skyLit: { value: null },
     keyMap: { value: null }, skyMap: { value: null }, keyMatrix: { value: new T.Matrix4() }, skyMatrix: { value: new T.Matrix4() },
     keyDir: { value: new T.Vector3() }, skyDir: { value: new T.Vector3() }, quick: { value: true }, depthOnly: { value: false },
   };
@@ -201,7 +236,7 @@ export function studio(renderer) {
     return new T.WebGLRenderTarget(n, n, { depthTexture: d });
   };
   let keyT, skyT, one, sum, w = 0, h = 0, level = -1, count = 0, stamp = "", seenModel, radius = 5, middle = [0, 0, 3];
-  const floor = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ glslVersion: T.GLSL3, ...floorShader, uniforms: { ...shared, spread: { value: new T.Vector2() } }, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }));
+  const floor = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ glslVersion: T.GLSL3, ...floorShader, uniforms: { ...shared, spread: { value: new T.Vector2() }, backdrop: { value: false } }, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor }));
   floor.frustumCulled = false; floor.renderOrder = 5;
   scene.add(floor);
   const quadScene = new T.Scene(), quadCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -209,9 +244,18 @@ export function studio(renderer) {
     fragmentShader: "precision highp float; in vec2 at; out vec4 frag; uniform sampler2D map; void main(){ vec4 c=texture(map,at); frag=vec4(min(c.rgb,vec3(6.)),c.a); }" });
   const show = new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: full, uniforms: { map: { value: null }, scale: { value: 1 } }, depthTest: false, depthWrite: false, blending: T.NoBlending,
     fragmentShader: `precision highp float; in vec2 at; out vec4 frag; uniform sampler2D map; uniform float scale;
-      vec3 film(vec3 x){ x*=.92; return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
+      // the AgX curve: strong reds keep their folds instead of turning into flat red
+      vec3 film(vec3 c){
+        c=mat3(.842479,.0423283,.0423757,.0784336,.8784686,.0784336,.0792237,.0791661,.879143)*(c*1.12);
+        vec3 x=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.), x2=x*x, x4=x2*x2;
+        c=15.5*x4*x2-40.14*x4*x+31.96*x4-6.868*x2*x+.4298*x2+.1191*x-.00232;
+        c=pow(max(c,0.),vec3(1.22)); float l=dot(c,vec3(.2126,.7152,.0722)); c=l+1.12*(c-l);
+        return clamp(mat3(1.196879,-.0528969,-.0529716,-.0980209,1.151903,-.0980435,-.0990297,-.0989612,1.151074)*c,0.,1.);
+      }
       void main(){ vec4 c=texture(map,at)*scale; float a=clamp(c.a,0.,1.);
-        vec3 k=a>.001?c.rgb/a:vec3(0.); frag=vec4(pow(film(k),vec3(1./2.2))*a,a); }` });
+        vec3 k=a>.001?c.rgb/a:vec3(0.); frag=vec4(film(k)*a,a); }` });
+  const back = new T.ShaderMaterial({ glslVersion: T.GLSL3, vertexShader: full, uniforms: shared, depthTest: false, depthWrite: false,
+    fragmentShader: `precision highp float;${light} out vec4 frag; void main(){ frag=vec4(wall(),1.); }` });
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), add);
   quad.frustumCulled = false; quadScene.add(quad);
 
@@ -256,7 +300,7 @@ export function studio(renderer) {
     middle = [0, 0, model.bounds?.[1] || top / 2];
     floor.scale.set(radius * 6, radius * 6, 1);
     floor.geometry.dispose();
-    floor.geometry = new T.PlaneGeometry(radius * 6, radius * 6);
+    floor.geometry = new T.PlaneGeometry(radius * 14, radius * 14).translate(0, 0, model.floor);
     floor.material.uniforms.spread.value.set(0, radius * 2.4);
   }
   function aim(cam, target, dir, matrix) {
@@ -268,12 +312,12 @@ export function studio(renderer) {
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     matrix.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     shared.depthOnly.value = true;
-    shared.keyMap.value = shared.skyMap.value = null; // never read a map while drawing into it
+    shared.keyMap.value = shared.skyMap.value = shared.skyLit.value = null; // never read a map while drawing into it
     renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, cam);
     shared.depthOnly.value = false;
-    shared.keyMap.value = keyT.depthTexture; shared.skyMap.value = skyT.depthTexture;
+    shared.keyMap.value = keyT.depthTexture; shared.skyMap.value = skyT.depthTexture; shared.skyLit.value = skyT.texture;
   }
-  const spot = new T.Vector3(-0.62, -0.62, 0.62).normalize(), side = new T.Vector3(1, -1, 0).normalize(), up = new T.Vector3().crossVectors(side, spot);
+  const spot = new T.Vector3(-0.5, -0.72, 0.56).normalize(), side = new T.Vector3(1, -1, 0).normalize(), up = new T.Vector3().crossVectors(side, spot);
   const part = (n, b) => { let f = 1, r = 0; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r; };
 
   return {
@@ -296,22 +340,35 @@ export function studio(renderer) {
       if (seenModel !== model || stamp !== now) { sync(model, detail, drag); seenModel = model; stamp = now; count = 0; renderer.setRenderTarget(sum); renderer.clear(); }
       if (count >= SAMPLES[detail]) return false;
       shared.t.value = time; shared.quick.value = drag;
-      const k = count + 1, ang = 2 * Math.PI * part(k, 2), rad = drag ? 0 : 0.17 * Math.sqrt(part(k, 3));
+      const k = count + 1, ang = 2 * Math.PI * part(k, 2), rad = drag ? 0 : 0.26 * Math.sqrt(part(k, 3));
       const key = shared.keyDir.value.copy(spot).addScaledVector(side, rad * Math.cos(ang)).addScaledVector(up, rad * Math.sin(ang)).normalize();
       aim(lamp, keyT, key, shared.keyMatrix);
       if (!drag) {
         const z = 1 - 1.35 * part(k, 5), s = Math.sqrt(Math.max(0, 1 - z * z)), f = 2 * Math.PI * part(k, 7);
         aim(dome, skyT, shared.skyDir.value.set(s * Math.cos(f), s * Math.sin(f), z), shared.skyMatrix);
       } else shared.skyDir.value.set(0, 0, 1);
-      shared.eye.value.set(...cam.eye);
       const jx = drag ? 0 : (part(k, 2) - 0.5) / W, jy = drag ? 0 : (part(k, 3) - 0.5) / H;
       const hw = cam.width / (2 * cam.scale), hh = cam.height / (2 * cam.scale);
-      camera.left = -hw + 2 * hw * jx; camera.right = hw + 2 * hw * jx; camera.top = hh + 2 * hh * jy; camera.bottom = -hh + 2 * hh * jy;
-      camera.near = 1; camera.far = 200;
-      camera.position.set(...cam.eye).multiplyScalar(60); camera.position.z += cam.z;
-      camera.up.set(...cam.up); camera.lookAt(0, 0, cam.z); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-      floor.visible = cam.eye[2] > 0;
-      renderer.setRenderTarget(one); renderer.clear(); renderer.render(scene, camera);
+      const lens = cam.away ? camera : flat, away = cam.away || 60;
+      // the lens has a width: each picture looks from another point of it, all aimed at one distance
+      const open = cam.away && !drag ? 0.011 * away * Math.sqrt(part(k, 5)) : 0, turn = 2 * Math.PI * part(k, 3);
+      const ox = open * Math.cos(turn), oy = open * Math.sin(turn);
+      const at = lens.position.set(...cam.eye).multiplyScalar(away); at.z += cam.z;
+      shared.camPos.value.copy(at); if (!cam.away) shared.camPos.value.multiplyScalar(50);
+      lens.up.set(...cam.up); lens.lookAt(0, 0, cam.z);
+      at.addScaledVector(new T.Vector3(...cam.right), ox).addScaledVector(new T.Vector3(...cam.up), oy);
+      lens.updateMatrixWorld();
+      const n = cam.away ? Math.max(0.5, away - radius * 2.5) : 1, f = away + 200, sharp = Math.max(1, away - 1.1), z = cam.away ? n / away : 1;
+      // what is `away` from the lens fills the frame; the sharpest place is a little nearer, at his face
+      const sx = cam.away ? (-ox * n) / sharp : 0, sy = cam.away ? (-oy * n) / sharp : 0;
+      lens.projectionMatrix[cam.away ? "makePerspective" : "makeOrthographic"]((-hw + 2 * hw * jx) * z + sx, (hw + 2 * hw * jx) * z + sx, (hh + 2 * hh * jy) * z + sy, (-hh + 2 * hh * jy) * z + sy, n, f);
+      lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert();
+      floor.visible = cam.set || cam.eye[2] > 0;
+      floor.material.uniforms.backdrop.value = !!cam.set;
+      shared.frame.value.set(W, H);
+      renderer.setRenderTarget(one); renderer.clear();
+      if (cam.set) { quad.material = back; renderer.render(quadScene, quadCamera); }
+      renderer.render(scene, lens);
       quad.material = add; add.uniforms.map.value = one.texture;
       renderer.setRenderTarget(sum); renderer.render(quadScene, quadCamera);
       count++;

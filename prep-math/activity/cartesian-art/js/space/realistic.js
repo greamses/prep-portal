@@ -1,182 +1,229 @@
 /* A lifelike Santa. Same rules as every other lesson: each part is a surface traced by u and v,
-   and every line can be edited. Hair and fur are parts made of many strands, where i is the number
-   of the strand and R(q) turns that number into a scatter that looks random but never changes.
-   u = 0 faces the front (-y). Lengths: his head is about two units tall. */
-const all = ["-pi", "pi", "0", "1"];
-const white = "mix(#d8d0c4, #fffdf8, .15 + .85R(3.7i))";
-const fleece = "mix(#d9d3ca, #ffffff, .3 + .7R(2.3i))";
-const red = "#a30f1c", black = "#15110f", brass = "#d9a441", skin = "#e3a583";
+   and every line can be edited. Hair, wool and snow are parts made of many strands, where i is the
+   number of the strand and R(q) turns that number into a scatter that looks random but never changes.
+   u = 0 faces the front (-y). Lengths: he is ten units tall. */
+const all = ["-pi", "pi", "0", "1"], turn = ["0", "2pi", "0", "1"];
+const red = "#7c1018", velvet = "#6f0b14", cream = "#f3eadb", leatherBrown = "#3b2c22", brass = "#a87b34", gold = "#d2a044", rope = "#94703f", wood = "#b98247";
+const hairColour = "mix(#b9a584, #fff9ee, .30 + .45R(.7K(i)+.2) + .25R(3.7i))";
+const wool = "mix(#d6cab6, #fffbf2, .25 + .55R(2.3i) + .3v)";
 const ball = "(sin(u) sin(pi v), -cos(u) sin(pi v), -cos(pi v))";
+const block = "(B(sin(u)) B(sin(pi v)), -B(cos(u)) B(sin(pi v)), -B(cos(pi v)))";
 const group = (id, name, stage, more) => ({ id, name, stage, ...more });
 const part = (id, name, stage, eq, color, more) => ({ id, name, stage, eq, color, range: all, ...more });
-const cloth = { stuff: "cloth", rough: 0.92 }, leather = { stuff: "leather", rough: 0.36 }, metal = { stuff: "metal", metal: 1, rough: 0.2 };
-const hair = (strands, segments = 14) => ({ stuff: "hair", strands, fine: [3, segments], range: ["0", "2pi", "0", "1"], rough: 0.5 });
+const cloth = { stuff: "cloth", rough: 0.92 }, leather = { stuff: "leather", rough: 0.46 }, metal = { stuff: "metal", metal: 1, rough: 0.3 }, fleece = { stuff: "fleece", rough: 1 };
+const hair = (strands, segments = 14) => ({ stuff: "hair", strands, fine: [3, segments], range: turn, rough: 0.5 });
 
-/** Fur standing on a ring of radii a and b, whose tube is k thick. */
-const furRing = (a, b, k, long) => {
-  const A = "(2pi R(i))", B = "(2pi R(1.7i+.4))", out = `(${k} + ${long}v (.45+.8R(.9i)))`;
-  const lean = "(v^2 (.9sin(9i)))";
-  return `((${a} + ${out} cos${B})sin(${A} + .03sin(67${A} + 5${B})v) + .0085(1-v)cos(u), -(${b} + ${out} cos${B})cos(${A} + .03sin(67${A} + 5${B})v) + .0085(1-v)sin(u), ${out} sin(${B.slice(1, -1)} + .5${lean}) - .3*${long}v^2)`;
+const ring = (a, b, k, h = k) => `((${a} + ${k}cos(2pi v))sin(u), -(${b} + ${k}cos(2pi v))cos(u), ${h}sin(2pi v))`;
+/** Fur standing on a ring of radii a and b, whose tube is k thick and h tall: fine, dense, lying in soft tufts. */
+const woolRing = (a, b, k, h, long, more) => {
+  const A = more ? "6.283R(2.9i+.2)" : "6.283R(i)", B = more ? "6.283R(1.3i+.6)" : "6.283R(1.7i+.4)", tuft = `R(.3floor(7${A})+floor(2.5${B}))`;
+  const tall = `${long}v (.8 + .4R(.9i))`, out = `(${k} + ${tall})cos(${B} + .5v^2 (${tuft}-.5))`;
+  return `((${a} + ${out})sin(${A} + .22v^2 (${tuft}-.5)/(${a})) + .010v sin(6v + 6R(5i)) + .0075(1-v^3)cos(u), -(${b} + ${out})cos(${A} + .22v^2 (${tuft}-.5)/(${a})) + .0075(1-v^3)sin(u), (${h} + ${tall})sin(${B}) - .4${tall}*v + .010v cos(6v + 6R(5i)))`;
 };
-const ring = (a, b, k) => `((${a} + ${k}cos(2pi v))sin(u), -(${b} + ${k}cos(2pi v))cos(u), ${k}sin(2pi v))`;
 
-/** A sleeve. Its middle line is a curve with four handles, starting deep inside the coat so the
-    shoulder runs on into the arm; f brings the forearm forward. */
-const sleeve = ([p, q], [m, n], [x, z], f) => {
-  const tx = `((1-v)^2 (${p}) + 2v(1-v)(${m} - (${p})) + v^2 (${x} - (${m})))`, tz = `((1-v)^2 (${q}) + 2v(1-v)(${n} - (${q})) + v^2 (${z} - (${n})))`;
-  const at = (a, c, e) => `3v(1-v)^2 (${a}) + 3v^2 (1-v)(${c}) + v^3 (${e})`;
-  return `(${at(p, m, x)} - S(u,v)cos(u)H(${tz},${tx}), S(u,v)sin(u) - ${f}v^3, ${at(q, n, z)} + S(u,v)cos(u)H(${tx},${tz}))`;
+/** A tube round a flat curve with handles b and c, from (0,0) or a to d. r is its radius; y is how far out of
+    the plane it stands. The ring stays square to the curve: that is what H is for. */
+const tube = (a, b, c, d, r, y = "") => {
+  const at = (i) => `(1-v)^3 (${a[i]}) + 3v(1-v)^2 (${b[i]}) + 3v^2 (1-v)(${c[i]}) + v^3 (${d[i]})`.replace("(1-v)^3 (0) + ", "");
+  const slope = (i) => `(1-v)^2 (${b[i]} - (${a[i]})) + 2v(1-v)(${c[i]} - (${b[i]})) + v^2 (${d[i]} - (${c[i]}))`.replaceAll(" - (0)", "");
+  return `(${at(0)} - ${r}cos(u)H(${slope(1)}, ${slope(0)}), ${r}sin(u)${y}, ${at(1)} + ${r}cos(u)H(${slope(0)}, ${slope(1)}))`;
 };
+const twisted = (thick, turns) => `(${thick}(1 + .20abs(sin(1.5u + ${turns}v))))`;
 
 const functions = [
   "R(q) = sin(43q + 1)*437.58 - floor(sin(43q + 1)*437.58)",
   "G(p,q) = exp(-p^2 - q^2)",
   "H(p,q) = p (p^2 + q^2)^(-.5)",
-  "B(q) = sign(q) abs(q)^0.3",
-  // the profile of the nose from the side, then everything that makes a sphere a face
-  "N(q) = .27exp(-(7.6(q+.285) - 1.9abs(q+.285))^2) + .12exp(-((q+.03)/.17)^2)",
-  "F(p,q) = N(q)exp(-(p/(.165 - .062tanh(6q+.9)))^2) + .10G((abs(p)-.175)/.075,(q+.33)/.075) - .115G((abs(p)-.40)/.20,(q-.055)/.13) + .055G((abs(p)-.34)/.27,(q-.27)/.10)",
-  "C(p,q) = .15G((abs(p)-.54)/.24,(q+.25)/.17) + .06G((abs(p)-.9)/.4,(q+.62)/.3) - .016G((abs(p)-.42)/.20,(q+.115)/.022) - .012G((abs(p)-.36)/.17,(q+.175)/.03) - .010G((abs(p)-.74)/.08,(q-.02)/.13)(.5+.5sin(75q)) - .006G(p/.55,(q-.42)/.1)sin(70q + 2cos(5p)) - .028G((abs(p)-.33-.55(-.3-q))/.035,(q+.47)/.13)",
-  "W(v) = .5 + (1.38 - .3v)sqrt(1 - v^8)",
+  "B(q) = sign(q) abs(q)^.3",
+  // a fold: a narrow ridge, then a wide valley
+  "Z(q) = (1 - abs(sin(q)))^1.7",
+  // the face, as heights added to a skull: nose, brow and sockets, then flesh and the lines of a smile
+  "N(p,q) = .27G(p/.225,(q+.245)/.13) + .13G(p/.12,(q+.07)/.16) + .12G((abs(p)-.25)/.085,(q+.285)/.08) - .05G((abs(p)-.42)/.2,(q-.05)/.12) - .055G((abs(p)-.20)/.07,(q-.09)/.09) + .055G((abs(p)-.36)/.26,(q-.27)/.1)",
+  "C(p,q) = (.09 + .075s)G((abs(p)-.58)/.27,(q+.18-.04s)/.165) + .05G((abs(p)-.8)/.4,(q+.55)/.3) - .042G((abs(p)-.27+.85(q+.30))/.045,(q+.45)/.15) - .012G((abs(p)-.42)/.17,(q+.115)/.025)",
+  "L(p,q) = -.017s G((abs(p)-.80)/.11,(q-.03)/.13)(.5 + .5sin(24(q-.03)(max(.12,abs(p)-.50))^(-1))) - .010G(p/.5,(q-.42)/.09)(.5 + .5sin(75q + 2cos(6p))) - .004G((abs(p)-.42)/.2,(q+.06)/.05)(.5+.5sin(95q + 5abs(p)))",
+  // the mouth is below zero where it is open
+  "M(p,q) = (p/.27)^2 + ((q + .555 - .75p^2)/(.03 + .048s))^2 - 1",
+  "W(v) = .5 + (1.04 + .30max(0,1-v)^3)sqrt(1 - v^8)",
   "T(v) = .8W(v) + .42exp(-((v-.42)/.24)^2)",
-  "D(p,v) = 1 - .05exp(-((v-.42)/.03)^2) + .05max(0,1-2.5v)sin(13p + 2sin(3p)) + .026exp(-((v-.50)/.07)^2)sin(23p + 3sin(5p)) + .030sin(23v + 4sin(2p+.6) + 3p)max(0,1-v^4) + .024sin(9p + 17v + 2sin(4p)) + .020sin(31v - 7p + 3sin(3p))exp(-((v-.62)/.2)^2)*max(0,1-v^4)",
-  // the top edge of the beard, climbing from the lip to the ears
-  "E(p) = -.43 + .43(p/1.3)^2",
-  "K(q) = floor(q/18)",
-  "P(q) = 1.32(2R(1.31K(q) + .7) - 1)",
-  "Q(q) = E(P(q)) - .58R(2.17K(q) + 3.1)",
-].map((s) => s.replace(/tanh\(6q\+\.9\)/, "sin(max(-1.5,min(1.5,6q+.9)))"));
+  "D(p,v) = 1 - .05exp(-((v-.42)/.035)^2) + .085Z(3.5p + .7sin(3p) + 1.1 + 1.2v)max(0,1-2.35v) + .055Z(5.5p + 1.3sin(2p) - 3v)exp(-((v-.51)/.085)^2) + .045Z(9v - 1.5abs(p) + .7sin(3p) + 1)exp(-((abs(p)-1.25)/.5)^2 - ((v-.68)/.2)^2)*2 + .014Z(12v + 2p + 2sin(2p))*max(0,1-v^4)",
+  "K(q) = floor(q/42)",
+  "P(q) = 1.42(2R(1.31K(q) + .7) - 1)",
+  "E(p) = -.84 + .24min(1,(p/.50)^4) + .60(p/1.4)^2",
+  "Q(q) = E(P(q)) - .55R(2.17K(q) + 3.1)",
+  // how far round its curl a lock has gone; tighter near the tip
+  "A(q,v) = 9v + 6v^2 + 6.28R(1.9K(q)+.3)",
+  "V(q) = (.66 + .74cos(P(q))^2)(.78 + .34R(4.1K(q)))",
+];
 
 export function realistic() {
   const head = { parent: "head" }, sides = { parent: "sides" }, body = { parent: "body" };
   // Arms follow measured people: shoulder to elbow .186 of his height, elbow to wrist .146. The hands go
-  // with his head, which is on the large side: held to the face, one reaches from the chin to the hairline
-  // and a thick glove adds a little. The palm is just under half as wide as the hand is long.
-  const end = ["2.02 + 1.56sin(b*pi/180)", "-1.44 - 1.56cos(b*pi/180)"];
-  const wave = [["1.25", "-.40"], ["2.50 - .5sin(b*pi/180)", "-2.52 + .5cos(b*pi/180)"], end, 0.25], rest = [["1.10", "-.02"], ["1.95", "-1.75"], ["1.54", "-3.2"], 0.6];
-  const glove = (id, wrist, parent = id + "glove") => [
-    group(parent, "Glove", 5, { parent: wrist, scale: "1.34,1.4,1.32" }),
-    part(id + "palm", "Palm", 5, "((1.06 - .24v)(.263sin(u)B(sin(pi v))), -.135cos(u)B(sin(pi v)) - .05G((v-.62)/.25,(u+.6)/.6), -.34cos(pi v))", black, { parent, move: "0,0,-.33", ...leather }),
-    part(id + "fingers", "Fingers", 5, "((.066 + .006cos(4pi v))sin(u)B(sin(pi v)), -(.070 + .006cos(4pi v))cos(u)B(sin(pi v)) - .10(1-v)^2, -.50 + .56v)", black,
-      { parent, repeat: 4, move: "-.189+.126i, .01, -.60 + .022(i-1.4)^2", turn: "0,(1.5-i)*4,0", scale: "1,1,1.02-.055(i-1.3)^2", ...leather }),
-    part(id + "thumb", "Thumb", 5, "((.078 + .006cos(4pi v))sin(u)B(sin(pi v)), -.080cos(u)B(sin(pi v)), -.42 + .50v)", black, { parent, move: "-.17,-.05,-.27", turn: "0,36,0", ...leather }),
-  ];
+  // with his head, which is on the large side: held to the face, one reaches from the chin to the hairline.
+  const end = ["1.65 + 1.3sin(b*pi/180)", "-1.10 - 1.3cos(b*pi/180)"];
   const nodes = [
     group("head", "Head", 0, { move: "0,-.28,9.26", turn: "0,0,a", scale: ".75,.75,.75" }),
-    part("egg", "Plain head", 0, "(.76sin(u)sin(pi v), -.90cos(u)sin(pi v), -1.05cos(pi v))", skin, { ...head, until: 0, stuff: "skin", rough: 0.5 }),
-    part("face", "Face", 1, "(.76sin(u)sin(pi v)(1 + .10exp(-((v-.33)/.13)^2) + .3C(u,pi(v-.5))), -.90cos(u)sin(pi v) - F(u,pi(v-.5)) - C(u,pi(v-.5)), -1.05cos(pi v))",
-      "mix(mix(#e6ab8a,#cf5a4a,.62G((abs(u)-.56)/.25,(v-.415)/.06) + .55G(u/.17,(v-.40)/.045) + .22G((abs(u)-.42)/.2,(v-.5)/.05)), #b98068, .5G((abs(u)-.40)/.17,(v-.545)/.02))",
-      { ...head, fine: [280, 220], stuff: "skin", rough: 0.46 }),
+    part("egg", "Plain head", 0, "(.76sin(u)sin(pi v), -.90cos(u)sin(pi v), -1.05cos(pi v))", "#dc9f80", { ...head, until: 0, stuff: "skin", rough: 0.5 }),
+    part("face", "Face", 1, "(.76sin(u)sin(pi v)(1 + .17exp(-((v-.32)/.15)^2) + .25C(u,pi(v-.5))), -.90cos(u)sin(pi v) - N(u,pi(v-.5)) - C(u,pi(v-.5)) - L(u,pi(v-.5)) + .34max(0,cos(u))/(1+exp(min(60,9M(u,pi(v-.5))))), -1.05cos(pi v))",
+      "mix(mix(mix(#d99877,#bd3a2e,.62G((abs(u)-.60)/.25,(v-.435)/.055) + .60G(u/.20,(v-.408)/.045)), #a9644e, .45G((abs(u)-.42)/.20,(v-.525)/.03)), #3b0d0c, 1/(1+exp(min(60,16M(u,pi(v-.5)))-1)))",
+      { ...head, fine: [320, 420], stuff: "skin", rough: 0.58 }),
     group("sides", "Mirror left and right", 1, { ...head, repeat: 2, scale: "1-2i,1,1" }),
-    part("ear", "Ear", 1, "(.10sin(u)sin(pi v) + .04sin(pi v), -.17cos(u)sin(pi v), -.27cos(pi v) + .03cos(u))", "#d98d72", { ...sides, move: ".76,.05,-.06", turn: "0,8,-22", stuff: "skin", rough: 0.5 }),
+    part("ear", "Ear", 1, "(.09sin(u)sin(pi v) + .04sin(pi v), -.17cos(u)sin(pi v), -.25cos(pi v) + .03cos(u))", "#c9705a", { ...sides, move: ".80,.05,-.06", turn: "0,8,-22", stuff: "skin", rough: 0.5 }),
     part("eye", "Eyeball", 1, ball,
-      "mix(mix(mix(#050505,#7fb0d8,30(sqrt(x^2+z^2)-.19)), #1d3a5c, 9(sqrt(x^2+z^2)-.36) + .25sin(70x)sin(55z)), mix(#efe9e2,#d9a79a,3(abs(x)-.62)), max(20(sqrt(x^2+z^2)-.475),9y))",
-      { ...sides, move: ".305,-.695,.045", scale: ".128,.128,.128", turn: "0,0,-2", stuff: "eye", rough: 0.06, fine: [96, 72] }),
+      "mix(mix(mix(#030303,#566a74,26(sqrt(x^2+z^2)-.17)), #22303a, 10(sqrt(x^2+z^2)-.36) + .3sin(70x)sin(55z)), mix(#e4d8cc,#c98a7c,2.4(abs(x)-.52)), max(18(sqrt(x^2+z^2)-.45),9y))",
+      { ...sides, move: ".305,-.735,.05", scale: ".128,.128,.128", turn: "0,0,-3", stuff: "eye", rough: 0.05, fine: [96, 72] }),
     part("lid", "Upper eyelid", 1,
-      "(U(v)sin(u)cos(J(u,v)), -U(v)cos(u)cos(J(u,v)), U(v)sin(J(u,v)))", "mix(#c07a66,#dc9d7f,5v)",
-      { ...sides, range: ["-1.55", "1.55", "0", "1"], move: ".305,-.695,.045", turn: "0,4,0", stuff: "skin", rough: 0.42, fine: [48, 32] }),
+      "((.132 + .016(1-exp(-14v)))sin(u)cos(J(u,v)), -(.132 + .016(1-exp(-14v)))cos(u)cos(J(u,v)), (.132 + .016(1-exp(-14v)))sin(J(u,v)))", "mix(#9c4f40,#d08a6e,6v)",
+      { ...sides, range: ["-1.5", "1.5", "0", "1"], move: ".305,-.735,.05", turn: "0,5,0", stuff: "skin", rough: 0.42, fine: [48, 32] }),
     part("lower", "Lower eyelid", 1,
-      "(U(v)sin(u)cos(M(u,v)), -U(v)cos(u)cos(M(u,v)), U(v)sin(M(u,v)))", "mix(#c9786a,#dc9d7f,5v)",
-      { ...sides, range: ["-1.55", "1.55", "0", "1"], move: ".305,-.695,.045", stuff: "skin", rough: 0.42, fine: [48, 32] }),
-    part("lip", "Lower lip", 1, "(.21sin(u)sin(pi v), -.10cos(u)sin(pi v), -.062cos(pi v) + .05sin(u)^2 sin(pi v)^2)", "#b9584f", { ...head, move: "0,-.83,-.50", stuff: "skin", rough: 0.34 }),
-    part("mouth", "Mouth", 1, ball, "#5a211c", { ...head, move: "0,-.76,-.47", scale: ".17,.09,.03", rough: 0.6 }),
+      "((.132 + .017(1-exp(-14v)))sin(u)cos(X(u,v)), -(.132 + .017(1-exp(-14v)))cos(u)cos(X(u,v)), (.132 + .017(1-exp(-14v)))sin(X(u,v)))", "mix(#a8584a,#cf8468,6v)",
+      { ...sides, range: ["-1.5", "1.5", "0", "1"], move: ".305,-.735,.05", stuff: "skin", rough: 0.4, fine: [48, 32] }),
+    part("teeth", "Upper teeth", 1, "(.20u, -.80 + .13u^2 - .012abs(cos(13u)) + .02(2v-1)^2, -.462 + .085u^2 - .072v(1 - .10abs(sin(13u))) )", "mix(#d9cbb0,#f6efe0,min(1,6abs(cos(13u))))", { ...head, range: ["-1", "1", "0", "1"], fine: [90, 12], rough: 0.18 }),
+    part("tongue", "Tongue", 1, ball, "#a5403d", { ...head, move: "0,-.66,-.60", scale: ".16,.17,.045", stuff: "skin", rough: 0.25 }),
+    part("lip", "Lower lip", 1, "(.245u, -.835 + .16u^2 - .032sqrt(max(0,1-u^2))cos(2pi v), -.575 - .048s + (.075 + .073s)u^2 + .030sqrt(max(0,1-u^2))sin(2pi v))", "#b0604f", { ...head, range: ["-1", "1", "0", "1"], fine: [60, 24], stuff: "skin", rough: 0.27 }),
 
-    part("under", "Under the beard", 2, "(.60sin(u)sin(pi v), -.40cos(u)sin(pi v), -.78cos(pi v))", "#cfc7bb", { ...head, move: "0,-.42,-1.16", stuff: "hair", rough: 0.8 }),
-    part("beard", "Beard", 2,
-      "(.80sin(P(i))cos(Q(i))(1 + .62v - .80v^2) + .24(R(3.3i)-.5)(1-.55v) + .085v sin(8v + 6R(K(i))) + .02v sin(15v + 6R(i)) + .0095(1-v^3)cos(u), " +
-      "-.90cos(P(i))cos(Q(i)) - cos(P(i))(.20 + .46R(5.1K(i)))sin(1.7v) - .10(R(5.7i)-.5) - .05v cos(8v + 6R(K(i))) + .0095(1-v^3)sin(u), " +
-      "1.05sin(Q(i)) + .02 - (.62 + .78cos(P(i))^2)(.72 + .42R(4.1K(i)) + .12R(7.7i))v^1.25 + .05(R(9.1i)-.5))",
-      white, { ...head, ...hair(11000, 18) }),
+    part("under", "Under the beard", 2, "(.90sin(u)sin(pi v)(1 + .05sin(9u + 5v)), -.48cos(u)sin(pi v)(1 + .05sin(11u + 8v)), -.72cos(pi v))", "#a8977c", { ...head, move: "0,-.36,-1.42", stuff: "hair", rough: 0.9 }),
+    ...["", "2"].map((n, k) => part("beard" + n, k ? "Beard, lower layer" : "Beard", 2,
+      `(.86sin(P(i))cos(Q(i))(1 + 1.05v - .82v^2) + (.15(1-.8v) + .05)(R(3.3i)-.5) + .115v^.8 cos(A(i,v)) + .14v max(0,R(11i)-.94)*14(R(6i)-.5) + .0068(1-v^4)cos(u), ` +
+      `-.93cos(P(i))cos(Q(i)) - cos(P(i))(${k ? ".06" : ".17"} + .34R(5.1K(i)))sin(1.75v) - .10 + .15(R(5.7i)-.5)(1-.7v) + .10v^.8 sin(A(i,v)) + .0068(1-v^4)sin(u), ` +
+      `1.05sin(Q(i)) - V(i)(${k ? ".82" : ".98"} + .10R(7.7i))v^1.2 + .07(R(9.1i)-.5) + .03v sin(A(i,v)))`.replace(/K\(i\)/g, k ? "K(i+30000)" : "K(i)").replace(/([PQAV])\(i/g, k ? "$1(i+30000" : "$1(i"),
+      hairColour, { ...head, ...hair(12000, 26) })),
     part("moustache", "Moustache", 2,
-      "(-.05 + .30R(1.9K(i)) + .07R(3.1i) + (.40 + .18R(K(i)+.5))v + .02v sin(9v + 6R(K(i))), " +
-      "-1.10 + .30R(1.9K(i))^2 - .06R(5.3i) - .09sin(pi v) + .36v^2 + .009(1-v^3)cos(u), " +
-      "-.40 - .13(R(2.7K(i))-.2) + .09(R(4.7i)-.5)(1-.5v) + .06sin(pi v) - .38v^1.4 + .13v^4 + .009(1-v^3)sin(u))",
-      white, { ...sides, ...hair(2000, 14) }),
+      "(-.02 + .22R(1.9K(i)) + .05R(3.1i) + (.40 + .20R(K(i)+.5))v, " +
+      "-1.15 + .20R(1.9K(i))^2 - .06R(5.3i) - .05sin(pi v) + .38v^2 + .02v sin(9v+6R(K(i))) + .0068(1-v^4)cos(u), " +
+      "-.335 - .06R(2.7K(i)) + .07(R(4.7i)-.5)(1-.6v) + .035sin(pi v) - .24v^1.3 + .25v^3.2 + .0068(1-v^4)sin(u))",
+      hairColour, { ...sides, ...hair(3600, 18) }),
     part("brow", "Eyebrow", 2,
-      "(.11 + .40R(i) + .14v, -.985 + .50R(i)^2 - .05sin(pi v) - .05R(3i) + .10v^2 + .0065(1-v^3)cos(u), .285 + .09sin(2.6R(i)) - .13R(i)^2 + .085(R(5i)-.5) + .09v - .15v^2 (.4+R(i)) + .0065(1-v^3)sin(u))",
-      white, { ...sides, ...hair(620, 9) }),
+      "(.10 + .42R(i) + .13v, -.955 + .46R(i)^2 - .03sin(pi v) - .05R(3i) + .10v^2 + .0060(1-v^3)cos(u), .29 + .02s + .06sin(2.7R(i)) - .10R(i)^2 + .075(R(5i)-.5) + .07v - .13v^2 (.4+R(i)) + .0060(1-v^3)sin(u))",
+      hairColour, { ...sides, ...hair(700, 10) }),
     part("locks", "Hair at the sides", 2,
-      "((.73 + .13sin(2.4v) + .07R(5i))sin(1.28 + 1.85R(1.3K(i))) + .16(R(3.1i)-.5) + .06v sin(8v + 6R(K(i))) + .008(1-v^3)cos(u), " +
-      "-(.84 + .10sin(2.2v) + .07R(5i))cos(1.28 + 1.85R(1.3K(i))) + .16(R(7.3i)-.5) + .05v cos(8v + 6R(K(i))) + .008(1-v^3)sin(u), " +
-      ".52 - .75R(2.9K(i)) - .14R(8.1i) - (.55 + .55R(4.3K(i)) + .12R(6.7i))v)",
-      white, { ...sides, ...hair(5600, 14) }),
+      "((.80 + .10sin(2.4v) + .07R(5i))sin(1.25 + 1.9R(1.3K(i))) + .13(R(3.1i)-.5)(1-.6v) + .06v cos(A(i,v)) + .0068(1-v^4)cos(u), " +
+      "-(.88 + .10sin(2.2v) + .07R(5i))cos(1.25 + 1.9R(1.3K(i))) + .13(R(7.3i)-.5)(1-.6v) + .06v sin(A(i,v)) + .0068(1-v^4)sin(u), " +
+      ".55 - .60R(2.9K(i)) - .10R(8.1i) - (.45 + .45R(4.3K(i)) + .1R(6.7i))v)",
+      hairColour, { ...sides, ...hair(6500, 18) }),
 
     part("hat", "Hat", 3,
-      "(1.475v^2 - (.88(1-v)^1.05 + .05)(1 + .075sin(25v + 3cos(u) + 1)exp(-((v-.5)/.2)^2) + .035sin(3u + 10v) + .02sin(5u + 8v))cos(u)H(1.80(1-v) - 1.55v,1.475v), " +
-      ".04 + (1.02(1-v)^1.05 + .05)sin(u)(1 + .03sin(19v + 2sin(u))v), " +
-      "3.6v(1-v) + .25v^2 + (.88(1-v)^1.05 + .05)(1 + .075sin(25v + 3cos(u) + 1)exp(-((v-.5)/.2)^2) + .035sin(3u + 10v))cos(u)H(1.475v,1.80(1-v) - 1.55v))",
-      red, { ...head, move: "0,0,.56", turn: "4,0,0", range: ["-pi", "pi", "0", ".985"], fine: [120, 110], ...cloth }),
-    part("brim", "Brim", 3, ring(".80", ".95", ".17"), "#d5cec4", { ...head, move: "0,.02,.60", turn: "5,0,0", rough: 1 }),
-    part("brimfur", "Brim fur", 3, furRing(".80", ".95", ".14", ".085"), fleece, { ...head, move: "0,.02,.60", turn: "5,0,0", ...hair(8000, 5) }),
-    part("pom", "Pom-pom", 3, ball, "#d5cec4", { ...head, move: "1.50,.04,.66", scale: ".2,.2,.2", rough: 1 }),
-    part("pomfur", "Pom-pom fur", 3,
-      "((.185+.11v)sin(6.28R(i))sqrt(1-(2R(1.7i+.4)-1)^2) + .03v sin(9i) + .0085(1-v)cos(u), (.185+.11v)cos(6.28R(i))sqrt(1-(2R(1.7i+.4)-1)^2) + .0085(1-v)sin(u), (.185+.11v)(2R(1.7i+.4)-1) - .04v^2)",
-      fleece, { ...head, move: "1.50,.04,.66", ...hair(2600, 5) }),
+      `(-1.0v(1-v) - 1.50v^2 - (.90(1-v)^.8 + .06)Y(u,v)cos(u)H(1.55(1-v) - 2.30v, -.5(1-v) - 1.0v), ` +
+      ".04 + (1.02(1-v)^.8 + .06)Y(u,v)sin(u), " +
+      "3.1v(1-v) - .75v^2 + (.90(1-v)^.8 + .06)Y(u,v)cos(u)H(-.5(1-v) - 1.0v, 1.55(1-v) - 2.30v))",
+      velvet, { ...head, move: "0,.09,.84", turn: "9,0,0", range: ["-pi", "pi", "0", ".985"], fine: [140, 130], ...cloth }),
+    part("brim", "Brim", 3, ring(".84", "1.0", ".22", ".36"), cream, { ...head, move: "0,.09,.86", turn: "13,-3,0", fine: [160, 40], ...fleece }),
+    part("brimfur", "Brim wool", 3, woolRing(".84", "1.0", ".18", ".34", ".17"), wool, { ...head, move: "0,.09,.86", turn: "13,-3,0", ...hair(12000, 7) }),
+    part("pom", "Pom-pom", 3, ball, cream, { ...head, move: "-1.55,-.02,-.12", scale: ".25,.25,.25", ...fleece }),
+    part("pomfur", "Pom-pom wool", 3,
+      "((.24+.17v)sin(6.28R(i))sqrt(1-(2R(1.7i+.4)-1)^2) + .012v sin(9v+40R(5i)) + .008(1-v^3)cos(u), (.24+.17v)cos(6.28R(i))sqrt(1-(2R(1.7i+.4)-1)^2) + .008(1-v^3)sin(u), (.24+.17v)(2R(1.7i+.4)-1) - .03v^2 + .012v cos(9v+40R(5i)))",
+      wool, { ...head, move: "-1.55,-.02,-.12", ...hair(5000, 7) }),
 
     group("body", "Body", 4, {}),
-    part("coat", "Coat", 4, "(W(v)D(u,v)sin(u), -(.8W(v) + (T(v)-.8W(v))(.5+.5cos(u))^2)D(u,v)cos(u), 3.4 + 4.95v)", red, { ...body, range: ["-pi", "pi", "0", ".997"], fine: [300, 160], ...cloth }),
-    part("placket", "Front trim", 4, "(.38(R(i)-.5) + .10v(R(3i)-.5) + .0085(1-v)cos(u), -T(R(1.7i+.4)*.93) - .03 - .10v, 3.45 + 4.6R(1.7i+.4) - .07v^2 + .0085(1-v)sin(u))", fleece, { ...body, ...hair(7500, 5) }),
-    part("strip", "Trim backing", 4, "(.2u, -T(v) - .02 - .045sqrt(max(0,1-u^2)), 3.4 + 4.95v)", "#d5cec4", { ...body, range: ["-1", "1", "0", ".93"], fine: [12, 90], rough: 1 }),
-    part("hem", "Hem", 4, ring("1.90", "1.66", ".15"), "#d5cec4", { ...body, move: "0,-.05,3.42", rough: 1 }),
-    part("hemfur", "Hem fur", 4, furRing("1.90", "1.66", ".14", ".09"), fleece, { ...body, move: "0,-.05,3.42", ...hair(9000, 5) }),
-    part("collar", "Collar fur", 4, furRing(".66", ".62", ".16", ".10"), fleece, { ...body, move: "0,-.04,8.22", ...hair(3200, 5) }),
-    part("belt", "Belt", 4, "((W(.42) + .035 + .055B(cos(2pi v)))sin(u), -(.8W(.42) + .035 + .42(.5+.5cos(u))^2 + .055B(cos(2pi v)) + .17exp(-(u/.35)^2))cos(u), 5.48 + .20B(sin(2pi v)) + .012sin(5u))", black, { ...body, fine: [160, 48], ...leather }),
-    part("buckle", "Buckle", 4, "((.40 + .062cos(2pi v))B(sin(u)), .055sin(2pi v) + .10x(u), (.32 + .062cos(2pi v))B(cos(u)))".replace(" + .10x(u)", ""), brass, { ...body, move: "0,-2.13,5.48", fine: [160, 32], ...metal }),
-    part("prong", "Prong", 4, "(-.36 + .74v, .034sin(u), .034cos(u))", brass, { ...body, move: "0,-2.18,5.48", ...metal }),
+    part("coat", "Coat", 4, "(W(v)D(u,v)sin(u), -(.8W(v) + (T(v)-.8W(v))(.5+.5cos(u))^2)D(u,v)cos(u), 3.4 + 4.95v)", velvet, { ...body, range: ["-pi", "pi", "0", ".997"], fine: [420, 220], ...cloth }),
+    part("strip", "Front trim", 4, "(.30sin(u), -T(v) - .10 - .11cos(u), 3.25 + 5v)", cream, { ...body, range: ["-pi", "pi", "0", ".95"], fine: [24, 160], ...fleece }),
+    part("placket", "Front fur", 4, "(.62(R(i)-.5) + .06v^2 (R(.31floor(60R(1.7i+.4))+floor(6R(i)))-.5) + .16v(R(i)-.5) + .0075(1-v^3)cos(u), -T(R(1.7i+.4)*.95) - .21 + 1.0(R(i)-.5)^2 - .13v(.6+.5R(3i)) + .0075(1-v^3)sin(u), 3.25 + 4.75R(1.7i+.4) - .11v^2)", wool, { ...body, ...hair(12000, 7) }),
+    part("hem", "Hem", 4, ring("1.78", "1.58", ".19", ".33"), cream, { ...body, move: "0,-.05,3.50", fine: [200, 40], ...fleece }),
+    ...["", "2"].map((n, k) => part("hemfur" + n, "Hem wool", 4, woolRing("1.78", "1.58", ".17", ".31", ".16", k), wool, { ...body, move: "0,-.05,3.50", ...hair(9000, 7) })),
+    part("collar", "Collar", 4, ring(".78", ".72", ".22", ".26"), cream, { ...body, move: "0,0,8.18", turn: "8,0,0", ...fleece }),
+    part("collarfur", "Collar wool", 4, woolRing(".78", ".72", ".20", ".24", ".12"), wool, { ...body, move: "0,0,8.18", turn: "8,0,0", ...hair(7000, 7) }),
+    part("belt", "Belt", 4, "((W(.42) + .035 + .055B(cos(2pi v)))sin(u), -(.8W(.42) + .035 + .42(.5+.5cos(u))^2 + .055B(cos(2pi v)) + .13exp(-(u/.35)^2))cos(u), 5.48 + .25B(sin(2pi v)) + .012sin(5u))", leatherBrown, { ...body, fine: [200, 48], ...leather }),
+    part("buckle", "Buckle", 4, "((.40 + .070cos(2pi v) + .006sin(40u))B(sin(u)), .060sin(2pi v), (.33 + .070cos(2pi v) + .006sin(40u))B(cos(u)))", brass, { ...body, move: "0,-2.02,5.48", scale: "1,1,1.08", fine: [240, 32], ...metal }),
+    part("prong", "Prong", 4, "(-.36 + .74v, .036sin(u), .036cos(u))", brass, { ...body, move: "0,-2.07,5.48", ...metal }),
+    group("trim", "Both sides of the coat", 4, { ...body, repeat: 2, scale: "1-2i,1,1" }),
+    part("loop", "Belt loop", 4, block, red, { parent: "trim", move: "1.0,-1.43,5.48", scale: ".085,.07,.32", turn: "0,0,36", ...cloth }),
+    part("scroll", "Gold scroll", 4, "(O(.30 + .036sin(62v) + .030cos(186v), .11 + .80v + .0080sin(186v)) + .011cos(u), I(.30 + .036sin(62v) + .030cos(186v), .11 + .80v + .0080sin(186v)) + .004 - .016sin(u), 3.4 + 4.95(.11 + .80v + .0080sin(186v)))", gold, { parent: "trim", fine: [5, 1100], ...metal, rough: 0.42 }),
+    part("cord", "Gold cord", 4, "(O(.225,.11 + .8v) + .013cos(u), I(.225,.11 + .8v) - .016sin(u), 3.4 + 4.95(.11 + .8v))", gold, { parent: "trim", fine: [6, 200], ...metal, rough: 0.42 }),
+    part("hemscroll", "Gold scroll at the hem", 4, "(O(.33 + 2.2v + .026sin(186v), .165 + .009sin(62v) + .0075cos(186v)), I(.33 + 2.2v + .026sin(186v), .165 + .009sin(62v) + .0075cos(186v)) - .014sin(u), 3.4 + 4.95(.165 + .009sin(62v) + .0075cos(186v)) + .013cos(u))", gold, { parent: "trim", fine: [5, 1100], ...metal, rough: 0.42 }),
+    part("hemcord", "Gold cord at the hem", 4, "(O(.225 + 2.3v,.135), I(.225 + 2.3v,.135) - .016sin(u), 4.068 + .013cos(u))", gold, { parent: "trim", fine: [6, 200], ...metal, rough: 0.42 }),
 
-    group("right", "Raised arm", 5, { ...body, move: "-.72,0,7.46", scale: "-1,1,1" }),
-    part("rsleeve", "Sleeve", 5, sleeve(...wave), red, { parent: "right", fine: [96, 140], ...cloth }),
-    group("rhand", "Hand", 5, { parent: "right", move: end[0] + ",-.25," + end[1], turn: "0,-b-13,0" }),
-    part("rcuff", "Cuff fur", 5, furRing(".41", ".41", ".14", ".085"), fleece, { parent: "rhand", ...hair(4500, 5) }),
-    part("rband", "Cuff", 5, ring(".41", ".41", ".14"), "#d5cec4", { parent: "rhand", rough: 1 }),
-    ...glove("r", "rhand"),
-    group("left", "Resting arm", 5, { ...body, move: ".72,0,7.46" }),
-    part("lsleeve", "Sleeve", 5, sleeve(...rest), red, { parent: "left", fine: [96, 140], ...cloth }),
-    group("lhand", "Hand", 5, { parent: "left", move: "1.54,-.60,-3.2", turn: "-24,12,-55" }),
-    part("lcuff", "Cuff fur", 5, furRing(".41", ".41", ".14", ".085"), fleece, { parent: "lhand", ...hair(4500, 5) }),
-    part("lband", "Cuff", 5, ring(".41", ".41", ".14"), "#d5cec4", { parent: "lhand", rough: 1 }),
-    ...glove("l", "lhand"),
+    group("right", "Raised arm", 5, { ...body, move: ".72,0,7.46" }),
+    part("rsleeve", "Sleeve", 5, tube([0, 0], ["1.05", "-.25"], ["2.05 - .5sin(b*pi/180)", "-2.08 + .5cos(b*pi/180)"], end, "S(u,v)", " - .80v^3"), velvet, { parent: "right", fine: [110, 150], ...cloth }),
+    group("rhand", "Hand", 5, { parent: "right", move: end[0] + ",-.80," + end[1], turn: "-10,-b-8,0" }),
+    part("rband", "Cuff", 5, ring(".40", ".40", ".18", ".40"), cream, { parent: "rhand", ...fleece }),
+    part("rcuff", "Cuff wool", 5, woolRing(".40", ".40", ".16", ".37", ".16"), wool, { parent: "rhand", ...hair(9000, 7) }),
+    part("rmitten", "Mitten", 5, "((.36 + .07sin(2.6v))(1 - .20v^2)sin(u)B(sin(pi v))(1 + .02Z(9v+sin(u))), -(.20 - .03v)cos(u)B(sin(pi v))(1 + .08Z(7v + 2sin(u))) - .06(1-v)^2, -.92 - .82cos(pi v))".replace("-.92 - .82cos", "-.86 - .74cos"), red, { parent: "rhand", fine: [90, 90], ...cloth }),
+    part("rthumb", "Thumb", 5, "(.155sin(u)B(sin(pi v)), -.15cos(u)B(sin(pi v)), -.42cos(pi v))", red, { parent: "rhand", move: ".47,-.06,-.66", turn: "0,-32,0", ...cloth }),
 
-    group("legs", "Legs", 6, { repeat: 2, move: "1.5i-.75,0,0", scale: "2i-1,1,1", turn: "0,0,(2i-1)*13" }),
-    part("trouser", "Trousers", 6, "((.66 + .02sin(17v + 2sin(u)) + .02sin(6u))sin(u), -(.68 + .02sin(17v + 2sin(u)))cos(u), 2.35 + 1.65v)", red, { parent: "legs", fine: [80, 60], ...cloth }),
-    part("shaft", "Boot leg", 6, "((.50 + .13v + .022sin(26v + 2sin(u))(1-v))sin(u), -(.54 + .11v + .03sin(22v + 2cos(u))(1-v))cos(u), .45 + 1.95v)", black, { parent: "legs", fine: [96, 90], ...leather }),
-    part("foot", "Boot", 6, "(.50sin(u)B(sin(pi v)), -.38 - .92cos(u)B(sin(pi v)), max(.10, .34 - .50cos(pi v)(1 - .30cos(u))))", black, { parent: "legs", fine: [96, 64], ...leather }),
-    part("sole", "Sole", 6, "(.55sin(u)B(sin(pi v)), -.38 - .97cos(u)B(sin(pi v)), .075 - .075B(cos(pi v)))", "#0c0a09", { parent: "legs", rough: 0.7 }),
-    part("bootfur", "Boot fur", 6, furRing(".62", ".64", ".13", ".085"), fleece, { parent: "legs", move: "0,0,2.38", ...hair(2400, 5) }),
-    part("bootband", "Boot cuff", 6, ring(".60", ".62", ".14"), "#d5cec4", { parent: "legs", move: "0,0,2.38", rough: 1 }),
+    // shoulder, elbow and wrist lie in one plane, so the same curve does, turned to face across his chest
+    group("left", "Arm with the rope", 5, { ...body, move: "-.72,0,7.46", scale: "-1,1,1" }),
+    group("bend", "Plane of the elbow", 5, { parent: "left", turn: "45.9,6.0,-91.4" }),
+    part("lsleeve", "Sleeve", 5, tube([0, 0], ["0", "-1.0"], ["-0.38", "-2.97"], ["1.60", "-0.68"], "S(u,v)"), velvet, { parent: "bend", fine: [110, 150], ...cloth }),
+    group("lhand", "Hand", 5, { parent: "bend", move: "1.60,0,-0.68", turn: "0,-139.2,0" }),
+    part("lband", "Cuff", 5, ring(".40", ".40", ".18", ".40"), cream, { parent: "lhand", ...fleece }),
+    part("lcuff", "Cuff wool", 5, woolRing(".40", ".40", ".16", ".37", ".16"), wool, { parent: "lhand", ...hair(9000, 7) }),
+    part("lmitten", "Closed mitten", 5, "(.42sin(u)B(sin(pi v))(1 + .05Z(5v + sin(u))), -.36cos(u)B(sin(pi v))(1 + .10Z(6v + 1.4sin(u))), -.52 - .47cos(pi v))", red, { parent: "lhand", fine: [90, 70], ...cloth }),
+    part("lthumb", "Thumb", 5, "(.14sin(u)B(sin(pi v)), -.14cos(u)B(sin(pi v)), -.36cos(pi v))", red, { parent: "lhand", move: "-.10,-.36,-.62", turn: "0,68,0", ...cloth }),
 
-    group("sack", "Sack", 7, { move: "3.15,1.05,0", turn: "0,-3,20" }),
-    part("bag", "Burlap", 7, "((1.42sin(pi v^.62)^.55 + .16)(1 + .05sin(9u + 5v)v + .03sin(5u - 7v))sin(u), -(1.3sin(pi v^.62)^.55 + .16)(1 + .05sin(9u + 5v)v)cos(u), 4.1v + .05sin(4u)v)", "#9a7448", { parent: "sack", range: ["-pi", "pi", "0", ".93"], fine: [140, 100], stuff: "burlap", rough: 1 }),
-    part("ruffle", "Gathered top", 7, "((.42 + .50v^1.4)(1 + .13v sin(13u))sin(u), -(.42 + .46v^1.4)(1 + .13v sin(13u + 1))cos(u), 3.72 + .75v + .06v sin(7u))", "#8f6b42", { parent: "sack", fine: [140, 30], stuff: "burlap", rough: 1 }),
-    part("rope", "Rope", 7, "((.50 + .06cos(2pi v + 1) + .012cos(40u + 2pi v))sin(u), -(.50 + .06cos(2pi v + 1) + .012cos(40u + 2pi v))cos(u), 3.74 + .06sin(2pi v + 1) + .05sin(u))", "#c9a56b", { parent: "sack", fine: [200, 16], stuff: "burlap", rough: 1 }),
+    group("legs", "Legs", 6, { repeat: 2, move: "1.76i-.88,.10-.22i,0", scale: "2i-1,1,1", turn: "0,0,(2i-1)*(12+6i)" }),
+    part("trouser", "Trousers", 6, "((.50 + .27sin(pi v^.5)^.6 + .05Z(9v + 1.5sin(u)) + .035Z(5u + 2v)(1-v))sin(u), -(.52 + .28sin(pi v^.5)^.6 + .05Z(9v + 1.5sin(u)) + .035Z(5u + 2v)(1-v))cos(u), 2.1 + 1.9v)", velvet, { parent: "legs", range: ["-pi", "pi", "0", ".9"], fine: [120, 90], ...cloth }),
+    part("shaft", "Boot leg", 6, "((.40 + .11v + .030Z(9v + 1.1sin(u))(1-v))sin(u), -(.46 + .09v + .045Z(8v + 1.3cos(u))(1-v))cos(u), .42 + 1.62v)", leatherBrown, { parent: "legs", fine: [110, 110], ...leather }),
+    part("cuff", "Boot cuff", 6, "((.56 + .09v(1-v)*4*0 + .06sin(2pi v) + .045cos(2pi v) + .012sin(5u))sin(u), -(.60 + .06sin(2pi v) + .045cos(2pi v) + .012sin(4u))cos(u), 2.04 + .30sin(2pi v))".replace(" + .09v(1-v)*4*0", ""), leatherBrown, { parent: "legs", fine: [110, 40], ...leather }),
+    part("foot", "Boot", 6, "(.50sin(u)B(sin(pi v))(1 + .10cos(u)), -.36 - .92cos(u)B(sin(pi v)) , max(.13, .40 - .52cos(pi v)(1 - .34cos(u)) - .03Z(9cos(u)sin(pi v) + 1)*max(0,-cos(pi v))))", leatherBrown, { parent: "legs", fine: [130, 90], ...leather }),
+    part("sole", "Sole", 6, "(.55sin(u)B(sin(pi v))(1 + .08cos(u)), -.36 - .97cos(u)B(sin(pi v)), .075 - .075B(cos(pi v)))", "#1c130d", { parent: "legs", rough: 0.75 }),
+    part("heel", "Heel", 6, block, "#1c130d", { parent: "legs", move: "0,.30,.02", scale: ".45,.34,.14", rough: 0.7 }),
+    part("strap", "Strap", 6, "((.53 + .035cos(2pi v))sin(u), -.06 - (.66 + .035cos(2pi v))cos(u), .74 + .085B(sin(2pi v)) - .15cos(u))", "#4a2c1b", { parent: "legs", fine: [90, 24], ...leather }),
+    part("strapbuckle", "Strap buckle", 6, "(.035sin(2pi v), (.12 + .025cos(2pi v))B(sin(u)), (.13 + .025cos(2pi v))B(cos(u)))", brass, { parent: "legs", move: ".53,-.36,.66", turn: "0,0,-24", ...metal }),
 
-    group("specs", "Spectacles", 8, { ...head, move: "0,-1.0,-.02", turn: "-6,0,0" }),
-    part("rim", "Rim", 8, "((.215 + .011cos(2pi v))sin(u), .011sin(2pi v) + .10sin(u)^2 *.4, (.185 + .011cos(2pi v))cos(u))", brass, { parent: "specs", repeat: 2, move: ".64i-.32,0,0", fine: [90, 12], ...metal }),
-    part("bridge", "Bridge", 8, "(.12v*2 - .12, .011sin(u) - .10sin(pi v), .06 + .05sin(pi v) + .011cos(u))", brass, { parent: "specs", fine: [12, 30], ...metal }),
-    part("arms", "Arms", 8, "(.53 + .26sin(1.6v) + .010cos(u), .04 + .95v, .05 + .010sin(u))", brass, { parent: "specs", repeat: 2, scale: "1-2i,1,1", fine: [12, 30], ...metal }),
+    group("sack", "Sack", 7, { move: "-2.30,1.05,4.35", turn: "-4,-7,0", scale: ".90,.95,.87" }),
+    part("bag", "Burlap", 7, "((1.40sin(pi v^.68)^.55 + .12 + .55v^6)(1 + .06Z(3.5u + 2v)v + .04Z(5v + 1.5sin(u)))sin(u), -(1.15sin(pi v^.68)^.55 + .12 + .5v^6)(1 + .06Z(3.5u + 2v)v + .04Z(5v + 1.5sin(u)))cos(u), 4.1v)", "#8f7048", { parent: "sack", range: ["-pi", "pi", "0", ".97"], fine: [180, 130], stuff: "burlap", rough: 1 }),
+    part("mouth", "Rolled top", 7, "((.93 + .085cos(2pi v) + .035sin(9u))sin(u), -(.84 + .085cos(2pi v) + .035sin(9u))cos(u), 3.95 + .13sin(2pi v) + .05sin(4u + 1))", "#8f7048", { parent: "sack", fine: [140, 24], stuff: "burlap", rough: 1 }),
+    part("tie", "Sack cord", 7, "((1.02 + .05cos(2pi v) + .012sin(60u + 2pi v))sin(u), -(.92 + .05cos(2pi v) + .012sin(60u + 2pi v))cos(u), 3.62 + .05sin(2pi v) + .04sin(2u))", rope, { parent: "sack", fine: [260, 14], stuff: "burlap", rough: 1 }),
+    group("lead", "Rope", 7, { turn: "0,0,-90" }),
+    ...[0, 1].map((k) => part("rope" + k, "Over the shoulder", 7, tube(["2.42", "6.75"], ["2.35", "7.9"], [".95", "8.95"], ["-1.1", "7.7"], twisted(".058", "90"), ` - ${k ? ".96" : "1.09"} - .85v + .35v(1-v)`), rope, { parent: "lead", fine: [14, 320], stuff: "burlap", rough: 1 })),
+    part("bight", "Loop of rope", 7, tube(["-1.05", "6.8"], ["-1.30", "5.2"], ["-.52", "5.2"], ["-.80", "6.8"], twisted(".055", "60"), " - 2.40"), rope, { fine: [14, 200], stuff: "burlap", rough: 1 }),
+    group("gift", "Gift", 7, { parent: "sack", move: ".10,.05,4.55", turn: "8,14,20" }),
+    part("box", "Box", 7, block, "#c9a878", { parent: "gift", scale: ".48,.42,.42", rough: 0.6 }),
+    part("band", "Ribbon", 7, block, red, { parent: "gift", scale: ".08,.43,.43", rough: 0.35 }),
+    part("band2", "Cross ribbon", 7, block, red, { parent: "gift", scale: ".49,.08,.43", rough: 0.35 }),
+    part("bow", "Bow", 7, "(.34abs(sin(u))^.7 sign(sin(u))(1 - .25cos(2u)), .13(2v-1), .17abs(sin(2u))^.8 + .02)", red, { parent: "gift", repeat: 2, move: "0,0,.40", turn: "0,0,90i+20", rough: 0.35, fine: [90, 8] }),
+    group("teddy", "Teddy bear", 7, { parent: "sack", move: ".62,-.45,4.42", turn: "0,10,14" }),
+    part("bear", "Head", 7, ball, "#8a5a30", { parent: "teddy", scale: ".36,.33,.34", ...fleece }),
+    part("bearfur", "Fur", 7, "((.33+.05v)sin(6.28R(i))sqrt(1-(2R(1.7i+.4)-1)^2) + .012v sin(40R(5i)) + .007(1-v)cos(u), (.30+.05v)cos(6.28R(i))sqrt(1-(2R(1.7i+.4)-1)^2) + .007(1-v)sin(u), (.32+.05v)(2R(1.7i+.4)-1) - .02v^2)", "mix(#6d4322, #c08a50, R(3i))", { parent: "teddy", ...hair(5000, 5) }),
+    part("bearear", "Ears", 7, ball, "#8a5a30", { parent: "teddy", repeat: 2, move: ".54i-.27,0,.29", scale: ".13,.09,.13", ...fleece }),
+    part("muzzle", "Muzzle", 7, ball, "#c79a63", { parent: "teddy", move: "0,-.31,-.08", scale: ".17,.12,.13", ...fleece }),
+    part("bearnose", "Nose", 7, ball, "#1b100b", { parent: "teddy", move: "0,-.42,-.03", scale: ".055,.04,.04", rough: 0.25 }),
+    part("beareye", "Eyes", 7, ball, "#0b0705", { parent: "teddy", repeat: 2, move: ".28i-.14,-.32,.07", scale: ".038,.03,.038", rough: 0.08 }),
+    group("train", "Wooden train", 7, { parent: "sack", move: "-.72,-.50,4.38", turn: "6,8,10" }),
+    part("boiler", "Boiler", 7, "(.44(2v-1), -.17cos(u)(1 + .06exp(-(16v-8)^2)), .17sin(u) + .10)", wood, { parent: "train", stuff: "wood", rough: 0.45 }),
+    part("front", "Front", 7, ball, wood, { parent: "train", move: "-.44,0,.10", scale: ".05,.17,.17", stuff: "wood", rough: 0.4 }),
+    part("cab", "Cab", 7, block, wood, { parent: "train", move: ".50,0,.22", scale: ".20,.22,.30", stuff: "wood", rough: 0.45 }),
+    part("roof", "Roof", 7, block, "#7c2a1d", { parent: "train", move: ".50,0,.55", scale: ".27,.28,.045", stuff: "wood", rough: 0.4 }),
+    part("chimney", "Chimney", 7, "((.055 + .05v^5 + .02exp(-(9v)^2))sin(u), -(.055 + .05v^5 + .02exp(-(9v)^2))cos(u), .25 + .34v)", wood, { parent: "train", move: "-.28,0,0", stuff: "wood", rough: 0.4 }),
+    part("wheel", "Wheels", 7, "(.15sin(u)B(sin(pi v)), -.04cos(pi v), .15cos(u)B(sin(pi v)))", "#6b3d1f", { parent: "train", repeat: 3, move: "-.34+.34i,-.22,-.09", stuff: "wood", rough: 0.4 }),
+    group("bell", "Bell", 7, { move: "-1.62,-1.12,4.92", turn: "10,-18,0", scale: "1.15,1.15,1.15" }),
+    part("bellcup", "Brass bell", 7, "((.07 + .16min(1,2.6v)^.6 + .14v^5 + .012exp(-((v-.8)/.03)^2))sin(u), -(.07 + .16min(1,2.6v)^.6 + .14v^5 + .012exp(-((v-.8)/.03)^2))cos(u), -.52v)", brass, { parent: "bell", fine: [90, 70], ...metal, rough: 0.22 }),
+    part("clapper", "Clapper", 7, ball, brass, { parent: "bell", move: "0,0,-.55", scale: ".08,.08,.08", ...metal }),
+    part("belltop", "Ring", 7, ring(".07", ".07", ".022"), brass, { parent: "bell", move: "0,0,.05", turn: "90,0,0", ...metal }),
+    part("bellcord", "Bell cord", 7, tube(["-1.62", "4.98"], ["-1.62", "5.2"], ["-1.45", "5.4"], ["-1.38", "5.62"], twisted(".035", "30"), " - 1.14"), rope, { fine: [12, 80], stuff: "burlap", rough: 1 }),
+
+    part("plinth", "Base", 8, "((2.95 + .10B(cos(2pi v)) - .16floor(1.5 + .9sin(2pi v)))sin(u), -(2.95 + .10B(cos(2pi v)) - .16floor(1.5 + .9sin(2pi v)))cos(u), -.33 + .30B(sin(2pi v)))".replace(/ - \.16floor\(1\.5 \+ \.9sin\(2pi v\)\)/g, " - .20max(0,sin(2pi v))^.35"), "#2c211a", { fine: [200, 60], ...leather, rough: 0.4 }),
+    part("foot2", "Lower step", 8, "((3.10 + .08B(cos(2pi v)))sin(u), -(3.10 + .08B(cos(2pi v)))cos(u), -.51 + .11B(sin(2pi v)))", "#241a14", { fine: [200, 40], ...leather, rough: 0.4 }),
+    part("snow", "Snow", 8, "(2.80v(1 + .018sin(9u) + .012sin(23u + 1))sin(u), -2.80v(1 + .018sin(9u) + .012sin(23u + 1))cos(u), .07 - .17v^14 + .030sin(5v sin(u) + 2)sin(6v cos(u)) + .018sin(17v sin(u) + 1)sin(15v cos(u) + 4))", "#eef1f6", { fine: [220, 160], stuff: "snow", rough: 0.8 }),
+    part("flakes", "Falling snow", 8, "(13(R(i)-.5) + .022(.4+R(5i))sin(u)sin(pi v), 2.5 + 7R(1.7i+.4) + .022(.4+R(5i))cos(u)sin(pi v), 12.5R(2.9i+.7) - .4 + .022(.4+R(5i))cos(pi v))", "#fff8ea", { strands: 160, fine: [8, 6], range: turn, glow: 0.35, rough: 1 }),
   ];
   return {
     look: "studio",
-    bounds: [6.3, 5.4],
-    view: { size: 8.8, z: 7.2, yaw: 10, pitch: 3, zoom: 1 },
+    set: "wall",
+    lens: 21,
+    floor: -0.62,
+    bounds: [6.6, 5.2],
+    view: { size: 11.6, z: 5.05, yaw: 6, pitch: 4, zoom: 1 },
     // where to stand at each step: [size, height, yaw]
-    views: [[2.6, 9.25, 18], [2.2, 9.2, 22], [2.9, 8.9, 20], [3.6, 9.5, 16], [7.4, 6.4, 18], [8.2, 7.3, 14], [9, 4.2, 24], [13.6, 5.6, 14], [8.8, 7.2, 10]],
-    vars: { a: [6, -60, 60, 1], b: [152, 100, 175, 1] },
+    views: [[2.6, 9.25, 16], [2.3, 9.2, 14], [2.9, 8.9, 14], [3.6, 9.4, 12], [7, 6.6, 16], [7.6, 7.2, 12], [8.4, 3.2, 16], [11, 6.2, 4], [11.6, 5.05, 6]],
+    vars: { a: [6, -60, 60, 1], b: [172, 100, 185, 1], s: [1, 0, 1, 0.01] },
     functions: [...functions,
-      "U(v) = .131 + .016(1 - exp(-14v)) + .004sin(9v)",
-      "S(p,v) = (.60 - .21v)(1 + .075sin(15v + 2.6sin(p) + 1.5sin(5v) + 1)*min(1,3v) + .04sin(9v - 3.4cos(p) + 2) + .034sin(34v + 5sin(p+1) + 3sin(6v))min(1,3v) + (.13sin(33v + 2.5cos(p)) + .05sin(21v + 4sin(p)))exp(-((v-.56)/.17)^2)(.6 + .4cos(p-1)))",
-      "J(p,v) = .27max(0,1-(p/1.12)^2) + v(1.5 - .27max(0,1-(p/1.12)^2))",
-      "M(p,v) = -.25max(0,1-(p/1.12)^2) - v(1.5 - .25max(0,1-(p/1.12)^2))"].join("\n"),
+      "Y(p,v) = 1 + .13Z(8v + .8sin(p) + .5)min(1,4v) + .06Z(3p + 7v) + .05Z(15v - 1.2sin(p))",
+      // how thick a sleeve is, with its creases gathered at the elbow
+      "S(p,v) = (.62 - .19v)(1 + .11Z(8v + .8sin(p) + 1)min(1,3v) + .17Z(13v + 1.2sin(p+.5))exp(-((v-.55)/.15)^2)(.5+.5cos(p-.6)) + .05Z(17v - 1.7sin(p)))",
+      "O(p,v) = 1.008W(v)D(p,v)sin(p)",
+      "I(p,v) = -1.008(.8W(v) + (T(v)-.8W(v))(.5+.5cos(p))^2)D(p,v)cos(p)",
+      "J(p,v) = (.34 - .05s)max(0,1-(p/1.1)^2) + v(1.5 - (.34 - .05s)max(0,1-(p/1.1)^2))",
+      "X(p,v) = (.07s - .30)max(0,1-(p/1.1)^2) - v(1.5 + (.07s - .30)max(0,1-(p/1.1)^2))"].join("\n"),
     steps: [
       ["An egg", "A sphere, narrower at the sides. The line $u = 0$ runs down the front."],
-      ["Push it into a face", "$F$ and $C$ add smooth hills and hollows: a nose, eye sockets, cheeks. Each is $G(p,q) = exp(-p^2 - q^2)$ moved to its place."],
-      ["Grow the beard", "One line draws every hair. $i$ is the number of the hair, and $R(q)$ scatters where each one starts."],
-      ["Fold the hat", "Its middle line goes up and falls over, and the ring around it shrinks to nothing."],
-      ["Cut the coat", "$W(v)$ is how wide he is at each height. $D$ adds the folds."],
-      ["Raise a hand", "Move $b$ to bend the elbow. The cuff and glove go with it."],
-      ["Pull on the boots", "The creases near the ankle are a sine that fades as $v$ grows."],
-      ["Fill the sack", "Change the $13u$ in the gathered top to make more pleats, or fewer."],
-      ["Santa", "Let go and wait a moment: the shadows soften. Turn his head with $a$."],
+      ["Make him laugh", "$N$, $C$ and $L$ add smooth hills and hollows to the egg: nose, cheeks, lines. Slide $s$ to raise the smile."],
+      ["Curl the beard", "One line draws every hair. $i$ is the number of the hair, $R(q)$ scatters it, and $A$ winds each lock into a curl."],
+      ["Fold the hat", "Its middle line goes up and falls over. $Z(q)$ makes the folds: a narrow ridge, then a wide valley."],
+      ["Cut the coat", "$W(v)$ is how wide he is at each height. The gold scroll is a circle riding on a wave."],
+      ["Raise a hand", "Move $b$ to bend the elbow. The cuff and mitten go with it."],
+      ["Pull on the boots", "The creases near the ankle fade as $v$ grows."],
+      ["Fill the sack", "A gift, a bear and a train, all from balls, blocks and tubes. The rope is a tube with a twist."],
+      ["Santa", "Let go and wait a moment: the light settles. Turn his head with $a$."],
     ],
     nodes,
   };

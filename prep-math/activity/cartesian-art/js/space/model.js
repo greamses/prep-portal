@@ -172,7 +172,7 @@ export function createModel() {
         const visible = !l.hidden && l.stage <= doc.step && (host ? host.active && host.inside : !isolate);
         return { ...l, at, value, visible };
       });
-      return { patches, labels, vars, nodes, look: doc.look, bounds: doc.bounds, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
+      return { patches, labels, vars, nodes, look: doc.look, bounds: doc.bounds, set: doc.set, floor: doc.floor || 0, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
     } catch (e) {
       return { error: e.message, id, field };
     }
@@ -180,7 +180,8 @@ export function createModel() {
 }
 
 // The projection is shared by the graph paper, Three camera and Canvas rasterizer.
-export function camera(view, width, height) {
+// A lens (degrees from top to bottom) gives perspective; without one, far things are not smaller.
+export function camera(view, width, height, lens = 0) {
   const a = view.yaw * rad,
     b = view.pitch * rad;
   const c = Math.cos(a),
@@ -188,9 +189,12 @@ export function camera(view, width, height) {
     p = Math.cos(b),
     q = Math.sin(b);
   const scale = (Math.min(width, height) * view.zoom) / view.size;
-  return { width, height, scale, right: [c, s, 0], up: [-s * q, c * q, p], eye: [s * p, -c * p, q], z: view.z };
+  const away = lens ? Math.max(9, height / scale / (2 * Math.tan((lens * rad) / 2))) : 0;
+  return { width, height, scale, away, right: [c, s, 0], up: [-s * q, c * q, p], eye: [s * p, -c * p, q], z: view.z };
 }
 export function project(cam, x, y, z) {
   const dot = (v) => v[0] * x + v[1] * y + v[2] * (z - cam.z);
-  return [cam.width / 2 + cam.scale * dot(cam.right), cam.height / 2 - cam.scale * dot(cam.up), dot(cam.eye)];
+  const near = dot(cam.eye);
+  const k = cam.scale * (cam.away ? cam.away / Math.max(0.1, cam.away - near) : 1);
+  return [cam.width / 2 + k * dot(cam.right), cam.height / 2 - k * dot(cam.up), near];
 }
