@@ -190,6 +190,16 @@ export const lightShader = {
     float lamp=smoothstep(.86-soft*.8,.94+soft*.2,dot(d,normalize(vec3(.75,-.45,.48))));
     return c+vec3(1.5,1.42,1.3)*lamp*(1.-.75*rough);
   }
+  // What polished metal sees: a dark studio with a bright ceiling panel and two tall lamps.
+  // Metal has no colour of its own to show, so it needs dark and light things around it.
+  vec3 salon(vec3 d, float rough) {
+    float soft=mix(.05,.55,rough);
+    vec3 c=mix(vec3(.10,.075,.06),vec3(.30,.29,.29),smoothstep(-.5-soft,.35+soft,d.z));
+    c+=vec3(1.25,1.22,1.16)*smoothstep(.62-soft,.72+soft,d.z)*(1.-smoothstep(.90-soft,.99+soft,d.z)*.55);
+    c+=vec3(2.3,2.15,1.9)*smoothstep(.80-soft*.7,.90+soft*.4,dot(d,normalize(vec3(.75,-.45,.48))))*(1.-.6*rough);
+    c+=vec3(.85,.95,1.15)*smoothstep(.84-soft*.7,.93+soft*.4,dot(d,normalize(vec3(-.85,-.30,.36))))*(1.-.5*rough);
+    return c+vec3(.42,.36,.30)*smoothstep(.10+soft*.5,0.,abs(d.z-.12))*(1.-rough);
+  }
   ${film}  vec3 around(float z) { return mix(vec3(.27,.23,.20),vec3(.60,.66,.76),.5+.5*z); }
   // finish: rough, metal, thin, glow. For hair, n runs along the strand.
   vec3 photograph(vec3 pigment, vec3 n, vec3 at, float depth, vec4 finish, int stuff) {
@@ -226,7 +236,8 @@ export const lightShader = {
       c+=body*(around(skyWay.z)*max((dot(n,skyWay)+w)/(1.+w),0.)*sky*2.1+.22*around(n.z))*(1.-.35*finish.z);
     } else c+=body*around(n.z)*open*(1.-.35*finish.z);
     vec3 fresnel=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-nv,5.);
-    c+=room(reflect(-eye,n),rough)*fresnel*mix(open,1.,.25)*(.55+.45*sky)*mix(.75,1.,lit);
+    vec3 back=reflect(-eye,n), seenThere=metal>.5 ? mix(room(back,rough),salon(back,rough),metal) : room(back,rough);
+    c+=seenThere*fresnel*mix(open,1.,.25)*(.55+.45*sky)*mix(.75,1.,lit);
     if (stuff==2||stuff==7) { // the nap of velvet catches light at its edges
       vec3 sheen=stuff==2?mix(base,vec3(.75,.32,.28),.35)*1.1:base*.35;
       c+=sheen*pow(1.-nv,2.6)*(around(n.z)*.55*sky*open+sunColour*.10*lit*max(nl+.3,0.));

@@ -1,6 +1,7 @@
 import { fir } from "./fir.js";
 import { realistic } from "./realistic.js";
 import { butterfly, drum, pineapple, rose, shell } from "./still-life.js";
+import { watch } from "./watch.js";
 
 // Every lesson uses exactly the same editable patches and transforms as a new drawing.
 // Coordinates have z up. Surface angles are radians, pose controls are degrees.
@@ -98,7 +99,7 @@ function freePlot() {
     ],
   };
 }
-export const lessons = { cone: starter, tree: fir, real: realistic, flower, rose, butterfly, shell, pineapple, drum, free: freePlot };
+export const lessons = { cone: starter, tree: fir, real: realistic, flower, rose, butterfly, shell, pineapple, drum, watch, free: freePlot };
 export function lesson(name) {
   const doc = lessons[name]();
   doc.step = doc.steps.length - 1;

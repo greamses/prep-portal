@@ -208,3 +208,25 @@ test("every model holds at both ends of every dial, and the gallery counts its s
     if (steps > 1) assert(wall.includes(`"${steps} steps"`) && new RegExp(`\\["${name}", "\\w+", "${steps} steps"\\]`).test(wall), name);
   }
 });
+
+test("the pocket watch: whole at every moment, geared as its teeth say, and steered by its sliders", () => {
+  const doc = lesson("watch"), model = prepare(doc);
+  assert(!model.error, model.error);
+  assert(model.timed, "run time has something to run");
+  assert.equal(doc.views.length, doc.steps.length);
+  for (const p of model.patches)
+    for (const t of [0, 0.4, 61.3])
+      for (const u of [p.range[0], 0.4, p.range[1]])
+        for (const v of [p.range[2], 0.31, p.range[3]]) assert(sample(p, model.vars, u, v, t, 1).every(Number.isFinite), p.name);
+  // a turning rim stays round, and each pinion goes six times as fast as the wheel that drives it
+  const turned = (id, t) => { const [x, y] = sample(patch(model, id), model.vars, 0, 0.5, t); return Math.atan2(y, x); };
+  const pace = (id) => turned(id, 5) - turned(id, 0);
+  for (const id of ["barrelteeth", "centrerim", "balancerim"]) {
+    const size = (u, t) => Math.hypot(...sample(patch(model, id), model.vars, u, 0.5, t).slice(0, 2));
+    assert(Math.abs(size(0.3, 0.2) - size(1.9, 0.2)) < 1e-9, id + " stays round");
+  }
+  assert(Math.abs(pace("thirdrim") / pace("centrerim") + 6) < 0.05);
+  assert(Math.abs(pace("escapespoke") / pace("thirdrim") + 6) < 0.05);
+  const open = prepare({ ...doc, vars: { ...doc.vars, b: [0, 0, 130, 1] } });
+  assert.notDeepEqual(patch(open, "lidrim").matrices, patch(model, "lidrim").matrices);
+});
