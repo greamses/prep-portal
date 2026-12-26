@@ -47,7 +47,7 @@ export function peacock() {
     part("back", "Back", 4, "(H(v)cos(u), -.5+1.95v, 1.42+.16v+.92H(v)sin(u))", "mix(#1238a0,#2c4a26,C(4(v-.35)))", { fine: [60, 60], rough: 0.5, bump: 0 }),
     part("mantle", "Back feathers", 4,
       "((H(i/4000+.05v)+.006+.03v)cos(2.4i)-(.03-.012i/4000)sin(pi(.08+.92v))^.7*cos(u)sin(2.4i), -.5+1.95(i/4000)+.13v, 1.42+.16i/4000+(.92H(i/4000+.05v)+.006+.03v)sin(2.4i)+(.03-.012i/4000)sin(pi(.08+.92v))^.7*cos(u)cos(2.4i))",
-      "mix(hsv(222-20R(i),.88,.3+.4v),mix(#14422c,#6f7430,v),C(5(i/4000-.36)))", { strands: 4000, fine: [5, 5], rough: 0.4, metal: 0.3, bump: 0 }),
+      "hsv(222-20R(i)-(98+30v)C(5(i/4000-.36)),.88-.25C(5(i/4000-.36)),.3+.4v-.16C(5(i/4000-.36)))", { strands: 4000, fine: [5, 5], rough: 0.4, metal: 0.3, bump: 0 }),
 
     // ── wings, held low ──
     ...[["l", -1], ["r", 1]].flatMap(([id, d]) => [
