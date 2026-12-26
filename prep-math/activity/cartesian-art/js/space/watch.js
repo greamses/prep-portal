@@ -4,8 +4,8 @@ const turn = ["0", "2pi", "0", "1"];
 const gold = "#efbd76", brass = "#dfb672", steel = "#c4c8cf", blued = "#2c4a9c", ruby = "#a01233", ink = "#17171c";
 const GOLD = { metal: 1, rough: 0.2, bump: 0.02 }, BRASS = { metal: 1, rough: 0.3, bump: 0.05 }, STEEL = { metal: 1, rough: 0.24, bump: 0.03 };
 const BLUED = { metal: 0.95, rough: 0.2, bump: 0.02 }, GEM = { rough: 0.05, bump: 0, glow: 0.12 };
-const n4 = (x) => String(+x.toFixed(4)), add = (x) => (x < 0 ? "-" + n4(-x) : "+" + n4(x));
-const part = (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, range: turn, ...more });
+const n4 = (x) => String(+x.toFixed(4)), add = (x) => (!+n4(x) ? "" : x < 0 ? "-" + n4(-x) : "+" + n4(x));
+const part = (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq: eq.replaceAll("+-", "-"), color, range: turn, ...more });
 const group = (id, name, stage, more = {}) => ({ id, name, stage, ...more });
 
 /** A ring with bevelled edges: r from a to b, z from c to d. */
@@ -50,7 +50,7 @@ export function watch() {
   const tick = "J(2t)";
   const put = (...n) => nodes.push(...n);
 
-  put(part("pad", "Leather pad", 0, "((3.72+.10cos(2pi v))cos(u)*min(1,3v), (3.72+.10cos(2pi v))sin(u)*min(1,3v), -.12+.12sin(2pi min(1,max(.25,v))))", "mix(#3b2115,#5a3423,.5+.5sin(3u+2sin(5v)))", { fine: [200, 80], stuff: "leather", rough: 0.6, bump: 1.1 }));
+  put(part("pad", "Leather pad", 0, "((3.72+.10cos(2pi v))cos(u)*min(1,3v), (3.72+.10cos(2pi v))sin(u)*min(1,3v), -.12+.12sin(2pi min(1,max(.25,v))))", "mix(#3b2115,#5a3423,.5+.5sin(1.4x+2sin(1.1y))sin(1.7y+sin(1.2x)))", { fine: [200, 80], stuff: "leather", rough: 0.6, bump: 1.1 }));
   put(part("stitch", "Stitches", 0, "(.055cos(u)sin(pi v), .016sin(u)sin(pi v), .016cos(pi v))", "#d9c39a", { repeat: 150, move: "3.52cos(2pi i/150),3.52sin(2pi i/150),.004", turn: "0,0,2.4i+90", fine: [10, 10], stuff: "cloth", rough: 0.9 }));
 
   put(group("watch", "Pocket watch", 1, { move: "-.1,.42,.02", turn: "0,0,-20" }));
