@@ -14,6 +14,7 @@ import { preloadMath } from "/utils/components/sticky-math.js";
 import { setTip } from "/utils/components/tooltip.js";
 import { mountWheel } from "/utils/components/colour-wheel.js";
 import { HOUSE_INKS } from "/utils/components/colour-pop.js";
+import { dialFor } from "../range-dial.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
@@ -30,6 +31,7 @@ const MATERIAL = { rough: "Rough", metal: "Metal", alpha: "Solid", glow: "Glow",
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const isGroup = (n) => n.eq === undefined;
+const SLIDER_TONES = ["--accent-secondary", "--accent-primary", "--accent-success", "--accent-pink", "--accent-purple"];
 const tidy = (v) => String(Number(Number(v).toFixed(4)));
 
 const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
@@ -378,14 +380,21 @@ async function init(start) {
     const li = node(`<div class="ca-eq-row space-slider" data-param="${k}">
       <button type="button" class="ca-eq-play" data-act="run" aria-label="Play" data-tip="Play">${PLOT.play}</button>
       <div class="ca-eq-main">
-        <div class="space-line"><span data-math="${k} ="></span><span class="space-wide" data-slot="value"></span>${words ? `<span class="space-word">${words}</span>` : ""}</div>
-        <div class="ca-eq-slider"><span data-slot="min"></span><input type="range" class="ca-eq-range-input" aria-label="${words || k}"><span data-slot="max"></span></div>
+        <div class="ca-eq-dialrow">
+          <input type="range" class="ca-eq-range-input" aria-label="${words || k}">
+          <div>
+            ${words ? `<span class="space-word">${words}</span>` : ""}
+            <div class="space-line"><span data-math="${k} ="></span><span class="space-wide" data-slot="value"></span></div>
+            <div class="ca-eq-slider"><span data-slot="min"></span><span data-math="≤ ${k} ≤"></span><span data-slot="max"></span></div>
+          </div>
+        </div>
       </div>
       ${own ? glyph("close", "Delete this slider", 'data-act="drop-slider"', "ca-eq-del") : "<span></span>"}
       <div class="ca-eq-err space-error"></div>
     </div>`);
     setMath(li);
     const input = li.querySelector("input[type=range]");
+    dialFor(input, { label: words ? `${words}, ${k}` : k, tone: SLIDER_TONES[Object.keys(doc.vars).indexOf(k) % SLIDER_TONES.length] });
     const value = mountField(slot(li, "value"), { value: tidy(range[0]), label: `Value of ${k}`, onCommit: (t) => {
       const v = constant(t);
       if (Number.isFinite(v)) { range[1] = Math.min(range[1], v); range[2] = Math.max(range[2], v); range[0] = v; }
@@ -406,7 +415,6 @@ async function init(start) {
       input.max = range[2];
       input.step = range[3];
       input.value = range[0];
-      input.style.setProperty("--p", `${((range[0] - range[1]) / (range[2] - range[1])) * 100}%`);
       value.show(tidy(range[0]));
       ends.forEach((f, i) => f.show(tidy(range[i + 1])));
     };
@@ -563,17 +571,15 @@ async function init(start) {
       setMath(host);
     } else host.append(node("<p>This part mixes its colour in its own way. Choose one of these to replace it.</p>"));
     host.append(wheel);
+    const dials = node('<div class="ca-dials"></div>');
     for (const [k, words] of Object.entries(MATERIAL)) {
-      const now = () => `${Math.round(100 * (n[k] ?? defaults[k]))}%`;
-      const line = node(`<label class="ca-eq-opacity ca-eq-style-row"><span>${words}</span><input type="range" min="0" max="1" step=".01" value="${n[k] ?? defaults[k]}" style="--p:${now()}"><output>${now()}</output></label>`);
-      line.querySelector("input").addEventListener("input", (e) => {
-        n[k] = +e.target.value;
-        e.target.style.setProperty("--p", now());
-        line.querySelector("output").textContent = now();
-        update();
-      });
-      host.append(line);
+      const cell = node(`<div><input type="range" min="0" max="1" step=".01" value="${n[k] ?? defaults[k]}" aria-label="${words}"></div>`);
+      const input = cell.firstElementChild;
+      input.addEventListener("input", () => { n[k] = +input.value; update(); });
+      dialFor(input, { caption: words, tone: SLIDER_TONES[dials.children.length % SLIDER_TONES.length], format: (v) => `${Math.round(100 * v)}%` });
+      dials.append(cell);
     }
+    host.append(dials);
     host.append(node("<p>Relief and Thin show in Realistic detail: the cube key on the right.</p>"));
   }
 

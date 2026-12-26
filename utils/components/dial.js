@@ -13,7 +13,11 @@
                             format: (v) => `${v}`, unit: '', onInput: (v) => {} });
      host.append(d.el);
      d.setRange(min, max, value);    // a new range (the value kept in it)
+     d.setRange(min, max, value, step);
+     d.show(v);                      // read out exactly v, on a step or not
      d.value;                        // what it reads
+   `onChange(v)` is told once, when a turn ends. `wheel: 'focus'` leaves the mouse wheel to the
+   page until the dial has been pressed or tabbed to (for a dial inside a panel that scrolls).
 
    Two to a line in a `.pp-dials` row. The label and the ends are JetBrains Mono
    (the site's body face); the reading is the display face, lit.
@@ -42,9 +46,9 @@ function arc(a0, a1, r) {
   const [x0, y0] = pt(a0, r), [x1, y1] = pt(a1, r);
   return `M${f1(x0)} ${f1(y0)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${f1(x1)} ${f1(y1)}`;
 }
-const decimals = (step) => { const s = String(step); return s.includes('.') ? s.split('.')[1].length : 0; };
+const decimals = (step) => { const [m, e] = String(step).split('e'); return Math.max(0, (m.split('.')[1] || '').length - Number(e || 0)); };
 
-export function createDial({ label, min, max, step = 1, value, format = (v) => String(v), unit = '', tone, onInput }) {
+export function createDial({ label, min, max, step = 1, value, format = (v) => String(v), unit = '', tone, wheel = 'always', onInput, onChange }) {
   ensureCss();
   const id = `ppd${++uid}`;
   const el = document.createElement('div');
@@ -92,7 +96,7 @@ export function createDial({ label, min, max, step = 1, value, format = (v) => S
   const snap = (x) => {
     const k = Math.round((x - lo) / st);
     const out = Math.min(hi, Math.max(lo, lo + k * st));
-    return Number(out.toFixed(decimals(st) + 2));
+    return Number(out.toFixed(Math.min(20, decimals(st) + 2)));
   };
   const angleOf = (x) => START + (SWEEP * (x - lo)) / (hi - lo || 1);
 
@@ -122,7 +126,9 @@ export function createDial({ label, min, max, step = 1, value, format = (v) => S
     const [cx, cy] = pt(a, R - 4);
     const cap = q('.pp-dial__cap');
     cap.setAttribute('cx', f1(cx)); cap.setAttribute('cy', f1(cy));
-    q('.pp-dial__val').textContent = format(v).replace(unit, '').trim();
+    const read = format(v).replace(unit, '').trim();
+    q('.pp-dial__val').textContent = read;
+    el.style.setProperty('--len', Math.max(1, read.length));
     q('.pp-dial__unit').textContent = unit;
     face.setAttribute('aria-valuemin', lo); face.setAttribute('aria-valuemax', hi);
     face.setAttribute('aria-valuenow', v); face.setAttribute('aria-valuetext', format(v));
@@ -137,6 +143,7 @@ export function createDial({ label, min, max, step = 1, value, format = (v) => S
 
   // rolling it: drag round the face (the bottom gap snaps to the nearer end)
   let dragging = false;
+  const ended = () => { if (onChange) onChange(v); };
   const fromPointer = (e) => {
     const r = svg.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * 120 - C, y = ((e.clientY - r.top) / r.height) * 120 - C;
@@ -146,17 +153,24 @@ export function createDial({ label, min, max, step = 1, value, format = (v) => S
     a = Math.min(START + SWEEP, Math.max(START, a));
     set(lo + ((a - START) / SWEEP) * (hi - lo), true);
   };
-  face.addEventListener('pointerdown', (e) => { dragging = true; face.setPointerCapture(e.pointerId); face.classList.add('is-turning'); fromPointer(e); e.preventDefault(); });
+  face.addEventListener('pointerdown', (e) => { dragging = true; face.focus({ preventScroll: true }); face.setPointerCapture(e.pointerId); face.classList.add('is-turning'); fromPointer(e); e.preventDefault(); });
   face.addEventListener('pointermove', (e) => { if (dragging) fromPointer(e); });
-  const stop = () => { dragging = false; face.classList.remove('is-turning'); };
+  const stop = () => { if (dragging) ended(); dragging = false; face.classList.remove('is-turning'); };
   face.addEventListener('pointerup', stop);
   face.addEventListener('pointercancel', stop);
-  face.addEventListener('wheel', (e) => { e.preventDefault(); set(v + (e.deltaY < 0 ? st : -st), true); }, { passive: false });
+  face.addEventListener('wheel', (e) => {
+    if (wheel === 'focus' && document.activeElement !== face) return;
+    e.preventDefault();
+    set(v + (e.deltaY < 0 ? st : -st), true);
+    ended();
+  }, { passive: false });
   face.addEventListener('keydown', (e) => {
     const moves = { ArrowUp: st, ArrowRight: st, ArrowDown: -st, ArrowLeft: -st, PageUp: st * 5, PageDown: -st * 5 };
     if (e.key in moves) { e.preventDefault(); set(v + moves[e.key], true); }
     else if (e.key === 'Home') { e.preventDefault(); set(lo, true); }
     else if (e.key === 'End') { e.preventDefault(); set(hi, true); }
+    else return;
+    ended();
   });
 
   v = snap(v);
@@ -166,6 +180,7 @@ export function createDial({ label, min, max, step = 1, value, format = (v) => S
     el,
     get value() { return v; },
     set value(x) { v = snap(x); paint(); },
-    setRange(nlo, nhi, nv = v) { lo = nlo; hi = nhi; v = snap(nv); drawTicks(); paint(); },
+    show(x) { const nv = Math.min(hi, Math.max(lo, x)); if (nv !== v) { v = nv; paint(); } },
+    setRange(nlo, nhi, nv = v, nst = st) { lo = nlo; hi = nhi; st = nst; v = snap(nv); drawTicks(); paint(); },
   };
 }

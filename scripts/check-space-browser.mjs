@@ -308,8 +308,8 @@ try {
   await page.click("#space-home");
   await page.click('[data-node="head"] [data-act="solo"]');
   assert.equal(await page.locator('[data-node="body"]').count(), 0);
-  await page.locator('[data-param="a"] input[type="range"]').press("End");
-  await page.locator('[data-param="c"] input[type="range"]').press("End");
+  await page.locator('[data-param="a"] .pp-dial__face').press("End");
+  await page.locator('[data-param="c"] .pp-dial__face').press("End");
   await snapshot("head");
   await page.click('[data-node="head"] [data-act="solo"]');
   await quality("2");
@@ -319,9 +319,9 @@ try {
   await page.click('[data-lesson="flower"]');
   const real = (await page.locator(".space-stage").getAttribute("data-engine")) === "webgl";
   assert.equal(await page.locator("#space-quality").getAttribute("data-level"), real ? "3" : "auto");
-  await page.locator('[data-param="n"] input[type="range"]').press("Home");
+  await page.locator('[data-param="n"] .pp-dial__face').press("Home");
   await page.waitForFunction(() => document.querySelector("#space-parts").textContent === "334 parts");
-  await page.locator('[data-param="n"] input[type="range"]').press("End");
+  await page.locator('[data-param="n"] .pp-dial__face').press("End");
   await page.waitForFunction(() => document.querySelector("#space-parts").textContent === "2,078 parts");
   await snapshot("flower");
   await rotate();

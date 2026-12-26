@@ -26,6 +26,7 @@ import { niceStep } from "./scale.js";
 import { preloadMath } from "/utils/components/sticky-math.js";
 import { createBoxMath, mathSpan, richMath, setMath } from "/utils/components/box-math-input.js";
 import { mountField, constant, pretty, plain, keepMinus } from "./math-field.js";
+import { dialFor } from "./range-dial.js";
 
 const KEY = "ca-graph-v1";
 const COLORS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
@@ -206,13 +207,13 @@ function initFills() {
       if (chosen && chosen.color !== fillColor) { remember(); chosen.color = fillColor; fillChanged(); }
     });
   }
-  const op = $("#eq-fillop"), out = $("#eq-fillop-out");
+  const op = $("#eq-fillop");
   let opStart = null;
+  if (op) dialFor(op, { caption: "Fill", format: (v) => `${Math.round(v)}%` });
   op?.addEventListener("pointerdown", () => { opStart = chosen ? JSON.stringify({ fills, chosen: chosen.id }) : null; });
   op?.addEventListener("input", () => {
+    opStart ??= chosen ? JSON.stringify({ fills, chosen: chosen.id }) : null; // turned with keys or the wheel
     fillOpacity = +op.value / 100;
-    op.style.setProperty("--p", `${op.value}%`);
-    if (out) out.textContent = `${op.value}%`;
     if (chosen) { chosen.opacity = fillOpacity; pushFills(); }
   });
   op?.addEventListener("change", () => {
@@ -421,8 +422,7 @@ function paintMoveInputs() {
     if (inp.type === "range") {
       const span = SPAN[key] || 20;
       inp.min = -span; inp.max = span;
-      if (document.activeElement !== inp) inp.value = v;
-      inp.style.setProperty("--p", `${((v + span) / (2 * span)) * 100}%`);
+      inp.value = v;
     } else if (document.activeElement !== inp) inp.value = fmtIn(v);
   });
   $("#eq-movebar")?.querySelectorAll("[data-mkpanel]").forEach((pn) => { pn.hidden = !pn.dataset.mkpanel.split(" ").includes(mkind); });
@@ -640,6 +640,7 @@ function initMove() {
     refresh();
     paintMoveInputs();
   });
+  bar?.querySelectorAll('input[type="range"]').forEach((inp) => dialFor(inp));
   bar?.addEventListener("input", (e) => {
     const inp = e.target.closest("[data-mv]");
     if (!inp) return;
@@ -855,20 +856,23 @@ function paintSlider(r, sub, value) {
   const step = sliderStep(s);
   if (sub.dataset.slider !== "1") {
     sub.dataset.slider = "1";
-    sub.innerHTML = `<div class="ca-eq-slider">
-        <button type="button" class="ca-eq-play" title="Play" aria-label="Play">${ICON.play}</button>
+    sub.innerHTML = `<div class="ca-eq-dialrow">
+      <input type="range" class="ca-eq-range-input" min="${s.min}" max="${s.max}" step="${step}" value="${value}" aria-label="Value" />
+      <div><div class="ca-eq-slider">
         <span data-sl="min"></span>
-        <input type="range" class="ca-eq-range-input" aria-label="Value" />
+        <span class="ca-eq-to">to</span>
         <span data-sl="max"></span>
         <span class="ca-eq-step" data-sl="step" data-tip="Step: how far one move of the slider goes (empty = automatic)"></span>
       </div>
       <div class="ca-eq-slplay">
+        <button type="button" class="ca-eq-play" title="Play" aria-label="Play">${ICON.play}</button>
         <button type="button" class="ca-eq-slbtn" data-slact="mode" aria-label="Play mode"></button>
         <button type="button" class="ca-eq-slbtn ca-eq-slspeed" data-slact="speed" aria-label="Speed"></button>
         <button type="button" class="ca-eq-slbtn" data-slact="stepback" aria-label="One step back" data-tip="One step back">${ICON.stepBack}</button>
         <button type="button" class="ca-eq-slbtn" data-slact="stepfwd" aria-label="One step on" data-tip="One step on">${ICON.stepFwd}</button>
         <button type="button" class="ca-eq-slbtn" data-slact="reset" aria-label="Back to the start value" data-tip="Back to where Play started">${ICON.reset}</button>
-      </div>`;
+      </div></div></div>`;
+    dialFor($(".ca-eq-range-input", sub), { label: `Value of ${(r.src.split("=")[0] || "").trim()}`, tone: DIAL_TONES[rows.filter((q) => q.slider).indexOf(r) % DIAL_TONES.length] });
     sub.limits = {};
     for (const [key, label] of [["min", "Lowest"], ["max", "Highest"], ["step", "Step"]])
       sub.limits[key] = mountField($(`[data-sl="${key}"]`, sub), {
@@ -878,11 +882,10 @@ function paintSlider(r, sub, value) {
   }
   const range = $(".ca-eq-range-input", sub);
   range.min = s.min; range.max = s.max; range.step = step;
-  if (document.activeElement !== range) range.value = value;
+  range.value = value;
   sub.limits.min.show(Number(s.min.toFixed(4)));
   sub.limits.max.show(Number(s.max.toFixed(4)));
   sub.limits.step.show(s.step > 0 ? s.step : "");
-  paintTrack(range);
   // playback mode and speed, shown on their keys
   const MODE = { bounce: ["Back and forth", ICON.bounce], loop: ["Round and round: back to the start each time", ICON.loop], once: ["Once, then stop", ICON.once] };
   const mode = s.mode || "bounce", speed = s.speed || 1;
@@ -909,6 +912,7 @@ function setLimit(r, key, v) {
   save();
 }
 
+const DIAL_TONES = ["--accent-secondary", "--accent-primary", "--accent-success", "--accent-pink", "--accent-purple"];
 /** The slider's step: the one typed, else a tidy twentieth of its range. */
 const sliderStep = (s) => (s.step > 0 ? s.step : niceStep(Math.abs(s.max - s.min) || 1) / 20);
 /** Snap a value onto the slider's steps (counted from its lowest value). */
@@ -916,11 +920,6 @@ const onStep = (s, v) => {
   const st = sliderStep(s);
   return Math.min(s.max, Math.max(s.min, s.min + Math.round((v - s.min) / st) * st));
 };
-
-function paintTrack(range) {
-  const p = ((range.value - range.min) / ((range.max - range.min) || 1)) * 100;
-  range.style.setProperty("--p", `${p}%`);
-}
 
 /** Write a slider's value back into its line, e.g. "a = 2.5". */
 function setSliderValue(r, v) {
@@ -1002,12 +1001,11 @@ function openStyle(r) {
           <svg viewBox="0 0 30 10" aria-hidden="true"><line x1="3" y1="5" x2="27" y2="5" stroke="var(--ink)" stroke-width="${w === "thin" ? 1.4 : w === "thick" ? 4.6 : 2.6}" stroke-linecap="round"/></svg></button>`).join("")}
       ${isPts ? `<button type="button" class="ca-eq-opt ${r.label ? "is-active" : ""}" data-act="label">Label</button>` : ""}
     </div>
-    ${isRegion ? `<label class="ca-eq-style-row ca-eq-opacity" title="How solid the shaded region is">
-      <span>Fill</span>
-      <input type="range" class="ca-eq-op" min="0" max="100" step="5" value="${op}" aria-label="Fill opacity" style="--p:${op}%" />
-      <output>${op}%</output>
-    </label>` : ""}
+    ${isRegion ? `<div class="ca-dials" title="How solid the shaded region is">
+      <input type="range" class="ca-eq-op" min="0" max="100" step="5" value="${op}" aria-label="Fill opacity" />
+    </div>` : ""}
     ${canShape ? `<button type="button" class="ca-soft-btn ca-soft-btn--sm ca-eq-mkshape" data-act="shape" title="Copy this curve onto the grid as a shape you can paint">${ICON.shape}Make a shape</button>` : ""}`;
+  if (isRegion) dialFor($(".ca-eq-op", strip), { caption: "Fill", format: (v) => `${Math.round(v)}%` });
   strip.hidden = false;
 }
 
@@ -1162,13 +1160,9 @@ function wire() {
     if (e.target.classList.contains("ca-eq-op")) {
       const v = +e.target.value;
       r.opacity = v / 100;
-      e.target.style.setProperty("--p", `${v}%`);
-      const out = e.target.parentElement.querySelector("output");
-      if (out) out.textContent = `${v}%`;
       refresh();
       save();
     } else if (e.target.classList.contains("ca-eq-range-input")) {
-      paintTrack(e.target);
       setSliderValue(r, parseFloat(e.target.value));
       save();
     }
