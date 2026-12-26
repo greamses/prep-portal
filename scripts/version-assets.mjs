@@ -151,6 +151,7 @@ const PAGES = [
 }));
 
 const read = (p) => readFileSync(p, 'utf8');
+const text = (p) => read(p).replace(/\r\n/g, '\n'); // the same stamp whichever line endings git gave this copy
 // A page may override the shared list (e.g. a study page with no game infra).
 const sharedFor = (page) => [...(page.shared ?? SHARED), ...page.extra];
 
@@ -158,8 +159,8 @@ function hashFor(page) {
   const h = createHash('sha256');
   const jsDir = join(page.dir, 'js');
   const files = readdirSync(jsDir).filter((f) => f.endsWith('.js')).sort();
-  for (const f of files) h.update(read(join(jsDir, f)));
-  for (const s of sharedFor(page)) h.update(read(join(ROOT, s)));
+  for (const f of files) h.update(text(join(jsDir, f)));
+  for (const s of sharedFor(page)) h.update(text(join(ROOT, s)));
   return h.digest('hex').slice(0, 8);
 }
 
