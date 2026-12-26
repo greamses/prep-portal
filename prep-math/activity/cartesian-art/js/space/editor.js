@@ -216,6 +216,10 @@ async function init(start) {
     for (const k of Object.keys(MODELS)) {
       const data = saved?.docs?.[k];
       if (!data || prepare(data).error) continue;
+      // the first tree, whose outline had no last step, gives way to the one with needles
+      if (k === "tree" && data.nodes.some((n) => n.id === "taper" && n.until == null)) continue;
+      // and the first Real Santa, who had no smile to set, to the one who has
+      if (k === "real" && !data.vars.s) continue;
       // the words of a lesson come from the page, so a saved model never shows old ones
       data.steps = lesson(k).steps;
       data.step = Math.min(data.step, data.steps.length - 1);
