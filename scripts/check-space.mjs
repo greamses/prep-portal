@@ -92,37 +92,29 @@ test("a crowd is drawn more simply so that the picture keeps to its triangles", 
   assert.equal(fine(patch(model, "dome")), 64);
 });
 
-test("head and shoulder pivots, symmetry and curl dependencies", () => {
-  const doc = lesson("santa"),
+test("head and elbow pivots, symmetry and smile dependencies", () => {
+  const doc = lesson("real"),
     first = prepare(doc);
-  const [left, right] = patch(first, "ear").matrices.map((m) => point(m, 0, 0, 0));
-  near(left, [-right[0], right[1], right[2]]);
+  const middle = point(patch(first, "face").matrices[0], 0, 0, 0);
+  const [left, right] = patch(first, "ear").matrices.map((m) => Math.hypot(...point(m, 0, 0, 0).map((v, i) => v - middle[i])));
+  assert(Math.abs(left - right) < 1e-8 && left > 0.1, "ears sit evenly either side of the face");
   doc.vars.a[0] = 55;
   const second = prepare(doc);
-  for (const k of ["ear", "hat", "lock", "chin"])
+  for (const k of ["ear", "hat", "beard", "moustache"])
     assert.notDeepEqual(patch(first, k).matrices, patch(second, k).matrices);
-  for (const k of ["coat", "belt", "mitten", "bag"])
+  for (const k of ["coat", "belt", "rmitten", "lmitten", "bag"])
     assert.deepEqual(patch(first, k).matrices, patch(second, k).matrices);
-  doc.vars.c[0] = 0.14;
+  doc.vars.s[0] = 0;
   const third = prepare(doc);
-  for (const p of second.patches) {
-    const next = patch(third, p.id);
-    assert.equal(p.xyz, next.xyz, "reuse compiled surface");
-    const before = sample(p, second.vars, 0.73, 0.42),
-      after = sample(next, third.vars, 0.73, 0.42);
-    if (p.id === "lock") {
-      assert.notDeepEqual(before, after);
-      assert.equal(p.matrices.length, 11);
-    } else assert.deepEqual(before, after);
-  }
-  doc.vars.b[0] = 0;
+  const shape = (model, id) => [[0.73, 0.42], [0, 0.35], [0.5, 0.45]].map(([u, v]) => sample(patch(model, id), model.vars, u, v));
+  for (const p of second.patches) assert.equal(p.xyz, patch(third, p.id).xyz, "reuse compiled surface");
+  for (const k of ["face", "lip"]) assert.notDeepEqual(shape(second, k), shape(third, k));
+  for (const k of ["coat", "hat", "bag"]) assert.deepEqual(shape(second, k), shape(third, k));
+  doc.vars.b[0] = 110;
   const fourth = prepare(doc);
-  for (const k of ["mitten", "cuff", "sleeve"]) {
-    const a = patch(third, k).matrices,
-      b = patch(fourth, k).matrices;
-    assert.deepEqual(a[0], b[0]);
-    assert.notDeepEqual(a[1], b[1]);
-  }
+  for (const k of ["rmitten", "rcuff"]) assert.notDeepEqual(patch(third, k).matrices, patch(fourth, k).matrices);
+  for (const k of ["lmitten", "lcuff"]) assert.deepEqual(patch(third, k).matrices, patch(fourth, k).matrices);
+  assert.notDeepEqual(shape(third, "rsleeve"), shape(fourth, "rsleeve"));
 });
 
 test("height graphs, scoped calls, gradients, colours and time", () => {
