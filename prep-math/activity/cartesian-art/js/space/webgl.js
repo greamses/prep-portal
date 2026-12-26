@@ -356,6 +356,14 @@ export function webgl(canvas, context) {
   const rest = (ms) => new Promise((r) => setTimeout(r, ms));
   // see-through parts leave no record: they are laid over the lit picture
   const kindsOf = (m, real) => (!real ? ["plain"] : m.userData.part.alpha < 1 ? ["depth", "plain"] : ["depth", "record"]);
+  /** Wait until the chip has finished what it was given, with the page free to answer meanwhile. */
+  async function chipDone() {
+    const fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    context.flush();
+    do await rest(4);
+    while (!gone && !context.isContextLost() && context.getSyncParameter(fence, context.SYNC_STATUS) !== context.SIGNALED);
+    context.deleteSync(fence);
+  }
   async function learn(real, drag, stale) {
     const last = (m) => kindsOf(m, real)[real ? 1 : 0];
     const visible = [...batches.values()].filter((m) => m.visible), total = visible.length;
@@ -390,7 +398,7 @@ export function webgl(canvas, context) {
         mesh.count = count;
         mesh.userData.taught[kind] = true;
         some = true;
-        context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed);
+        await chipDone();
         if (!all) tell();
         await rest(0);
       }
