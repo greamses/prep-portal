@@ -12,3 +12,5 @@
 - **Sound:** phone speakers lose anything under about 150 Hz, so give heartbeats and thuds some higher tone. Leave real silences before scares. Level to about -15 LUFS. Let the main tune come back broken at the end.
 - **Long renders:** containers restart. Skip finished frames, write to a temporary name first, and check that no frame is missing before joining.
 - **Check every few frames of anything that spins.** The seed looked right in stills, then vanished or turned into a blue bubble when it tumbled end-on to the camera. Cause: bending the shape (`q.y += k*x*x`) made far distances too large, so rays jumped through it. Clamp the bend to the size of the object and multiply the distance by a smaller number.
+- **Glow and blur:** sampling bright points in a fixed pattern draws dots around shiny things. Take glow from shrunken copies of the picture, and never average distances at edges.
+- **Outer balls:** wrap each detailed object in a rough ball test. It is faster and stops ghost shapes far from the object.

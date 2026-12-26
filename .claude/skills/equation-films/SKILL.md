@@ -11,7 +11,7 @@ This is a separate renderer. It is not prepportal's own grapher. Say so if someo
 
 ## Order of work
 
-1. **Story first.** Write it as a table: seconds, what we see, caption (under about 8 words, first person works well). Give it one question that the last shot leaves open. Show it to the user before building.
+1. **Story first.** Write it as a table: seconds, what we see, narration (flowing first-person sentences, not fragments). Give it one question that the last shot leaves open. Show it to the user before building.
 2. **Stills.** Draw one picture per shot at 540x960 and look at every one yourself. Fix shapes before motion.
 3. **Approval of the hard thing.** If a shot depends on something people know well (a hand, a face), send a picture of it alone and wait for approval. People forgive an odd rock; they do not forgive an odd hand.
 4. **Motion.** Make each shot a function of time and look at a contact sheet of about 3 moments per shot.
@@ -27,15 +27,21 @@ Run `scripts/setup.sh` on a new machine, then:
 export NODE_PATH=$(npm root -g) LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=llvmpipe
 node scripts/render.js scene.js 540 960 still out 0.5 14 58.3     # pictures at those seconds
 scripts/render_film.sh scene.js 1080 1920 frames 1440 24          # whole film, can be resumed
+python3 scripts/narrate.py lines.json sound.wav captions.json af_nicole music.wav 60   # voice over music
+python3 scripts/captions.py captions.json captions 1080 1920 24 60
 scripts/finish.sh frames captions sound.wav 24 60 film.mp4
 ```
+
+The voice is Kokoro: free and offline, set up as described at the top of `narrate.py`. Let the user hear a few voices before choosing. Changing words, voice or music never needs the pictures drawn again; say so, because people worry about it.
 
 Keep `GALLIUM_DRIVER=llvmpipe`: on a 4-core machine with no graphics card it drew the same picture about 5 times faster than Chromium's default (SwiftShader). `ENGINE=swiftshader` is the fallback if it will not start. On the first frame the shader compiles, which can take over a minute, so judge speed from the second frame.
 
 ## Starting points
 
-- `assets/film/scene.js`: the full engine and the 60-second film "One Minute as a Seed, Part 1". Copy it and change the shots. Keep `start(W,H)`, which returns `t => PNG`.
-- `assets/film/captions.py`, `assets/film/music.py`: captions and the score with sound effects for that film. The times in them must match `cuts` in the scene file.
-- `assets/hand/`: a realistic hand. `node study.js NAME W H rest|reach|flat TURN TILT` (make a folder `st` beside it first) draws it in studio light within seconds. Use the same idea for any hero object: a small shader with only that object makes improving it quick.
+**A new story: start from `assets/starter/scene.js`.** It is a small complete film (a raindrop, 6 seconds, 3 shots) with three marked parts to replace: SHAPES, LOOKS and shots. Read `references/story-to-scenes.md` first; it turns any idea into a story, narration, shots and shapes. `assets/starter/captions.json` shows the form of the words.
 
-Read `references/engine.md` before editing the scene file, and `references/realism.md` when something looks fake.
+**The seed story, or a scene with soil, light shafts, plants, insects or a hand:** `assets/film/` is "One Minute as a Seed, Part 1" in full: `scene.js`, `captions.json` (the spoken lines and their times), `captions.py` (its own titles and counters) and `music.py`. Times must match `cuts` in the scene file.
+
+**A hand:** `assets/hand/`. `node study.js NAME W H rest|reach|flat TURN TILT` (make a folder `st` beside it first) draws it in studio light within seconds. Use the same idea for any hero object: a small shader with only that object makes improving it quick.
+
+Read `references/engine.md` before editing the seed film's scene file, and `references/realism.md` when something looks fake.
