@@ -231,9 +231,9 @@ export function webgl(canvas, context) {
     return lattice.get(key);
   }
   /** Dress every part for one kind of picture. True when a shader had to be made for it. */
-  function wear(kind) {
+  function wear(kind, parts = batches.values()) {
     let made = false;
-    for (const mesh of batches.values()) {
+    for (const mesh of parts) {
       const { looks, own, part } = mesh.userData;
       if (!looks[kind]) {
         made = true;
@@ -273,7 +273,8 @@ export function webgl(canvas, context) {
       const count = p.matrices.length;
       if (!mesh || mesh.userData.room < count) {
         const looks = mesh?.userData.looks || {},
-          taught = mesh?.userData.taught || {};
+          taught = mesh?.userData.taught || {},
+          asked = mesh?.userData.asked || {};
         const own = mesh?.userData.own || {
           ...uniforms,
           limits: { value: new T.Vector4() },
@@ -291,7 +292,7 @@ export function webgl(canvas, context) {
         // room to grow, so that a slider adding copies does not make a new mesh for each one
         const room = 2 ** Math.ceil(Math.log2(count));
         mesh = new T.InstancedMesh(n, undefined, room);
-        mesh.userData = { formulas, room, looks, own, taught };
+        mesh.userData = { formulas, room, looks, own, taught, asked };
         mesh.frustumCulled = false; // positions are generated on the GPU
         batches.set(p.id, mesh);
         scene.add(mesh);
@@ -336,38 +337,70 @@ export function webgl(canvas, context) {
       depthTexture: new T.DepthTexture(w, h, T.UnsignedIntType),
     });
   }
-  function take(target, from, kind) {
+  function take(target, from, kind, parts = [...batches.values()].filter((m) => m.visible)) {
     // a picture cannot be read while it is being taken
     for (const k of ["sunMap", "skyMap", "eyeMap", "colours", "ways", "stuff"]) uniforms[k].value = null;
-    wear(kind);
+    wear(kind, parts);
     renderer.setRenderTarget(target);
     renderer.clear();
     renderer.render(scene, from);
     renderer.setRenderTarget(null);
   }
-  /** The first use of a shader stops the graphics chip while it is built. So each part is drawn
-      once, tiny, into the kind of picture it is for, with a rest for the page after each. */
-  let tiny, gone = false;
-  async function teach(kind, stale) {
-    wear(kind);
-    const todo = [...batches.values()].filter((m) => m.visible && !m.userData.taught[kind]);
-    if (todo.length < 6) return; // too few to notice
-    tiny ||= depthPicture(null, 4, 4, 3);
-    let done = 0;
-    for (const mesh of todo) {
-      canvas.dispatchEvent(new CustomEvent("learning", { detail: Math.round((100 * done++) / todo.length) }));
-      const all = [...batches.values()], seen = all.map((m) => m.visible), count = mesh.count;
-      for (const m of all) m.visible = m === mesh;
-      mesh.count = 1;
-      take(tiny, camera, kind);
-      all.forEach((m, k) => (m.visible = seen[k]));
-      mesh.count = count;
-      mesh.userData.taught[kind] = true;
-      context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed);
-      await new Promise((r) => setTimeout(r));
-      if (gone || stale()) return; // something newer is waiting; what was learned is kept
+  /** The graphics chip builds a part's shader in the background, then stops once more when it is
+      first used. So each part is asked for early, and drawn once, tiny, before it joins the
+      picture: a big model comes together piece by piece and can be turned meanwhile.
+      Answers how many visible parts are still to come. */
+  const tiny = {};
+  const FEW = 6; // too few to notice: waited for, and shown together
+  const WAVE = 8; // asked for at a time, so that the first are not kept waiting by the last
+  const rest = (ms) => new Promise((r) => setTimeout(r, ms));
+  // see-through parts leave no record: they are laid over the lit picture
+  const kindsOf = (m, real) => (!real ? ["plain"] : m.userData.part.alpha < 1 ? ["depth", "plain"] : ["depth", "record"]);
+  async function learn(real, drag, stale) {
+    const last = (m) => kindsOf(m, real)[real ? 1 : 0];
+    const visible = [...batches.values()].filter((m) => m.visible), total = visible.length;
+    const todo = visible.filter((m) => !m.userData.taught[last(m)]);
+    const tell = () => canvas.dispatchEvent(new CustomEvent("learning", { detail: Math.round(100 * (1 - todo.length / total)) }));
+    if (!todo.length) return todo;
+    todo.sort((a, b) => (a.userData.part.strands > 1) - (b.userData.part.strands > 1)); // shapes, then their hair
+    const ask = () => {
+      for (const m of todo.slice(0, WAVE)) for (const kind of kindsOf(m, real)) if (!m.userData.asked[kind]) {
+        m.userData.asked[kind] = true;
+        wear(kind, [m]);
+        renderer.compile(m, camera, scene);
+      }
+    };
+    const built = (m) => m.userData.asked[last(m)] && kindsOf(m, real).every((k) => renderer.properties.get(m.userData.looks[k]).currentProgram?.isReady() ?? true);
+    const all = todo.length <= FEW;
+    if (!all) tell();
+    const until = performance.now() + (drag ? 60 : 700);
+    let some = todo.length < total;
+    while (todo.length) {
+      ask();
+      const k = todo.findIndex(built);
+      if (k < 0) await rest(16);
+      else {
+        const [mesh] = todo.splice(k, 1), kind = last(mesh);
+        const others = [...batches.values()], seen = others.map((m) => m.visible), count = mesh.count;
+        for (const m of others) m.visible = m === mesh;
+        mesh.count = 1;
+        tiny[kind] ||= depthPicture(null, 4, 4, kind === "record" ? 3 : 1);
+        take(tiny[kind], camera, kind, [mesh]);
+        others.forEach((m, n) => (m.visible = seen[n]));
+        mesh.count = count;
+        mesh.userData.taught[kind] = true;
+        some = true;
+        context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed);
+        if (!all) tell();
+        await rest(0);
+      }
+      if (gone || stale()) break; // something newer is waiting; what was learned is kept
+      if (!all && some && performance.now() > until) break;
     }
+    if (!todo.length) tell();
+    return todo;
   }
+  let gone = false;
   const bias = new T.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   /** What a lamp far away in this direction sees. */
   function aim(way, span, z, matrix) {
@@ -402,6 +435,7 @@ export function webgl(canvas, context) {
     take(sunPicture, sunCamera, "depth");
   }
 
+  let lamps, lampsAgain, partial = false; // the lamp's own shaders; whether parts were missing last time
   let resting = null, pileOne, pileAll, soft; // the picture being improved
   const pileSheet = new T.Mesh(sheet.geometry, new T.ShaderMaterial({ ...pileShader, uniforms, depthTest: false, depthWrite: false }));
   pileSheet.frustumCulled = false;
@@ -448,7 +482,7 @@ export function webgl(canvas, context) {
       const solid = [...batches.values()].filter((m) => m.visible);
       for (const m of solid) m.visible = false;
       for (const m of glass) m.visible = true;
-      wear("plain");
+      wear("plain", glass);
       renderer.render(scene, camera);
       for (const m of solid) m.visible = true;
     }
@@ -522,23 +556,25 @@ export function webgl(canvas, context) {
       if (resting && resting.model === model && resting.scenery === scenery) return improve(model, cam, t, set);
       resting = null;
       sync(model, detail, drag);
-      // New shaders are learned in the background: the page stays awake, the last picture stays up.
       look(cam);
-      const jobs = [];
-      for (const kind of real ? ["depth", "record"] : ["plain"]) if (wear(kind)) jobs.push(renderer.compileAsync(scene, camera));
-      if (real && !power.ready) {
-        power.ready = true;
-        jobs.push(renderer.compileAsync(lamp, camera));
-        sheet.material = twice;
-        jobs.push(renderer.compileAsync(lamp, camera));
+      const lampReady = (mat) => {
+        sheet.material = mat;
+        const job = renderer.compileAsync(lamp, camera);
         sheet.material = once;
+        return job;
+      };
+      if (real) lamps ||= lampReady(once); // first in the queue
+      const missing = await learn(real, drag, stale);
+      if (real) {
+        await lamps;
+        if (!missing.length) await (lampsAgain ||= lampReady(twice));
       }
-      if (jobs.length) {
-        await Promise.all(jobs);
-        begun = performance.now();
-      }
-      if (real) await teach("record", stale);
       if (gone || stale()) return true;
+      for (const m of missing) m.visible = false; // not ready yet
+      if (missing.length || partial) sunFor = {};
+      partial = missing.length > 0;
+      if (!real) wear("plain", [...batches.values()].filter((m) => m.visible));
+      begun = performance.now();
       uniforms.t.value = t;
       uniforms.fineGrain.value = detail === 2 && !drag;
       const ratio = drag
@@ -564,6 +600,10 @@ export function webgl(canvas, context) {
           uniforms.flat_.value = false;
         }
         renderer.render(scene, camera);
+      }
+      if (missing.length) {
+        for (const m of missing) m.visible = true;
+        return true;
       }
       if (!real || drag) return false;
       if (!power.proved) {
@@ -607,7 +647,7 @@ export function webgl(canvas, context) {
       sunPicture?.dispose();
       gone = true;
       mist.dispose();
-      for (const x of [eyePicture, soft, tiny, pileOne, pileAll]) x?.dispose();
+      for (const x of [eyePicture, soft, ...Object.values(tiny), pileOne, pileAll]) x?.dispose();
       pileSheet.material.dispose();
       sheet.geometry.dispose();
       once.dispose();

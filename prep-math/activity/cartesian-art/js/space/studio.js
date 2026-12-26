@@ -7,7 +7,7 @@
 export const SUN = [-0.52, -0.62, 0.87];
 
 /** What a part can be made of. The lamp treats each in its own way. */
-export const STUFF = { plain: 0, skin: 1, cloth: 2, leather: 3, hair: 4, metal: 5, eye: 6, burlap: 7 };
+export const STUFF = { plain: 0, skin: 1, cloth: 2, leather: 3, hair: 4, metal: 5, eye: 6, burlap: 7, fleece: 8 };
 
 /** The surface of each stuff, close to. Only its own lines go into a part's shader. */
 export const surfaces = {
@@ -27,6 +27,9 @@ export const surfaces = {
     float weave=.5+.25*sin(z*170.+3.*mist(localPoint*8.))+.25*sin(atan(y,x)*230.);
     pigment*=pow(.55+.5*weave*clamp(1.6-length(fwidth(localPoint))*60.,0.,1.)+.28*mist(localPoint*5.),.45);
     n=grain(n,localPoint,48.,.4);`,
+  fleece: `
+    pigment*=pow(.86+.2*mist(localPoint*13.),.45);
+    n=grain(grain(n,localPoint,9.,.18),localPoint,60.,.35);`,
   hair: "",
   eye: "",
   plain: "\n    n=relief(n,feel.x*(1.-.85*finish.y));",
@@ -208,7 +211,7 @@ export const lightShader = {
       return c+base*(air+vec3(.20,.19,.185)); // pale hair hands light on from strand to strand
     }
     float nl=dot(n,L), nv=max(.02,dot(n,eye)), nh=max(0.,dot(n,H)), hv=max(0.,dot(H,eye));
-    vec3 wrap=stuff==1?vec3(.42,.16,.09):stuff==2?vec3(.12):stuff==7?vec3(.08):vec3(0.);
+    vec3 wrap=stuff==1?vec3(.42,.16,.09):stuff==2?vec3(.12):stuff==7?vec3(.08):stuff==8?vec3(.45,.42,.38):vec3(0.);
     vec3 f0=mix(vec3(stuff==1?.028:.04),base,metal), body=base*(1.-metal);
     vec3 F=f0+(1.-f0)*pow(1.-hv,5.);
     float q=nh*nh*(a*a-1.)+1., D=a*a/(3.14159*q*q), k=.5*a;
