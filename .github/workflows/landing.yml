@@ -102,7 +102,7 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    environment: production
+    environment: landing
     concurrency: { group: landing-publish }
     permissions: { contents: write }
     outputs: { why: "${{ steps.why.outputs.why }}" }
