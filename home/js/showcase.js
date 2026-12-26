@@ -148,8 +148,8 @@ console.log(typeof age);`, file: "types.js", out: 1 }), css: WB_CSS };
 
 /* ── the wall, in bands ──────────────────────────────────────────────────── */
 
-/* The order is the shop window: what stops a visitor comes first, then what a
-   parent pays for, then the rest. */
+/* The order is the shop window: what stops a visitor comes first, then maths
+   and its workbooks, then the rest. */
 export const BANDS = [
   {
     tag: "Start here",
@@ -158,6 +158,28 @@ export const BANDS = [
       { art: "board", title: "PrepBoard", tag: "Explainer", line: "Ask anything: PrepBot talks it through while it draws each step on the board.", href: "/prepbot-board/" },
       { art: "exams", title: "CBT papers", tag: "CBT", line: "Common Entrance, WASSCE, UTME, SAT and IGCSE style, on a clock.", href: "/exam-archive/national/exams/" },
       { art: "tubes", title: "Chemistry Bench", tag: "Reactions", line: "An open bench and a drawer of glassware: set up your own experiment.", href: "/virtual-lab/chemistry-2d/" },
+    ],
+  },
+  {
+    tag: "Maths",
+    cards: [
+      { art: "shop", title: "The Toy Shop", tag: "Money", line: "Fill a basket, then work the bill, the sale and the tax out yourself.", href: "/prep-math/activity/toy-shop/" },
+      { art: "balance", title: "Balance scales", tag: "Algebra", line: "Take the same off both pans and the bag gives itself up.", href: "/prep-math/activity/algebra-workbook/?only=bs-solve&open=1" },
+      { art: "moves", title: "Algebra Moves", tag: "Algebra", line: "Type an equation, then name each move that solves it.", href: "/prep-math/activity/algebra-moves/" },
+      { art: "train", title: "Function machines", tag: "Functions", line: "Put a number on the card and ride it coach by coach.", href: "/prep-math/activity/algebra-workbook/?only=fn-machine&open=1" },
+      { art: "tiles", title: "Completing the square", tag: "Algebra", line: "Lay x² and its strips, then fill the corner that is missing.", href: "/prep-math/activity/algebra-workbook/?only=cs-tiles&open=1" },
+      { art: "graph", title: "Graphs of functions", tag: "Graphs", line: "Tap the points, rule the line, read the rule back off it.", href: "/prep-math/activity/cartesian-art/" },
+      { art: "blocks", title: "Manipulatives", tag: "Number", line: "Blocks, abacuses, tiles and charts on one endless table.", href: "/prep-math/activity/base-blocks/" },
+      { art: "pack", title: "Card Tricks", tag: "Number", line: "A real pack, and six tricks that turn out to be sums.", href: "/prep-math/activity/card-tricks/" },
+    ],
+  },
+  {
+    tag: "Workbooks",
+    cards: [
+      { art: "clock", title: "Maths Workbook", tag: "Number", line: "Place value, sums, remainders, fractions, time, multiplying.", href: "/prep-math/activity/maths-workbook/" },
+      { art: "pattern", title: "Algebra Workbook", tag: "Algebra", line: "Bar models, balance scales, sequences, completing the square.", href: "/prep-math/activity/algebra-workbook/" },
+      { art: "solid", title: "Geometry Workbook", tag: "Geometry", line: "Angles, polygons, Pythagoras, circles, solids and area.", href: "/prep-math/activity/geometry-workbook/" },
+      { art: "pie", title: "Statistics Workbook", tag: "Statistics", line: "Pictograms, bar charts, line graphs, pie charts, scatter.", href: "/prep-math/activity/statistics-workbook/" },
     ],
   },
   {
@@ -184,34 +206,12 @@ export const BANDS = [
     ],
   },
   {
-    tag: "Maths",
-    cards: [
-      { art: "shop", title: "The Toy Shop", tag: "Money", line: "Fill a basket, then work the bill, the sale and the tax out yourself.", href: "/prep-math/activity/toy-shop/" },
-      { art: "balance", title: "Balance scales", tag: "Algebra", line: "Take the same off both pans and the bag gives itself up.", href: "/prep-math/activity/algebra-workbook/?only=bs-solve&open=1" },
-      { art: "moves", title: "Algebra Moves", tag: "Algebra", line: "Type an equation, then name each move that solves it.", href: "/prep-math/activity/algebra-moves/" },
-      { art: "train", title: "Function machines", tag: "Functions", line: "Put a number on the card and ride it coach by coach.", href: "/prep-math/activity/algebra-workbook/?only=fn-machine&open=1" },
-      { art: "tiles", title: "Completing the square", tag: "Algebra", line: "Lay x² and its strips, then fill the corner that is missing.", href: "/prep-math/activity/algebra-workbook/?only=cs-tiles&open=1" },
-      { art: "graph", title: "Graphs of functions", tag: "Graphs", line: "Tap the points, rule the line, read the rule back off it.", href: "/prep-math/activity/cartesian-art/" },
-      { art: "blocks", title: "Manipulatives", tag: "Number", line: "Blocks, abacuses, tiles and charts on one endless table.", href: "/prep-math/activity/base-blocks/" },
-      { art: "pack", title: "Card Tricks", tag: "Number", line: "A real pack, and six tricks that turn out to be sums.", href: "/prep-math/activity/card-tricks/" },
-    ],
-  },
-  {
     tag: "Writing & exams",
     cards: [
       { art: "writing", title: "Writing evaluator", tag: "Essays", line: "Six families of writing, planned in a mnemonic and marked paragraph by paragraph.", href: "/writing/" },
       { art: "theory", title: "Theory practice", tag: "Marked", line: "Write a full answer and have the marks explained, one by one.", href: "/theory-page/" },
       { art: "cards", title: "AI flashcards", tag: "Revision", line: "A deck made from whatever you are revising, and kept.", href: "/flashcards/library.html" },
       { art: "studio", title: "Sentence Studio", tag: "Blocks", line: "Snap words into sentences, sentences into a whole composition.", href: "/writing/blocks/" },
-    ],
-  },
-  {
-    tag: "Workbooks",
-    cards: [
-      { art: "clock", title: "Maths Workbook", tag: "Number", line: "Place value, sums, remainders, fractions, time, multiplying.", href: "/prep-math/activity/maths-workbook/" },
-      { art: "pattern", title: "Algebra Workbook", tag: "Algebra", line: "Bar models, balance scales, sequences, completing the square.", href: "/prep-math/activity/algebra-workbook/" },
-      { art: "solid", title: "Geometry Workbook", tag: "Geometry", line: "Angles, polygons, Pythagoras, circles, solids and area.", href: "/prep-math/activity/geometry-workbook/" },
-      { art: "pie", title: "Statistics Workbook", tag: "Statistics", line: "Pictograms, bar charts, line graphs, pie charts, scatter.", href: "/prep-math/activity/statistics-workbook/" },
     ],
   },
   {

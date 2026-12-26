@@ -2,8 +2,7 @@
  * Join popup: the home page's sign-up card, for visitors who are not signed in.
  *
  * A small receipt: a torn-paper .pp-receipt, a taped sticky-note tag, our own icon, one line and one
- * sticky-note button. It slides up in the lower RIGHT corner, never blocks the page (it hides while the
- * centred "Book a tutor" card, tutor-popup.js, is open), and opens the site's own sign-up form. Closing it keeps
+ * sticky-note button. It slides up in the lower RIGHT corner, never blocks the page, and opens the site's own sign-up form. Closing it keeps
  * it away for a day. Anyone signed in never sees it, and it goes the moment someone signs in.
  */
 import { auth } from "/firebase-init.js";
@@ -28,6 +27,7 @@ function injectStyles() {
   const s = document.createElement("style");
   s.id = "pp-join-styles";
   s.textContent = `
+    .pp-at-foot #pp-join { visibility: hidden; }
     #pp-join { position: fixed; right: 18px; bottom: 18px; z-index: 100000;
       opacity: 0; transform: translateY(14px) scale(.98); pointer-events: none;
       transition: opacity .25s ease, transform .3s cubic-bezier(.16,1,.3,1); }
@@ -90,6 +90,10 @@ function build() {
   /* signed in (in the modal or anywhere): the card has done its job */
   window.addEventListener("pp:login", () => close(false), { once: true });
 }
+
+/* the card steps aside while the foot of the page is on screen: on a phone it lay over the small print there */
+const foot = document.querySelector(".footer-bottom");
+if (foot) new IntersectionObserver(([e]) => document.documentElement.classList.toggle("pp-at-foot", e.isIntersecting)).observe(foot);
 
 /* only for a visitor who is NOT signed in: wait for Firebase to say who is here (a returning account is
    restored a moment after the page loads) before deciding */

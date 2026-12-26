@@ -482,7 +482,7 @@ export function createCoach({ frame, api }) {
   /** The canvas is empty and this is a first visit: offer the walk-through. */
   function welcome() {
     if (seen() || api.cards().length) return;
-    show(`<b>New here?</b> Every move is a tap: tap a number, choose what to do with it, and the next line is written for you.`, {
+    show(`<b>Algebra Moves.</b> Type an equation, then solve it by tapping: tap a number, choose what to do with it, and the next line is written for you.`, {
       buttons: [
         { text: "Show me (30 s)", primary: true, go: startTour },
         { text: "I'll explore", go: () => { hide(); markSeen(); } },

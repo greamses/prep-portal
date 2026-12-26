@@ -97,6 +97,22 @@ export function mountBuilder(cfg) {
       t.setAttribute("aria-selected", String(j === tabAt));
     });
     try { localStorage.setItem(TAB_KEY, String(tabAt)); } catch (_) {}
+    sayPicked();
+  }
+
+  /* The line under the tabs: which chapter this is, and what the paper already
+     holds from the others. A first visit starts with some ticked, and icons
+     with little numbers did not say so. */
+  function sayPicked() {
+    const line = $("wb-picks").querySelector(".wb-picked__words");
+    if (!line) return;
+    const chapters = chaptersOf(), name = (ch) => ch.name.split(" · ").pop();
+    const counts = [...$("wb-picks").querySelectorAll(".wb-picks__flow")].map((p) => p.querySelectorAll('[data-role="on"]:checked').length);
+    const others = chapters.filter((ch, j) => j !== tabAt && counts[j]).map(name);
+    line.innerHTML = "<b></b> <span></span>";
+    line.firstChild.textContent = name(chapters[tabAt]);
+    line.lastChild.textContent = `${counts[tabAt] || "None"} ticked here.` + (others.length ? ` Also on the paper: ${others.join(", ")}.` : "");
+    line.parentElement.querySelector("button").hidden = !counts.some(Boolean);
   }
 
   function countTabs() {
@@ -107,6 +123,7 @@ export function mountBuilder(cfg) {
       const badge = tabs[j] && tabs[j].querySelector(".wb-tab__n");
       if (badge) { badge.textContent = n; badge.hidden = !n; }
     });
+    sayPicked();
   }
 
   function fillPicks(chosen) {
@@ -140,6 +157,15 @@ export function mountBuilder(cfg) {
         bar.appendChild(tab);
       });
       host.appendChild(bar);
+      const said = document.createElement("div");
+      said.className = "wb-picked";
+      said.innerHTML = `<p class="wb-picked__words" aria-live="polite"></p><button type="button" class="pp-sticky pp-sticky--c1 pp-note-btn">Untick all</button>`;
+      said.querySelector("button").addEventListener("click", () => {
+        const on = [...host.querySelectorAll('[data-role="on"]:checked')];
+        on.forEach((box) => { box.checked = false; });
+        on.forEach((box) => box.dispatchEvent(new Event("change", { bubbles: true })));
+      });
+      host.appendChild(said);
     }
     chapters.forEach((ch, j) => {
       const flow = document.createElement("div");
