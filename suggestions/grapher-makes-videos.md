@@ -59,7 +59,7 @@ Daniel's laptop is small. That should not block this, because the frames do not 
 
 ## Done when
 
-- A gallery model with movement (the watch, or the jellyfish once it is merged) saves a 10-second clip
+- A gallery model with movement (the watch or the jellyfish) saves a 10-second clip
   that plays in WhatsApp and TikTok.
 - Making a video does not slow down normal drawing.
 - A cheap phone either finishes the clip or says clearly that it cannot.
