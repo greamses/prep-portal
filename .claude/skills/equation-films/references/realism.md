@@ -11,3 +11,4 @@
 - **Dust** in the light gives scale.
 - **Sound:** phone speakers lose anything under about 150 Hz, so give heartbeats and thuds some higher tone. Leave real silences before scares. Level to about -15 LUFS. Let the main tune come back broken at the end.
 - **Long renders:** containers restart. Skip finished frames, write to a temporary name first, and check that no frame is missing before joining.
+- **Check every few frames of anything that spins.** The seed looked right in stills, then vanished or turned into a blue bubble when it tumbled end-on to the camera. Cause: bending the shape (`q.y += k*x*x`) made far distances too large, so rays jumped through it. Clamp the bend to the size of the object and multiply the distance by a smaller number.

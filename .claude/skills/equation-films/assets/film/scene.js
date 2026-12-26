@@ -35,10 +35,10 @@ const MAP=`uniform sampler2D hn,hf;
 float Hg(vec2 q){vec2 a=abs(q);float m=max(a.x,a.y);if(m<7.4)return texture(hn,q/16.+.5).x;float f=texture(hf,clamp(q/160.+.5,0.,1.)).x;return m<7.9?mix(texture(hn,q/16.+.5).x,f,(m-7.4)*2.):f;}
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
 vec2 bez(vec3 p,vec4 A,vec4 B,vec4 C){vec3 a=A.xyz,b=B.xyz,c=C.xyz;float bt=0.,bd=1e9;vec3 q=a;for(int i=1;i<=7;i++){float t=float(i)/7.;vec3 n=mix(mix(a,b,t),mix(b,c,t),t);vec3 k=n-q,z=p-q;float h=clamp(dot(z,k)/dot(k,k),0.,1.);vec3 e=z-k*h;float d=dot(e,e);if(d<bd){bd=d;bt=(float(i-1)+h)/7.;}q=n;}return vec2(sqrt(bd)-mix(A.w,C.w,bt),bt);}
-vec3 toSeed(vec3 p){vec3 q=(p-sp0)*sR/sP.x;q.y+=.28*q.x*q.x-.06;return q;}
+vec3 toSeed(vec3 p){vec3 q=(p-sp0)*sR/sP.x;float x=clamp(q.x,-.8,.8);q.y+=.28*x*x-.06;return q;}
 float ell(vec3 p,vec3 r){float k=length(p/r),m=length(p/(r*r));return k*(k-1.)/m;}
 float gap(vec3 q){float n=fbm(vec2(q.x*4.,q.z*5.+q.y*2.),4)*.22;float a=atan(q.z,q.y);return abs(q.z*.9+n+.03)-sP.y*.46*smoothstep(.70,.0,abs(q.x-.16))*smoothstep(-.20,.10,q.y);}
-vec2 seedD(vec3 p){vec3 q=toSeed(p);float b=length(q)-1.3;if(b>.5)return vec2(b*sP.x,2.);vec3 r=vec3(.66,.42,.37);float sh=ell(q,r)+.004*fbm(q.xy*18.,3);if(sP.y<.01)return vec2(sh*sP.x*.85,2.);
+vec2 seedD(vec3 p){vec3 q=toSeed(p);float b=length(q)-1.3;if(b>.5)return vec2(b*sP.x,2.);vec3 r=vec3(.66,.42,.37);float sh=ell(q,r)+.004*fbm(q.xy*18.,3);if(sP.y<.01)return vec2(sh*sP.x*.66,2.);
  float o=max(abs(sh+.018)-.018,-gap(q)*.7);float in0=ell(q,r-.045)+.012*smoothstep(.02,.0,abs(q.z+.02));return o<in0?vec2(o*sP.x*.75,2.):vec2(in0*sP.x*.75,3.);}
 float leafD(vec3 p,int i,out vec2 uv){vec3 a=lf[i*2].xyz,b=lf[i*2+1].xyz;float w=lf[i*2+1].w,th=lf[i*2].w;vec3 ax=b-a;float L=length(ax);ax/=L;vec3 sd=normalize(cross(ax,vec3(.03,1.,.05)));vec3 n=cross(sd,ax);vec3 q=p-a;float u=dot(q,ax)/L,v=dot(q,sd),h=dot(q,n);float uc=clamp(u,0.,1.);h+=.25*L*(uc*uc-uc)*1.1-.35*v*v/w;float W=w*pow(max(sin(3.14159*pow(uc,.72)),0.),.62)+.004;uv=vec2(uc,v/W);float e=length(vec2(max(abs(v)-W,0.),(u-uc)*L));return length(vec2(e,h))-th*(1.-.7*smoothstep(.2,1.,abs(v)/W))*smoothstep(1.02,.85,uc)-.006;}
 float caveD(vec3 p){float c=3.1-.035*dot(p.xz,p.xz)-Hg(p.xz*1.0+vec2(3.7,1.9))*1.1-p.y; // a roof of soil, with one crack in it
