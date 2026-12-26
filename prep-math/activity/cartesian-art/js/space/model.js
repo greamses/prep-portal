@@ -94,6 +94,7 @@ export function createModel() {
       let total = 0;
       for (const raw of doc.nodes) {
         const n = { ...defaults, ...raw };
+        const counted = n.strands > 1 || n.repeat !== 1; // its equation may ask which copy it is
         if (doc.step < n.repeatFrom) n.repeat = 1;
         id = n.id;
         field = "repeat";
@@ -142,9 +143,8 @@ export function createModel() {
         nodes.set(id, { matrices, active, inside, copies: n.repeat });
         if (n.eq === undefined) continue;
         field = "eq";
-        const many = n.strands > 1;
         check(Number.isInteger(n.strands) && n.strands > 0 && n.strands <= MOST.strands, `Use 1 to ${MOST.strands} strands.`);
-        const xyz = cached("eq:" + many + n.eq, () => math.surface(n.eq, many));
+        const xyz = cached("eq:" + counted + n.eq, () => math.surface(n.eq, counted));
         field = "range";
         const range = n.range.map((s) => cached("limit:" + s, () => math.bound(s)).run(vars));
         check(

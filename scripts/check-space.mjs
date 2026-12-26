@@ -178,7 +178,7 @@ test("the lifelike Santa: strands differ, stay finite and spare the fallback", (
         for (const v of [p.range[2], 0.31, p.range[3]]) assert(sample(p, model.vars, u, v, 0, i).every(Number.isFinite), p.name);
   const beard = patch(model, "beard");
   assert.notDeepEqual(sample(beard, model.vars, 0, 0.5, 0, 3), sample(beard, model.vars, 0, 0.5, 0, 900));
-  // a part that is not made of strands has no i, and too many strands are refused
+  // a part that stands alone has no i, and too many strands are refused
   const wrong = structuredClone(doc);
   wrong.nodes.find((n) => n.id === "face").eq = "(u, v, i)";
   assert.match(prepare(wrong).error, /Unknown variable/);
@@ -288,6 +288,18 @@ test("the jellyfish: its bell squeezes as time runs, and the sea closes round it
   }
 });
 
+test("a repeated part may ask in its equation which copy it is", () => {
+  const doc = { ...lesson("cone"), step: 0, functions: "", labels: [], view: { size: 8, z: 0, yaw: 0, pitch: 0, zoom: 1 } };
+  const dot = (more) => ({ id: "dot", name: "Dot", stage: 0, range: ["0", "2pi", "0", "1"], color: "hsv(120i, 1, 1)", ...more });
+  const by = (n) => rasterizer()({ doc: { ...doc, nodes: [dot(n)] }, cam: camera(doc.view, 80, 80), detail: 0, time: 0, drag: false }).pixels;
+  const ball = (at) => `(${at}cos(u)sin(pi v), sin(u)sin(pi v), -cos(pi v))`;
+  // the same three balls, placed by the equation and placed by moving
+  const asked = by({ repeat: 3, eq: ball("2.5i - 2.5 + ") }), moved = by({ repeat: 3, eq: ball(""), move: "2.5i - 2.5, 0, 0" });
+  const apart = asked.reduce((n, v, k) => n + (Math.abs(v - moved[k]) > 3), 0);
+  assert(asked.some((v) => v), "they are drawn");
+  assert(apart < asked.length * 0.002, apart + " values differ");
+  assert.match(prepare({ ...doc, nodes: [dot({ eq: ball("i + ") })] }).error, /Unknown variable/);
+});
 test("a video file points at its own frames", async () => {
   const frames = [[1, 2, 3], [4, 5], [6]].map((d, i) => ({ data: Uint8Array.from(d), key: !i }));
   const clip = mp4({ frames, config: { description: Uint8Array.of(1, 100, 0, 40) }, width: 1080, height: 1920, fps: 30 });

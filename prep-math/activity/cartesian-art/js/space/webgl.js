@@ -39,6 +39,7 @@ function shaders(p, kind) {
       // strands of one copy come together; when only some are drawn they are taken evenly
       float i = floor(mod(float(gl_InstanceID),strands)*thinned);
       copy = strands > 1. ? i : floor(float(gl_InstanceID)/each);
+      i = copy;
       param = mix(limits.xz, limits.yw, uv);
       vec2 eps = .0006 * (limits.yw - limits.xz);
       localPoint = surface(param.x,param.y,i);

@@ -160,8 +160,8 @@ export function language(vars, definitions = "") {
     if (n.k !== "tuple" || n.items.length !== count) fail("Enter " + count + " coordinates separated by commas.");
     return n.items.map((item) => scalar(item, allow));
   }
-  // In a part made of strands, i is the number of the strand.
-  function surface(text, strands) {
+  // In a repeated part i is the number of the copy, and in one made of strands the number of the strand.
+  function surface(text, many) {
     // The optional left side is a label. A height graph is the same UV patch.
     const src = text.trim().replace(/^[A-Za-z]+\s*\(\s*u\s*,\s*v\s*\)\s*=\s*/, "");
     if (/^z\s*=/.test(src)) {
@@ -175,7 +175,7 @@ export function language(vars, definitions = "") {
       swap(n);
       return [scalar({ k: "var", name: "u" }, "u"), scalar({ k: "var", name: "v" }, "v"), scalar(n, "uvt")];
     }
-    return tuple(src, 3, strands ? "uvti" : "uvt");
+    return tuple(src, 3, many ? "uvti" : "uvt");
   }
   function colour(text) {
     const src = text.replace(

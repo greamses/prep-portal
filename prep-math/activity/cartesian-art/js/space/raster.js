@@ -80,13 +80,19 @@ export function rasterizer() {
       ]);
       let entry = cache.get(p.id);
       if (entry?.key !== key) {
-        const [a, b, c, d] = p.range,
-          vertices = [];
-        for (let j = 0; j <= ny; j++)
-          for (let i = 0; i <= nx; i++)
-            vertices.push(sample(p, model.vars, a + ((b - a) * i) / nx, c + ((d - c) * j) / ny, time));
+        const [a, b, c, d] = p.range;
+        const trace = (copy) => {
+          const vertices = [];
+          for (let j = 0; j <= ny; j++)
+            for (let i = 0; i <= nx; i++)
+              vertices.push(sample(p, model.vars, a + ((b - a) * i) / nx, c + ((d - c) * j) / ny, time, copy));
+          return vertices;
+        };
+        const vertices = trace(0);
         entry = { key, vertices };
-        if (p.paint.dependencies.has("i")) {
+        // the equation itself asks which copy this is: each has a shape of its own, colours and all
+        if (p.xyz.some((f) => f.dependencies.has("i"))) entry.shapes = Array.from({ length: p.copies }, (_, k) => (k ? trace(k) : vertices));
+        else if (p.paint.dependencies.has("i")) {
           // each copy has a colour of its own; in a crowd on the move, neighbours share one
           entry.stride = drag ? Math.ceil(p.copies / 96) : 1;
           entry.tints = new Float32Array(3 * Math.ceil(p.copies / entry.stride) * vertices.length);
@@ -108,8 +114,9 @@ export function rasterizer() {
       for (const [which, pose] of p.matrices.entries()) {
         const m = product(projection, pose);
         const tint = 3 * Math.floor(which / each / (entry.stride || 1)) * entry.vertices.length;
-        for (let i = 0; i < entry.vertices.length; i++) {
-          const v = entry.vertices[i],
+        const shape = entry.shapes ? entry.shapes[Math.floor(which / each)] : entry.vertices;
+        for (let i = 0; i < shape.length; i++) {
+          const v = shape[i],
             out = (screen[i] ||= new Float64Array(6));
           for (let j = 0; j < 3; j++) {
             const k = 4 * j;

@@ -4,6 +4,7 @@ import { jellyfish } from "./jellyfish.js";
 import { peacock } from "./peacock.js";
 import { butterfly, drum, pineapple, rose, shell } from "./still-life.js";
 import { balloon, clownfish, cupcake, lamp, parasol } from "./carnival.js";
+import { chameleon, ferris, fruit, macaw, tops } from "./fairground.js";
 import { watch } from "./watch.js";
 
 // Every lesson uses exactly the same editable patches and transforms as a new drawing.
@@ -102,7 +103,7 @@ function freePlot() {
     ],
   };
 }
-export const lessons = { cone: starter, tree: fir, real: realistic, flower, rose, butterfly, shell, pineapple, drum, watch, peacock, jellyfish, balloon, cupcake, clownfish, lamp, parasol, free: freePlot };
+export const lessons = { cone: starter, tree: fir, real: realistic, flower, rose, butterfly, shell, pineapple, drum, watch, peacock, jellyfish, balloon, cupcake, clownfish, lamp, parasol, ferris, macaw, chameleon, fruit, tops, free: freePlot };
 export function lesson(name) {
   const doc = lessons[name]();
   doc.step = doc.steps.length - 1;
