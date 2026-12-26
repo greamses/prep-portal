@@ -24,14 +24,14 @@ export function jellyfish() {
     // ── the bell: a thin skin inside, a thicker one outside ──
     part("under", "Inner skin", 1, "(.93B(v,t)cos(u), .93B(v,t)sin(u), .92C(v,t)-.05)", "hsv(h+8-14v,.62,.95)", { ...j, alpha: 0.26, glow: 0.12, fine: [120, 50] }),
     part("bell", "Bell", 1, "(B(v,t)(1+.012cos(32u)v^6)cos(u), B(v,t)(1+.012cos(32u)v^6)sin(u), C(v,t)-.07abs(sin(16u))v^24)",
-      "mix(hsv(h+14-20v,.42+.36v,1),hsv(h-22,.92,.50),E(5cos(16u)-2.6-1.4v)E(5v-1.6)+.55E(8v-7.3))", { ...j, alpha: 0.5, glow: 0.18, fine: [320, 70] }),
+      "hsv(h+14-20v-(36-20v)N(u,v),.42+.36v+(.50-.36v)N(u,v),1-.5N(u,v))", { ...j, alpha: 0.5, glow: 0.18, fine: [320, 70] }),
     part("spots", "Pale spots", 2, "(1.006B(R(i)^.6,t)cos(2.4i)+(.004+.006R(3i)^2)cos(u)sin(pi v), 1.006B(R(i)^.6,t)sin(2.4i)+(.004+.006R(3i)^2)sin(u)sin(pi v), 1.006C(R(i)^.6,t)-(.004+.006R(3i)^2)cos(pi v))",
       "hsv(h+20,.18,1)", { ...j, strands: 1400, fine: [6, 4], alpha: 0.5, glow: 0.25 }),
     part("rim", "Rim", 2, "((B(1,t)+.022cos(2pi v))cos(u), (B(1,t)+.022cos(2pi v))sin(u), C(1,t)-.07abs(sin(16u))+.022sin(2pi v))", "hsv(h-14,.8,.95)", { ...j, alpha: 0.6, glow: 0.25, fine: [320, 10] }),
 
     // ── the frilled arms ──
-    part("arms", "Frilled arms", 3, arm("0"), "mix(hsv(h+10,.16,1),hsv(h-4,.6,1),v*.7+.3abs(u)^3)", { ...j, repeat: 4, repeatFrom: 3, turn: "0,0,90i+20", range: ["-1", "1", "0", "1"], alpha: 0.42, glow: 0.3, fine: [22, 420] }),
-    part("veils", "Inner frills", 3, arm("2"), "mix(hsv(h+16,.10,1),hsv(h,.5,1),v)", { ...j, repeat: 4, repeatFrom: 3, turn: "0,0,90i+65", scale: ".8,.8,.86", range: ["-1", "1", "0", "1"], alpha: 0.4, glow: 0.35, fine: [22, 420] }),
+    part("arms", "Frilled arms", 3, arm("0"), "hsv(h+10-10v-4abs(u)^3,.16+.31v+.13abs(u)^3,1)", { ...j, repeat: 4, repeatFrom: 3, turn: "0,0,90i+20", range: ["-1", "1", "0", "1"], alpha: 0.42, glow: 0.3, fine: [22, 420] }),
+    part("veils", "Inner frills", 3, arm("2"), "hsv(h+16-16v,.10+.40v,1)", { ...j, repeat: 4, repeatFrom: 3, turn: "0,0,90i+65", scale: ".8,.8,.86", range: ["-1", "1", "0", "1"], alpha: 0.4, glow: 0.35, fine: [22, 420] }),
 
     // ── the long stinging threads ──
     part("threads", "Tentacles", 4,
@@ -52,6 +52,7 @@ export function jellyfish() {
       "P(q) = b + (1 - b)(.5 - .5cos(2.2q))^2*.9",
       "B(q,w) = 1.5sin(1.92q)(1 - .30P(w - .25q)q^2)",
       "C(q,w) = (1.02 + .30P(w))cos(1.92q)",
+      "N(q,w) = E(E(5cos(16q) - 2.6 - 1.4w)E(5w - 1.6) + .55E(8w - 7.3))",
       "X(q) = .50q^.35*(1 - q)^.8*(1 + .25sin(9q)) + .02",
     ].join("\n"),
     views: [[9, -1.75, 5], [3.9, 0.35, 8], [3.9, 0.35, 8], [7.6, -1.5, 5], [9, -1.75, 5], [3.9, 0.35, 8], [9, -1.75, 5], [10.5, -1.2, 5]],
