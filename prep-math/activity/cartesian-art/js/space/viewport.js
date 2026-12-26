@@ -125,11 +125,11 @@ export async function viewport(root, start, save, labelEvents) {
   const stage = get(".space-stage"),
     view = get(".space-view"); // wider than the stage by the panel, so its middle is the free part's
   let canvas = get(".space-scene");
+  const pace = { shifting: false, last: 0, timer: 0 }; // a slider on the move
   const quality = get("#space-quality");
-  const LEVELS = [["auto", "Automatic"], ["0", "Light"], ["1", "Standard"], ["2", "High"]];
+  const LEVELS = [["auto", "Automatic"], ["0", "Light"], ["1", "Standard"], ["2", "High"], ["3", "Realistic"]];
   let level = "auto",
     axes = 2, // 2 all, 1 without numbers, 0 none
-    setAxes = 0, // the same three, for a model standing in front of a backdrop
     labelsOn = true;
   const play = get("#space-time"),
     grid = get("#space-grid");
@@ -142,6 +142,7 @@ export async function viewport(root, start, save, labelEvents) {
     if (gl) {
       const { webgl } = await import("./webgl.js");
       renderer = webgl(canvas, gl);
+      canvas.addEventListener("learning", (e) => (get(".space-learning").textContent = `Getting the model ready: ${e.detail}%`));
       gpu = true;
     }
   } catch (e) {
@@ -153,6 +154,7 @@ export async function viewport(root, start, save, labelEvents) {
     canvas = replacement;
     renderer = canvasRenderer(canvas);
   }
+  if (!gpu) LEVELS.pop(); // light and shadow need the graphics chip
   stage.dataset.engine = gpu ? "webgl" : "canvas";
   let model,
     doc,
@@ -175,7 +177,6 @@ export async function viewport(root, start, save, labelEvents) {
     lastDrag = 0,
     rate = 0;
 
-  const shown = () => (model?.set ? setAxes : axes);
   function request() {
     dirty = true;
     if (active && !busy && !frame && model) frame = requestAnimationFrame(draw);
@@ -187,28 +188,32 @@ export async function viewport(root, start, save, labelEvents) {
     const w = view.clientWidth,
       h = view.clientHeight;
     if (!w || !h) return;
-    const cam = camera(doc.view, w, h, gpu ? doc.lens : 0);
-    cam.set = gpu && !!model.set && !setAxes; // the backdrop goes away when the axes are asked for
-    const key = JSON.stringify([cam, shown(), document.documentElement.dataset.theme, fonts]);
+    const cam = camera(doc.view, w, h);
+    const key = JSON.stringify([cam, axes, document.documentElement.dataset.theme, fonts]);
     if (key !== gridKey) {
-      graphPaper(get(".space-paper"), cam, shown() > 0, shown() > 1);
+      graphPaper(get(".space-paper"), cam, axes > 0, axes > 1);
       gridKey = key;
     }
     if (running && last) time += Math.min(0.12, (now - last) / 1000);
     last = now;
     busy = true;
-    let more = false;
+    let again = false;
+    const drawn = model;
+    const waiting = setTimeout(() => stage.classList.add("is-learning"), 350);
     try {
-      more = (await renderer.draw(model, cam, detail, time, drag, doc, isolate)) === true;
+      again = await renderer.draw(model, cam, detail, time, drag || pace.shifting || (running && detail === 3), doc, isolate, () => model !== drawn);
     } catch (error) {
       console.error(error);
       get("#space-status").textContent = "The picture stopped. Go back to 2D and open 3D again.";
       running = false;
       return;
     } finally {
+      clearTimeout(waiting);
+      stage.classList.remove("is-learning");
+      get(".space-learning").textContent = "Getting the model ready";
       busy = false;
     }
-    labels.paint(model, cam, !drag, labelsOn);
+    labels.paint(model, cam, !drag && !pace.shifting, labelsOn);
     load ||= Math.round(performance.now() - start);
     stage.dataset.frames = String(++frames);
     if (drag) {
@@ -217,6 +222,7 @@ export async function viewport(root, start, save, labelEvents) {
         if (samples.length > 30) samples.shift();
         const ms = samples.reduce((a, b) => a + b, 0) / samples.length;
         rate = Math.round(1000 / ms);
+        if (level === "3" && samples.length >= 18 && renderer.pace?.(ms)) samples = [];
         if (level === "auto" && samples.length >= 18) {
           const next = Math.min(2, Math.max(0, detail + (ms > 44 ? -1 : ms < 24 ? 1 : 0)));
           if (next !== detail) {
@@ -228,8 +234,8 @@ export async function viewport(root, start, save, labelEvents) {
       lastDrag = now;
     } else lastDrag = 0;
     // for the checks (scripts/check-space-browser.mjs); a learner has no use for it
-    stage.dataset.info = `${gpu ? "WebGL 2" : "Canvas"} · level ${detail} · ${load} ms load${rate ? ` · ${rate} fps` : ""}`;
-    if (running || dirty || more) request();
+    stage.dataset.info = `${gpu ? "WebGL 2" : "Canvas"} · level ${detail}${level === "3" ? " power " + renderer.power : ""} · ${load} ms load${rate ? ` · ${rate} fps` : ""}`;
+    if (running || dirty || again === true) request();
   }
   function motion() {
     drag = true;
@@ -284,9 +290,9 @@ export async function viewport(root, start, save, labelEvents) {
   get("#space-in").onclick = () => zoom(1.2);
   get("#space-out").onclick = () => zoom(1 / 1.2);
   function paintKeys() {
-    grid.dataset.axes = shown();
-    grid.classList.toggle("is-active", shown() > 0);
-    setTip(grid, ["Axes: hidden", "Axes: no numbers", "Axes and numbers"][shown()], "left");
+    grid.dataset.axes = axes;
+    grid.classList.toggle("is-active", axes > 0);
+    setTip(grid, ["Axes: hidden", "Axes: no numbers", "Axes and numbers"][axes], "left");
     grid.setAttribute("aria-label", grid.dataset.tip);
     tags.classList.toggle("is-active", labelsOn);
     tags.setAttribute("aria-pressed", String(labelsOn));
@@ -295,8 +301,7 @@ export async function viewport(root, start, save, labelEvents) {
     quality.setAttribute("aria-label", quality.dataset.tip);
   }
   grid.onclick = () => {
-    if (model?.set) setAxes = (setAxes + 2) % 3;
-    else axes = (axes + 2) % 3;
+    axes = (axes + 2) % 3;
     paintKeys();
     request();
   };
@@ -306,13 +311,22 @@ export async function viewport(root, start, save, labelEvents) {
     request();
   };
   quality.onclick = () => {
-    level = LEVELS[(LEVELS.findIndex(([k]) => k === level) + 1) % LEVELS.length][0];
-    detail = Number(level) || 0;
-    samples = [];
-    rate = 0;
-    paintKeys();
+    // each model remembers its own
+    doc.view.detail = LEVELS[(LEVELS.findIndex(([k]) => k === level) + 1) % LEVELS.length][0];
+    setLevel();
+    save();
     request();
   };
+  function setLevel() {
+    const next = LEVELS.some(([k]) => k === doc.view.detail) ? doc.view.detail : "auto";
+    if (next !== level) {
+      level = next;
+      detail = Number(level) || 0;
+      samples = [];
+      rate = 0;
+    }
+    paintKeys();
+  }
   paintKeys();
   function animate(on) {
     running = on;
@@ -334,16 +348,28 @@ export async function viewport(root, start, save, labelEvents) {
   const theme = new MutationObserver(request);
   theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   return {
-    set(next, data, selection) {
+    /** playing: a slider is running by itself, so more is coming however late this frame is. */
+    set(next, data, selection, playing = false) {
       if (doc?.view !== data.view) {
         rate = 0;
         samples = [];
         if (level === "auto") detail = 0;
       }
+      // a big or a lifelike model is drawn lightly while a slider runs, and in full when it stops
+      const now = performance.now();
+      if (model && model !== next && (playing || now - pace.last < (pace.shifting ? 700 : 250)) && doc?.view === data.view && (level === "3" || next.parts > 600)) {
+        pace.shifting = true;
+        clearTimeout(pace.timer);
+        pace.timer = setTimeout(() => {
+          pace.shifting = false;
+          request();
+        }, playing ? 700 : 260);
+      }
+      pace.last = now;
       model = next;
       doc = data;
+      setLevel();
       isolate = selection;
-      paintKeys();
       play.hidden = !model.timed;
       if (!model.timed) animate(false);
       request();

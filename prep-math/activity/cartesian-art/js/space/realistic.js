@@ -3,7 +3,7 @@
    number of the strand and R(q) turns that number into a scatter that looks random but never changes.
    u = 0 faces the front (-y). Lengths: he is ten units tall. */
 const all = ["-pi", "pi", "0", "1"], turn = ["0", "2pi", "0", "1"];
-const red = "#6a0d14", velvet = "#5c0810", cream = "#f3eadb", leatherBrown = "#32251d", brass = "#8a6a35", gold = "#d2a044", rope = "#866b47", wood = "#b98247";
+const red = "#a00e18", velvet = "#940a14", cream = "#f3eadb", leatherBrown = "#32251d", brass = "#8a6a35", gold = "#d2a044", rope = "#866b47", wood = "#b98247";
 const hairColour = "mix(#b9a584, #fff9ee, .30 + .45R(.7K(i)+.2) + .25R(3.7i))";
 const wool = "mix(#d6cab6, #fffbf2, .25 + .55R(2.3i) + .3v)";
 const ball = "(sin(u) sin(pi v), -cos(u) sin(pi v), -cos(pi v))";
@@ -12,7 +12,7 @@ const group = (id, name, stage, more) => ({ id, name, stage, ...more });
 const part = (id, name, stage, eq, color, more) => ({ id, name, stage, eq, color, range: all, ...more });
 const cloth = { stuff: "cloth", rough: 0.92 }, leather = { stuff: "leather", rough: 0.46 }, metal = { stuff: "metal", metal: 1, rough: 0.3 }, fleece = { stuff: "fleece", rough: 1 };
 const hair = (strands, segments = 14) => ({ stuff: "hair", strands, fine: [3, segments], range: turn, rough: 0.5 });
-const fur = (strands) => ({ ...hair(strands, 7), stuff: "fur" });
+const fur = (strands) => hair(strands, 7);
 
 const ring = (a, b, k, h = k) => `((${a} + ${k}cos(2pi v))sin(u), -(${b} + ${k}cos(2pi v))cos(u), ${h}sin(2pi v))`;
 /** Fur standing on a ring of radii a and b, whose tube is k thick and h tall: fine, dense, lying in soft tufts. */
@@ -61,7 +61,7 @@ export function realistic() {
   // Arms follow measured people: shoulder to elbow .186 of his height, elbow to wrist .146. The hands go
   // with his head, which is on the large side: held to the face, one reaches from the chin to the hairline.
   const end = ["1.65 + 1.3sin(b*pi/180)", "-1.10 - 1.3cos(b*pi/180)"];
-  const nodes = [
+  const parts = [
     group("head", "Head", 0, { move: "0,-.28,9.26", turn: "0,3,a", scale: ".75,.75,.75" }),
     part("egg", "Plain head", 0, "(.76sin(u)sin(pi v), -.90cos(u)sin(pi v), -1.05cos(pi v))", "#dc9f80", { ...head, until: 0, stuff: "skin", rough: 0.5 }),
     part("face", "Face", 1, "(.76sin(u)sin(pi v)(1 + .17exp(-((v-.32)/.15)^2) + .25C(u,pi(v-.5))), -.90cos(u)sin(pi v) - N(u,pi(v-.5)) - C(u,pi(v-.5)) - L(u,pi(v-.5)) + .34max(0,cos(u))/(1+exp(min(60,9M(u,pi(v-.5))))), -1.05cos(pi v))",
@@ -183,12 +183,12 @@ export function realistic() {
     part("bearnose", "Nose", 7, ball, "#1b100b", { parent: "teddy", move: "0,-.42,-.03", scale: ".055,.04,.04", rough: 0.25 }),
     part("beareye", "Eyes", 7, ball, "#0b0705", { parent: "teddy", repeat: 2, move: ".28i-.14,-.32,.07", scale: ".038,.03,.038", rough: 0.08 }),
     group("train", "Wooden train", 7, { parent: "sack", move: "-.72,-.50,4.38", turn: "6,8,10" }),
-    part("boiler", "Boiler", 7, "(.44(2v-1), -.17cos(u)(1 + .06exp(-(16v-8)^2)), .17sin(u) + .10)", wood, { parent: "train", stuff: "wood", rough: 0.45 }),
-    part("front", "Front", 7, ball, wood, { parent: "train", move: "-.44,0,.10", scale: ".05,.17,.17", stuff: "wood", rough: 0.4 }),
-    part("cab", "Cab", 7, block, wood, { parent: "train", move: ".50,0,.22", scale: ".20,.22,.30", stuff: "wood", rough: 0.45 }),
-    part("roof", "Roof", 7, block, "#7c2a1d", { parent: "train", move: ".50,0,.55", scale: ".27,.28,.045", stuff: "wood", rough: 0.4 }),
-    part("chimney", "Chimney", 7, "((.055 + .05v^5 + .02exp(-(9v)^2))sin(u), -(.055 + .05v^5 + .02exp(-(9v)^2))cos(u), .25 + .34v)", wood, { parent: "train", move: "-.28,0,0", stuff: "wood", rough: 0.4 }),
-    part("wheel", "Wheels", 7, "(.15sin(u)B(sin(pi v)), -.04cos(pi v), .15cos(u)B(sin(pi v)))", "#6b3d1f", { parent: "train", repeat: 3, move: "-.34+.34i,-.22,-.09", stuff: "wood", rough: 0.4 }),
+    part("boiler", "Boiler", 7, "(.44(2v-1), -.17cos(u)(1 + .06exp(-(16v-8)^2)), .17sin(u) + .10)", wood, { parent: "train", bump: 0.25, rough: 0.45 }),
+    part("front", "Front", 7, ball, wood, { parent: "train", move: "-.44,0,.10", scale: ".05,.17,.17", bump: 0.25, rough: 0.4 }),
+    part("cab", "Cab", 7, block, wood, { parent: "train", move: ".50,0,.22", scale: ".20,.22,.30", bump: 0.25, rough: 0.45 }),
+    part("roof", "Roof", 7, block, "#7c2a1d", { parent: "train", move: ".50,0,.55", scale: ".27,.28,.045", bump: 0.25, rough: 0.4 }),
+    part("chimney", "Chimney", 7, "((.055 + .05v^5 + .02exp(-(9v)^2))sin(u), -(.055 + .05v^5 + .02exp(-(9v)^2))cos(u), .25 + .34v)", wood, { parent: "train", move: "-.28,0,0", bump: 0.25, rough: 0.4 }),
+    part("wheel", "Wheels", 7, "(.15sin(u)B(sin(pi v)), -.04cos(pi v), .15cos(u)B(sin(pi v)))", "#6b3d1f", { parent: "train", repeat: 3, move: "-.34+.34i,-.22,-.09", bump: 0.25, rough: 0.4 }),
     group("bell", "Bell", 7, { move: "-1.62,-1.12,4.92", turn: "10,-18,0", scale: "1.2,1.2,1.2" }),
     part("bellcup", "Brass bell", 7, "((.07 + .16min(1,2.6v)^.6 + .14v^5 + .012exp(-((v-.8)/.03)^2))sin(u), -(.07 + .16min(1,2.6v)^.6 + .14v^5 + .012exp(-((v-.8)/.03)^2))cos(u), -.52v)", brass, { parent: "bell", fine: [90, 70], ...metal, rough: 0.22 }),
     part("clapper", "Clapper", 7, ball, brass, { parent: "bell", move: "0,0,-.55", scale: ".08,.08,.08", ...metal }),
@@ -197,18 +197,15 @@ export function realistic() {
 
     part("plinth", "Base", 8, "((2.95 + .10B(cos(2pi v)) - .16floor(1.5 + .9sin(2pi v)))sin(u), -(2.95 + .10B(cos(2pi v)) - .16floor(1.5 + .9sin(2pi v)))cos(u), -.33 + .30B(sin(2pi v)))".replace(/ - \.16floor\(1\.5 \+ \.9sin\(2pi v\)\)/g, " - .20max(0,sin(2pi v))^.35"), "#2c211a", { move: "0,0,-.6", fine: [200, 60], ...leather, rough: 0.4 }),
     part("foot2", "Lower step", 8, "((3.10 + .08B(cos(2pi v)))sin(u), -(3.10 + .08B(cos(2pi v)))cos(u), -.51 + .11B(sin(2pi v)))", "#241a14", { move: "0,0,-.6", fine: [200, 40], ...leather, rough: 0.4 }),
-    part("snow", "Snow", 8, "(2.80v(1 + .018sin(9u) + .012sin(23u + 1))sin(u), -2.80v(1 + .018sin(9u) + .012sin(23u + 1))cos(u), .07 - .17v^14 + .030sin(5v sin(u) + 2)sin(6v cos(u)) + .018sin(17v sin(u) + 1)sin(15v cos(u) + 4))", "#eef1f6", { move: "0,0,-.6", fine: [220, 160], stuff: "snow", rough: 0.8 }),
+    part("snow", "Snow", 8, "(2.80v(1 + .018sin(9u) + .012sin(23u + 1))sin(u), -2.80v(1 + .018sin(9u) + .012sin(23u + 1))cos(u), .07 - .17v^14 + .030sin(5v sin(u) + 2)sin(6v cos(u)) + .018sin(17v sin(u) + 1)sin(15v cos(u) + 4))", "#eef1f6", { move: "0,0,-.6", fine: [220, 160], bump: 0.5, rough: 0.8 }),
     part("flakes", "Falling snow", 8, "(13(R(i)-.5) + .022(.4+R(5i))sin(u)sin(pi v), 2.5 + 7R(1.7i+.4) + .022(.4+R(5i))cos(u)sin(pi v), 12.5R(2.9i+.7) - .4 + .022(.4+R(5i))cos(pi v))", "#fff8ea", { strands: 110, fine: [8, 6], range: turn, glow: 0.12, rough: 1 }),
   ];
+  // everything stands on the ground: the base's underside is at z = 0
+  const nodes = [group("santa", "Santa", 0, { move: "0,0,1.22" }), ...parts.map((n) => (n.parent ? n : { ...n, parent: "santa" }))];
   return {
-    look: "studio",
-    set: "wall",
-    lens: 21,
-    floor: -1.22,
-    bounds: [6.6, 5.2],
-    view: { size: 11.4, z: 4.85, yaw: 6, pitch: 4, zoom: 1 },
+    view: { size: 11.4, z: 6.07, yaw: 6, pitch: 4, zoom: 1, detail: "3" },
     // where to stand at each step: [size, height, yaw]
-    views: [[2.6, 9.25, 16], [2.3, 9.2, 14], [2.9, 8.9, 14], [3.6, 9.4, 12], [7, 6.6, 16], [7.6, 7.2, 12], [8.8, 2.9, 16], [11.2, 5.9, 4], [11.4, 4.85, 6]],
+    views: [[2.6, 10.47, 16], [2.3, 10.42, 14], [2.9, 10.12, 14], [3.6, 10.62, 12], [7, 7.82, 16], [7.6, 8.42, 12], [8.8, 4.12, 16], [11.2, 7.12, 4], [11.4, 6.07, 6]],
     vars: { a: [10, -60, 60, 1], b: [172, 100, 185, 1], s: [1, 0, 1, 0.01] },
     functions: [...functions,
       "Y(p,v) = 1 + .13Z(8v + .8sin(p) + .5)min(1,4v) + .06Z(3p + 7v) + .05Z(15v - 1.2sin(p))",

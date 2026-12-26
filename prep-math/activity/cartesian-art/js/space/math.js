@@ -138,7 +138,7 @@ export function language(vars, definitions = "") {
     }
     return tuple(src, 3, strands ? "uvti" : "uvt");
   }
-  function colour(text, strands) {
+  function colour(text) {
     const src = text.replace(
       /#([\da-f]{6})\b/gi,
       (_, hex) =>
@@ -153,7 +153,7 @@ export function language(vars, definitions = "") {
       if (depth > 5 || n.k !== "call" || !colourNames.includes(n.name) || n.args.length !== 3)
         fail("Use one colour, a blend of two, or three channels.");
       const mix = n.name === "mix" || n.name === "gradient";
-      const args = n.args.map((a, i) => (mix && i < 2 ? build(a, depth + 1) : scalar(a, strands ? "xyzuvti" : "xyzuvt")));
+      const args = n.args.map((a, i) => (mix && i < 2 ? build(a, depth + 1) : scalar(a, "xyzuvti")));
       const name = mix ? "blend" : n.name;
       return {
         code: name + "(" + args.map((x) => x.code).join(",") + ")",

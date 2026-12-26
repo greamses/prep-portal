@@ -14,6 +14,15 @@ Open **Cartesian Art → Graph → 3D**. The 3D graph opens inside the studio, w
 - The keys along the top add a surface, slider, function or group, open the keypad, explain what can be typed, and put a model back.
 - The keys down the right zoom, return to the first view, hide the axes, set the detail, run time when a colour or surface uses t, and go fullscreen.
 
+## Large and lifelike models
+
+- A model may hold up to 16,384 parts (it was 256) and a part up to 8,192 copies (it was 32). The panel shows the count.
+- **Copies** takes a number or a formula of the sliders, such as $n$ or $n/2$, so a slider can take a model from 256 parts to thousands. A colour may use $i$, so each copy can have its own.
+- **Sunflower** is the example: up to 2,000 seeds placed by the golden angle, petals, sepals, stem and leaves, every one a formula.
+- **Realistic** is a new stop on the Detail key: soft shadows, darkened creases, reflections, and two new material sliders, Relief and Thin (light coming through).
+- It fits itself to the machine. It starts light, times the graphics chip, and climbs while there is time to spare. Turning the model or running a slider uses a lighter picture; the full one returns at rest. Without a graphics chip the plain picture is used and Realistic is not offered.
+- Measured on an Intel UHD 600 laptop chip with 2,078 parts: about 45 to 50 frames a second turning, about 30 while the seed slider runs. With no graphics chip: about 35 turning, 10 while that slider runs. No strong gaming machine or real phone has been tried.
+
 The renderer uses the Graph parser and local Three.js. It generates GLSL from validated operations, reuses instanced meshes and changes slider uniforms without rebuilding shaders. Normals follow the deformed surface. Lighting includes a stylised reflection and High adds grain and a projected ground shadow at rest. Canvas samples geometry and colours in a worker with simplified depth and lighting. Numeric domain checks sample nine positions at time zero and can miss singularities between samples or later in an animation.
 
 ## Browser checks

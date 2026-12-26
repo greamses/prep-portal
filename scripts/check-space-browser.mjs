@@ -11,6 +11,7 @@ const fallback = process.argv.includes("--canvas");
 const phone = process.argv.includes("--phone");
 const hardware = process.argv.includes("--hardware");
 const full = process.argv.includes("--full");
+const lifelike = process.argv.includes("--real"); // Real Santa, alone: he takes a while to load
 // Chrome's software driver can create a debug.log in its working directory.
 process.chdir(tmpdir());
 const browser = await chromium.launch({
@@ -99,6 +100,7 @@ try {
   const open = async (id, pane) => page.click(`[data-node="${id}"] > [data-act="${pane}"]`);
   async function snapshot(name) {
     await wait(320);
+    await page.waitForFunction(() => !document.querySelector(".space-stage.is-learning"), null, { timeout: 30000 });
     assert.equal(await page.locator("#space-status").textContent(), "");
     console.log(name, await stats());
     if (process.env.SPACE_SHOTS)
@@ -129,6 +131,40 @@ try {
         return info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
       }),
     );
+  if (lifelike) {
+    // Real Santa: the page stays awake while he loads, the resting picture improves, and he turns
+    await page.evaluate(() => {
+      window.longest = 0;
+      let last = performance.now();
+      setInterval(() => {
+        const now = performance.now();
+        window.longest = Math.max(window.longest, now - last);
+        last = now;
+      }, 20);
+    });
+    const before = await frames(), begun = Date.now();
+    await page.click('[data-lesson="real"]');
+    await page.waitForFunction((n) => +document.querySelector(".space-stage").dataset.frames > n, before, { timeout: 45000 });
+    const longest = await page.evaluate(() => Math.round(window.longest));
+    console.log(`Real Santa after ${Date.now() - begun} ms, page away for ${longest} ms at most`);
+    if (hardware) assert(longest < 3000, "the page froze while Real Santa loaded");
+    if (!fallback) assert.match(await page.locator("#space-parts").textContent(), /71 parts, 71,540 strands/);
+    await wait(7000);
+    await snapshot("real");
+    const rested = await frames();
+    await wait(600);
+    assert.equal(await frames(), rested, "the resting picture never settled");
+    await page.click('[data-step="1"]');
+    await wait(5000);
+    await open("face", "paint");
+    assert.equal(await page.locator('[data-node="face"] .space-body .space-wide').count(), 2, "both blends of the face can be edited");
+    await snapshot("real-face");
+    assert.equal(await page.locator("#ca-space").getAttribute("data-error"), "");
+    assert.deepEqual(errors, []);
+    console.log("PASS Real Santa", fallback ? "Canvas" : "WebGL");
+    await browser.close();
+    process.exit(0);
+  }
   await snapshot("cone");
   const idle = await frames();
   await wait(250);
@@ -161,7 +197,7 @@ try {
       p.patches.forEach((one, i) => {
         const two = q.patches[i];
         const values = (x, m) => [...x.matrices.flat(), ...[0.1, 0.45, 0.9].flatMap((f) =>
-          sample(x, m.vars, x.range[0] + f * (x.range[1] - x.range[0]), x.range[2] + f * (x.range[3] - x.range[2])))];
+          sample(x, m.vars, x.range[0] + f * (x.range[1] - x.range[0]), x.range[2] + f * (x.range[3] - x.range[2]), 0, 5))];
         const v = values(two, q);
         if (values(one, p).some((n, k) => !(Math.abs(n - v[k]) < 1e-6))) wrong.push(name + "/" + one.id + " changed");
       });
@@ -242,6 +278,7 @@ try {
       return { count, ms: Math.round((end - start) / count), fps: ((1000 * count) / (end - start)).toFixed(1) };
     });
     assert(sample.count > 0);
+    if (hardware) assert(+sample.fps > 12, "turning is too slow: " + sample.fps + " fps");
     await wait(450);
     console.log("rotation", sample, await stats());
   };
@@ -278,6 +315,16 @@ try {
   await quality("2");
   await snapshot("high");
   await rotate();
+  // hundreds of parts, copies driven by a slider, and the lifelike picture where there is a chip for it
+  await page.click('[data-lesson="flower"]');
+  const real = (await page.locator(".space-stage").getAttribute("data-engine")) === "webgl";
+  assert.equal(await page.locator("#space-quality").getAttribute("data-level"), real ? "3" : "auto");
+  await page.locator('[data-param="n"] input[type="range"]').press("Home");
+  await page.waitForFunction(() => document.querySelector("#space-parts").textContent === "334 parts");
+  await page.locator('[data-param="n"] input[type="range"]').press("End");
+  await page.waitForFunction(() => document.querySelector("#space-parts").textContent === "2,078 parts");
+  await snapshot("flower");
+  await rotate();
   await page.click('[data-lesson="free"]');
   await quality("1");
   await snapshot("wave");
@@ -289,7 +336,7 @@ try {
   await custom.locator('.space-body [data-act="place"]').click();
   await custom.locator("select").selectOption({ index: 1 });
   const copies = page.locator("[data-node]").last().locator(".space-body .bxm-input").last();
-  await type(copies, "33");
+  await type(copies, "9000");
   await page.waitForSelector(".space-error:not(:empty)");
   await type(copies, "2");
   await page.waitForSelector(".space-error:not(:empty)", { state: "detached" }).catch(() => {});

@@ -461,13 +461,19 @@ export function createEditor({ relations = false } = {}) {
       texts.forEach((t, k) => { if (it.blocks[k] && t !== "?" && t !== "") { const items = sub(t); it.blocks[k].items.push(...items); adopt(items, it.blocks[k]); } });
       return it;
     };
+    const CALL = new RegExp(`^(sqrt|cbrt|${NAMES.join("|")})\\(`);
     /** One factor after a slash or a ^ : a bracket, a number, a letter, with its own powers. */
     const factorAt = (i) => {
-      let items = [], k = i;
+      let items = [], k = i, call;
       if (s[k] === "(") {
         const e = closeAt(s, k);
         if (e < 0) return { items: [], next: i };
         items = sub(s.slice(k + 1, e));
+        k = e + 1;
+      } else if ((call = CALL.exec(s.slice(k))) && closeAt(s, k + call[0].length - 1) > 0) {
+        // 1/sqrt(n) and x/sin(x): the whole call stands below the line, not its first letter
+        const e = closeAt(s, k + call[0].length - 1);
+        items = sub(s.slice(k, e + 1));
         k = e + 1;
       } else {
         const m = /^(-?[0-9.]+|-?[A-Za-zͰ-Ͽ])/.exec(s.slice(k));

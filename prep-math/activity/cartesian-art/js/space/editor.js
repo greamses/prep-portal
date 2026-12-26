@@ -17,15 +17,16 @@ import { HOUSE_INKS } from "/utils/components/colour-pop.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
-const MODELS = { cone: "Cone", tree: "Tree", santa: "Santa", real: "Real Santa", free: "My graph" };
+const MODELS = { cone: "Cone", tree: "Tree", santa: "Santa", real: "Real Santa", flower: "Sunflower", free: "My graph" };
 const SLIDER_WORDS = {
   cone: { r: "Radius", h: "Height" },
   tree: { b: "Reach" },
   santa: { a: "Head", b: "Wave", c: "Curl" },
   real: { a: "Head", b: "Elbow", s: "Smile" },
+  flower: { n: "Seeds", a: "Angle", b: "Bloom" },
   free: {},
 };
-const MATERIAL = { rough: "Rough", metal: "Metal", alpha: "Solid", glow: "Glow" };
+const MATERIAL = { rough: "Rough", metal: "Metal", alpha: "Solid", glow: "Glow", bump: "Relief", thin: "Thin" };
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const isGroup = (n) => n.eq === undefined;
@@ -80,6 +81,7 @@ function layout(root) {
   root.innerHTML = `
     <div class="space-stage">
       <div class="space-view">
+        <p class="space-learning">Getting the model ready</p>
         <canvas class="space-paper" aria-hidden="true"></canvas>
         <canvas class="space-scene" tabindex="0" role="img" aria-label="3D graph. Drag or use the arrow keys to turn it. Pinch, scroll or press plus and minus to zoom."></canvas>
       </div>
@@ -120,6 +122,7 @@ function layout(root) {
           .join("")}</div>
         <div class="space-help" id="space-help" hidden></div>
         <div class="space-guide" id="space-guide"></div>
+        <p class="space-total" id="space-parts"></p>
         <p class="ca-eq-err" id="space-status" role="status"></p>
         <div class="ca-eq-list" id="space-list"></div>
       </div>
@@ -253,7 +256,12 @@ async function init(start) {
     model = next;
     valid[current] = structuredClone(doc);
     for (const p of model.patches) row(p.id)?.querySelector(".ca-eq-dot")?.style.setProperty("--c", p.swatch);
-    viewer.set(model, { ...valid[current], view: doc.view }, isolate);
+    for (const [id, { copies }] of model.nodes) {
+      const count = row(id)?.querySelector(".space-count");
+      if (count) count.textContent = copies > 1 ? "×" + copies : "";
+    }
+    get("#space-parts").textContent = `${model.parts.toLocaleString("en")} ${model.parts === 1 ? "part" : "parts"}${model.strands ? `, ${model.strands.toLocaleString("en")} strands` : ""}`;
+    viewer.set(model, { ...valid[current], view: doc.view }, isolate, playing.size > 0);
     if (keep) { record(); save(); }
   }
 
@@ -438,7 +446,7 @@ async function init(start) {
       ${open ? '<div class="space-body"></div>' : ""}
       <div class="ca-eq-err space-error"></div>
     </div>`);
-    if (repeat > 1) li.querySelector(".space-count").textContent = "×" + repeat;
+    li.querySelector(".space-count").textContent = repeat > 1 ? "×" + repeat : "";
     if (open) paintBody(n, li.querySelector(".space-body"));
     const patch = model?.patches.find((p) => p.id === n.id);
     if (patch) li.querySelector(".ca-eq-dot")?.style.setProperty("--c", patch.swatch);
@@ -502,20 +510,22 @@ async function init(start) {
     bar.addEventListener("click", (e) => {
       const b = e.target.closest("[data-mode]");
       if (!b || b.dataset.mode === c.mode) return;
-      c = forms.convertColour(b.dataset.mode, c.a || swatch());
+      c = forms.convertColour(b.dataset.mode, typeof c.a === "string" ? c.a : swatch());
       put();
       paintBody(n, host);
     });
     host.append(bar);
     const wheel = node('<div class="space-wheel" hidden></div>');
-    const ink = (which, label) => {
-      const b = node(`<button type="button" class="ca-eq-col" style="--c:${c[which]}" aria-label="${label}" data-tip="${label}"></button>`);
+    let inks = 0;
+    const ink = (which, label, of = c) => {
+      const key = String(inks++);
+      const b = node(`<button type="button" class="ca-eq-col" style="--c:${of[which]}" aria-label="${label}" data-tip="${label}"></button>`);
       b.addEventListener("click", () => {
-        const same = wheel.dataset.for === which && !wheel.hidden;
+        const same = wheel.dataset.for === key && !wheel.hidden;
         wheel.replaceChildren();
         wheel.hidden = same;
-        wheel.dataset.for = which;
-        if (!same) mountWheel(wheel, { value: c[which], inks: HOUSE_INKS, onChange: (hex) => { c[which] = hex; b.style.setProperty("--c", hex); put(); } });
+        wheel.dataset.for = key;
+        if (!same) mountWheel(wheel, { value: of[which], inks: HOUSE_INKS, onChange: (hex) => { of[which] = hex; b.style.setProperty("--c", hex); put(); } });
       });
       return b;
     };
@@ -529,11 +539,21 @@ async function init(start) {
       }
       host.append(line);
     } else if (c.mode === "blend") {
-      const line = node('<div class="space-line"></div>');
-      const amount = node('<span class="space-wide"></span>');
-      line.append(ink("a", "From this colour"), node('<span class="space-word">to</span>'), ink("b", "To this colour"), node('<span class="space-word">by</span>'), amount);
-      host.append(line);
-      field(amount, c.amount, "How far along the blend, 0 to 1", (t) => { c.amount = t; n.color = forms.writeColour(c); });
+      // A blend of blends comes apart into numbered lines; an outer one names the inner by its number.
+      let made = 0;
+      const lay = (one) => {
+        const [from, to] = ["a", "b"].map((k) => (typeof one[k] === "string" ? 0 : lay(one[k])));
+        const end = (k, number, label) => (number ? node(`<span class="space-word">blend ${number}</span>`) : ink(k, label, one));
+        const line = node('<div class="space-line"></div>');
+        const amount = node('<span class="space-wide"></span>');
+        made++;
+        if (one !== c || made > 1) line.append(node(`<span class="space-word">${made}.</span>`));
+        line.append(end("a", from, "From this colour"), node('<span class="space-word">to</span>'), end("b", to, "To this colour"), node('<span class="space-word">by</span>'), amount);
+        host.append(line);
+        field(amount, one.amount, "How far along the blend, 0 to 1", (t) => { one.amount = t; n.color = forms.writeColour(c); });
+        return made;
+      };
+      lay(c);
     } else if (c.parts) {
       [...c.mode].forEach((k, i) => {
         const line = node(`<div class="space-line"><span data-math="${k.toUpperCase()} ="></span><span class="space-wide" data-slot="f"></span></div>`);
@@ -554,6 +574,7 @@ async function init(start) {
       });
       host.append(line);
     }
+    host.append(node("<p>Relief and Thin show in Realistic detail: the cube key on the right.</p>"));
   }
 
   function placePane(n, host) {
@@ -573,8 +594,9 @@ async function init(start) {
         .map((g) => `<option value="${esc(g.id)}" ${g.id === n.parent ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select></label>` : ""}</div>`);
     if (single) slot(line, "copies").append(mathSpan("1"));
     else field(slot(line, "copies"), n.repeat ?? 1, "Copies", (t) => {
-      n.repeat = constant(t);
-      row(n.id).querySelector(".space-count").textContent = n.repeat > 1 ? "×" + n.repeat : "";
+      // a plain number is kept as one; anything else is a formula of the sliders
+      const v = constant(t);
+      n.repeat = Number.isNaN(v) ? t : v;
     });
     line.querySelector("select")?.addEventListener("change", (e) => { n.parent = e.target.value; draw(); });
     host.append(line);
@@ -583,7 +605,7 @@ async function init(start) {
       field(slot(many, "strands"), n.strands, "Strands", (t) => { n.strands = constant(t); });
       host.append(many, richMath(document.createElement("p"), "In the equation, $i$ is the number of the strand."));
     }
-    if ((n.repeat ?? 1) > 1 && !single) host.append(richMath(document.createElement("p"), "$i$ is the copy number: $0, 1, 2$ and so on."));
+    if ((n.repeat ?? 1) !== 1 && !single) host.append(richMath(document.createElement("p"), "$i$ is the copy number: $0, 1, 2$ and so on. The copies can come from a slider: type its letter."));
     setMath(host);
   }
 
@@ -708,7 +730,7 @@ async function init(start) {
       // folded away inside a group (when one group is on show, the ones round it do not count)
       const around = isolate ? chain.slice(0, chain.indexOf(isolate) + 1) : chain;
       if (n.id !== isolate && around.some((id) => !openGroups.has(id))) continue;
-      rows.push(nodeRow(n, chain.length, doc.step < n.repeatFrom ? 1 : n.repeat || 1));
+      rows.push(nodeRow(n, chain.length, model?.nodes.get(n.id)?.copies || 1));
     }
     rows.push(...(doc.labels || []).filter((l) => (l.stage || 0) <= doc.step).map(labelRow));
     rows.push(...fnLines().map(fnRow));

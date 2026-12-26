@@ -11,6 +11,8 @@ export const defaults = {
   alpha: 1,
   glow: 0,
   strands: 1, // the same surface drawn this many times, told apart by i in its equation
+  bump: 0.12, // fine relief on the surface, and
+  thin: 0, // how much light comes through it: both are for the Realistic picture
 };
 
 export const labelDefaults = {
@@ -18,8 +20,12 @@ export const labelDefaults = {
   dx: 0, dy: -34, size: "m", color: "#2d70b3", leader: true, behind: false,
 };
 
+/** What one model may hold. Every copy of a part is drawn in one go, so this can be generous. */
+export const MOST = { copies: 8192, parts: 16384, strands: 40000 };
+
 const rad = Math.PI / 180;
-const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0],
+  ground = [identity];
 export const point = (m, x, y, z) => [0, 4, 8].map((j) => m[j] * x + m[j + 1] * y + m[j + 2] * z + m[j + 3]);
 
 // Affine matrices, in rows. A child's origin is its pivot in the parent's frame.
@@ -61,10 +67,11 @@ export function sample(patch, vars, u, v, t = 0, i = 0) {
 
 export function createModel() {
   let key, math;
-  const cache = new Map();
+  const cache = new Map(),
+    posed = new Map(); // part id → its last set of poses, kept while nothing they use changes
   function cached(k, build) {
     if (!cache.has(k)) {
-      if (cache.size >= 256) cache.delete(cache.keys().next().value);
+      if (cache.size >= 2048) cache.delete(cache.keys().next().value);
       cache.set(k, build());
     }
     return cache.get(k);
@@ -79,6 +86,7 @@ export function createModel() {
       if (key !== next) {
         math = language(vars, doc.functions);
         cache.clear();
+        posed.clear();
         key = next;
       }
       const nodes = new Map(),
@@ -89,19 +97,30 @@ export function createModel() {
         if (doc.step < n.repeatFrom) n.repeat = 1;
         id = n.id;
         field = "repeat";
-        const parent = n.parent ? nodes.get(n.parent) : { matrices: [identity], active: true, inside: !isolate };
+        const parent = n.parent ? nodes.get(n.parent) : { matrices: ground, active: true, inside: !isolate };
         check(parent && !nodes.has(id), "Choose an earlier group.");
-        check(Number.isInteger(n.repeat) && n.repeat > 0 && n.repeat <= 32, "Use 1 to 32 copies.");
+        // a number, or a formula of the sliders: the model then grows and thins as one is moved
+        if (typeof n.repeat === "string") {
+          const text = n.repeat;
+          n.repeat = Math.floor(cached("limit:" + text, () => math.bound(text)).run(vars) + 1e-9);
+        }
+        check(Number.isInteger(n.repeat) && n.repeat > 0 && n.repeat <= MOST.copies, `Use 1 to ${MOST.copies} copies.`);
         const count = parent.matrices.length * n.repeat;
         total += count;
-        check(total <= 256, "Keep the whole model within 256 parts.");
+        check(total <= MOST.parts, `Keep the whole model within ${MOST.parts} parts.`);
         const rows = ["move", "turn", "scale"].map((k) => {
           field = k;
           return cached("vector:" + n[k], () => math.vector(n[k]));
         });
-        const matrices = [];
-        for (let i = 0; i < n.repeat; i++) {
-          const [move, turn, scale] = rows.map((fs) => fs.map((f) => f.run({ ...vars, i })));
+        const uses = new Set(rows.flat().flatMap((f) => [...f.dependencies]));
+        const recipe = JSON.stringify([n.move, n.turn, n.scale, n.repeat, [...uses].map((k) => vars[k])]);
+        const old = posed.get(id);
+        const same = old?.recipe === recipe && old.parent === parent.matrices;
+        const matrices = same ? old.matrices : [];
+        const env = { ...vars };
+        for (let i = 0; i < n.repeat && !same; i++) {
+          env.i = i;
+          const [move, turn, scale] = rows.map((fs) => fs.map((f) => f.run(env)));
           field = "scale";
           check(
             scale.every((v) => Math.abs(v) >= 0.0001),
@@ -117,13 +136,14 @@ export function createModel() {
             matrices.push(matrix);
           }
         }
+        posed.set(id, { recipe, parent: parent.matrices, matrices });
         const active = parent.active && !n.hidden && n.stage <= doc.step && (n.until == null || doc.step <= n.until);
         const inside = parent.inside || id === isolate;
-        nodes.set(id, { matrices, active, inside });
+        nodes.set(id, { matrices, active, inside, copies: n.repeat });
         if (n.eq === undefined) continue;
         field = "eq";
         const many = n.strands > 1;
-        check(Number.isInteger(n.strands) && n.strands > 0 && n.strands <= 12000, "Use 1 to 12000 strands.");
+        check(Number.isInteger(n.strands) && n.strands > 0 && n.strands <= MOST.strands, `Use 1 to ${MOST.strands} strands.`);
         const xyz = cached("eq:" + many + n.eq, () => math.surface(n.eq, many));
         field = "range";
         const range = n.range.map((s) => cached("limit:" + s, () => math.bound(s)).run(vars));
@@ -132,9 +152,9 @@ export function createModel() {
           "Each range must increase from a finite lower to an upper bound.",
         );
         field = "color";
-        const paint = cached("color:" + many + n.color, () => math.colour(n.color, many));
+        const paint = cached("color:" + n.color, () => math.colour(n.color));
         const deps = [...new Set([...xyz, paint].flatMap((f) => [...f.dependencies]))];
-        const patch = { ...n, range, xyz, paint, deps, matrices, visible: active && inside };
+        const patch = { ...n, range, xyz, paint, deps, matrices, copies: n.repeat, visible: active && inside };
         // Check centre, corners and edge midpoints before replacing a valid mesh.
         // This catches common domain mistakes without sampling a whole grid here.
         for (const u of [range[0], range[1], (range[0] + range[1]) / 2]) {
@@ -172,7 +192,9 @@ export function createModel() {
         const visible = !l.hidden && l.stage <= doc.step && (host ? host.active && host.inside : !isolate);
         return { ...l, at, value, visible };
       });
-      return { patches, labels, vars, nodes, look: doc.look, bounds: doc.bounds, set: doc.set, floor: doc.floor || 0, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
+      const parts = patches.reduce((sum, p) => sum + (p.visible ? p.matrices.length : 0), 0);
+      const strands = patches.reduce((sum, p) => sum + (p.visible && p.strands > 1 ? p.strands * p.matrices.length : 0), 0);
+      return { patches, parts, strands, labels, vars, nodes, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
     } catch (e) {
       return { error: e.message, id, field };
     }
@@ -180,8 +202,7 @@ export function createModel() {
 }
 
 // The projection is shared by the graph paper, Three camera and Canvas rasterizer.
-// A lens (degrees from top to bottom) gives perspective; without one, far things are not smaller.
-export function camera(view, width, height, lens = 0) {
+export function camera(view, width, height) {
   const a = view.yaw * rad,
     b = view.pitch * rad;
   const c = Math.cos(a),
@@ -189,12 +210,17 @@ export function camera(view, width, height, lens = 0) {
     p = Math.cos(b),
     q = Math.sin(b);
   const scale = (Math.min(width, height) * view.zoom) / view.size;
-  const away = lens ? Math.max(9, height / scale / (2 * Math.tan((lens * rad) / 2))) : 0;
-  return { width, height, scale, away, right: [c, s, 0], up: [-s * q, c * q, p], eye: [s * p, -c * p, q], z: view.z };
+  return { width, height, scale, size: view.size, right: [c, s, 0], up: [-s * q, c * q, p], eye: [s * p, -c * p, q], z: view.z };
 }
 export function project(cam, x, y, z) {
   const dot = (v) => v[0] * x + v[1] * y + v[2] * (z - cam.z);
-  const near = dot(cam.eye);
-  const k = cam.scale * (cam.away ? cam.away / Math.max(0.1, cam.away - near) : 1);
-  return [cam.width / 2 + k * dot(cam.right), cam.height / 2 - k * dot(cam.up), near];
+  return [cam.width / 2 + cam.scale * dot(cam.right), cam.height / 2 - cam.scale * dot(cam.up), dot(cam.eye)];
+}
+
+/** How finely to draw each part so that the whole picture stays within a number of triangles.
+    A part that stands alone keeps its smooth outline; a part of a crowd gives some up. */
+export function fineness(model, alone, crowd, triangles) {
+  const many = model.patches.reduce((sum, p) => sum + (p.visible && p.strands === 1 && !p.fine && p.matrices.length >= 4 ? p.matrices.length : 0), 0);
+  const share = Math.max(4, 2 * Math.floor(Math.sqrt(triangles / Math.max(1, many)) / 2));
+  return (p) => (p.matrices.length >= 4 ? Math.min(crowd, share) : alone);
 }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { language } from "../prep-math/activity/cartesian-art/js/space/math.js";
-import { createModel, camera, point, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
+import { createModel, camera, fineness, MOST, point, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
 import { lesson, lessons } from "../prep-math/activity/cartesian-art/js/space/lessons.js";
 import { rasterizer } from "../prep-math/activity/cartesian-art/js/space/raster.js";
 
@@ -53,11 +53,43 @@ test("bounded nested repetition, isolation, and visibility", () => {
   assert.equal(patch(model, "fan").matrices.length, 60);
   tree.nodes.find((n) => n.id === "tiers").hidden = true;
   assert(!patch(prepare(tree), "fan").visible);
-  tree.nodes.find((n) => n.id === "fan").repeat = 33;
+  const fan = tree.nodes.find((n) => n.id === "fan");
+  fan.repeat = MOST.copies + 1;
   assert.equal(prepare(tree).field, "repeat");
-  tree.nodes.find((n) => n.id === "fan").repeat = 32;
+  fan.repeat = MOST.copies;
   tree.nodes.find((n) => n.id === "tiers").repeat = 8;
-  assert.match(prepare(tree).error, /256/);
+  assert.match(prepare(tree).error, new RegExp(MOST.parts));
+});
+
+test("copies from a slider, a colour for each copy, and poses kept while unchanged", () => {
+  const doc = lesson("flower");
+  for (const [n, copies] of [[256, 256], [700.6, 700], [2000, 2000]]) {
+    doc.vars.n[0] = n;
+    const model = prepare(doc);
+    assert.equal(patch(model, "seed").matrices.length, copies);
+    assert(model.parts > copies);
+  }
+  const before = prepare(doc);
+  doc.vars.b[0] += 5; // opens the petals: the seeds have not moved
+  const after = prepare(doc);
+  assert.equal(patch(after, "seed").matrices, patch(before, "seed").matrices);
+  assert.notEqual(patch(after, "petal").matrices, patch(before, "petal").matrices);
+  const p = patch(after, "seed");
+  assert.notDeepEqual(sample(p, after.vars, 1, 0.5, 0, 0), sample(p, after.vars, 1, 0.5, 0, 1500));
+  doc.nodes.find((n) => n.id === "seed").repeat = "0n";
+  assert.equal(prepare(doc).field, "repeat");
+  doc.nodes.find((n) => n.id === "seed").repeat = "q";
+  assert.match(prepare(doc).error, /Unknown variable/);
+});
+
+test("a crowd is drawn more simply so that the picture keeps to its triangles", () => {
+  const doc = lesson("flower");
+  doc.vars.n[0] = 2000;
+  const model = prepare(doc),
+    fine = fineness(model, 64, 28, 60000);
+  const total = model.patches.filter((p) => p.matrices.length >= 4).reduce((sum, p) => sum + p.matrices.length * fine(p) ** 2, 0);
+  assert(total <= 60000, total);
+  assert.equal(fine(patch(model, "dome")), 64);
 });
 
 test("head and shoulder pivots, symmetry and curl dependencies", () => {
@@ -144,7 +176,7 @@ test("fallback raster handles moving cameras and hidden surfaces", () => {
 test("the lifelike Santa: strands differ, stay finite and spare the fallback", () => {
   const doc = lesson("real"), model = prepare(doc);
   assert(!model.error, model.error);
-  assert.equal(model.look, "studio");
+  assert.equal(doc.view.detail, "3");
   assert.equal(doc.views.length, doc.steps.length);
   for (const p of model.patches)
     for (const i of p.strands > 1 ? [0, 1, Math.min(777, p.strands - 1), p.strands - 1] : [0])
@@ -157,8 +189,8 @@ test("the lifelike Santa: strands differ, stay finite and spare the fallback", (
   wrong.nodes.find((n) => n.id === "face").eq = "(u, v, i)";
   assert.match(prepare(wrong).error, /Unknown variable/);
   const many = structuredClone(doc);
-  many.nodes.find((n) => n.id === "beard").strands = 50000;
-  assert.match(prepare(many).error, /12000/);
+  many.nodes.find((n) => n.id === "beard").strands = MOST.strands + 1;
+  assert.match(prepare(many).error, new RegExp(MOST.strands));
   const frame = rasterizer()({ doc, cam: camera(doc.view, 160, 200), detail: 0, time: 0, drag: false });
   assert(frame.pixels.some(Boolean));
 });
