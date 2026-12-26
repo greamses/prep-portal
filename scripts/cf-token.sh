@@ -34,7 +34,7 @@ cf_from_vercel() {
   # One line out, and only the two names we are after: everything else the
   # project holds stays inside the child process and is never printed.
   local line
-  line=$(vercel env run -e production -- bash -c \
+  line=$(vercel env run -e production ${VERCEL_TOKEN:+--token "$VERCEL_TOKEN"} -- bash -c \
     'printf "%s\n%s\n" "${CLOUDFLARE_API_TOKEN:-}" "${CLOUDFLARE_ZONE_ID:-}"' \
     2>/dev/null | tail -n 2) || return 1
 

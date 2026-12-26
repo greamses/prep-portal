@@ -52,8 +52,17 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 echo ""
+# Several tools work on this site. A deploy that lacks the newest shared work takes it off the
+# live site, so refuse one (a branch may hold more than grammar-cups-editing, never less).
+git fetch -q origin grammar-cups-editing || { echo "✗ Could not ask GitHub for the newest work. Nothing was deployed."; exit 1; }
+if ! git merge-base --is-ancestor origin/grammar-cups-editing HEAD; then
+  echo "✗ grammar-cups-editing has work that is not here. Merge it first, or it disappears from the site:"
+  git log --oneline -8 HEAD..origin/grammar-cups-editing
+  exit 1
+fi
+
 echo "▲ Deploying to production…"
-vercel --prod
+vercel --prod ${VERCEL_TOKEN:+--token "$VERCEL_TOKEN"}
 
 find_cloudflare_token || true
 ZONE_ID="${CLOUDFLARE_ZONE_ID:-$DEFAULT_ZONE_ID}"

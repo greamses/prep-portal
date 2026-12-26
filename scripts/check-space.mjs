@@ -209,6 +209,15 @@ test("every model holds at both ends of every dial, and the gallery counts its s
   }
 });
 
+test("every model is light enough to load on a small laptop, and has its picture", () => {
+  for (const name of Object.keys(lessons)) {
+    // each different formula is a program that the graphics chip has to build
+    const kinds = new Set(prepare(lesson(name)).patches.map((p) => JSON.stringify([p.xyz.map((f) => f.code), p.paint.dependencies.size ? p.paint.code : "", p.stuff])));
+    assert(kinds.size <= 80, `${name} has ${kinds.size} different formulas; repeat parts instead`);
+    assert(readFileSync(new URL(`../prep-math/activity/cartesian-art/img/${name}.webp`, import.meta.url)).length < 160e3, name + " picture");
+  }
+});
+
 test("the pocket watch: whole at every moment, geared as its teeth say, and steered by its sliders", () => {
   const doc = lesson("watch"), model = prepare(doc);
   assert(!model.error, model.error);

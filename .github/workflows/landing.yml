@@ -1,0 +1,163 @@
+name: Landing
+
+# Finished work from outside tools goes live by itself. See AGENTS.md for the rules they follow,
+# and docs/landing.md for how to switch this off.
+#
+#   push to claude/** or ready/** whose last commit says "Land: yes"
+#     ask      starts the real run, from the site's own copy of this file
+#     check    joins it to the site's code, sees where it touches and that it works; holds no keys
+#     publish  puts up exactly what was checked; the only step that can reach the key
+#     tell     opens an issue when the work has to wait
+on:
+  push:
+    branches: ["claude/**", "ready/**"]
+  workflow_dispatch:
+    inputs:
+      branch: { description: Branch to land, required: true }
+      sha: { description: Its commit, required: true }
+
+permissions: {}
+
+jobs:
+  ask:
+    if: >-
+      github.event_name == 'push' && !github.event.deleted && vars.AUTO_LAND != 'off' &&
+      contains(github.event.head_commit.message, 'Land: yes')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { actions: write }
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}", BRANCH: "${{ github.ref_name }}" }
+        run: gh workflow run landing.yml --ref grammar-cups-editing -f branch="$BRANCH" -f sha="$GITHUB_SHA"
+
+  check:
+    if: github.event_name == 'workflow_dispatch' && github.ref_name == 'grammar-cups-editing' && vars.AUTO_LAND != 'off'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency: { group: "landing-check-${{ inputs.branch }}", cancel-in-progress: true }
+    permissions: { contents: read }
+    outputs: { why: "${{ steps.why.outputs.why }}" }
+    env: { BRANCH: "${{ inputs.branch }}", SHA: "${{ inputs.sha }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Join it to the site
+        shell: bash
+        run: |
+          set -euo pipefail
+          say() { echo "$1" | tee -a "$RUNNER_TEMP/why"; }
+          [[ "$BRANCH" =~ ^(claude|ready)/[A-Za-z0-9._/-]+$ && "$SHA" =~ ^[0-9a-f]{40}$ ]] || { say "- the branch name is not one that may land"; exit 1; }
+          [ "$(git rev-parse "origin/$BRANCH")" = "$SHA" ] || { say "- the branch moved on: its newest commit must say Land: yes"; exit 1; }
+          BASE=$(git rev-parse HEAD); echo "BASE=$BASE" >> "$GITHUB_ENV"
+          cp -r scripts/land "$RUNNER_TEMP/land"
+          git worktree add -q --detach "$RUNNER_TEMP/before" HEAD
+          git config user.name prep-portal-bot; git config user.email bot@users.noreply.github.com
+          if ! git merge --no-ff -m "Land $BRANCH" "$SHA"; then
+            say "- it clashes with newer work in: $(git diff --name-only --diff-filter=U | tr '\n' ' ')"
+            say "- merge grammar-cups-editing into the branch, settle those files, and push again"
+            exit 1
+          fi
+      - name: Where it touches
+        shell: bash
+        run: set -o pipefail; node "$RUNNER_TEMP/land/gate.mjs" "$BASE" | tee -a "$RUNNER_TEMP/why"
+      - name: Quick checks
+        shell: bash
+        run: |
+          set -o pipefail
+          : > "$RUNNER_TEMP/why"
+          node scripts/land/check.mjs "$BASE" | tee -a "$RUNNER_TEMP/why"
+      - name: Open the pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          : > "$RUNNER_TEMP/why"
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1 >/dev/null
+          npx playwright install --with-deps chromium >/dev/null
+          node scripts/land/smoke.mjs "$RUNNER_TEMP/before" "$BASE" | tee -a "$RUNNER_TEMP/why"
+          if git diff --name-only "$BASE" HEAD | grep -q '^prep-math/activity/cartesian-art/'; then
+            node scripts/check-space-browser.mjs --canvas 2>&1 | tail -15 | tee -a "$RUNNER_TEMP/why"
+          fi
+      - name: Stamp and pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          for i in 1 2 3; do
+            node scripts/version-assets.mjs >/dev/null; node scripts/seo.mjs >/dev/null
+            git add -u; git diff --cached --quiet && break
+            git commit -qm "Refresh sitemap lastmod and asset versions"
+          done
+          git branch -f landed; git bundle create "$RUNNER_TEMP/landed.bundle" "$BASE..landed"
+      - uses: actions/upload-artifact@v4
+        with: { name: landed, path: "${{ runner.temp }}/landed.bundle", retention-days: 3 }
+      - id: why
+        if: failure()
+        shell: bash
+        run: |
+          mark="end-$RANDOM$RANDOM"
+          { echo "why<<$mark"; head -c 4000 "$RUNNER_TEMP/why" 2>/dev/null; echo; echo "$mark"; } >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    concurrency: { group: landing-publish }
+    permissions: { contents: write }
+    outputs: { why: "${{ steps.why.outputs.why }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, ref: grammar-cups-editing }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - uses: actions/download-artifact@v4
+        with: { name: landed, path: "${{ runner.temp }}" }
+      - name: Publish what was checked
+        shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          say() { echo "$1" | tee -a "$RUNNER_TEMP/why"; }
+          [ -n "$VERCEL_TOKEN" ] || { say "- it passed every check, but the VERCEL_TOKEN key has not been added yet"; exit 1; }
+          BEFORE=$(git rev-parse HEAD)
+          git fetch -q "$RUNNER_TEMP/landed.bundle" landed
+          git merge -q --ff-only FETCH_HEAD || { say "- somebody else changed the site meanwhile: push the branch again"; exit 1; }
+          npm install -g vercel@65 >/dev/null
+          mkdir -p .vercel; printf '{"projectId":"%s","orgId":"%s"}' "$VERCEL_PROJECT_ID" "$VERCEL_ORG_ID" > .vercel/project.json
+          git push -q origin HEAD:grammar-cups-editing || { say "- somebody else changed the site meanwhile: push the branch again"; exit 1; }
+          bash scripts/deploy.sh || { say "- it is in grammar-cups-editing, but putting it on the site failed: see the run"; exit 1; }
+          bad=0
+          for f in $(git diff --diff-filter=d --name-only "$BEFORE" HEAD -- '*.js' '*.css' '*.webp' ':!scripts' | head -40); do
+            curl -fsS --retry 5 --retry-all-errors -o "$RUNNER_TEMP/live" "https://www.prepportal.com.ng/$f?x=$RANDOM" && cmp -s "$RUNNER_TEMP/live" "$f" || { say "- $f on the site is not what was put up"; bad=1; }
+          done
+          exit $bad
+      - id: why
+        if: failure()
+        shell: bash
+        run: |
+          mark="end-$RANDOM$RANDOM"
+          { echo "why<<$mark"; head -c 4000 "$RUNNER_TEMP/why" 2>/dev/null; echo; echo "$mark"; } >> "$GITHUB_OUTPUT"
+
+  tell:
+    needs: [check, publish]
+    if: always() && github.event_name == 'workflow_dispatch' && (needs.check.result == 'failure' || needs.publish.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions: { issues: write }
+    steps:
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ inputs.branch }}
+          WHY: ${{ needs.check.outputs.why }}${{ needs.publish.outputs.why }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Waiting to land: $BRANCH"
+          body=$(printf 'This work did not go live by itself.\n\n```\n%s\n```\n\n%s' "$WHY" "$RUN")
+          n=$(gh issue list --state open --search "in:title \"$title\"" --json number,title -q ".[] | select(.title==\"$title\") | .number" | head -1)
+          if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "$title" --body "$body"; fi

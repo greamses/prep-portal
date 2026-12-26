@@ -319,7 +319,7 @@ try {
   assert.equal(await part("fan").nth(2).inputValue(), "(1-v)sin(u)");
   await page.click("#space-model");
   assert.equal(await page.locator('[data-lesson="santa"]').count(), 0);
-  assert.equal(await page.locator("#space-gallery .ca-pg-card").count(), 13);
+  assert.equal(await page.locator("#space-gallery .ca-pg-card").count(), Object.keys((await import("../prep-math/activity/cartesian-art/js/space/lessons.js")).lessons).length);
   // one that is not liked is deleted from under its snowman, and can be brought back
   await page.click('[data-id="3d:cone"] .ca-pg-more');
   await page.click('.ca-pg-act[aria-label="Delete"]');

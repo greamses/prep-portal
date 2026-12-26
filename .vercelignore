@@ -46,3 +46,10 @@ exam-archive/national/jamb/chemistry/*.js
 .render-cache
 out
 server/.claude
+
+# For the tools that work on the site, not for its visitors
+AGENTS.md
+CLAUDE.md
+suggestions
+corrections
+responses
