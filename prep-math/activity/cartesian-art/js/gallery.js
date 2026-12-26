@@ -11,6 +11,7 @@
 import { UI } from "/utils/components/ui-icons.js";
 import { state, loadShape, allPoints, subscribe } from "./state.js";
 import { buildThumb, normalizeShapes } from "./thumb.js";
+import { pictureCard } from "./preset-gallery.js";
 
 const KEY = "ca-gallery-v1";
 const CAP = 60;
@@ -65,41 +66,20 @@ function render() {
 }
 
 function card(item) {
-  const wrap = document.createElement("div");
-  wrap.className = "ca-gallery-card";
-
-  const thumb = document.createElement("button");
-  thumb.type = "button";
-  thumb.className = "ca-gallery-thumb";
-  thumb.title = "Open";
-  thumb.appendChild(buildThumb(normalizeShapes(item)));
-  thumb.addEventListener("click", () => {
+  const picture = document.createElement("span");
+  picture.className = "ca-pg-plot";
+  picture.append(buildThumb(normalizeShapes(item), 240, 240, 20));
+  const open = () => {
     loadShape({ shapes: normalizeShapes(item), grid: item.grid || null });
     close();
+  };
+  return pictureCard({ id: item.id, title: item.title || "Untitled", picture }, {
+    open,
+    actions: () => [
+      { label: "Open", icon: UI.plot(), run: open },
+      { label: "Delete", icon: UI.trash(), ask: `Delete ${item.title || "this picture"}?`, run: () => { persist(load().filter((e) => e.id !== item.id)); render(); } },
+    ],
   });
-  wrap.appendChild(thumb);
-
-  const foot = document.createElement("div");
-  foot.className = "ca-gallery-foot";
-  const name = document.createElement("span");
-  name.className = "ca-gallery-name";
-  name.textContent = item.title || "Untitled";
-  foot.appendChild(name);
-
-  const del = document.createElement("button");
-  del.type = "button";
-  del.className = "ca-icon-btn ca-icon-btn--sm";
-  del.title = "Delete";
-  del.innerHTML = `${UI.trash()}`;
-  del.addEventListener("click", () => {
-    if (!confirm(`Delete "${item.title}"?`)) return;
-    persist(load().filter((e) => e.id !== item.id));
-    render();
-  });
-  foot.appendChild(del);
-
-  wrap.appendChild(foot);
-  return wrap;
 }
 
 function saveCurrent() {

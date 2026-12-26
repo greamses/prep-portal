@@ -241,9 +241,9 @@ const NAV_CONFIG = [
     text: "Watch & Read", icon: I.blogs, image: SCENES.reading,
     children: [
       {
-        text: "Videos", icon: I.math,
+        text: "Maths", icon: I.math,
         children: [
-          { text: "All videos", href: "/media/videos/" },
+          { text: "Maths videos", href: "/media/videos/" },
           {
             text: "By topic",
             children: [

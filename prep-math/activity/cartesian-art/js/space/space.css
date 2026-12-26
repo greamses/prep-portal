@@ -18,12 +18,9 @@
 #ca-space .space-scene:active { cursor: grabbing; }
 #ca-space .space-scene:focus { outline: none; }
 
-/* the view's own keys: bare glyphs down the right, like the flat studio's menu */
-#ca-space .space-keys { position: absolute; top: 20px; right: clamp(16px, 2vw, 26px); z-index: 2; display: flex; flex-direction: column; gap: 6px; }
-#ca-space .space-keys .ca-fab { width: 36px; height: 36px; background: transparent; box-shadow: none; }
-#ca-space .space-keys .ca-fab svg { width: 25px; height: 25px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.28)); }
-#ca-space .space-keys .ca-fab:hover { transform: translateY(-1px) scale(1.08); }
-#ca-space .space-keys #space-grid:not(.is-active) { opacity: 0.4; }
+/* the view's keys, on the menu ring */
+#ca-space .space-keys { z-index: 5; }
+#ca-space .is-on :is(#space-grid, #space-tags):not(.is-active) { opacity: 0.45; }
 
 /* no rail here, so the panel takes the corner */
 /* solid paper: frosted glass over a turning model costs half the frames */
@@ -38,8 +35,18 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 #ca-space .ca-eq-err:empty { display: none; }
 #ca-space #space-status { color: var(--accent-danger); }
 
-#ca-space :is(.space-models, .space-modes) { display: flex; flex-wrap: wrap; gap: 8px; }
-#ca-space .space-models > button { flex: 1 1 28%; }
+#ca-space .space-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+#ca-space .space-model {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 12px 5px 6px; border: 0; text-align: left; cursor: pointer;
+  background: color-mix(in srgb, var(--accent-secondary) 12%, var(--surface-primary)); color: var(--ink); box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease-out, box-shadow 0.15s ease;
+}
+#ca-space .space-model:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+#ca-space .space-model:active { transform: scale(0.98); }
+#ca-space .space-model img { width: 52px; height: 52px; object-fit: contain; }
+#ca-space .space-model span { flex: 1; font-family: var(--font-display); font-weight: 700; font-size: 0.88rem; }
+#ca-space .space-model b, #ca-space .space-model small { display: block; }
+#ca-space .space-model small { margin-top: 2px; font-family: var(--font-mono); font-weight: 400; font-size: 0.72rem; color: var(--text-secondary); }
 #ca-space .space-help { display: grid; gap: 6px; padding: 10px; background: color-mix(in srgb, var(--accent-secondary) 9%, var(--surface-primary)); }
 #ca-space .space-guide { padding: 8px 10px 10px; background: color-mix(in srgb, var(--accent-primary) 14%, var(--surface-primary)); }
 #ca-space .space-step { display: flex; align-items: center; gap: 4px; }
@@ -70,8 +77,7 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 #ca-space .space-sizes [data-size="s"] { font-size: 0.62rem; }
 #ca-space .space-sizes [data-size="l"] { font-size: 1.05rem; }
 #ca-space .ca-dock-head button:disabled { opacity: 0.3; cursor: default; }
-#ca-space .space-keys #space-tags:not(.is-active) { opacity: 0.4; }
-#ca-space .space-keys [data-axes="1"] { opacity: 0.7; }
+#ca-space .space-keys.is-open [data-axes="1"] { opacity: 0.7; }
 
 /* presentation: the graph and its equations, nothing round them */
 .ca-present :is(.site-nav, .ca-paint, #prepbot, .pp-about, #chat-fab, .wb-tools) { display: none !important; }
@@ -79,9 +85,7 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 .ca-present .ca-page { padding: 0; }
 .ca-present .ca-studio { height: 100vh; height: 100dvh; margin-top: 0; }
 .ca-present #ca-space .space-stage { inset: 0; border: 0; box-shadow: none; }
-.ca-present #ca-space .space-keys > :not(#space-present) { display: none; }
-.ca-present #ca-space #space-present { opacity: 0.35; grid-column: -2; }
-.ca-present #ca-space #space-present:is(:hover, :focus-visible) { opacity: 1; }
+.ca-present #ca-space .space-keys:not(.is-open, :hover, :focus-within) { opacity: 0.35; }
 .ca-present #ca-space .space-dock .ca-dock-body { max-height: calc(100dvh - 90px); }
 
 /* eight tools stay on one row, however narrow the panel */
@@ -159,13 +163,9 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
   .ca-studio #ca-space .space-dock > .ca-dock-body { max-height: none; min-height: 0; flex: 1; }
   #ca-space .ca-eq-keypad { flex: 0 1 auto; max-height: 34vh; margin: 0; }
   #ca-space .ca-dock-head { cursor: default; }
-  /* eight keys in a column are taller than the graph above the sheet: two columns */
-  #ca-space .space-keys { top: 8px; right: 6px; display: grid; grid-template-columns: repeat(2, 36px); gap: 4px; }
 }
 /* a phone on its side */
 @media (max-height: 480px) {
   .ca-studio #ca-space .space-dock { top: 8px; width: 300px; }
   .ca-studio #ca-space .space-dock .ca-dock-body { max-height: calc(100dvh - 64px); }
-  #ca-space .space-keys { top: 10px; display: grid; grid-template-columns: repeat(2, 32px); gap: 0; }
-  #ca-space .space-keys .ca-fab { width: 32px; height: 32px; }
 }

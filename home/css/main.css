@@ -2610,10 +2610,11 @@
 
 /* Copyright / non-affiliation disclaimer — full width under the footer row */
 .footer-disclaimer {
-  flex-basis: 100%;
+  flex: 1 0 100%; /* a row of its own: beside the others it lost its edge on small screens */
   line-height: 1.55;
-  max-width: 70ch;
+  overflow-wrap: anywhere;
 }
+.footer-bottom .footer-disclaimer { color: rgba(42, 39, 35, 0.72); }
 
 .footer-bottom a:hover {
   color: var(--accent-danger);
@@ -2626,6 +2627,8 @@
     text-align: center;
     gap: 0.4rem;
   }
+  .footer-disclaimer { flex: none; width: 100%; }
+  .footer-bottom { padding-bottom: 96px; } /* PrepBot stands in this corner */
 }
 
 

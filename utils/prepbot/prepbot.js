@@ -2325,13 +2325,7 @@ If (and only if) you're pointing the student to one specific page from the site 
         await typesetMath(popup);
       }
       popup.classList.add("visible");
-    } else {
-      const nudge = getNonQuizNudge();
-      currentNudgeDisplayText = nudge.text;
-      currentNudgePrompt = nudge.prompt;
-      popupText.innerHTML = formatForPopup(nudge.text);
-      popup.classList.add("visible");
-    }
+    } else return; // away from a question PrepBot waits to be asked: no bubble over the page
 
     if (currentPopupTimeout) clearTimeout(currentPopupTimeout);
     currentPopupTimeout = setTimeout(() => {

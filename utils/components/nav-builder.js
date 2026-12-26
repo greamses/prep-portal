@@ -5,6 +5,7 @@ import {
   paintBlob,
   heroPaint,
   planEmblem,
+  planTier,
   SVG_ROSE,
   SVG_PERSON,
   SVG_CAMERA,
@@ -949,6 +950,40 @@ function attachEvents() {
 
 let subListener = null;
 
+/* Who was here on the last page. Firebase takes a second or two to say who is
+   signed in, and until it does the bar used to read "Guest", even for someone on
+   a paid plan. The bar opens with the remembered name, picture and plan, and
+   the real answer replaces them. It only paints: nothing is unlocked by it. */
+const SEEN_KEY = "pp_nav_user";
+const recall = () => { try { return JSON.parse(localStorage.getItem(SEEN_KEY)); } catch { return null; } };
+function remember(facts) {
+  try {
+    if (facts) localStorage.setItem(SEEN_KEY, JSON.stringify({ ...recall(), ...facts }));
+    else localStorage.removeItem(SEEN_KEY);
+  } catch { /* storage refused: the bar waits for Firebase, as before */ }
+}
+
+function paintPlan(isPremium, planName) {
+  for (const id of ["user-plan-badge", "dropdown-plan-badge"]) {
+    const badge = document.getElementById(id);
+    if (!badge) continue;
+    badge.innerHTML = wrapEmblem(planEmblem(isPremium, planName));
+    badge.className = "user-plan-badge plan-" + planTier(isPremium, planName);
+  }
+}
+
+function paintRemembered() {
+  const seen = recall();
+  if (!seen?.uid) return;
+  document.getElementById("user-menu")?.classList.remove("is-guest");
+  for (const id of ["user-name", "dropdown-user-name"]) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = seen.name;
+  }
+  if (seen.photo) setAvatarPhoto(seen.photo);
+  paintPlan(seen.isPremium, seen.planName);
+}
+
 function updateAuthUI(user) {
   const avatar = document.getElementById("user-avatar");
   const nameSpan = document.getElementById("user-name");
@@ -972,6 +1007,9 @@ function updateAuthUI(user) {
     const displayName = user.displayName || user.email.split("@")[0];
     if (nameSpan) nameSpan.textContent = displayName;
 
+    if (recall()?.uid !== user.uid) remember(null); // another account: nothing of the last one stays
+    remember({ uid: user.uid, name: displayName, photo: user.photoURL || "" });
+
     const photoURL = user.photoURL;
     if (photoURL) {
       setAvatarPhoto(photoURL);
@@ -991,21 +1029,15 @@ function updateAuthUI(user) {
       const d = profile || {};
       const isPremium = Boolean(d.isPremium);
       const planName = d.planName || "";
-      planBadge.innerHTML = wrapEmblem(planEmblem(isPremium, planName));
-      const tier = !isPremium ? "plan-free" : (planName.toLowerCase().includes("monthly") ? "plan-premium" : "plan-pro");
-      planBadge.className = "user-plan-badge " + tier;
-
-      const ddPlan = document.getElementById("dropdown-plan-badge");
-      if (ddPlan) {
-        ddPlan.innerHTML = wrapEmblem(planEmblem(isPremium, planName));
-        ddPlan.className = "user-plan-badge " + tier;
-      }
+      paintPlan(isPremium, planName);
+      remember({ isPremium, planName, photo: d.photoURL || user.photoURL || "" });
 
       if (d.photoURL && d.photoURL !== user.photoURL) {
         setAvatarPhoto(d.photoURL);
       }
     });
   } else {
+    remember(null);
     if (userMenu) userMenu.classList.add("is-guest");
 
     if (avatar) avatar.innerHTML = SVG_PERSON;
@@ -1068,6 +1100,7 @@ function init() {
   attachEvents();
 
   if (typeof auth !== "undefined" && auth.onAuthStateChanged) {
+    paintRemembered();
     auth.onAuthStateChanged(updateAuthUI);
   }
 

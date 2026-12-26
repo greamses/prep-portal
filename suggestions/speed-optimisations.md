@@ -41,19 +41,7 @@ Do this first. It needs the least work, and `scripts/version-assets.mjs` already
 
 ## 3. Shrink the 3D library
 
-`virtual-lab/motorlab/three.core.js` and `three.module.js` are not minified. They load the first time 3D opens.
-
-| Version | Compressed (gzip) |
-|---|---|
-| Now | 417 KB |
-| Minified | 196 KB |
-| Only the parts 3D graphs use | 133 KB |
-
-- Minify both files as they are. This is safe for every page that uses them.
-- For the smallest version, bundle only the names `js/space/` imports. Other pages may need more of the library, so give them the minified full copy.
-- Keep the licence notice at the top of each file.
-
-**Done when:** the cone, tree, both Santas and the motor lab look the same as before.
+Both files are minified now (198 KB compressed). Left: a bundle of only the names `js/space/` imports, about 133 KB, with other pages keeping the full copy.
 
 ## 4. Load PrepBot when it is wanted
 

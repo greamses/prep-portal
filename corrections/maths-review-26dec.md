@@ -1,16 +1,10 @@
 # Maths review corrections — 26 Dec 2026
 
-Checked live maths only. Works: Algebra Moves, Equivalent Fractions, Maths Workbook, drills, videos.
+What is left. The rest is built: see `responses/maths-review-26dec.md`.
 
-Fix:
-1. Auth flicker Pro→Guest on Tutoring/Videos; Pro user still sold Pro, no Free card.
-2. Remove first-visit Book-a-tutor popup / PrepBot nag over content.
-3. Algebra Moves: title/instructions, unclip keypad, physical keyboard works.
-4. Learn/Play menus overflow/clipped links.
-5. Blank/slow images/thumbnails.
-6. Workbook letterhead/truncated labels/preselected chapters clarity.
-7. Tutor profiles, credentials, reviews, sample progress report; named testimonials.
-8. Truncated footer disclaimer, $ vs ₦ titles, Watch & Read maths entry, maths-first homepage path.
-9. Re-test Android mobile data.
+1. Tutor profiles, credentials, reviews, a sample progress report, and named testimonials. Needs the real people and their words.
+2. "Share $600 in 3:2:1" (two videos): change to ₦. The $ is in the films and their pictures, so both need recording again.
+3. Blank or slow pictures: say which page and picture, or test on the connection where it was seen.
+4. Re-test on a real Android phone on mobile data.
 
 Delete this file after fix; keep corrections folder.

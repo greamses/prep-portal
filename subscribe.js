@@ -1,6 +1,7 @@
 import { PLANS } from "/payment-manager.js";
 import { auth } from "/firebase-init.js";
 import { heroPaint } from "/utils/components/nav-icons.js";
+import { watchProfile } from "/utils/data-service.js";
 
 const PK = "pk_live_f4ddce00cea983792c801c129d875e64086d68da";
 
@@ -130,9 +131,81 @@ function calcTotal(ratePerHour, sessions, children) {
   return total;
 }
 
+// ─── THE PLAN THE READER IS ON ───────────────────────────────
+// null: not known yet, or nobody is signed in. Otherwise an id of LADDER.
+// The profile holds the plan's name as the server wrote it (payments.js PLAN).
+const LADDER = ["free", ...Object.values(PLANS).map((p) => p.id)];
+let myPlan = null;
+
+function planOf(profile) {
+  if (!profile?.isPremium) return "free";
+  const name = (profile.planName || "").toLowerCase();
+  return LADDER.slice(1).reverse().find((id) => name.includes(id)) || "pro";
+}
+
+function watchMyPlan() {
+  let stop = null;
+  auth.onAuthStateChanged((user) => {
+    stop?.();
+    stop = null;
+    const set = (id) => {
+      if (myPlan === id) return;
+      myPlan = id;
+      document.getElementById("spPlanGrid").innerHTML = buildPlanCards();
+      wirePlanCards();
+    };
+    if (user) stop = watchProfile(user.uid, (profile) => set(planOf(profile)));
+    else set(null);
+  });
+}
+
+// What an account without a plan can do. The daily questions are the server's
+// default (server/lib/access.js freeDailyQuestions); the tries are auth/sample.js.
+const FREE = {
+  id: "free",
+  name: "Free",
+  tagline: "Start here, no card needed",
+  features: [
+    "Chapter 1 of every workbook",
+    "3 tries of each Premium page",
+    "3 PrepBot questions a day",
+    "Maths videos and articles",
+  ],
+};
+
+/** The button at the foot of a plan: what this reader can do about it. */
+function planButton(plan, look) {
+  const mine = LADDER.indexOf(myPlan), here = LADDER.indexOf(plan.id);
+  if (mine === here) return `<p class="sp-mine">${CHECK}<span>Your plan</span></p>`;
+  if (mine > here) return `<p class="sp-mine sp-mine--in"><span>Included in your plan</span></p>`;
+  if (plan.id === "free") return `<button class="sp-cta" data-join><span>Start free</span>${ARROW}</button>`;
+  return `<button class="sp-cta${look}" data-checkout="${plan.id}">
+          <span>Get ${plan.name}</span>${ARROW}
+        </button>`;
+}
+
+function buildFreeCard() {
+  return `
+      <div class="sp-card">
+        <span class="sp-badge sp-badge--ghost"></span>
+        <div class="sp-card__paper">
+        <div class="sp-card-head">
+          <h3 class="sp-card-name">${FREE.name}</h3>
+          <p class="sp-card-sub">${FREE.tagline}</p>
+        </div>
+        <div class="sp-price-block">
+          <div class="sp-price-row"><span class="sp-currency">&#8358;</span><span class="sp-amount">0</span></div>
+          <p class="sp-billing-note">for as long as you like</p>
+        </div>
+        <ul class="sp-features">${FREE.features.map((f) => `<li>${CHECK}${f}</li>`).join("")}</ul>
+        ${planButton(FREE, "")}
+        </div>
+      </div>`;
+}
+
 // ─── PLAN CARD BUILDER ───────────────────────────────────────
 function buildPlanCards() {
-  return Object.values(PLANS).map((plan) => {
+  return buildFreeCard() + Object.values(PLANS).map((plan) => {
     const b          = plan[currentBilling];
     const isPopular  = plan.badge === "Most Popular";
     const isEnterprise = plan.badge === "Enterprise";
@@ -161,9 +234,7 @@ function buildPlanCards() {
         <ul class="sp-features">
           ${plan.features.map((f) => `<li>${CHECK}${f}</li>`).join("")}
         </ul>
-        <button class="sp-cta${isPopular ? " sp-cta--popular" : isEnterprise ? " sp-cta--enterprise" : ""}" data-checkout="${plan.id}">
-          <span>Get ${plan.name}</span>${ARROW}
-        </button>
+        ${planButton(plan, isPopular ? " sp-cta--popular" : isEnterprise ? " sp-cta--enterprise" : "")}
         </div>
       </div>`;
   }).join("");
@@ -218,6 +289,8 @@ function wirePlanCards() {
       window.PaymentPortal?.checkout(btn.dataset.checkout, currentBilling);
     };
   });
+  const join = document.querySelector("[data-join]");
+  if (join) join.onclick = () => window.openAuthModal?.("signup");
 }
 
 // ─── TUTOR CHECKOUT MODAL ────────────────────────────────────
@@ -505,6 +578,7 @@ document.addEventListener("DOMContentLoaded", () => {
   wirePlanCards();
   wireTutorCards();
   mountReferralBox();
+  watchMyPlan();
 
   // Children counter
   const minusBtn = document.getElementById("spChildMinus");

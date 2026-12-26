@@ -695,30 +695,6 @@ body {
   border-top: var(--border-subtle);
 }
 
-/* puzzle cards */
-.ca-puzzle-list { display: flex; flex-direction: column; gap: 0.6rem; }
-.ca-puzzle-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  padding: 0.8rem 0.9rem;
-  background: var(--surface-secondary);
-  border: var(--border-subtle);
-  border-radius: var(--radius-sm);
-  transition: transform 0.12s ease, box-shadow 0.15s ease;
-}
-.ca-puzzle-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
-.ca-puzzle-main { display: flex; flex-direction: column; gap: 0.4rem; min-width: 0; }
-.ca-puzzle-name {
-  font-family: var(--font-display);
-  font-weight: var(--weight-bold);
-  font-size: 1rem;
-  color: var(--ink);
-}
-.ca-puzzle-meta { display: flex; align-items: center; gap: 0.5rem; }
-.ca-puzzle-pts { font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-tertiary); }
-.ca-puzzle-actions { display: flex; align-items: center; gap: 0.4rem; flex-shrink: 0; }
 .ca-act--danger { color: var(--accent-danger); }
 .ca-act--danger svg { width: 15px; height: 15px; }
 
@@ -1671,18 +1647,6 @@ body {
   stroke-linecap: round;
 }
 .ca-thumb-fill { stroke: none; }
-.ca-puzzle-thumb {
-  flex: none;
-  width: 64px;
-  height: 50px;
-  padding: 4px;
-  border-radius: 0;
-  background: var(--surface-primary);
-  border: var(--border-subtle);
-  display: grid;
-  place-items: center;
-}
-
 /* ── My Gallery ──────────────────────────────────────────────────────────── */
 .ca-gallery-save { display: flex; gap: 6px; margin-bottom: 6px; }
 .ca-gallery-save input {
@@ -1702,39 +1666,6 @@ body {
   grid-template-columns: repeat(2, 1fr);
   gap: 10px;
   margin-top: 8px;
-}
-.ca-gallery-card {
-  background: var(--surface-secondary);
-  border: var(--border-subtle);
-  border-radius: 0;
-  overflow: hidden;
-  transition: transform 0.12s ease, box-shadow 0.15s ease;
-}
-.ca-gallery-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); }
-.ca-gallery-thumb {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  padding: 6px;
-  border: none;
-  background: var(--surface-primary);
-  cursor: pointer;
-}
-.ca-gallery-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 4px 4px 4px 9px;
-}
-.ca-gallery-name {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 0.78rem;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .ca-gallery-hint { font-size: 0.72rem; color: var(--text-tertiary); }
 
@@ -1799,31 +1730,8 @@ body {
   box-shadow: none;
 }
 
-/* ── hamburger menu of floating toggles ──────────────────────────────────── */
-.ca-menu {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-}
-.ca-menu-icon { width: 20px; height: 20px; }
-.ca-menu-items {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-  transform-origin: top right;
-  opacity: 0;
-  transform: translateY(-8px) scale(0.9);
-  pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.34, 1.3, 0.64, 1);
-}
-.ca-menu.is-open .ca-menu-items { opacity: 1; transform: none; pointer-events: auto; }
-.ca-fab.is-active { background: var(--accent-primary); color: var(--text-on-accent); }
+/* ── the menu: a key in the corner, a ring of four, and a ring inside each ─── */
+.ca-ring { top: 38px; right: 38px; z-index: 40; }
 
 /* ── pan cursor ──────────────────────────────────────────────────────────── */
 .ca-stage.ca-pan-ready { cursor: grab; }
@@ -1856,76 +1764,9 @@ body {
 .ca-tf-ghost-dot { fill: color-mix(in srgb, var(--ink) 24%, transparent); }
 .ca-anim-group { pointer-events: none; }
 
-/* ── left tool rail (draggable; bare icons, no background) ────────────────── */
-.ca-toolrail {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 28;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 2px;
-  background: none;
-  border: none;
-  box-shadow: none;
-}
-.ca-toolrail.is-dragging { opacity: 0.92; }
-.ca-toolrail-grip {
-  display: flex;
-  justify-content: center;
-  color: var(--text-tertiary);
-  cursor: grab;
-  padding: 2px 0 4px;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
-}
-.ca-toolrail-grip:active { cursor: grabbing; }
-.ca-toolrail-grip svg { width: 18px; height: 18px; }
-.ca-toolrail-btn {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--ink);
-  cursor: pointer;
-  transition: transform 0.12s ease, color 0.15s ease;
-}
-.ca-toolrail-btn:hover { transform: translateY(-1px) scale(1.06); color: var(--accent-secondary); }
-.ca-toolrail-btn:active { transform: scale(0.92); }
-.ca-toolrail-btn.is-active { color: var(--accent-secondary); transform: scale(1.08); }
-.ca-toolrail-btn svg { width: 23px; height: 23px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22)); }
-
-/* ── steering pad toggle (its own bare-icon button) + floating pad ───────── */
-.ca-steer-toggle {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 29;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: none;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-  transition: transform 0.12s ease, color 0.15s ease;
-}
-.ca-steer-toggle:hover { transform: translateY(-1px) scale(1.06); color: var(--accent-secondary); }
-.ca-steer-toggle.is-active { color: var(--accent-secondary); }
-.ca-steer-toggle svg { width: 30px; height: 30px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22)); }
-.ca-studio .ca-dock--float { left: 12px; bottom: 70px; top: auto; right: auto; }
-
-/* docks are now rail flyout panels: anchored beside the rail, one open at a time,
-   no longer draggable (override the old per-dock corner positions) */
+/* the panels open on the left, one at a time (override the old per-dock corner positions) */
 .ca-studio .ca-dock {
-  left: 74px;
+  left: 28px;
   right: auto;
   top: 16px;
   bottom: auto;
@@ -1934,25 +1775,15 @@ body {
 }
 .ca-studio .ca-dock.is-open { display: block; }
 .ca-studio .ca-dock .ca-dock-body { max-height: calc(88vh - 56px); overflow-y: auto; }
-.ca-dock-grip { display: none; } /* dragging replaced by the rail */
+.ca-dock-grip { display: none; }
+/* the steering pad keeps the bottom corner, clear of the panels above it */
+.ca-studio .ca-dock--float { top: auto; bottom: 20px; }
 .ca-dock-toggle svg { transform: rotate(90deg); } /* chevron points left = "close" */
 
-@media (max-width: 560px) {
-  .ca-toolrail { gap: 6px; padding: 6px; }
-  .ca-toolrail-btn { width: 38px; height: 38px; }
-  .ca-studio .ca-dock { left: 62px; }
-}
-
-/* The site's tool strip (calculator, notes…) hangs on the window's left edge,
-   right where this rail sits, and used to cover Graph / Position / Shapes /
-   Point actions / Paint. Step the rail and its flyouts clear of the strip and
-   its tab — further while the strip is out, just past the tab once it's put away. */
-body:has(.wb-tools--left:not(.is-shut)) .ca-toolrail { left: 78px; }
-body:has(.wb-tools--left:not(.is-shut)) .ca-studio .ca-dock { left: 140px; }
-body:has(.wb-tools--left:not(.is-shut)) .ca-studio .ca-dock--float { left: 78px; }
-body:has(.wb-tools--left.is-shut) .ca-toolrail { left: 28px; }
-body:has(.wb-tools--left.is-shut) .ca-studio .ca-dock { left: 90px; }
-body:has(.wb-tools--left.is-shut) .ca-studio .ca-dock--float { left: 28px; }
+@media (max-width: 560px) { .ca-studio .ca-dock { left: 14px; } }
+/* clear of the site's tool strip on the window's left edge, and of its tab once it is put away */
+body:has(.wb-tools--left:not(.is-shut)) .ca-studio .ca-dock { left: 78px; }
+body:has(.wb-tools--left.is-shut) .ca-studio .ca-dock { left: 28px; }
 
 /* ── GRAPH: typed equations, Desmos-style ────────────────────────────────── */
 .ca-studio .ca-dock--graph {
@@ -2176,9 +2007,6 @@ body:has(.wb-tools--left.is-shut) .ca-studio .ca-dock--float { left: 28px; }
 
 /* ── Toggle buttons show ONE icon at a time ───────────────────────────────
    Two glyphs live in each toggle; the state decides which is drawn. */
-.ca-menu-close { display: none; }
-.ca-menu.is-open .ca-menu-open { display: none; }
-.ca-menu.is-open .ca-menu-close { display: block; }
 .ca-fs-exit { display: none; }
 body.ca-fs .ca-fs-enter { display: none; }
 body.ca-fs .ca-fs-exit { display: block; }
@@ -2314,21 +2142,6 @@ body.ca-fs .ca-fs-exit { display: block; }
 .ca-eq-opt.ca-iconised { min-height: 26px; min-width: 30px; padding: 0 6px; }
 .ca-eq-opt.ca-iconised svg { width: 16px; height: 16px; }
 
-/* ── The right-hand icons: bare glyphs, close together ────────────────────
-   No white disc behind them (like the left rail); the picture keeps a soft
-   shadow so it still reads on the grid. The yellow menu key stays a key. */
-.ca-menu-items .ca-fab {
-  width: 34px;
-  height: 34px;
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-}
-.ca-menu-items .ca-fab svg { width: 24px; height: 24px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.28)); }
-.ca-menu-items .ca-fab:hover { transform: translateY(-1px) scale(1.08); box-shadow: none; background: transparent; }
-.ca-menu-items .ca-fab.is-active { background: transparent; box-shadow: inset 0 -3px 0 var(--accent-primary); }
-.ca-menu, .ca-menu-items { gap: 2px; }
-
 /* ── embedded in the side rail's Graph tool (?embed=graph) ───────────────── */
 .ca-embed .site-nav, .ca-embed .ca-paint, .ca-embed #loader, .ca-embed #prepbot,
 .ca-embed .ca-hero, .ca-embed .pp-about, .ca-embed #chat-fab { display: none !important; }
@@ -2357,7 +2170,7 @@ body.ca-fs .ca-fs-exit { display: block; }
 }
 .ca-dock-btn:hover { background: var(--surface-secondary); }
 .ca-dock-btn svg { width: 16px; height: 16px; }
-.ca-embed .ca-steer-toggle, .ca-embed #dock-move { display: none !important; }
+.ca-embed #ca-steer-toggle, .ca-embed #dock-move { display: none !important; }
 
 /* inequality keys: a strip of plain keys above the borrowed keypad */
 .ca-eq-ineq { display: flex; gap: 6px; padding: 8px 10px 0; }
@@ -2449,9 +2262,113 @@ body.ca-fs .ca-fs-exit { display: block; }
 .ca-eq-slbtn { width: 30px; height: 26px; display: grid; place-items: center; padding: 0; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; }
 .ca-eq-slbtn svg { width: 16px; height: 16px; }
 .ca-eq-slspeed { width: 38px; }
-/* The menu's box stretches down over the hidden items even when it is shut: it must not
-   catch clicks meant for what is under it (the Graph dock's Apply, 2026-12-22). Only the
-   toggle, and the items once open, take the pointer. */
-.ca-menu { pointer-events: none; }
-.ca-menu > #ca-menu-btn, .ca-menu > button { pointer-events: auto; }
-.ca-menu.is-open .ca-menu-items, .ca-menu.is-open .ca-menu-items * { pointer-events: auto; }
+
+/* ── the gallery of ready-made pictures and models (js/preset-gallery.js) ─── */
+.ca-pg { position: absolute; inset: 0; z-index: 80; display: flex; flex-direction: column; background: var(--app-bg); animation: ca-pg-in 0.18s ease-out; }
+.ca-pg[hidden] { display: none; }
+@keyframes ca-pg-in { from { opacity: 0; transform: scale(0.985); } }
+.ca-pg-head { display: flex; align-items: center; gap: 10px; padding: 12px clamp(14px, 3vw, 34px); background: var(--surface-primary); box-shadow: var(--shadow-sm); z-index: 1; }
+.ca-pg-head h2 { margin: 0; font-family: var(--font-display); font-weight: var(--weight-black); font-size: clamp(1.05rem, 2.2vw, 1.45rem); letter-spacing: -0.02em; color: var(--ink); }
+.ca-pg-count { font-family: var(--font-mono); font-size: 0.82rem; color: var(--text-secondary); }
+.ca-pg-levels { display: flex; gap: 6px; margin-left: clamp(4px, 2vw, 24px); }
+.ca-pg-tools { display: flex; gap: 8px; margin-left: auto; }
+.ca-pg-key {
+  display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 0; cursor: pointer;
+  background: var(--surface-secondary); color: var(--ink); box-shadow: var(--shadow-sm); transition: transform 0.12s ease-out, box-shadow 0.15s ease;
+}
+.ca-pg-key[hidden] { display: none; }
+.ca-pg-key:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.ca-pg-key:active { transform: scale(0.94); }
+.ca-pg-key svg { width: 24px; height: 24px; }
+.ca-pg-levels .ca-pg-key { background: none; box-shadow: none; }
+.ca-pg-levels .ca-pg-key[aria-pressed="true"] { background: var(--icon-bg); box-shadow: inset 0 -3px 0 var(--accent-primary); }
+.ca-pg-note { margin: 0; padding: 10px clamp(14px, 3vw, 34px) 0; font-family: var(--font-mono); font-size: 0.8rem; color: var(--accent-danger); }
+.ca-pg-note:empty { display: none; }
+.ca-pg-wall {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: clamp(14px, 2.4vw, 28px) clamp(14px, 3vw, 34px) 32px;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); grid-auto-flow: dense; align-content: start; gap: clamp(12px, 1.6vw, 20px);
+}
+.ca-pg-empty { grid-column: 1 / -1; padding: 3rem 0; text-align: center; color: var(--text-secondary); }
+
+.ca-pg-card { position: relative; display: flex; flex-direction: column; min-width: 0; background: var(--surface-primary); box-shadow: var(--shadow-sm); transition: transform 0.18s ease-out, box-shadow 0.18s ease-out; }
+.ca-pg-card:hover, .ca-pg-card:focus-within { box-shadow: var(--shadow-lg); }
+.ca-pg-card:hover { transform: translateY(-3px); }
+.ca-pg-card:has(.ca-pg-menu) { z-index: 3; }
+.ca-pg-view {
+  position: relative; flex: 1; display: block; width: 100%; min-height: 0; aspect-ratio: 1.12; padding: 0; border: 0; overflow: hidden; cursor: pointer;
+  /* squared paper, a little lit from above */
+  --line: color-mix(in srgb, var(--accent-secondary) 13%, transparent);
+  background:
+    radial-gradient(120% 90% at 50% 12%, color-mix(in srgb, var(--surface-primary) 82%, transparent), transparent 70%),
+    linear-gradient(var(--line) 1px, transparent 1px) 50% 50% / 20px 20px,
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) 50% 50% / 20px 20px,
+    color-mix(in srgb, var(--tint, var(--accent-secondary)) 11%, var(--surface-primary));
+}
+.ca-pg-card:nth-child(4n + 1) { --tint: var(--accent-secondary); }
+.ca-pg-card:nth-child(4n + 2) { --tint: var(--accent-success); }
+.ca-pg-card:nth-child(4n + 3) { --tint: var(--accent-primary); }
+.ca-pg-card:nth-child(4n) { --tint: var(--accent-danger); }
+.ca-pg-view > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1); }
+.ca-pg-view:is(:hover, :focus-visible) > * { transform: scale(1.05); }
+.ca-pg-view:active > * { transform: scale(1.01); }
+.ca-pg-view:focus-visible { outline: 3px solid var(--accent-secondary); outline-offset: -3px; }
+.ca-pg-plot svg { display: block; width: 100%; height: 100%; }
+.ca-pg-plot .ca-thumb-line { stroke-width: 1.3; }
+/* pointed at, a picture is plotted again, line by line */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ca-pg-card:hover .ca-thumb-line { stroke-dasharray: 1; animation: ca-pg-plot 1.1s ease-in-out both; }
+  .ca-pg-card:hover .ca-thumb-fill { animation: ca-pg-fill 1.3s ease-in both; }
+}
+@keyframes ca-pg-plot { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes ca-pg-fill { 0%, 55% { opacity: 0; } }
+
+.ca-pg-foot { display: flex; align-items: center; gap: 9px; padding: 9px 6px 9px 11px; }
+.ca-pg-level { flex: none; display: grid; }
+.ca-pg-level svg { width: 28px; height: 28px; }
+.ca-pg-words { flex: 1; min-width: 0; }
+.ca-pg-words h3 { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 0.86rem; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.ca-pg-words p { margin: 2px 0 0; font-family: var(--font-mono); font-size: 0.74rem; color: var(--text-secondary); }
+.ca-pg-more { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; }
+.ca-pg-more svg { width: 22px; height: 22px; fill: currentColor; }
+.ca-pg-more:hover, .ca-pg-more[aria-expanded="true"] { background: var(--icon-bg); color: var(--ink); }
+.ca-pg-more:focus-visible, .ca-pg-act:focus-visible, .ca-pg-key:focus-visible { outline: 3px solid var(--accent-secondary); outline-offset: -1px; }
+
+/* the one hung large */
+.has-lead > .ca-pg-card:first-child { grid-column: span 2; grid-row: span 2; }
+.has-lead > .ca-pg-card:first-child .ca-pg-view { aspect-ratio: auto; }
+.has-lead > .ca-pg-card:first-child .ca-pg-words h3 { font-size: 1.15rem; }
+.has-lead > .ca-pg-card:first-child .ca-pg-level svg { width: 38px; height: 38px; }
+.ca-pg-card.is-current { box-shadow: 0 0 0 3px var(--accent-secondary), var(--shadow-md); }
+
+/* what is under the snowman */
+.ca-pg-menu { position: absolute; right: 6px; top: calc(100% - 6px); z-index: 4; width: max-content; max-width: min(230px, calc(100% - 12px)); padding: 7px; background: var(--surface-primary); box-shadow: var(--shadow-xl); transform-origin: top right; animation: ca-pg-menu 0.13s ease-out; }
+.ca-pg-menu.is-up { top: auto; bottom: 54px; transform-origin: bottom right; }
+@keyframes ca-pg-menu { from { opacity: 0; transform: scale(0.94); } }
+.ca-pg-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.ca-pg-act { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; background: var(--surface-secondary); cursor: pointer; transition: transform 0.12s ease-out; }
+.ca-pg-act:is(:hover, :focus) { background: var(--icon-bg); box-shadow: inset 0 -3px 0 var(--accent-primary); }
+.ca-pg-act:active { transform: scale(0.93); }
+.ca-pg-act svg { width: 25px; height: 25px; }
+.ca-pg-act-name { margin: 6px 0 1px; text-align: center; font-family: var(--font-mono); font-size: 0.76rem; color: var(--ink); }
+.ca-pg-ask { margin: 0; padding: 4px 6px 10px; text-align: center; font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.5; color: var(--ink); }
+
+@media (min-width: 900px) {
+  .ca-pg-wall.is-five { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(236px, 1fr)); align-content: stretch; padding-bottom: clamp(14px, 2.4vw, 28px); }
+  .is-five .ca-pg-view { aspect-ratio: auto; }
+}
+.ca-gallery-grid .ca-pg-foot { padding-left: 9px; }
+@media (max-width: 620px) {
+  .ca-pg-head { flex-wrap: wrap; gap: 8px; }
+  .ca-pg-levels { order: 3; width: 100%; margin: 0; }
+  .ca-pg-levels:not(:has(.ca-pg-key:not([hidden]))) { display: none; }
+  .ca-pg-wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .has-lead > .ca-pg-card:first-child .ca-pg-view { aspect-ratio: 1.12; }
+  .ca-pg-foot { gap: 6px; padding: 7px 2px 7px 8px; }
+  .ca-pg-words h3 { font-size: 0.76rem; }
+  .ca-pg-level svg { width: 23px; height: 23px; }
+}
+@media (prefers-reduced-motion: reduce) { .ca-pg, .ca-pg-menu { animation: none; } .ca-pg-view > *, .ca-pg-card { transition: none; } }
+
+/* A key with an icon: the paper behind it stays pale, and a line along the foot says it is on. */
+.ca-studio :is(.ca-soft-btn--accent, .ca-fab--accent):has(svg) { background: var(--icon-bg); color: var(--ink); }
+.ca-studio :is(.ca-soft-btn, .ca-tf-mode, .ca-eq-foot .ca-soft-btn).is-active:has(svg) { background: var(--icon-bg); color: var(--ink); box-shadow: inset 0 -3px 0 var(--accent-primary), var(--shadow-sm); }

@@ -93,9 +93,22 @@ try {
     assert.equal(await field.inputValue(), "");
     await page.keyboard.type(text);
   }
+  // A tool on the menu ring, reached as a learner does: the key, its menu, the tool.
+  async function ring(tool) {
+    const host = page.locator(".pp-ring").filter({ has: page.locator(tool) }), key = host.locator(tool);
+    if (!(await host.getAttribute("class")).includes("is-open")) await host.locator(".pp-ring__hub").click();
+    const menu = host.locator(".pp-ring__group").nth(await key.evaluate((b) => [...b.closest(".pp-ring__fan").querySelectorAll(".pp-ring__sub")].indexOf(b.parentElement)));
+    if ((await menu.getAttribute("aria-expanded")) !== "true") await menu.click();
+    await key.click();
+  }
+  const model = async (name) => {
+    await page.click("#space-model");
+    const title = await page.locator(`[data-lesson="${name}"] ~ .ca-pg-foot h3`).textContent();
+    await page.click(`[data-lesson="${name}"]`);
+    await page.waitForFunction((t) => document.querySelector("#space-model b").textContent === t, title);
+  };
   const quality = async (want) => {
-    const key = page.locator("#space-quality");
-    while ((await key.getAttribute("data-level")) !== want) await key.click();
+    while ((await page.locator("#space-quality").getAttribute("data-level")) !== want) await ring("#space-quality");
   };
   const open = async (id, pane) => page.click(`[data-node="${id}"] > [data-act="${pane}"]`);
   async function snapshot(name) {
@@ -114,7 +127,7 @@ try {
     assert(await page.locator(".space-dock > .ca-dock-body").evaluate((d) => d.scrollWidth <= d.clientWidth + 1), "horizontal overflow");
   }
   await page.goto("https://studio.test" + path + (full ? "" : "?embed=graph"));
-  if (full) await page.click('.ca-toolrail-btn[data-panel="graph"]');
+  if (full) await ring('.ca-toolrail-btn[data-panel="graph"]');
   await page.locator(".ca-eq-input").first().waitFor({ state: "attached" });
   await page.evaluate(async () => (await import("./js/graph-panel.js")).receiveRows([{ src: "y=x^2" }], "qa"));
   const two = await page.evaluate(() => localStorage.getItem("ca-graph-v1"));
@@ -143,10 +156,12 @@ try {
       }, 20);
     });
     const before = await frames(), begun = Date.now();
-    await page.click('[data-lesson="real"]');
+    await model("real");
     await page.waitForFunction((n) => +document.querySelector(".space-stage").dataset.frames > n, before, { timeout: 45000 });
+    const first = Date.now() - begun;
+    await page.waitForFunction(() => !document.querySelector(".space-stage.is-learning"), null, { timeout: 60000 });
     const longest = await page.evaluate(() => Math.round(window.longest));
-    console.log(`Real Santa after ${Date.now() - begun} ms, page away for ${longest} ms at most`);
+    console.log(`Real Santa begins after ${first} ms, whole after ${Date.now() - begun} ms, page away for ${longest} ms at most`);
     if (hardware) assert(longest < 3000, "the page froze while Real Santa loaded");
     if (!fallback) assert.match(await page.locator("#space-parts").textContent(), /114 parts, 139,586 strands/);
     await wait(7000);
@@ -244,13 +259,13 @@ try {
     await pinch("touchMove", 55);
     await pinch("touchEnd");
     await page.waitForFunction(() => JSON.parse(localStorage.getItem("ca-surfaces-v1")).docs.cone.view.zoom > 1.2);
-    await page.click("#space-home");
+    await ring("#space-home");
   }
   await type(hueField, "60t");
-  await page.click("#space-time");
+  await ring("#space-time");
   const playing = await frames();
   await page.waitForFunction((n) => +document.querySelector(".space-stage").dataset.frames > n + 2, playing);
-  await page.click("#space-time");
+  await ring("#space-time");
   await type(hueField, "180");
   await page.click('[data-mode="solid"]');
   await page.click(".space-body .ca-eq-col >> nth=0");
@@ -284,7 +299,7 @@ try {
   };
   await quality("0");
   await rotate();
-  await page.click('[data-lesson="tree"]');
+  await model("tree");
   await snapshot("tree");
   await quality("0");
   const bounds = await page.locator(".space-scene").boundingBox();
@@ -302,10 +317,20 @@ try {
   await type(part("fan").nth(2), "(1-v)sin(u)");
   await page.click('[data-act="next"]');
   assert.equal(await part("fan").nth(2).inputValue(), "(1-v)sin(u)");
+  await page.click("#space-model");
   assert.equal(await page.locator('[data-lesson="santa"]').count(), 0);
-  await page.click('[data-lesson="tree"]');
+  assert.equal(await page.locator("#space-gallery .ca-pg-card").count(), 13);
+  // one that is not liked is deleted from under its snowman, and can be brought back
+  await page.click('[data-id="3d:cone"] .ca-pg-more');
+  await page.click('.ca-pg-act[aria-label="Delete"]');
+  await page.click('.ca-pg-act[aria-label="Delete"]');
+  assert.equal(await page.locator('[data-lesson="cone"]').count(), 0);
+  await page.click('#space-gallery [aria-label^="Bring back"]');
+  assert.equal(await page.locator('[data-lesson="cone"]').count(), 1);
+  await page.keyboard.press("Escape");
+  await model("tree");
   await page.locator(".space-dots [data-step]").last().click();
-  await page.click("#space-home");
+  await ring("#space-home");
   await page.click('[data-node="presents"] [data-act="solo"]');
   assert.equal(await page.locator('[data-node="trunk"]').count(), 0);
   await snapshot("presents");
@@ -315,7 +340,7 @@ try {
   await snapshot("high");
   await rotate();
   // hundreds of parts, copies driven by a slider, and the lifelike picture where there is a chip for it
-  await page.click('[data-lesson="flower"]');
+  await model("flower");
   const real = (await page.locator(".space-stage").getAttribute("data-engine")) === "webgl";
   assert.equal(await page.locator("#space-quality").getAttribute("data-level"), real ? "3" : "auto");
   await page.locator('[data-param="n"] .pp-dial__face').press("Home");
@@ -324,7 +349,7 @@ try {
   await page.waitForFunction(() => document.querySelector("#space-parts").textContent === "2,078 parts");
   await snapshot("flower");
   await rotate();
-  await page.click('[data-lesson="free"]');
+  await model("free");
   await quality("1");
   await snapshot("wave");
   await page.click('[data-act="group"]');
@@ -366,7 +391,7 @@ try {
   await page.click("#space-close");
   assert.equal(await page.evaluate(() => localStorage.getItem("ca-graph-v1")), two);
   await page.click("#eq-3d");
-  await page.click('[data-lesson="cone"]');
+  await model("cone");
   assert.match(await z.inputValue(), /2\.4v/);
   await page.reload();
   if (full) await page.locator("#eq-3d").waitFor();

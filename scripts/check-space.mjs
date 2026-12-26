@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { language } from "../prep-math/activity/cartesian-art/js/space/math.js";
 import { createModel, camera, fineness, MOST, point, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
 import { lesson, lessons } from "../prep-math/activity/cartesian-art/js/space/lessons.js";
@@ -185,6 +186,27 @@ test("the lifelike Santa: strands differ, stay finite and spare the fallback", (
   assert.match(prepare(many).error, new RegExp(MOST.strands));
   const frame = rasterizer()({ doc, cam: camera(doc.view, 160, 200), detail: 0, time: 0, drag: false });
   assert(frame.pixels.some(Boolean));
+});
+
+test("every model holds at both ends of every dial, and the gallery counts its steps rightly", () => {
+  const wall = readFileSync(new URL("../prep-math/activity/cartesian-art/js/space/editor.js", import.meta.url), "utf8");
+  for (const name of Object.keys(lessons)) {
+    for (const [k, [, low, high]] of Object.entries(lesson(name).vars))
+      for (const end of [low, high]) {
+        const doc = lesson(name);
+        doc.vars[k][0] = end;
+        const model = prepare(doc);
+        assert(!model.error, `${name}, ${k} = ${end}: ${model.error} (${model.id})`);
+        for (const p of model.patches)
+          for (const a of [0, 0.31, 0.5, 0.77, 1])
+            for (const b of [0, 0.31, 0.5, 0.77, 1]) {
+              const at = sample(p, model.vars, p.range[0] + (p.range[1] - p.range[0]) * a, p.range[2] + (p.range[3] - p.range[2]) * b);
+              assert(at.every(Number.isFinite), `${name}, ${p.id}, ${k} = ${end}`);
+            }
+      }
+    const steps = lesson(name).steps.length;
+    if (steps > 1) assert(wall.includes(`"${steps} steps"`) && new RegExp(`\\["${name}", "\\w+", "${steps} steps"\\]`).test(wall), name);
+  }
 });
 
 test("the pocket watch: whole at every moment, geared as its teeth say, and steered by its sliders", () => {

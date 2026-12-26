@@ -45,6 +45,8 @@
   --text-secondary: #6b655c;
   --text-tertiary: #9a948a;
   --surface-secondary: #f4f0e8;
+  /* what lies behind an icon: very light and muted, so the icon keeps its contrast */
+  --icon-bg: color-mix(in srgb, var(--accent-primary) 13%, var(--surface-primary));
   --surface-primary: #fffdf8;
   --text-on-accent: #2a2723;
 

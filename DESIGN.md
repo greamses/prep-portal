@@ -195,6 +195,8 @@ On the home page the same generator already backs `.hero-paint`, `.faq-paint`,
 - **No bespoke rounded soft cards per page.** Reuse `.pp-receipt` / `.pp-pill`
   / `.pp-sticky` / `.pp-btn`. If something is missing, add it to `components.css`,
   don't fork it inline.
+- **No strong colour behind an icon.** Use `--icon-bg`; show that a key is on with
+  an inset line along its foot.
 - **No hardcoded colours/px/hex.** Use tokens so dark mode and re-theming work.
 - **No new fonts** on the main site. Three fonts only; Shantell Sans is sticky-
   notes-only.

@@ -35,14 +35,20 @@ export default async function graph(T) {
 
   /* ── THE GRAPH PANEL, cleared ── */
   const rail = await T.find(() => $(".ca-toolrail-btn[data-panel='graph']"));
-  await T.sayWhile("Open the graph panel from the tool rail on the left.", async () => {
+  /* a tool is on the menu ring: the key, then its menu, then the tool */
+  const tool = async (b, after) => {
+    if (!$("#ca-ring.is-open")) await T.click(await T.find(() => $("#ca-ring .pp-ring__hub")), { after: 400 });
+    const menu = b.closest(".pp-ring__sub").previousElementSibling;
+    if (menu.getAttribute("aria-expanded") !== "true") await T.click(menu, { after: 400 });
+    await T.click(b, { after });
+  };
+  await T.sayWhile("Open the menu in the corner, then Graph and view, then the graph panel.", async () => {
     /* any other panel left open from before (the steering pad, the paint box) is put away first,
        by its own key, so the graph panel has the screen to itself */
     const steer = $("#ca-steer-toggle");
-    if (steer?.getAttribute("aria-pressed") === "true") await T.click(steer, { after: 500 });
-    for (const b of $$(".ca-toolrail-btn.is-active")) if (b !== rail) await T.click(b, { after: 400 });
-    if (!rail.classList.contains("is-active")) await T.click(rail, { after: 900 });
-    else { await T.point(rail); T.ring(rail); }
+    if (steer?.getAttribute("aria-pressed") === "true") await tool(steer, 500);
+    for (const b of $$(".ca-toolrail-btn.is-active")) if (b !== rail) await tool(b, 400);
+    if (!rail.classList.contains("is-active")) await tool(rail, 900);
   });
   if ($$(".ca-eq-input").some((i) => i.value.trim()) || $(".ca-tbl")) {
     await T.sayWhile("I'll clear the old lines first, with the bin.", () => T.click(T.find(() => $("#eq-clear")), { after: 700 }));

@@ -303,6 +303,8 @@ body {
   grid-template-columns: repeat(3, 1fr);
 }
 
+#spPlanGrid { grid-template-columns: repeat(4, 1fr); }
+
 /* ─── TICKET STUB CARD ───────────────────────────────────── */
 /* Outer wrapper: positioning + hover (never masked, so the sticky note can
    overflow the top). All cards stretch to equal height. */
@@ -560,6 +562,24 @@ body {
   transform: none !important;
 }
 
+/* the reader's own plan, and the ones under it, in the button's place */
+.sp-mine {
+  margin: auto 0 0;
+  padding: 0.8rem 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: color-mix(in srgb, var(--accent-success) 22%, transparent);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.sp-mine svg { width: 18px; height: 18px; flex: none; }
+#spPlanGrid .sp-features { margin-bottom: 1.5rem; }
+.sp-mine--in { background: none; text-align: center; font-weight: 500; color: var(--text-secondary); }
+
 /* ─── TUTOR INTRO ────────────────────────────────────────── */
 .sp-tutor-intro {
   text-align: center;
@@ -756,6 +776,9 @@ body {
 .pm-toast--info    { background: var(--ink); color: var(--bg); }
 
 /* ─── RESPONSIVE ─────────────────────────────────────────── */
+@media (max-width: 1100px) {
+  #spPlanGrid { grid-template-columns: repeat(2, 1fr); }
+}
 @media (max-width: 900px) {
   .sp-grid,
   .sp-grid--packages {
@@ -770,6 +793,7 @@ body {
 }
 
 @media (max-width: 600px) {
+  #spPlanGrid { grid-template-columns: 1fr; }
   .sp-doors {
     grid-template-columns: 1fr;
   }

@@ -32,6 +32,7 @@ import { initGallery, keepDraft } from "./gallery.js";
 import { initTaskPanel } from "./task-panel.js";
 import { initRangeFills } from "./range-fill.js";
 import { initGraphPanel, receiveRows } from "./graph-panel.js";
+import { initRing } from "./ring.js";
 import { initChrome } from "./chrome.js";
 import { fmtCoord } from "./scale.js";
 
@@ -104,7 +105,8 @@ function init() {
   // (click-to-place the cursor is handled in zoom.js, which distinguishes a
   // click from a pan/axis drag)
 
-  initMenu();
+  initRing();
+  initSwitches();
   initSteer();
   initShortcuts();
   initFullscreen();
@@ -176,7 +178,7 @@ function initShortcuts() {
   });
 }
 
-/* ── steering pad: extracted from the rail, toggled on its own ─────────────── */
+/* ── steering pad: toggled on its own, beside any panel ─────────────── */
 function initSteer() {
   const dock = $("#dock-move");
   const toggle = $("#ca-steer-toggle");
@@ -200,27 +202,8 @@ function initSteer() {
   setOpen(open);
 }
 
-/* ── hamburger menu of floating toggles ───────────────────────────────────── */
-function initMenu() {
-  const menu = $("#ca-menu");
-  const btn = $("#ca-menu-btn");
-  if (!menu || !btn) return;
-  const openIcon = btn.querySelector(".ca-menu-open");
-  const closeIcon = btn.querySelector(".ca-menu-close");
-  const setOpen = (on) => {
-    menu.classList.toggle("is-open", on);
-    btn.setAttribute("aria-expanded", on ? "true" : "false");
-    if (openIcon) openIcon.hidden = on;
-    if (closeIcon) closeIcon.hidden = !on;
-  };
-  btn.addEventListener("click", () => setOpen(!menu.classList.contains("is-open")));
-  // tapping a menu item closes the menu (except the sticky toggles)
-  const sticky = new Set(["ca-pan-btn", "ca-quadrant-btn"]);
-  menu.querySelectorAll(".ca-menu-items .ca-fab").forEach((b) => {
-    if (sticky.has(b.id)) return;
-    b.addEventListener("click", () => setOpen(false));
-  });
-
+/* ── the switches in the menu ring ─────────────────────────────────────────── */
+function initSwitches() {
   // pan toggle
   const panBtn = $("#ca-pan-btn");
   panBtn?.addEventListener("click", () => {

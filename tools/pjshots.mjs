@@ -40,7 +40,7 @@ const br = await chromium.launch({ channel: 'chrome', args: ['--mute-audio', '--
 const p = await br.newPage({ viewport: { width: 1200, height: 800 }, deviceScaleFactor: 1, serviceWorkers: 'block' });
 p.setDefaultTimeout(40000);
 p.on('pageerror', (e) => console.log('ERR', e.message.slice(0, 300)));
-await p.route(/prepbot\.js|tutor-popup|join-popup|premium-guard|login-guard/, (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
+await p.route(/prepbot\.js|join-popup|premium-guard|login-guard/, (r) => r.fulfill({ contentType: 'text/javascript', body: '' }));
 await p.addInitScript(() => { if (window.speechSynthesis) window.speechSynthesis.speak = () => {}; });
 // the page's own parts can be changed from here, so the steps of one build need no reload
 const MAIN = new URL('../engineering/circuit-bench/js/main.js', import.meta.url);
