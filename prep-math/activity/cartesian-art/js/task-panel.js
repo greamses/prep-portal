@@ -1,7 +1,7 @@
 /* ============================================================================
    Cartesian Art — task panel (puzzle HUD)
    ----------------------------------------------------------------------------
-   When a task (puzzle) is loaded, a "Task" icon appears on the tool rail and
+   When a task (puzzle) is loaded, a "Task" key appears on the menu ring (Pictures) and
    opens this draggable panel — the studio's puzzle HUD. It shows the object
    name, the worksheet (each "Line": its colour + the coordinates to plot), live
    progress, and Check / Exit. It does NOT plot the points — that's the exercise;

@@ -1799,31 +1799,8 @@ body {
   box-shadow: none;
 }
 
-/* ── hamburger menu of floating toggles ──────────────────────────────────── */
-.ca-menu {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  z-index: 30;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-}
-.ca-menu-icon { width: 20px; height: 20px; }
-.ca-menu-items {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-  transform-origin: top right;
-  opacity: 0;
-  transform: translateY(-8px) scale(0.9);
-  pointer-events: none;
-  transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.34, 1.3, 0.64, 1);
-}
-.ca-menu.is-open .ca-menu-items { opacity: 1; transform: none; pointer-events: auto; }
-.ca-fab.is-active { background: var(--accent-primary); color: var(--text-on-accent); }
+/* ── the menu: a key in the corner, a ring of four, and a ring inside each ─── */
+.ca-ring { top: 38px; right: 38px; z-index: 40; }
 
 /* ── pan cursor ──────────────────────────────────────────────────────────── */
 .ca-stage.ca-pan-ready { cursor: grab; }
@@ -1856,76 +1833,9 @@ body {
 .ca-tf-ghost-dot { fill: color-mix(in srgb, var(--ink) 24%, transparent); }
 .ca-anim-group { pointer-events: none; }
 
-/* ── left tool rail (draggable; bare icons, no background) ────────────────── */
-.ca-toolrail {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 28;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 2px;
-  background: none;
-  border: none;
-  box-shadow: none;
-}
-.ca-toolrail.is-dragging { opacity: 0.92; }
-.ca-toolrail-grip {
-  display: flex;
-  justify-content: center;
-  color: var(--text-tertiary);
-  cursor: grab;
-  padding: 2px 0 4px;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18));
-}
-.ca-toolrail-grip:active { cursor: grabbing; }
-.ca-toolrail-grip svg { width: 18px; height: 18px; }
-.ca-toolrail-btn {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: none;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-  color: var(--ink);
-  cursor: pointer;
-  transition: transform 0.12s ease, color 0.15s ease;
-}
-.ca-toolrail-btn:hover { transform: translateY(-1px) scale(1.06); color: var(--accent-secondary); }
-.ca-toolrail-btn:active { transform: scale(0.92); }
-.ca-toolrail-btn.is-active { color: var(--accent-secondary); transform: scale(1.08); }
-.ca-toolrail-btn svg { width: 23px; height: 23px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22)); }
-
-/* ── steering pad toggle (its own bare-icon button) + floating pad ───────── */
-.ca-steer-toggle {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  z-index: 29;
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border: none;
-  background: none;
-  color: var(--ink);
-  cursor: pointer;
-  transition: transform 0.12s ease, color 0.15s ease;
-}
-.ca-steer-toggle:hover { transform: translateY(-1px) scale(1.06); color: var(--accent-secondary); }
-.ca-steer-toggle.is-active { color: var(--accent-secondary); }
-.ca-steer-toggle svg { width: 30px; height: 30px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.22)); }
-.ca-studio .ca-dock--float { left: 12px; bottom: 70px; top: auto; right: auto; }
-
-/* docks are now rail flyout panels: anchored beside the rail, one open at a time,
-   no longer draggable (override the old per-dock corner positions) */
+/* the panels open on the left, one at a time (override the old per-dock corner positions) */
 .ca-studio .ca-dock {
-  left: 74px;
+  left: 28px;
   right: auto;
   top: 16px;
   bottom: auto;
@@ -1934,25 +1844,15 @@ body {
 }
 .ca-studio .ca-dock.is-open { display: block; }
 .ca-studio .ca-dock .ca-dock-body { max-height: calc(88vh - 56px); overflow-y: auto; }
-.ca-dock-grip { display: none; } /* dragging replaced by the rail */
+.ca-dock-grip { display: none; }
+/* the steering pad keeps the bottom corner, clear of the panels above it */
+.ca-studio .ca-dock--float { top: auto; bottom: 20px; }
 .ca-dock-toggle svg { transform: rotate(90deg); } /* chevron points left = "close" */
 
-@media (max-width: 560px) {
-  .ca-toolrail { gap: 6px; padding: 6px; }
-  .ca-toolrail-btn { width: 38px; height: 38px; }
-  .ca-studio .ca-dock { left: 62px; }
-}
-
-/* The site's tool strip (calculator, notes…) hangs on the window's left edge,
-   right where this rail sits, and used to cover Graph / Position / Shapes /
-   Point actions / Paint. Step the rail and its flyouts clear of the strip and
-   its tab — further while the strip is out, just past the tab once it's put away. */
-body:has(.wb-tools--left:not(.is-shut)) .ca-toolrail { left: 78px; }
-body:has(.wb-tools--left:not(.is-shut)) .ca-studio .ca-dock { left: 140px; }
-body:has(.wb-tools--left:not(.is-shut)) .ca-studio .ca-dock--float { left: 78px; }
-body:has(.wb-tools--left.is-shut) .ca-toolrail { left: 28px; }
-body:has(.wb-tools--left.is-shut) .ca-studio .ca-dock { left: 90px; }
-body:has(.wb-tools--left.is-shut) .ca-studio .ca-dock--float { left: 28px; }
+@media (max-width: 560px) { .ca-studio .ca-dock { left: 14px; } }
+/* clear of the site's tool strip on the window's left edge, and of its tab once it is put away */
+body:has(.wb-tools--left:not(.is-shut)) .ca-studio .ca-dock { left: 78px; }
+body:has(.wb-tools--left.is-shut) .ca-studio .ca-dock { left: 28px; }
 
 /* ── GRAPH: typed equations, Desmos-style ────────────────────────────────── */
 .ca-studio .ca-dock--graph {
@@ -2176,9 +2076,6 @@ body:has(.wb-tools--left.is-shut) .ca-studio .ca-dock--float { left: 28px; }
 
 /* ── Toggle buttons show ONE icon at a time ───────────────────────────────
    Two glyphs live in each toggle; the state decides which is drawn. */
-.ca-menu-close { display: none; }
-.ca-menu.is-open .ca-menu-open { display: none; }
-.ca-menu.is-open .ca-menu-close { display: block; }
 .ca-fs-exit { display: none; }
 body.ca-fs .ca-fs-enter { display: none; }
 body.ca-fs .ca-fs-exit { display: block; }
@@ -2314,21 +2211,6 @@ body.ca-fs .ca-fs-exit { display: block; }
 .ca-eq-opt.ca-iconised { min-height: 26px; min-width: 30px; padding: 0 6px; }
 .ca-eq-opt.ca-iconised svg { width: 16px; height: 16px; }
 
-/* ── The right-hand icons: bare glyphs, close together ────────────────────
-   No white disc behind them (like the left rail); the picture keeps a soft
-   shadow so it still reads on the grid. The yellow menu key stays a key. */
-.ca-menu-items .ca-fab {
-  width: 34px;
-  height: 34px;
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-}
-.ca-menu-items .ca-fab svg { width: 24px; height: 24px; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.28)); }
-.ca-menu-items .ca-fab:hover { transform: translateY(-1px) scale(1.08); box-shadow: none; background: transparent; }
-.ca-menu-items .ca-fab.is-active { background: transparent; box-shadow: inset 0 -3px 0 var(--accent-primary); }
-.ca-menu, .ca-menu-items { gap: 2px; }
-
 /* ── embedded in the side rail's Graph tool (?embed=graph) ───────────────── */
 .ca-embed .site-nav, .ca-embed .ca-paint, .ca-embed #loader, .ca-embed #prepbot,
 .ca-embed .ca-hero, .ca-embed .pp-about, .ca-embed #chat-fab { display: none !important; }
@@ -2357,7 +2239,7 @@ body.ca-fs .ca-fs-exit { display: block; }
 }
 .ca-dock-btn:hover { background: var(--surface-secondary); }
 .ca-dock-btn svg { width: 16px; height: 16px; }
-.ca-embed .ca-steer-toggle, .ca-embed #dock-move { display: none !important; }
+.ca-embed #ca-steer-toggle, .ca-embed #dock-move { display: none !important; }
 
 /* inequality keys: a strip of plain keys above the borrowed keypad */
 .ca-eq-ineq { display: flex; gap: 6px; padding: 8px 10px 0; }
@@ -2449,9 +2331,3 @@ body.ca-fs .ca-fs-exit { display: block; }
 .ca-eq-slbtn { width: 30px; height: 26px; display: grid; place-items: center; padding: 0; font-family: var(--font-mono); font-size: 0.72rem; font-weight: 700; }
 .ca-eq-slbtn svg { width: 16px; height: 16px; }
 .ca-eq-slspeed { width: 38px; }
-/* The menu's box stretches down over the hidden items even when it is shut: it must not
-   catch clicks meant for what is under it (the Graph dock's Apply, 2026-12-22). Only the
-   toggle, and the items once open, take the pointer. */
-.ca-menu { pointer-events: none; }
-.ca-menu > #ca-menu-btn, .ca-menu > button { pointer-events: auto; }
-.ca-menu.is-open .ca-menu-items, .ca-menu.is-open .ca-menu-items * { pointer-events: auto; }

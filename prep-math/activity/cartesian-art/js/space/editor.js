@@ -15,6 +15,7 @@ import { setTip } from "/utils/components/tooltip.js";
 import { mountWheel } from "/utils/components/colour-wheel.js";
 import { HOUSE_INKS } from "/utils/components/colour-pop.js";
 import { dialFor } from "../range-dial.js";
+import { spaceRing } from "../ring.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
@@ -77,6 +78,25 @@ function node(html) {
   return t.content.firstElementChild;
 }
 
+/** The view's keys, for the menu ring. Those marked `stay` leave the ring open: they are pressed again and again. */
+const KEYS = {
+  in: ["zoomIn", "Zoom in", "stay"],
+  out: ["zoomOut", "Zoom out", "stay"],
+  home: ["home", "Back to the first view", "stay"],
+  grid: ["floor", "Axes and numbers", "stay"],
+  tags: ["tag", "Labels", "stay"],
+  quality: ["detail", "Detail", "stay"],
+  time: ["play", "Run time", "stay"],
+  full: ["", "Fullscreen"],
+  present: ["present", "Presentation: only the graph and its equations"],
+};
+const viewKey = (id) => {
+  const [icon, words, stay] = KEYS[id];
+  const b = node(glyph(icon, words, `id="space-${id}" data-tip-side="left" ${stay ? "data-stay" : ""}`, "ca-fab"));
+  if (!icon) b.innerHTML = document.querySelector("#ca-fullscreen-btn svg")?.outerHTML || "";
+  return b;
+};
+
 function layout(root) {
   const borrowed = (id) => document.querySelector(id + " svg")?.outerHTML || "";
   root.innerHTML = `
@@ -87,19 +107,7 @@ function layout(root) {
         <canvas class="space-scene" tabindex="0" role="img" aria-label="3D graph. Drag or use the arrow keys to turn it. Pinch, scroll or press plus and minus to zoom."></canvas>
       </div>
     </div>
-    <div class="space-keys" role="toolbar" aria-label="View">
-      ${[
-        ["zoomIn", "Zoom in", "space-in"],
-        ["zoomOut", "Zoom out", "space-out"],
-        ["home", "Back to the first view", "space-home"],
-        ["floor", "Axes and numbers", "space-grid"],
-        ["tag", "Labels", "space-tags"],
-        ["detail", "Detail", "space-quality"],
-        ["play", "Run time", "space-time"],
-      ].map(([icon, words, id]) => glyph(icon, words, `id="${id}" data-tip-side="left"`, "ca-fab")).join("")}
-      <button type="button" class="ca-fab" id="space-full" aria-label="Fullscreen" data-tip="Fullscreen" data-tip-side="left">${borrowed("#ca-fullscreen-btn")}</button>
-      ${glyph("present", "Presentation: only the graph and its equations", 'id="space-present" aria-pressed="false" data-tip-side="left"', "ca-fab")}
-    </div>
+    <div class="ca-ring space-keys"></div>
     <div class="ca-dock ca-dock--graph is-open space-dock">
       <div class="ca-dock-head">
         <span class="ca-dock-title">Graph 3D</span>
@@ -176,6 +184,7 @@ export async function openSpace(start) {
   root.id = "ca-space";
   root.setAttribute("aria-label", "3D graph");
   layout(root);
+  spaceRing(root.querySelector(".space-keys"), viewKey);
   document.querySelector("#ca-studio").append(root);
   for (const type of ["keydown", "keyup"]) root.addEventListener(type, (e) => e.stopPropagation());
   try {

@@ -1,11 +1,8 @@
 /* ============================================================================
-   Cartesian Art — left tool rail (Photoshop-style)
+   Cartesian Art: the panels (Graph, Position, Shapes, Points, Paint, Transform)
    ----------------------------------------------------------------------------
-   A fixed vertical rail of tool icons on the left. Each icon opens its panel
-   (the old floating docks: Position / Shapes / Steer / Paint / Transform) as a
-   flyout beside the rail. One panel is open at a time; clicking the active tool
-   (or the panel's chevron) collapses it, giving the canvas back. Replaces the
-   draggable-dock behaviour.
+   Each has a key in the menu ring (ring.js). One panel is open at a time; its
+   key again, or the panel's own arrow, puts it away.
    ========================================================================== */
 
 import { makeDraggable } from "./draggable.js";
@@ -13,12 +10,9 @@ import { makeDraggable } from "./draggable.js";
 const OPEN_KEY = "ca-rail-open-v1";
 
 export function initToolRail(scope = document) {
-  const rail = scope.querySelector("#ca-toolrail");
-  if (!rail) return;
+  const btns = [...scope.querySelectorAll(".ca-toolrail-btn[data-panel]")];
 
-  const btns = [...rail.querySelectorAll(".ca-toolrail-btn[data-panel]")];
-
-  // only docks that have a rail button are part of the accordion (the steering
+  // only docks that have a key of their own are part of the accordion (the steering
   // pad is extracted and toggled separately — see main.js initSteer)
   const docks = {};
   btns.forEach((b) => {
@@ -55,9 +49,6 @@ export function initToolRail(scope = document) {
     });
     makeDraggable(docks[k], docks[k].querySelector(".ca-dock-head"), `ca-dockpos-${k}`);
   }
-
-  // the rail itself is draggable by its grip
-  makeDraggable(rail, scope.querySelector("#ca-toolrail-grip"), "ca-rail-pos");
 
   apply();
 }

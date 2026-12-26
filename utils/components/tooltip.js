@@ -44,6 +44,7 @@ let target = null;
 
 /** Show the words beside `node`. */
 function show(node) {
+  if (node.closest(".pp-ring.is-open")) return hideTip(); // an open menu ring names its keys itself, clear of the others
   const text = node.dataset.tip;
   if (!text) return hide();
   if (target && target !== node) unlink(target);

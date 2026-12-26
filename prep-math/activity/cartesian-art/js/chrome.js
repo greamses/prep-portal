@@ -8,7 +8,7 @@
    `title` in the studio is moved onto `data-tip` — the ones written in the page,
    the ones a panel builds later (puzzle cards, equation rows, swatches) and the
    ones a script sets after the fact. A tip opens beside its control: to the
-   right of the rail, to the left of the menu that hugs the right edge, above
+   left of the menu that hugs the right edge, above
    everything else.
 
    STICKY NOTES. A button with WORDS on it is a note (the same .pp-sticky paper
@@ -23,7 +23,7 @@ import { mountTooltips, setTip } from "/utils/components/tooltip.js";
 
 /* Buttons that are pictures, keys or other tools' own — never notes. */
 const NOT_NOTES = [
-  ".ca-fab", ".ca-toolrail-btn", ".ca-dpad-btn", ".ca-icon-btn", ".ca-steer-toggle", ".ca-modal-close",
+  ".ca-fab", ".ca-toolrail-btn", ".pp-ring__key", ".pp-ring__hub", ".ca-dpad-btn", ".ca-icon-btn", ".ca-modal-close",
   ".ca-dock-toggle", ".ca-dock-btn", ".ca-eq-dot", ".ca-eq-del", ".ca-eq-play", ".ca-eq-col", ".ca-swatch", ".ca-size",
   ".am-key", ".ca-eq-ineq button", ".pp-sticky", ".mm-prepbot-menu-btn", ".ca-grad-stop", ".ca-wheel-swatch", ".ca-math-btn", ".space-name",
 ].join(",");
@@ -78,8 +78,7 @@ function dress(b) {
 function tipOf(node) {
   const text = node.getAttribute("title");
   if (!text) return;
-  const side = node.closest(".ca-toolrail") ? "right"
-    : node.closest(".ca-menu-items, #ca-menu") ? "left"
+  const side = node.closest(".pp-ring") ? "left"
     : "top";
   setTip(node, text, side);
 }
