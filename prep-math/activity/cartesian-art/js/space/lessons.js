@@ -1,3 +1,4 @@
+import { fir } from "./fir.js";
 import { realistic } from "./realistic.js";
 
 // Every lesson uses exactly the same editable patches and transforms as a new drawing.
@@ -30,71 +31,6 @@ function starter() {
     steps: [["A tapered surface", "Turn the cone. Change $r$ for radius and $h$ for height. The tip is at $v = 1$."]],
     functions: "",
     nodes: [part("cone", "Cone", 0, cone, "mix(#14649d, #63e6bf, v)", null, "r, r, h/2")],
-  };
-}
-
-function tree() {
-  const branch = "(v, .39(1-v^4)cos(u), .22(1-v^3)sin(u) + .26 - .71v + .25v^4)";
-  const needles = "hsv(164 - 16v, .81, .34 + .29v + .035cos(8u + 17v))";
-  const nodes = [
-    part("taper", "Taper", 0, "((1-v) cos(u), (1-v) sin(u), v)", "mix(#105045, #38a77c, v)", "0,0,.8", ".93,.93,3.78"),
-    group("tiers", "Tiers", 1, {
-      repeat: 5,
-      repeatFrom: 2,
-      move: "0,0,1.31 + .66i",
-      turn: "0,0,13i",
-      scale: "b-.33i, b-.33i, 1.65-.15i",
-    }),
-    part("fan", "Branch", 1, branch, needles, null, null, {
-      parent: "tiers",
-      repeat: 12,
-      repeatFrom: 2,
-      turn: "0,0,30i",
-    }),
-    part("trunk", "Trunk", 3, cylinder, "hsv(25, 0.55, 0.3 + 0.08 sin(60z + 900x))", "0,0,0", ".24,.24,1.3"),
-    group("baubles", "Ornaments", 3, { repeat: 4, move: "0,0,.84+.7i", turn: "0,0,13i", scale: "b-.33i,b-.33i,1" }),
-    ...["#ff4962", gold, "#68dafa"].map((color, i) =>
-      ball(
-        "orb" + i,
-        ["Ruby", "Gold", "Ice"][i],
-        3,
-        color,
-        ".97cos(" + i + "pi/6 + i*pi/2),.97sin(" + i + "pi/6 + i*pi/2),0",
-        ".072,.072,.125",
-        { parent: "baubles", repeat: 4, ...shiny },
-      ),
-    ),
-    part(
-      "star",
-      "Five-point star",
-      4,
-      "(S(u) sin(pi v) sin(u), .32cos(pi v), S(u) sin(pi v) cos(u))",
-      "mix(#f39816,#ffe565,.5+.5z)",
-      "0,0,4.76",
-      ".55,.55,.55",
-      { turn: "0,0,20", glow: 0.22, ...shiny },
-    ),
-    group("presents", "Gifts", 5, { repeat: 3, move: "1.2cos(i*2.09-1),1.2sin(i*2.09-1),.31", turn: "0,0,120i+12" }),
-    part("parcel", "Parcel", 5, box, red, null, ".43,.36,.3", { parent: "presents" }),
-    part("wrap", "Ribbon", 5, box, gold, null, ".075,.366,.31", { parent: "presents", ...shiny }),
-    part("cross", "Cross ribbon", 5, box, gold, null, ".44,.06,.315", { parent: "presents", ...shiny }),
-  ];
-  return {
-    view: { size: 6.55, z: 2.55, yaw: 20, pitch: 11, zoom: 1 },
-    vars: { b: [1.92, 1.5, 2.4, 0.01] },
-    functions: boxFunction + "\nW(q) = abs(q - 2pi/5 * floor(5q/(2pi)+.5))\nS(q) = 1/(cos(W(q)) + 2.25sin(W(q)))",
-    steps: [
-      ["Start with a cone", "As $v$ grows, the radius shrinks. Edit the taper to change the silhouette."],
-      ["Shape a branch", "Try changing the $v^4$ term. The branch bends down, then curls up at the tip."],
-      [
-        "Repeat in rings",
-        "12 branches turn $30°$ apart. Each higher tier shrinks and twists. Change $b$ to vary their reach.",
-      ],
-      ["Hang ornaments", "Use $i$ for the copy number. Compare the textured bark with the reflective baubles."],
-      ["Top with a star", "$S(u)$ repeats every fifth of a turn. Change the gold blend or the glow."],
-      ["Wrap the gifts", "The function $B(q)$ rounds a sphere into a box. Try a different power in its line."],
-    ],
-    nodes,
   };
 }
 
@@ -161,7 +97,7 @@ function freePlot() {
     ],
   };
 }
-export const lessons = { cone: starter, tree, real: realistic, flower, free: freePlot };
+export const lessons = { cone: starter, tree: fir, real: realistic, flower, free: freePlot };
 export function lesson(name) {
   const doc = lessons[name]();
   doc.step = doc.steps.length - 1;

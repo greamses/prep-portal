@@ -48,9 +48,9 @@ test("bounded nested repetition, isolation, and visibility", () => {
   const model = prepare(tree, "tiers");
   assert.deepEqual(
     model.patches.filter((p) => p.visible).map((p) => p.id),
-    ["fan"],
+    ["fan", "twig", "stalk", "spray"],
   );
-  assert.equal(patch(model, "fan").matrices.length, 60);
+  assert.equal(patch(model, "fan").matrices.length, 216);
   tree.nodes.find((n) => n.id === "tiers").hidden = true;
   assert(!patch(prepare(tree), "fan").visible);
   const fan = tree.nodes.find((n) => n.id === "fan");
