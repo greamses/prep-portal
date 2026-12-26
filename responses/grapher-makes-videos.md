@@ -1,15 +1,17 @@
 # The 3D grapher makes videos
 
-**Status: part 1 is built.** Parts 3 to 5 (film camera, richer surfaces, scenes) have not been started: they are a project of their own, as the note says. Of part 2, the model does appear step by step with the camera of the lesson; the equations typing out are still to do.
+**Status: parts 1 and 2 are built.** Parts 3 to 5 (film camera, richer surfaces, scenes) have not been started: they are a project of their own, as the note says.
 
 In the ring menu, under Screen, there is now a key called "Make a video".
 
-- **Movement:** turn round, build it step by step with the step names on it, run any one slider out and back, or stand still while time runs.
-- **Shape:** tall 1080 x 1920, square or wide. **Length:** 5, 10 or 15 seconds, at 30 frames a second.
+- **Movement:** turn round, build it, run any one slider out and back, or stand still while time runs.
+- **Build it** is a film of 20 to 60 seconds. The equations of each step are typed out as proper mathematics, and the part each one makes is traced as it is written. It ends on the finished model, its name and its number of parts. Not every equation is shown: the ones too long to read on a phone are left out, and their parts are drawn along with the others.
+- **Shape:** tall 1080 x 1920, square or wide. **Length:** a dial, 3 to 20 seconds at 30 frames a second, or 20 to 60 at 24 for Build it.
+- Every button is an icon, with its name beside the heading and in its tip.
 - The choice plays on a small screen first. The site's address is at the bottom of every clip.
 - Every frame is worked out for its own moment, so a slow machine takes longer but its video is as smooth.
 - It saves an MP4 (H.264, no sound). A phone that can share files also gets a Share button.
-- No library was needed: `js/space/mp4.js` writes the file and `js/space/video.js` does the rest. Both load only when the key is pressed.
+- No library was needed: `js/space/mp4.js` writes the file and `js/space/video.js` does the rest; `js/space/film.js` plans the Build it film. Both load only when the key is pressed.
 
 Different from the note:
 

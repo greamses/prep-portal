@@ -94,7 +94,9 @@ export function sanitize(input, relations = false) {
   return s.replace(/ {2,}/g, " ");
 }
 
-export function createEditor({ relations = false } = {}) {
+/** `calls`: a letter before a bracket may be a function's name, so W(v)/2 is W(v) over 2 and
+    never W times v/2. */
+export function createEditor({ relations = false, calls = false } = {}) {
   let root = block();
   let caret = { block: root, i: 0 };
 
@@ -570,7 +572,7 @@ export function createEditor({ relations = false } = {}) {
         const e = closeAt(s, i);
         if (e > 0) {
           // (a)/(b) is a fraction, not two brackets round a slash
-          if (s[e + 1] === "/") {
+          if (s[e + 1] === "/" && !(calls && /[A-Za-z\u0370-\u03ff]/.test(s[i - 1] || ""))) {
             const d = factorAt(e + 2);
             if (d.items.length) {
               const it = make("frac");

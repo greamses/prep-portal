@@ -3,15 +3,32 @@
    takes longer, and its video is just as smooth. Loaded when its button is first pressed. */
 import { mp4 } from "./mp4.js";
 import { camera } from "./model.js";
+import { planFilm } from "./film.js";
+import { createDial } from "/utils/components/dial.js";
+import { setTip } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
 
-const FPS = 30, FINE = 2.5; // pixels of the video to one of the layout below
+const FINE = 2.5; // pixels of the video to one of the layout below
 const SHAPES = { tall: ["Tall", 432, 768], square: ["Square", 432, 432], wide: ["Wide", 768, 432] };
+const LENGTHS = { clip: [3, 20, 1], film: [20, 60, 5] }; // seconds: from, to, by
+
+const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
+const BLUE = "var(--accent-secondary)", RED = "var(--accent-danger)", GOLD = "var(--accent-primary)", GREEN = "var(--accent-success)", GREY = "var(--text-tertiary)";
+const frameOf = (x, y, w, h, tone) => svg(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${tone}"/><path d="M10 9.200v5.600l4.800-2.800z" fill="#fff"/>`);
+const knob = (tone, turned) => svg(`<circle cx="12" cy="12" r="9.6" fill="${tone}"/><circle cx="12" cy="12" r="6.4" fill="#fff"/><path d="M11 12V5.200h2V12z" fill="${RED}" transform="rotate(${turned} 12 12)"/><circle cx="12" cy="12" r="2.4" fill="${GREY}"/>`);
+const ICON = {
+  turn: svg(`<path d="M12 7.400 16.600 10v5L12 17.600 7.400 15v-5z" fill="${GOLD}"/><path d="M12 12.600 16.600 10v5L12 17.600z" fill="${RED}"/><path d="M3.600 14.600A9 9 0 0 1 12 3a9 9 0 0 1 7 3.400" fill="none" stroke="${BLUE}" stroke-width="2.400"/><path d="M20.400 9.400A9 9 0 0 1 12 21a9 9 0 0 1-7-3.400" fill="none" stroke="${BLUE}" stroke-width="2.400"/><path d="M21.600 2.800v5.600h-5.600zM2.400 21.200v-5.600H8z" fill="${BLUE}"/>`),
+  build: svg(`<path d="M2.600 3.400h2.200l2 2.800 2-2.800H11L7.900 7.600l3.300 4.400H9L6.800 9l-2.200 3H2.400l3.300-4.400z" fill="${BLUE}"/><path d="M13.400 5h7.800v2h-7.800zM13.400 8.600h7.800v2h-7.800z" fill="${GREY}"/><path d="M3 14h5.600v7H3z" fill="${GREEN}"/><path d="M9.400 14H15v7H9.400z" fill="${GOLD}"/><path d="M15.800 14h5.600v7h-5.600z" fill="${RED}"/>`),
+  still: svg(`<circle cx="12" cy="13" r="8.600" fill="${BLUE}"/><circle cx="12" cy="13" r="6" fill="#fff"/><path d="M11 8.600h2V13l3.200 2.200-1.100 1.700L11 14z" fill="${RED}"/><path d="M9.400 1.600h5.200v2.200H9.400z" fill="${GREY}"/>`),
+  tall: frameOf(6, 1.6, 12, 20.8, BLUE),
+  square: frameOf(3.4, 3.4, 17.2, 17.2, GOLD),
+  wide: frameOf(1.4, 5.600, 21.2, 12.8, GREEN),
+  make: svg(`<circle cx="12" cy="12" r="10" fill="#fff"/><circle cx="12" cy="12" r="10" fill="none" stroke="${RED}" stroke-width="2"/><circle cx="12" cy="12" r="5.800" fill="${RED}"/>`),
+  stop: svg(`<rect x="5" y="5" width="14" height="14" fill="${RED}"/>`),
+};
 const SITE = "prepportal.com.ng";
 const CODECS = ["avc1.640028", "avc1.4d0028", "avc1.42e028"];
 
-const ease = (x) => x * x * (3 - 2 * x);
-const mix = (a, b, k) => a + (b - a) * k;
 // a page in the background is still given messages at once, though its timers are slowed down
 const breathe = () => new Promise((done) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); done(); }; c.port2.postMessage(0); });
 
@@ -19,18 +36,6 @@ const breathe = () => new Promise((done) => { const c = new MessageChannel(); c.
 export function moment(doc, move, s) {
   const { view } = doc;
   if (move === "turn") return { view: { ...view, yaw: view.yaw + 360 * s }, step: doc.step, vars: doc.vars };
-  if (move === "build") {
-    // every step has the same time, and the finished model has a little more
-    const n = doc.steps.length, at = s * (n + 0.8), step = Math.min(n - 1, Math.floor(at));
-    const seen = (k) => {
-      const v = doc.views?.[Math.max(0, k)];
-      return v ? { size: v[0], z: v[1], yaw: v[2], pitch: 3, zoom: 1 } : { size: view.size, z: view.z, yaw: view.yaw, pitch: view.pitch, zoom: view.zoom };
-    };
-    const from = seen(step - 1), to = seen(step), k = step ? ease(Math.min(1, (at - step) / 0.45)) : 1, now = { ...view };
-    for (const key of Object.keys(to)) now[key] = mix(from[key], to[key], k);
-    now.yaw += 70 * (s - 1);
-    return { view: now, step, vars: doc.vars, caption: doc.steps[step][0] };
-  }
   if (move.startsWith("slide:")) {
     // out to both ends and home again, starting from where the slider stands
     const letter = move.slice(6), [value, low, high, by] = doc.vars[letter];
@@ -42,10 +47,10 @@ export function moment(doc, move, s) {
   return { view, step: doc.step, vars: doc.vars };
 }
 
-async function settings(width, height) {
+async function settings(width, height, fps) {
   if (typeof VideoEncoder !== "function") return null;
   for (const codec of CODECS) {
-    const config = { codec, width, height, framerate: FPS, bitrate: Math.round(width * height * FPS * 0.14), avc: { format: "avc" } };
+    const config = { codec, width, height, framerate: fps, bitrate: Math.round(width * height * fps * (fps < 30 ? 0.06 : 0.14)) /* a film mostly stands still */, avc: { format: "avc" } };
     try { if ((await VideoEncoder.isConfigSupported(config)).supported) return config; } catch { /* the next one */ }
   }
   return null;
@@ -64,18 +69,15 @@ export function videoPanel(root, { viewer, prepare }) {
       <div class="space-video-screen"><canvas></canvas><video controls loop playsinline muted hidden></video></div>
       <div class="space-video-side">
         <div class="space-video-choices">
-          <h3 id="space-video-move">Movement</h3><div role="group" aria-labelledby="space-video-move" data-pick="move"></div>
-          <h3 id="space-video-shape">Shape</h3><div role="group" aria-labelledby="space-video-shape" data-pick="shape"></div>
-          <h3 id="space-video-long">Seconds</h3><div role="group" aria-labelledby="space-video-long" data-pick="long"></div>
+          <h3 id="space-video-move">Movement<small></small></h3><div role="group" aria-labelledby="space-video-move" data-pick="move"></div>
+          <h3 id="space-video-shape">Shape<small></small></h3><div role="group" aria-labelledby="space-video-shape" data-pick="shape"></div>
+          <h3>Seconds</h3><div class="space-video-time"></div>
         </div>
         <progress max="1" value="0" hidden aria-label="How much of the video is ready"></progress>
         <p role="status"></p>
         <div class="space-video-acts">
-          <button type="button" class="pp-sticky pp-sticky--c3 pp-note-btn" data-do="make">Make video</button>
-          <button type="button" class="pp-sticky pp-sticky--c2 pp-note-btn" data-do="stop" hidden>Stop</button>
-          <a class="pp-sticky pp-sticky--c3 pp-note-btn" data-do="save" hidden>Save</a>
-          <button type="button" class="pp-sticky pp-sticky--c1 pp-note-btn" data-do="share" hidden>Share</button>
-          <button type="button" class="pp-sticky pp-sticky--c2 pp-note-btn" data-do="again" hidden>Make another</button>
+          ${[["make", "Make the video", ICON.make, 3], ["stop", "Stop", ICON.stop, 2], ["save", "Save", UI.download(), 3], ["share", "Share", UI.share(), 1], ["again", "Make another", UI.again(), 2]].map(([name, words, icon, tone]) =>
+            `<${name === "save" ? "a" : 'button type="button"'} class="pp-sticky pp-sticky--c${tone} pp-note-btn" data-do="${name}" aria-label="${words}" data-tip="${words}" data-tip-side="bottom" ${name === "make" ? "" : "hidden"}>${icon}</${name === "save" ? "a" : "button"}>`).join("")}
         </div>
       </div>
     </div>
@@ -83,33 +85,71 @@ export function videoPanel(root, { viewer, prepare }) {
   root.append(box);
   const get = (s) => box.querySelector(s), act = (name) => get(`[data-do="${name}"]`);
   const screen = get("canvas"), player = get("video"), paper = get(".space-video-paper"), say = get("[role=status]"), bar = get("progress");
-  const picked = { move: "turn", shape: "tall", long: "10" };
-  let doc, title, film = null, turn = 0, address = "", file = null, model, modelKey;
+  const picked = { move: "turn", shape: "tall", clip: 10, film: 60 };
+  let doc, title, film = null, turn = 0, address = "", file = null, model, modelKey, story = null;
+  const length = () => (picked.move === "build" ? "film" : "clip"), seconds = () => picked[length()];
+  const dial = createDial({
+    label: "Seconds", min: 3, max: 20, value: 10, tone: "--accent-secondary",
+    onInput: (v) => { picked[length()] = v; },
+    onChange: () => preview(),
+  });
+  dial.el.classList.add("ca-dial");
+  dial.el.querySelector(".pp-dial__label").textContent = "";
+  get(".space-video-time").append(dial.el);
 
+  /** list: [value, words, icon] */
   function choices(name, list) {
-    get(`[data-pick="${name}"]`).replaceChildren(...list.map(([value, words]) => {
-      const b = el("button", "ca-soft-btn ca-soft-btn--sm", { type: "button", textContent: words });
-      b.setAttribute("aria-pressed", String(picked[name] === value));
+    const row = get(`[data-pick="${name}"]`), chosen = get(`#space-video-${name} small`);
+    row.replaceChildren(...list.map(([value, words, icon]) => {
+      const b = el("button", "space-video-pick pp-plain", { type: "button", innerHTML: icon });
+      b.setAttribute("aria-label", words);
+      setTip(b, words);
+      const paint = () => {
+        const on = picked[name] === value;
+        b.setAttribute("aria-pressed", String(on));
+        if (on) chosen.textContent = words;
+      };
+      paint();
       b.onclick = () => {
         picked[name] = value;
-        for (const other of b.parentElement.children) other.setAttribute("aria-pressed", String(other === b));
+        for (const other of row.children) other.setAttribute("aria-pressed", "false");
+        paint();
+        if (name === "move") setLength();
         preview();
       };
       return b;
     }));
   }
+  function setLength() {
+    const [from, to, by] = LENGTHS[length()];
+    dial.setRange(from, to, seconds(), by);
+  }
+  /** What "Build it" shows and when; worked out once for each shape and length. */
+  async function plan(stale) {
+    if (picked.move !== "build") { story = null; return true; }
+    const key = picked.shape + picked.film, [, w, h] = SHAPES[picked.shape];
+    if (story?.key !== key) {
+      say.textContent = "Setting out the equations";
+      const next = await planFilm(doc, title, w, h, picked.film, stale);
+      if (!next || stale()) return false;
+      story = { ...next, key };
+      say.textContent = "";
+    }
+    return true;
+  }
 
   /** One frame, everything on it, onto `target`. */
   async function frame(target, s, fine, sharp, stale) {
-    const [, w, h] = SHAPES[picked.shape], now = moment(doc, picked.move, s);
-    const key = JSON.stringify([now.step, now.vars]);
+    const [, w, h] = SHAPES[picked.shape], now = story ? story.at(s) : moment(doc, picked.move, s);
+    const shown = { ...doc, step: now.step, vars: now.vars || doc.vars, nodes: now.nodes || doc.nodes };
+    const key = JSON.stringify([now.step, now.vars, now.key]);
     if (key !== modelKey) {
-      const next = prepare({ ...doc, step: now.step, vars: now.vars });
+      const next = prepare(shown);
       if (!next.error) model = next;
       modelKey = key;
     }
-    const cam = camera(now.view, w, h), wide = Math.round(w * fine), high = Math.round(h * fine);
-    const picture = await film.draw({ model, doc: { ...doc, step: now.step, vars: now.vars }, cam, t: s * picked.long, fine, sharp, rough: target === screen, paper, stale });
+    const cam = camera(now.view, story?.width || w, story?.height || h), wide = Math.round(w * fine), high = Math.round(h * fine);
+    const picture = await film.draw({ model, doc: shown, cam, t: s * seconds(), fine, sharp, rough: target === screen, paper, stale });
     if (!picture || stale()) return false;
     if (target.width !== wide || target.height !== high) Object.assign(target, { width: wide, height: high });
     const g = target.getContext("2d"), style = getComputedStyle(box);
@@ -118,29 +158,20 @@ export function videoPanel(root, { viewer, prepare }) {
     g.imageSmoothingQuality = "high";
     g.fillStyle = ground;
     g.fillRect(0, 0, wide, high);
-    g.drawImage(paper, 0, 0, wide, high);
-    g.drawImage(picture, 0, 0, wide, high);
+    for (const layer of [paper, picture]) g.drawImage(layer, 0, 0, Math.round(cam.width * fine), Math.round(cam.height * fine));
     g.setTransform(fine, 0, 0, fine, 0, 0);
+    const display = style.getPropertyValue("--font-display"), mono = style.getPropertyValue("--font-mono");
+    story?.write(g, now, { ink, soft: ground, accent: style.getPropertyValue("--accent-danger"), display, mono, parts: model.parts });
     g.textAlign = "center";
     g.textBaseline = "middle";
-    const plate = (words, font, y, room) => {
-      g.font = font;
-      const lines = [""];
-      for (const word of words.split(" ")) {
-        const longer = (lines.at(-1) + " " + word).trim();
-        if (g.measureText(longer).width > w - 72 && lines.at(-1)) lines.push(word);
-        else lines[lines.length - 1] = longer;
-      }
-      const across = Math.max(...lines.map((l) => g.measureText(l).width)) + 24, tall = lines.length * room + 8;
-      g.globalAlpha = 0.88;
-      g.fillStyle = ground;
-      g.fillRect((w - across) / 2, y - room / 2 - 4, across, tall);
-      g.globalAlpha = 1;
-      g.fillStyle = ink;
-      lines.forEach((l, n) => g.fillText(l, w / 2, y + n * room));
-    };
-    if (now.caption) plate(now.caption, `700 20px ${style.getPropertyValue("--font-display")}`, h > w ? 74 : 36, 28);
-    plate(SITE, `600 13px ${style.getPropertyValue("--font-mono")}`, h - (h > w ? 52 : 22), 16);
+    g.font = `600 13px ${mono}`;
+    const x = story && w > h ? w - 165 : w / 2, y = h - (story ? (h > w ? 26 : 14) : h > w ? 52 : 22), across = g.measureText(SITE).width + 24;
+    g.globalAlpha = 0.88;
+    g.fillStyle = ground;
+    g.fillRect(x - across / 2, y - 11, across, 22);
+    g.globalAlpha = 1;
+    g.fillStyle = ink;
+    g.fillText(SITE, x, y);
     return true;
   }
 
@@ -149,11 +180,14 @@ export function videoPanel(root, { viewer, prepare }) {
     const mine = ++turn, stale = () => mine !== turn;
     clear();
     say.textContent = words;
-    const began = performance.now();
+    if (!film) return; // still opening: it plays as soon as the renderer is free
     try {
+      if (!(await plan(stale))) return;
+      if (words) say.textContent = words;
+      const began = performance.now();
       while (!stale()) {
         await new Promise(requestAnimationFrame);
-        if (stale() || !(await frame(screen, ((performance.now() - began) / 1000 / picked.long) % 1, 0.9, 1, stale))) continue;
+        if (stale() || !(await frame(screen, ((performance.now() - began) / 1000 / seconds()) % 1, 0.9, 1, stale))) continue;
         box.dataset.frames = String(Number(box.dataset.frames || 0) + 1);
       }
     } catch (error) {
@@ -187,18 +221,19 @@ export function videoPanel(root, { viewer, prepare }) {
 
   async function make() {
     const mine = ++turn, stale = () => mine !== turn;
-    const [, w, h] = SHAPES[picked.shape], width = w * FINE, height = h * FINE, total = picked.long * FPS;
+    const [, w, h] = SHAPES[picked.shape], width = w * FINE, height = h * FINE, fps = picked.move === "build" ? 24 : 30, total = seconds() * fps; // a film moves gently: the frames of the cinema are enough
     stage("making");
     act("stop").focus();
     bar.value = 0;
     say.textContent = "Getting ready";
     let encoder, wake, failed;
     try {
-      const config = await settings(width, height);
+      const config = await settings(width, height, fps);
       if (!config) {
         if (!stale()) back("This browser cannot make videos. Try the newest Chrome, Edge or Safari.");
         return;
       }
+      if (!(await plan(stale))) return;
       wake = await navigator.wakeLock?.request("screen").catch(() => null);
       const frames = [];
       let decoder;
@@ -217,16 +252,17 @@ export function videoPanel(root, { viewer, prepare }) {
       let sharp = 1.5, began = 0;
       for (let n = 0; n < 2; n++) {
         began = performance.now();
-        if (!(await frame(canvas, 0, FINE, sharp, stale))) return;
+        if (!(await frame(canvas, story ? 0.999 : 0, FINE, sharp, stale))) return;
         await breathe();
       }
-      if (performance.now() - began > 300) sharp = 1;
+      const cost = performance.now() - began;
+      if (cost > 300 || cost * total > 240e3) sharp = 1;
       began = performance.now();
       for (let n = 0; n < total; n++) {
         if (!(await frame(canvas, n / total, FINE, sharp, stale))) return;
         if (failed) throw failed;
-        const picture = new VideoFrame(canvas, { timestamp: Math.round((n * 1e6) / FPS), duration: Math.round(1e6 / FPS) });
-        encoder.encode(picture, { keyFrame: n % (2 * FPS) === 0 });
+        const picture = new VideoFrame(canvas, { timestamp: Math.round((n * 1e6) / fps), duration: Math.round(1e6 / fps) });
+        encoder.encode(picture, { keyFrame: n % (2 * fps) === 0 });
         picture.close();
         small.setTransform(1, 0, 0, 1, 0, 0);
         small.drawImage(canvas, 0, 0, screen.width, screen.height);
@@ -241,13 +277,13 @@ export function videoPanel(root, { viewer, prepare }) {
       await encoder.flush();
       if (failed) throw failed;
       if (stale()) return;
-      const clip = mp4({ frames, config: decoder, width, height, fps: FPS });
+      const clip = mp4({ frames, config: decoder, width, height, fps });
       file = new File([clip], title.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".mp4", { type: "video/mp4" });
       address = URL.createObjectURL(file);
-      player.src = address;
+      Object.assign(player, { src: address, width, height }); // its shape is known before it loads
       Object.assign(act("save"), { href: address, download: file.name });
       stage("done");
-      say.textContent = `Your video is ready: ${picked.long} seconds, ${(file.size / 1e6).toFixed(1)} MB.`;
+      say.textContent = `Your video is ready: ${seconds()} seconds, ${(file.size / 1e6).toFixed(1)} MB.`;
       act("save").focus();
       player.play().catch(() => {});
     } catch (error) {
@@ -283,14 +319,18 @@ export function videoPanel(root, { viewer, prepare }) {
     doc = structuredClone(next);
     title = name;
     modelKey = null;
-    const moves = [["turn", "Turn round"]];
-    if (doc.steps?.length > 1) moves.push(["build", "Build it"]);
-    for (const k of Object.keys(doc.vars)) moves.push(["slide:" + k, words[k] || "Slider " + k]);
-    if (timed) moves.push(["still", "Stand still"]);
+    const moves = [["turn", "Turn round", ICON.turn]];
+    if (doc.steps?.length > 1) moves.push(["build", "Build it", ICON.build]);
+    for (const [n, k] of Object.keys(doc.vars).entries()) {
+      const says = words[k] || "Slider " + k;
+      moves.push(["slide:" + k, says, /colou?r/i.test(says) ? UI.palette() : knob([GOLD, BLUE, GREEN][n % 3], [-60, 60, 130][n % 3])]);
+    }
+    if (timed) moves.push(["still", "Stand still while time runs", ICON.still]);
     if (!moves.some(([k]) => k === picked.move)) picked.move = "turn";
     choices("move", moves);
-    choices("shape", Object.entries(SHAPES).map(([k, [words]]) => [k, words]));
-    choices("long", ["5", "10", "15"].map((n) => [n, n]));
+    choices("shape", Object.entries(SHAPES).map(([k, [says]]) => [k, says, ICON[k]]));
+    setLength();
+    story = null;
     box.hidden = false;
     for (const other of root.children) if (other !== box) other.inert = true;
     stage("ready");

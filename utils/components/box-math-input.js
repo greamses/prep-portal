@@ -219,7 +219,7 @@ export function mathSpan(src) {
   span.setAttribute("aria-label", line);
   const draw = () => {
     if (!stills.has(line)) {
-      const ed = createEditor({ relations: true });
+      const ed = createEditor({ relations: true, calls: true });
       ed.setText(line);
       let svg = null;
       try { svg = typeset(texOf(ed.root).tex); } catch { svg = null; }
@@ -248,7 +248,7 @@ export function setMath(root) {
 
 export function createBoxMath({ host, relations = false, onChange = () => {}, placeholder = "", label = "Equation" }) {
   addCss();
-  const ed = createEditor({ relations });
+  const ed = createEditor({ relations, calls: true });
   host.classList.add("bxm");
 
   const input = document.createElement("input");

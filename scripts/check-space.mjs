@@ -314,3 +314,16 @@ test("a video file points at its own frames", async () => {
   assert.deepEqual([0, 1, 2].map((k) => file.readUInt32BE(inside("stsz") + 8 + 4 * k)), [3, 2, 1]);
   assert.equal(file.readUInt32BE(inside("stts") + 8), 1000);
 });
+
+test("a function over a number keeps its bracket: W(v)/2 is never W times v/2", async () => {
+  const { createEditor } = await import("../prep-math/activity/algebra-moves/js/editor.js");
+  const kinds = (text, calls) => {
+    const e = createEditor({ relations: true, calls });
+    e.setText(text);
+    return e.root.items.map((n) => n.kind || n.c).join(" ");
+  };
+  assert.equal(kinds("W(v)/2", true), "frac");
+  assert.equal(kinds("max(0,cos(u))/(1+v)", true), "frac");
+  assert.equal(kinds("(a+b)/(c)", true), "frac");
+  assert.equal(kinds("x(a)/(b)", false), "x frac"); // Algebra Moves, as it was
+});
