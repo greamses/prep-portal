@@ -310,7 +310,7 @@ try {
   assert.equal(await page.locator('[data-node="trunk"]').count(), 0);
   await snapshot("presents");
   await page.click('[data-node="presents"] [data-act="solo"]');
-  await page.locator('[data-param="b"] input[type="range"]').press("End");
+  await page.locator('[data-param="b"] .pp-dial__face').press("End");
   await quality("2");
   await snapshot("high");
   await rotate();
@@ -318,9 +318,9 @@ try {
   await page.click('[data-lesson="flower"]');
   const real = (await page.locator(".space-stage").getAttribute("data-engine")) === "webgl";
   assert.equal(await page.locator("#space-quality").getAttribute("data-level"), real ? "3" : "auto");
-  await page.locator('[data-param="n"] input[type="range"]').press("Home");
+  await page.locator('[data-param="n"] .pp-dial__face').press("Home");
   await page.waitForFunction(() => document.querySelector("#space-parts").textContent === "334 parts");
-  await page.locator('[data-param="n"] input[type="range"]').press("End");
+  await page.locator('[data-param="n"] .pp-dial__face').press("End");
   await page.waitForFunction(() => document.querySelector("#space-parts").textContent === "2,078 parts");
   await snapshot("flower");
   await rotate();

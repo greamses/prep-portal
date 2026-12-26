@@ -304,14 +304,14 @@
                 </button>
               </div>
               <div data-mkpanel="translate">
-                <label class="ca-eq-axis"><span data-math="Δx">Δx</span><input type="range" id="eq-move-xr" data-mv="dx" min="-20" max="20" step="0.01" value="0" aria-label="Move across, Δx" /><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-xn" data-mv="dx" value="0" aria-label="Δx, exactly" /></label>
-                <label class="ca-eq-axis"><span data-math="Δy">Δy</span><input type="range" id="eq-move-yr" data-mv="dy" min="-20" max="20" step="0.01" value="0" aria-label="Move up, Δy" /><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-yn" data-mv="dy" value="0" aria-label="Δy, exactly" /></label>
+                <div class="ca-eq-axis"><input type="range" id="eq-move-xr" data-mv="dx" min="-20" max="20" step="0.01" value="0" aria-label="Move across, Δx" /><span class="ca-eq-axisval"><span data-math="Δx">Δx</span><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-xn" data-mv="dx" value="0" aria-label="Δx, exactly" /></span></div>
+                <div class="ca-eq-axis"><input type="range" id="eq-move-yr" data-mv="dy" min="-20" max="20" step="0.01" value="0" aria-label="Move up, Δy" /><span class="ca-eq-axisval"><span data-math="Δy">Δy</span><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-yn" data-mv="dy" value="0" aria-label="Δy, exactly" /></span></div>
               </div>
               <div data-mkpanel="rotate" hidden>
-                <label class="ca-eq-axis"><span data-math="θ°">θ°</span><input type="range" data-mv="angle" min="-360" max="360" step="0.5" value="0" aria-label="Angle, degrees anticlockwise" /><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-angle" data-mv="angle" value="0" aria-label="Angle in degrees, exactly" /></label>
+                <div class="ca-eq-axis"><input type="range" data-mv="angle" min="-360" max="360" step="0.5" value="0" aria-label="Angle, degrees anticlockwise" /><span class="ca-eq-axisval"><span data-math="θ°">θ°</span><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-angle" data-mv="angle" value="0" aria-label="Angle in degrees, exactly" /></span></div>
               </div>
               <div data-mkpanel="dilate" hidden>
-                <label class="ca-eq-axis"><span data-math="k">k</span><input type="range" data-mv="k" min="-4" max="4" step="0.01" value="1" aria-label="Scale factor" /><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-k" data-mv="k" value="1" aria-label="Scale factor, exactly" /></label>
+                <div class="ca-eq-axis"><input type="range" data-mv="k" min="-4" max="4" step="0.01" value="1" aria-label="Scale factor" /><span class="ca-eq-axisval"><span data-math="k">k</span><input type="text" inputmode="text" autocomplete="off" class="ca-num" id="eq-move-k" data-mv="k" value="1" aria-label="Scale factor, exactly" /></span></div>
               </div>
               <div data-mkpanel="reflect" hidden class="ca-eq-moverow">
                 <div class="ca-eq-mirror" id="eq-move-mirror" role="group" aria-label="Mirror">
@@ -363,11 +363,9 @@
                 </button>
               </div>
               <div class="ca-eq-fillcols" id="eq-fillcols" role="group" aria-label="Fill colour"></div>
-              <label class="ca-eq-opacity ca-eq-fillop" data-tip="How solid the paint is">
-                <span>Fill</span>
+              <div class="ca-dials ca-eq-fillop" data-tip="How solid the paint is">
                 <input type="range" id="eq-fillop" min="10" max="100" step="5" value="100" aria-label="Fill opacity" />
-                <output id="eq-fillop-out">100%</output>
-              </label>
+              </div>
               <div class="ca-eq-fillacts">
                 <button type="button" id="eq-fill-undo" aria-label="Undo" data-tip="Undo the last fill change" disabled>
                   <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M9 5 3.5 10 9 15v-3.2c4.4 0 7.4 1.3 9.5 4.7-.6-4.9-3.6-8.4-9.5-9.1z" fill="var(--accent-secondary)"/></svg>
