@@ -25,7 +25,7 @@ const spoke = (a, b, w0, w1, thick, w) => {
 };
 /** A flat tongue with a round tip, along x. */
 const tongue = (L, w0, w1, thick) =>
-  `(${n4(L)}v, (${n4(w0)}${add(w1 - w0)}v)sqrt(max(0,1-(max(0,v-${n4(1 - w1 / L)})/${n4(w1 / L)})^2-max(0,1-v/${n4(w0 / L)})^2))S(cos(u)), ${n4(thick)}S(sin(u)))`;
+  `(${n4(L)}v, (${n4(w0)}${add(w1 - w0)}v)sqrt(max(0,1-max(0,(v-${n4(1 - w1 / L)})/${n4(w1 / L)})^2-max(0,1-v/${n4(w0 / L)})^2))S(cos(u)), ${n4(thick)}S(sin(u)))`;
 
 const functions = [
   // a soft square wave: S rounds an edge, H cuts a tooth
@@ -69,10 +69,10 @@ export function watch() {
   const spot = ([x, y], z) => `${n4(x)},${n4(y)},${n4(z)}`;
   const screw = (id, x, y, z, r = 0.06, a = 30, color = blued) => {
     put(group(id, "Screw", 4, { ...w, move: `${n4(x)},${n4(y)},${n4(z)}`, turn: `0,0,${a}`, scale: `${r},${r},${r}` }));
-    put(part(id + "head", "Screw head", 4, "(cos(u)min(1,1.25v), sin(u)min(1,1.25v), .45-.45max(0,(v-.72)/.28)^2-.30U(cos(u)v,sin(u)v))".replace("U(cos(u)v,sin(u)v)", "G(max(0,abs(v sin(u))-.10)/.03)"), color, { parent: id, ...(color === blued ? BLUED : STEEL), fine: [96, 60] }));
+    put(part(id + "head", "Screw head", 4, "(cos(u)min(1,1.25v), sin(u)min(1,1.25v), .45-.45max(0,(v-.72)/.28)^2-.30U(cos(u)v,sin(u)v))".replace("U(cos(u)v,sin(u)v)", "G(max(0,(abs(v sin(u))-.10)/.03))"), color, { parent: id, ...(color === blued ? BLUED : STEEL), fine: [96, 60] }));
   };
   const jewel = (id, x, y, z, r = 0.075, more = w) => {
-    put(part(id, "Ruby", 4, "(cos(u)sin(pi v), sin(u)sin(pi v), .42cos(pi v)-.55G(sin(pi v)/.35))", ruby, { ...more, ...GEM, move: `${n4(x)},${n4(y)},${n4(z)}`, scale: `${n4(r)},${n4(r)},${n4(r)}`, fine: [40, 40] }));
+    put(part(id, "Ruby", 4, "(cos(u)sin(pi v), sin(u)sin(pi v), .42cos(pi v)-.55G(2.857sin(pi v)))", ruby, { ...more, ...GEM, move: `${n4(x)},${n4(y)},${n4(z)}`, scale: `${n4(r)},${n4(r)},${n4(r)}`, fine: [40, 40] }));
     put(part(id + "set", "Gold setting", 4, ring(1.0, 1.42, -0.25, 0.3), gold, { ...more, ...GOLD, move: `${n4(x)},${n4(y)},${n4(z)}`, scale: `${n4(r)},${n4(r)},${n4(r)}`, fine: [48, 24] }));
   };
 

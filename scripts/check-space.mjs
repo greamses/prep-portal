@@ -230,3 +230,50 @@ test("the pocket watch: whole at every moment, geared as its teeth say, and stee
   const open = prepare({ ...doc, vars: { ...doc.vars, b: [0, 0, 130, 1] } });
   assert.notDeepEqual(patch(open, "lidrim").matrices, patch(model, "lidrim").matrices);
 });
+
+test("the peacock: b spreads the train across the front, then lays it behind the bird", () => {
+  const doc = lesson("peacock"), at = (b) => prepare({ ...doc, vars: { ...doc.vars, b: [b, 0, 1, 0.01] } });
+  assert.equal(doc.views.length, doc.steps.length);
+  const reach = (b) => {
+    const model = at(b);
+    assert(!model.error, model.error);
+    for (const p of model.patches)
+      for (const i of [0, 7, 74])
+        for (const u of [p.range[0], 0.4, p.range[1]])
+          for (const v of [p.range[2], 0.31, p.range[3]]) assert(sample(p, model.vars, u, v, 0, i).every(Number.isFinite), p.name);
+    const spots = patch(model, "eye").matrices.map((m) => point(m, 0, 0, 0));
+    const most = (k) => Math.max(...spots.map((s) => s[k])), least = (k) => Math.min(...spots.map((s) => s[k]));
+    return { count: spots.length, wide: most(0) - least(0), high: most(2), low: least(2), back: most(1) };
+  };
+  const open = reach(1), shut = reach(0);
+  assert.equal(open.count, 248);
+  assert(open.wide > 7 && open.high > 5 && open.back < 2, JSON.stringify(open));
+  assert(shut.wide < 1.5 && shut.high < 2.5 && shut.back > 4 && shut.low > 0, JSON.stringify(shut));
+});
+
+test("the jellyfish: its bell squeezes as time runs, and the sea closes round it from every side", () => {
+  const doc = lesson("jellyfish"), model = prepare(doc);
+  assert(!model.error, model.error);
+  assert(model.timed, "run time has something to run");
+  assert.equal(doc.views.length, doc.steps.length);
+  for (const p of model.patches)
+    for (const t of [0, 0.4, 61.3])
+      for (const i of [0, 7])
+        for (const u of [p.range[0], 0.4, p.range[1]])
+          for (const v of [p.range[2], 0.31, p.range[3]]) assert(sample(p, model.vars, u, v, t, i).every(Number.isFinite), p.name);
+  const wide = (m, t) => Math.hypot(...sample(patch(m, "under"), m.vars, 0.3, 1, t).slice(0, 2));
+  assert(wide(model, 1.55) < 0.85 * wide(model, 0));
+  const at = (vars) => prepare({ ...doc, vars: { ...doc.vars, ...vars } });
+  assert(wide(at({ b: [1, 0, 1, 0.01] }), 0) < 0.8 * wide(prepare(doc), 0));
+  const tint = (m) => sample(patch(m, "under"), m.vars, 0.3, 0.5, 0).slice(3);
+  assert.notDeepEqual(tint(at({ h: [200, 0, 360, 1] })), tint(prepare(doc)));
+  // water is drawn only where it is seen from inside, so it never stands in front
+  const draw = rasterizer();
+  for (const yaw of [0, 110, 230]) {
+    const only = { ...doc, nodes: doc.nodes.filter((n) => n.id === "sea") };
+    const shot = (d) => draw({ doc: d, cam: camera({ ...doc.view, yaw }, 60, 60), detail: 0, time: 0, drag: false }).pixels;
+    const sea = Uint8ClampedArray.from(shot(only)), all = shot(doc);
+    assert(sea[4 * (30 * 60 + 30) + 3] === 255, "the sea fills the middle");
+    assert(all.some((v, k) => Math.abs(v - sea[k]) > 60), "the jellyfish shows against it");
+  }
+});

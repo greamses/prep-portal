@@ -3,13 +3,13 @@
 // intersecting branches and curls in the right order without sorting faces.
 import { createModel, fineness, product, sample } from "./model.js";
 
-function triangle(a, b, c, alpha, w, h, pixels, depth) {
+function triangle(a, b, c, alpha, w, h, pixels, depth, water) {
   const dx = b[0] - a[0],
     dy = b[1] - a[1],
     ex = c[0] - a[0],
     ey = c[1] - a[1];
   const area = dx * ey - dy * ex;
-  if (!(Math.abs(area) > 0.001)) return;
+  if (!(Math.abs(area) > 0.001) || (water && area < 0)) return; // water is only seen from inside
   const x0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0])));
   const x1 = Math.min(w - 1, Math.floor(Math.max(a[0], b[0], c[0])));
   const y0 = Math.max(0, Math.ceil(Math.min(a[1], b[1], c[1])));
@@ -18,7 +18,7 @@ function triangle(a, b, c, alpha, w, h, pixels, depth) {
   const inv = 1 / area;
   const nx = (dy * (c[2] - a[2]) - ey * (b[2] - a[2])) / area;
   const ny = (ex * (b[2] - a[2]) - dx * (c[2] - a[2])) / area;
-  const light = 255 * (0.67 + 0.45 * Math.max(0, (0.5 - 0.46 * nx - 0.73 * ny) / Math.hypot(nx, ny, 1)));
+  const light = water ? 255 : 255 * (0.67 + 0.45 * Math.max(0, (0.5 - 0.46 * nx - 0.73 * ny) / Math.hypot(nx, ny, 1)));
   for (let y = y0; y <= y1; y++)
     for (let x = x0; x <= x1; x++) {
       const u = ((x - a[0]) * ey - (y - a[1]) * ex) * inv,
@@ -28,9 +28,12 @@ function triangle(a, b, c, alpha, w, h, pixels, depth) {
         rest = 1 - u - v,
         z = a[2] * rest + b[2] * u + c[2] * v;
       if (z <= depth[index]) continue;
-      depth[index] = z;
-      for (let k = 0; k < 3; k++) pixels[index * 4 + k] = light * (a[3 + k] * rest + b[3 + k] * u + c[3 + k] * v);
-      pixels[index * 4 + 3] = alpha * 255;
+      const under = pixels[index * 4 + 3] / 255;
+      // a see-through part lets what is already there show, and hides nothing behind it
+      const over = alpha < 1 ? alpha / (alpha + under * (1 - alpha)) : 1;
+      if (alpha === 1) depth[index] = z;
+      for (let k = 0; k < 3; k++) pixels[index * 4 + k] += over * (light * (a[3 + k] * rest + b[3 + k] * u + c[3 + k] * v) - pixels[index * 4 + k]);
+      pixels[index * 4 + 3] = 255 * (alpha + under * (1 - alpha));
     }
 }
 
@@ -57,7 +60,7 @@ export function rasterizer() {
     const fine = fineness(model, lines, lines, drag ? 60000 : 240000);
     const share = (drag ? [0.12, 0.16, 0.2] : [0.25, 0.32, 0.4])[detail];
     const visible = new Set();
-    for (const p of model.patches) {
+    for (const p of [...model.patches].sort((a, b) => (a.alpha < 1) - (b.alpha < 1))) {
       // strands are too fine for this grid: the shape underneath them stands in
       if (!p.visible || p.alpha === 0 || p.strands > 1) continue;
       visible.add(p.id);
@@ -118,8 +121,8 @@ export function rasterizer() {
           for (let i = 0; i < nx; i++) {
             const k = j * (nx + 1) + i,
               l = k + nx + 1;
-            triangle(screen[k], screen[k + 1], screen[l], p.alpha, w, h, pixels, depth);
-            triangle(screen[l], screen[k + 1], screen[l + 1], p.alpha, w, h, pixels, depth);
+            triangle(screen[k], screen[k + 1], screen[l], p.alpha, w, h, pixels, depth, p.stuff === "water");
+            triangle(screen[l], screen[k + 1], screen[l + 1], p.alpha, w, h, pixels, depth, p.stuff === "water");
           }
       }
     }
