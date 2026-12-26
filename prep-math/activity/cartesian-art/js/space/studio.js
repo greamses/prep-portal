@@ -205,7 +205,7 @@ export const lightShader = {
       float shift=.10*(grainOf(floor(at.xy*90.))-.5);
       float narrow=clamp(sl*sv-(tl+shift)*(tv+shift),0.,1.), wide=clamp(sl*sv-(tl-.14)*(tv-.14),0.,1.);
       vec3 c=base*sunColour*lit*(sl*.29+.16*pow(max(dot(-eye,L),0.),3.))
-        +sunColour*lit*(.10*pow(narrow,70.)+base*.13*pow(wide,14.));
+        +sunColour*lit*(.10*smoothstep(-.1,.55,base.g)*pow(narrow,70.)+base*.13*pow(wide,14.));
       float ts=dot(n,skyWay);
       vec3 air=again?around(skyWay.z)*sky*sqrt(max(1.-ts*ts,0.))*1.15:around(.25)*open*.72;
       return c+base*(air+vec3(.20,.19,.185)); // pale hair hands light on from strand to strand

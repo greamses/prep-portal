@@ -18,11 +18,12 @@ import { dialFor } from "../range-dial.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
-const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", free: "My graph" };
+const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", mother: "Mother and child", flower: "Sunflower", free: "My graph" };
 const SLIDER_WORDS = {
   cone: { r: "Radius", h: "Height" },
   tree: { b: "Reach" },
   real: { a: "Head", b: "Elbow", s: "Smile" },
+  mother: { a: "Bow" },
   flower: { n: "Seeds", a: "Angle", b: "Bloom" },
   free: {},
 };

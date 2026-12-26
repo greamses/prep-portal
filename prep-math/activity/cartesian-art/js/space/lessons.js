@@ -1,4 +1,5 @@
 import { fir } from "./fir.js";
+import { mother } from "./mother.js";
 import { realistic } from "./realistic.js";
 
 // Every lesson uses exactly the same editable patches and transforms as a new drawing.
@@ -97,7 +98,7 @@ function freePlot() {
     ],
   };
 }
-export const lessons = { cone: starter, tree: fir, real: realistic, flower, free: freePlot };
+export const lessons = { cone: starter, tree: fir, real: realistic, mother, flower, free: freePlot };
 export function lesson(name) {
   const doc = lessons[name]();
   doc.step = doc.steps.length - 1;
