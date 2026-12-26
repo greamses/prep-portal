@@ -1,5 +1,6 @@
 import { fir } from "./fir.js";
 import { realistic } from "./realistic.js";
+import { jellyfish } from "./jellyfish.js";
 import { peacock } from "./peacock.js";
 import { watch } from "./watch.js";
 
@@ -99,7 +100,7 @@ function freePlot() {
     ],
   };
 }
-export const lessons = { cone: starter, tree: fir, real: realistic, watch, peacock, flower, free: freePlot };
+export const lessons = { cone: starter, tree: fir, real: realistic, watch, peacock, jellyfish, flower, free: freePlot };
 export function lesson(name) {
   const doc = lessons[name]();
   doc.step = doc.steps.length - 1;

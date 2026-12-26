@@ -72,17 +72,24 @@ function shaders(p, kind) {
     uniform vec4 finish;
     layout(location = 0) out highp vec4 picture;
     void main() {
-      if (finish.z < .5) discard;
+      ${p.stuff === "water" ? "if (finish.z > -1.) discard;" : "if (finish.z < .5) discard;"}
       picture = vec4(1.);
     }`,
     };
+  // Clear in the middle, where you look straight through it, and bright at the edges, where you look along it.
+  const jelly = `
+      float rim=pow(1.-abs(dot(n,eye)),1.7), wet=pow(max(0.,dot(n,normalize(vec3(-.35,-.35,.87)+eye))),160.);
+      vec3 result=pigment*(.62+.30*max(0.,n.z)+.75*rim+finish.w)+.55*wet*(1.-finish.x);
+      if (piled) result=pow(result,vec3(2.2)); // the pile is kept in light, not in ink
+      picture=vec4(result,clamp(finish.z*(.42+1.9*rim)+.5*wet*(1.-finish.x),0.,1.));
+    }`;
   const fragmentShader =
     shared +
     `
     uniform vec3 eye;
     uniform vec4 finish;
     uniform vec3 solid;
-    uniform bool fineGrain;
+    uniform bool fineGrain, piled;
     layout(location = 0) out highp vec4 picture;
     ${kind === "record" ? record + "layout(location = 1) out highp vec4 way;\n    layout(location = 2) out highp vec4 stuff;" : ""}
     vec3 rgb(float r,float g,float b) { return clamp(vec3(r,g,b)/255.,0.,1.); }
@@ -106,6 +113,7 @@ function shaders(p, kind) {
       float x=localPoint.x, y=localPoint.y, z=localPoint.z, u=param.x, v=param.y, i=floor(copy+.5);
       vec3 pigment = ${p.paint.dependencies.size ? p.paint.code : "solid"};
       vec3 n=normalize(surfaceNormal);
+      ${p.stuff === "water" ? "if (dot(n,eye)>0.) discard; // only ever seen from inside" : ""}
       if (dot(n,eye)<0.) n=-n;
       ${kind === "record" ? `
         float rough = finish.x;
@@ -113,7 +121,7 @@ function shaders(p, kind) {
         picture = vec4(clamp(pigment,0.,1.),clamp(rough,0.,1.));
         way = packed(${p.stuff === "hair" ? "normalize(along+1e-9)" : "n"});
         stuff = vec4(finish.y,feel.y,finish.w,${((STUFF[p.stuff] || 0) + 1).toFixed(1)}/10.);
-    }` : `
+    }` : p.stuff === "water" ? "picture = vec4(pigment,finish.z); }" : p.stuff === "jelly" ? jelly : `
       vec3 sun=normalize(vec3(-.52,-.62,.87));
       float rough=finish.x, metal=finish.y;
       float light=.68+.35*max(0.,dot(n,sun))+.09*n.z;
@@ -179,6 +187,7 @@ export function webgl(canvas, context) {
     flat_: { value: false },
     mistMap: { value: mist },
     fineGrain: { value: false },
+    piled: { value: false },
     colours: { value: null },
     ways: { value: null },
     stuff: { value: null },
@@ -449,7 +458,9 @@ export function webgl(canvas, context) {
       for (const m of solid) m.visible = false;
       for (const m of glass) m.visible = true;
       wear("plain");
+      uniforms.piled.value = !!target;
       renderer.render(scene, camera);
+      uniforms.piled.value = false;
       for (const m of solid) m.visible = true;
     }
     renderer.setRenderTarget(null);

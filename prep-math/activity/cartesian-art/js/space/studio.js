@@ -7,7 +7,7 @@
 export const SUN = [-0.52, -0.62, 0.87];
 
 /** What a part can be made of. The lamp treats each in its own way. */
-export const STUFF = { plain: 0, skin: 1, cloth: 2, leather: 3, hair: 4, metal: 5, eye: 6, burlap: 7, fleece: 8 };
+export const STUFF = { plain: 0, skin: 1, cloth: 2, leather: 3, hair: 4, metal: 5, eye: 6, burlap: 7, fleece: 8, water: 9, jelly: 10 };
 
 /** The surface of each stuff, close to. Only its own lines go into a part's shader. */
 export const surfaces = {
@@ -204,6 +204,7 @@ export const lightShader = {
   // finish: rough, metal, thin, glow. For hair, n runs along the strand.
   vec3 photograph(vec3 pigment, vec3 n, vec3 at, float depth, vec4 finish, int stuff) {
     vec3 base=pow(pigment,vec3(2.2));
+    if (stuff==9) return base; // open water: all distance, no surface to light
     float rough=clamp(finish.x,.05,1.), metal=finish.y, a=rough*rough;
     vec3 L=sunWay, H=normalize(L+eye), sunColour=vec3(3.,2.82,2.5);
     bool strand=stuff==4;
