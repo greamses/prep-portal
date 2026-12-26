@@ -1,0 +1,16 @@
+#version 300 es
+precision highp float; precision highp int; precision highp sampler2D;
+float h1(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float h11(float p){p=fract(p*.1031);p*=p+33.33;p*=p+p;return fract(p);}
+vec2 h2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
+float h13(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y);}
+float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+1.),f.x),f.y),f.z);}
+float fbm(vec2 p,int n){float a=.5,s=0.;mat2 m=mat2(.8,.6,-.6,.8);for(int i=0;i<n;i++){s+=a*(vn(p)-.5);p=m*p*2.03+7.1;a*=.5;}return s;}
+uniform float time;uniform vec3 cam,right,up,fwd;uniform vec2 res;uniform float tanf,focus;
+uniform vec3 SUN,sunC,ambA,ambB,fogC;uniform float fogD,world,wet,shade,dry;uniform vec3 RIM,rimC;uniform vec2 off;
+uniform vec4 tb[24];uniform float ntb; /* curves: a+r0, b+kind, c+r1 */
+uniform vec3 sp0;uniform mat3 sR;uniform vec3 sP; /* seed: size, crack, on */
+uniform vec4 lf[8];uniform float nlf; /* leaves: base+len, tip+width */
+uniform vec4 sb[4];uniform vec4 cr,hp;uniform float crp,crh,curl;
+uniform vec4 dr[6];uniform float ndr;uniform vec4 roc;uniform vec3 slit;
