@@ -4,7 +4,7 @@
   position: absolute; display: grid; place-items: center; margin: 0; padding: 0; border: 0; border-radius: 50%;
   background: none; box-shadow: none; color: var(--ink); cursor: pointer; pointer-events: auto; touch-action: manipulation;
 }
-.pp-ring__hub { left: -24px; top: -24px; width: 48px; height: 48px; background: var(--accent-primary); box-shadow: var(--shadow-md); transition: transform 0.15s ease; }
+.pp-ring__hub { left: -24px; top: -24px; width: 48px; height: 48px; background: var(--icon-bg); box-shadow: var(--shadow-md); transition: transform 0.15s ease; }
 .pp-ring__hub:hover { transform: scale(1.05); }
 .pp-ring__hub:active { transform: scale(0.94); }
 .pp-ring__hub svg { width: 26px; height: 26px; }
@@ -12,8 +12,8 @@
 .pp-ring.is-open .pp-ring__shut { display: block; }
 
 .pp-ring__paper { position: absolute; left: -180px; top: -180px; width: 360px; height: 360px; overflow: visible; filter: drop-shadow(0 3px 6px rgba(42, 39, 35, 0.22)); }
-.pp-ring__slice { fill: color-mix(in srgb, var(--c) 26%, var(--surface-primary)); }
-.pp-ring__slice.is-on { fill: color-mix(in srgb, var(--c) 58%, var(--surface-primary)); }
+.pp-ring__slice { fill: color-mix(in srgb, var(--c) 9%, var(--surface-primary)); }
+.pp-ring__slice.is-on { fill: color-mix(in srgb, var(--c) 20%, var(--surface-primary)); }
 .pp-ring__slice[data-c="0"] { --c: var(--accent-primary); }
 .pp-ring__slice[data-c="1"] { --c: var(--accent-secondary); }
 .pp-ring__slice[data-c="2"] { --c: var(--accent-success); }

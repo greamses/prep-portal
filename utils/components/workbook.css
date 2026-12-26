@@ -3843,7 +3843,7 @@ html[data-wb-holding="eraser"] .wb-scribble { cursor: cell; }
 }
 .wb-tools__btn svg { display: block; }
 .wb-tools__btn:hover { background: rgba(42, 39, 35, 0.08); }
-.wb-tools__btn[aria-pressed="true"] { background: var(--accent-secondary, #6fb7e8); }
+.wb-tools__btn[aria-pressed="true"] { background: color-mix(in srgb, var(--accent-secondary, #6fb7e8) 16%, var(--surface-primary, #fff)); box-shadow: inset 0 -3px 0 var(--accent-secondary, #6fb7e8); }
 
 /* On a phone it stays a vertical rail — laid along the bottom it sat on top of
    whatever bar the page already has down there — but it rides a little higher

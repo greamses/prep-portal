@@ -16,10 +16,17 @@ import { mountWheel } from "/utils/components/colour-wheel.js";
 import { HOUSE_INKS } from "/utils/components/colour-pop.js";
 import { dialFor } from "../range-dial.js";
 import { spaceRing } from "../ring.js";
+import { UI } from "/utils/components/ui-icons.js";
+import { presetGallery, GALLERY, PLAY } from "../preset-gallery.js";
+import { isRemoved, canRestore, loadRemoved, removePreset, restorePresets } from "../removed.js";
+import { isAdminUser } from "../puzzles.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
 const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", free: "My graph" };
+// How the gallery hangs them, the richest first. The steps are written here because counting them means building every model.
+const WALL = [["real", "hard", "9 steps"], ["tree", "medium", "6 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
+const pictureOf = (k) => new URL(`../../img/${k}.webp`, import.meta.url).pathname;
 const SLIDER_WORDS = {
   cone: { r: "Radius", h: "Height" },
   tree: { b: "Reach" },
@@ -85,6 +92,7 @@ const KEYS = {
   home: ["home", "Back to the first view", "stay"],
   grid: ["floor", "Axes and numbers", "stay"],
   tags: ["tag", "Labels", "stay"],
+  models: ["", "Models"],
   quality: ["detail", "Detail", "stay"],
   time: ["play", "Run time", "stay"],
   full: ["", "Fullscreen"],
@@ -93,7 +101,8 @@ const KEYS = {
 const viewKey = (id) => {
   const [icon, words, stay] = KEYS[id];
   const b = node(glyph(icon, words, `id="space-${id}" data-tip-side="left" ${stay ? "data-stay" : ""}`, "ca-fab"));
-  if (!icon) b.innerHTML = document.querySelector("#ca-fullscreen-btn svg")?.outerHTML || "";
+  if (id === "models") b.innerHTML = GALLERY;
+  else if (!icon) b.innerHTML = document.querySelector("#ca-fullscreen-btn svg")?.outerHTML || "";
   return b;
 };
 
@@ -126,9 +135,7 @@ function layout(root) {
           ${tool("help", "What can I type?", "help")}
           ${tool("restore", "Put this model back as it was", "restore")}
         </div>
-        <div class="space-models" role="group" aria-label="Model">${Object.entries(MODELS)
-          .map(([k, name]) => `<button type="button" class="ca-soft-btn ca-soft-btn--sm" data-lesson="${k}">${name}</button>`)
-          .join("")}</div>
+        <button type="button" class="space-model" id="space-model" aria-haspopup="dialog"><img alt="" width="52" height="52" /><span><b></b><small>Choose another model</small></span></button>
         <div class="space-help" id="space-help" hidden></div>
         <div class="space-guide" id="space-guide"></div>
         <p class="space-total" id="space-parts"></p>
@@ -736,7 +743,10 @@ async function init(start) {
     richMath(guide.querySelector("p"), hint);
   }
   function draw() {
-    root.querySelectorAll("[data-lesson]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lesson === current)));
+    const chosen = get("#space-model");
+    chosen.querySelector("img").src = pictureOf(current);
+    chosen.querySelector("b").textContent = MODELS[current];
+    chosen.setAttribute("aria-label", `Model: ${MODELS[current]}. Choose another`);
     drawGuide();
     const at = body.scrollTop;
     const rows = Object.keys(doc.vars).map(sliderRow);
@@ -779,6 +789,61 @@ async function init(start) {
     if (valid[name] && prepare(doc).error) viewer.set(prepare(valid[name]), valid[name], "");
     arrive();
   }
+  /* ── the gallery of models ──────────────────────────────────────────────── */
+  const presets = () => WALL.filter(([k]) => !isRemoved("3d:" + k));
+  const back = document.createElement("button");
+  Object.assign(back, { type: "button", className: "ca-pg-key", innerHTML: UI.undo() });
+  back.dataset.tip = "Bring back the models you deleted";
+  back.setAttribute("aria-label", back.dataset.tip);
+  const changing = async (work) => {
+    let words = "";
+    try { await work(); } catch (e) { words = `That was not saved (${e.code || e.message}).`; }
+    if (!presets().some(([k]) => k === current)) select(presets()[0][0]);
+    hang(words);
+  };
+  back.onclick = () => changing(() => restorePresets("3d"));
+  // The gallery is off the screen before a heavy model asks for the graphics chip: together they stop the page for seconds.
+  const take = (k) => {
+    gallery.hide();
+    requestAnimationFrame(() => setTimeout(select, 120, k));
+  };
+  const gallery = presetGallery(root, {
+    title: "Models",
+    openLabel: "Open",
+    tools: [back],
+    items: () => presets().map(([k, level, note]) => ({ id: "3d:" + k, lesson: k, title: MODELS[k], level, picture: pictureOf(k), current: k === current, note })),
+    open: ({ lesson: k }) => take(k),
+    actions: ({ lesson: k, title }) => [
+      { label: "Open", icon: PLAY, run: () => take(k) },
+      ...(valid[k] || docs[k] ? [{ label: "Put it back as it was", icon: UI.undo(), ask: `Put ${title} back as it was? Your changes to it will go.`, run: () => {
+        delete valid[k];
+        docs[k] = lesson(k);
+        if (k === current) select(k);
+        else save();
+        hang();
+      } }] : []),
+      // My graph holds the reader's own work, and is where a new drawing starts
+      ...(k === "free" ? [] : [{ label: "Delete", icon: UI.trash(),
+        ask: isAdminUser() ? `Delete ${title} for everybody?` : `Delete ${title} from your gallery?`,
+        run: () => changing(() => removePreset("3d:" + k)) }]),
+    ],
+  });
+  gallery.root.id = "space-gallery";
+  function hang(words = "") {
+    gallery.note.textContent = words;
+    back.hidden = !canRestore("3d");
+    gallery.draw();
+  }
+  const choose = () => {
+    const known = presets().length;
+    back.hidden = !canRestore("3d");
+    gallery.note.textContent = "";
+    gallery.show();
+    loadRemoved().then(() => { if (!gallery.root.hidden && presets().length !== known) hang(); });
+  };
+  get("#space-model").onclick = choose;
+  get("#space-models").onclick = choose;
+
   function setStep(i) {
     doc.step = i;
     const to = doc.views?.[i];
@@ -837,8 +902,7 @@ async function init(start) {
 
   root.addEventListener("click", (e) => {
     const b = e.target.closest("button");
-    if (!b) return;
-    if (b.dataset.lesson) { select(b.dataset.lesson); return; }
+    if (!b || b.closest(".ca-pg")) return; // the gallery answers for itself
     if (b.dataset.step) { setStep(+b.dataset.step); return; }
     const id = b.closest("[data-node]")?.dataset.node;
     const n = find(id) || findLabel(id);
@@ -966,6 +1030,7 @@ async function init(start) {
     show(false);
     document.querySelector("#eq-3d")?.focus();
   };
+  if (!presets().some(([k]) => k === current)) current = presets()[0][0];
   select(current);
   recentre();
 }

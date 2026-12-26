@@ -35,8 +35,18 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 #ca-space .ca-eq-err:empty { display: none; }
 #ca-space #space-status { color: var(--accent-danger); }
 
-#ca-space :is(.space-models, .space-modes) { display: flex; flex-wrap: wrap; gap: 8px; }
-#ca-space .space-models > button { flex: 1 1 28%; }
+#ca-space .space-modes { display: flex; flex-wrap: wrap; gap: 8px; }
+#ca-space .space-model {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 5px 12px 5px 6px; border: 0; text-align: left; cursor: pointer;
+  background: color-mix(in srgb, var(--accent-secondary) 12%, var(--surface-primary)); color: var(--ink); box-shadow: var(--shadow-sm);
+  transition: transform 0.12s ease-out, box-shadow 0.15s ease;
+}
+#ca-space .space-model:hover { transform: translateY(-1px); box-shadow: var(--shadow-md); }
+#ca-space .space-model:active { transform: scale(0.98); }
+#ca-space .space-model img { width: 52px; height: 52px; object-fit: contain; }
+#ca-space .space-model span { flex: 1; font-family: var(--font-display); font-weight: 700; font-size: 0.88rem; }
+#ca-space .space-model b, #ca-space .space-model small { display: block; }
+#ca-space .space-model small { margin-top: 2px; font-family: var(--font-mono); font-weight: 400; font-size: 0.72rem; color: var(--text-secondary); }
 #ca-space .space-help { display: grid; gap: 6px; padding: 10px; background: color-mix(in srgb, var(--accent-secondary) 9%, var(--surface-primary)); }
 #ca-space .space-guide { padding: 8px 10px 10px; background: color-mix(in srgb, var(--accent-primary) 14%, var(--surface-primary)); }
 #ca-space .space-step { display: flex; align-items: center; gap: 4px; }

@@ -671,29 +671,10 @@
           </div>
         </div>
 
-        <!-- ═══ PUZZLES SIDEBAR ═══ -->
-        <div class="ca-sidebar-backdrop" id="picker-backdrop"></div>
-        <aside class="ca-sidebar" id="ca-picker" aria-label="Puzzles">
-          <div class="ca-sidebar-head">
-            <h2 id="picker-title">Puzzles</h2>
-            <div class="ca-sidebar-head-actions">
-              <button class="ca-soft-btn ca-soft-btn--sm ca-soft-btn--accent ca-admin-only" type="button" id="picker-new" hidden>
-                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="10.5" y="4" width="3" height="16" rx="1.5" fill="var(--accent-success)"/><rect x="4" y="10.5" width="16" height="3" rx="1.5" fill="var(--accent-success)"/></svg>
-                New
-              </button>
-              <button class="ca-icon-btn" type="button" id="picker-close" aria-label="Close">
-                <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="10.6" y="3.5999999999999996" width="2.8" height="16.8" rx="1.4" fill="var(--accent-danger)" transform="rotate(45 12 12)"/><rect x="10.6" y="3.5999999999999996" width="2.8" height="16.8" rx="1.4" fill="var(--accent-danger)" transform="rotate(-45 12 12)"/></svg>
-              </button>
-            </div>
-          </div>
-          <div class="ca-sidebar-body">
-            <div id="picker-list" class="ca-puzzle-list"></div>
-            <div id="picker-empty" class="ca-modal-empty" hidden>
-              <p>No puzzles yet.</p>
-              <p class="ca-admin-only" hidden>Plot a shape on the grid, then tap <strong>Save as puzzle</strong> to create the first one.</p>
-            </div>
-          </div>
-        </aside>
+        <!-- The puzzle gallery is built by js/library.js; this key goes in its top bar. -->
+        <button class="ca-pg-key ca-admin-only" type="button" id="picker-new" aria-label="New puzzle" data-tip="New puzzle" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="10.5" y="4" width="3" height="16" rx="1.5" fill="var(--accent-success)"/><rect x="4" y="10.5" width="16" height="3" rx="1.5" fill="var(--accent-success)"/></svg>
+        </button>
 
         <!-- ═══ MY GALLERY SIDEBAR ═══ -->
         <div class="ca-sidebar-backdrop" id="gallery-backdrop"></div>

@@ -19,6 +19,8 @@ import {
 import { parseWorksheet } from "./parse.js";
 import { buildThumb, normalizeShapes } from "./thumb.js";
 import { BUILTIN_PUZZLES } from "./builtin-puzzles.js";
+import { presetGallery, LEVELS, PLAY } from "./preset-gallery.js";
+import { isRemoved, canRestore, loadRemoved, removePreset, restorePresets } from "./removed.js";
 import { auth } from "/firebase-init.js";
 import { onAuthStateChanged } from "firebase/auth";
 
@@ -27,24 +29,17 @@ let editId = null;
 let admin = false;
 
 /* ── PrepBot picker mode ───────────────────────────────────────────────────
-   prepbot.js wants the SAME sidebar (all builtins + saved puzzles, real
-   thumbnails) but as a single-purpose picker: every card shows one "Draw
-   this" action instead of Play/Edit/Delete, and picking one hands the
+   prepbot.js wants the SAME gallery (all builtins + saved puzzles, real
+   thumbnails) but as a single-purpose picker: pressing a picture
+   hands it over instead of playing it, with no snowman, and picking one hands the
    normalised shapes back instead of entering puzzle-mode. */
 let prepbotPick = null; // (doc) => void, or null when picking normally
 
-/** Open the puzzles sidebar in "PrepBot" mode: cards show "Draw this" only,
- *  and picking one calls `onPick(doc)` then closes the sidebar. */
+/** Open the gallery for PrepBot: picking a picture calls `onPick(doc)` and closes it. */
 export function openPickerForPrepbot(onPick) {
   prepbotPick = onPick;
   openPicker();
 }
-
-const DIFF_TILE = {
-  easy: "var(--accent-success)",
-  medium: "var(--accent-warning)",
-  hard: "var(--accent-danger)",
-};
 
 function gridWindow() {
   const g = state.grid;
@@ -65,109 +60,71 @@ function toPuzzle(doc) {
 }
 
 /* ── picker ────────────────────────────────────────────────────────────── */
+let gallery, saved = [], back;
+const outline = (doc) => {
+  const box = document.createElement("span");
+  box.className = "ca-pg-plot";
+  box.append(buildThumb(normalizeShapes(doc), 240, 240, 20));
+  return box;
+};
+// The wall is drawn again for every level picked, so each picture is only worked out once.
+const drawn = new Map();
+function item(doc) {
+  const n = new Set((doc.points || []).map((p) => `${p.x},${p.y}`)).size; // distinct points, as Check scores them
+  let picture = drawn.get(doc.id);
+  if (!picture || picture.of !== doc) drawn.set(doc.id, (picture = { of: doc, node: outline(doc) }));
+  return { id: doc.id, title: doc.title || "Untitled", level: LEVELS[doc.difficulty] ? doc.difficulty : "easy", note: `${n} points`, picture: picture.node, doc };
+}
+const listed = () => [...BUILTIN_PUZZLES, ...saved].filter((d) => !isRemoved(d.id)).map(item);
+
+function open({ doc }) {
+  const pick = prepbotPick;
+  closePicker();
+  if (pick) pick(doc);
+  else enterPuzzle(toPuzzle(doc));
+}
+function onGrid(doc) {
+  if (Array.isArray(doc.shapes) && doc.shapes.length) loadShape({ shapes: doc.shapes, grid: doc.grid });
+  else loadShape({ points: doc.points, closed: doc.closed, grid: doc.grid });
+}
+function actions({ doc, title }) {
+  if (prepbotPick) return [];
+  const list = [
+    { label: "Play", icon: PLAY, run: () => open({ doc }) },
+    { label: "Put it on my graph", icon: UI.plot(), run: () => { closePicker(); onGrid(doc); } },
+  ];
+  const own = admin && !doc.builtin;
+  if (own) list.push({ label: "Edit", icon: UI.edit(), run: () => { onGrid(doc); editId = doc.id; closePicker(); openAuthor(doc); } });
+  list.push({
+    label: "Delete", icon: UI.trash(),
+    ask: own ? `Delete ${title} for everybody? It cannot be brought back.` : admin ? `Delete ${title} for everybody?` : `Delete ${title} from your gallery?`,
+    run: () => remove(own ? () => deletePuzzle(doc.id).then(() => { saved = saved.filter((d) => d.id !== doc.id); }) : () => removePreset(doc.id)),
+  });
+  return list;
+}
+async function remove(work) {
+  try { await work(); say(""); } catch (e) { say(`That was not saved (${e.code || e.message}).`); }
+  drawPicker();
+}
+function say(words) { gallery.note.textContent = words; }
+function drawPicker() {
+  back.hidden = !!prepbotPick || !canRestore("2d");
+  gallery.draw();
+}
 async function openPicker() {
-  $("#ca-picker").classList.add("is-open");
-  $("#picker-backdrop")?.classList.add("is-open");
-  const title = $("#picker-title");
-  if (title) title.textContent = prepbotPick ? "Pick a picture for PrepBot" : "Puzzles";
   $("#picker-new")?.toggleAttribute("hidden", !!prepbotPick || !admin);
-  const list = $("#picker-list");
-  const empty = $("#picker-empty");
-  list.innerHTML = `<p class="ca-modal-loading">Loading puzzles…</p>`;
-  empty.hidden = true;
-  try {
-    const saved = await listPuzzles();
-    // Built-in hard arts always lead the list; saved puzzles follow.
-    const puzzles = [...BUILTIN_PUZZLES, ...saved];
-    list.innerHTML = "";
-    puzzles.forEach((p) => list.appendChild(card(p)));
-  } catch (e) {
-    // Even if Firestore fails, still show the built-in arts.
-    list.innerHTML = "";
-    BUILTIN_PUZZLES.forEach((p) => list.appendChild(card(p)));
-    const note = document.createElement("p");
-    note.className = "ca-modal-loading";
-    note.textContent = `Couldn't load saved puzzles (${e.code || e.message}).`;
-    list.appendChild(note);
-  }
+  gallery.show(prepbotPick ? "Pick a picture for PrepBot" : "Puzzles");
+  say("");
+  drawPicker();
+  const [list] = await Promise.allSettled([listPuzzles(), loadRemoved()]);
+  // Even if the saved ones cannot be read, the built-in arts are there.
+  if (list.status === "fulfilled") saved = list.value;
+  else say("The saved puzzles could not be read, so only the ready-made ones are here.");
+  if (!gallery.root.hidden) drawPicker();
 }
 function closePicker() {
-  $("#ca-picker").classList.remove("is-open");
-  $("#picker-backdrop")?.classList.remove("is-open");
   prepbotPick = null;
-}
-
-function card(doc) {
-  const tile = DIFF_TILE[doc.difficulty] || "var(--accent-secondary)";
-  const n = new Set((doc.points || []).map((p) => `${p.x},${p.y}`)).size; // distinct points, as Check scores them
-  const wrap = document.createElement("div");
-  wrap.className = "ca-puzzle-card";
-  wrap.innerHTML = `
-    <div class="ca-puzzle-main">
-      <span class="ca-puzzle-name">${escapeHtml(doc.title || "Untitled")}</span>
-      <span class="ca-puzzle-meta">
-        <span class="pp-pill pp-pill--static" style="--tile:${tile}">${escapeHtml(doc.difficulty || "easy")}</span>
-        <span class="ca-puzzle-pts">${n} points</span>
-      </span>
-    </div>
-    <div class="ca-puzzle-actions"></div>`;
-
-  // visual preview of the puzzle's outline
-  const shapes = normalizeShapes(doc);
-  if (shapes.length) {
-    const thumb = document.createElement("div");
-    thumb.className = "ca-puzzle-thumb";
-    thumb.appendChild(buildThumb(shapes, 116, 88));
-    wrap.prepend(thumb);
-  }
-
-  const actions = wrap.querySelector(".ca-puzzle-actions");
-
-  // PrepBot picking a picture to draw: a single "Draw this" action, no
-  // Play/Edit/Delete (this isn't entering puzzle-mode).
-  if (prepbotPick) {
-    const draw = document.createElement("button");
-    draw.className = "ca-soft-btn ca-soft-btn--sm ca-soft-btn--accent";
-    draw.innerHTML = `${UI.draw()} Draw this`;
-    draw.addEventListener("click", () => { const fn = prepbotPick; closePicker(); fn?.(doc); });
-    actions.appendChild(draw);
-    return wrap;
-  }
-
-  const play = document.createElement("button");
-  play.className = "ca-soft-btn ca-soft-btn--sm ca-soft-btn--accent";
-  play.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg> Play`;
-  play.addEventListener("click", () => { enterPuzzle(toPuzzle(doc)); closePicker(); });
-  actions.appendChild(play);
-
-  if (admin && !doc.builtin) {
-    const edit = document.createElement("button");
-    edit.className = "ca-soft-btn ca-soft-btn--sm";
-    edit.innerHTML = `${UI.edit()} Edit`;
-    edit.addEventListener("click", () => {
-      if (Array.isArray(doc.shapes) && doc.shapes.length) {
-        loadShape({ shapes: doc.shapes, grid: doc.grid });
-      } else {
-        loadShape({ points: doc.points, closed: doc.closed, grid: doc.grid });
-      }
-      editId = doc.id;
-      closePicker();
-      openAuthor(doc);
-    });
-    actions.appendChild(edit);
-
-    const del = document.createElement("button");
-    del.className = "ca-soft-btn ca-soft-btn--sm ca-soft-btn--danger ca-soft-btn--icon";
-    del.innerHTML = `${UI.trash()}`;
-    del.title = "Delete puzzle";
-    del.addEventListener("click", async () => {
-      if (!confirm(`Delete "${doc.title}"?`)) return;
-      await deletePuzzle(doc.id);
-      openPicker();
-    });
-    actions.appendChild(del);
-  }
-  return wrap;
+  gallery.hide();
 }
 
 /* ── authoring (admin) ─────────────────────────────────────────────────── */
@@ -239,9 +196,15 @@ export function initLibrary() {
   applyAdmin(isAdminUser());
   onAuthStateChanged(auth, (u) => applyAdmin(isAdminUser(u)));
 
+  back = document.createElement("button");
+  Object.assign(back, { type: "button", className: "ca-pg-key", innerHTML: UI.undo() });
+  back.dataset.tip = "Bring back the ready-made ones you deleted";
+  back.setAttribute("aria-label", back.dataset.tip);
+  back.addEventListener("click", () => remove(() => restorePresets("2d")));
+  gallery = presetGallery($("#ca-studio"), { title: "Puzzles", items: listed, open, actions, tools: [$("#picker-new"), back].filter(Boolean), openLabel: "Play", empty: "No puzzles are left here." });
+  gallery.root.id = "ca-picker";
+  gallery.root.addEventListener("shut", () => { prepbotPick = null; });
   $("#ca-puzzles-btn")?.addEventListener("click", openPicker);
-  $("#picker-close")?.addEventListener("click", closePicker);
-  $("#picker-backdrop")?.addEventListener("click", closePicker);
   $("#picker-new")?.addEventListener("click", () => { editId = null; closePicker(); openAuthor(); });
 
   $("#ca-author-btn")?.addEventListener("click", () => { editId = null; openAuthor(); });
@@ -268,10 +231,4 @@ function loadPaste() {
     const pts = shapes.reduce((n, s) => n + s.points.length, 0);
     status.textContent = `Loaded ${shapes.length} shape${shapes.length === 1 ? "" : "s"} · ${pts} points.`;
   }
-}
-
-function escapeHtml(s) {
-  return String(s).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
-  );
 }

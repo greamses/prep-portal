@@ -21,8 +21,8 @@ const FROM = -8, TO = 98;                    // degrees: 0 is left of the key, 9
 const MAIN = { r: 92, in: 66, out: 117 };
 const SUB = { r: 146, in: 121, out: 173, step: 17.6 };
 const SIZE = 180;
-const HUB = `<svg class="pp-ring__open" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="3" fill="var(--accent-secondary)"/><circle cx="19.4" cy="12" r="3" fill="var(--accent-danger)"/><circle cx="12" cy="19.4" r="3" fill="var(--accent-success)"/><circle cx="4.6" cy="12" r="3" fill="var(--surface-primary)"/><circle cx="12" cy="12" r="2.2" fill="var(--text-on-accent)"/></svg>
-<svg class="pp-ring__shut" viewBox="0 0 24 24" aria-hidden="true"><g fill="var(--text-on-accent)" transform="rotate(45 12 12)"><rect x="10.6" y="3.6" width="2.8" height="16.8"/><rect x="3.6" y="10.6" width="16.8" height="2.8"/></g></svg>`;
+const HUB = `<svg class="pp-ring__open" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="3" fill="var(--accent-secondary)"/><circle cx="19.4" cy="12" r="3" fill="var(--accent-danger)"/><circle cx="12" cy="19.4" r="3" fill="var(--accent-success)"/><circle cx="4.6" cy="12" r="3" fill="var(--accent-primary)"/><circle cx="12" cy="12" r="2.2" fill="var(--ink)"/></svg>
+<svg class="pp-ring__shut" viewBox="0 0 24 24" aria-hidden="true"><g fill="var(--ink)" transform="rotate(45 12 12)"><rect x="10.6" y="3.6" width="2.8" height="16.8"/><rect x="3.6" y="10.6" width="16.8" height="2.8"/></g></svg>`;
 
 const at = (deg, r) => {
   const a = (deg * Math.PI) / 180;

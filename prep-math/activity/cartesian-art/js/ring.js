@@ -41,7 +41,7 @@ export function spaceRing(host, key) {
     groups: [
       { label: "Look", icon: ICON.view, items: keys("in", "out", "home") },
       { label: "Axes and labels", icon: ICON.marks, items: keys("grid", "tags") },
-      { label: "Model", icon: ICON.model, items: keys("quality", "time") },
+      { label: "Model", icon: ICON.model, items: keys("models", "quality", "time") },
       { label: "Screen", icon: ICON.screen, items: keys("full", "present") },
     ],
   });

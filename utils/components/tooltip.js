@@ -45,6 +45,7 @@ let target = null;
 /** Show the words beside `node`. */
 function show(node) {
   if (node.closest(".pp-ring.is-open")) return hideTip(); // an open menu ring names its keys itself, clear of the others
+  if (node.matches('[aria-haspopup="menu"][aria-expanded="true"]')) return hideTip(); // its menu is out, and the tip would lie over it
   const text = node.dataset.tip;
   if (!text) return hide();
   if (target && target !== node) unlink(target);

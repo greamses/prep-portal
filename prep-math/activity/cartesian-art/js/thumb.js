@@ -55,7 +55,7 @@ export function buildThumb(shapes, W = 132, H = 104, pad = 9) {
     if (s.closed && s.fillColor) {
       el("path", { d, class: "ca-thumb-fill", style: `fill:${s.fillColor}` }, svg);
     }
-    const line = el("path", { d, class: "ca-thumb-line" }, svg);
+    const line = el("path", { d, class: "ca-thumb-line", pathLength: 1 }, svg);
     if (s.strokeColor) line.setAttribute("style", `stroke:${s.strokeColor}`);
   }
   return svg;
