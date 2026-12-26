@@ -181,7 +181,6 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 #ca-space .space-video-body { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; gap: clamp(20px, 5vw, 64px); padding: 20px; }
 #ca-space .space-video-screen { flex: 0 1 auto; min-width: 0; height: 100%; display: grid; place-items: center; }
 #ca-space .space-video-screen > * { display: block; max-width: min(100%, 720px); max-height: calc(100dvh - 190px); box-shadow: var(--shadow-lg); background: var(--surface-primary); }
-#ca-space .space-video-screen > video { width: auto; height: auto; }
 #ca-space .space-video-side { flex: 0 0 300px; }
 #ca-space .space-video [data-pick] { display: flex; flex-wrap: wrap; gap: 8px; }
 #ca-space .space-video h3 small { margin-left: 10px; font-family: var(--font-mono); font-weight: 400; font-size: 0.74rem; color: var(--text-secondary); }

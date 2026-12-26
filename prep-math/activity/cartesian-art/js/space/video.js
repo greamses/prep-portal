@@ -280,7 +280,9 @@ export function videoPanel(root, { viewer, prepare }) {
       const clip = mp4({ frames, config: decoder, width, height, fps });
       file = new File([clip], title.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".mp4", { type: "video/mp4" });
       address = URL.createObjectURL(file);
-      Object.assign(player, { src: address, width, height }); // its shape is known before it loads
+      // shown once it knows its own size, so that nothing jumps; a phone may not load it until it is played
+      await new Promise((go) => { player.onloadedmetadata = player.onerror = go; setTimeout(go, 1500); player.src = address; });
+      if (stale()) return;
       Object.assign(act("save"), { href: address, download: file.name });
       stage("done");
       say.textContent = `Your video is ready: ${seconds()} seconds, ${(file.size / 1e6).toFixed(1)} MB.`;
