@@ -326,6 +326,7 @@ async function init(start) {
     if (isolate && !find(isolate)) isolate = "";
     for (const id of [...panes.keys()]) if (!find(id) && !findLabel(id)) panes.delete(id);
     draw();
+    if (at >= 0) setFns();
     if (at >= 0) list.querySelectorAll(".bxm-input")[at]?.focus({ preventScroll: true });
     paintUndo();
   }
@@ -348,6 +349,7 @@ async function init(start) {
     f.input.addEventListener("focus", () => key(f));
     f.input.addEventListener("keydown", (e) => {
       if (e.key !== "Enter") return;
+      setFns();
       const all = [...list.querySelectorAll(".bxm-input")];
       (all[all.indexOf(f.input) + 1] || f.input).focus();
     });
@@ -448,18 +450,29 @@ async function init(start) {
     return li;
   }
 
+  /* A big model has twenty functions, and typesetting them all at once stops the page for a second.
+     So each is set when it is about to be seen, and a finished one is kept for the next drawing. */
+  const fnRows = [];
+  const near = new IntersectionObserver((seen) => {
+    for (const e of seen) if (e.isIntersecting) fnRows.find((r) => r.li === e.target)?.mount?.();
+  }, { root: body, rootMargin: "150px" });
+  const setFns = () => { for (const r of fnRows) if (r.li.isConnected) r.mount?.(); };
   function fnRow(src, at) {
+    if (fnRows[at]?.src === src) return fnRows[at].li;
     const li = node(`<div class="ca-eq-row space-fnrow" data-fn="${at}">
       <span class="space-glyph" aria-hidden="true">${ICON.fn}</span>
       <div class="ca-eq-main"><span class="space-wide" data-slot="fn"></span></div>
       ${glyph("close", "Delete this function", 'data-act="drop-fn"', "ca-eq-del")}
       <div class="ca-eq-err space-error"></div>
     </div>`);
-    field(slot(li, "fn"), src, "Function", (t) => {
+    if (fnRows[at]) near.unobserve(fnRows[at].li);
+    const kept = (fnRows[at] = { li, src });
+    near.observe(li);
+    kept.mount = () => (near.unobserve(li), kept.mount = null, field(slot(li, "fn"), src, "Function", (t) => {
       const lines = fnLines();
-      lines[at] = t;
+      lines[at] = kept.src = t;
       doc.functions = lines.join("\n");
-    });
+    }));
     return li;
   }
 
@@ -964,6 +977,7 @@ async function init(start) {
         const k = [..."fgpqkmnw"].find(letterFree) || "F";
         doc.functions = [...fnLines(), `${k}(v) = 1 - v^2`].join("\n");
         draw();
+        setFns();
         const li = list.lastElementChild;
         li.scrollIntoView({ block: "nearest" });
         li.querySelector(".bxm-input").focus({ preventScroll: true });

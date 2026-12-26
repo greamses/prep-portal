@@ -17,6 +17,38 @@ function expression(text, names) {
   return items[0].exprs[0];
 }
 
+/** The body of a shader function that answers these trees, with each repeated piece worked out once
+    and named. Helper functions are written out wherever they are used, so a long formula says the
+    same thing dozens of times, and the driver takes seconds to find that out for itself. */
+export function shared(trees) {
+  const lines = [], names = new Map();
+  const name = (code) => {
+    if (!names.has(code)) {
+      names.set(code, "k" + names.size);
+      lines.push(`float ${names.get(code)} = ${code};`);
+    }
+    return names.get(code);
+  };
+  function put(n) {
+    switch (n.k) {
+      case "num": return n.v.toExponential();
+      case "var": return n.slot >= 0 ? "sliders[" + n.slot + "]" : n.name;
+      case "neg": return "(-" + put(n.a) + ")";
+      case "bin": return name(put(n.a) + n.op + put(n.b));
+      case "deg": return name("radians(" + put(n.a) + ")");
+      case "pow": {
+        const a = put(n.a), b = n.b.k === "num" ? n.b.v : NaN;
+        if (b === 2) return name(a + "*" + a);
+        if (b === 3) return name(a + "*" + a + "*" + a);
+        return name("powerOf(" + a + "," + put(n.b) + ")");
+      }
+      case "call": return name((n.name === "ln" ? "log" : n.name) + "(" + n.args.map(put).join(",") + ")");
+    }
+  }
+  const out = trees.map(put);
+  return lines.join("\n      ") + `\n      return vec3(${out.join(",")});`;
+}
+
 const clamp = (n) => Math.max(0, Math.min(1, n));
 export function hue(h, s, b, hsl = false) {
   const a = hsl ? s * Math.min(b, 1 - b) : (b * s) / 2;
@@ -111,8 +143,15 @@ export function language(vars, definitions = "") {
           fail("Use arithmetic or a supported maths function.");
       }
     }
+    // the shader name of every slider, for shared()
+    function write(n) {
+      if (n.k === "var" && sliders.includes(n.name)) n.slot = sliders.indexOf(n.name);
+      for (const x of [n.a, n.b, ...(n.args || [])]) if (x) write(x);
+    }
     const tree = expand(root, new Map(), []);
-    return { code: emit(tree), dependencies, run: compile(tree) };
+    const code = emit(tree);
+    write(tree);
+    return { code, tree, dependencies, run: compile(tree) };
   }
   for (const d of defs.values()) scalar(d.body, d.args.join(""));
 

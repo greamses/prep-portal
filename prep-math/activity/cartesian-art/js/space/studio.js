@@ -83,6 +83,7 @@ export const record = `
     vec3 g=vec3(mist(q+vec3(e,0.,0.))-a,mist(q+vec3(0.,e,0.))-a,mist(q+vec3(0.,0.,e))-a)/e;
     return normalize(n-depth*keep*(g-n*dot(g,n)));
   }
+  uint bytes(vec4 c) { uvec4 b=uvec4(clamp(c,0.,1.)*255.+.5); return b.x|b.y<<8|b.z<<16|b.w<<24; }
   vec4 packed(vec3 n) {
     vec2 p=n.xy/(abs(n.x)+abs(n.y)+abs(n.z));
     if (n.z<0.) p=(1.-abs(p.yx))*vec2(p.x<0.?-1.:1.,p.y<0.?-1.:1.);
@@ -113,7 +114,9 @@ export const lightShader = {
   varying vec2 spot;
   uniform vec3 eye;
   uniform mat4 eyeView, eyeBack; // to the eye, and from the picture back to the graph
-  uniform sampler2D colours, ways, stuff, eyeMap;
+  vec4 parts(uint n) { return vec4(uvec4(n,n>>8,n>>16,n>>24)&255u)/255.; }
+  uniform highp usampler2D noted; // colour, way and stuff, four bytes in each number
+  uniform sampler2D eyeMap;
   uniform vec3 pixel;   // one pixel of the picture (x, y) and how many make one unit (z)
   uniform float eyeSpan, slack;
   // While the picture rests it is taken again and again, each time with the sun moved a little on
@@ -268,8 +271,9 @@ export const lightShader = {
       gl_FragColor=vec4(vec3(.05,.04,.07)*dark,dark);
       return;
     }
-    vec4 c=textureLod(colours,uv,0.), m=textureLod(stuff,uv,0.);
-    vec3 n=unpacked(textureLod(ways,uv,0.));
+    uvec4 all=textureLod(noted,uv,0.);
+    vec4 c=parts(all.x), m=parts(all.z);
+    vec3 n=unpacked(parts(all.y));
     vec3 lit=photograph(c.rgb,n,at,depth,vec4(c.a,m.x,m.y,m.z),int(m.w*10.+.5)-1);
     gl_FragColor=vec4(again?min(lit,vec3(6.)):film(lit),1.);
   }`,

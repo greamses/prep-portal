@@ -1,4 +1,5 @@
 import * as T from "/virtual-lab/motorlab/three.module.js";
+import { shared as named } from "./math.js";
 import { fineness } from "./model.js";
 import { SUN, STUFF, lightShader, mistBytes, pileShader, record, surfaces } from "./studio.js";
 
@@ -32,7 +33,7 @@ function shaders(p, kind) {
     uniform float each; // copies of the group round this part
     uniform float strands, thinned; // drawn, and how many of the whole set each stands for
     vec3 surface(float u, float v, float i) {
-      return vec3(${p.xyz.map((s) => s.code).join(",")});
+      ${named(p.xyz.map((s) => s.tree))}
     }
     void main() {
       // strands of one copy come together; when only some are drawn they are taken evenly
@@ -90,8 +91,8 @@ function shaders(p, kind) {
     uniform vec4 finish;
     uniform vec3 solid;
     uniform bool fineGrain, piled;
-    layout(location = 0) out highp vec4 picture;
-    ${kind === "record" ? record + "layout(location = 1) out highp vec4 way;\n    layout(location = 2) out highp vec4 stuff;" : ""}
+    layout(location = 0) out highp ${kind === "record" ? "uvec4" : "vec4"} picture;
+    ${kind === "record" ? record : ""}
     vec3 rgb(float r,float g,float b) { return clamp(vec3(r,g,b)/255.,0.,1.); }
     vec3 wheel(float h) {
       return clamp(2.*abs(mod(h/60.+vec3(0.,4.,2.),6.)-3.)-3.,-1.,1.);
@@ -107,7 +108,7 @@ function shaders(p, kind) {
     void main() {
       if (flat_) {
         if (finish.z < 1.) discard;
-        picture = vec4(.009,.007,.014,.14);
+        ${kind === "record" ? "" : "picture = vec4(.009,.007,.014,.14);"}
         return;
       }
       float x=localPoint.x, y=localPoint.y, z=localPoint.z, u=param.x, v=param.y, i=floor(copy+.5);
@@ -118,9 +119,11 @@ function shaders(p, kind) {
       ${kind === "record" ? `
         float rough = finish.x;
         ${surfaces[p.stuff] || surfaces.plain}
-        picture = vec4(clamp(pigment,0.,1.),clamp(rough,0.,1.));
-        way = packed(${p.stuff === "hair" ? "normalize(along+1e-9)" : "n"});
-        stuff = vec4(finish.y,feel.y,finish.w,${((STUFF[p.stuff] || 0) + 1).toFixed(1)}/10.);
+        // One picture, not three: for several at once the driver builds each shader a second time,
+        // on its first drawing, and the whole page waits for it.
+        picture = uvec4(bytes(vec4(clamp(pigment,0.,1.),clamp(rough,0.,1.))),
+          bytes(packed(${p.stuff === "hair" ? "normalize(along+1e-9)" : "n"})),
+          bytes(vec4(finish.y,feel.y,finish.w,${((STUFF[p.stuff] || 0) + 1).toFixed(1)}/10.)), 0u);
     }` : p.stuff === "water" ? "picture = vec4(pigment,finish.z); }" : p.stuff === "jelly" ? jelly : `
       vec3 sun=normalize(vec3(-.52,-.62,.87));
       float rough=finish.x, metal=finish.y;
@@ -188,9 +191,7 @@ export function webgl(canvas, context) {
     mistMap: { value: mist },
     fineGrain: { value: false },
     piled: { value: false },
-    colours: { value: null },
-    ways: { value: null },
-    stuff: { value: null },
+    noted: { value: null },
     eyeView: { value: null },
     eyeBack: { value: new T.Matrix4() },
     still: { value: true },
@@ -338,11 +339,11 @@ export function webgl(canvas, context) {
       }
   }
 
-  function depthPicture(old, w, h, count = 1) {
+  function depthPicture(old, w, h, notes = false) {
     if (old?.width === w && old.height === h) return old;
     old?.dispose();
     return new T.WebGLRenderTarget(w, h, {
-      count,
+      ...(notes && { format: T.RGBAIntegerFormat, type: T.UnsignedIntType, internalFormat: "RGBA32UI" }),
       minFilter: T.NearestFilter,
       magFilter: T.NearestFilter,
       depthTexture: new T.DepthTexture(w, h, T.UnsignedIntType),
@@ -350,7 +351,7 @@ export function webgl(canvas, context) {
   }
   function take(target, from, kind, parts = [...batches.values()].filter((m) => m.visible)) {
     // a picture cannot be read while it is being taken
-    for (const k of ["sunMap", "skyMap", "eyeMap", "colours", "ways", "stuff"]) uniforms[k].value = null;
+    for (const k of ["sunMap", "skyMap", "eyeMap", "noted"]) uniforms[k].value = null;
     wear(kind, parts);
     renderer.setRenderTarget(target);
     renderer.clear();
@@ -362,6 +363,7 @@ export function webgl(canvas, context) {
       picture: a big model comes together piece by piece and can be turned meanwhile.
       Answers how many visible parts are still to come. */
   const tiny = {};
+  const known = new WeakSet(); // programs already drawn with: parts of one formula share theirs
   const FEW = 6; // too few to notice: waited for, and shown together
   const WAVE = 8; // asked for at a time, so that the first are not kept waiting by the last
   const rest = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -382,12 +384,15 @@ export function webgl(canvas, context) {
     const tell = () => canvas.dispatchEvent(new CustomEvent("learning", { detail: Math.round(100 * (1 - todo.length / total)) }));
     if (!todo.length) return todo;
     todo.sort((a, b) => (a.userData.part.strands > 1) - (b.userData.part.strands > 1)); // shapes, then their hair
-    const ask = () => {
+    const ask = async () => {
+      let some = false;
       for (const m of todo.slice(0, WAVE)) for (const kind of kindsOf(m, real)) if (!m.userData.asked[kind]) {
-        m.userData.asked[kind] = true;
+        some = m.userData.asked[kind] = true;
         wear(kind, [m]);
         renderer.compile(m, camera, scene);
       }
+      // the next question to the chip would stop the page until it has read all this
+      if (some) await chipDone();
     };
     const built = (m) => m.userData.asked[last(m)] && kindsOf(m, real).every((k) => renderer.properties.get(m.userData.looks[k]).currentProgram?.isReady() ?? true);
     const all = todo.length <= FEW;
@@ -395,19 +400,25 @@ export function webgl(canvas, context) {
     const until = performance.now() + (drag ? 60 : 700);
     let some = todo.length < total;
     while (todo.length) {
-      ask();
+      await ask();
       const k = todo.findIndex(built);
       if (k < 0) await rest(16);
       else {
         const [mesh] = todo.splice(k, 1), kind = last(mesh);
+        const program = renderer.properties.get(mesh.userData.looks[kind]).currentProgram;
+        if (program && known.has(program)) {
+          mesh.userData.taught[kind] = some = true;
+          continue;
+        }
         const others = [...batches.values()], seen = others.map((m) => m.visible), count = mesh.count;
         for (const m of others) m.visible = m === mesh;
         mesh.count = 1;
-        tiny[kind] ||= depthPicture(null, 4, 4, kind === "record" ? 3 : 1);
+        tiny[kind] ||= depthPicture(null, 4, 4, kind === "record");
         take(tiny[kind], camera, kind, [mesh]);
         others.forEach((m, n) => (m.visible = seen[n]));
         mesh.count = count;
         mesh.userData.taught[kind] = true;
+        if (program) known.add(program);
         some = true;
         await chipDone();
         if (!all) tell();
@@ -485,10 +496,10 @@ export function webgl(canvas, context) {
     // see-through parts leave no record: they are laid over the lit picture
     const glass = [...batches.values()].filter((m) => m.visible && m.userData.part.alpha < 1);
     for (const m of glass) m.visible = false;
-    eyePicture = depthPicture(eyePicture, w, h, 3);
+    eyePicture = depthPicture(eyePicture, w, h, true);
     take(eyePicture, camera, "record");
     uniforms.eyeMap.value = eyePicture.depthTexture;
-    [uniforms.colours.value, uniforms.ways.value, uniforms.stuff.value] = eyePicture.textures;
+    uniforms.noted.value = eyePicture.texture;
     uniforms.sunMap.value = sunPicture.depthTexture;
     uniforms.skyMap.value = soft?.depthTexture || null;
     uniforms.pixel.value.set(1 / w, 1 / h, cam.scale * ratio);
