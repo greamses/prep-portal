@@ -228,3 +228,26 @@ test("the peacock: b spreads the train across the front, then lays it behind the
   assert(open.wide > 7 && open.high > 5 && open.back < 2, JSON.stringify(open));
   assert(shut.wide < 1.5 && shut.high < 2.5 && shut.back > 4 && shut.low > 0, JSON.stringify(shut));
 });
+
+test("the talking drum: b squeezes the cords but never into the wood, and its skin trembles", () => {
+  const doc = lesson("drum"), at = (b) => prepare({ ...doc, vars: { ...doc.vars, b: [b, 0, 1, 0.01] } });
+  assert.equal(doc.views.length, doc.steps.length);
+  const waist = (b) => {
+    const model = at(b);
+    assert(!model.error, model.error);
+    for (const p of model.patches)
+      for (const t of [0, 0.4, 61.3])
+        for (const i of [0, 7])
+          for (const u of [p.range[0], 0.4, p.range[1]])
+            for (const v of [p.range[2], 0.31, p.range[3]]) assert(sample(p, model.vars, u, v, t, i).every(Number.isFinite), p.name);
+    const across = (id, v) => { const [x, y, z] = sample(patch(model, id), model.vars, 0.3, v, 0, 4); return [Math.hypot(x, y), z]; };
+    for (let v = 0; v <= 1; v += 0.05) {
+      const [cord, z] = across("cords", v), wood = across("shell", (z + 1.6) / 3.2)[0];
+      assert(cord > wood + 0.02, `b ${b}: cord ${cord} against wood ${wood} at ${z}`);
+    }
+    return across("cords", 0.5)[0];
+  };
+  assert(waist(1) < waist(0) - 0.4);
+  const skin = (t) => sample(patch(at(0.35), "frontskin"), at(0.35).vars, 0, 0, t)[2];
+  assert.notEqual(skin(0.05), skin(0.12));
+});
