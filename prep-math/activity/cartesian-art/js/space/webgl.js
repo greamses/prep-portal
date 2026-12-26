@@ -577,6 +577,12 @@ export function webgl(canvas, context) {
     context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed);
     return true;
   }
+  function lampReady(mat) {
+    sheet.material = mat;
+    const job = renderer.compileAsync(lamp, camera);
+    sheet.material = once;
+    return job;
+  }
   const averages = !!(context.getExtension("EXT_color_buffer_float") || context.getExtension("EXT_color_buffer_half_float"));
 
   return {
@@ -589,12 +595,6 @@ export function webgl(canvas, context) {
       resting = null;
       sync(model, detail, drag);
       look(cam);
-      const lampReady = (mat) => {
-        sheet.material = mat;
-        const job = renderer.compileAsync(lamp, camera);
-        sheet.material = once;
-        return job;
-      };
       if (real) lamps ||= lampReady(once); // first in the queue
       const missing = await learn(real, drag, stale);
       if (real) {
@@ -661,6 +661,31 @@ export function webgl(canvas, context) {
       }
       if (!averages) return false;
       resting = { model, scenery, w, h, ratio, done: 0, begun: performance.now() };
+      return true;
+    },
+    /** One frame of a video: this very moment, finished before it is handed over. False when it is no longer wanted.
+        A single picture: a pile of only a few would leave the edges of their shadows showing. */
+    async film(model, cam, t, ratio, stale) {
+      const set = REAL.still[power.still];
+      resting = null;
+      sync(model, 3, false);
+      look(cam);
+      lamps ||= lampReady(once);
+      while ((await learn(true, false, stale)).length) if (gone || stale()) return false;
+      await lamps;
+      if (gone || stale()) return false;
+      const w = Math.round(cam.width * ratio), h = Math.round(cam.height * ratio);
+      if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+      if (partial) sunFor = {};
+      partial = false;
+      uniforms.t.value = t;
+      uniforms.fineGrain.value = false;
+      uniforms.still.value = true;
+      uniforms.taps.value.set(...set.taps);
+      look(cam);
+      sunlight(model, cam, t, false, set.sun);
+      light(cam, w, h, ratio, null);
+      context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed); // wait for the chip
       return true;
     },
     /** How long a frame takes while turning: finer when there is time to spare, never up again after a stumble. */

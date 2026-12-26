@@ -5,6 +5,7 @@ import { language } from "../prep-math/activity/cartesian-art/js/space/math.js";
 import { createModel, camera, fineness, MOST, point, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
 import { lesson, lessons } from "../prep-math/activity/cartesian-art/js/space/lessons.js";
 import { rasterizer } from "../prep-math/activity/cartesian-art/js/space/raster.js";
+import { mp4 } from "../prep-math/activity/cartesian-art/js/space/mp4.js";
 
 const prepare = createModel();
 const patch = (model, id) => model.patches.find((p) => p.id === id);
@@ -285,4 +286,19 @@ test("the jellyfish: its bell squeezes as time runs, and the sea closes round it
     assert(sea[4 * (30 * 60 + 30) + 3] === 255, "the sea fills the middle");
     assert(all.some((v, k) => Math.abs(v - sea[k]) > 60), "the jellyfish shows against it");
   }
+});
+
+test("a video file points at its own frames", async () => {
+  const frames = [[1, 2, 3], [4, 5], [6]].map((d, i) => ({ data: Uint8Array.from(d), key: !i }));
+  const clip = mp4({ frames, config: { description: Uint8Array.of(1, 100, 0, 40) }, width: 1080, height: 1920, fps: 30 });
+  const file = Buffer.from(await clip.arrayBuffer());
+  let at = 0;
+  const top = [];
+  while (at < file.length) { top.push(file.toString("latin1", at + 4, at + 8)); at += file.readUInt32BE(at); }
+  assert.equal(at, file.length);
+  assert.deepEqual(top, ["ftyp", "moov", "mdat"]);
+  const inside = (name) => file.indexOf(name, 0, "latin1") + 8; // past the name and the flags
+  assert.deepEqual([...file.subarray(file.readUInt32BE(inside("stco") + 4)).subarray(0, 6)], [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual([0, 1, 2].map((k) => file.readUInt32BE(inside("stsz") + 8 + 4 * k)), [3, 2, 1]);
+  assert.equal(file.readUInt32BE(inside("stts") + 8), 1000);
 });

@@ -8,8 +8,7 @@ const nice = (span) => {
   return [1, 2, 5, 10].map((k) => k * p).find((s) => s >= span);
 };
 /** The same paper as the flat graph: fine lines, inked axes with arrowheads, numbered ticks. */
-function graphPaper(canvas, cam, on, numbers) {
-  const ratio = Math.min(2, devicePixelRatio);
+function graphPaper(canvas, cam, on, numbers, ratio = Math.min(2, devicePixelRatio)) {
   if (canvas.width !== Math.round(cam.width * ratio) || canvas.height !== Math.round(cam.height * ratio)) {
     canvas.width = Math.round(cam.width * ratio);
     canvas.height = Math.round(cam.height * ratio);
@@ -166,6 +165,7 @@ export async function viewport(root, start, save, labelEvents) {
     busy = false,
     dirty = false,
     running = false,
+    filming = false, // a video has the renderer to itself
     active = true;
   let time = 0,
     last = 0,
@@ -182,11 +182,11 @@ export async function viewport(root, start, save, labelEvents) {
 
   function request() {
     dirty = true;
-    if (active && !busy && !frame && model) frame = requestAnimationFrame(draw);
+    if (active && !filming && !busy && !frame && model) frame = requestAnimationFrame(draw);
   }
   async function draw(now) {
     frame = 0;
-    if (!active) return;
+    if (!active || filming) return;
     dirty = false;
     const w = view.clientWidth,
       h = view.clientHeight;
@@ -383,6 +383,26 @@ export async function viewport(root, start, save, labelEvents) {
     resume() {
       active = true;
       request();
+    },
+    /** Lend the renderer to a video. The page's own graph waits until end(). */
+    async film() {
+      animate(false);
+      filming = true;
+      while (busy) await new Promise((r) => setTimeout(r, 20));
+      return {
+        /** `fine`: pixels to one of the layout; `sharp`: how much larger to draw, to be shrunk to smooth edges. */
+        async draw({ model, doc, cam, t, fine, sharp, rough, paper, stale }) {
+          if (gpu) {
+            if (!(await renderer.film(model, cam, t, fine * sharp, stale))) return null;
+          } else await renderer.draw(model, cam, rough ? 1 : 2, t, rough, doc);
+          graphPaper(paper, cam, axes > 0, axes > 1, fine);
+          return canvas;
+        },
+        end() {
+          filming = false;
+          request();
+        },
+      };
     },
   };
 }

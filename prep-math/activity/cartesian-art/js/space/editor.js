@@ -79,6 +79,7 @@ const ICON = {
   copy: svg(`<rect x="3" y="3" width="12" height="12" fill="${BLUE}"/><rect x="9" y="9" width="12" height="12" fill="${GOLD}"/>`),
   undo: svg(`<path d="M9 5 3.5 10 9 15v-3.200c4.4 0 7.4 1.3 9.5 4.7-.6-4.9-3.6-8.4-9.5-9.100z" fill="${BLUE}"/>`),
   redo: svg(`<path d="M15 5l5.5 5L15 15v-3.200c-4.4 0-7.4 1.3-9.5 4.7.6-4.9 3.6-8.4 9.5-9.100z" fill="${BLUE}"/>`),
+  video: svg(`<rect x="2.5" y="9.500" width="19" height="11.500" fill="${BLUE}"/><path d="M2.500 9.500 2 5.500 20.500 2.500l.7 4z" fill="${GOLD}"/><path d="M6.200 4.900 8.800 8.300M11.600 4 14.200 7.400M17 3.100l2.600 3.400" stroke="var(--ink)" stroke-width="1.6"/><path d="M10 12.200v6.200l5.400-3.100z" fill="#fff"/>`),
   present: svg(`<rect x="2.5" y="5" width="13" height="14" fill="${BLUE}"/><path d="M17 10.5 22 7v10l-5-3.5z" fill="${RED}"/>`),
   detail: svg(`<path d="M12 2.5 21 7.500v9L12 21.5 3 16.500v-9z" fill="${BLUE}"/><path d="M12 12 21 7.500v9l-9 5z" fill="${GOLD}"/><path d="M12 12v9.500L3 16.500v-9z" fill="${RED}"/>`),
   play: PLOT.play,
@@ -106,6 +107,7 @@ const KEYS = {
   models: ["", "Models"],
   quality: ["detail", "Detail", "stay"],
   time: ["play", "Run time", "stay"],
+  video: ["video", "Make a video"],
   full: ["", "Fullscreen"],
   present: ["present", "Presentation: only the graph and its equations"],
 };
@@ -1038,6 +1040,18 @@ async function init(start) {
     recentre();
   };
   get("#space-home").onclick = () => { Object.assign(doc.view, lesson(current).view); update(); };
+  let filmIt;
+  get("#space-video").onclick = async () => {
+    stopPlay();
+    try {
+      filmIt ||= (await import("./video.js")).videoPanel(root, { viewer, prepare: createModel() });
+    } catch {
+      get("#space-status").textContent = "The video maker did not load. Check your connection and try again.";
+      return;
+    }
+    // the last version that could be read, seen from where the reader stands
+    filmIt({ ...valid[current], view: { ...doc.view } }, MODELS[current], SLIDER_WORDS[current] || {}, model.timed);
+  };
   get("#space-full").onclick = () => document.querySelector("#ca-fullscreen-btn")?.click();
   const present = (on) => {
     document.documentElement.classList.toggle("ca-present", on);
