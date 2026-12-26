@@ -264,7 +264,9 @@ export function webgl(canvas, context) {
       live.add(p.id);
       let mesh = batches.get(p.id);
       const n = grid(p, fine, real ? real.fine : [0.4, 0.6, 0.8][detail] * (drag ? 0.6 : 1));
-      const drawn = p.strands > 1 ? Math.max(1, Math.round(p.strands * (real ? real.strands : [0.2, 0.4, 0.8][detail] * (drag ? 0.4 : 1)))) : 1;
+      // on the move, a crowd of strands (the needles of a tree) keeps to a number that any chip can turn
+      const most = real || !drag ? Infinity : Math.max(12, 16000 / p.matrices.length);
+      const drawn = p.strands > 1 ? Math.max(1, Math.round(Math.min(most, p.strands * (real ? real.strands : [0.2, 0.4, 0.8][detail] * (drag ? 0.4 : 1))))) : 1;
       const formulas = [...p.xyz.map((f) => f.code), p.paint.dependencies.size ? p.paint.code : "solid", p.stuff];
       if (mesh && !same(mesh.userData.formulas, formulas)) {
         remove(mesh);

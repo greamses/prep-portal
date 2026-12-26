@@ -33,7 +33,6 @@
 .pp-ring .pp-ring__key svg { width: 25px; height: 25px; filter: drop-shadow(0 1px 1px rgba(42, 39, 35, 0.25)); }
 .pp-ring .pp-ring__key:hover, .pp-ring .pp-ring__group[aria-expanded="true"],
 .pp-ring .pp-ring__item:is(.is-active, [aria-pressed="true"]) { background: var(--surface-primary); }
-.pp-ring .pp-ring__item:is(.is-active, [aria-pressed="true"]) { box-shadow: 0 0 0 2.5px var(--ink); }
 .pp-ring .pp-ring__key:focus-visible, .pp-ring__hub:focus-visible { outline: 3px solid var(--accent-secondary); outline-offset: 1px; }
 
 .pp-ring__name {

@@ -55,15 +55,19 @@ export function rasterizer() {
     const projection = [...axis(cam.right, s, w / 2), ...axis(cam.up, -s, h / 2), ...axis(cam.eye, s, 0)];
     const lines = (drag ? [8, 12, 20] : [16, 24, 36])[detail];
     const fine = fineness(model, lines, lines, drag ? 60000 : 240000);
+    const share = (drag ? [0.12, 0.16, 0.2] : [0.25, 0.32, 0.4])[detail];
     const visible = new Set();
     for (const p of model.patches) {
       // strands are too fine for this grid: the shape underneath them stands in
       if (!p.visible || p.alpha === 0 || p.strands > 1) continue;
       visible.add(p.id);
-      const nx = fine(p),
-        ny = nx / 2;
+      // a part that stands alone and asks for a fine grid (a shell of many turns) gets a share of it
+      const own = p.fine && p.matrices.length < 3 ? p.fine.map((n, k) => Math.min([240, 64][k], Math.round(n * share))) : [0, 0];
+      const nx = Math.max(fine(p), own[0]),
+        ny = Math.max(fine(p) / 2, own[1]);
       const key = JSON.stringify([
         nx,
+        ny,
         drag && p.copies > 96,
         p.xyz.map((f) => f.code),
         p.paint.code,
