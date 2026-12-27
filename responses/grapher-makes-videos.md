@@ -10,7 +10,9 @@ In the ring menu, under Screen, there is now a key called "Make a video".
 - Every button is an icon, with its name beside the heading and in its tip.
 - The choice plays on a small screen first. The site's address is at the bottom of every clip.
 - Every frame is worked out for its own moment, so a slow machine takes longer but its video is as smooth.
-- It saves an MP4 (H.264, no sound). A phone that can share files also gets a Share button.
+- **Sound:** an orchestra plays under every video, another piece each time: six pieces, each in many keys, tempos, tunes and players. It grows as the model grows and arrives when the model is whole. The drawing has sounds of its own: a pencil while an equation is written, a harp when a part begins, bells when it is done. Music and effects can each be turned off, and a dice picks another piece.
+- It saves an MP4 (H.264, with AAC sound where the browser can make it). A phone that can share files also gets a Share button.
+- The pieces were written with Strudel, which stays in `tools/orchestra` because of its licence (AGPL); the site gets notes, not Strudel. The instruments are recordings from VSCO 2 Community Edition (public domain).
 - No library was needed: `js/space/mp4.js` writes the file and `js/space/video.js` does the rest; `js/space/film.js` plans the Build it film. Both load only when the key is pressed.
 
 Different from the note:

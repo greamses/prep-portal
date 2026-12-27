@@ -13,7 +13,7 @@ const box = (a, b, c) => `(${a}C(cos(u))C(sin(pi v)), ${b}C(sin(u))C(sin(pi v)),
 export function danfo() {
   return {
     view: { size: 5.6, z: 1.35, yaw: 32, pitch: 14, zoom: 1, detail: "3" },
-    vars: { h: [0, 0, 360, 1], n: [11, 0, 14, 1] },
+    vars: { h: [0, 0, 360, 1], n: [11, 1, 14, 1] },
     functions: [J, S, C,
       "K(v) = -C(cos(pi v))", // how high up the body: -1 to 1
       "G(z) = S(30(z-1.40))S(30(1.92-z))", // the band the windows sit in
