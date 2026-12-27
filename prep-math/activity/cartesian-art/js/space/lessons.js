@@ -5,6 +5,9 @@ import { peacock } from "./peacock.js";
 import { butterfly, drum, pineapple, rose, shell } from "./still-life.js";
 import { balloon, clownfish, cupcake, lamp, parasol } from "./carnival.js";
 import { dahlia, hibiscus, lotus, orchid, tulips } from "./garden.js";
+import { daffodils, flamelily, frangipani, morningglory, passionflower, strelitzia } from "./bouquet.js";
+import { crane, flamingo, hummingbird, owl, toucan } from "./aviary.js";
+import { candelabra, crystal, glassgarden } from "./chandeliers.js";
 import { manta, octopus, seahorse, turtle, whale } from "./reef.js";
 import { eye } from "./eye.js";
 import { heart } from "./heart.js";
@@ -113,7 +116,7 @@ function freePlot() {
     ],
   };
 }
-export const lessons = { cone: starter, tree: fir, real: realistic, flower, rose, butterfly, shell, pineapple, drum, watch, peacock, jellyfish, balloon, cupcake, clownfish, lamp, parasol, ferris, macaw, chameleon, fruit, tops, danfo, carousel, gumballs, xylophone, planets, heart, eye, cell, plant, tooth, kidney, lungs, ear, gut, volcano, earth, lotus, hibiscus, dahlia, orchid, tulips, turtle, octopus, seahorse, manta, whale, free: freePlot };
+export const lessons = { cone: starter, tree: fir, real: realistic, flower, rose, butterfly, shell, pineapple, drum, watch, peacock, jellyfish, balloon, cupcake, clownfish, lamp, parasol, ferris, macaw, chameleon, fruit, tops, danfo, carousel, gumballs, xylophone, planets, heart, eye, cell, plant, tooth, kidney, lungs, ear, gut, volcano, earth, lotus, hibiscus, dahlia, orchid, tulips, frangipani, flamelily, strelitzia, passionflower, daffodils, morningglory, flamingo, toucan, hummingbird, owl, crane, crystal, candelabra, glassgarden, turtle, octopus, seahorse, manta, whale, free: freePlot };
 export function lesson(name) {
   const doc = lessons[name]();
   doc.step = doc.steps.length - 1;

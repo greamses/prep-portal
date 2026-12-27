@@ -1,15 +1,15 @@
 /* Five flowers: a lotus on its pond, a hibiscus, dahlias, an orchid in a pot, and a field of tulips.
    Same rules as every other lesson. A flower here is ONE petal and a rule for turning it. */
-const round = ["0", "2pi", "0", "1"], across = ["-1", "1", "0", "1"];
-const ball = "(cos(u) sin(pi v), sin(u) sin(pi v), -cos(pi v))";
-const R = "R(q) = sin(3.88322q + 1)*4375.8 - floor(sin(3.88322q + 1)*4375.8)";
-const S = "S(q) = max(0, min(1, q))";
-const group = (id, name, stage, more) => ({ id, name, stage, ...more });
-const part = (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, range: round, ...more });
+export const round = ["0", "2pi", "0", "1"], across = ["-1", "1", "0", "1"];
+export const ball = "(cos(u) sin(pi v), sin(u) sin(pi v), -cos(pi v))";
+export const R = "R(q) = sin(3.88322q + 1)*4375.8 - floor(sin(3.88322q + 1)*4375.8)";
+export const S = "S(q) = max(0, min(1, q))";
+export const group = (id, name, stage, more) => ({ id, name, stage, ...more });
+export const part = (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, range: round, ...more });
 /** A number for each of three copies. */
-const pick = (a, b, c) => `(${a}+(${(b - a).toFixed(3)})i(2-i)+(${(c - a).toFixed(3)})i(i-1)/2)`;
-const leafy = "hsv(108-14V(u,v), .66-.14V(u,v), .38+.22V(u,v)+.05sin(5i))";
-const veins = "V(u,v) = .8exp(-16abs(u)) + .4exp(-7abs(sin(8pi(v - .3abs(u)))))";
+export const pick = (a, b, c) => `(${a}+(${(b - a).toFixed(3)})i(2-i)+(${(c - a).toFixed(3)})i(i-1)/2)`;
+export const leafy = "hsv(108-14V(u,v), .66-.14V(u,v), .38+.22V(u,v)+.05sin(5i))";
+export const veins = "V(u,v) = .8exp(-16abs(u)) + .4exp(-7abs(sin(8pi(v - .3abs(u)))))";
 
 export function lotus() {
   return {
