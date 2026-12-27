@@ -22,12 +22,15 @@ export function swing([value, low, high, by], p) {
   return [Number((by >= 1 ? Math.round(now / by) * by : now).toFixed(4)), low, high, by]; // a count stays whole
 }
 
+let late = false;
 /** The signs of a formula as outlines, in the order they are written, for writing one unit high. */
 async function outlines(desk, text) {
   const span = mathSpan(text);
   desk.replaceChildren(span);
-  for (let n = 0; n < 80 && !span.querySelector("svg"); n++) await new Promise((r) => setTimeout(r, 100));
+  // the typesetter comes from outside: if it has not come for one formula, the others do not wait for it again
+  for (let n = 0; n < (late ? 2 : 80) && !span.querySelector("svg"); n++) await new Promise((r) => setTimeout(r, 100));
   const svg = span.querySelector("svg");
+  late = !svg;
   if (!svg) return null;
   const home = svg.getScreenCTM().inverse(), view = svg.viewBox.baseVal, signs = [];
   for (const leaf of svg.querySelectorAll("path, use, rect")) {
