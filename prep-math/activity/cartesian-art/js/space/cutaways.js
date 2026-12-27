@@ -1,14 +1,14 @@
-/* Five things to look inside: a cell, a tooth, a kidney, a volcano and the Earth.
+/* Things to look inside: a cell, a tooth, a volcano and the Earth.
    One plane, facing the reader, slides back as c goes from 0 to 1. D(y,k) holds a surface at that plane, so
    what stood in front of it lies flat on the cut: the cut face needs no part of its own. A bigger k keeps a
    part a little nearer to the reader, so that inner things lie on outer ones. C(y,k) is 1 on the cut face
    and 0 elsewhere, for its colours. `cut` names c as the slider
    of the cross section, which is shut until the reader switches it on. Labels with `room: true` wait for that. */
-const plane = ["S(q) = max(0, min(1, q))", "D(y,k) = max(y, 2.9c-2.9-k)", "C(y,k) = S(1-60(y-2.9c+2.9+k))"];
+export const plane = ["S(q) = max(0, min(1, q))", "D(y,k) = max(y, 2.9c-2.9-k)", "C(y,k) = S(1-60(y-2.9c+2.9+k))"];
 const round = ["0", "2pi", "0", "1"];
-const make = (group) => (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, parent: group, range: round, bump: 0, rough: 0.4, ...more });
-const labelled = (group) => (id, text, stage, at, dx, dy, near, about, from = [20, 12]) => ({ id: "l" + id, text, stage, at, dx, dy, near, from, about, parent: group, behind: true, size: "s", color: "#2d70b3" });
-const open = [0, 0, 1, 0.01];
+export const make = (group) => (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, parent: group, range: round, bump: 0, rough: 0.4, ...more });
+export const labelled = (group) => (id, text, stage, at, dx, dy, near, about, from = [20, 12]) => ({ id: "l" + id, text, stage, at, dx, dy, near, from, about, parent: group, behind: true, size: "s", color: "#2d70b3" });
+export const open = [0, 0, 1, 0.01];
 /** A ball of radius r at (x, z), held at the cutting plane. */
 const ball = (r, k, x = "0", z = "0", tall = "1") => `(${x}+(${r})sin(pi v)sin(u), D(-(${r})sin(pi v)cos(u),${k}), ${z}-(${r})*(${tall})cos(pi v))`;
 const bead = (r, x, y, z) => `(${x}+(${r})sin(pi v)cos(u), ${y}+(${r})sin(pi v)sin(u), ${z}+(${r})cos(pi v))`;
@@ -186,54 +186,6 @@ export function tooth() {
       { ...label("ligament", "Ligament", 2, "I(1)*P(.75)+.33, 0, -1.54", 84, 44, 4, "Thin fibres that tie the root to the bone. They let the tooth give a little when you bite."), room: true },
       { ...label("pulp", "Pulp", 3, ".2, -.06, .42", 96, -76, 3.2, "The soft living middle. It feeds the tooth and feels pain."), room: true },
       { ...label("nerve", "Nerve and vessels", 3, "-.70, -.08, -1.0", -110, 60, 4, "Yellow is the nerve, red the artery and blue the vein. They enter at the tip of the root."), room: true },
-    ],
-  };
-}
-
-export function kidney() {
-  const part = make("kidney"), label = labelled("kidney");
-  const pale = "mix(#fffbe0,#e8a81c,1-w)";
-  return {
-    view: { size: 6.4, z: 2.7, yaw: 20, pitch: 12, zoom: 1, detail: "3" },
-    vars: { c: [...open], w: [0.5, 0, 1, 0.01] },
-    cut: "c",
-    functions: [...plane,
-      "B(x,z) = x - .85S(x/1.1)exp(-3.2z^2) + .16z^2", // a ball pressed in at one side: a bean
-      "A(i) = pi + .60(i-3)", // the way each pyramid points
-      "L(i) = 1.10 + .34sin(A(i))^2",
-      "N(v) = (.07+.27v)sqrt(max(0,1-v^7))",
-      "I(i) = 2(i/2-floor(i/2))",
-      "G(i) = pi + .60(floor(i/2)-2.5)", // the gaps between them
-      "K(v) = pi/2*S(2.5v)", // the ureter bends down, then runs straight
-      "X(v) = .45 + .85sin(K(v))", "Z(v) = -.75(1-cos(K(v))) - 2.25S((v-.4)/.6)",
-    ].join("\n"),
-    steps: [
-      ["Bend a bean", "You have two, each about as big as your fist, at the back under the ribs."],
-      ["Look inside", "Turn on the cross section. The outer cortex is full of tiny filters: about a million in each kidney."],
-      ["Fan out the pyramids", "Fine tubes run down each pyramid. They take back the water and sugar that the body still needs."],
-      ["Collect the urine", "Cups catch what is left and lead it to the ureter. Slide $w$: the more water you drink, the paler the urine."],
-      ["Join the blood", "The artery brings blood to be cleaned and the vein takes it back. All your blood passes through many times a day."],
-    ],
-    views: [[6.4, 2.7, 20, 1], [6.4, 2.9, 12, 1.36], [6.4, 2.9, 12, 1.36], [6.4, 2.5, 12, 1.36], [6.4, 2.6, 16, 1.36]],
-    nodes: [
-      { id: "kidney", name: "Kidney", stage: 0, move: "0,0,3.0" },
-      part("cortex", "Cortex", 0, "(B(1.35sin(pi v)sin(u),-1.95cos(pi v)), D(-.85sin(pi v)cos(u),0), -1.95cos(pi v))", "mix(mix(#a63d2f,#7e2a22,.5+.5sin(7u+2sin(9v))sin(8v)),mix(#e08a63,#cf6d4c,.5+.3sin(31x+4sin(9z))sin(37z+3sin(8x))+.2sin(17x-13z)),C(y,0))", { fine: [240, 140], rough: 0.18 }),
-      part("pyramid", "Pyramids", 2, "(.30+(.42+(L(i)-.42)v)cos(A(i))-N(v)cos(u)sin(A(i)), D(N(v)sin(u),.02), (.42+(L(i)-.42)v)sin(A(i))+N(v)cos(u)cos(A(i)))", "mix(#8e2433,#d4596a,.5+.5sin(26cos(u)))", { repeat: 7, fine: [120, 50], rough: 0.35 }),
-      part("calyx", "Cups", 3, "(.30+(.10+.42v)cos(A(i))-(.075+.06v^3)cos(u)sin(A(i)), D((.075+.06v^3)sin(u),.06), (.10+.42v)sin(A(i))+(.075+.06v^3)cos(u)cos(A(i)))", pale, { repeat: 7, fine: [24, 20], rough: 0.2 }),
-      part("ureter", "Ureter", 3, "(X(v)+(.11+.24(1-S(4v))^2)cos(u)sin(K(v)), D((.11+.24(1-S(4v))^2)sin(u),.08), Z(v)+(.11+.24(1-S(4v))^2)cos(u)cos(K(v)))", pale, { fine: [36, 140], rough: 0.2 }),
-      part("drop", "Drops", 3, "(X(1)+.06sin(pi v)cos(u), .06sin(pi v)sin(u), Z(1)-.12-.45(t/1.6+i/2-floor(t/1.6+i/2))^2+.07cos(pi v))", pale, { repeat: 2, fine: [20, 14], rough: 0.05 }),
-      part("vessel", "Artery and vein", 4, "(2.1-1.55v, -.17-.10v+(.12-.03v)cos(u), .36-.62i+(.62i-.06)v^2+(.12-.03v)sin(u))", "mix(#d8232f,#2f5fd0,i)", { repeat: 2, fine: [28, 50], rough: 0.2 }),
-      part("branch", "Branches", 4, "(.55+.02I(i)-.25S(3v)+(1.30+.30sin(G(i))^2)v*cos(G(i))-(.05I(i)-.025)sin(G(i))+(.040-.025v)cos(u), -.08-.12(1-v)^2+(.040-.025v)sin(u), .10-.10S(3v)+(1.30+.30sin(G(i))^2)v*sin(G(i))+(.05I(i)-.025)cos(G(i))+.03sin(9v))", "mix(#e0303a,#3f6fe0,I(i))", { repeat: 12, fine: [12, 50], rough: 0.25 }),
-    ],
-    labels: [
-      label("capsule", "Capsule", 0, "-.55, -.35, 1.55", -60, -34, 1.8, "A thin tough coat that protects the kidney."),
-      { ...label("cortex", "Cortex", 1, "-1.12, -.02, .25", -80, -30, 2.6, "The outer layer, where the filters are. They let water, salt, sugar and waste through and keep the blood cells back."), room: true },
-      { ...label("pyramid", "Pyramid", 2, ".30-.95cos(.6), -.04, .95sin(.6)", -120, -44, 2.8, "Its stripes are thousands of fine tubes. Together the pyramids are called the medulla."), room: true },
-      { ...label("calyx", "Calyx", 3, ".30-.44cos(.6), -.10, -.44sin(.6)", -130, 60, 3.6, "A cup that catches the urine dripping from the tip of a pyramid."), room: true },
-      { ...label("pelvis", "Renal pelvis", 3, ".62, -.3, -.12", 104, 48, 3.2, "A funnel where all the cups join."), room: true },
-      label("ureter", "Ureter", 3, "X(.7)+.1, -.1, Z(.7)", 66, 14, 2, "A narrow tube that squeezes the urine down to the bladder."),
-      label("artery", "Renal artery", 4, "1.75, -.2, .38", 56, -44, 2.4, "It brings blood that needs cleaning, straight from the heart's main artery."),
-      label("vein", "Renal vein", 4, "1.75, -.2, -.24", 76, 6, 2.4, "It takes the clean blood back towards the heart."),
     ],
   };
 }

@@ -221,6 +221,8 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
   position: absolute; z-index: 5; bottom: 22px; left: calc(50% + var(--space-shift, 0px) / 2); translate: -50% 0; box-sizing: border-box;
   width: min(420px, calc(100% - var(--space-shift, 0px) - 40px)); padding: 10px 14px 12px; background: var(--surface-primary); box-shadow: var(--shadow-lg);
 }
+/* above the notice of the free tries, which lies on the page */
+@media not ((max-width: 640px) and (orientation: portrait)) { body:has(> .pp-try) #ca-space .space-about { bottom: 66px; } }
 #ca-space .space-about[hidden] { display: none; }
 #ca-space .space-about > div { display: flex; align-items: center; gap: 4px; }
 #ca-space .space-about h3 { flex: 1; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; }

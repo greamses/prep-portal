@@ -2,7 +2,7 @@
    into a list like the grapher's own, and each part appears when its row is finished. No equation is
    left out: a long one slides along while it is typed. planFilm() decides what is shown and when;
    at(s) answers for one moment, and write() draws the list and the caption. */
-import { camera } from "./model.js";
+import { camera, createModel } from "./model.js";
 import { pick } from "./pick.js";
 import { mathSpan } from "/utils/components/box-math-input.js";
 

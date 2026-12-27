@@ -34,5 +34,6 @@ All under `prep-math/activity/cartesian-art/`:
 - A colour may `mix` only hex colours or other mixes. Give an `hsv(...)` colour directly.
 - Run `node scripts/check-space.mjs`, and look at the picture yourself.
 - A model with an inside has a cross section, **off until the reader presses its button**: `cut: "c"` names the slider, and `D(y,k)` in `cutaways.js` does the cutting. Labels of what is inside say `room: true`; they wait for the cut.
-- Something hollow is also **entered like a room** when the reader zooms in: `room`, explained in `room.js`. One room: `eye.js`. A room within a room (the nucleus): `cell()` and `plant()` in `cutaways.js`. Several rooms joined by doors: `heart.js`, with `ways`, and `holes` for the openings in a wall.
+- Something hollow is also **entered like a room** when the reader zooms in: `room`, explained in `room.js`. One room: `eye.js`. A room within a room (the nucleus): `cell()` and `plant()` in `cutaways.js`. Several rooms joined by doors: `heart.js` and `kidney.js`, with `ways` (ends that meet must be equal to the last digit) and `holes` for the openings in a wall; pipes come from `pipes.js`.
 - Labels with `about` take the reader to their place; `stand` says where they stand there. Keep parts from poking through each other: the reader sees it from inside.
+- Changing a model that is already on the site: add the old `print` of it to `OLD` in `editor.js` only if it was put up before December 28, 2026. Later copies remember what they were made as, and update by themselves unless their owner changed them.

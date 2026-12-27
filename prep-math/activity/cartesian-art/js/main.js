@@ -225,8 +225,6 @@ function initSwitches() {
 function initFullscreen() {
   const btn = $("#ca-fullscreen-btn");
   if (!btn) return;
-  const enterIcon = btn.querySelector(".ca-fs-enter");
-  const exitIcon = btn.querySelector(".ca-fs-exit");
   const target = $("#ca-studio"); // fullscreen the GRAPH, not the whole page
 
   btn.addEventListener("click", () => {
@@ -236,8 +234,9 @@ function initFullscreen() {
 
   document.addEventListener("fullscreenchange", () => {
     const on = document.fullscreenElement === target;
-    if (enterIcon) enterIcon.hidden = on;
-    if (exitIcon) exitIcon.hidden = !on;
+    // the 3D graph has a key of its own with the same two icons
+    for (const icon of document.querySelectorAll(".ca-fs-enter")) icon.toggleAttribute("hidden", on);
+    for (const icon of document.querySelectorAll(".ca-fs-exit")) icon.toggleAttribute("hidden", !on);
     document.body.classList.toggle("ca-fs", on);
     // the stage resizes — the grid's ResizeObserver redraws, but nudge it too
     setTimeout(() => window.dispatchEvent(new Event("resize")), 80);

@@ -428,7 +428,7 @@ test("a model fits the free part of the picture beside a wide panel", () => {
 });
 
 test("a model can be entered: the way in starts at the outside view, and the reader keeps within the walls", () => {
-  for (const name of ["heart", "eye", "cell", "plant"]) {
+  for (const name of ["heart", "kidney", "eye", "cell", "plant"]) {
     const doc = lesson(name), { room, view } = doc, model = prepare(doc), open = (p) => Math.hypot(...within(room, p).map((c, k) => c - p[k])) < 1e-3;
     // at the start the picture is as large as it was, and the same way up
     const was = camera(view, 800, 600), first = roomCamera(wayIn(room, view, 0), view, 800, 600);
@@ -441,7 +441,7 @@ test("a model can be entered: the way in starts at the outside view, and the rea
     let pose = end;
     for (let k = 0; k < 60; k++) { pose = step(room, { ...pose, yaw: k * 47, pitch: 30 * Math.sin(k) }, 0.4); assert(open(pose.at), name); }
     // the whole tour: every label is in the middle of the picture at the end of its walk, and no wall is crossed
-    const inner = model.labels.filter((l) => l.room);
+    const inner = model.labels.filter((l) => l.room && l.room !== "cut");
     assert(inner.length >= 7, name);
     pose = end;
     for (const l of inner) {
@@ -471,6 +471,12 @@ test("the nucleus is a room of its own, reached by its pore only", () => {
     for (let k = 0; k < 9; k++) p = step(room, p, 0.4);
     assert(far(p.at) < inner.reach + 0.01, name);
   }
+});
+
+test("a kidney is one way from the artery to the ureter, through the filter", () => {
+  const { room } = lesson("kidney"), all = prepare(lesson("kidney")).labels.filter((l) => l.stand), at = (id) => all.find((l) => l.id === id).stand;
+  const line = route(room, at("linart"), at("lout"));
+  for (const id of ["lknot", "lduct", "lbasin"]) assert(line.some((p) => Math.hypot(...p.map((c, k) => c - at(id)[k])) < 0.35), id);
 });
 
 test("in a heart the blood's way goes through every valve, and only the lungs join the two sides", () => {

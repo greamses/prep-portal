@@ -26,7 +26,7 @@ const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
 const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", rose: "Rose", butterfly: "Butterfly", shell: "Seashell", pineapple: "Pineapple", drum: "Talking drum", watch: "Pocket watch", peacock: "Peacock", jellyfish: "Jellyfish", balloon: "Hot-air balloon", cupcake: "Cupcake", clownfish: "Clownfish", lamp: "Glass lamp", parasol: "Ankara parasol", ferris: "Ferris wheel", macaw: "Macaw", chameleon: "Chameleon", fruit: "Bowl of fruit", tops: "Spinning tops", danfo: "Danfo bus", carousel: "Merry-go-round", gumballs: "Gumball machine", xylophone: "Xylophone", planets: "Planets", heart: "Human heart", eye: "Human eye", cell: "Animal cell", plant: "Plant cell", tooth: "Tooth", kidney: "Kidney", volcano: "Volcano", earth: "Inside the Earth", free: "My graph" };
 // How the gallery hangs them, the richest first. The steps are written here because counting them means building every model.
-const WALL = [["real", "hard", "9 steps"], ["heart", "hard", "6 steps"], ["eye", "hard", "6 steps"], ["cell", "hard", "5 steps"], ["plant", "hard", "5 steps"], ["tooth", "medium", "5 steps"], ["kidney", "medium", "5 steps"], ["volcano", "medium", "5 steps"], ["earth", "medium", "5 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["carousel", "hard", "6 steps"], ["planets", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["danfo", "medium", "5 steps"], ["gumballs", "medium", "6 steps"], ["xylophone", "medium", "5 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
+const WALL = [["real", "hard", "9 steps"], ["heart", "hard", "6 steps"], ["eye", "hard", "6 steps"], ["cell", "hard", "5 steps"], ["plant", "hard", "5 steps"], ["tooth", "medium", "5 steps"], ["kidney", "hard", "6 steps"], ["volcano", "medium", "5 steps"], ["earth", "medium", "5 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["carousel", "hard", "6 steps"], ["planets", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["danfo", "medium", "5 steps"], ["gumballs", "medium", "6 steps"], ["xylophone", "medium", "5 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
 const pictureOf = (k) => new URL(`../../img/${k}.webp`, import.meta.url).pathname;
 const SLIDER_WORDS = {
   ferris: { a: "Turn", h: "Colour" },
@@ -136,7 +136,7 @@ const viewKey = (id) => {
   const [icon, words, stay] = KEYS[id];
   const b = node(glyph(icon, words, `id="space-${id}" data-tip-side="left" ${stay ? "data-stay" : ""}`, "ca-fab"));
   if (id === "models") b.innerHTML = GALLERY;
-  else if (!icon) b.innerHTML = document.querySelector("#ca-fullscreen-btn svg")?.outerHTML || "";
+  else if (!icon) b.innerHTML = document.querySelector("#ca-fullscreen-btn")?.innerHTML || ""; // both icons, of which the page shows one
   return b;
 };
 
@@ -245,6 +245,17 @@ export async function openSpace(start) {
   }
 }
 
+/** A short number for what a model is made of, without where its sliders and its labels stand. */
+export function print({ nodes, functions, labels }) {
+  let h = 5381;
+  for (const c of JSON.stringify([nodes, functions, (labels || []).map(({ dx, dy, ...l }) => l)])) h = (h * 33 + c.codePointAt(0)) >>> 0;
+  return h.toString(36);
+}
+/** A lesson that remembers what it was made as, so that a later visit can tell whether it was changed. */
+const fresh = (name) => { const doc = lesson(name); return { ...doc, made: print(doc) }; };
+// models as they were on the site before they remembered that
+const OLD = new Set("3f73td 1xre8l7 dq4k4s 9llyvm b04tq5 1j4rym5 1njvfho 1w9ik06 yvw75d xgbqse 1ffps24 kvlkek 1785qj9 12oazbf qm5vj1 1digdop 10384o9 fwah77 ylht3s 10eb1wc sel240 t0117r".split(" "));
+
 async function init(start) {
   const get = (s) => root.querySelector(s);
   const list = get("#space-list"), dock = get(".space-dock"), body = get(".space-dock > .ca-dock-body");
@@ -265,6 +276,16 @@ async function init(start) {
       if (k === "tree" && data.nodes.some((n) => n.id === "taper" && n.until == null)) continue;
       // and the first Real Santa, who had no smile to set, to the one who has
       if (k === "real" && !data.vars.s) continue;
+      // a model that was only looked at gives way when the page has a newer one; a changed one is its owner's
+      const now = print(lesson(k)), mine = print(data);
+      if (mine === now) { const { room, cut, views } = lesson(k); Object.assign(data, { room, cut, views, made: now }); } // its rooms and views may still be newer
+      if (mine !== now && (data.made === mine || OLD.has(mine))) {
+        const next = fresh(k);
+        for (const v in next.vars) if (data.vars[v] && v !== cutter(next)) next.vars[v] = data.vars[v];
+        valid[k] = next;
+        continue;
+      }
+      if (k === "eye" && !data.room) data.room = lesson(k).room; // its walls are where they were, so a changed one can be entered too
       // the words of a lesson come from the page, so a saved model never shows old ones
       data.steps = lesson(k).steps;
       data.step = Math.min(data.step, data.steps.length - 1);
@@ -281,7 +302,7 @@ async function init(start) {
   }
 
   viewer = await viewport(root, start, save, {
-    onEnter: () => { hushCard(); setCut(false, 1); get("#space-hint").textContent = doc.room.hint || "Drag to look round. Tap or scroll to walk."; get("#space-hint").hidden = false; },
+    onEnter: () => { hushCard(); setCut(false, 1); if ((doc.room.step || 0) > doc.step) { doc.step = doc.room.step; arrive(); }  get("#space-hint").textContent = doc.room.hint || "Drag to look round. Tap or scroll to walk."; get("#space-hint").hidden = false; },
     onLeave: () => { hushCard(); get("#space-hint").hidden = true; },
     onPick(id) { if (findLabel(id)?.about) return tell(id); panes.clear(); panes.set(id, "label"); draw(); row(id)?.scrollIntoView({ block: "nearest" }); },
     onMove(id, dx, dy) { Object.assign(findLabel(id), { dx, dy }); update(); },
@@ -324,7 +345,7 @@ async function init(start) {
     <p></p></aside>`);
   root.append(card);
   let told = "";
-  const stops = () => (doc.labels || []).filter((l) => l.about && !l.hidden && (l.stage || 0) <= doc.step && (viewer.inside ? l.room !== false : !l.room || (l.room !== "only" && isCut(doc))));
+  const stops = () => (doc.labels || []).filter((l) => l.about && !l.hidden && (l.stage || 0) <= doc.step && (viewer.inside ? l.room !== false && l.room !== "cut" : !l.room || (l.room !== "only" && isCut(doc))));
   async function tell(id) {
     const l = findLabel(id), at = model.labels.find((x) => x.id === id)?.at;
     if (!l || !at) return;
@@ -896,7 +917,7 @@ async function init(start) {
   }
   function select(name) {
     current = name; hushCard();
-    doc = docs[name] ||= structuredClone(valid[name] || lesson(name));
+    doc = docs[name] ||= structuredClone(valid[name] || fresh(name));
     if (valid[name] && prepare(doc).error) viewer.set(prepare(valid[name]), valid[name], "");
     arrive();
   }
@@ -928,7 +949,7 @@ async function init(start) {
       { label: "Open", icon: PLAY, run: () => take(k) },
       ...(valid[k] || docs[k] ? [{ label: "Put it back as it was", icon: UI.undo(), ask: `Put ${title} back as it was? Your changes to it will go.`, run: () => {
         delete valid[k];
-        docs[k] = lesson(k);
+        docs[k] = fresh(k);
         if (k === current) select(k);
         else save();
         hang();
@@ -1097,7 +1118,7 @@ async function init(start) {
       }
       case "restore":
         if (!confirm("Put this model back as it was? Your changes to it will go.")) break;
-        docs[current] = lesson(current);
+        docs[current] = fresh(current);
         select(current);
         break;
     }

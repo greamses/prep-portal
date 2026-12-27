@@ -2,9 +2,8 @@
    Each chamber is a ball or an egg with openings (`holes`) where a valve or a vessel joins it. The places
    of the valves are worked out here, on the line from one chamber to the next, so that everything meets.
    A(t) is the beat: 1 while the ventricles squeeze, 0 while they fill. */
+import { add, at, cells, long, n, on, pipe, straight, unit, way, RING } from "./pipes.js";
 const LIFT = 2.5, rad = 180 / Math.PI;
-const n = (x) => String(+x.toFixed(3)), at = (p) => p.map(n).join(", ");
-const add = (p, d, k = 1) => p.map((c, i) => c + d[i] * k), long = (d) => Math.hypot(...d), unit = (d) => d.map((c) => c / long(d)), way = (a, b) => unit(add(b, a, -1));
 // middle, half sizes, and how far the lower end leans to the reader's right
 export const ROOMS = {
   ra: { mid: [-1, 0.1, 0.6], size: [0.7, 0.7, 0.7], lean: 0 },
@@ -30,24 +29,11 @@ const from = (v, d) => add(v.at, v.way, d);
 const AORTA = [V.aor.at, from(V.aor, 3.1), [1.4, 2.25, 3.6], [0.85, 1.95, -1.7]];
 const TRUNK = [V.pul.at, from(V.pul, 1.25), [0.95, -0.35, 2.0], [2.0, 0.4, 1.8]];
 const FORK = [[0.9, -0.2, 1.62], [0.88, 0.35, 1.82], [0.2, 0.55, 1.82], [-1.95, 0.72, 1.72]];
-const on = ([a, b, c, d], v) => a.map((_, i) => (1 - v) ** 3 * a[i] + 3 * v * (1 - v) ** 2 * b[i] + 3 * v * v * (1 - v) * c[i] + v ** 3 * d[i]);
 const SVC = [[-1, 0.17, 1.2], [-0.95, 0.22, 2.75]], IVC = [[-1.1, 0.36, 0.05], [-1.12, 0.42, -2.2]];
 // four veins: left and right, upper and lower
 const VEINS = [[1, 0.18, 0.36], [1, 0.24, -0.3], [-1, 0.3, 0.32], [-1, 0.36, -0.26]].map((d) => { const p = wallAt(la, d); return [add(p, unit(d), -0.06), [d[0] > 0 ? 2.15 : -1.9, p[1] + 0.32, p[2] + (d[2] > 0 ? 0.22 : -0.12)]]; });
 const hole = (p, r) => [at(p), n(r)], ball = (v, more = 0.02) => hole(v.at, v.r + more);
 
-/** A cubic curve and its direction, as formulas of v (or of w). */
-function curve([a, b, c, d], v = "v") {
-  const poly = (k) => `(${n(k[0])}+${v}*(${n(k[1])}+${v}*(${n(k[2])}+${v}*(${n(k[3] || 0)}))))`;
-  const ks = a.map((_, i) => [a[i], 3 * (b[i] - a[i]), 3 * (a[i] - 2 * b[i] + c[i]), d[i] - a[i] + 3 * (b[i] - c[i])]);
-  return { place: ks.map(poly), way: ks.map((k) => poly([k[1], 2 * k[2], 3 * k[3]])) };
-}
-/** A pipe of radius r along a curve. E, F and G put the ring round it square to its way. */
-function pipe(points, r) {
-  const { place: [x, y, z], way: [a, b, c] } = curve(points), ring = `${a},${b},${c},u`;
-  return `(${x}+${r}E(${ring}), ${y}+${r}G(${ring}), ${z}+${r}F(${ring}))`;
-}
-const straight = ([a, b]) => [a, add(a, add(b, a, -1), 1 / 3), add(a, add(b, a, -1), 2 / 3), b];
 /** The wall of a chamber; `out` is how thick it is, `ribs` how deep its ridges. The cut (see cutaways.js) lies at k. */
 function wall({ mid, size, lean }, out, ribs, squeeze, k) {
   const c = Math.sqrt(1 - lean * lean), s = size.map((x) => n(x + out));
@@ -55,12 +41,6 @@ function wall({ mid, size, lean }, out, ribs, squeeze, k) {
   const x = `${s[0]}sin(pi v)sin(u)`, z = `-${s[2]}cos(pi v)`;
   return `(${n(mid[0])}+${part}(${n(c)}(${x})-${n(lean)}(${z})), D(${n(mid[1])}-${part}${s[1]}sin(pi v)cos(u),${k}), ${n(mid[2])}+${part}(${n(lean)}(${x})+${n(c)}(${z})))`;
 }
-/** Red cells along a curve, tumbling, each a little to one side of it. */
-function cells(points, wide = 0.13) {
-  const w = "Q(i,t)", { place } = curve(points, w), side = (k) => `${wide}sin(${k}i)`;
-  return `(${place[0]}+${side("12.9")}+.036V(v)cos(u)cos(i+2t)-.012sin(2pi v)sin(i+2t), ${place[1]}+${side("7.7")}+.036V(v)sin(u), ${place[2]}+${side("4.3")}+.036V(v)cos(u)sin(i+2t)+.012sin(2pi v)cos(i+2t))`;
-}
-
 export function heart() {
   const round = ["0", "2pi", "0", "1"];
   const part = (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, parent: "heart", range: round, bump: 0, rough: 0.35, ...more });
@@ -87,7 +67,7 @@ export function heart() {
     vars: { c: [0, 0, 1, 0.01], r: [66, 30, 180, 1] },
     cut: "c",
     room: {
-      middle: lifted(ra.mid), reach: 0.7, stop: 0.12, door: { yaw: 152, pitch: 84 }, ways: roads, tint: "#3a0d0e", alive: true, first: "lra",
+      middle: lifted(ra.mid), reach: 0.7, stop: 0.12, door: { yaw: 152, pitch: 84 }, ways: roads, tint: "#3a0d0e", alive: true, step: 2, first: "lra",
       between: "Through the lungs, for fresh air",
       hint: "Drag to look round. Tap or scroll to walk. The arrows on the card go the way of the blood.",
       film: { at: lifted(on(TRUNK, 0.5)), look: lifted(on(TRUNK, 0.95)) },
@@ -98,8 +78,7 @@ export function heart() {
       "B(p) = S(9p)S(4.2-9p)", "U(q) = q - floor(q)",
       "A(t) = B(U(t r/60))",
       "R(u,v) = (.5+.5sin(6u+2.6sin(7v)+1.4sin(3u+9v)))S(4sin(pi v)-.6)", // the ridges of muscle on the walls
-      "H(a,c) = sqrt(a^2+c^2)+.0001", "N(a,b,c) = sqrt(a^2+b^2+c^2)+.0001",
-      "E(a,b,c,u) = (a b sin(u)/N(a,b,c)-c cos(u))/H(a,c)", "F(a,b,c,u) = (b c sin(u)/N(a,b,c)+a cos(u))/H(a,c)", "G(a,b,c,u) = -H(a,c)sin(u)/N(a,b,c)",
+      ...RING,
       "W(v) = (sin(pi v)+.0001)^.62", // how wide the heart is, from its tip to its top
       "Q(i,t) = U(i/36+.13t*r/66)", "V(v) = 1-abs(2v-1)^3",
     ].join("\n"),

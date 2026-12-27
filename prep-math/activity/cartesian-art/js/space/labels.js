@@ -96,7 +96,7 @@ export function labelLayer(view, { onPick, onMove }) {
     last = [model, cam, settled, on];
     layer.hidden = !on;
     if (!on) return;
-    const shown = model.labels.filter((l) => l.visible && !(cam.at ? l.room === false : l.room === "only" || (l.room && !model.cut))); // what a closed model holds is not named outside
+    const shown = model.labels.filter((l) => l.visible && !(cam.at ? l.room === false || l.room === "cut" : l.room === "only" || (l.room && !model.cut))); // what a closed model holds is not named outside
     for (const [id, item] of live) if (!shown.some((l) => l.id === id)) {
       for (const el of [item.el, item.line, item.dot]) el.remove();
       live.delete(id);

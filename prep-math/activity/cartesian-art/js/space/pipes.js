@@ -1,0 +1,31 @@
+/* Pipes and what flows in them, for models to walk through (heart.js, kidney.js). Points are [x, y, z]. */
+export const n = (x) => String(+x.toFixed(3)), at = (p) => p.map(n).join(", ");
+export const add = (p, d, k = 1) => p.map((c, i) => c + d[i] * k), long = (d) => Math.hypot(...d), unit = (d) => d.map((c) => c / long(d)), way = (a, b) => unit(add(b, a, -1));
+/** The place at v, from 0 to 1, of a cubic curve through four points. */
+export const on = ([a, b, c, d], v) => a.map((_, i) => (1 - v) ** 3 * a[i] + 3 * v * (1 - v) ** 2 * b[i] + 3 * v * v * (1 - v) * c[i] + v ** 3 * d[i]);
+export const straight = ([a, b]) => [a, add(a, add(b, a, -1), 1 / 3), add(a, add(b, a, -1), 2 / 3), b];
+/** What `pipe` needs among the functions of a model. */
+export const RING = [
+  "H(a,c) = sqrt(a^2+c^2)+.0001",
+  "N(a,b,c) = sqrt(a^2+b^2+c^2)+.0001",
+  "E(a,b,c,u) = (a b sin(u)/N(a,b,c)-c cos(u))/H(a,c)",
+  "F(a,b,c,u) = (b c sin(u)/N(a,b,c)+a cos(u))/H(a,c)",
+  "G(a,b,c,u) = -H(a,c)sin(u)/N(a,b,c)",
+];
+/** A cubic curve and its direction, as formulas of v (or of w). */
+export function curve([a, b, c, d], v = "v") {
+  const poly = (k) => `(${n(k[0])}+${v}*(${n(k[1])}+${v}*(${n(k[2])}+${v}*(${n(k[3] || 0)}))))`;
+  const ks = a.map((_, i) => [a[i], 3 * (b[i] - a[i]), 3 * (a[i] - 2 * b[i] + c[i]), d[i] - a[i] + 3 * (b[i] - c[i])]);
+  return { place: ks.map(poly), way: ks.map((k) => poly([k[1], 2 * k[2], 3 * k[3]])) };
+}
+/** A pipe of radius r along a curve. E, F and G put the ring round it square to its way. */
+export function pipe(points, r) {
+  const { place: [x, y, z], way: [a, b, c] } = curve(points), ring = `${a},${b},${c},u`;
+  return `(${x}+${r}E(${ring}), ${y}+${r}G(${ring}), ${z}+${r}F(${ring}))`;
+}
+/** Red cells along a curve, tumbling, each a little to one side of it. */
+/** It needs Q(i,t), how far a cell has come, and V(v), its outline. */
+export function cells(points, wide = 0.13) {
+  const w = "Q(i,t)", { place } = curve(points, w), side = (k) => `${wide}sin(${k}i)`;
+  return `(${place[0]}+${side("12.9")}+.036V(v)cos(u)cos(i+2t)-.012sin(2pi v)sin(i+2t), ${place[1]}+${side("7.7")}+.036V(v)sin(u), ${place[2]}+${side("4.3")}+.036V(v)cos(u)sin(i+2t)+.012sin(2pi v)cos(i+2t))`;
+}

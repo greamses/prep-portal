@@ -232,8 +232,9 @@ try {
     return typed.length > 8 && typed.every((e) => e.querySelector("svg"));
   });
   await type(z, "2.4v");
-  await wait(300);
-  const drawn = await frames();
+  // the last frame of the valid edit may come late on a busy computer
+  let drawn = -1;
+  for (let n = 0; n < 20 && drawn !== (drawn = await frames()); n++) await wait(400);
   await page.keyboard.type("+");
   await wait(200);
   assert.equal(await frames(), drawn, "invalid edit changed the preview");
@@ -401,6 +402,28 @@ try {
   await page.click("#eq-3d");
   assert.match(await z.inputValue(), /2\.4v/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("ca-surfaces-v1")).docs.cone.nodes[0].color), solid);
+  // the key for the full screen shows one icon, in it and out of it
+  const icons = () => page.evaluate(() => [...document.querySelectorAll("#space-full svg")].filter((e) => getComputedStyle(e).display !== "none").length);
+  assert.equal(await icons(), 1);
+  await page.evaluate(() => document.body.classList.add("ca-fs"));
+  assert.equal(await icons(), 1, "no icon while the graph fills the screen");
+  await page.evaluate(() => document.body.classList.remove("ca-fs"));
+  // a film is planned, drawn, and on a computer its first frames are recorded
+  await model("plant");
+  await wait(2500);
+  await page.evaluate(() => document.querySelector("#space-video").click());
+  const film = page.locator(".space-video"), said = () => film.locator("[role=status]").textContent();
+  await page.waitForSelector(".space-video[data-frames]", { timeout: 60000 });
+  await film.locator('button[aria-label="Build it"]').click();
+  await page.evaluate(() => delete document.querySelector(".space-video").dataset.frames);
+  await page.waitForSelector(".space-video[data-frames]", { timeout: 60000 }).catch(async () => assert.fail("no film: " + (await said())));
+  if (!fallback && !phone) {
+    await film.locator('[data-do="make"]').click();
+    await page.waitForFunction(() => document.querySelector(".space-video progress").value > 0.003, null, { timeout: 90000 }).catch(async () => assert.fail("nothing recorded: " + (await said())));
+    await film.locator('[data-do="stop"]').click();
+    await wait(500);
+  }
+  await film.locator('[data-do="close"]').click();
   assert.deepEqual(errors, []);
   console.log("PASS", phone ? "mobile emulation" : "desktop", fallback ? "Canvas" : "WebGL");
 } finally {
