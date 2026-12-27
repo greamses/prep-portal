@@ -50,13 +50,13 @@ The camera (`camera()` in `model.js`) always looks at the z axis: a view has `z`
 Zooming therefore closes in on the middle, and a small part to one side slides out of the picture.
 
 1. **A point to look at.** Add x and y to the view, 0 by default so that saved models do not change.
-   Double-tap a part to centre on it. Then zoom reaches an eye, a gear or a single hair.
+   The zoom sets it (below), so it reaches an eye, a gear or a single hair.
    **Wheel zooms, drag inspects** (Daniel's words):
    - The wheel or a pinch zooms towards the part under the pointer, not towards the middle.
    - Dragging turns the model around the point being looked at, so a part that has been zoomed in on
      stays in the picture while it is seen from every side.
    - Drag less far per turn as the zoom grows, so that close up it moves gently.
-   - A "whole model" button goes back to the start.
+   - Double-click (or double-tap) goes back to the whole model. No button for it.
 2. **Seeing inside.** Either fade the outer parts (each step or part gets an "outside" mark), or cut
    the model open with a plane that a slider moves. The cut also shows that surfaces are hollow, so
    start with fading.
