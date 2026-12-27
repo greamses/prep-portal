@@ -19,16 +19,27 @@ import { dialFor } from "../range-dial.js";
 import { spaceRing } from "../ring.js";
 import { UI } from "/utils/components/ui-icons.js";
 import { presetGallery, GALLERY, PLAY } from "../preset-gallery.js";
+import { CATEGORIES, categoryOf, OTHER_WORDS } from "./shelves.js";
 import { isRemoved, canRestore, loadRemoved, removePreset, restorePresets } from "../removed.js";
 import { isAdminUser } from "../puzzles.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
-const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", rose: "Rose", butterfly: "Butterfly", shell: "Seashell", pineapple: "Pineapple", drum: "Talking drum", watch: "Pocket watch", peacock: "Peacock", jellyfish: "Jellyfish", balloon: "Hot-air balloon", cupcake: "Cupcake", clownfish: "Clownfish", lamp: "Glass lamp", parasol: "Ankara parasol", ferris: "Ferris wheel", macaw: "Macaw", chameleon: "Chameleon", fruit: "Bowl of fruit", tops: "Spinning tops", danfo: "Danfo bus", carousel: "Merry-go-round", gumballs: "Gumball machine", xylophone: "Xylophone", planets: "Planets", heart: "Human heart", eye: "Human eye", cell: "Animal cell", plant: "Plant cell", tooth: "Tooth", kidney: "Kidney", lungs: "Lungs", ear: "Ear", gut: "Digestive system", volcano: "Volcano", earth: "Inside the Earth", free: "My graph" };
+const MODELS = { lotus: "Lotus", hibiscus: "Hibiscus", dahlia: "Dahlias", orchid: "Orchid", tulips: "Tulip field", turtle: "Sea turtle", octopus: "Octopus", seahorse: "Seahorses", manta: "Manta rays", whale: "Humpback whale", cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", rose: "Rose", butterfly: "Butterfly", shell: "Seashell", pineapple: "Pineapple", drum: "Talking drum", watch: "Pocket watch", peacock: "Peacock", jellyfish: "Jellyfish", balloon: "Hot-air balloon", cupcake: "Cupcake", clownfish: "Clownfish", lamp: "Glass lamp", parasol: "Ankara parasol", ferris: "Ferris wheel", macaw: "Macaw", chameleon: "Chameleon", fruit: "Bowl of fruit", tops: "Spinning tops", danfo: "Danfo bus", carousel: "Merry-go-round", gumballs: "Gumball machine", xylophone: "Xylophone", planets: "Planets", heart: "Human heart", eye: "Human eye", cell: "Animal cell", plant: "Plant cell", tooth: "Tooth", kidney: "Kidney", lungs: "Lungs", ear: "Ear", gut: "Digestive system", volcano: "Volcano", earth: "Inside the Earth", free: "My graph" };
 // How the gallery hangs them, the richest first. The steps are written here because counting them means building every model.
-const WALL = [["real", "hard", "9 steps"], ["heart", "hard", "6 steps"], ["eye", "hard", "6 steps"], ["cell", "hard", "5 steps"], ["plant", "hard", "5 steps"], ["tooth", "medium", "5 steps"], ["kidney", "hard", "6 steps"], ["lungs", "hard", "6 steps"], ["ear", "hard", "6 steps"], ["gut", "hard", "6 steps"], ["volcano", "medium", "5 steps"], ["earth", "medium", "5 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["carousel", "hard", "6 steps"], ["planets", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["danfo", "medium", "5 steps"], ["gumballs", "medium", "6 steps"], ["xylophone", "medium", "5 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
+const WALL = [["real", "hard", "9 steps"], ["whale", "hard", "7 steps"], ["turtle", "hard", "6 steps"], ["lotus", "medium", "5 steps"], ["octopus", "hard", "6 steps"], ["orchid", "medium", "5 steps"], ["seahorse", "hard", "7 steps"], ["hibiscus", "medium", "5 steps"], ["manta", "hard", "6 steps"], ["dahlia", "easy", "5 steps"], ["tulips", "easy", "5 steps"], ["heart", "hard", "6 steps"], ["eye", "hard", "6 steps"], ["cell", "hard", "5 steps"], ["plant", "hard", "5 steps"], ["tooth", "medium", "5 steps"], ["kidney", "hard", "6 steps"], ["lungs", "hard", "6 steps"], ["ear", "hard", "6 steps"], ["gut", "hard", "6 steps"], ["volcano", "medium", "5 steps"], ["earth", "medium", "5 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["carousel", "hard", "6 steps"], ["planets", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["danfo", "medium", "5 steps"], ["gumballs", "medium", "6 steps"], ["xylophone", "medium", "5 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
 const pictureOf = (k) => new URL(`../../img/${k}.webp`, import.meta.url).pathname;
 const SLIDER_WORDS = {
+  lotus: { b: "Open", h: "Colour" },
+  hibiscus: { b: "Open", h: "Colour" },
+  dahlia: { n: "Petals", h: "Colour" },
+  orchid: { h: "Colour", n: "Flowers" },
+  tulips: { b: "Open", h: "Colour" },
+  turtle: { b: "Stroke", h: "Shell" },
+  octopus: { b: "Curl", h: "Colour" },
+  seahorse: { b: "Tail", h: "Colour" },
+  manta: { b: "Wings", h: "Colour" },
+  whale: { b: "Swim", h: "Colour" },
   ferris: { a: "Turn", h: "Colour" },
   macaw: { h: "Colour", w: "Wings" },
   chameleon: { h: "Mood", c: "Curl" },
@@ -939,14 +950,17 @@ async function init(start) {
   back.onclick = () => changing(() => restorePresets("3d"));
   // The gallery is off the screen before a heavy model asks for the graphics chip: together they stop the page for seconds.
   const take = (k) => {
+    gallery.opened("3d:" + k);
     gallery.hide();
     requestAnimationFrame(() => setTimeout(select, 120, k));
   };
   const gallery = presetGallery(root, {
     title: "Models",
+    kind: "3d",
+    categories: CATEGORIES,
     openLabel: "Open",
     tools: [back],
-    items: () => presets().map(([k, level, note]) => ({ id: "3d:" + k, lesson: k, title: MODELS[k], level, picture: pictureOf(k), current: k === current, note })),
+    items: () => presets().map(([k, level, note]) => ({ id: "3d:" + k, lesson: k, title: MODELS[k], level, picture: pictureOf(k), current: k === current, note, category: categoryOf(k), words: OTHER_WORDS[k] })),
     open: ({ lesson: k }) => take(k),
     actions: ({ lesson: k, title }) => [
       { label: "Open", icon: PLAY, run: () => take(k) },

@@ -7,8 +7,11 @@
 
    radialMenu(host, {
      label,                    what the key is called
-     groups: [{ label, icon, items: [button, …] }]
-   }) → { open(i), close(), show(button) }
+     groups: [{ label, icon, items: [button, …] }, { label, icon, run }]
+   }) → { open(i), close(), show(button), mark(i) }
+
+   A group with `run` in place of `items` has no ring of its own: pressing it
+   does the thing and closes the menu. mark(i) shows which group is in force.
 
    The items are REAL buttons the page already has, with their own ids and
    handlers: the ring only moves them in. One that is `hidden` takes no place
@@ -18,9 +21,12 @@
 import { hideTip, setTip } from "/utils/components/tooltip.js";
 
 const FROM = -8, TO = 98;                    // degrees: 0 is left of the key, 90 is under it
-const MAIN = { r: 92, in: 66, out: 117 };
-const SUB = { r: 146, in: 121, out: 173, step: 17.6 };
 const SIZE = 180;
+/** Both rings move out when there are more than four menus, so that their keys never touch. */
+const rings = (count) => {
+  const out = count > 4 ? 24 : 0;
+  return { MAIN: { r: 92 + out, in: 66 + out, out: 117 + out }, SUB: { r: 146 + out, in: 121 + out, out: 173 + out, step: (17.6 * 146) / (146 + out) }, out };
+};
 const HUB = `<svg class="pp-ring__open" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="3" fill="var(--accent-secondary)"/><circle cx="19.4" cy="12" r="3" fill="var(--accent-danger)"/><circle cx="12" cy="19.4" r="3" fill="var(--accent-success)"/><circle cx="4.6" cy="12" r="3" fill="var(--accent-primary)"/><circle cx="12" cy="12" r="2.2" fill="var(--ink)"/></svg>
 <svg class="pp-ring__shut" viewBox="0 0 24 24" aria-hidden="true"><g fill="var(--ink)" transform="rotate(45 12 12)"><rect x="10.6" y="3.6" width="2.8" height="16.8"/><rect x="3.6" y="10.6" width="16.8" height="2.8"/></g></svg>`;
 
@@ -35,7 +41,9 @@ function slice(a, b, r0, r1) {
 }
 
 export function radialMenu(host, { label = "Menu", groups }) {
+  const { MAIN, SUB, out } = rings(groups.length);
   host.classList.add("pp-ring");
+  host.style.setProperty("--ring-out", out + "px");
   host.innerHTML = `
     <svg class="pp-ring__paper" viewBox="${-SIZE} ${-SIZE} ${SIZE * 2} ${SIZE * 2}" aria-hidden="true"><g></g><g></g></svg>
     <div class="pp-ring__fan" role="group"></div>
@@ -47,7 +55,7 @@ export function radialMenu(host, { label = "Menu", groups }) {
   fan.setAttribute("aria-label", label);
   hub.setAttribute("aria-label", label);
   setTip(hub, label, "left");
-  let isOpen = false, chosen = -1;
+  let isOpen = false, chosen = -1, marked = -1;
   // the paper under the fan says what the key in hand is, or else which menu is open
   const say = (key) => { name.textContent = !isOpen ? "" : key?.dataset.tip || menus[chosen]?.label || label; };
 
@@ -63,11 +71,16 @@ export function radialMenu(host, { label = "Menu", groups }) {
     key.className = "pp-ring__key pp-ring__group pp-plain";
     key.innerHTML = g.icon;
     key.setAttribute("aria-label", g.label);
-    key.setAttribute("aria-expanded", "false");
+    if (!g.run) key.setAttribute("aria-expanded", "false");
     setTip(key, g.label, "left");
-    key.onclick = () => { chosen = chosen === i ? -1 : i; draw(); };
+    key.onclick = () => {
+      if (g.run) { close(); hub.focus({ preventScroll: true, focusVisible: false }); return g.run(); }
+      chosen = chosen === i ? -1 : i;
+      draw();
+    };
     const deg = FROM + wedge * (i + 0.5);
     seat(key, deg, MAIN.r);
+    if (g.run) { fan.append(key); return { ...g, items: [], key, deg }; }
     const ring = document.createElement("div");
     ring.className = "pp-ring__sub";
     ring.setAttribute("role", "group");
@@ -86,9 +99,11 @@ export function radialMenu(host, { label = "Menu", groups }) {
     host.classList.toggle("is-open", isOpen);
     hub.setAttribute("aria-expanded", String(isOpen));
     mainPaper.innerHTML = isOpen ? menus.map((m, i) =>
-      `<path class="pp-ring__slice${i === chosen ? " is-on" : ""}" data-c="${i % 4}" d="${slice(FROM + wedge * i + 0.6, FROM + wedge * (i + 1) - 0.6, MAIN.in, MAIN.out)}"/>`).join("") : "";
+      `<path class="pp-ring__slice${i === chosen || (chosen < 0 && i === marked) ? " is-on" : ""}" data-c="${i % 4}" d="${slice(FROM + wedge * i + 0.6, FROM + wedge * (i + 1) - 0.6, MAIN.in, MAIN.out)}"/>`).join("") : "";
     menus.forEach((m, i) => {
       const on = isOpen && i === chosen;
+      if (marked >= 0) m.key.setAttribute("aria-current", String(i === marked));
+      if (!m.ring) return;
       m.ring.classList.toggle("is-on", on);
       m.key.setAttribute("aria-expanded", String(on));
     });
@@ -134,5 +149,5 @@ export function radialMenu(host, { label = "Menu", groups }) {
   new MutationObserver(() => { if (isOpen) draw(); }).observe(fan, { subtree: true, attributes: true, attributeFilter: ["hidden", "data-tip"] });
 
   draw();
-  return { open, close, show: (button) => open(menus.findIndex((m) => m.items.includes(button))) };
+  return { open, close, mark: (i) => { marked = i; draw(); }, show: (button) => open(menus.findIndex((m) => m.items.includes(button))) };
 }

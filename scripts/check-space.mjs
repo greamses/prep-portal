@@ -212,6 +212,14 @@ test("every model holds at both ends of every dial, and the gallery counts its s
   }
 });
 
+test("every model is on one shelf of the gallery, and the shelves name only models", async () => {
+  const { CATEGORIES, categoryOf, OTHER_WORDS } = await import("../prep-math/activity/cartesian-art/js/space/shelves.js");
+  const placed = Object.values(CATEGORIES).flatMap((c) => c.has);
+  assert.equal(new Set(placed).size, placed.length);
+  for (const k of [...placed, ...Object.keys(OTHER_WORDS)]) assert(lessons[k], k);
+  for (const k of Object.keys(lessons)) assert(CATEGORIES[categoryOf(k)], k);
+});
+
 test("every model is light enough to load on a small laptop, and has its picture", () => {
   for (const name of Object.keys(lessons)) {
     // each different formula is a program that the graphics chip has to build

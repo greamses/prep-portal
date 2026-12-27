@@ -324,6 +324,27 @@ try {
   assert.equal(await page.locator('[data-lesson="santa"]').count(), 0);
   assert.equal(await page.locator("#space-gallery .ca-pg-card").count(), Object.keys((await import("../prep-math/activity/cartesian-art/js/space/lessons.js")).lessons).length);
   // one that is not liked is deleted from under its snowman, and can be brought back
+  // search, and the ring that arranges the wall
+  const wall = () => page.locator("#space-gallery .ca-pg-card h3").allTextContents();
+  const sort = async (menu, item) => {
+    await page.click("#space-gallery .pp-ring__hub");
+    await page.click(`#space-gallery .pp-ring__group[aria-label="${menu}"]`);
+    if (item != null) await page.click(`#space-gallery [data-by="${menu === "Category" ? "category" : "level"}"][data-only="${item}"]`);
+    assert.equal(await page.locator("#space-gallery .pp-ring.is-open").count(), 0, "the ring closes");
+    return wall();
+  };
+  await page.fill("#space-gallery .ca-pg-find input", "sea turtle");
+  assert.deepEqual(await wall(), ["Sea turtle"]);
+  await page.press("#space-gallery .ca-pg-find input", "Escape");
+  assert((await sort("Category", "flowers")).includes("Lotus"));
+  await page.click('[data-lesson="rose"] ~ .ca-pg-heart');
+  assert.deepEqual(await sort("Favourites"), ["Rose"]);
+  const az = await sort("A to Z");
+  assert.deepEqual(az, [...az].sort((a, b) => a.localeCompare(b)));
+  assert((await sort("Difficulty", "easy")).length < az.length);
+  assert((await sort("History")).length > 0);
+  await page.click("#space-gallery .ca-pg-every");
+  assert.equal((await wall()).length, az.length);
   await page.click('[data-id="3d:cone"] .ca-pg-more');
   await page.click('.ca-pg-act[aria-label="Delete"]');
   await page.click('.ca-pg-act[aria-label="Delete"]');

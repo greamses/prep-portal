@@ -79,6 +79,7 @@ const listed = () => [...BUILTIN_PUZZLES, ...saved].filter((d) => !isRemoved(d.i
 
 function open({ doc }) {
   const pick = prepbotPick;
+  gallery.opened(doc.id);
   closePicker();
   if (pick) pick(doc);
   else enterPuzzle(toPuzzle(doc));
@@ -201,7 +202,7 @@ export function initLibrary() {
   back.dataset.tip = "Bring back the ready-made ones you deleted";
   back.setAttribute("aria-label", back.dataset.tip);
   back.addEventListener("click", () => remove(() => restorePresets("2d")));
-  gallery = presetGallery($("#ca-studio"), { title: "Puzzles", items: listed, open, actions, tools: [$("#picker-new"), back].filter(Boolean), openLabel: "Play", empty: "No puzzles are left here." });
+  gallery = presetGallery($("#ca-studio"), { title: "Puzzles", kind: "2d", items: listed, open, actions, tools: [$("#picker-new"), back].filter(Boolean), openLabel: "Play", empty: "No puzzles are left here." });
   gallery.root.id = "ca-picker";
   gallery.root.addEventListener("shut", () => { prepbotPick = null; });
   $("#ca-puzzles-btn")?.addEventListener("click", openPicker);
