@@ -7,6 +7,7 @@ import { lesson, lessons } from "../prep-math/activity/cartesian-art/js/space/le
 import { rasterizer } from "../prep-math/activity/cartesian-art/js/space/raster.js";
 import { pick } from "../prep-math/activity/cartesian-art/js/space/pick.js";
 import { facing, roomCamera, route, step, through, trip, wayIn, within } from "../prep-math/activity/cartesian-art/js/space/room.js";
+import { between as wallBetween, walls } from "../prep-math/activity/cartesian-art/js/space/sight.js";
 import { mp4 } from "../prep-math/activity/cartesian-art/js/space/mp4.js";
 
 const prepare = createModel();
@@ -524,10 +525,52 @@ test("a kidney is one way from the artery to the ureter, through the filter", ()
 
 test("in a heart the blood's way goes through every valve, and only the lungs join the two sides", () => {
   const { room } = lesson("heart"), at = Object.fromEntries(prepare(lesson("heart")).labels.map((l) => [l.id, l.stand || l.at]));
-  const by = (a, b, valve) => { const v = prepare(lesson("heart")).labels.find((l) => l.id === valve).at; return route(room, at[a], at[b]).some((p) => Math.hypot(...p.map((c, k) => c - v[k])) < 0.02); };
+  const by = (a, b, valve) => { const v = prepare(lesson("heart")).labels.find((l) => l.id === valve).look; return route(room, at[a], at[b]).some((p) => Math.hypot(...p.map((c, k) => c - v[k])) < 0.02); };
   assert(by("lra", "lrv", "ltri") && by("lrv", "lpa", "lpul") && by("lla", "llv", "lmit") && by("llv", "laorta", "laor"));
   assert.equal(route(room, at.lrv, at.llv), null);
   assert.equal(route(room, at.lpa, at.lla), null);
+});
+
+test("every name in the body and the cells lies on its own part, and a reader inside can see it from where they are put", () => {
+  for (const name of ["heart", "lungs", "gut", "ear", "kidney", "eye", "cell", "plant", "tooth"]) {
+    const doc = lesson(name), open = lesson(name), whole = prepare(doc);
+    open.vars.c[0] = open.vars.c[2];
+    const cut = prepare(open), rows = doc.room ? walls(whole) : [];
+    for (const l of whole.labels.filter((l) => l.about)) {
+      if (!l.of) { assert.equal(l.leader, false, `${name}: ${l.text} points, but names no part`); continue; }
+      const state = l.room === "cut" || (l.room === true && !doc.room) ? "cut" : "shut", at = (state === "cut" ? cut : whole).labels.find((k) => k.id === l.id).at;
+      const far = distance(state === "cut" ? cut : whole, l.of, at);
+      // in a crowded room a name may stand in the middle of a small thing
+      assert(far < (doc.room?.crowded ? 0.22 : 0.08), `${name}: ${l.text} is ${far.toFixed(2)} from ${l.of}`);
+      if (!doc.room || !l.room || l.room === "cut") continue;
+      const pose = facing(doc.room, l.look || l.at, l.off, doc.room.crowded && l.from, l.stand), [x, y] = project(roomCamera(pose, doc.view, 880, 684), ...l.at);
+      assert.equal(wallBetween(rows, pose.at, l.at, 0.05, doc.room.crowded && l.of), null, `${name}: ${l.text} cannot be seen`);
+      assert(Math.abs(x - 440) < 370 && y > 42 && y < 470, `${name}: ${l.text} is out of the picture or under the note`);
+    }
+  }
+  /** How far a place is from a part: a loose net over all its copies, then finer ones round the best four spots. */
+  function distance(model, id, at) {
+    const p = patch(model, id);
+    assert(p, "no part called " + id);
+    const crowd = p.matrices.length > 30, I = crowd ? 6 : 24, J = crowd ? 6 : Math.min(160, Math.max(24, (p.fine?.[1] || 0) / 2 | 0)), each = p.copies > 1 && p.matrices.length >= p.copies, [u0, u1, v0, v1] = p.range;
+    const far = (c, u, v) => {
+      const q = sample(p, model.vars, u0 + (u1 - u0) * u, v0 + (v1 - v0) * v, 0, each ? Math.floor(c / (p.matrices.length / p.copies)) : c), w = point(p.matrices[c], q[0], q[1], q[2]);
+      return Math.hypot(w[0] - at[0], w[1] - at[1], w[2] - at[2]);
+    };
+    const best = [];
+    p.matrices.forEach((_, c) => { for (let i = 0; i <= I; i++) for (let j = 0; j <= J; j++) {
+      const d = far(c, i / I, j / J);
+      if (best.length < 4 || d < best[3][0]) { best.push([d, c, i / I, j / J]); best.sort((a, b) => a[0] - b[0]); best.length = Math.min(4, best.length); }
+    } });
+    for (let k = 1; k <= 5; k++) for (const b of best) {
+      const [, c, u, v] = b;
+      for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+        const x = Math.max(0, Math.min(1, u + i / I / 2 ** k)), y = Math.max(0, Math.min(1, v + j / J / 2 ** k)), d = far(c, x, y);
+        if (d < b[0]) b.splice(0, 4, d, c, x, y);
+      }
+    }
+    return Math.min(...best.map((b) => b[0]));
+  }
 });
 
 test("the reader can look all the way round, over the top as well", () => {

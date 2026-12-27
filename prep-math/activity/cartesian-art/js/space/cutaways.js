@@ -4,7 +4,7 @@
    part a little nearer to the reader, so that inner things lie on outer ones. C(y,k) is 1 on the cut face
    and 0 elsewhere, for its colours. `cut` names c as the slider
    of the cross section, which is shut until the reader switches it on. Labels with `room: true` wait for that. */
-import { at } from "./pipes.js";
+import { at, tie } from "./pipes.js";
 export const plane = ["S(q) = max(0, min(1, q))", "D(y,k) = max(y, 2.9c-2.9-k)", "C(y,k) = S(1-60(y-2.9c+2.9+k))"];
 const round = ["0", "2pi", "0", "1"];
 export const make = (group) => (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, parent: group, range: round, bump: 0, rough: 0.4, ...more });
@@ -37,12 +37,14 @@ function coreLabels(inside, { x, z, r }, stage, words) {
     inside("nucleus", "Nucleus", stage, `${x}+${(0.375 * r).toFixed(3)}(1-c)-.30c, -.31-${(0.93 * r - 0.31).toFixed(3)}(1-c), ${z}+.30c`, -90, -50, 2.4, words),
     { ...inside("pore", "Nuclear pore", stage, spot(r), 70, -40, 3, "The skin of the nucleus has thousands of these gates. Copies of the DNA message go out through them. This one is drawn large, so that you can go in."), ...stand(spot(r + 0.5)) },
     { ...inside("dna", "DNA", stage, `${x}, ${(0.3 * r).toFixed(3)}(1-c)-.55c, ${z}`, 60, -56, 3.6, "A twisted ladder. Its rungs are made of four kinds of letters, and their order spells the instructions. The DNA of one human cell is about 2 metres long."), ...stand(`${x}, ${(-0.45 * r).toFixed(3)}, ${z}`) },
-    { ...inside("chromatin", "Chromatin", stage, `${x}-${(0.68 * r).toFixed(3)}, .1, ${z}`, -50, -40, 3.4, "DNA wound round proteins, so that it fits in. Before the cell divides, it is packed even tighter, into chromosomes."), ...stand(`${x}+${(0.4 * r).toFixed(3)}, 0, ${z}`) },
+    { ...inside("chromatin", "Chromatin", stage, `${x}-${(0.68 * r).toFixed(3)}, .1, ${z}`, -50, -40, 3.4, "DNA wound round proteins, so that it fits in. Before the cell divides, it is packed even tighter, into chromosomes."), ...stand(`${x}+${(0.05 * r).toFixed(3)}, ${(-0.4 * r).toFixed(3)}, ${z}-${(0.25 * r).toFixed(3)}`) },
     { ...inside("nucleolus", "Nucleolus", stage, `${(x + 0.2 * r).toFixed(3)}, ${(0.3 * r).toFixed(3)}(1-c)-.52c, ${(z + 0.46 * r).toFixed(3)}`, 14, -74, 3.4, "The factory in which ribosomes are made."), ...stand(`${x}, ${(-0.42 * r).toFixed(3)}, ${z}`) },
   ];
 }
 const coreRoom = ({ x, z, r }, lift) => ({ middle: [x, 0, z + lift], solid: r + 0.2, reach: 0.5 * r, gate: PORE.map((d, i) => [x, 0, z + lift][i] + d * (r + 0.36)), pass: 0.12 * r, in: "ldna", out: "lpore" });
 
+// on ribosome 45 of the animal cell and 24 of the plant cell
+const RIBO = "-.45+(.95+.03sin(11*.2))cos(.2), -.20-.38(1-c), .25+(.95+.03sin(11*.2))sin(.2)", RIBOP = "-1.35+(.77+.02sin(11*(-.132)))cos(-.132), -.20-.29(1-c), .35+(.77+.02sin(11*(-.132)))sin(-.132)";
 export function cell() {
   const part = make("cell"), label = labelled("cell"), CORE = { x: -0.45, z: 0.25, r: 0.8 };
   const inside = (...a) => ({ ...label(...a), room: true }), outside = (...a) => ({ ...label(...a), room: false });
@@ -70,24 +72,29 @@ export function cell() {
         { repeat: "n", move: "(1.52-.14(1-c)abs(sin(2.4i+.5)))cos(A(i)),-.06+V(i),(1.42-.13(1-c)abs(sin(2.4i+.5)))sin(A(i))", turn: "0,90-57.3A(i),0", fine: [64, 90], rough: 0.3 }),
       part("er", "Endoplasmic reticulum", 3, "(-.45+(.95+.13i+.03sin(11u+2i))cos(u), (.06-.24v)(1+2(1-c)), .25+(.95+.13i+.03sin(11u+2i))sin(u))", "mix(#3f7fd0,#8fc4f5,v)", { repeat: 3, range: ["-.75", "1.15", "0", "1"], fine: [120, 6] }),
       part("ribo", "Ribosomes", 3, bead(".026", "-.45+(.95+.13E(i)+.03sin(11(i/90*1.9-.75)+2E(i)))cos(i/90*1.9-.75)", "-.20-.38(1-c)", ".25+(.95+.13E(i)+.03sin(11(i/90*1.9-.75)+2E(i)))sin(i/90*1.9-.75)"), "#d8354e", { repeat: 90, fine: [18, 12] }),
+      part("smooth", "Smooth endoplasmic reticulum", 3, "(-.45+(.95+.09i+.045sin(26v+2i)+.030cos(u))cos(-.80-.52v), .04sin(21v+3i)+.030sin(u)-.08c, .25+(.95+.09i+.045sin(26v+2i)+.030cos(u))sin(-.80-.52v))", "mix(#e8a13c,#ffd68a,.5+.5sin(40v))", { repeat: 3, fine: [12, 70], rough: 0.25 }),
+      part("rails", "Cytoskeleton", 3, "((1.28+.52v)(1-.10(1-c))cos(.35i+.2)+.009cos(u), (1-c).85sin(2.1i)-.012c+.009sin(u), .94(1-.10(1-c))(1.28+.52v)sin(.35i+.2)+.009cos(u))", "#8fb7a8", { repeat: 18, fine: [6, 3], rough: 0.4 }),
       part("golgi", "Golgi body", 3, "(.72+(.24+.10i+.026cos(u))cos(v), -.04+.13(1+1.5(1-c))sin(u), -1.32+(.24+.10i+.026cos(u))sin(v))", "mix(#ffc93c,#ee5d6c,i/4)", { repeat: 5, range: ["0", "2pi", ".35", "2.8"], fine: [18, 50], rough: 0.25 }),
-      part("vesicle", "Vesicles", 3, bead(".055", ".72+(.80+.10sin(t+i))cos(.5+.42i)", "-.06+.6V(i)", "-1.32+(.80+.10sin(t+i))sin(.5+.42i)"), "#f58aa0", { repeat: 6, fine: [20, 14], rough: 0.2 }),
+      part("vesicle", "Vesicles", 3, bead(".055", ".72+(.80+.03sin(t+i))cos(.5+.42i)", "-.06+.6V(i)", "-1.32+(.80+.03sin(t+i))sin(.5+.42i)"), "#f58aa0", { repeat: 6, fine: [20, 14], rough: 0.2 }),
       part("lysosome", "Lysosomes", 4, bead(".10", "-.95+.19i", "-.05+.8V(i)", "-.68-.11i"), "mix(#4fae5a,#b9e36a,.5+.5sin(8u)sin(9v))", { repeat: 3, fine: [36, 24] }),
       part("vacuole", "Vacuole", 4, "(1.44+.22sin(pi v)cos(u), -.04+.24sin(pi v)sin(u), -.12+.30cos(pi v))", "#7fd0ee", { fine: [40, 28], rough: 0.08 }),
       part("centriole", "Centrioles", 4, "(.03cos(u)+.11cos(2pi i/9), .03sin(u)+.11sin(2pi i/9), .34v-.17)", "#2f9c95", { repeat: 18, move: "-.35+.32floor(i/9),-.13,-.92", turn: "0,20+90floor(i/9),0", fine: [10, 3] }),
     ],
-    labels: [
-      outside("membrane", "Cell membrane", 0, "1.96cos(.5), 0, 1.84sin(.5)", 62, -30, 1.7, "A skin only two molecules thick. It lets food and oxygen in and waste out."),
+    labels: tie([
+      outside("membrane", "Cell membrane", 0, "1.99cos(.5), -.02, 1.86sin(.5)", 62, -30, 1.7, "A skin only two molecules thick. It lets food and oxygen in and waste out."),
       ...coreLabels(inside, CORE, 1, "The control centre. Nearly every cell in your body holds a full copy of your DNA here."),
-      inside("cyto", "Cytoplasm", 1, "-1.35, -.01, .95", -74, -34, 2.2, "The jelly that fills the cell. Most of it is water, and many of the cell's reactions happen in it."),
-      inside("mito", "Mitochondrion", 2, "(1.52-.14(1-c)abs(sin(7.7)))cos(2.65), -.06+V(3), (1.42-.13(1-c)abs(sin(7.7)))sin(2.65)", 10, -58, 3.6, "The power station. The folds inside give it a large surface for releasing energy."),
+      { ...inside("cyto", "Cytoplasm", 1, "-1.2, -.01, .75", -74, -34, 2.2, "The jelly that fills the cell. Most of it is water, and many of the cell's reactions happen in it."), leader: false },
+      { ...inside("mito", "Mitochondrion", 2, "(1.52-.14(1-c)abs(sin(5.3)))cos(2.1), -.06+V(2), (1.42-.13(1-c)abs(sin(5.3)))sin(2.1)", 10, -58, 3.6, "The power station. The folds inside give it a large surface for releasing energy."), stand: "-.25, -.35, 1.3" },
       inside("er", "Rough ER", 3, ".72, -.18, .45", 96, -34, 3, "Folded sheets dotted with ribosomes. Proteins are made here and carried through the cell."),
-      inside("ribo", "Ribosomes", 3, ".76, -.22, .12", 104, 6, 4.2, "Tiny machines that read a copy of the DNA message and build proteins."),
+      inside("ribo", "Ribosomes", 3, RIBO, 104, 6, 4.2, "Tiny machines that read a copy of the DNA message and build proteins."),
+      inside("smooth", "Smooth ER", 3, ".17, -.08c, -.51", 70, 60, 3.8, "Tubes without ribosomes. They make fats and make some poisons harmless."),
+      inside("vesicle", "Vesicle", 3, "1.205, -.06+.6V(1), -.684", 100, 14, 4, "A small bubble that carries proteins from the Golgi body to the skin of the cell."),
+      inside("rails", "Cytoskeleton", 3, "1.54(1-.10(1-c))cos(.2), -.012c, 1.448(1-.10(1-c))sin(.2)", 100, -20, 3.6, "Fine threads that give the cell its shape. Bubbles and mitochondria travel along them, like trains on rails."),
       inside("golgi", "Golgi body", 3, ".72, -.17, -.68", 104, 34, 3.4, "The post office. It finishes the proteins, packs them and sends them where they are needed."),
       inside("lysosome", "Lysosome", 4, "-.95, -.05+.8V(0), -.68", -80, 40, 3.8, "A bag of enzymes that breaks down worn-out parts and germs."),
       inside("vacuole", "Vacuole", 4, "1.44, -.26, -.12", 74, 24, 3.4, "A small store. In a plant cell there is one big vacuole that fills most of the space."),
       inside("centriole", "Centrioles", 4, "-.35, -.25, -.92", -40, 78, 4.2, "Two little barrels of tubes. When an animal cell divides, they help to pull the chromosomes apart."),
-    ],
+    ], "membrane:membrane nucleus:nucleus pore:pore dna:helix chromatin:chromatin nucleolus:nucleolus mito:mito er:er smooth:smooth vesicle:vesicle rails:rails ribo:ribo golgi:golgi lysosome:lysosome vacuole:vacuole centriole:centriole"),
   };
 }
 
@@ -117,27 +124,33 @@ export function plant() {
       { id: "plant", name: "Plant cell", stage: 0, move: "0,0,2.1" },
       part("wall", "Cell wall", 0, box("2.3", "1.55", "1.7", "0"), `mix(mix(#8dbb4e,#c9e08f,.5+.25sin(26x+5sin(7z))+.25sin(24z+5sin(8x+6y))),mix(#b98f4a,#dcc078,.5+.5sin(60(x+z))),C(y,0))`, { fine: [240, 130], rough: 0.5 }),
       part("membrane", "Cell membrane", 0, box("2.17", "1.42", "1.58", ".02"), `mix(mix(#cfe6a0,#a4cc6a,.5+.25sin(9x+4sin(5z))sin(8z+3y)+.25sin(17y+5z)sin(15x-6z)),mix(#eef6d8,#e59a3c,${rim("2.17", "1.58", ".975")}),C(y,.02))`, { fine: [220, 120], rough: 0.35 }),
+      part("gates", "Channels in the wall", 0, "((2E(i)-1)(2.13+.19v), .036cos(u)-.02c, -.9+.6floor(i/2)+.036sin(u))", "#fff2b0", { repeat: 8, fine: [18, 6], rough: 0.3 }),
       ...core(part, "plant", CORE, 1),
       part("vacuole", "Vacuole", 2, "(.6+sin(pi v)sin(u), D(.35(1-c)-sin(pi v)cos(u),.24), -.05-cos(pi v))", "mix(#6fc3ea,#b6a4ee,.5+.5sin(3x+2z))", { stuff: "jelly", alpha: 0.5, fine: [110, 70], rough: 0.06 }),
       { id: "chloros", name: "Chloroplasts", stage: 3, parent: "plant", repeat: "n", move: `1.9R(cos${lane}), V(i)-.1, 1.3R(sin${lane})`, turn: `0,90-57.3${lane},0` },
       part("chloro", "Skin of a chloroplast", 3, "(.34sin(pi v)cos(u), .30sin(pi v)sin(u), .15cos(pi v))", "#5cc046", { parent: "chloros", stuff: "jelly", alpha: 0.42, fine: [44, 26], rough: 0.15 }),
+      part("starch", "Starch grain", 3, "(-.21+.07sin(pi v)cos(u), .02+.06sin(pi v)sin(u), .055cos(pi v))", "#fffaf0", { parent: "chloros", fine: [20, 14], rough: 0.2 }),
       part("grana", "Stacks of green discs", 3, "(.19sin(i)cos(.4i)*S(i)+.062S(12v)S(12-12v)(1+.14sin(44v))cos(u), .19cos(2.5i)*S(i)+.062S(12v)S(12-12v)(1+.14sin(44v))sin(u), .19(v-.5))", "mix(#1f7a2c,#4fae3a,.5+.5sin(44v))", { parent: "chloros", repeat: 5, fine: [18, 44], rough: 0.4 }),
       part("mito", "Mitochondria", 4, "(.22cos(pi v), .10sin(pi v)cos(u), .10sin(pi v)sin(u))", "mix(#e8743b,#ffb070,.5+.5sin(30v+2sin(u)))", { repeat: 3, move: "-.66+.26i,-.06+(1-c)(.55i-.75),.98", turn: "0,20i,0", fine: [40, 60], rough: 0.3 }),
       part("er", "Endoplasmic reticulum", 4, "(-1.35+(.77+.07i+.02sin(11u+2i))cos(u), (.06-.24v)(1+1.6(1-c)), .35+(.77+.07i+.02sin(11u+2i))sin(u))", "mix(#3f7fd0,#8fc4f5,v)", { repeat: 2, range: ["-.9", ".7", "0", "1"], fine: [100, 6] }),
       part("ribo", "Ribosomes", 4, bead(".022", "-1.35+(.77+.07E(i)+.02sin(11(i/50*1.6-.9)+2E(i)))cos(i/50*1.6-.9)", "-.20-.29(1-c)", ".35+(.77+.07E(i)+.02sin(11(i/50*1.6-.9)+2E(i)))sin(i/50*1.6-.9)"), "#d8354e", { repeat: 50, fine: [16, 10] }),
       part("golgi", "Golgi body", 4, "(-1.15+(.16+.07i+.02cos(u))cos(v), -.04+.10(1+1.5(1-c))sin(u), -.95+(.16+.07i+.02cos(u))sin(v))", "mix(#ffc93c,#ee5d6c,i/4)", { repeat: 5, range: ["0", "2pi", ".35", "2.8"], fine: [16, 46], rough: 0.25 }),
     ],
-    labels: [
+    labels: tie([
       outside("wall", "Cell wall", 0, "2.25, -.35, .5", 62, -30, 1.7, "Tough threads of cellulose, the stuff of paper and cotton. It lets water through, and it keeps the cell from bursting."),
       { ...inside("membrane", "Cell membrane", 1, "-.45, 1.38, .9", 50, -40, 2.2, "The thin skin just inside the wall. It chooses what goes in and out, as in an animal cell."), stand: "-.45, -.95, .5" },
+      { ...inside("gates", "Plasmodesma", 1, "2.15, .036-.056c, -.3", 70, 20, 3.4, "A fine channel through the wall. Water and sugar pass through it from one cell to the next."), stand: "1.72, -.95, -.3" },
       ...coreLabels(inside, CORE, 1, "The control centre. The big store of water pushes it to one side."),
+      { ...inside("cyto", "Cytoplasm", 1, "-.45, -.02, 1.35", 20, -50, 2.4, "The jelly between the big store and the wall. In a grown plant cell it is only a thin layer."), stand: "-.4, -.95, .6", leader: false },
       inside("vacuole", "Vacuole", 2, "1.0, .35(1-c)-.92(1-c)-.26c, .1", 74, 24, 2, "The great water tank. It keeps the cell firm, and in some petals it holds the colour.", [-32, 10]),
       { ...inside("chloro", "Chloroplast", 3, "1.9R(cos(-1.275)), V(2)-.24, 1.3R(sin(-1.275))+.1", 70, -40, 3.4, "Here light turns water and carbon dioxide into sugar and oxygen. The green in it is called chlorophyll."), stand: "-.1, -1.0, -.75" },
       { ...inside("grana", "Grana", 3, "1.9R(cos(-1.8375)), V(1)-.2, 1.3R(sin(-1.8375))", -60, -50, 4, "Stacks of green discs that catch the light."), stand: "-.75, -.55, -.75" },
+      { ...inside("starch", "Starch grain", 3, "1.9R(cos(-1.275))+.201, V(2)-.08, 1.3R(sin(-1.275))+.061", 60, 30, 4.4, "Sugar that is not needed yet is stored as starch. Iodine turns it blue-black: that is the test for starch in a leaf."), stand: "-.1, -1.0, -.75" },
       { ...inside("mito", "Mitochondrion", 4, "-.40, -.06+(1-c)(.55-.75), .98", 10, -58, 3.6, "Plants need these too: they release the energy of the sugar, day and night."), stand: "-.5, -1.0, .75" },
       { ...inside("er", "Rough ER", 4, "-.52, -.24, .15", 96, -34, 3, "Folded sheets dotted with ribosomes, which build proteins."), stand: "-.35, -1.1, .3" },
+      { ...inside("ribo", "Ribosomes", 4, RIBOP, 96, 4, 4.2, "Tiny machines that build proteins, just as in your own cells."), stand: "-.35, -1.1, .3" },
       { ...inside("golgi", "Golgi body", 4, "-1.15, -.2, -.6", 60, 40, 3.4, "It also packs the stuff for new pieces of wall."), stand: "-.75, -1.05, -.55" },
-    ],
+    ], "wall:wall membrane:membrane gates:gates nucleus:nucleus pore:pore dna:helix chromatin:chromatin nucleolus:nucleolus vacuole:vacuole chloro:chloro grana:grana starch:starch mito:mito er:er ribo:ribo golgi:golgi"),
   };
 }
 
@@ -177,17 +190,20 @@ export function tooth() {
       part("canal", "Root canals", 3, "(I(i)(P(v)-.10(1-v)^3)+(.15-.10v)cos(u), D((.15-.10v)sin(u),.035), .20-2.8v)", "#dc4f5c", { repeat: 2, fine: [30, 60], rough: 0.3 }),
       part("nerve", "Nerve and blood vessels", 3, "(I(i)(P(v)-.10(1-v)^3)(1-.55(1-S(4v))^2)+(.055-.03v)(J(i)-1)+.02sin(16v+2J(i))+.017cos(u), -.05+.017sin(u), .55-3.6v)", "mix(mix(#ffe24d,#e0202c,S(J(i))),#2f62d9,S(J(i)-1))", { repeat: 6, fine: [10, 90], rough: 0.3 }),
     ],
-    labels: [
+    labels: tie([
       label("enamel", "Enamel", 0, "1.12, -.02, .75", 70, -36, 2.4, "The hardest thing in your body, harder than bone. It has no living cells, so it cannot grow back."),
+      label("neck", "Neck", 1, "-.80, -.36, .10", -100, 10, 3, "Where the crown meets the root. The enamel ends here, so take care to brush it."),
       label("cusp", "Cusp", 0, "-Q(.6)sin(.785), -Q(.6)cos(.785), K(.785,.6)", -50, -46, 2.2, "One of the bumps that grind the food."),
-      label("gum", "Gum", 1, "1.65, -.02, -.25", 66, -30, 2.4, "Soft skin that seals the tooth. Brushing where the gum meets the tooth keeps germs out."),
-      label("bone", "Jaw bone", 1, "1.7, -.02, -1.75", 66, 10, 2, "The roots stand in sockets in this bone. The holes inside keep it light."),
-      { ...label("dentine", "Dentine", 2, "-.72, -.04, .7", -88, -10, 2.6, "Under the enamel, softer and yellower. Fine tubes in it carry the feeling of hot and cold to the nerve."), room: true },
+      label("gum", "Gum", 1, "1.642, D(-1.142,-.02), -.245", 66, -30, 2.4, "Soft skin that seals the tooth. Brushing where the gum meets the tooth keeps germs out."),
+      label("bone", "Jaw bone", 1, "1.69, D(-1.025,-.01), -1.758", 66, 10, 2, "The roots stand in sockets in this bone. The holes inside keep it light."),
+      { ...label("dentine", "Dentine", 2, "-.68, -.04, .62", -88, -10, 2.6, "Under the enamel, softer and yellower. Fine tubes in it carry the feeling of hot and cold to the nerve."), room: true },
       { ...label("root", "Root", 2, "-.95, -.03, -1.1", -96, 18, 2.4, "It holds the tooth in the jaw. A thin layer called cementum covers it."), room: true },
       { ...label("ligament", "Ligament", 2, "I(1)*P(.75)+.33, 0, -2.08", 84, 44, 4, "Thin fibres that tie the root to the bone. They let the tooth give a little when you bite."), room: true },
+      { ...label("cementum", "Cementum", 2, "-.46-.30sin(.72)-.44(1-.3^2.6)^.6+.012, -.005, .06-2.86*.3", -104, 60, 4, "The thin coat of the root. The fibres of the ligament hold on to it."), room: true },
+      { ...label("canal", "Root canal", 3, ".46+.30sin(1.2)-.10*.5^3+.04, -.04, -1.2", 100, 30, 4, "The narrow way up through the root. When the pulp dies, a dentist cleans it out and fills it."), room: true },
       { ...label("pulp", "Pulp", 3, ".2, -.06, .42", 96, -76, 3.2, "The soft living middle. It feeds the tooth and feels pain."), room: true },
       { ...label("nerve", "Nerve and vessels", 3, "-.70, -.08, -1.0", -110, 60, 4, "Yellow is the nerve, red the artery and blue the vein. They enter at the tip of the root."), room: true },
-    ],
+    ], "enamel:enamel neck:enamel cusp:enamel gum:gum bone:bone dentine:dentine root:root ligament:root cementum:root canal:canal pulp:pulp nerve:nerve"),
   };
 }
 
@@ -275,4 +291,4 @@ export function earth() {
   };
 }
 /** A stop on the walk through a model, named only for a reader who is inside: what it is, where, and where they stand. */
-export const stops = (group, stage) => (id, text, spot, stand, about) => ({ ...labelled(group)(id, text, stage, at(spot), 50, -46, 3, about), stand: at(stand), room: "only" });
+export const stops = (group, stage) => (id, text, spot, stand, about, look) => ({ ...labelled(group)(id, text, stage, at(spot), 50, -46, 3, about), stand: at(stand), ...(look && { look: at(look) }), room: "only" });

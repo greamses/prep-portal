@@ -199,8 +199,8 @@ export function createModel() {
         check(value === null || Number.isFinite(value), "This has no value to show.");
         const visible = !l.hidden && l.stage <= doc.step && (host ? host.active && host.inside : !isolate);
         // where the reader stands to look at it, in a model that can be entered
-        const stand = l.stand && point(host ? host.matrices[0] : identity, ...cached("vector:" + l.stand, () => math.vector(l.stand)).map((f) => f.run({ ...vars, i: 0 })));
-        return { ...l, at, stand, value, visible };
+        const place = (text) => text && point(host ? host.matrices[0] : identity, ...cached("vector:" + text, () => math.vector(text)).map((f) => f.run({ ...vars, i: 0 }))); // `look`: where the eyes go, when that is not the point itself
+        return { ...l, at, stand: place(l.stand), look: place(l.look), value, visible };
       });
       const parts = patches.reduce((sum, p) => sum + (p.visible ? p.matrices.length : 0), 0);
       const strands = patches.reduce((sum, p) => sum + (p.visible && p.strands > 1 ? p.strands * p.matrices.length : 0), 0);

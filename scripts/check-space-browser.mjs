@@ -453,6 +453,16 @@ try {
     assert(await note.locator("p").isVisible(), "the note did not unfold");
     await page.evaluate(() => document.querySelector("#space-door").click());
     await wait(2500);
+    // the name of what the reader is led to stands in the picture, also of a small thing in a crowded cell
+    await model("cell");
+    await wait(1500);
+    await page.evaluate(() => document.querySelector("#space-door").click());
+    await note.waitFor({ timeout: 30000 });
+    for (let i = 0; i < 40 && await title() !== "Mitochondrion"; i++) await key(1);
+    assert.equal(await title(), "Mitochondrion");
+    await page.waitForFunction(() => [...document.querySelectorAll(".space-label")].some((e) => e.textContent === "Mitochondrion" && e.offsetParent && getComputedStyle(e).visibility !== "hidden"), null, { timeout: 30000 });
+    await page.evaluate(() => document.querySelector("#space-door").click());
+    await wait(2500);
   }
   // a film is planned, drawn, and on a computer its first frames are recorded
   await model("plant");

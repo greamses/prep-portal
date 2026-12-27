@@ -3,6 +3,7 @@
    WebGL and over the plain Canvas. The anchor is a point of the model; the paper may be dragged
    away from it, and a line then ties the two together. */
 import { opened, point, project, sample } from "./model.js";
+import { between, build } from "./sight.js";
 import { mathSpan } from "/utils/components/box-math-input.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -56,7 +57,7 @@ export function labelLayer(view, { onPick, onMove }) {
   layer.append(lines);
   view.append(layer);
   const live = new Map();
-  let netOf = null, triangles = [], last = null;
+  let netOf = null, triangles = [], last = null, roomOf = null, rows = [], more = null, seen = "", asked = 0, again = 0;
 
   function make(id) {
     const el = document.createElement("div");
@@ -66,7 +67,7 @@ export function labelLayer(view, { onPick, onMove }) {
     dot.setAttribute("r", 3);
     lines.append(line, dot);
     layer.append(el);
-    const item = { el, line, dot, key: "", hiddenBehind: false };
+    const item = { el, line, dot, key: "", hiddenBehind: !!last?.[1].at };
     let from = null;
     el.onpointerdown = (e) => {
       e.stopPropagation();
@@ -96,12 +97,23 @@ export function labelLayer(view, { onPick, onMove }) {
     last = [model, cam, settled, on];
     layer.hidden = !on;
     if (!on) return;
-    const shown = model.labels.filter((l) => l.visible && !(cam.at ? l.room === false || l.room === "cut" : l.room === "only" || (l.room && !model.cut))); // what a closed model holds is not named outside
+    const shown = model.labels.filter((l) => l.visible && !(l.shut && model.cut) && !(cam.at ? l.room === false || l.room === "cut" : l.room === "only" || (l.room && !model.cut))); // what a closed model holds is not named outside
     for (const [id, item] of live) if (!shown.some((l) => l.id === id)) {
       for (const el of [item.el, item.line, item.dot]) el.remove();
       live.delete(id);
     }
-    if (settled && shown.some((l) => l.behind) && netOf !== model) { triangles = net(model); netOf = model; }
+    // inside, the question is asked when the reader has moved, but not at every frame of a walk
+    let ask = settled;
+    if (cam.at) {
+      const pose = [...cam.at, ...cam.eye].map((x) => x.toFixed(3)).join() + shown.length, now = performance.now(), fresh = roomOf !== model;
+      if (fresh) { rows = []; more = build(model); roomOf = model; seen = ""; }
+      // the walls are measured a little at a time; until then nothing is named
+      while (more && performance.now() - now < 14) { const { value, done } = more.next(); if (done) more = null; else rows.push(...value); }
+      ask = settled && !more && pose !== seen && now - asked > 180;
+      if (ask) { seen = pose; asked = performance.now(); }
+      else if (more || (settled && pose !== seen)) { clearTimeout(again); again = setTimeout(() => paint(...last), more ? 10 : 200); }
+    } else seen = "";
+    if (!cam.at && settled && shown.some((l) => l.behind) && netOf !== model) { triangles = net(model); netOf = model; }
     const taken = [];
     for (const l of shown) {
       if (!live.has(l.id)) live.set(l.id, make(l.id));
@@ -114,7 +126,8 @@ export function labelLayer(view, { onPick, onMove }) {
       const at = project(cam, ...l.at);
       // while the model is turning the last answer stands; it is asked again when it rests
       if (cam.at && at[2] > 1e5) item.hiddenBehind = true;
-      if (settled) item.hiddenBehind = at[2] > 1e5 || !!l.behind && covered(triangles, cam, at, 0.04 * (cam.fit / cam.scale));
+      if (cam.at) { if (ask) item.hiddenBehind = at[2] > 1e5 || !!l.behind && !!between(rows, cam.at, l.at, 0.05, cam.crowded && l.of); }
+      else if (settled) item.hiddenBehind = at[2] > 1e5 || !!l.behind && covered(triangles, cam, at, 0.04 * (cam.fit / cam.scale));
       for (const part of [el, line, dot]) part.style.display = item.hiddenBehind ? "none" : "";
       if (item.hiddenBehind) continue;
       const w = el.offsetWidth, h = el.offsetHeight;

@@ -269,7 +269,7 @@ export function print({ nodes, functions, labels }) {
 /** A lesson that remembers what it was made as, so that a later visit can tell whether it was changed. */
 const fresh = (name) => { const doc = lesson(name); return { ...doc, made: print(doc) }; };
 // models as they were on the site before they remembered that
-const OLD = new Set("3f73td 1xre8l7 dq4k4s 9llyvm b04tq5 1j4rym5 1njvfho 1w9ik06 yvw75d xgbqse 1ffps24 kvlkek 1785qj9 12oazbf qm5vj1 1digdop 10384o9 fwah77 ylht3s 10eb1wc sel240 t0117r 11ag24z 58yrbn 8qdee qdr040 6nh6um qov7s1 tiumfr".split(" "));
+const OLD = new Set("3f73td 1xre8l7 dq4k4s 9llyvm b04tq5 1j4rym5 1njvfho 1w9ik06 yvw75d xgbqse 1ffps24 kvlkek 1785qj9 12oazbf qm5vj1 1digdop 10384o9 fwah77 ylht3s 10eb1wc sel240 t0117r 11ag24z 58yrbn 8qdee qdr040 6nh6um qov7s1 tiumfr ysuesq d4s3e0 vg3qsg ht83rs k4l01r ed8m15 1jxw6ti z3wm46 2wheld".split(" "));
 
 async function init(start) {
   const get = (s) => root.querySelector(s);
@@ -319,7 +319,7 @@ async function init(start) {
   viewer = await viewport(root, start, save, {
     onEnter: () => { hushCard(); setCut(false, 1); if ((doc.room.step || 0) > doc.step) { doc.step = doc.room.step; arrive(); }  get("#space-hint").textContent = doc.room.hint || "Drag to look round. Tap or scroll to walk."; get("#space-hint").hidden = false; },
     // the note of the first place, whose arrows lead on through the rooms
-    onArrive: (first) => { const id = first || stops()[0]?.id; if (id) tell(id); },
+    onArrive: (first) => { if (doc.step < doc.steps.length - 1) { doc.step = doc.steps.length - 1; arrive(); } const id = first || stops()[0]?.id; if (id) tell(id); },
     onLeave: () => { hushCard(); get("#space-hint").hidden = true; },
     onPick(id) { if (findLabel(id)?.about) return tell(id); panes.clear(); panes.set(id, "label"); draw(); row(id)?.scrollIntoView({ block: "nearest" }); },
     onMove(id, dx, dy) { Object.assign(findLabel(id), { dx, dy }); update(); },
@@ -363,12 +363,12 @@ async function init(start) {
     <nav>${glyph("prev", "", 'data-to="-1"')}<span></span>${glyph("next", "", 'data-to="1"')}${glyph("close", "Close", 'data-to="0"')}</nav></aside>`);
   root.append(card);
   let told = "";
-  const stops = () => (doc.labels || []).filter((l) => l.about && !l.hidden && (l.stage || 0) <= doc.step && (viewer.inside ? l.room !== false && l.room !== "cut" : !l.room || (l.room !== "only" && isCut(doc))));
+  const stops = () => (doc.labels || []).filter((l) => l.about && !l.hidden && !(l.shut && isCut(doc)) && (l.stage || 0) <= doc.step && (viewer.inside ? l.room !== false && l.room !== "cut" : !l.room || (l.room !== "only" && isCut(doc))));
   async function tell(id) {
-    const l = findLabel(id), at = model.labels.find((x) => x.id === id)?.at;
+    const l = findLabel(id), { at, look, stand } = model.labels.find((x) => x.id === id) || {};
     if (!l || !at) return;
     if (asRoom() && l.room === false && viewer.inside && !(await viewer.leave())) return;
-    if (asRoom() && l.room && !isCut(doc)) viewer.face(at, l.off, doc.room.crowded && l.from, model.labels.find((x) => x.id === id).stand);
+    if (asRoom() && l.room && !isCut(doc)) viewer.face(look || at, l.off, doc.room.crowded && l.from, stand);
     else viewer.visit(at, l.near || 2, l.from);
     told = id;
     card.querySelector("h3").textContent = l.text;

@@ -4,6 +4,10 @@ export const add = (p, d, k = 1) => p.map((c, i) => c + d[i] * k), long = (d) =>
 /** The place at v, from 0 to 1, of a cubic curve through four points. */
 export const on = ([a, b, c, d], v) => a.map((_, i) => (1 - v) ** 3 * a[i] + 3 * v * (1 - v) ** 2 * b[i] + 3 * v * v * (1 - v) * c[i] + v ** 3 * d[i]);
 export const straight = ([a, b]) => [a, add(a, add(b, a, -1), 1 / 3), add(a, add(b, a, -1), 2 / 3), b];
+/** The place on the wall of a pipe of radius r round the line f, at v, on the side `dir`. */
+export const side = (f, v, dir, r) => { const t = unit(add(f(v + 0.01), f(v - 0.01), -1)), k = dir.reduce((s, c, i) => s + c * t[i], 0); return add(f(v), unit(add(dir, t, -k)), r); };
+/** Says of each label which part it names: "id:part id:part …". The tests hold it to that. */
+export const tie = (labels, text) => { const of = Object.fromEntries(text.trim().split(/\s+/).map((x) => x.split(":"))); return labels.map((l) => (of[l.id.slice(1)] ? { ...l, of: of[l.id.slice(1)] } : l)); };
 /** What `pipe` needs among the functions of a model. */
 export const RING = [
   "H(a,c) = sqrt(a^2+c^2)+.0001",
@@ -25,9 +29,9 @@ export function pipe(points, r) {
 }
 /** Red cells along a curve, tumbling, each a little to one side of it. */
 /** It needs Q(i,t), how far a cell has come, and V(v), its outline. */
-export function cells(points, wide = 0.13) {
-  const w = "Q(i,t)", { place } = curve(points, w), side = (k) => `${wide}sin(${k}i)`;
-  return `(${place[0]}+${side("12.9")}+.036V(v)cos(u)cos(i+2t)-.012sin(2pi v)sin(i+2t), ${place[1]}+${side("7.7")}+.036V(v)sin(u), ${place[2]}+${side("4.3")}+.036V(v)cos(u)sin(i+2t)+.012sin(2pi v)cos(i+2t))`;
+export function cells(points, wide = 0.13, big = 1) {
+  const w = "Q(i,t)", { place } = curve(points, w), side = (k) => `${wide}sin(${k}i)`, r = n(0.036 * big), d = n(0.012 * big);
+  return `(${place[0]}+${side("12.9")}+${r}V(v)cos(u)cos(i+2t)-${d}sin(2pi v)sin(i+2t), ${place[1]}+${side("7.7")}+${r}V(v)sin(u), ${place[2]}+${side("4.3")}+${r}V(v)cos(u)sin(i+2t)+${d}sin(2pi v)cos(i+2t))`;
 }
 /** Passages along f, which goes from 0 to 1, in so many pieces; and all passages of a model that stands `lift` high. */
 export const along = (f, r, pieces, from = 0, to = 1) => Array.from({ length: pieces }, (_, k) => [f(from + (to - from) * k / pieces), f(from + (to - from) * (k + 1) / pieces), r]);

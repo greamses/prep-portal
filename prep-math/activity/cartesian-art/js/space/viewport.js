@@ -195,6 +195,7 @@ export async function viewport(root, start, save, labelEvents) {
       h = view.clientHeight;
     if (!w || !h) return;
     const cam = pose ? roomCamera(pose, doc.view, w, h, 2 * stage.clientWidth - w) : camera(doc.view, w, h, 2 * stage.clientWidth - w);
+    if (pose) cam.crowded = !!doc.room?.crowded;
     const key = JSON.stringify([cam, axes, document.documentElement.dataset.theme, fonts]);
     if (key !== gridKey) {
       graphPaper(get(".space-paper"), cam, axes > 0, axes > 1);
