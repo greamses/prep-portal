@@ -16,6 +16,7 @@
    fill, or cuts areas out of one. Fills save and share with the lines.
    ========================================================================== */
 
+import { expandable } from "./dock-size.js";
 import { analyze, fmtNum } from "./graph-model.js";
 import { setItems, initGraph, initTrace, shapePoints, setFills, fillWindow, probeArea, fillAt } from "./graph.js";
 import { setClickHook } from "./zoom.js";
@@ -1356,6 +1357,7 @@ export function initGraphPanel() {
   };
   degBtn?.addEventListener("click", () => { deg = !deg; paintDeg(); refresh(); save(); });
   paintDeg();
+  expandable(dock, "ca-dockwide-graph");
   // fold the whole panel down to its title bar (and put it back)
   const foldBtn = $("#eq-fold");
   const setFold = (on) => {

@@ -159,6 +159,8 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
     position: relative; inset: auto !important; transform: none !important;
     width: 100%; max-width: none; height: 52vh; max-height: none; display: flex; flex-direction: column; border-inline: 0;
   }
+  .ca-studio #ca-space .space-dock.is-tall { height: 80dvh; }
+  .ca-studio #ca-space .space-dock.is-sized { width: 100% !important; }
   .ca-studio #ca-space .space-dock.is-folded { height: auto; }
   .ca-studio #ca-space .space-dock > .ca-dock-body { max-height: none; min-height: 0; flex: 1; }
   #ca-space .ca-eq-keypad { flex: 0 1 auto; max-height: 34vh; margin: 0; }

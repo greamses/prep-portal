@@ -1,6 +1,7 @@
 /* The 3D half of the Graph panel. It lives in the studio, in the same place as the 2D panel and
    built from the same rows, dots, sliders and typeset fields: the plane gains an axis, the
    learner does not learn a second tool. */
+import { expandable } from "../dock-size.js";
 import { createModel, defaults, labelDefaults, sample } from "./model.js";
 import { cone, lesson } from "./lessons.js";
 import { sliderNames } from "./math.js";
@@ -1037,12 +1038,13 @@ async function init(start) {
   /* ── the panel's place, and the graph's middle beside it ─────────────────── */
   recentre = () => {
     const box = dock.getBoundingClientRect(), all = root.getBoundingClientRect();
-    const beside = box.height > all.height * 0.4 && box.width < all.width * 0.6 && box.left - all.left < all.width * 0.3;
+    const beside = box.height > all.height * 0.4 && box.width < all.width * 0.72 && box.left - all.left < all.width * 0.3;
     root.style.setProperty("--space-shift", (beside ? Math.round(box.right - all.left) : 0) + "px");
   };
   makeDraggable(dock, dock.querySelector(".ca-dock-head"), "ca-dockpos-space");
   dock.querySelector(".ca-dock-head").addEventListener("pointerup", () => requestAnimationFrame(recentre));
   new ResizeObserver(recentre).observe(root);
+  expandable(dock, "ca-dockwide-space", recentre);
   get("#space-fold").onclick = ({ currentTarget: b }) => {
     const on = dock.classList.toggle("is-folded");
     b.setAttribute("aria-pressed", String(on));
