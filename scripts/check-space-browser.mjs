@@ -128,7 +128,7 @@ try {
     assert.equal(await page.evaluate(() => document.scrollingElement.scrollLeft), 0, "the page slid sideways");
     assert(await page.locator(".space-dock > .ca-dock-body").evaluate((d) => d.scrollWidth <= d.clientWidth + 1), "horizontal overflow");
   }
-  await page.goto("https://studio.test" + path + (full ? "" : "?embed=graph"));
+  await page.goto("https://studio.test" + path + (full ? "" : "?embed=graph"), { timeout: 60000 }); // the web fonts come from outside, sometimes slowly
   if (full) await ring('.ca-toolrail-btn[data-panel="graph"]');
   await page.locator(".ca-eq-input").first().waitFor({ state: "attached" });
   await page.evaluate(async () => (await import("./js/graph-panel.js")).receiveRows([{ src: "y=x^2" }], "qa"));
