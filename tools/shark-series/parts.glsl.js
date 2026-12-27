@@ -53,10 +53,13 @@ float cage(vec3 p){vec3 q=p-vec3(0,0,3.05);float a=1e3;float x=q.x-.62*round((q.
 // P[2]=pitch, cage kind (1 bars in front of us, 2 whole cage with boat and diver), -, shark on. P[3]=cage shift + tilt
 // P[4]=blood centre, age. P[5]=fish on, distance swum, how many 0..1. P[6]=the thing below: eye centre, how open. P[7].x = its size (0 = not there)
 float bx(vec3 p,vec3 b){vec3 q=abs(p)-b;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
-float wholeCage(vec3 p){float b=bx(p,vec3(.72,1.1,.72));if(b>.4)return b;vec3 a=abs(p);vec2 e=a.xz-.7;float x=p.x-.28*clamp(round(p.x/.28),-2.,2.),z=p.z-.28*clamp(round(p.z/.28),-2.,2.);
+float wholeCage(vec3 p){float b=bx(p,vec3(P[18].z>0.?1.6:.72,1.1,P[18].z>0.?1.3:.72));if(b>.4)return b;vec3 a=abs(p);vec2 e=a.xz-.7;float x=p.x-.28*clamp(round(p.x/.28),-2.,2.),z=p.z-.28*clamp(round(p.z/.28),-2.,2.);
  float v=min(length(vec2(x,e.y)),length(vec2(z,e.x)));v=max(min(v,length(e)),a.y-1.08)-.013;
  float y=min(abs(a.y-1.07),abs(a.y-.36));float h=min(max(length(vec2(y,e.x)),a.z-.7),max(length(vec2(y,e.y)),a.x-.7))-.022;
- float f=max(length(vec2(a.y-1.07,x)),a.z-.7)-.012;return min(min(v,h),f);}
+ float f=max(length(vec2(a.y-1.07,x)),a.z-.7)-.012;float w=min(min(v,h),f);
+ if(P[18].z>0.){w=max(w,-bx(p-vec3(.7,0,0),vec3(.12,1.02,.40)));vec3 q=p-vec3(.7,0,-.42);float c=cos(P[18].z),n=sin(P[18].z);q.xz=mat2(c,n,-n,c)*q.xz; // the side door, open on its hinge
+  float zz=q.z-.42,dz=zz-.28*clamp(round(zz/.28),-1.,1.);float d=max(min(length(vec2(q.x,dz)),length(vec2(q.x,abs(zz)-.40))),a.y-.98)-.013;d=min(d,max(length(vec2(q.x,min(abs(a.y-.98),abs(a.y-.36)))),abs(zz)-.41)-.018);w=min(w,d);w=min(w,max(length(vec2(p.x-.7,abs(p.z)-.42)),a.y-1.08)-.02);}
+ return w;}
 float diver(vec3 p){p.y+=.05+.03*sin(time*1.2);float d=rod(p,vec3(0,.38,0),vec3(0,-.08,.02),.155,.13);d=smin(d,ball(p-vec3(0,.67,.03),.125),.06);vec3 a=vec3(abs(p.x),p.yz);
  d=smin(d,rod(a,vec3(.08,-.1,.02),vec3(.11,-.5,.10),.085,.065),.04);d=smin(d,rod(a,vec3(.11,-.5,.10),vec3(.12,-.88,-.03),.062,.045),.03);d=min(d,rod(a,vec3(.12,-.90,0),vec3(.15,-.98,.24),.05,.035));
  d=smin(d,rod(a,vec3(.17,.36,0),vec3(.29,.10,.12),.05,.045),.04);d=smin(d,rod(a,vec3(.29,.10,.12),vec3(.22,.20,.40),.043,.035),.03);return min(d,rod(p,vec3(0,.38,-.20),vec3(0,-.08,-.20),.085,.085));}
@@ -94,18 +97,30 @@ float orca(vec3 q,out float part){part=12.;float s=.5-q.x/O;vec3 g=ogirth(s);flo
  {vec3 r=vec3((s-.225)*O,-q.y-.040*O,az-.070*O);vec2 w=vec2(.72*r.z+.69*r.y,.72*r.y-.69*r.z);f=min(f,fin(vec3(r.x,w.x,w.y),.150*O,.054*O,.40,.050*O*sqrt(max(1.-pow(clamp(w.x/(.150*O),0.,1.),5.),.03)),.060)*.9);}
  f=min(f,fin(vec3((s-.905)*O,az-.004*O,q.y),.128*O,.085*O,.66,.012*O,.045));
  float dd=smin(d,f*.7,.09);if(part>12.5)dd=min(d,f*.7);return dd;}
+vec3 orot(vec3 v,vec4 A,float pt,float ro){float c=cos(ro),s=sin(ro);v.yz=mat2(c,s,-s,c)*v.yz;c=cos(pt);s=sin(pt);v.xy=mat2(c,s,-s,c)*v.xy;c=cos(A.w);s=sin(A.w);v.xz=mat2(c,-s,s,c)*v.xz;return v;}
+vec3 tailp(){float ph=P[14].w,k=.90;float y=.62*(.10+1.2*k*k)*sin(ph-k*3.6)-.62*.10*sin(ph);return P[13].xyz+P[14].z*orot(vec3(-2.75,y,0.)*vec3(1.,1.111,1.111),P[13],P[14].x,P[14].y);} // where the calf's tail is now
 vec2 orcas(vec3 p){vec2 r=vec2(1e3,12.);int N=P[10].y<.5?0:P[10].z<.5?1:P[10].z<1.5?2:6;for(int i=0;i<N;i++){float b=length(p-oplace(i).xyz)-4.1;if(b>.4){if(b<r.x)r=vec2(b,12.);}else{float k;float d=orca(olocal(p,i),k)*.8;if(d<r.x)r=vec2(d,k+.08*float(i));}}
- if(P[14].z>0.){float b=length(p-P[13].xyz)-4.1*P[14].z;if(b>.25){if(b<r.x)r=vec2(b,12.);}else{float k;float d=orca(olocal(p,6),k)*.8*P[14].z;if(d<r.x)r=vec2(d,k+.48);}}return r;}
+ if(P[14].z>0.){float b=length(p-P[13].xyz)-4.1*P[14].z;if(b>.25){if(b<r.x)r=vec2(b,12.);}else{float k;vec3 q=olocal(p,6);float d0=orca(q,k),d=d0*.8*P[14].z;if(d<r.x)r=vec2(d,k+.48);}
+  if(P[17].w>.5){float z=P[14].z,b2=length(p-P[13].xyz)-4.1*z;if(b2<.3){float k;vec3 q=olocal(p,6);float d0=orca(q,k),l=1e3;for(int i=0;i<9;i++){float f=float(i);float pl=q.x+2.66-.075*f+(.55*sin(f*2.7))*q.y+.38*sin(f*4.1+1.)*q.z+.012*sin(q.y*30.+f);float cu=smoothstep(f,f+1.,P[19].x*9.);if(cu<.99)l=min(l,length(vec2(d0-.004-.10*cu,pl*.85+.05*cu*sin(q.y*9.)))-.0052*(1.-.5*cu));}
+    l=max(l,-(q.x+3.3));if(l*.6*z<r.x)r=vec2(l*.6*z,15.);}
+   // the loose end, hanging from the tail into the deep
+   vec3 t=tailp();vec3 v=p-t;float y=clamp(-v.y,0.,24.);vec2 sw=vec2(.16*sin(y*.7+time*.8)+.05*sin(y*2.1),.12*sin(y*.55+2.+time*.6))*smoothstep(0.,1.5,y)*P[18].w;float ln=length(vec3(v.x-sw.x-.02*y,v.y+y,v.z-sw.y))-.0042;if(P[19].y>.5){vec3 e=P[15].xyz+(P[19].z>0.?vec3(.078*P[15].w,-.075,.120):vec3(0))-t;float L=length(e);float h=clamp(dot(v,e)/dot(e,e),0.,1.);vec3 w=v-e*h;float sg=(1.-P[18].w)*0.+P[18].w*sin(3.1416*h);vec3 eu=e/L,nn=normalize(vec3(0,1,0)-eu*eu.y+vec3(1e-4,0,0)),bb=cross(eu,nn);w+=nn*sg*(.30*L+.05*sin(h*11.))+bb*sg*.06*sin(h*14.+time*3.);ln=(length(w)-.0055)*.55;}
+   if(ln*.8<r.x)r=vec2(ln*.8,15.);}}return r;}
 // the latch on the cage door. P[2].z = 0 locked, .5 handle lifted, 1 bolt drawn
-float latch(vec3 p){float b=length(p)-.55;float bars=min(min(length(vec2(p.x+.075,p.z)),length(vec2(p.x-.075-.05*smoothstep(.9,1.,P[2].z),p.z+.10*smoothstep(.9,1.,P[2].z))))-.021,min(length(vec2(abs(p.x)-(P[12].w>0.?P[12].w:.36),p.z))-.018,length(vec2(abs(p.y)-.62,p.z-.02))-.02));if(b>.1)return min(b,bars);
+vec3 doorp(vec3 p){vec3 q=p-vec3(.95,0,0);float c=cos(P[18].x),n=sin(P[18].x);q.xz=mat2(c,n,-n,c)*q.xz;return q+vec3(.95,0,0);}
+float latch(vec3 p){float ow=P[12].w>0.?P[12].w:.36;vec3 e=doorp(p);float b=min(length(p),length(e))-.55;float bars=min(length(p.xz-vec2(-.075,0)),length(p.xz-vec2(-ow,0)))-.0195;
+ bars=min(bars,max(length(vec2(abs(p.y)-.62,p.z-.02))-.02,p.x+.02));float dr=min(length(vec2(e.x-.075-(P[18].x>0.?0.:.05*smoothstep(.9,1.,P[2].z)),e.z+(P[18].x>0.?0.:.10*smoothstep(.9,1.,P[2].z)))),length(e.xz-vec2(ow,0)))-.0195;
+ if(P[18].x>0.){dr=min(dr,min(length(e.xz-vec2(.5,0)),length(e.xz-vec2(.8,0)))-.0195);dr=min(dr,max(length(vec2(abs(e.y)-.62,e.z-.02))-.02,max(-e.x+.02,e.x-.95)));bars=min(bars,min(length(p.xz-vec2(.99,0)),length(p.xz-vec2(-.52,0)))-.03);bars=min(bars,length(vec2(abs(p.y)-1.0,p.z))-.03);}else dr=min(dr,max(length(vec2(abs(p.y)-.62,p.z-.02))-.02,-p.x-.02));
+ bars=min(bars,dr);if(b>.1)return min(b,bars);
  float u=P[2].z,sl=.17*smoothstep(.55,1.,u),an=mix(-.95,.75,smoothstep(0.,.5,u));vec3 q=p-vec3(0,0,.045);
- float pl=bx(q-vec3(-.115,0,-.022),vec3(.085,.055,.004))-.003;pl=min(pl,bx(q-vec3(.100,0,-.022),vec3(.040,.055,.004))-.003);
+ float pl=bx(q-vec3(-.115,0,-.022),vec3(.085,.055,.004))-.003;vec3 qe=e-vec3(0,0,.045);pl=min(pl,bx(qe-vec3(.100,0,-.022),vec3(.040,.055,.004))-.003);
  for(int i=0;i<4;i++){vec2 c=vec2(i<2?-.18:-.05,i%2==0?.038:-.038);pl=min(pl,egg(q-vec3(c,-.014),vec3(.010,.010,.006)));}
- float g=min(max(length(q.yz)-.026,abs(q.x+.165)-.016),min(max(length(q.yz)-.026,abs(q.x+.062)-.016),max(length(q.yz)-.026,abs(q.x-.100)-.018)));
+ float g=min(max(length(q.yz)-.026,abs(q.x+.165)-.016),min(max(length(q.yz)-.026,abs(q.x+.062)-.016),max(length(qe.yz)-.026,abs(qe.x-.100)-.018)));
  float x0=-.21-sl,x1=.145-sl;float bo=max(length(q.yz)-.0145,max(x0-q.x,q.x-x1));vec3 h0=vec3(-.114-sl,0,0),hd=vec3(0,sin(an),cos(an)*.75);float ha=smin(rod(q,h0,h0+hd*.085,.0095,.0085),ball(q-h0-hd*.092,.0165),.012);
  return min(min(bars,min(pl,g)),min(bo,ha));}
 // Two gloved hands holding the upright bars at x = +-P[12].w. Palm towards us, fingers round the far side, thumb across the front.
-float gl(vec3 p){float sd=p.x<0.?-1.:1.;vec3 q=vec3(abs(p.x)-P[12].w,p.y+(sd<0.?.205:.165),p.z);float o=1.-P[12].y;q-=vec3(.05,-.30,.16)*o*o;
+vec3 glq(vec3 p){if(P[12].x>1.5){vec3 v=p-P[15].xyz;v.x*=P[15].w;return v;}float sd=p.x<0.?-1.:1.;return vec3(abs(p.x)-P[12].w,p.y+(sd<0.?.205:.165),p.z);}
+float gl(vec3 p){vec3 q=glq(p);float o=1.-P[12].y;q-=vec3(.05,-.30,.16)*o*o;
  float b=length(q-vec3(.05,-.06,.07))-.42;if(b>.15)return b;float d=1e3;
  for(int i=0;i<4;i++){float f=float(i);float y=.040-.0245*f;float R=.0135-.0006*f*f*.6;float c=.012*sin(f*1.9);float op=o*.045;
   vec3 k0=vec3(.060,y+.003,.030),k1=vec3(.050+op,y,-.022-.004*c),k2=vec3(-.004+op*1.7,y-.002,-.039-op*.6),k3=vec3(-.034+op*2.,y-.004,-.010+op*.2-.004*f*.3);
@@ -119,12 +134,27 @@ float gl(vec3 p){float sd=p.x<0.?-1.:1.;vec3 q=vec3(abs(p.x)-P[12].w,p.y+(sd<0.?
  float al=clamp(dot(q-w0,w1-w0)/dot(w1-w0,w1-w0),-.2,3.);float arm=min(rod(q,w0,w1,.029,.037),rod(q,w1,w2,.037,.048));arm+=.0005*sin(al*31.+2.5*sin(q.x*40.)+1.5*sin(q.y*33.))*smoothstep(.45,.6,al);
  float cuff=max(rod(q,w0,w1,.0345,.0395),abs(al-.20)-.17);cuff-=.0035*smoothstep(.028,.022,abs(al-.12))+.002*smoothstep(.02,.012,abs(al-.355));d=smin(d,min(arm,cuff),.004);
  return d+.0005*(vn(q*420.)-.5);}
+vec2 maya(vec3 p){vec3 q=p-P[16].xyz;float b=length(q)-1.35;if(b>.4)return vec2(b,16.);float c=cos(P[16].w),s=sin(P[16].w);q.xz=mat2(c,-s,s,c)*q.xz;c=cos(P[17].x);s=sin(P[17].x);q.yz=mat2(c,-s,s,c)*q.yz;
+ float kk=sin(P[17].z)*.30;vec2 r=vec2(1e3,16.);float d=rod(q*vec3(.82,1.,1.),vec3(0,.36,0),vec3(0,-.06,.01),.150,.120);d=smin(d,rod(vec3(abs(q.x),q.yz),vec3(.05,.44,0),vec3(.165,.41,0),.07,.062),.05);d=smin(d,rod(q,vec3(0,.46,.01),vec3(0,.60,.03),.062,.06),.04);d=smin(d,egg(q-vec3(0,.69,.045),vec3(.098,.128,.115)),.03);
+ for(int i=0;i<2;i++){float e=i==0?1.:-1.;float a=kk*e;vec3 h=vec3(.085*e,-.10,.0),n=h+vec3(.02*e,-.42*cos(a),.42*sin(a)),f=n+vec3(.0,-.42*cos(a*.4-.28),.42*sin(a*.4-.28));d=smin(d,rod(q,h,n,.092,.062),.05);d=smin(d,rod(q,n,f,.060,.042),.03);
+  vec3 w=q-f;float g=a*.2-.45;w.yz=mat2(cos(g),sin(g),-sin(g),cos(g))*w.yz;float fn=max(abs(w.z)-.012-.012*smoothstep(-.2,.1,w.y),max(abs(w.x)-.055-.07*smoothstep(0.,-.45,w.y),abs(w.y+.20)-.27));if(fn*.8<r.x)r=vec2(fn*.8,16.2);
+  vec3 sh=vec3(.175*e,.39,.02),el=sh+vec3(.07*e,-.02+.16*float(i),.25),ha=el+vec3(-.10*e,.13+.03*float(i),.22);d=smin(d,rod(q,sh,el,.056,.046),.04);d=smin(d,rod(q,el,ha,.044,.036),.02);float hd=egg(q-ha-vec3(-.01*e,.045,.055),vec3(.034,.062,.062));if(hd<r.x)r=vec2(hd,16.3);}
+ d+=.003*sin(q.y*90.+3.*sin(q.x*30.))*smoothstep(.1,-.2,q.y)*.4;if(d*.85<r.x)r=vec2(d*.85,16.);
+ float tk=min(rod(q,vec3(0,.36,-.215),vec3(0,-.10,-.20),.083,.083),rod(q,vec3(0,.36,-.215),vec3(0,.50,-.205),.03,.028));if(tk<r.x)r=vec2(tk,16.1);
+ float mk=egg(q-vec3(0,.71,.130),vec3(.078,.052,.050));if(mk<r.x)r=vec2(mk,16.4);float rg=ball(q-vec3(0,.622,.165),.038);rg=min(rg,rod(vec3(abs(q.x),q.yz),vec3(.03,.62,.16),vec3(.13,.56,.02),.013,.013));if(rg<r.x)r=vec2(rg,16.2);return r;}
+float bubbles(vec3 p){float d=1e3;for(int i=0;i<9;i++){float f=float(i),a=fract(time*.42+f*.37);vec3 c=P[16].xyz+vec3(.07*sin(f*5.+a*7.)+.10*a*sin(f*9.),.75+a*2.8,.07*cos(f*3.+a*6.)+.1*a*cos(f*7.));vec3 q=p-c;q.y*=1.35;d=min(d,length(q)-(.016+.030*fract(f*.618))*(.6+.8*a)*smoothstep(0.,.06,a));}return d*.7;}
 vec2 map(vec3 p){vec2 r=vec2(1e3,0.);
  if(P[2].w>.5){float b=length((p-P[0].xyz))-3.1;if(b>.4)r=vec2(b,2.);else{float k;float d=shark(local(p),k);r=vec2(d*.8,k);}}
  if(P[2].y>.5){vec3 q=p-P[3].xyz;float c=cos(P[3].w),s=sin(P[3].w);q.xy=mat2(c,s,-s,c)*q.xy;
   if(P[2].y<1.5){float g=cage(q)*.9;if(g<r.x)r=vec2(g,7.);}
   else if(P[2].y>3.5){float g=latch(q)*.9;if(g<r.x)r=vec2(g,7.);}
   else{vec3 cq=q;float top=2.5+P[2].z,cy=clamp((q.y-1.1)/top,0.,1.);cq.x-=P[7].w*sin(3.1416*cy)*(1.+.3*sin(cy*9.));float g=min(wholeCage(q),rod(cq,vec3(0,1.1,0),vec3(.3,1.1+top,0),.018,.018)*.75)*.9;if(g<r.x)r=vec2(g,7.);if(P[2].y<2.5){g=boat(p-vec3(0,P[2].z,0))*.8;if(g<r.x)r=vec2(g,10.);}if(abs(P[2].y-2.2)>.05){g=bx(q,vec3(.4,1.1,.5));g=g>.3?g:diver(q);if(g<r.x)r=vec2(g,10.);}}}
+ if(P[12].x>1.5&&P[19].z+P[19].w>0.){vec3 q=glq(p);float b=length(q-vec3(.04,0,.05))-.42;if(b<.1){
+   if(P[19].w>.5){float h=rod(q,vec3(0,-.075,0),vec3(0,.058,0),.0165,.0165);h=min(h,bx(q-vec3(0,.062,0),vec3(.028,.005,.010))-.003);if(h<r.x)r=vec2(h,16.2);
+    vec3 k=(q-vec3(0,.135,0)).zyx;float tp=smoothstep(.02,.078,k.y);float bl=max(abs(k.x)-.0035*(1.-smoothstep(.0,.020,k.z)*.85),max(abs(k.z+.004*tp)-.0185*(1.-tp*.85),abs(k.y)-.078));bl=max(bl,-max(max(abs(k.x)-.02,abs(fract(k.y*70.)-.5)/70.-.0035),-(k.z-.0145)));bl*=.8;if(bl<r.x)r=vec2(bl,7.5);}
+   if(P[19].z>0.){vec3 w0=vec3(.078,-.062,.112),ax=normalize(vec3(.047,-.153,.123)),v=q-w0;float al=dot(v,ax);vec3 rd=v-ax*al;float rr=length(rd),an=atan(rd.x,rd.y*.62+rd.z*.78);float l=1e3;for(int i=0;i<3;i++){float f=float(i);if(f>P[19].z-.01)break;l=min(l,length(vec2(rr-.0415+.0008*f,al-.035-.017*f-.012*sin(an+f*2.1)))-.0040);}l*=.8;if(l<r.x)r=vec2(l,15.);}
+  }}
+ if(P[17].y>.5){vec2 g=maya(p);if(g.x<r.x)r=g;if(P[18].y>.5){float w=bubbles(p);if(w<r.x)r=vec2(w,17.);}}
  if(P[12].x>.5){float g=gl(p)*.72;if(g<r.x)r=vec2(g,14.);}
  if(P[5].x>.5){float g=max(fish(p),(p.z-2.75)*.9);if(g<r.x)r=vec2(g,11.);}
  if(P[10].y>.5||P[14].z>0.){vec2 g=orcas(p);if(g.x<r.x)r=g;}
@@ -149,7 +179,11 @@ void look(float id,vec3 p,out vec3 col,out float shine,out float sharp){
  else if(id<4.5){col=vec3(.004);shine=4.;sharp=260.;}
  else if(id<5.5){col=mix(vec3(.05,.010,.010),vec3(.10,.028,.026),vn(p*22.));shine=.12;sharp=40.;}
  else if(id<6.5){col=vec3(2.6,2.4,2.1);shine=.4;sharp=60.;}
- else if(id>13.7){float sd=p.x<0.?-1.:1.;vec3 q=vec3(abs(p.x)-P[12].w,p.y+(sd<0.?.205:.165),p.z);float o=1.-P[12].y;q-=vec3(.05,-.30,.16)*o*o;
+ else if(id>16.8){col=vec3(.10,.16,.17);shine=3.;sharp=120.;}
+ else if(id>15.8){float f=fract(id);col=vec3(.040,.044,.050)*(.8+.4*vn(p*90.));shine=.3;sharp=16.;if(f>.35){col=vec3(.02,.05,.06);shine=2.5;sharp=200.;}else if(f>.25)col=vec3(.27,.075,.012);else if(f>.15){col=vec3(.030,.030,.032);shine=.6;}else if(f>.05){col=vec3(.17,.105,.012);shine=.7;sharp=50.;}
+  else{vec3 q=p-P[16].xyz;float c=cos(P[16].w),s=sin(P[16].w);q.xz=mat2(c,-s,s,c)*q.xz;c=cos(P[17].x);s=sin(P[17].x);q.yz=mat2(c,-s,s,c)*q.yz;col=mix(col,vec3(.27,.075,.012),smoothstep(.10,.115,abs(q.x))*step(q.y,.42)*step(-.55,q.y)*.9);}}
+ else if(id>14.8){col=vec3(.22,.28,.24);shine=1.4;sharp=30.;}
+ else if(id>13.7){vec3 q=glq(p);float o=1.-P[12].y;q-=vec3(.05,-.30,.16)*o*o;
   vec3 w0=vec3(.078,-.062,.112),w1=vec3(.125,-.215,.235);float al=dot(q-w0,w1-w0)/dot(w1-w0,w1-w0);float wv=.82+.36*vn(q*vec3(700.,700.,700.));col=vec3(.030,.033,.037)*wv;
   float back=smoothstep(.066,.074,q.x+.14*(q.z-.06))*step(.022,q.z)*step(al,.02);col=mix(col,vec3(.27,.075,.012)*wv,back*.95); // orange panel on the back of the hand
   float kn=0.;for(int i=0;i<4;i++){vec3 k=vec3(.064,.043-.0245*float(i),.030);kn=max(kn,smoothstep(.0145,.012,length(q-k-vec3(.012,0,0))));}col=mix(col,vec3(.012),kn*.85);

@@ -8,6 +8,10 @@ const NO=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
 const PQ=(o,or=NO,z=0,slack=0)=>{const p=PP(o);p[2]=[...p[2]];p[2][2]=z;p[7]=[...p[7]];p[7][3]=slack;return[...p,...or]};
 // calf(place, heading, pitch, roll, size, thrash phase); hands(grip, pod pitch, bar spacing)
 const CF=(p,yaw,pt,ro,sz,ph)=>[[...p,yaw],[pt,ro,sz,ph]],NC=[[0,0,0,0],[0,0,0,0]],HD=(g,sp=.215)=>[1,g,0,sp];
+// everything(objects, hands, calf, extra): extra = {hand:[x,y,z,side], maya:[x,y,z,yaw], mp:[pitch,on,kick,line], door, bub, sway}
+const ALL=(a,h,c,x={})=>[...a,h||[0,0,0,0],...(c||NC),x.hand||[0,0,0,1],x.maya||[0,0,0,0],[...(x.mp||[0,0,0]),x.line?1:0],[x.door||0,x.bub||0,x.gate||0,x.sway===undefined?1:x.sway],x.cut||[0,0,0,0]];
+// where one of the diver's hands is (i=0 right, 1 left)
+const MH=(m,mp,i=0)=>{const e=i?-1:1,x=.135*e,y=.545+.19*i,z=.545,c=Math.cos(mp[0]),s=Math.sin(mp[0]),y1=c*y-s*z,z1=s*y+c*z,C=Math.cos(m[3]),S=Math.sin(m[3]);return[m[0]+C*x-S*z1,m[1]+y1,m[2]+S*x+C*z1,1]};
 '''
 open('lib.js','w').write(lib)
 # episode 1 with the orca ending
