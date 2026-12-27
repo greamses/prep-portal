@@ -88,7 +88,8 @@ function shaders(p, kind) {
   const fragmentShader =
     shared +
     `
-    uniform vec3 eye;
+    uniform vec3 eyeFar;
+    uniform vec4 stand; // where the reader stands inside the model, when w is 1
     uniform vec4 finish;
     uniform vec3 solid;
     uniform bool fineGrain, piled;
@@ -112,6 +113,7 @@ function shaders(p, kind) {
         ${kind === "record" ? "" : "picture = vec4(.009,.007,.014,.14);"}
         return;
       }
+      vec3 eye = stand.w>.5 ? normalize(stand.xyz-worldPoint) : eyeFar;
       float x=localPoint.x, y=localPoint.y, z=localPoint.z, u=param.x, v=param.y, i=floor(copy+.5);
       vec3 pigment = ${p.paint.dependencies.size ? p.paint.code : "solid"};
       vec3 n=normalize(surfaceNormal);
@@ -126,6 +128,19 @@ function shaders(p, kind) {
           bytes(packed(${p.stuff === "hair" ? "normalize(along+1e-9)" : "n"})),
           bytes(vec4(finish.y,feel.y,finish.w,${((STUFF[p.stuff] || 0) + 1).toFixed(1)}/10.)), 0u);
     }` : p.stuff === "water" ? "picture = vec4(pigment,finish.z); }" : p.stuff === "jelly" ? jelly : `
+      if (stand.w>.5) {
+        // Inside there is no sun. The reader carries a lamp, and the walls give some of its light back.
+        vec3 q=worldPoint*21.;
+        q+=1.7*sin(q.yzx*.63+1.3);
+        n=normalize(n+.055*sin(q+2.*sin(q.zxy*.71))+.025*sin(q.zxy*2.9)); // wet and uneven, not turned on a lathe
+        float far=distance(stand.xyz,worldPoint), facing=max(0.,dot(n,eye)), wet=1.-finish.x;
+        float lit=.20+.12*n.z+1.05*facing/(1.+.42*far*far)+finish.w;
+        lit+=.62*smoothstep(1.9,4.6,far)*(.55+.45*facing); // still outside, on the way in: daylight
+        vec3 seen=pigment*lit;
+        seen+=wet*(.30*pow(facing,90.)+.10*pow(max(0.,dot(n,normalize(eye+vec3(.4,-.3,.7)))),40.));
+        picture=vec4(seen,finish.z);
+        return;
+      }
       vec3 sun=normalize(vec3(-.52,-.62,.87));
       float rough=finish.x, metal=finish.y;
       float light=.68+.35*max(0.,dot(n,sun))+.09*n.z;
@@ -176,16 +191,20 @@ const REST = 6000,
 export function webgl(canvas, context) {
   const renderer = new T.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
   const scene = new T.Scene(),
-    camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, FAR),
+    outside = new T.OrthographicCamera(-1, 1, 1, -1, 0, FAR),
+    inside = new T.PerspectiveCamera(60, 1, 0.02, 60),
     sunCamera = new T.OrthographicCamera(-1, 1, 1, -1, 0, FAR),
     batches = new Map();
   const lattice = new Map();
+  let camera = outside;
   const eye = new T.Vector3(),
     matrix = new T.Matrix4();
   const mist = new T.Data3DTexture(mistBytes(), 32, 32, 32);
   mist.needsUpdate = true;
   const uniforms = {
     eye: { value: eye },
+    eyeFar: { value: eye },
+    stand: { value: new T.Vector4() },
     sliders: { value: new Float32Array(16) },
     t: { value: 0 },
     flat_: { value: false },
@@ -482,6 +501,18 @@ export function webgl(canvas, context) {
   function look(cam, dx = 0, dy = 0) {
     const w = cam.width / cam.scale, h = cam.height / cam.scale;
     eye.set(...cam.eye);
+    camera = cam.at ? inside : outside;
+    uniforms.stand.value.set(cam.x, cam.y, cam.z, cam.at ? 1 : 0);
+    if (cam.at) {
+      camera.fov = (2 * Math.atan(cam.height / 2 / cam.focal) * 180) / Math.PI;
+      camera.aspect = cam.width / cam.height;
+      camera.position.set(...cam.at);
+      camera.up.set(...cam.up);
+      camera.lookAt(aimed.set(...cam.at).sub(eye));
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      return;
+    }
     camera.left = w * (dx - 0.5);
     camera.right = w * (dx + 0.5);
     camera.top = h * (dy + 0.5);
@@ -589,7 +620,8 @@ export function webgl(canvas, context) {
 
   return {
     async draw(model, cam, detail, t, drag, doc, isolate, stale = () => false) {
-      const real = detail === 3;
+      const real = detail === 3 && !cam.at; // inside, the reader's own lamp lights the picture
+      if (cam.at) detail = Math.min(detail, 2);
       const set = REAL[drag ? "moving" : "still"][power[drag ? "moving" : "still"]];
       let begun = performance.now();
       const scenery = real && !drag && JSON.stringify([cam, t, power.still]);
@@ -627,7 +659,7 @@ export function webgl(canvas, context) {
         light(cam, w, h, ratio, null);
       } else {
         renderer.clear();
-        if (!drag && detail === 2 && cam.eye[2] > 0) {
+        if (!drag && detail === 2 && !cam.at && cam.eye[2] > 0) {
           uniforms.flat_.value = true;
           renderer.render(scene, camera);
           renderer.clearDepth();
@@ -672,6 +704,18 @@ export function webgl(canvas, context) {
       resting = null;
       sync(model, 3, false);
       look(cam);
+      if (cam.at) {
+        while ((await learn(false, false, stale)).length) if (gone || stale()) return false;
+        const w = Math.round(cam.width * ratio), h = Math.round(cam.height * ratio);
+        if (canvas.width !== w || canvas.height !== h) renderer.setSize(w, h, false);
+        wear("plain", [...batches.values()].filter((m) => m.visible));
+        uniforms.t.value = t;
+        look(cam);
+        renderer.clear();
+        renderer.render(scene, camera);
+        context.readPixels(0, 0, 1, 1, context.RGBA, context.UNSIGNED_BYTE, timed);
+        return true;
+      }
       lamps ||= lampReady(once);
       while ((await learn(true, false, stale)).length) if (gone || stale()) return false;
       await lamps;

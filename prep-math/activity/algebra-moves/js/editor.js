@@ -470,7 +470,8 @@ export function createEditor({ relations = false, calls = false } = {}) {
       if (s[k] === "(") {
         const e = closeAt(s, k);
         if (e < 0) return { items: [], next: i };
-        items = sub(s.slice(k + 1, e));
+        // 1/(x + 1)^2: the power is of the whole bracket, so the bracket stays
+        items = s[e + 1] === "^" ? [tplOf("br", [s.slice(k + 1, e)])] : sub(s.slice(k + 1, e));
         k = e + 1;
       } else if ((call = CALL.exec(s.slice(k)) || (calls && /^[A-Z]\(/.exec(s.slice(k)))) && closeAt(s, k + call[0].length - 1) > 0) {
         // 1/sqrt(n) and x/sin(x): the whole call stands below the line, not its first letter

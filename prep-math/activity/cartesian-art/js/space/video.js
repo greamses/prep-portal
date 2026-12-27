@@ -2,6 +2,7 @@
    its own moment and drawn at full size, then handed to the browser's video encoder. A slow machine
    takes longer, and its video is just as smooth. Loaded when its button is first pressed. */
 import { mp4 } from "./mp4.js";
+import { back, roomCamera, wayIn } from "./room.js";
 import { camera, followed } from "./model.js";
 import { ENDING, drawCaption, drawRow, planFilm, setLine, swing } from "./film.js";
 import { pick } from "./pick.js";
@@ -31,6 +32,7 @@ const ICON = {
   make: svg(`<circle cx="12" cy="12" r="10" fill="#fff"/><circle cx="12" cy="12" r="10" fill="none" stroke="${RED}" stroke-width="2"/><circle cx="12" cy="12" r="5.800" fill="${RED}"/>`),
   music: svg(`<path d="M8.400 4.800 20 2.400v3.800L8.400 8.600z" fill="${BLUE}"/><path d="M8.400 6h2v12h-2zM18 4h2v11.400h-2z" fill="${BLUE}"/><ellipse cx="7" cy="18.200" rx="3.600" ry="2.900" fill="${RED}"/><ellipse cx="16.600" cy="15.600" rx="3.600" ry="2.900" fill="${GOLD}"/>`),
   effects: svg(`<path d="M3 14.600 13.800 3.800l4 4L7 18.600 2.200 19.400z" fill="${GOLD}"/><path d="M13.800 3.800 16 1.600l4 4-2.200 2.200z" fill="${RED}"/><path d="M12 19.600c1.600-2.400 2.800 2.400 4.400 0s2.800 2.400 4.400 0" fill="none" stroke="${BLUE}" stroke-width="2.200"/>`),
+  walk: svg(`<path d="M4 2h13v20H4z" fill="${BLUE}"/><path d="M7 5h7v17H7z" fill="#fff"/><path d="M22 11.800h-7V8.600L9.800 13l5.200 4.400v-3.200h7z" fill="${RED}"/>`),
   stop: svg(`<rect x="5" y="5" width="14" height="14" fill="${RED}"/>`),
 };
 const SITE = "prepportal.com.ng";
@@ -49,6 +51,13 @@ export function moment(doc, move, s, seconds = 10) {
     const near = ease(s / way) * (1 - ease((s - way - hold) / way)), zoom = view.zoom ** near, away = (1 / zoom - 1) / (1 / view.zoom - 1); // the place grows evenly, without sliding off
     const seen = { ...view, zoom, x: (view.x || 0) * away, y: (view.y || 0) * away, rise: (view.rise || 0) * away, yaw: view.yaw + 12 * Math.sin(2 * Math.PI * s) };
     return { view: seen, step: doc.step, vars: followed(doc, seen), near };
+  }
+  if (move === "walk") {
+    // in through the door for the first part, then once round the room
+    const start = { ...view, zoom: 1, x: 0, y: 0, rise: 0 }, vars = followed(doc, start), k = Math.min(1, s / 0.4), pose = wayIn(doc.room, start, k), r = Math.max(0, (s - 0.4) / 0.6);
+    const e = r * r * (3 - 2 * r), yaw = pose.yaw + 360 * e, pitch = pose.pitch + 14 * Math.sin(4 * Math.PI * e);
+    const at = k < 1 ? pose.at : pose.at.map((c, i) => c + 0.12 * doc.room.reach * (back(yaw, 0)[i] - back(pose.yaw, 0)[i]));
+    return { view: { ...start, pose: { at, yaw, pitch } }, step: doc.step, vars };
   }
   if (move.startsWith("slide:")) {
     const letter = move.slice(6);
@@ -234,7 +243,7 @@ export function videoPanel(root, { viewer, prepare }) {
       modelKey = key;
     }
     const [mx, my, mw, mh] = story?.model || [0, 0, w, h];
-    const cam = camera(now.view, mw, mh), wide = Math.round(w * fine), high = Math.round(h * fine);
+    const cam = now.view.pose ? roomCamera(now.view.pose, now.view, mw, mh) : camera(now.view, mw, mh), wide = Math.round(w * fine), high = Math.round(h * fine);
     const picture = await film.draw({ model, doc: shown, cam, t: s * seconds(), fine, sharp, rough: to === screen, paper, stale });
     if (!picture || stale()) return false;
     if (to.width !== wide || to.height !== high) Object.assign(to, { width: wide, height: high });
@@ -466,6 +475,7 @@ export function videoPanel(root, { viewer, prepare }) {
     modelKey = null;
     const moves = [["turn", "Turn round", ICON.turn]];
     if (doc.steps?.length > 1) moves.push(["build", "Build it", ICON.build]);
+    if (doc.room) moves.push(["walk", "Go inside", ICON.walk]);
     if (doc.view.zoom > 1.25) moves.push(["close", "Close-up", ICON.close]);
     for (const [n, k] of Object.keys(doc.vars).entries()) {
       const says = words[k] || "Slider " + k;

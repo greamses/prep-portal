@@ -39,6 +39,7 @@ function net(model) {
 function covered(triangles, cam, [x, y, depth], slack) {
   return triangles.some((t) => {
     const [a, b, c] = t.map((p) => project(cam, ...p));
+    if (a[2] > 1e5 || b[2] > 1e5 || c[2] > 1e5) return false; // partly behind a reader who stands inside
     const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
     if (Math.abs(area) < 1e-6) return false;
     const v = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / area;
@@ -94,7 +95,7 @@ export function labelLayer(view, { onPick, onMove }) {
     last = [model, cam, settled, on];
     layer.hidden = !on;
     if (!on) return;
-    const shown = model.labels.filter((l) => l.visible);
+    const shown = model.labels.filter((l) => l.visible && !(cam.at && l.room === false));
     for (const [id, item] of live) if (!shown.some((l) => l.id === id)) {
       for (const el of [item.el, item.line, item.dot]) el.remove();
       live.delete(id);
@@ -111,7 +112,8 @@ export function labelLayer(view, { onPick, onMove }) {
       el.style.setProperty("--c", l.color);
       const at = project(cam, ...l.at);
       // while the model is turning the last answer stands; it is asked again when it rests
-      if (settled) item.hiddenBehind = !!l.behind && covered(triangles, cam, at, 0.04 * (cam.fit / cam.scale));
+      if (cam.at && at[2] > 1e5) item.hiddenBehind = true;
+      if (settled) item.hiddenBehind = at[2] > 1e5 || !!l.behind && covered(triangles, cam, at, 0.04 * (cam.fit / cam.scale));
       for (const part of [el, line, dot]) part.style.display = item.hiddenBehind ? "none" : "";
       if (item.hiddenBehind) continue;
       const w = el.offsetWidth, h = el.offsetHeight;

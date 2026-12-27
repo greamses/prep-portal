@@ -1,4 +1,5 @@
 import { camera, project } from "./model.js";
+import { between, facing, roomCamera, step as walkOn, through, wayIn, within } from "./room.js";
 import { labelLayer } from "./labels.js";
 import { pick } from "./pick.js";
 import { ICON } from "../graph-panel.js";
@@ -18,7 +19,7 @@ function graphPaper(canvas, cam, on, numbers, ratio = Math.min(2, devicePixelRat
     style = getComputedStyle(canvas);
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
   g.clearRect(0, 0, cam.width, cam.height);
-  if (!on) return;
+  if (!on || cam.at) return; // no paper inside a model
   const ink = style.getPropertyValue("--ink"),
     face = style.getPropertyValue("--ca-math");
   const at = (x, y, z) => project(cam, x, y, z).slice(0, 2);
@@ -193,7 +194,7 @@ export async function viewport(root, start, save, labelEvents) {
     const w = view.clientWidth,
       h = view.clientHeight;
     if (!w || !h) return;
-    const cam = camera(doc.view, w, h, 2 * stage.clientWidth - w);
+    const cam = pose ? roomCamera(pose, doc.view, w, h, 2 * stage.clientWidth - w) : camera(doc.view, w, h, 2 * stage.clientWidth - w);
     const key = JSON.stringify([cam, axes, document.documentElement.dataset.theme, fonts]);
     if (key !== gridKey) {
       graphPaper(get(".space-paper"), cam, axes > 0, axes > 1);
@@ -249,7 +250,74 @@ export async function viewport(root, start, save, labelEvents) {
     }, 160);
     request();
   }
+  /* ── inside the model ── */
+  let pose = null, // where the reader stands and looks, when that is inside
+    walk = 0, shoved = 0;
+  const canEnter = () => gpu && !!doc?.room;
+  const door = get("#space-door");
+  function paintDoor() {
+    door.hidden = !canEnter();
+    setTip(door, pose ? "Go outside" : "Go inside", "left");
+    door.setAttribute("aria-label", door.dataset.tip);
+    door.classList.toggle("is-active", !!pose);
+    stage.classList.toggle("is-inside", !!pose);
+    stage.style.setProperty("--room", pose && doc.room.tint || "");
+  }
+  /** Move by itself for so many milliseconds; `at` gives the pose from 0 to 1. */
+  const go = (time, at) => new Promise((done) => {
+    const token = ++walk, begun = performance.now(), view = doc.view, long = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : time;
+    const tick = () => {
+      if (token !== walk || doc.view !== view) return done(false);
+      const k = Math.min(1, (performance.now() - begun) / long);
+      pose = at(k);
+      motion();
+      if (k < 1) requestAnimationFrame(tick); else done(true);
+    };
+    tick();
+  });
+  async function enter() {
+    if (!canEnter() || pose) return true;
+    cancelAnimationFrame(homing);
+    labelEvents.onEnter?.();
+    const { room, view } = doc, from = { ...view };
+    pose = wayIn(room, from, 0);
+    paintDoor();
+    return go(2600, (k) => wayIn(room, from, k));
+  }
+  async function leave() {
+    if (!pose) return true;
+    labelEvents.onLeave?.();
+    const { room, view } = doc, now = pose, to = { ...view, zoom: 1, x: 0, y: 0, rise: 0 };
+    if (!(await go(450, (k) => between(now, wayIn(room, to, 1), k))) || !(await go(1700, (k) => wayIn(room, to, 1 - k)))) return false;
+    Object.assign(view, to);
+    pose = null;
+    paintDoor();
+    motion();
+    return true;
+  }
+  /** Stand in front of a place in the room and look at it. */
+  async function face(point, off, from) {
+    if (!(await enter())) return;
+    const now = pose, to = facing(doc.room, point, off, from);
+    go(1100, (k) => between(now, to, k));
+  }
+  /** Forwards, or backwards when d is below 0. Someone who goes on backwards at the wall is let out. */
+  function stride(d) {
+    walk++;
+    const was = pose.at;
+    pose = walkOn(doc.room, pose, d);
+    shoved = d < 0 && Math.hypot(...pose.at.map((c, k) => c - was[k])) < -0.25 * d ? shoved - d : 0;
+    if (shoved > 0.9) { shoved = 0; leave(); return; }
+    motion();
+  }
+  door.onclick = () => (pose ? leave() : enter());
   function turn(dx, dy) {
+    if (pose) {
+      // the picture goes with the finger, as if the wall were pushed along
+      walk++;
+      pose = { ...pose, yaw: pose.yaw + dx * 0.16, pitch: Math.max(-85, Math.min(85, pose.pitch + dy * 0.16)) };
+      return motion();
+    }
     const calm = 1 / Math.sqrt(Math.max(1, doc.view.zoom)); // close up, a drag turns it less
     doc.view.yaw -= dx * 0.45 * calm;
     doc.view.pitch = Math.max(-89, Math.min(89, doc.view.pitch + dy * 0.4 * calm));
@@ -259,7 +327,9 @@ export async function viewport(root, start, save, labelEvents) {
       model turns around. Zooming out again leads back to the middle. */
   const held = { until: 0, x: 0, y: 0, at: null };
   function zoom(factor, x, y) {
+    if (pose) return stride(Math.log(factor) * 1.1);
     const v = doc.view, was = v.zoom, now = Math.max(0.2, Math.min(10, was * factor));
+    if (now > 1.5 && now > was && canEnter()) return void enter();
     cancelAnimationFrame(homing);
     if (now === was) return;
     if (now > was && x !== undefined && model) {
@@ -301,9 +371,9 @@ export async function viewport(root, start, save, labelEvents) {
     step();
   }
   /** Back to the whole model, seen from the same side. */
-  const whole = () => travel({ zoom: 1, x: 0, y: 0, rise: 0 }, 350);
+  const whole = () => pose ? leave() : travel({ zoom: 1, x: 0, y: 0, rise: 0 }, 350);
   const spot = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  let tapped = 0, tap = { x: 0, y: 0 };
+  let moved = 0, tapped = 0, tap = { x: 0, y: 0 };
   const distance = () => {
     const [a, b] = [...pointers.values()];
     return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
@@ -313,6 +383,7 @@ export async function viewport(root, start, save, labelEvents) {
     pointers.set(e.pointerId, e);
     cancelAnimationFrame(homing);
     canvas.focus({ preventScroll: true });
+    moved = 0;
     // a second press or tap at the same place, soon after the first
     const again = e.timeStamp - tapped < 350 && Math.hypot(e.x - tap.x, e.y - tap.y) < 24 && pointers.size === 1;
     tapped = again || pointers.size > 1 || e.button ? 0 : e.timeStamp;
@@ -329,7 +400,17 @@ export async function viewport(root, start, save, labelEvents) {
       zoom(distance() / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
       tapped = 0;
     }
-    else turn(e.x - prev.x, e.y - prev.y);
+    else {
+      moved += Math.abs(e.x - prev.x) + Math.abs(e.y - prev.y);
+      turn(e.x - prev.x, e.y - prev.y);
+    }
+  };
+  canvas.onpointerup = (e) => {
+    // a tap in the room: walk that way, half as far as there is room
+    if (!pose || moved > 6 || pointers.size !== 1 || !tapped) return;
+    const cam = roomCamera(pose, doc.view, view.clientWidth, view.clientHeight, 2 * stage.clientWidth - view.clientWidth), way = through(cam, ...spot(e)), from = pose;
+    const to = within(doc.room, from.at.map((c, k) => c + way[k] * 0.55 * doc.room.reach));
+    go(700, (k) => between(from, { ...from, at: to }, k));
   };
   canvas.onlostpointercapture = (e) => pointers.delete(e.pointerId);
   canvas.onwheel = (e) => {
@@ -337,6 +418,10 @@ export async function viewport(root, start, save, labelEvents) {
     zoom(Math.exp(-e.deltaY * 0.0015), ...spot(e));
   };
   canvas.onkeydown = (e) => {
+    if (pose) {
+      const far = 0.09 * doc.room.reach, act = { ArrowUp: () => stride(far), w: () => stride(far), ArrowDown: () => stride(-far), s: () => stride(-far), ArrowLeft: () => turn(50, 0), a: () => turn(50, 0), ArrowRight: () => turn(-50, 0), d: () => turn(-50, 0), Escape: leave }[e.key];
+      if (act) { e.preventDefault(); return void act(); }
+    }
     const keys = { ArrowLeft: [25, 0], ArrowRight: [-25, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] };
     if (Object.hasOwn(keys, e.key)) {
       e.preventDefault();
@@ -409,6 +494,8 @@ export async function viewport(root, start, save, labelEvents) {
     /** playing: a slider is running by itself, so more is coming however late this frame is. */
     set(next, data, selection, playing = false) {
       if (doc?.view !== data.view) {
+        pose = null;
+        walk++;
         rate = 0;
         samples = [];
         if (level === "auto") detail = 0;
@@ -427,6 +514,7 @@ export async function viewport(root, start, save, labelEvents) {
       model = next;
       doc = data;
       setLevel();
+      paintDoor();
       isolate = selection;
       play.hidden = !model.timed;
       if (!model.timed) animate(false);
@@ -436,7 +524,9 @@ export async function viewport(root, start, save, labelEvents) {
     visit([x, y, z], zoom, from) {
       travel({ x, y, rise: z - doc.view.z, zoom, ...(from ? { yaw: from[0], pitch: from[1] } : {}) }, 900);
     },
-    whole,
+    whole, enter, leave, face, canEnter,
+    gpu,
+    get inside() { return !!pose; },
     pause() {
       active = false;
       pointers.clear();

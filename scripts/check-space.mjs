@@ -6,6 +6,7 @@ import { createModel, camera, fineness, followed, MOST, point, project, sample }
 import { lesson, lessons } from "../prep-math/activity/cartesian-art/js/space/lessons.js";
 import { rasterizer } from "../prep-math/activity/cartesian-art/js/space/raster.js";
 import { pick } from "../prep-math/activity/cartesian-art/js/space/pick.js";
+import { facing, roomCamera, step, through, wayIn, within } from "../prep-math/activity/cartesian-art/js/space/room.js";
 import { mp4 } from "../prep-math/activity/cartesian-art/js/space/mp4.js";
 
 const prepare = createModel();
@@ -329,6 +330,13 @@ test("a function over a number keeps its bracket: W(v)/2 is never W times v/2", 
   assert.equal(kinds("sin(G(p,q))/G(p,q)", true), "frac");
   assert.equal(kinds("x(a)/(b)", false), "x frac"); // Algebra Moves, as it was
   assert.equal(kinds("a/G(b)", false), "frac br");
+  // a power after a bracket under the line belongs to the whole bracket
+  const e = createEditor({ relations: true });
+  e.setText("1/(x+1)^2");
+  const once = e.serialize().text;
+  assert.match(once, /\(\(x\+1\)\^\(2\)\)$/);
+  e.setText(once);
+  assert.equal(e.serialize().text, once);
 });
 
 test("the music fits the video, whatever the dice say", async () => {
@@ -405,8 +413,53 @@ test("the eye opens as the reader comes nearer, stays whole from the front, and 
   for (const l of model.labels) assert(l.about && Math.hypot(l.at[0], l.at[1], l.at[2] - 2.4) < 3.2, l.text);
 });
 
+test("everything that opens as the reader comes nearer is shut from afar, open close up, and explains itself", () => {
+  for (const name of ["cell", "tooth", "kidney", "volcano", "earth"]) {
+    const doc = lesson(name), shut = prepare(doc);
+    assert.equal(followed(doc).c[0], 0, name);
+    assert.equal(doc.views.length, doc.steps.length, name);
+    assert(doc.views.some((v) => v[3] > 1.3), name);
+    doc.vars = followed(doc, { ...doc.view, zoom: 1.36 });
+    assert.equal(doc.vars.c[0], 1, name);
+    const model = prepare(doc), first = doc.nodes[1].id, front = (m) => {
+      const p = patch(m, first); // the part of the outside that faces the reader
+      return point(p.matrices[0], ...sample(p, m.vars, p.range[0], 0.5))[1];
+    };
+    assert(!model.error, model.error);
+    assert(front(shut) < -0.3 && Math.abs(front(model)) < 1e-6, name + " is cut");
+    for (const l of model.labels) assert(typeof l.about === "string" && l.at.every(Number.isFinite) && Math.hypot(l.at[0], l.at[1], l.at[2] - doc.view.z) < 4, name + " " + l.text);
+  }
+});
+
 test("a model fits the free part of the picture beside a wide panel", () => {
   const view = lesson("eye").view;
   assert.equal(camera(view, 1200, 700).scale, camera(view, 1200, 700, 900).scale);
   assert.equal(camera(view, 1200, 700, 350).scale * view.size, 350);
+});
+
+test("a model can be entered: the way in starts at the outside view, and the reader keeps within the walls", () => {
+  for (const name of ["eye", "cell"]) {
+    const doc = lesson(name), { room, view } = doc, model = prepare(doc), open = (p) => (room.solids || []).every(([x, y, z, r]) => Math.hypot(p[0] - x, p[1] - y, p[2] - z) > r - 0.02) && Math.hypot(...p.map((c, k) => c - room.middle[k])) < room.reach + 1e-6;
+    // at the start the picture is as large as it was, and the same way up
+    const was = camera(view, 800, 600), first = roomCamera(wayIn(room, view, 0), view, 800, 600);
+    near(first.eye, was.eye);
+    near(project(first, 0, 0, view.z).slice(0, 2), [400, 300]);
+    const p = [was.right[0] * 0.2, was.right[1] * 0.2, view.z];
+    assert(Math.abs(project(first, ...p)[0] - project(was, ...p)[0]) < 0.01, name);
+    const end = wayIn(room, view, 1);
+    assert(open(end.at), name + " stops inside");
+    let pose = end;
+    for (let k = 0; k < 60; k++) { pose = step(room, { ...pose, yaw: k * 47, pitch: 30 * Math.sin(k) }, 0.4); assert(open(pose.at), name); }
+    // every label of the room is in the middle of the picture when the reader goes to it
+    const inner = model.labels.filter((l) => l.room);
+    assert(inner.length >= 7, name);
+    for (const l of inner) {
+      const to = facing(room, l.at, l.off, room.crowded && l.from), [x, y, depth] = project(roomCamera(to, view, 800, 600), ...l.at);
+      assert(open(to.at) && Math.abs(x - 400) < 2 && Math.abs(y - 300) < 60 && depth < 0, name + " " + l.text);
+    }
+  }
+  const cam = roomCamera({ at: [0, 0, 0], yaw: 0, pitch: 0 }, lesson("eye").view, 800, 600);
+  near(through(cam, 400, 300), [0, 1, 0]);
+  assert(project(cam, 0, -1, 0)[2] > 1e5, "what is behind the reader is nowhere");
+  near(within({ middle: [0, 0, 0], reach: 1 }, [2, 0, 0]), [1, 0, 0]);
 });

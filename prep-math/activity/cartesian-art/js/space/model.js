@@ -231,6 +231,11 @@ export function followed(doc, view = doc.view) {
 }
 export function project(cam, x, y, z) {
   const dot = (v) => v[0] * (x - cam.x) + v[1] * (y - cam.y) + v[2] * (z - cam.z);
+  if (cam.at) {
+    // seen from inside (room.js): near things are large, and what lies behind the reader is nowhere
+    const far = -dot(cam.eye);
+    return far < 0.02 ? [-1e6, -1e6, 1e6] : [cam.width / 2 + (cam.focal * dot(cam.right)) / far, cam.height / 2 - (cam.focal * dot(cam.up)) / far, -far];
+  }
   return [cam.width / 2 + cam.scale * dot(cam.right), cam.height / 2 - cam.scale * dot(cam.up), dot(cam.eye)];
 }
 

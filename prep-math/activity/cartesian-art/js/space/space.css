@@ -226,3 +226,15 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 #ca-space .space-about h3 { flex: 1; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; }
 #ca-space .space-about p { margin: 6px 0 0; font-size: 0.8rem; line-height: 1.55; color: var(--ink); }
 @media (max-width: 640px) and (orientation: portrait) { #ca-space .space-about { bottom: auto; top: 8px; left: 8px; right: 60px; width: auto; translate: none; padding: 6px 10px 8px; } #ca-space .space-about p { font-size: 0.72rem; line-height: 1.4; } }
+
+/* going into a model as into a room */
+#ca-space .is-inside { background: var(--room, #2a0f0a); }
+#ca-space .space-door { position: absolute; z-index: 4; top: 76px; right: 14px; width: 44px; height: 44px; }
+#ca-space .space-door svg { width: 28px; height: 28px; }
+#ca-space .space-door[hidden], #ca-space .space-hint[hidden] { display: none; }
+#ca-space .is-inside .space-door { background: var(--surface-primary); box-shadow: none; }
+#ca-space .space-hint {
+  position: absolute; z-index: 3; top: 14px; left: calc(50% + var(--space-shift, 0px) / 2); translate: -50% 0; width: max-content; margin: 0; padding: 6px 12px;
+  background: var(--surface-primary); font-size: 0.75rem; max-width: calc(100% - var(--space-shift, 0px) - 150px); box-sizing: border-box; text-align: center; pointer-events: none; animation: space-hint 7s forwards;
+}
+@keyframes space-hint { 0%, 80% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }

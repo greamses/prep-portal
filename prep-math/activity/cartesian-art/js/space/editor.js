@@ -24,9 +24,9 @@ import { isAdminUser } from "../puzzles.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
-const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", rose: "Rose", butterfly: "Butterfly", shell: "Seashell", pineapple: "Pineapple", drum: "Talking drum", watch: "Pocket watch", peacock: "Peacock", jellyfish: "Jellyfish", balloon: "Hot-air balloon", cupcake: "Cupcake", clownfish: "Clownfish", lamp: "Glass lamp", parasol: "Ankara parasol", ferris: "Ferris wheel", macaw: "Macaw", chameleon: "Chameleon", fruit: "Bowl of fruit", tops: "Spinning tops", danfo: "Danfo bus", carousel: "Merry-go-round", gumballs: "Gumball machine", xylophone: "Xylophone", planets: "Planets", eye: "Human eye", free: "My graph" };
+const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", rose: "Rose", butterfly: "Butterfly", shell: "Seashell", pineapple: "Pineapple", drum: "Talking drum", watch: "Pocket watch", peacock: "Peacock", jellyfish: "Jellyfish", balloon: "Hot-air balloon", cupcake: "Cupcake", clownfish: "Clownfish", lamp: "Glass lamp", parasol: "Ankara parasol", ferris: "Ferris wheel", macaw: "Macaw", chameleon: "Chameleon", fruit: "Bowl of fruit", tops: "Spinning tops", danfo: "Danfo bus", carousel: "Merry-go-round", gumballs: "Gumball machine", xylophone: "Xylophone", planets: "Planets", eye: "Human eye", cell: "Animal cell", tooth: "Tooth", kidney: "Kidney", volcano: "Volcano", earth: "Inside the Earth", free: "My graph" };
 // How the gallery hangs them, the richest first. The steps are written here because counting them means building every model.
-const WALL = [["real", "hard", "9 steps"], ["eye", "hard", "6 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["carousel", "hard", "6 steps"], ["planets", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["danfo", "medium", "5 steps"], ["gumballs", "medium", "6 steps"], ["xylophone", "medium", "5 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
+const WALL = [["real", "hard", "9 steps"], ["eye", "hard", "6 steps"], ["cell", "hard", "5 steps"], ["tooth", "medium", "5 steps"], ["kidney", "medium", "5 steps"], ["volcano", "medium", "5 steps"], ["earth", "medium", "5 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["carousel", "hard", "6 steps"], ["planets", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["danfo", "medium", "5 steps"], ["gumballs", "medium", "6 steps"], ["xylophone", "medium", "5 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
 const pictureOf = (k) => new URL(`../../img/${k}.webp`, import.meta.url).pathname;
 const SLIDER_WORDS = {
   ferris: { a: "Turn", h: "Colour" },
@@ -40,6 +40,11 @@ const SLIDER_WORDS = {
   xylophone: { h: "Colour", b: "Bars a second" },
   planets: { h: "Paths", s: "Speed" },
   eye: { c: "Open", p: "Pupil", f: "Lens", h: "Iris colour" },
+  cell: { c: "Open", n: "Mitochondria" },
+  tooth: { c: "Open", d: "Decay" },
+  kidney: { c: "Open", w: "Water" },
+  volcano: { c: "Open", p: "Pressure" },
+  earth: { c: "Open", w: "Sea level" },
   balloon: { s: "Twist", h: "Colour" },
   cupcake: { h: "Flavour", n: "Pleats" },
   clownfish: { h: "Anemone", b: "Bend" },
@@ -75,6 +80,7 @@ const ICON = {
   help: svg(`<circle cx="12" cy="12" r="9.6" fill="${BLUE}"/>${stroke("M9.2 9.300c.2-3.6 5.8-3.4 5.6 0-.1 1.9-2.8 2-2.8 4.2", "#fff", 2.2)}<circle cx="12" cy="17.3" r="1.4" fill="#fff"/>`),
   restore: PLOT.reset,
   folder: svg(`<rect x="3" y="8" width="11" height="11" fill="${BLUE}"/><rect x="8.5" y="4" width="11" height="11" fill="${GOLD}" opacity=".9"/>`),
+  door: svg(`<path d="M4 2h13v20H4z" fill="${BLUE}"/><path d="M7 5h7v17H7z" fill="#fff"/><path d="M22 11.800h-7V8.600L9.800 13l5.200 4.400v-3.200h7z" fill="${RED}"/>`),
   chevron: svg(stroke("M9 5.5 15.5 12 9 18.5")),
   only: svg(`<circle cx="12" cy="12" r="3.4" fill="${RED}"/>${stroke("M3.5 8V3.500H8M16 3.500h4.500V8M20.5 16v4.500H16M8 20.500H3.500V16")}`),
   eye: PLOT.eye,
@@ -140,6 +146,8 @@ function layout(root) {
         <canvas class="space-paper" aria-hidden="true"></canvas>
         <canvas class="space-scene" tabindex="0" role="img" aria-label="3D graph. Drag or use the arrow keys to turn it. Pinch, scroll or press plus and minus to zoom."></canvas>
       </div>
+      ${glyph("door", "Go inside", 'id="space-door" data-tip-side="left" hidden', "ca-dock-btn space-door")}
+      <p class="space-hint" id="space-hint" hidden>Drag to look round. Tap or scroll to walk.</p>
     </div>
     <div class="ca-ring space-keys"></div>
     <div class="ca-dock ca-dock--graph is-open space-dock">
@@ -269,14 +277,18 @@ async function init(start) {
 
   viewer = await viewport(root, start, save, {
     onLook: () => follow(),
+    onEnter: () => { hushCard(); follow(true); get("#space-hint").hidden = false; },
+    onLeave: () => { hushCard(); get("#space-hint").hidden = true; },
     onPick(id) { if (findLabel(id)?.about) return tell(id); panes.clear(); panes.set(id, "label"); draw(); row(id)?.scrollIntoView({ block: "nearest" }); },
     onMove(id, dx, dy) { Object.assign(findLabel(id), { dx, dy }); update(); },
   });
   const find = (id) => doc.nodes.find((n) => n.id === id);
   /** Sliders that go with the view, such as the one that opens the eye as the reader comes nearer. */
-  function follow() {
-    if (!doc?.follow) return;
-    const now = followed(doc);
+  /** A model that the reader walks into stays whole: those sliders then wait at their lowest. */
+  const asRoom = () => !!doc?.room && !!viewer?.gpu;
+  function follow(shut = false) {
+    if (!doc?.follow || (asRoom() && !shut)) return;
+    const now = followed(doc, asRoom() ? { ...doc.view, zoom: 0.5 } : doc.view);
     let moved = false;
     for (const k of Object.keys(doc.follow)) if (doc.vars[k] && !playing.has(k) && now[k][0] !== doc.vars[k][0]) {
       doc.vars[k][0] = now[k][0];
@@ -288,25 +300,27 @@ async function init(start) {
 
   /* ── looking around: a label that has something to tell takes the reader there ── */
   const card = node(`<aside class="space-about" hidden aria-live="polite">
-    <div><h3></h3>${glyph("prev", "The one before", 'data-to="-1"')}${glyph("next", "The next one", 'data-to="1"')}${glyph("close", "Back to the whole model", 'data-to="0"')}</div>
+    <div><h3></h3>${glyph("prev", "The one before", 'data-to="-1"')}${glyph("next", "The next one", 'data-to="1"')}${glyph("close", "Close", 'data-to="0"')}</div>
     <p></p></aside>`);
   root.append(card);
   let told = "";
-  const stops = () => (doc.labels || []).filter((l) => l.about && !l.hidden && (l.stage || 0) <= doc.step);
-  function tell(id) {
+  const stops = () => (doc.labels || []).filter((l) => l.about && !l.hidden && (l.stage || 0) <= doc.step && (!asRoom() || l.room === undefined || l.room === viewer.inside));
+  async function tell(id) {
     const l = findLabel(id), at = model.labels.find((x) => x.id === id)?.at;
     if (!l || !at) return;
+    if (asRoom() && l.room === false && viewer.inside && !(await viewer.leave())) return;
+    if (asRoom() && l.room) viewer.face(at, l.off, doc.room.crowded && l.from);
+    else viewer.visit(at, l.near || 2, l.from);
     told = id;
     card.querySelector("h3").textContent = l.text;
     card.querySelector("p").textContent = l.about;
     card.hidden = false;
-    viewer.visit(at, l.near || 2, l.from);
   }
   function hushCard() { card.hidden = true; told = ""; }
   card.onclick = (e) => {
     const by = e.target.closest("[data-to]")?.dataset.to;
     if (by === undefined) return;
-    if (by === "0") { hushCard(); viewer.whole(); return; }
+    if (by === "0") { hushCard(); if (!viewer.inside) viewer.whole(); return; }
     const all = stops(), n = all.findIndex((l) => l.id === told);
     if (all.length) tell(all[(n + Number(by) + all.length) % all.length].id);
   };
@@ -923,10 +937,14 @@ async function init(start) {
   function setStep(i) {
     doc.step = i;
     const to = doc.views?.[i];
-    if (to) Object.assign(doc.view, { size: to[0], z: to[1], yaw: to[2], pitch: 3, zoom: to[3] || 1, x: 0, y: 0, rise: 0 });
+    if (to) Object.assign(doc.view, { size: to[0], z: to[1], yaw: to[2], pitch: 3, zoom: (!asRoom() && to[3]) || 1, x: 0, y: 0, rise: 0 });
     hushCard();
-    follow();
+    follow(true);
     arrive();
+    // a step that happens inside is watched from inside
+    const seen = asRoom() && to?.[4] && model.labels.find((l) => l.id === to[4]);
+    if (seen) viewer.face(seen.at, to[5], doc.room.crowded && seen.from);
+    else if (viewer.inside) viewer.leave();
   }
 
   function add(group) {
@@ -1092,7 +1110,7 @@ async function init(start) {
     setTip(b, on ? "Unfold the panel" : "Fold the panel");
     recentre();
   };
-  get("#space-home").onclick = () => { Object.assign(doc.view, { x: 0, y: 0, rise: 0 }, lesson(current).view); hushCard(); follow(); update(); };
+  get("#space-home").onclick = () => { Object.assign(doc.view, { x: 0, y: 0, rise: 0 }, lesson(current).view); hushCard(); follow(true); if (viewer.inside) viewer.leave(); update(); };
   let filmIt;
   get("#space-video").onclick = async () => {
     stopPlay();

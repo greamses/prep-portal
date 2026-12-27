@@ -33,4 +33,5 @@ All under `prep-math/activity/cartesian-art/`:
 - Keep it light. The cost is the number of *different* formulas, not the number of parts: aim for 20 or fewer, and repeat one part many times. Put anything essential in `repeat` copies, because `strands` are thinned on weak machines.
 - A colour may `mix` only hex colours or other mixes. Give an `hsv(...)` colour directly.
 - Run `node scripts/check-space.mjs`, and look at the picture yourself.
-- To let a model open as the reader comes nearer (`follow`), or have labels that take the reader to a place (`about`, `near`, `from`), copy `eye.js`.
+- Something hollow is **entered like a room**, not cut: `room` in `eye.js` and in `cell()` of `cutaways.js`, explained in `room.js`. Labels say `room: true` (seen inside) or `false` (outside).
+- Something solid is cut open as the reader comes nearer: copy `tooth()` in `cutaways.js` (`follow`, and `D(y,k)` for the cut). Labels with `about` take the reader to their place.
