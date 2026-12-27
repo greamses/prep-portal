@@ -11,6 +11,7 @@ export const defaults = {
   alpha: 1,
   glow: 0,
   strands: 1, // the same surface drawn this many times, told apart by i in its equation
+  holes: [], // openings in the surface: [middle, radius]
   bump: 0.12, // fine relief on the surface, and
   thin: 0, // how much light comes through it: both are for the Realistic picture
 };
@@ -19,6 +20,9 @@ export const labelDefaults = {
   text: "", math: "", value: false, coords: false, at: "0, 0, 0", parent: "", stage: 0,
   dx: 0, dy: -34, size: "m", color: "#2d70b3", leader: true, behind: false,
 };
+
+/** Is this place, in the part's own measure, in one of its openings? */
+export const opened = (p, [x, y, z]) => p.holes.some(([a, b, c, r]) => Math.hypot(x - a, y - b, z - c) < r);
 
 /** What one model may hold. Every copy of a part is drawn in one go, so this can be generous. */
 export const MOST = { copies: 8192, parts: 16384, strands: 40000 };
@@ -154,7 +158,11 @@ export function createModel() {
         field = "color";
         const paint = cached("color:" + n.color, () => math.colour(n.color));
         const deps = [...new Set([...xyz, paint].flatMap((f) => [...f.dependencies]))];
-        const patch = { ...n, range, xyz, paint, deps, matrices, copies: n.repeat, visible: active && inside };
+        // openings: balls of [middle, radius] in which nothing of the part is drawn
+        field = "eq";
+        check(n.holes.length <= 12, "Use up to 12 openings.");
+        const holes = n.holes.map(([p, r]) => [...cached("vector:" + p, () => math.vector(p)), cached("limit:" + r, () => math.bound(r))].map((f) => f.run({ ...vars, i: 0 })));
+        const patch = { ...n, holes, range, xyz, paint, deps, matrices, copies: n.repeat, visible: active && inside };
         // Check centre, corners and edge midpoints before replacing a valid mesh.
         // This catches common domain mistakes without sampling a whole grid here.
         for (const u of [range[0], range[1], (range[0] + range[1]) / 2]) {
@@ -190,11 +198,13 @@ export function createModel() {
         const value = l.value && l.math ? cached("limit:" + l.math, () => math.bound(l.math)).run(vars) : null;
         check(value === null || Number.isFinite(value), "This has no value to show.");
         const visible = !l.hidden && l.stage <= doc.step && (host ? host.active && host.inside : !isolate);
-        return { ...l, at, value, visible };
+        // where the reader stands to look at it, in a model that can be entered
+        const stand = l.stand && point(host ? host.matrices[0] : identity, ...cached("vector:" + l.stand, () => math.vector(l.stand)).map((f) => f.run({ ...vars, i: 0 })));
+        return { ...l, at, stand, value, visible };
       });
       const parts = patches.reduce((sum, p) => sum + (p.visible ? p.matrices.length : 0), 0);
       const strands = patches.reduce((sum, p) => sum + (p.visible && p.strands > 1 ? p.strands * p.matrices.length : 0), 0);
-      return { patches, parts, strands, labels, vars, nodes, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
+      return { cut: isCut(doc), patches, parts, strands, labels, vars, nodes, timed: patches.some((p) => p.visible && p.deps.includes("t")) };
     } catch (e) {
       return { error: e.message, id, field };
     }
@@ -215,19 +225,12 @@ export function camera(view, width, height, free = width) {
   const fit = Math.min(free, height), scale = (fit * view.zoom) / view.size;
   return { width, height, fit, scale, size: view.size, right: [c, s, 0], up: [-s * q, c * q, p], eye: [s * p, -c * p, q], x: view.x || 0, y: view.y || 0, z: view.z + (view.rise || 0), middle: view.z };
 }
-/** Sliders that go with the view: `follow` says at which zoom one leaves its lowest value and at which it
-    reaches its highest, and the side (`shut`) from which it stays at the lowest. */
-export function followed(doc, view = doc.view) {
-  if (!doc.follow) return doc.vars;
-  const vars = { ...doc.vars }, soft = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
-  for (const [letter, { zoom: [from, to], shut }] of Object.entries(doc.follow)) {
-    if (!vars[letter]) continue;
-    const [, low, high, by] = vars[letter], { eye } = camera(view, 1, 1);
-    const facing = shut ? eye[0] * shut[0] + eye[1] * shut[1] + eye[2] * shut[2] : -1;
-    const v = low + (high - low) * soft((view.zoom - from) / (to - from)) * (1 - soft((facing - 0.8) / 0.12));
-    vars[letter] = [Number((by >= 1 ? Math.round(v / by) * by : v).toFixed(4)), low, high, by];
-  }
-  return vars;
+/** The slider that cuts a model open, or undefined. (`follow` is how models saved before December 27 name it.) */
+export const cutter = (doc) => [doc?.cut, ...Object.keys(doc?.follow || {})].find((k) => k && doc.vars[k]);
+/** Is its cross section on? */
+export function isCut(doc) {
+  const k = cutter(doc);
+  return !!k && doc.vars[k][0] > doc.vars[k][1] + 0.02 * (doc.vars[k][2] - doc.vars[k][1]);
 }
 export function project(cam, x, y, z) {
   const dot = (v) => v[0] * (x - cam.x) + v[1] * (y - cam.y) + v[2] * (z - cam.z);

@@ -1,5 +1,5 @@
-import { camera, project } from "./model.js";
-import { between, facing, roomCamera, step as walkOn, through, wayIn, within } from "./room.js";
+import { isCut, camera, project } from "./model.js";
+import { back, between, facing, roomCamera, step as walkOn, through, trip, wayIn, within } from "./room.js";
 import { labelLayer } from "./labels.js";
 import { pick } from "./pick.js";
 import { ICON } from "../graph-panel.js";
@@ -241,7 +241,6 @@ export async function viewport(root, start, save, labelEvents) {
   }
   function motion() {
     drag = true;
-    labelEvents.onLook?.();
     clearTimeout(settle);
     settle = setTimeout(() => {
       drag = false;
@@ -252,7 +251,7 @@ export async function viewport(root, start, save, labelEvents) {
   }
   /* ── inside the model ── */
   let pose = null, // where the reader stands and looks, when that is inside
-    walk = 0, shoved = 0;
+    walk = 0, shoved = 0, pressed = 0, led = 0, woken = false;
   const canEnter = () => gpu && !!doc?.room;
   const door = get("#space-door");
   function paintDoor() {
@@ -282,7 +281,9 @@ export async function viewport(root, start, save, labelEvents) {
     const { room, view } = doc, from = { ...view };
     pose = wayIn(room, from, 0);
     paintDoor();
-    return go(2600, (k) => wayIn(room, from, k));
+    if (room.alive && model.timed && !running) { animate(true); woken = true; }
+    if (!(await go(room.ways ? 3400 : 2600, (k) => wayIn(room, from, k)))) return false;
+    return true;
   }
   async function leave() {
     if (!pose) return true;
@@ -290,32 +291,63 @@ export async function viewport(root, start, save, labelEvents) {
     const { room, view } = doc, now = pose, to = { ...view, zoom: 1, x: 0, y: 0, rise: 0 };
     if (!(await go(450, (k) => between(now, wayIn(room, to, 1), k))) || !(await go(1700, (k) => wayIn(room, to, 1 - k)))) return false;
     Object.assign(view, to);
+    if (woken) animate(woken = false);
     pose = null;
     paintDoor();
     motion();
     return true;
   }
   /** Stand in front of a place in the room and look at it. */
-  async function face(point, off, from) {
+  async function face(point, off, from, stand) {
     if (!(await enter())) return;
-    const now = pose, to = facing(doc.room, point, off, from);
-    go(1100, (k) => between(now, to, k));
+    const now = pose, { room } = doc, to = facing(room, point, off, from, stand), way = trip(room, now, to);
+    if (way) {
+      // a long walk is not broken off by what is left of a scroll, only by a drag
+      const mine = walk + 1;
+      led = way.walk ? mine : 0;
+      const there = await go(led ? Math.min(7000, 900 + 1500 * way.long) : 1100, way.pose);
+      if (led === mine) led = 0;
+      return there;
+    }
+    // no passage leads there: a curtain falls, and says what happened in between
+    const token = ++walk, curtain = get("#space-curtain"), rest = (ms) => new Promise((r) => setTimeout(r, ms));
+    curtain.textContent = room.between || "";
+    curtain.classList.add("is-down");
+    await rest(700);
+    if (token === walk && pose) { pose = to; motion(); }
+    await rest(900);
+    curtain.classList.remove("is-down");
   }
   /** Forwards, or backwards when d is below 0. Someone who goes on backwards at the wall is let out. */
   function stride(d) {
+    if (led === walk && led) return;
     walk++;
     const was = pose.at;
     pose = walkOn(doc.room, pose, d);
     shoved = d < 0 && Math.hypot(...pose.at.map((c, k) => c - was[k])) < -0.25 * d ? shoved - d : 0;
-    if (shoved > 0.9) { shoved = 0; leave(); return; }
+    // whoever pushes at the skin of the nucleus is taken in by its pore, and out again
+    const { inner } = doc.room;
+    if (inner) {
+      const to = inner.middle.map((c, k) => c - pose.at[k]), home = Math.hypot(...to) || 1, core = home < inner.solid - 0.02;
+      const lean = back(pose.yaw, pose.pitch).reduce((sum, c, k) => sum - (c * to[k]) / home, 0) * Math.sign(d); // 1 straight at its middle
+      const at = core ? home > inner.reach - 0.03 && lean < -0.3 : d > 0 && home < inner.solid + 0.05 && lean > 0.4;
+      pressed = at ? pressed + Math.abs(d) : 0;
+      if (pressed > 0.4) { pressed = shoved = 0; motion(); labelEvents.onPick(core ? inner.out : inner.in); return; }
+    }
+    if (shoved > 0.9 && !doc.room.ways) { shoved = 0; leave(); return; }
     motion();
   }
-  door.onclick = () => (pose ? leave() : enter());
+  door.onclick = async () => {
+    canvas.focus({ preventScroll: true }); // the keys walk from here on, and the hint of the button goes
+    if (pose) return leave();
+    if (await enter() && doc.room.first) labelEvents.onPick(doc.room.first);
+  };
   function turn(dx, dy) {
     if (pose) {
       // the picture goes with the finger, as if the wall were pushed along
       walk++;
-      pose = { ...pose, yaw: pose.yaw + dx * 0.16, pitch: Math.max(-85, Math.min(85, pose.pitch + dy * 0.16)) };
+      // all the way round, over the top too; head down, left and right change places
+      pose = { ...pose, yaw: pose.yaw + dx * 0.16 * (Math.cos(pose.pitch * Math.PI / 180) < 0 ? -1 : 1), pitch: pose.pitch + dy * 0.16 };
       return motion();
     }
     const calm = 1 / Math.sqrt(Math.max(1, doc.view.zoom)); // close up, a drag turns it less
@@ -329,7 +361,7 @@ export async function viewport(root, start, save, labelEvents) {
   function zoom(factor, x, y) {
     if (pose) return stride(Math.log(factor) * 1.1);
     const v = doc.view, was = v.zoom, now = Math.max(0.2, Math.min(10, was * factor));
-    if (now > 1.5 && now > was && canEnter()) return void enter();
+    if (now > 1.5 && now > was && canEnter() && !isCut(doc)) return void door.onclick();
     cancelAnimationFrame(homing);
     if (now === was) return;
     if (now > was && x !== undefined && model) {

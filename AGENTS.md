@@ -33,5 +33,6 @@ All under `prep-math/activity/cartesian-art/`:
 - Keep it light. The cost is the number of *different* formulas, not the number of parts: aim for 20 or fewer, and repeat one part many times. Put anything essential in `repeat` copies, because `strands` are thinned on weak machines.
 - A colour may `mix` only hex colours or other mixes. Give an `hsv(...)` colour directly.
 - Run `node scripts/check-space.mjs`, and look at the picture yourself.
-- Something hollow is **entered like a room**, not cut: `room` in `eye.js` and in `cell()` of `cutaways.js`, explained in `room.js`. Labels say `room: true` (seen inside) or `false` (outside).
-- Something solid is cut open as the reader comes nearer: copy `tooth()` in `cutaways.js` (`follow`, and `D(y,k)` for the cut). Labels with `about` take the reader to their place.
+- A model with an inside has a cross section, **off until the reader presses its button**: `cut: "c"` names the slider, and `D(y,k)` in `cutaways.js` does the cutting. Labels of what is inside say `room: true`; they wait for the cut.
+- Something hollow is also **entered like a room** when the reader zooms in: `room`, explained in `room.js`. One room: `eye.js`. A room within a room (the nucleus): `cell()` and `plant()` in `cutaways.js`. Several rooms joined by doors: `heart.js`, with `ways`, and `holes` for the openings in a wall.
+- Labels with `about` take the reader to their place; `stand` says where they stand there. Keep parts from poking through each other: the reader sees it from inside.

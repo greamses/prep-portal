@@ -2,7 +2,7 @@
    into a list like the grapher's own, and each part appears when its row is finished. No equation is
    left out: a long one slides along while it is typed. planFilm() decides what is shown and when;
    at(s) answers for one moment, and write() draws the list and the caption. */
-import { camera, createModel, followed } from "./model.js";
+import { camera } from "./model.js";
 import { pick } from "./pick.js";
 import { mathSpan } from "/utils/components/box-math-input.js";
 
@@ -220,7 +220,7 @@ export async function planFilm(doc, title, w, h, seconds, stale, words = {}) {
   lay();
 
   /* ── the end: the whole model, a slider, a close look ── */
-  const cam = camera(doc.view, mw, mh), near = doc.follow ? createModel()({ ...doc, step: last, vars: followed(doc, { ...doc.view, zoom: 2.4 * doc.view.zoom }) }) : whole; // as it is when the camera has come close
+  const cam = camera(doc.view, mw, mh), near = whole;
   const touch = near.error ? null : pick(near, cam, mw / 2, mh / 2);
   const sliders = Object.keys(doc.vars), runs = sliders.find((k) => !/colou?r/i.test(words[k] || "")) || sliders[0];
   const count = whole.parts || 0, detail = touch && Math.hypot(touch.at[0], touch.at[1], touch.at[2] - doc.view.z) < 0.8 * doc.view.size ? touch : null;
@@ -279,9 +279,6 @@ export async function planFilm(doc, title, w, h, seconds, stale, words = {}) {
         if (p > (detail ? 0.82 : 0.6)) caption = "prepportal.com.ng";
       }
       view.yaw += 100 * (s - 1); // always turning a little, and home at the end
-      // a slider that goes with the view, unless its own row or the slider at the end is moving it
-      const tied = followed({ ...doc, vars }, view);
-      for (const letter of Object.keys(doc.follow || {})) if (!(row.kind === "slider" && row.letter === letter && !over) && !caption.startsWith("One slider")) vars[letter] = tied[letter];
       const step = over ? last : grown < 0 ? 0 : rows[grown].step; // what a step takes away stays until its first new part is there
       return {
         nodes, vars, step, view, n, typed, over, caption, grown,

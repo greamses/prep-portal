@@ -2,7 +2,7 @@
    mathematics is typeset like everything else, it always faces the reader, and it is the same over
    WebGL and over the plain Canvas. The anchor is a point of the model; the paper may be dragged
    away from it, and a line then ties the two together. */
-import { point, project, sample } from "./model.js";
+import { opened, point, project, sample } from "./model.js";
 import { mathSpan } from "/utils/components/box-math-input.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -30,6 +30,7 @@ function net(model) {
       const at = grid.map((g) => point(m, g[0], g[1], g[2]));
       for (let j = 0; j < V; j++) for (let i = 0; i < U; i++) {
         const a = j * (U + 1) + i;
+        if (p.holes.length && opened(p, grid[a])) continue;
         out.push([at[a], at[a + 1], at[a + U + 1]], [at[a + 1], at[a + U + 2], at[a + U + 1]]);
       }
     }
@@ -95,7 +96,7 @@ export function labelLayer(view, { onPick, onMove }) {
     last = [model, cam, settled, on];
     layer.hidden = !on;
     if (!on) return;
-    const shown = model.labels.filter((l) => l.visible && !(cam.at && l.room === false));
+    const shown = model.labels.filter((l) => l.visible && !(cam.at ? l.room === false : l.room === "only" || (l.room && !model.cut))); // what a closed model holds is not named outside
     for (const [id, item] of live) if (!shown.some((l) => l.id === id)) {
       for (const el of [item.el, item.line, item.dot]) el.remove();
       live.delete(id);

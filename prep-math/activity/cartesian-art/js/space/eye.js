@@ -1,7 +1,6 @@
 /* A human eye, 6 mm to a unit: globe 24 mm across, cornea of radius 7.8 mm. The x axis is the line of
    sight. Every part is turned round it, and u is the angle: a wedge of 2 x c/2 degrees about u = 0,
-   the side that faces the reader, is left out of the walls. `follow` ties c to the zoom, so going
-   nearer opens the eye; looked at from the front it stays whole. */
+   the side that faces the reader, is left out of the walls when the reader turns the cross section on. */
 const cut = ["c pi/360", "2pi - c pi/360", "0", "1"], round = ["0", "2pi", "0", "1"];
 const part = (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, parent: "eye", range: round, bump: 0, rough: 0.35, ...more });
 /** Along the line of sight, out from it, and round it. */
@@ -17,7 +16,7 @@ export function eye() {
   return {
     view: { size: 7, z: 2.4, yaw: 42, pitch: 12, zoom: 1, detail: "3" },
     vars: { c: [0, 0, 180, 1], p: [0.4, 0.2, 0.7, 0.01], f: [0, 0, 1, 0.01], h: [24, 0, 360, 1] },
-    follow: { c: { zoom: [1.05, 1.6], shut: [1, 0, 0] } },
+    cut: "c",
     // in through the pupil, a little beside the middle ray, to stand behind the lens
     room: { middle: [-0.3, -0.13, 2.45], reach: 1.2, stop: 1.08, door: { yaw: 90, pitch: 0 }, tint: "#2a0f0a" },
     functions: [

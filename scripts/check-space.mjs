@@ -2,11 +2,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { language } from "../prep-math/activity/cartesian-art/js/space/math.js";
-import { createModel, camera, fineness, followed, MOST, point, project, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
+import { createModel, camera, cutter, fineness, isCut, MOST, point, project, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
 import { lesson, lessons } from "../prep-math/activity/cartesian-art/js/space/lessons.js";
 import { rasterizer } from "../prep-math/activity/cartesian-art/js/space/raster.js";
 import { pick } from "../prep-math/activity/cartesian-art/js/space/pick.js";
-import { facing, roomCamera, step, through, wayIn, within } from "../prep-math/activity/cartesian-art/js/space/room.js";
+import { facing, roomCamera, route, step, through, trip, wayIn, within } from "../prep-math/activity/cartesian-art/js/space/room.js";
 import { mp4 } from "../prep-math/activity/cartesian-art/js/space/mp4.js";
 
 const prepare = createModel();
@@ -400,35 +400,25 @@ test("the part under the pointer is found where it is touched, on every model", 
   }
 });
 
-test("the eye opens as the reader comes nearer, stays whole from the front, and every label has a place", () => {
-  const doc = lesson("eye"), open = (view) => followed(doc, { ...doc.view, ...view }).c[0];
-  assert.equal(open({}), 0);
-  assert.equal(open({ zoom: 2 }), 180);
-  assert(open({ zoom: 1.3 }) > 20 && open({ zoom: 1.3 }) < 160);
-  assert.equal(open({ zoom: 2.4, yaw: 74, pitch: 8 }), 0);
-  assert.equal(followed(lesson("cone")).r[0], lesson("cone").vars.r[0]); // other models are left alone
-  doc.vars.c[0] = 180;
-  const model = prepare(doc);
-  assert(!model.error, model.error);
-  for (const l of model.labels) assert(l.about && Math.hypot(l.at[0], l.at[1], l.at[2] - 2.4) < 3.2, l.text);
-});
-
-test("everything that opens as the reader comes nearer is shut from afar, open close up, and explains itself", () => {
-  for (const name of ["cell", "tooth", "kidney", "volcano", "earth"]) {
-    const doc = lesson(name), shut = prepare(doc);
-    assert.equal(followed(doc).c[0], 0, name);
+test("a cross section is off until it is switched on, and what it shows explains itself", () => {
+  assert.equal(cutter(lesson("cone")), undefined);
+  for (const name of ["heart", "eye", "cell", "plant", "tooth", "kidney", "volcano", "earth"]) {
+    const doc = lesson(name), k = cutter(doc), shut = prepare(doc);
+    assert(k === "c" && !isCut(doc) && !shut.cut, name);
     assert.equal(doc.views.length, doc.steps.length, name);
-    assert(doc.views.some((v) => v[3] > 1.3), name);
-    doc.vars = followed(doc, { ...doc.view, zoom: 1.36 });
-    assert.equal(doc.vars.c[0], 1, name);
+    assert(shut.labels.some((l) => l.room) && shut.labels.some((l) => !l.room), name);
+    doc.vars[k][0] = doc.vars[k][2];
     const model = prepare(doc), first = doc.nodes[1].id, front = (m) => {
       const p = patch(m, first); // the part of the outside that faces the reader
       return point(p.matrices[0], ...sample(p, m.vars, p.range[0], 0.5))[1];
     };
-    assert(!model.error, model.error);
-    assert(front(shut) < -0.3 && Math.abs(front(model)) < 1e-6, name + " is cut");
-    for (const l of model.labels) assert(typeof l.about === "string" && l.at.every(Number.isFinite) && Math.hypot(l.at[0], l.at[1], l.at[2] - doc.view.z) < 4, name + " " + l.text);
+    assert(!model.error && model.cut, model.error);
+    if (name !== "eye") assert(front(shut) < -0.3 && front(model) > -0.3 && front(model) < 0.3, name + " is cut");
+    for (const m of [shut, model]) for (const l of m.labels) assert(l.about && l.at.every(Number.isFinite) && Math.hypot(l.at[0], l.at[1], l.at[2] - doc.view.z) < 4, name + " " + l.text);
   }
+  const old = lesson("eye"); // saved before the switch was there
+  delete old.cut; old.follow = { c: {} };
+  assert.equal(cutter(old), "c");
 });
 
 test("a model fits the free part of the picture beside a wide panel", () => {
@@ -438,8 +428,8 @@ test("a model fits the free part of the picture beside a wide panel", () => {
 });
 
 test("a model can be entered: the way in starts at the outside view, and the reader keeps within the walls", () => {
-  for (const name of ["eye", "cell"]) {
-    const doc = lesson(name), { room, view } = doc, model = prepare(doc), open = (p) => (room.solids || []).every(([x, y, z, r]) => Math.hypot(p[0] - x, p[1] - y, p[2] - z) > r - 0.02) && Math.hypot(...p.map((c, k) => c - room.middle[k])) < room.reach + 1e-6;
+  for (const name of ["heart", "eye", "cell", "plant"]) {
+    const doc = lesson(name), { room, view } = doc, model = prepare(doc), open = (p) => Math.hypot(...within(room, p).map((c, k) => c - p[k])) < 1e-3;
     // at the start the picture is as large as it was, and the same way up
     const was = camera(view, 800, 600), first = roomCamera(wayIn(room, view, 0), view, 800, 600);
     near(first.eye, was.eye);
@@ -450,13 +440,52 @@ test("a model can be entered: the way in starts at the outside view, and the rea
     assert(open(end.at), name + " stops inside");
     let pose = end;
     for (let k = 0; k < 60; k++) { pose = step(room, { ...pose, yaw: k * 47, pitch: 30 * Math.sin(k) }, 0.4); assert(open(pose.at), name); }
-    // every label of the room is in the middle of the picture when the reader goes to it
+    // the whole tour: every label is in the middle of the picture at the end of its walk, and no wall is crossed
     const inner = model.labels.filter((l) => l.room);
     assert(inner.length >= 7, name);
+    pose = end;
     for (const l of inner) {
-      const to = facing(room, l.at, l.off, room.crowded && l.from), [x, y, depth] = project(roomCamera(to, view, 800, 600), ...l.at);
+      const to = facing(room, l.at, l.off, room.crowded && l.from, l.stand), way = trip(room, pose, to);
+      const [x, y, depth] = project(roomCamera(to, view, 800, 600), ...l.at);
       assert(open(to.at) && Math.abs(x - 400) < 2 && Math.abs(y - 300) < 60 && depth < 0, name + " " + l.text);
+      if (way?.walk) for (let k = 0; k <= 400; k++) {
+        const at = way.pose(k / 400).at;
+        assert(Math.hypot(...within(room, at).map((c, n) => c - at[n])) < 0.08, name + " on the way to " + l.text + " at " + k);
+      } else if (!way) assert.equal(name, "heart");
+      pose = to;
     }
+  }
+});
+
+test("the nucleus is a room of its own, reached by its pore only", () => {
+  for (const name of ["cell", "plant"]) {
+    const { room } = lesson(name), { inner } = room, far = (p) => Math.hypot(...p.map((c, k) => c - inner.middle[k]));
+    const way = trip(room, { at: inner.gate, yaw: 0, pitch: 0 }, { at: inner.middle, yaw: 0, pitch: 0 });
+    assert(way.walk && far(way.pose(1).at) < 1e-6, name);
+    // walking at the wall from outside, away from the pore, stops at the wall; from inside too
+    const back = { at: within(room, inner.middle.map((c, k) => c + (inner.solid + 0.1) * [0.6, -0.8, 0][k])), yaw: 0, pitch: 0 };
+    let p = { ...back, ...facing(room, inner.middle, 0, null, back.at) };
+    for (let k = 0; k < 9; k++) p = step(room, p, 0.4);
+    assert(far(p.at) > inner.solid - 0.01, name);
+    p = { at: inner.middle, yaw: 0, pitch: 0 };
+    for (let k = 0; k < 9; k++) p = step(room, p, 0.4);
+    assert(far(p.at) < inner.reach + 0.01, name);
+  }
+});
+
+test("in a heart the blood's way goes through every valve, and only the lungs join the two sides", () => {
+  const { room } = lesson("heart"), at = Object.fromEntries(prepare(lesson("heart")).labels.map((l) => [l.id, l.stand || l.at]));
+  const by = (a, b, valve) => { const v = prepare(lesson("heart")).labels.find((l) => l.id === valve).at; return route(room, at[a], at[b]).some((p) => Math.hypot(...p.map((c, k) => c - v[k])) < 0.02); };
+  assert(by("lra", "lrv", "ltri") && by("lrv", "lpa", "lpul") && by("lla", "llv", "lmit") && by("llv", "laorta", "laor"));
+  assert.equal(route(room, at.lrv, at.llv), null);
+  assert.equal(route(room, at.lpa, at.lla), null);
+});
+
+test("the reader can look all the way round, over the top as well", () => {
+  const view = lesson("eye").view;
+  for (const pitch of [0, 95, 180, 265, 700]) {
+    const c = roomCamera({ at: [0, 0, 0], yaw: 30, pitch }, view, 800, 600), dot = (a, b) => a.reduce((s, x, k) => s + x * b[k], 0);
+    assert(Math.abs(dot(c.eye, c.up)) < 1e-9 && Math.abs(dot(c.right, c.up)) < 1e-9 && Math.abs(Math.hypot(...c.eye) - 1) < 1e-9);
   }
   const cam = roomCamera({ at: [0, 0, 0], yaw: 0, pitch: 0 }, lesson("eye").view, 800, 600);
   near(through(cam, 400, 300), [0, 1, 0]);

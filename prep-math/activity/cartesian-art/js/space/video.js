@@ -2,8 +2,8 @@
    its own moment and drawn at full size, then handed to the browser's video encoder. A slow machine
    takes longer, and its video is just as smooth. Loaded when its button is first pressed. */
 import { mp4 } from "./mp4.js";
-import { back, roomCamera, wayIn } from "./room.js";
-import { camera, followed } from "./model.js";
+import { back, facing, roomCamera, trip, wayIn } from "./room.js";
+import { camera, cutter } from "./model.js";
 import { ENDING, drawCaption, drawRow, planFilm, setLine, swing } from "./film.js";
 import { pick } from "./pick.js";
 import { compose, library, perform, squeeze } from "./orchestra.js";
@@ -50,11 +50,15 @@ export function moment(doc, move, s, seconds = 10) {
     const hold = Math.min(0.5, 2 / seconds), way = (1 - hold) / 2, ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
     const near = ease(s / way) * (1 - ease((s - way - hold) / way)), zoom = view.zoom ** near, away = (1 / zoom - 1) / (1 / view.zoom - 1); // the place grows evenly, without sliding off
     const seen = { ...view, zoom, x: (view.x || 0) * away, y: (view.y || 0) * away, rise: (view.rise || 0) * away, yaw: view.yaw + 12 * Math.sin(2 * Math.PI * s) };
-    return { view: seen, step: doc.step, vars: followed(doc, seen), near };
+    return { view: seen, step: doc.step, vars: doc.vars, near };
   }
   if (move === "walk") {
     // in through the door for the first part, then once round the room
-    const start = { ...view, zoom: 1, x: 0, y: 0, rise: 0 }, vars = followed(doc, start), k = Math.min(1, s / 0.4), pose = wayIn(doc.room, start, k), r = Math.max(0, (s - 0.4) / 0.6);
+    const start = { ...view, zoom: 1, x: 0, y: 0, rise: 0 }, cut = cutter(doc), vars = cut ? { ...doc.vars, [cut]: [doc.vars[cut][1], ...doc.vars[cut].slice(1)] } : doc.vars, part = doc.room.ways ? 0.25 : 0.4, k = Math.min(1, s / part), pose = wayIn(doc.room, start, k), r = Math.max(0, (s - part) / (1 - part));
+    if (doc.room.ways && k === 1) {
+      const { at, look } = doc.room.film;
+      return { view: { ...start, pose: trip(doc.room, pose, facing(doc.room, look, 0, null, at)).pose(r) }, step: doc.step, vars };
+    }
     const e = r * r * (3 - 2 * r), yaw = pose.yaw + 360 * e, pitch = pose.pitch + 14 * Math.sin(4 * Math.PI * e);
     const at = k < 1 ? pose.at : pose.at.map((c, i) => c + 0.12 * doc.room.reach * (back(yaw, 0)[i] - back(pose.yaw, 0)[i]));
     return { view: { ...start, pose: { at, yaw, pitch } }, step: doc.step, vars };
@@ -263,6 +267,7 @@ export function videoPanel(root, { viewer, prepare }) {
     g.imageSmoothingQuality = "high";
     g.fillStyle = ground;
     g.fillRect(0, 0, wide, high);
+    if (cam.at) { g.fillStyle = doc.room.tint; g.fillRect(Math.round(mx * fine), Math.round(my * fine), Math.round(mw * fine), Math.round(mh * fine)); } // dark beyond an open pipe
     for (const layer of [paper, picture]) g.drawImage(layer, Math.round(mx * fine), Math.round(my * fine), Math.round(mw * fine), Math.round(mh * fine));
     if (story && now.old && plain) {
       g.globalAlpha = now.old;

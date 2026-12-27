@@ -25,6 +25,7 @@ const shared = `
    picture, "record" for what the Realistic lamp reads, and "depth" for what the lamp can see.
    They are kept apart because a graphics chip builds a shader again for every kind of picture it
    draws into, and that would stop the page. */
+const open = (p) => (p.holes.length ? `for (int k=0;k<${p.holes.length};k++) if (distance(localPoint,holes[k].xyz)<holes[k].w) discard;` : "");
 function shaders(p, kind) {
   const vertexShader =
     shared +
@@ -72,8 +73,10 @@ function shaders(p, kind) {
       vertexShader,
       fragmentShader: `
     uniform vec4 finish;
+    ${p.holes.length ? `varying vec3 localPoint;\n    uniform vec4 holes[${p.holes.length}];` : ""}
     layout(location = 0) out highp vec4 picture;
     void main() {
+      ${open(p)}
       ${p.stuff === "water" ? "if (finish.z > -1.) discard;" : "if (finish.z < .5) discard;"}
       picture = vec4(1.);
     }`,
@@ -91,6 +94,7 @@ function shaders(p, kind) {
     uniform vec3 eyeFar;
     uniform vec4 stand; // where the reader stands inside the model, when w is 1
     uniform vec4 finish;
+    ${p.holes.length ? `uniform vec4 holes[${p.holes.length}];` : ""}
     uniform vec3 solid;
     uniform bool fineGrain, piled;
     layout(location = 0) out highp ${kind === "record" ? "uvec4" : "vec4"} picture;
@@ -108,6 +112,7 @@ function shaders(p, kind) {
     }
     vec3 blend(vec3 a,vec3 b,float w) { return mix(a,b,clamp(w,0.,1.)); }
     void main() {
+      ${open(p)}
       if (flat_) {
         if (finish.z < 1.) discard;
         ${kind === "record" ? "" : "picture = vec4(.009,.007,.014,.14);"}
@@ -297,7 +302,7 @@ export function webgl(canvas, context) {
       // on the move, a crowd of strands (the needles of a tree) keeps to a number that any chip can turn
       const most = real || !drag ? Infinity : Math.max(12, 16000 / p.matrices.length);
       const drawn = p.strands > 1 ? Math.max(1, Math.round(Math.min(most, p.strands * (real ? real.strands : [0.2, 0.4, 0.8][detail] * (drag ? 0.4 : 1))))) : 1;
-      const formulas = [...p.xyz.map((f) => f.code), p.paint.dependencies.size ? p.paint.code : "solid", p.stuff];
+      const formulas = [...p.xyz.map((f) => f.code), p.paint.dependencies.size ? p.paint.code : "solid", p.stuff, p.holes.length];
       if (mesh && !same(mesh.userData.formulas, formulas)) {
         remove(mesh);
         mesh = null;
@@ -313,6 +318,7 @@ export function webgl(canvas, context) {
           finish: { value: new T.Vector4() },
           feel: { value: new T.Vector2() },
           solid: { value: new T.Vector3() },
+          holes: { value: [] },
           each: { value: 1 },
           strands: { value: 1 },
           thinned: { value: 1 },
@@ -335,6 +341,7 @@ export function webgl(canvas, context) {
       mesh.userData.part = p;
       own.limits.value.set(...p.range);
       own.solid.value.set(...p.rgb);
+      own.holes.value = p.holes.map((h) => new T.Vector4(...h));
       own.finish.value.set(p.rough, p.metal, p.alpha, p.glow);
       own.feel.value.set(p.bump, p.thin);
       own.each.value = count / p.copies;

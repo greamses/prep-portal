@@ -59,6 +59,9 @@ try {
     if (p.endsWith("/firebase-firestore.js"))
       return js("export let collection,doc,getDoc,getDocs,addDoc,setDoc,deleteDoc,query,orderBy,serverTimestamp;");
     // the maths typesetter and its face are part of what is being checked
+    // CDN_DIR: MathJax and gsap from npm, for when jsdelivr does not let this computer in
+    const kept = process.env.CDN_DIR && /jsdelivr/.test(url.host) && (/gsap/.test(url.pathname) ? "gsap.mjs" : /\/mathjax@3[^/]*\/(.+)/.exec(url.pathname)?.[1].replace(/^/, "node_modules/mathjax/"));
+    if (kept) return route.fulfill({ path: process.env.CDN_DIR + "/" + kept, contentType: "text/javascript", headers: { "access-control-allow-origin": "*" } });
     if (/jsdelivr|fonts\.(googleapis|gstatic)/.test(url.host)) return route.continue();
     if (url.host !== "studio.test") return route.abort();
     if (p === "/firebase-init.js") return js("export const auth={}, db={};");
