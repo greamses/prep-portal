@@ -402,15 +402,15 @@ test("the part under the pointer is found where it is touched, on every model", 
 
 test("a cross section is off until it is switched on, and what it shows explains itself", () => {
   assert.equal(cutter(lesson("cone")), undefined);
-  for (const name of ["heart", "eye", "cell", "plant", "tooth", "kidney", "volcano", "earth"]) {
+  for (const name of ["heart", "eye", "cell", "plant", "tooth", "kidney", "lungs", "ear", "gut", "volcano", "earth"]) {
     const doc = lesson(name), k = cutter(doc), shut = prepare(doc);
     assert(k === "c" && !isCut(doc) && !shut.cut, name);
     assert.equal(doc.views.length, doc.steps.length, name);
     assert(shut.labels.some((l) => l.room) && shut.labels.some((l) => !l.room), name);
     doc.vars[k][0] = doc.vars[k][2];
-    const model = prepare(doc), first = doc.nodes[1].id, front = (m) => {
-      const p = patch(m, first); // the part of the outside that faces the reader
-      return point(p.matrices[0], ...sample(p, m.vars, p.range[0], 0.5))[1];
+    const model = prepare(doc), first = (doc.nodes.find((n) => /D\(/.test(n.eq || "")) || doc.nodes[1]).id, front = (m) => {
+      const p = patch(m, first); // how near to the reader the first part that is cut comes, all the way round it
+      return Math.min(...Array.from({ length: 25 }, (_, k) => point(p.matrices[0], ...sample(p, m.vars, p.range[0] + ((p.range[1] - p.range[0]) * k) / 24, 0.5))[1]));
     };
     assert(!model.error && model.cut, model.error);
     if (name !== "eye") assert(front(shut) < -0.3 && front(model) > -0.3 && front(model) < 0.3, name + " is cut");
@@ -428,7 +428,7 @@ test("a model fits the free part of the picture beside a wide panel", () => {
 });
 
 test("a model can be entered: the way in starts at the outside view, and the reader keeps within the walls", () => {
-  for (const name of ["heart", "kidney", "eye", "cell", "plant"]) {
+  for (const name of ["heart", "kidney", "lungs", "ear", "gut", "eye", "cell", "plant"]) {
     const doc = lesson(name), { room, view } = doc, model = prepare(doc), open = (p) => Math.hypot(...within(room, p).map((c, k) => c - p[k])) < 1e-3;
     // at the start the picture is as large as it was, and the same way up
     const was = camera(view, 800, 600), first = roomCamera(wayIn(room, view, 0), view, 800, 600);
@@ -470,6 +470,16 @@ test("the nucleus is a room of its own, reached by its pore only", () => {
     p = { at: inner.middle, yaw: 0, pitch: 0 };
     for (let k = 0; k < 9; k++) p = step(room, p, 0.4);
     assert(far(p.at) < inner.reach + 0.01, name);
+  }
+});
+
+test("every stop of a walk can be reached from the one before it, and names are not used twice", () => {
+  for (const name of ["heart", "kidney", "lungs", "ear", "gut"]) {
+    const doc = lesson(name), labels = prepare(doc).labels, stops = labels.filter((l) => l.stand);
+    assert.equal(new Set(labels.map((l) => l.id)).size, labels.length, name);
+    // the heart has two ways, which meet only outside it
+    if (name !== "heart") for (let k = 1; k < stops.length; k++) assert(route(doc.room, stops[k - 1].stand, stops[k].stand), `${name}: ${stops[k].id}`);
+    assert(!labels.some((l) => /\$/.test(l.about || "")), name + ": the cards do not set maths");
   }
 });
 

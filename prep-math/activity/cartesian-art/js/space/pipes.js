@@ -29,3 +29,8 @@ export function cells(points, wide = 0.13) {
   const w = "Q(i,t)", { place } = curve(points, w), side = (k) => `${wide}sin(${k}i)`;
   return `(${place[0]}+${side("12.9")}+.036V(v)cos(u)cos(i+2t)-.012sin(2pi v)sin(i+2t), ${place[1]}+${side("7.7")}+.036V(v)sin(u), ${place[2]}+${side("4.3")}+.036V(v)cos(u)sin(i+2t)+.012sin(2pi v)cos(i+2t))`;
 }
+/** Passages along f, which goes from 0 to 1, in so many pieces; and all passages of a model that stands `lift` high. */
+export const along = (f, r, pieces, from = 0, to = 1) => Array.from({ length: pieces }, (_, k) => [f(from + (to - from) * k / pieces), f(from + (to - from) * (k + 1) / pieces), r]);
+export const passages = (lift, ways) => ways.map(([a, b, r]) => [...[a, b].map(([x, y, z]) => [x, y, z + lift].map((c) => +c.toFixed(4))), r]); // ends that meet are the same to the last digit
+/** Little balls of radius r along a curve. It needs Q(i,t) too. */
+export const beads = (line, r = 0.012, wide = 0.03) => { const { place } = curve(line, "Q(i,t)"); return `(${place[0]}+${wide}sin(12.9i)+${r}sin(pi v)cos(u), ${place[1]}+${wide}sin(7.7i)+${r}sin(pi v)sin(u), ${place[2]}+${wide}sin(4.3i)+${r}cos(pi v))`; };

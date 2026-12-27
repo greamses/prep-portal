@@ -4,6 +4,7 @@
    part a little nearer to the reader, so that inner things lie on outer ones. C(y,k) is 1 on the cut face
    and 0 elsewhere, for its colours. `cut` names c as the slider
    of the cross section, which is shut until the reader switches it on. Labels with `room: true` wait for that. */
+import { at } from "./pipes.js";
 export const plane = ["S(q) = max(0, min(1, q))", "D(y,k) = max(y, 2.9c-2.9-k)", "C(y,k) = S(1-60(y-2.9c+2.9+k))"];
 const round = ["0", "2pi", "0", "1"];
 export const make = (group) => (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, parent: group, range: round, bump: 0, rough: 0.4, ...more });
@@ -273,3 +274,5 @@ export function earth() {
     ],
   };
 }
+/** A stop on the walk through a model, named only for a reader who is inside: what it is, where, and where they stand. */
+export const stops = (group, stage) => (id, text, spot, stand, about) => ({ ...labelled(group)(id, text, stage, at(spot), 50, -46, 3, about), stand: at(stand), room: "only" });

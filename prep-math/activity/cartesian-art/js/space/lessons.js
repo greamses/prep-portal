@@ -7,6 +7,9 @@ import { balloon, clownfish, cupcake, lamp, parasol } from "./carnival.js";
 import { eye } from "./eye.js";
 import { heart } from "./heart.js";
 import { kidney } from "./kidney.js";
+import { lungs } from "./lungs.js";
+import { ear } from "./ear.js";
+import { gut } from "./gut.js";
 import { cell, plant, tooth, volcano, earth } from "./cutaways.js";
 import { carousel, danfo, gumballs, planets, xylophone } from "./playthings.js";
 import { chameleon, ferris, fruit, macaw, tops } from "./fairground.js";
@@ -108,7 +111,7 @@ function freePlot() {
     ],
   };
 }
-export const lessons = { cone: starter, tree: fir, real: realistic, flower, rose, butterfly, shell, pineapple, drum, watch, peacock, jellyfish, balloon, cupcake, clownfish, lamp, parasol, ferris, macaw, chameleon, fruit, tops, danfo, carousel, gumballs, xylophone, planets, heart, eye, cell, plant, tooth, kidney, volcano, earth, free: freePlot };
+export const lessons = { cone: starter, tree: fir, real: realistic, flower, rose, butterfly, shell, pineapple, drum, watch, peacock, jellyfish, balloon, cupcake, clownfish, lamp, parasol, ferris, macaw, chameleon, fruit, tops, danfo, carousel, gumballs, xylophone, planets, heart, eye, cell, plant, tooth, kidney, lungs, ear, gut, volcano, earth, free: freePlot };
 export function lesson(name) {
   const doc = lessons[name]();
   doc.step = doc.steps.length - 1;
