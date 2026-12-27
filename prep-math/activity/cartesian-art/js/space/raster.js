@@ -53,7 +53,7 @@ export function rasterizer() {
     depth.fill(-Infinity);
     // Fold the camera into the pose once per copy. Reuse transformed vertices
     // across copies so rotating a tree does not allocate thousands of arrays.
-    const axis = (v, k, offset) => [v[0] * k, v[1] * k, v[2] * k, offset - cam.z * v[2] * k];
+    const axis = (v, k, offset) => [v[0] * k, v[1] * k, v[2] * k, offset - (cam.x * v[0] + cam.y * v[1] + cam.z * v[2]) * k];
     const s = cam.scale * ratio;
     const projection = [...axis(cam.right, s, w / 2), ...axis(cam.up, -s, h / 2), ...axis(cam.eye, s, 0)];
     const lines = (drag ? [8, 12, 20] : [16, 24, 36])[detail];

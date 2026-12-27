@@ -883,7 +883,7 @@ async function init(start) {
   function setStep(i) {
     doc.step = i;
     const to = doc.views?.[i];
-    if (to) Object.assign(doc.view, { size: to[0], z: to[1], yaw: to[2], pitch: 3, zoom: 1 });
+    if (to) Object.assign(doc.view, { size: to[0], z: to[1], yaw: to[2], pitch: 3, zoom: 1, x: 0, y: 0, rise: 0 });
     arrive();
   }
 
@@ -1049,7 +1049,7 @@ async function init(start) {
     setTip(b, on ? "Unfold the panel" : "Fold the panel");
     recentre();
   };
-  get("#space-home").onclick = () => { Object.assign(doc.view, lesson(current).view); update(); };
+  get("#space-home").onclick = () => { Object.assign(doc.view, { x: 0, y: 0, rise: 0 }, lesson(current).view); update(); };
   let filmIt;
   get("#space-video").onclick = async () => {
     stopPlay();

@@ -202,6 +202,8 @@ export function createModel() {
 }
 
 // The projection is shared by the graph paper, Three camera and Canvas rasterizer.
+/* `z` is the middle of the model. x, y and rise say how far from there the reader looks: all 0 until
+   something is zoomed in on, so a view saved before they existed is the same view. */
 export function camera(view, width, height) {
   const a = view.yaw * rad,
     b = view.pitch * rad;
@@ -210,10 +212,10 @@ export function camera(view, width, height) {
     p = Math.cos(b),
     q = Math.sin(b);
   const scale = (Math.min(width, height) * view.zoom) / view.size;
-  return { width, height, scale, size: view.size, right: [c, s, 0], up: [-s * q, c * q, p], eye: [s * p, -c * p, q], z: view.z };
+  return { width, height, scale, size: view.size, right: [c, s, 0], up: [-s * q, c * q, p], eye: [s * p, -c * p, q], x: view.x || 0, y: view.y || 0, z: view.z + (view.rise || 0), middle: view.z };
 }
 export function project(cam, x, y, z) {
-  const dot = (v) => v[0] * x + v[1] * y + v[2] * (z - cam.z);
+  const dot = (v) => v[0] * (x - cam.x) + v[1] * (y - cam.y) + v[2] * (z - cam.z);
   return [cam.width / 2 + cam.scale * dot(cam.right), cam.height / 2 - cam.scale * dot(cam.up), dot(cam.eye)];
 }
 

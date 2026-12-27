@@ -172,6 +172,8 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 
 /* making a video */
 #ca-space .space-video { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; overflow: auto; background: var(--surface-primary); color: var(--ink); }
+#ca-space .space-video { --film-row: #efecf2; --film-now: #d6e6f8; --film-quiet: #8d8478; }
+[data-theme="dark"] #ca-space .space-video { --film-row: #2f2d33; --film-now: #24384f; --film-quiet: #a39a8e; }
 #ca-space .space-video [hidden], #ca-space .space-video[hidden] { display: none; }
 #ca-space .space-video > header { display: flex; align-items: center; justify-content: space-between; padding: 12px 20px; box-shadow: var(--shadow-sm); }
 #ca-space .space-video:focus { outline: none; }

@@ -2,9 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { language } from "../prep-math/activity/cartesian-art/js/space/math.js";
-import { createModel, camera, fineness, MOST, point, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
+import { createModel, camera, fineness, MOST, point, project, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
 import { lesson, lessons } from "../prep-math/activity/cartesian-art/js/space/lessons.js";
 import { rasterizer } from "../prep-math/activity/cartesian-art/js/space/raster.js";
+import { pick } from "../prep-math/activity/cartesian-art/js/space/pick.js";
 import { mp4 } from "../prep-math/activity/cartesian-art/js/space/mp4.js";
 
 const prepare = createModel();
@@ -357,5 +358,34 @@ test("pictures and sound lie in the video file where its index says", async () =
     const o = at("stco"), starts = runs.map((_, i) => file.readUInt32BE(o + 4 + 4 * i));
     const read = runs.flatMap((n, i) => Array.from({ length: n }, (_, k) => file[starts[i] + k * size]));
     assert.deepEqual(read, Array.from({ length: size === 2 ? 45 : 65 }, (_, i) => first + i));
+  }
+});
+
+test("a view may look away from the middle, and one saved before that is the same view", () => {
+  const old = camera({ size: 6, z: 1.5, yaw: 30, pitch: 20, zoom: 2 }, 800, 600);
+  near(project(old, 0, 0, 1.5), [400, 300, 0]);
+  const moved = camera({ size: 6, z: 1.5, yaw: 30, pitch: 20, zoom: 2, x: 1, y: -2, rise: 0.5 }, 800, 600);
+  near(project(moved, 1, -2, 2), [400, 300, 0]); // the place looked at is the middle of the picture
+  assert.equal(moved.middle, old.middle); // and the light stays with the model
+});
+
+test("the part under the pointer is found where it is touched, on every model", () => {
+  for (const name of Object.keys(lessons)) {
+    const doc = lesson(name);
+    doc.step = doc.steps.length - 1;
+    const model = prepare(doc), cam = camera(doc.view, 900, 700);
+    assert.equal(pick(model, cam, -5000, -5000), null, name);
+    let hits = 0;
+    for (const p of model.patches.filter((q) => q.visible && q.strands === 1 && q.alpha === 1).slice(0, 4)) {
+      // aim at a point known to be on a part; something else may stand in front of it
+      const [x, y] = project(cam, ...point(p.matrices[0], ...sample(p, model.vars, p.range[0] + 0.37 * (p.range[1] - p.range[0]), p.range[2] + 0.44 * (p.range[3] - p.range[2]))));
+      const hit = pick(model, cam, x, y);
+      if (!hit) continue;
+      hits++;
+      const [px, py, depth] = project(cam, ...hit.at);
+      assert(Math.hypot(px - x, py - y) < 0.01 && Math.abs(depth - hit.depth) < 1e-6, name);
+      assert(patch(model, hit.id).visible);
+    }
+    assert(hits, name + ": nothing found");
   }
 });

@@ -455,12 +455,12 @@ export function webgl(canvas, context) {
   /** The sun does not move with the reader, so its picture is kept while the model only turns. */
   function sunlight(model, cam, t, drag, side) {
     const span = 1.7 * cam.size;
-    const key = [span, cam.z, t].join();
+    const key = [span, cam.middle, t].join();
     if (sunFor.model === model && sunFor.key === key && (drag || sunFor.side >= side && !sunFor.rough)) return;
     sunFor = { model, key, side, rough: drag };
     sunPicture = depthPicture(sunPicture, side, side);
     uniforms.sunWay.value.copy(lampWay);
-    aim(lampWay, span, cam.z, uniforms.sunMatrix.value);
+    aim(lampWay, span, cam.middle, uniforms.sunMatrix.value);
     uniforms.sunSpan.value.set(span, FAR);
     uniforms.slack.value = Math.max(0.011, (drag ? 5 : 2.5) * (span / side));
     take(sunPicture, sunCamera, "depth");
@@ -478,6 +478,7 @@ export function webgl(canvas, context) {
     return new T.WebGLRenderTarget(w, h, { type: T.HalfFloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
   }
 
+  const aimed = new T.Vector3();
   function look(cam, dx = 0, dy = 0) {
     const w = cam.width / cam.scale, h = cam.height / cam.scale;
     eye.set(...cam.eye);
@@ -486,9 +487,9 @@ export function webgl(canvas, context) {
     camera.top = h * (dy + 0.5);
     camera.bottom = h * (dy - 0.5);
     camera.position.copy(eye).multiplyScalar(FAR / 2);
-    camera.position.z += cam.z;
+    camera.position.add(aimed.set(cam.x, cam.y, cam.z));
     camera.up.set(...cam.up);
-    camera.lookAt(0, 0, cam.z);
+    camera.lookAt(aimed);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
   }
@@ -538,13 +539,13 @@ export function webgl(canvas, context) {
     const way = uniforms.sunWay.value.copy(lampWay).addScaledVector(lampSide, out * Math.cos(turn)).addScaledVector(lampUp, out * Math.sin(turn)).normalize();
     sunFor = {}; // the sun's own picture is used up here
     sunPicture = depthPicture(sunPicture, side, side);
-    aim(way, span, cam.z, uniforms.sunMatrix.value);
+    aim(way, span, cam.middle, uniforms.sunMatrix.value);
     uniforms.slack.value = Math.max(0.011, 2.5 * (span / side));
     take(sunPicture, sunCamera, "depth");
     const z = 1 - 1.35 * spread(k, 5), flat = Math.sqrt(Math.max(0, 1 - z * z)), round = 2 * Math.PI * spread(k, 7);
     uniforms.skyWay.value.set(flat * Math.cos(round), flat * Math.sin(round), z);
     soft = depthPicture(soft, side / 2, side / 2);
-    aim(uniforms.skyWay.value, span, cam.z, uniforms.skyMatrix.value);
+    aim(uniforms.skyWay.value, span, cam.middle, uniforms.skyMatrix.value);
     take(soft, sunCamera, "depth");
     look(cam, (spread(k, 2) - 0.5) / w, (spread(k, 3) - 0.5) / h);
     sheet.material = twice;

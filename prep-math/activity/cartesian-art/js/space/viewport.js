@@ -1,5 +1,6 @@
 import { camera, project } from "./model.js";
 import { labelLayer } from "./labels.js";
+import { pick } from "./pick.js";
 import { ICON } from "../graph-panel.js";
 import { setTip } from "/utils/components/tooltip.js";
 
@@ -33,7 +34,8 @@ function graphPaper(canvas, cam, on, numbers, ratio = Math.min(2, devicePixelRat
   g.lineCap = "round";
   const span = Math.min(cam.width, cam.height) / cam.scale;
   const step = nice(span / 9);
-  const size = Math.max(2, Math.round((0.5 * span) / step)) * step;
+  // wide enough to lie under the place looked at, however far from the middle that is
+  const size = Math.max(2, Math.min(150, Math.round((0.5 * span + Math.max(Math.abs(cam.x), Math.abs(cam.y))) / step))) * step;
   for (let k = -size; k <= size + step / 2; k += step) {
     line(at(k, -size, 0), at(k, size, 0), 0.11, 1);
     line(at(-size, k, 0), at(size, k, 0), 0.11, 1);
@@ -247,14 +249,58 @@ export async function viewport(root, start, save, labelEvents) {
     request();
   }
   function turn(dx, dy) {
-    doc.view.yaw -= dx * 0.45;
-    doc.view.pitch = Math.max(-89, Math.min(89, doc.view.pitch + dy * 0.4));
+    const calm = 1 / Math.sqrt(Math.max(1, doc.view.zoom)); // close up, a drag turns it less
+    doc.view.yaw -= dx * 0.45 * calm;
+    doc.view.pitch = Math.max(-89, Math.min(89, doc.view.pitch + dy * 0.4 * calm));
     motion();
   }
-  function zoom(factor) {
-    doc.view.zoom = Math.max(0.2, Math.min(10, doc.view.zoom * factor));
+  /** Zoom towards the part at (x, y) of the picture. It stays under the pointer, and it becomes what the
+      model turns around. Zooming out again leads back to the middle. */
+  const held = { until: 0, x: 0, y: 0, at: null };
+  function zoom(factor, x, y) {
+    const v = doc.view, was = v.zoom, now = Math.max(0.2, Math.min(10, was * factor));
+    cancelAnimationFrame(homing);
+    if (now === was) return;
+    if (now > was && x !== undefined && model) {
+      const fresh = performance.now();
+      if (fresh > held.until || Math.hypot(x - held.x, y - held.y) > 12) {
+        const cam = camera(v, view.clientWidth, view.clientHeight), hit = pick(model, cam, x, y, time);
+        const right = (x - cam.width / 2) / cam.scale, up = (cam.height / 2 - y) / cam.scale;
+        // a painted sky or sea far behind is not what the reader points at
+        const near = hit && Math.hypot(hit.at[0], hit.at[1], hit.at[2] - v.z) < 0.8 * v.size;
+        Object.assign(held, { x, y, at: near ? hit.at : [cam.x, cam.y, cam.z].map((c, k) => c + right * cam.right[k] + up * cam.up[k]) });
+      }
+      held.until = fresh + 400;
+      const k = was / now, [px, py, pz] = held.at;
+      v.x = px + ((v.x || 0) - px) * k;
+      v.y = py + ((v.y || 0) - py) * k;
+      v.rise = pz - v.z + ((v.rise || 0) - pz + v.z) * k;
+    } else if (now < was) {
+      const k = was > 1 ? Math.max(0, (now - 1) / (was - 1)) : 0;
+      for (const key of ["x", "y", "rise"]) v[key] = (v[key] || 0) * k;
+      held.until = 0;
+    }
+    v.zoom = now;
     motion();
   }
+  /** Back to the whole model, seen from the same side. */
+  let homing = 0;
+  function whole() {
+    const v = doc.view, from = { zoom: v.zoom, x: v.x || 0, y: v.y || 0, rise: v.rise || 0 }, begun = performance.now();
+    cancelAnimationFrame(homing);
+    const long = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 350;
+    const step = () => {
+      if (doc.view !== v) return;
+      const p = Math.min(1, (performance.now() - begun) / long), k = (1 - p) ** 3;
+      for (const key of ["x", "y", "rise"]) v[key] = from[key] * k;
+      v.zoom = 1 + (from.zoom - 1) * k;
+      motion();
+      if (p < 1) homing = requestAnimationFrame(step);
+    };
+    step();
+  }
+  const spot = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  let tapped = 0, tap = { x: 0, y: 0 };
   const distance = () => {
     const [a, b] = [...pointers.values()];
     return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
@@ -263,19 +309,28 @@ export async function viewport(root, start, save, labelEvents) {
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, e);
     canvas.focus({ preventScroll: true });
+    // a second press or tap at the same place, soon after the first
+    const again = e.timeStamp - tapped < 350 && Math.hypot(e.x - tap.x, e.y - tap.y) < 24 && pointers.size === 1;
+    tapped = again || pointers.size > 1 || e.button ? 0 : e.timeStamp;
+    tap = e;
+    if (again) whole();
   };
   canvas.onpointermove = (e) => {
     const prev = pointers.get(e.pointerId);
     if (!prev) return;
     const d = pointers.size === 2 ? distance() : 0;
     pointers.set(e.pointerId, e);
-    if (d) zoom(distance() / d);
+    if (d) {
+      const [a, b] = [...pointers.values()].map(spot);
+      zoom(distance() / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      tapped = 0;
+    }
     else turn(e.x - prev.x, e.y - prev.y);
   };
   canvas.onlostpointercapture = (e) => pointers.delete(e.pointerId);
   canvas.onwheel = (e) => {
     e.preventDefault();
-    zoom(Math.exp(-e.deltaY * 0.0015));
+    zoom(Math.exp(-e.deltaY * 0.0015), ...spot(e));
   };
   canvas.onkeydown = (e) => {
     const keys = { ArrowLeft: [25, 0], ArrowRight: [-25, 0], ArrowUp: [0, 20], ArrowDown: [0, -20] };
