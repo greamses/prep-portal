@@ -193,7 +193,7 @@ export async function viewport(root, start, save, labelEvents) {
     const w = view.clientWidth,
       h = view.clientHeight;
     if (!w || !h) return;
-    const cam = camera(doc.view, w, h);
+    const cam = camera(doc.view, w, h, 2 * stage.clientWidth - w);
     const key = JSON.stringify([cam, axes, document.documentElement.dataset.theme, fonts]);
     if (key !== gridKey) {
       graphPaper(get(".space-paper"), cam, axes > 0, axes > 1);
@@ -240,6 +240,7 @@ export async function viewport(root, start, save, labelEvents) {
   }
   function motion() {
     drag = true;
+    labelEvents.onLook?.();
     clearTimeout(settle);
     settle = setTimeout(() => {
       drag = false;
@@ -264,7 +265,7 @@ export async function viewport(root, start, save, labelEvents) {
     if (now > was && x !== undefined && model) {
       const fresh = performance.now();
       if (fresh > held.until || Math.hypot(x - held.x, y - held.y) > 12) {
-        const cam = camera(v, view.clientWidth, view.clientHeight), hit = pick(model, cam, x, y, time);
+        const cam = camera(v, view.clientWidth, view.clientHeight, 2 * stage.clientWidth - view.clientWidth), hit = pick(model, cam, x, y, time);
         const right = (x - cam.width / 2) / cam.scale, up = (cam.height / 2 - y) / cam.scale;
         // a painted sky or sea far behind is not what the reader points at
         const near = hit && Math.hypot(hit.at[0], hit.at[1], hit.at[2] - v.z) < 0.8 * v.size;
@@ -283,22 +284,24 @@ export async function viewport(root, start, save, labelEvents) {
     v.zoom = now;
     motion();
   }
-  /** Back to the whole model, seen from the same side. */
+  /** Travel to another view: any of zoom, x, y, rise, yaw and pitch. */
   let homing = 0;
-  function whole() {
-    const v = doc.view, from = { zoom: v.zoom, x: v.x || 0, y: v.y || 0, rise: v.rise || 0 }, begun = performance.now();
+  function travel(to, time) {
+    const v = doc.view, from = Object.fromEntries(Object.keys(to).map((k) => [k, v[k] || 0])), begun = performance.now();
+    if ("yaw" in to) from.yaw = to.yaw + ((((from.yaw - to.yaw) % 360) + 540) % 360) - 180; // the short way round
     cancelAnimationFrame(homing);
-    const long = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 350;
+    const long = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : time;
     const step = () => {
       if (doc.view !== v) return;
       const p = Math.min(1, (performance.now() - begun) / long), k = (1 - p) ** 3;
-      for (const key of ["x", "y", "rise"]) v[key] = from[key] * k;
-      v.zoom = 1 + (from.zoom - 1) * k;
+      for (const key of Object.keys(to)) v[key] = to[key] + (from[key] - to[key]) * k;
       motion();
       if (p < 1) homing = requestAnimationFrame(step);
     };
     step();
   }
+  /** Back to the whole model, seen from the same side. */
+  const whole = () => travel({ zoom: 1, x: 0, y: 0, rise: 0 }, 350);
   const spot = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   let tapped = 0, tap = { x: 0, y: 0 };
   const distance = () => {
@@ -308,6 +311,7 @@ export async function viewport(root, start, save, labelEvents) {
   canvas.onpointerdown = (e) => {
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, e);
+    cancelAnimationFrame(homing);
     canvas.focus({ preventScroll: true });
     // a second press or tap at the same place, soon after the first
     const again = e.timeStamp - tapped < 350 && Math.hypot(e.x - tap.x, e.y - tap.y) < 24 && pointers.size === 1;
@@ -428,6 +432,11 @@ export async function viewport(root, start, save, labelEvents) {
       if (!model.timed) animate(false);
       request();
     },
+    /** Go and look at a point of the model, from [yaw, pitch] when that is given. */
+    visit([x, y, z], zoom, from) {
+      travel({ x, y, rise: z - doc.view.z, zoom, ...(from ? { yaw: from[0], pitch: from[1] } : {}) }, 900);
+    },
+    whole,
     pause() {
       active = false;
       pointers.clear();

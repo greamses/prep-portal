@@ -95,7 +95,7 @@ export function sanitize(input, relations = false) {
 }
 
 /** `calls`: a letter before a bracket may be a function's name, so W(v)/2 is W(v) over 2 and
-    never W times v/2. */
+    never W times v/2; and 1/G(v) is 1 over G(v), a capital letter being a function there. */
 export function createEditor({ relations = false, calls = false } = {}) {
   let root = block();
   let caret = { block: root, i: 0 };
@@ -472,7 +472,7 @@ export function createEditor({ relations = false, calls = false } = {}) {
         if (e < 0) return { items: [], next: i };
         items = sub(s.slice(k + 1, e));
         k = e + 1;
-      } else if ((call = CALL.exec(s.slice(k))) && closeAt(s, k + call[0].length - 1) > 0) {
+      } else if ((call = CALL.exec(s.slice(k)) || (calls && /^[A-Z]\(/.exec(s.slice(k)))) && closeAt(s, k + call[0].length - 1) > 0) {
         // 1/sqrt(n) and x/sin(x): the whole call stands below the line, not its first letter
         const e = closeAt(s, k + call[0].length - 1);
         items = sub(s.slice(k, e + 1));

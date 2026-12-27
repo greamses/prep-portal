@@ -1,6 +1,6 @@
 # Make a video: the butterfly look, both shapes, and close-ups
 
-**Status: parts 1, 2, 3.1 and 3.4 are built. 3.2 (seeing inside) and 3.3 (finer drawing up close) are not started.**
+**Status: parts 1, 2, 3.1, 3.2 and 3.4 are built. 3.3 (finer drawing up close) is not started.**
 
 - **The look.** "Build it" now has the numbered list, five rows tall and nine wide, set out again for each shape. The list scrolls, a long equation slides while it is typed, and **no equation is left out**: Real Santa's film shows all 99 of its rows. A finished row's part fades in over 4 frames. A slider's row runs its number while the model moves.
 - **Rows.** A function is shown just before the first part that uses it, a mirror or a repeat of a group has its own row, and an equation used twice is typed once. The butterfly comes to 23 rows, not 25, for that reason.
@@ -9,3 +9,5 @@
 - **Both shapes.** "Tall and wide" makes two files from one press, with the shape in each name and the same music.
 - **The camera.** `camera()` takes `x`, `y` and `rise`, all 0 by default (`rise` is added to `z`, which stays the middle of the model, so the sunlight does not move with the reader). The wheel or a pinch goes to the part under the pointer, dragging turns around it, more gently close up, and a double-click or double-tap goes back. `pick.js` finds the part from its equations, so it also works without WebGL.
 - **Close-up.** Zoom in on something, open "Make a video", and "Close-up" is there: from the whole model into that place, 2 s with the part's name and equation, and back.
+- **Seeing inside.** The human eye (`js/space/eye.js`) opens as the reader zooms in, and closes on the way out. Any model can do it: `follow: { c: { zoom: [1.05, 1.6], shut: [1, 0, 0] } }` ties the slider `c` to the zoom (`shut` is the side from which it stays closed), and films follow it too. A fourth number in `views` is the zoom of a step.
+- **Looking around.** A label with `about` (words to read), `near` (zoom) and `from` ([yaw, pitch]) takes the reader to its place when it is tapped, with arrows to the next one.

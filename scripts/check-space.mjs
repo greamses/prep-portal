@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { language } from "../prep-math/activity/cartesian-art/js/space/math.js";
-import { createModel, camera, fineness, MOST, point, project, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
+import { createModel, camera, fineness, followed, MOST, point, project, sample } from "../prep-math/activity/cartesian-art/js/space/model.js";
 import { lesson, lessons } from "../prep-math/activity/cartesian-art/js/space/lessons.js";
 import { rasterizer } from "../prep-math/activity/cartesian-art/js/space/raster.js";
 import { pick } from "../prep-math/activity/cartesian-art/js/space/pick.js";
@@ -326,7 +326,9 @@ test("a function over a number keeps its bracket: W(v)/2 is never W times v/2", 
   assert.equal(kinds("W(v)/2", true), "frac");
   assert.equal(kinds("max(0,cos(u))/(1+v)", true), "frac");
   assert.equal(kinds("(a+b)/(c)", true), "frac");
+  assert.equal(kinds("sin(G(p,q))/G(p,q)", true), "frac");
   assert.equal(kinds("x(a)/(b)", false), "x frac"); // Algebra Moves, as it was
+  assert.equal(kinds("a/G(b)", false), "frac br");
 });
 
 test("the music fits the video, whatever the dice say", async () => {
@@ -388,4 +390,23 @@ test("the part under the pointer is found where it is touched, on every model", 
     }
     assert(hits, name + ": nothing found");
   }
+});
+
+test("the eye opens as the reader comes nearer, stays whole from the front, and every label has a place", () => {
+  const doc = lesson("eye"), open = (view) => followed(doc, { ...doc.view, ...view }).c[0];
+  assert.equal(open({}), 0);
+  assert.equal(open({ zoom: 2 }), 180);
+  assert(open({ zoom: 1.3 }) > 20 && open({ zoom: 1.3 }) < 160);
+  assert.equal(open({ zoom: 2.4, yaw: 74, pitch: 8 }), 0);
+  assert.equal(followed(lesson("cone")).r[0], lesson("cone").vars.r[0]); // other models are left alone
+  doc.vars.c[0] = 180;
+  const model = prepare(doc);
+  assert(!model.error, model.error);
+  for (const l of model.labels) assert(l.about && Math.hypot(l.at[0], l.at[1], l.at[2] - 2.4) < 3.2, l.text);
+});
+
+test("a model fits the free part of the picture beside a wide panel", () => {
+  const view = lesson("eye").view;
+  assert.equal(camera(view, 1200, 700).scale, camera(view, 1200, 700, 900).scale);
+  assert.equal(camera(view, 1200, 700, 350).scale * view.size, 350);
 });

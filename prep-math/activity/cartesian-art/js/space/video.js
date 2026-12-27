@@ -2,7 +2,7 @@
    its own moment and drawn at full size, then handed to the browser's video encoder. A slow machine
    takes longer, and its video is just as smooth. Loaded when its button is first pressed. */
 import { mp4 } from "./mp4.js";
-import { camera } from "./model.js";
+import { camera, followed } from "./model.js";
 import { ENDING, drawCaption, drawRow, planFilm, setLine, swing } from "./film.js";
 import { pick } from "./pick.js";
 import { compose, library, perform, squeeze } from "./orchestra.js";
@@ -47,7 +47,8 @@ export function moment(doc, move, s, seconds = 10) {
     // from the whole model into the place the reader has zoomed in on, a while there, and back
     const hold = Math.min(0.5, 2 / seconds), way = (1 - hold) / 2, ease = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
     const near = ease(s / way) * (1 - ease((s - way - hold) / way)), zoom = view.zoom ** near, away = (1 / zoom - 1) / (1 / view.zoom - 1); // the place grows evenly, without sliding off
-    return { view: { ...view, zoom, x: (view.x || 0) * away, y: (view.y || 0) * away, rise: (view.rise || 0) * away, yaw: view.yaw + 12 * Math.sin(2 * Math.PI * s) }, step: doc.step, vars: doc.vars, near };
+    const seen = { ...view, zoom, x: (view.x || 0) * away, y: (view.y || 0) * away, rise: (view.rise || 0) * away, yaw: view.yaw + 12 * Math.sin(2 * Math.PI * s) };
+    return { view: seen, step: doc.step, vars: followed(doc, seen), near };
   }
   if (move.startsWith("slide:")) {
     const letter = move.slice(6);

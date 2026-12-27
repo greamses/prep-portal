@@ -2,7 +2,7 @@
    built from the same rows, dots, sliders and typeset fields: the plane gains an axis, the
    learner does not learn a second tool. */
 import { expandable } from "../dock-size.js";
-import { createModel, defaults, labelDefaults, sample } from "./model.js";
+import { createModel, defaults, followed, labelDefaults, sample } from "./model.js";
 import { cone, lesson } from "./lessons.js";
 import { sliderNames } from "./math.js";
 import { viewport } from "./viewport.js";
@@ -24,9 +24,9 @@ import { isAdminUser } from "../puzzles.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
-const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", rose: "Rose", butterfly: "Butterfly", shell: "Seashell", pineapple: "Pineapple", drum: "Talking drum", watch: "Pocket watch", peacock: "Peacock", jellyfish: "Jellyfish", balloon: "Hot-air balloon", cupcake: "Cupcake", clownfish: "Clownfish", lamp: "Glass lamp", parasol: "Ankara parasol", ferris: "Ferris wheel", macaw: "Macaw", chameleon: "Chameleon", fruit: "Bowl of fruit", tops: "Spinning tops", danfo: "Danfo bus", carousel: "Merry-go-round", gumballs: "Gumball machine", xylophone: "Xylophone", planets: "Planets", free: "My graph" };
+const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", rose: "Rose", butterfly: "Butterfly", shell: "Seashell", pineapple: "Pineapple", drum: "Talking drum", watch: "Pocket watch", peacock: "Peacock", jellyfish: "Jellyfish", balloon: "Hot-air balloon", cupcake: "Cupcake", clownfish: "Clownfish", lamp: "Glass lamp", parasol: "Ankara parasol", ferris: "Ferris wheel", macaw: "Macaw", chameleon: "Chameleon", fruit: "Bowl of fruit", tops: "Spinning tops", danfo: "Danfo bus", carousel: "Merry-go-round", gumballs: "Gumball machine", xylophone: "Xylophone", planets: "Planets", eye: "Human eye", free: "My graph" };
 // How the gallery hangs them, the richest first. The steps are written here because counting them means building every model.
-const WALL = [["real", "hard", "9 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["carousel", "hard", "6 steps"], ["planets", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["danfo", "medium", "5 steps"], ["gumballs", "medium", "6 steps"], ["xylophone", "medium", "5 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
+const WALL = [["real", "hard", "9 steps"], ["eye", "hard", "6 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["carousel", "hard", "6 steps"], ["planets", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["danfo", "medium", "5 steps"], ["gumballs", "medium", "6 steps"], ["xylophone", "medium", "5 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
 const pictureOf = (k) => new URL(`../../img/${k}.webp`, import.meta.url).pathname;
 const SLIDER_WORDS = {
   ferris: { a: "Turn", h: "Colour" },
@@ -39,6 +39,7 @@ const SLIDER_WORDS = {
   gumballs: { h: "Colour", c: "Handle" },
   xylophone: { h: "Colour", b: "Bars a second" },
   planets: { h: "Paths", s: "Speed" },
+  eye: { c: "Open", p: "Pupil", f: "Lens", h: "Iris colour" },
   balloon: { s: "Twist", h: "Colour" },
   cupcake: { h: "Flavour", n: "Pleats" },
   clownfish: { h: "Anemone", b: "Bend" },
@@ -267,10 +268,48 @@ async function init(start) {
   }
 
   viewer = await viewport(root, start, save, {
-    onPick(id) { panes.clear(); panes.set(id, "label"); draw(); row(id)?.scrollIntoView({ block: "nearest" }); },
+    onLook: () => follow(),
+    onPick(id) { if (findLabel(id)?.about) return tell(id); panes.clear(); panes.set(id, "label"); draw(); row(id)?.scrollIntoView({ block: "nearest" }); },
     onMove(id, dx, dy) { Object.assign(findLabel(id), { dx, dy }); update(); },
   });
   const find = (id) => doc.nodes.find((n) => n.id === id);
+  /** Sliders that go with the view, such as the one that opens the eye as the reader comes nearer. */
+  function follow() {
+    if (!doc?.follow) return;
+    const now = followed(doc);
+    let moved = false;
+    for (const k of Object.keys(doc.follow)) if (doc.vars[k] && !playing.has(k) && now[k][0] !== doc.vars[k][0]) {
+      doc.vars[k][0] = now[k][0];
+      list.querySelector(`[data-param="${k}"]`)?.paint();
+      moved = true;
+    }
+    if (moved) update(false);
+  }
+
+  /* ── looking around: a label that has something to tell takes the reader there ── */
+  const card = node(`<aside class="space-about" hidden aria-live="polite">
+    <div><h3></h3>${glyph("prev", "The one before", 'data-to="-1"')}${glyph("next", "The next one", 'data-to="1"')}${glyph("close", "Back to the whole model", 'data-to="0"')}</div>
+    <p></p></aside>`);
+  root.append(card);
+  let told = "";
+  const stops = () => (doc.labels || []).filter((l) => l.about && !l.hidden && (l.stage || 0) <= doc.step);
+  function tell(id) {
+    const l = findLabel(id), at = model.labels.find((x) => x.id === id)?.at;
+    if (!l || !at) return;
+    told = id;
+    card.querySelector("h3").textContent = l.text;
+    card.querySelector("p").textContent = l.about;
+    card.hidden = false;
+    viewer.visit(at, l.near || 2, l.from);
+  }
+  function hushCard() { card.hidden = true; told = ""; }
+  card.onclick = (e) => {
+    const by = e.target.closest("[data-to]")?.dataset.to;
+    if (by === undefined) return;
+    if (by === "0") { hushCard(); viewer.whole(); return; }
+    const all = stops(), n = all.findIndex((l) => l.id === told);
+    if (all.length) tell(all[(n + Number(by) + all.length) % all.length].id);
+  };
   const findLabel = (id) => (doc.labels || []).find((l) => l.id === id);
   const row = (id) => [...list.querySelectorAll("[data-node]")].find((el) => el.dataset.node === id);
   const fnLines = () => (doc.functions ? doc.functions.split("\n") : []);
@@ -821,7 +860,7 @@ async function init(start) {
     body.scrollTop = 0;
   }
   function select(name) {
-    current = name;
+    current = name; hushCard();
     doc = docs[name] ||= structuredClone(valid[name] || lesson(name));
     if (valid[name] && prepare(doc).error) viewer.set(prepare(valid[name]), valid[name], "");
     arrive();
@@ -884,7 +923,9 @@ async function init(start) {
   function setStep(i) {
     doc.step = i;
     const to = doc.views?.[i];
-    if (to) Object.assign(doc.view, { size: to[0], z: to[1], yaw: to[2], pitch: 3, zoom: 1, x: 0, y: 0, rise: 0 });
+    if (to) Object.assign(doc.view, { size: to[0], z: to[1], yaw: to[2], pitch: 3, zoom: to[3] || 1, x: 0, y: 0, rise: 0 });
+    hushCard();
+    follow();
     arrive();
   }
 
@@ -1051,7 +1092,7 @@ async function init(start) {
     setTip(b, on ? "Unfold the panel" : "Fold the panel");
     recentre();
   };
-  get("#space-home").onclick = () => { Object.assign(doc.view, { x: 0, y: 0, rise: 0 }, lesson(current).view); update(); };
+  get("#space-home").onclick = () => { Object.assign(doc.view, { x: 0, y: 0, rise: 0 }, lesson(current).view); hushCard(); follow(); update(); };
   let filmIt;
   get("#space-video").onclick = async () => {
     stopPlay();

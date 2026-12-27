@@ -111,7 +111,7 @@ export function labelLayer(view, { onPick, onMove }) {
       el.style.setProperty("--c", l.color);
       const at = project(cam, ...l.at);
       // while the model is turning the last answer stands; it is asked again when it rests
-      if (settled) item.hiddenBehind = !!l.behind && covered(triangles, cam, at, 0.04 * (Math.min(cam.width, cam.height) / cam.scale));
+      if (settled) item.hiddenBehind = !!l.behind && covered(triangles, cam, at, 0.04 * (cam.fit / cam.scale));
       for (const part of [el, line, dot]) part.style.display = item.hiddenBehind ? "none" : "";
       if (item.hiddenBehind) continue;
       const w = el.offsetWidth, h = el.offsetHeight;

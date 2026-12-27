@@ -203,16 +203,31 @@ export function createModel() {
 
 // The projection is shared by the graph paper, Three camera and Canvas rasterizer.
 /* `z` is the middle of the model. x, y and rise say how far from there the reader looks: all 0 until
-   something is zoomed in on, so a view saved before they existed is the same view. */
-export function camera(view, width, height) {
+   something is zoomed in on, so a view saved before they existed is the same view. `free` is the width that
+   nothing covers: the model fits into it. */
+export function camera(view, width, height, free = width) {
   const a = view.yaw * rad,
     b = view.pitch * rad;
   const c = Math.cos(a),
     s = Math.sin(a),
     p = Math.cos(b),
     q = Math.sin(b);
-  const scale = (Math.min(width, height) * view.zoom) / view.size;
-  return { width, height, scale, size: view.size, right: [c, s, 0], up: [-s * q, c * q, p], eye: [s * p, -c * p, q], x: view.x || 0, y: view.y || 0, z: view.z + (view.rise || 0), middle: view.z };
+  const fit = Math.min(free, height), scale = (fit * view.zoom) / view.size;
+  return { width, height, fit, scale, size: view.size, right: [c, s, 0], up: [-s * q, c * q, p], eye: [s * p, -c * p, q], x: view.x || 0, y: view.y || 0, z: view.z + (view.rise || 0), middle: view.z };
+}
+/** Sliders that go with the view: `follow` says at which zoom one leaves its lowest value and at which it
+    reaches its highest, and the side (`shut`) from which it stays at the lowest. */
+export function followed(doc, view = doc.view) {
+  if (!doc.follow) return doc.vars;
+  const vars = { ...doc.vars }, soft = (x) => { const k = Math.max(0, Math.min(1, x)); return k * k * (3 - 2 * k); };
+  for (const [letter, { zoom: [from, to], shut }] of Object.entries(doc.follow)) {
+    if (!vars[letter]) continue;
+    const [, low, high, by] = vars[letter], { eye } = camera(view, 1, 1);
+    const facing = shut ? eye[0] * shut[0] + eye[1] * shut[1] + eye[2] * shut[2] : -1;
+    const v = low + (high - low) * soft((view.zoom - from) / (to - from)) * (1 - soft((facing - 0.8) / 0.12));
+    vars[letter] = [Number((by >= 1 ? Math.round(v / by) * by : v).toFixed(4)), low, high, by];
+  }
+  return vars;
 }
 export function project(cam, x, y, z) {
   const dot = (v) => v[0] * (x - cam.x) + v[1] * (y - cam.y) + v[2] * (z - cam.z);
