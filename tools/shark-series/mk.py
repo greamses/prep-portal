@@ -1,4 +1,4 @@
-# Joins the shared helpers with each episode's shots: writes ep1.js and ep2.js for build.py
+# Joins the shared helpers with each episode's shots: writes ep1.js, ep2.js ... for build.py
 import os;os.chdir(os.path.dirname(os.path.abspath(__file__)))
 e=open('shots-ep1.js').read().replace("shafts:1};","shafts:1,rise:0,snr:[0,0,0,0]};")
 i=e.index('//            0 haze');lib=e[:i]
@@ -6,6 +6,8 @@ lib+='''// orca(place, heading, phase, size of swim, roll, pitch, neck, eyelid, 
 const OR=(p,yaw,ph,am,roll=0,pitch=0,neck=0,lid=0,n=0,two=[0,0,0,0])=>[[...p,yaw],[ph,am,roll,neck],[pitch,1,n,lid],two];
 const NO=[[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]];
 const PQ=(o,or=NO,z=0,slack=0)=>{const p=PP(o);p[2]=[...p[2]];p[2][2]=z;p[7]=[...p[7]];p[7][3]=slack;return[...p,...or]};
+// calf(place, heading, pitch, roll, size, thrash phase); hands(grip, pod pitch, bar spacing)
+const CF=(p,yaw,pt,ro,sz,ph)=>[[...p,yaw],[pt,ro,sz,ph]],NC=[[0,0,0,0],[0,0,0,0]],HD=(g,sp=.215)=>[1,g,0,sp];
 '''
 open('lib.js','w').write(lib)
 # episode 1 with the orca ending
@@ -16,3 +18,7 @@ b=b[:a]+''' t=>({...eye(t,V([1.6,3.1,2.45],[1.45,2.75,2.15],t/5),[-.35,-6,-.7]),
 '''+b[c:]
 open('ep1.js','w').write(lib+b)
 open('ep2.js','w').write(lib+open('ep2shots.js').read())
+
+import os
+for k in(3,4,5):
+    if os.path.exists(f'ep{k}shots.js'):open(f'ep{k}.js','w').write(lib+open(f'ep{k}shots.js').read())

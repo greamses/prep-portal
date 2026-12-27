@@ -1,5 +1,5 @@
 #!/bin/bash
-# make.sh EPISODE VOICE.mp3   Draws and joins one episode (1 or 2). Safe to run again: finished frames are kept.
+# make.sh EPISODE VOICE.mp3   Draws and joins one episode (1, 2, 3 ...). Safe to run again: finished frames are kept.
 # Needs scripts/setup.sh from the equation-films skill to have been run once on the machine.
 set -e; n=$1 voice=$(realpath "$2"); cd "$(dirname "$0")"; K=$(realpath ../../.claude/skills/equation-films/scripts); W=out/ep$n; mkdir -p $W
 python3 mk.py; python3 build.py ep$n.js film-ep$n.js

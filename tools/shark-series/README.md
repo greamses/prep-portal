@@ -6,13 +6,13 @@ Videos and voice recordings are not stored here.
 
 | File | What it holds |
 |---|---|
-| `parts.glsl.js` | All shapes, their looks and the underwater light: great white, orca, cage, latch, boat, diver, fish, blood |
+| `parts.glsl.js` | All shapes, their looks and the underwater light: great white, orca, cage, latch, boat, diver, gloves, calf, fish, blood |
 | `grade.js` | Final picture: light shafts, floating dust, sonar rings, colour |
 | `mk.py` | Shared shot helpers, and the Episode 1 orca ending |
-| `shots-ep1.js`, `ep2shots.js` | What happens in each shot; `cuts` holds the start second of each |
+| `shots-ep1.js`, `ep2shots.js`, `ep3shots.js` ... | What happens in each shot; `cuts` holds the start second of each |
 | `shots-orca.js` | Studio views of the orca |
-| `lines-ep1.json`, `lines-ep2.json` | Captions: start, end, words |
-| `title-ep1.py`, `title-ep2.py` | Titles drawn over the caption pictures |
+| `lines-epN.json` | Captions: start, end, words |
+| `title-epN.py` | Titles drawn over the caption pictures |
 | `build.py` | Joins shapes, shots and the skill's starter machine into one scene file |
 
     ./make.sh 2 voices-part-2.mp3                 # a whole episode, into out/ep2 (about an hour on 4 cores)

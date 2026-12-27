@@ -1,5 +1,5 @@
-ep1.js
-ep2.js
+ep[0-9].js
+lib.js
 film-*.js
 out/
 __pycache__/
