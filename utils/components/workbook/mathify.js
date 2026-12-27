@@ -40,12 +40,12 @@
    synchronous once MathJax has started, so this is too, and every formula is
    cached by its TeX — a page of "= 12"s is typeset once.
 
-   MathJax is a script on a CDN and may be late or never come. The paper is
+   MathJax is a large script (ours, in utils/vendor) and may be late or never come. The paper is
    plain text until it arrives, and whoever renders the paper is told once it
    has (whenMath) so it can render again. Nothing here throws.
    ========================================================================== */
 
-const SRC = "https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js";
+const SRC = "/utils/vendor/mathjax-3.2.2/tex-svg.js";
 const SKIP = "svg, input, textarea, script, style, code, [contenteditable], .wb-answer, .wb-cell, .wb-line, " +
   ".wb-item__no, .wb-sec__letter, .wb-answers__no, .wb-tab__n, .wb-nomath, [data-nomath], .wb-m";
 

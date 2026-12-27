@@ -23,7 +23,7 @@
 import { loadMath } from "./mathify.js";
 
 const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-const SRC = "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js";
+const SRC = "/utils/vendor/mathjax-3.2.2/tex-svg.js";
 
 let engine = null;          // a MathJax with tex2svg
 let local = false;          // whether it is the page's own (whose fontCache must be set per call)
