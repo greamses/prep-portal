@@ -4,16 +4,17 @@ import { labelled, make, open, plane, stops } from "./cutaways.js";
 import { add, along, at, beads, cells, n, on, passages, pipe, RING, straight, unit } from "./pipes.js";
 
 const LIFT = 2.5, up = (p) => add(p, [0, 0, LIFT]);
-const FORK = [0, 0, 0.8], WAY = unit([-0.8, -0.02, -0.55]), LEFT = [-WAY[0], WAY[1], WAY[2]];
+// 10 cm to a unit. The right branch is wider, shorter and steeper than the left, which has to pass over the heart.
+const FORK = [0, 0, 0.95], WAY = unit([-0.56, -0.02, -0.8]), LEFT = unit([0.76, -0.02, -0.65]);
 const TRACHEA = straight([[0, 0, 2.3], add(FORK, [0, 0, 0.1])]);
-const SAC = [-1.12, -0.08, -0.3], BIG = 0.36, DOOR = add(SAC, unit([0.2, 0, 0.98]), BIG - 0.02), BEND = [-0.78, -0.1, 0.42];
-const BRONCHUS = [add(FORK, WAY, 0.15), add(FORK, WAY, 0.42), add(BEND, [0.2, 0.03, 0.06]), BEND];
+const SAC = [-1.12, -0.08, -0.3], BIG = 0.36, DOOR = add(SAC, unit([0.2, 0, 0.98]), BIG - 0.02), BEND = [-0.74, -0.1, 0.36];
+const BRONCHUS = [add(FORK, WAY, 0.15), add(FORK, WAY, 0.42), add(BEND, [0.17, 0.03, 0.11]), BEND];
 const OTHER = [add(FORK, LEFT, 0.15), add(FORK, LEFT, 0.42), [0.6, -0.05, 0.42], [0.8, -0.06, 0.36]];
-const TWIG = [BEND, add(BEND, [-0.2, -0.03, -0.06]), add(DOOR, [0.05, 0, 0.24]), DOOR];
+const TWIG = [BEND, add(BEND, [-0.17, -0.03, -0.11]), add(DOOR, [0.05, 0, 0.24]), DOOR];
 const G = unit([0.91, -0.2, -0.354]), RUN = unit([0.36, 0, 0.93]), GATE = add(SAC, G, BIG), MEET = add(SAC, G, BIG + 0.115);
 const COMES = [[-0.12, -0.36, -0.8], [-0.45, -0.42, -1.05], add(MEET, RUN, -0.28), MEET], GOES = [MEET, add(MEET, RUN, 0.28), [-0.5, -0.36, 0.1], [-0.12, -0.36, 0.2]];
 const ways = passages(LIFT, [
-  ...along((v) => on(TRACHEA, v), 0.08, 5), [on(TRACHEA, 1), FORK, 0.07], [FORK, BRONCHUS[0], 0.05],
+  ...along((v) => on(TRACHEA, v), 0.07, 5), [on(TRACHEA, 1), FORK, 0.07], [FORK, BRONCHUS[0], 0.05],
   ...along((v) => on(BRONCHUS, v), 0.05, 6), ...along((v) => on(TWIG, v), 0.035, 8), [DOOR, SAC, 0.04], [SAC, SAC, 0.2],
   [SAC, GATE, 0.035], [GATE, MEET, 0.03], ...along((v) => on(GOES, v), 0.035, 9), ...along((v) => on(COMES, v), 0.035, 9),
 ]);
@@ -36,7 +37,7 @@ export function lungs() {
       ...RING, "Q(i,t) = i/30+.09t-floor(i/30+.09t)", "V(v) = 1-abs(2v-1)^3",
     ].join("\n"),
     steps: [
-      ["Fill two bags", "Your lungs are soft and full of air, like sponges. Turn $r$: at rest you take about 15 breaths a minute, and more when you run."],
+      ["Fill two bags", "Your lungs are soft and full of air, like sponges. Each is about $25$ cm tall: one step on the axes is $10$ cm. Turn $r$: at rest you take about 15 breaths a minute, and more when you run."],
       ["Lead the air in", "The windpipe is held open by rings of cartilage. You can feel them in your neck. It splits in two, one branch for each lung."],
       ["Branch and branch", "Turn on the cross section, or zoom in to go inside. Each branch splits again, about 23 times over."],
       ["End in bubbles", "At the ends hang about 480 million tiny air sacs. Spread out flat, they would cover a good part of a tennis court."],
@@ -46,16 +47,16 @@ export function lungs() {
     views: [[6.2, 2.6, 18, 1], [6.2, 2.9, 14, 1.1], [6.2, 2.5, 10, 1.3], [6.2, 2.4, 10, 1.36], [6.2, 2.3, 18, 1.1], [6.2, 2.5, 14, 1.2, "linpipe"]],
     nodes: [
       { id: "lungs", name: "Lungs", stage: 0, move: `0,0,${LIFT}` },
-      part("lung", "Lungs", 0, "((2i-1)(1.10+(.72+.05A(t))R(v)cos(u)-.10R(v)S(-cos(u))), D((.62+.05A(t))R(v)sin(u),0), .10-(1.42+.04A(t))cos(pi v)+.38S(1-3.2v)-.06A(t)(1-v))", "mix(mix(mix(#f0a09a,#d9727a,.5+.5sin(13x+4sin(7z))sin(11z+3sin(9y))),#a8434f,S(1-26abs(z-.25-.45abs(x)+.35y))),mix(#f7c3b8,#d97f82,.5+.5sin(38x+3sin(21z))sin(36z+3sin(19x))),C(y,0))", { repeat: 2, fine: [160, 120], rough: 0.35, holes: [[at(on(BRONCHUS, 0.35)), ".15"], [at(on(BRONCHUS, 0.55)), ".15"], [at(on(OTHER, 0.45)), ".15"], ["-.5, -.33, -.03", ".16"], ["-.6, -.35, -.8", ".17"]] }),
-      part("windpipe", "Windpipe", 1, pipe(TRACHEA, "(.155+.008sin(75v))"), "mix(#f6d9cc,#d98a86,.5+.5sin(75v))", { fine: [44, 170], rough: 0.3 }),
-      part("fork", "Fork", 1, `(${n(FORK[0])}+.19sin(pi v)cos(u), ${n(FORK[1])}+.19sin(pi v)sin(u), ${n(FORK[2])}-.19cos(pi v))`, "mix(#f3c5b8,#d98a86,.5+.5sin(30v))", { fine: [60, 40], rough: 0.3, holes: [[at(add(FORK, [0, 0, 0.19])), ".17"], [at(add(FORK, WAY, 0.19)), ".112"], [at(add(FORK, LEFT, 0.19)), ".112"]] }),
-      part("bronchus", "Main branch", 1, pipe(BRONCHUS, "(.105-.012v)"), rings, { fine: [40, 110], rough: 0.3 }),
-      part("other", "Other main branch", 1, pipe(OTHER, "(.105-.03v)"), rings, { fine: [40, 110], rough: 0.3 }),
+      part("lung", "Lungs", 0, "((2i-1)(1.10+(.74-.05i+.05A(t))R(v)cos(u)-.10R(v)S(-cos(u))+.55i S(-cos(u))S(-sin(u)+.25)exp(-((v-.36)/.17)^2)), D((.70+.05A(t))R(v)sin(u),0), .10-(1.42+.04A(t))cos(pi v)+(.38+.04(1-i))S(1-3.2v)-.06A(t)(1-v))", "mix(mix(mix(#f0a09a,#d9727a,.5+.5sin(13x+4sin(7z))sin(11z+3sin(9y))),#a8434f,max(S(1-26abs(z-.05-.45abs(x)+.45y)),S(1-26abs(z-.52))S(-9x)S(-9y))),mix(#f7c3b8,#d97f82,.5+.5sin(38x+3sin(21z))sin(36z+3sin(19x))),C(y,0))", { repeat: 2, fine: [160, 120], rough: 0.35, holes: [[at(on(BRONCHUS, 0.35)), ".15"], [at(on(BRONCHUS, 0.55)), ".15"], [at(on(OTHER, 0.45)), ".15"], ["-.5, -.33, -.03", ".16"], ["-.6, -.35, -.8", ".17"]] }),
+      part("windpipe", "Windpipe", 1, pipe(TRACHEA, "(.115+.006sin(75v))"), "mix(#f6d9cc,#d98a86,.5+.5sin(75v))", { fine: [44, 170], rough: 0.3 }),
+      part("fork", "Fork", 1, `(${n(FORK[0])}+.15sin(pi v)cos(u), ${n(FORK[1])}+.15sin(pi v)sin(u), ${n(FORK[2])}-.15cos(pi v))`, "mix(#f3c5b8,#d98a86,.5+.5sin(30v))", { fine: [60, 40], rough: 0.3, holes: [[at(add(FORK, [0, 0, 0.15])), ".125"], [at(add(FORK, WAY, 0.15)), ".092"], [at(add(FORK, LEFT, 0.15)), ".08"]] }),
+      part("bronchus", "Main branch", 1, pipe(BRONCHUS, "(.088-.006v)"), rings, { fine: [40, 110], rough: 0.3 }),
+      part("other", "Other main branch", 1, pipe(OTHER, "(.072-.012v)"), rings, { fine: [40, 110], rough: 0.3 }),
       part("tree", "Branches", 2, "(B(i)(.78+(.32+.50cos(J(i)))v)+(.052-.036v)cos(u)*abs(sin(J(i))), -.07+.10sin(pi v)-.05v+(.052-.036v)sin(u), .38+(-.34+1.0sin(J(i)))v+.06sin(5v+i)v+(.052-.036v)cos(u)*cos(J(i)))", rings, { repeat: 14, fine: [14, 40], rough: 0.3, holes: clear }),
       part("twigs", "Small branches", 2, "(B(i)(1.02+.18cos(K(i))+(.36cos(K(i))+.04sin(9i))v)+.016cos(u), -.05-.03v+.016sin(u), .12+.45sin(K(i))+(.62sin(K(i))+.08sin(5i))v+.016cos(u))", "mix(#efc0b4,#cf7f7f,v)", { repeat: 42, fine: [8, 14], rough: 0.3, holes: clear }),
       part("grapes", "Air sacs", 3, "(B(i)(1.02+.54cos(K(floor(i/4)))+.04sin(9floor(i/4)))+.05cos(1.9i)+.045sin(pi v)cos(u), -.09+.045sin(pi v)sin(u), .12+1.07sin(K(floor(i/4)))+.08sin(5floor(i/4))+.05sin(1.9i)+.045cos(pi v))", "mix(#ffb7ae,#e0626f,.5+.5sin(2.4i))", { repeat: 168, fine: [14, 10], rough: 0.2, holes: [[at(SAC), n(BIG + 0.2)], ...clear.slice(1)] }),
       part("diaphragm", "Diaphragm", 4, "(1.95v*cos(u), D(.95v*sin(u),-.02), -1.50+(.36-.14A(t))(1-v^2)-.10S(1-9(v*cos(u))^2)-.18v^6)", "mix(#b8434a,#e58a78,.5+.5sin(40u))", { fine: [160, 30], rough: 0.4 }),
-      part("twig", "Small branch", 5, pipe(TWIG, "(.093-.018v)"), pink, { fine: [40, 90], rough: 0.25 }),
+      part("twig", "Small branch", 5, pipe(TWIG, "(.082-.010v)"), pink, { fine: [40, 90], rough: 0.25 }),
       part("sac", "Air sac", 5, `(${n(SAC[0])}+(.31+.06abs(sin(3u)sin(3pi v))^.5)sin(pi v)cos(u), D(${n(SAC[1])}+(.31+.06abs(sin(3u)sin(3pi v))^.5)sin(pi v)sin(u),.24), ${n(SAC[2])}-(.31+.06abs(sin(3u)sin(3pi v))^.5)cos(pi v))`, "mix(#b9505f,#ffc2b4,abs(sin(3u)sin(3pi v))^.6)", { fine: [150, 90], rough: 0.2, holes: [[at(DOOR), ".088"], [at(GATE), ".075"]] }),
       part("net", "Net of tiny vessels", 5, `(${n(SAC[0])}+(.395+.013cos(u))cos(2pi v+i)sin(1.57+1.2sin(6pi v+2i)), ${n(SAC[1])}+(.395+.013cos(u))sin(2pi v+i)sin(1.57+1.2sin(6pi v+2i)), ${n(SAC[2])}+(.395+.013cos(u))cos(1.57+1.2sin(6pi v+2i))+.013sin(u))`, "mix(#4a6fd0,#e0303a,.5+.5sin(2pi v+i))", { repeat: 4, fine: [8, 170], rough: 0.25, holes: [[at(DOOR), ".14"], [at(GATE), ".15"], [at(add(SAC, [0, -0.38, 0])), "(.24c+.001)"]] }),
       part("comes", "Blood coming in", 5, pipe(COMES, ".082"), "mix(#4763c4,#8d4a9c,.8v+.2sin(3u)sin(24v))", { fine: [40, 90], rough: 0.25, holes: [[at(add(MEET, G, -0.082)), ".07"]] }),
@@ -65,8 +66,8 @@ export function lungs() {
     ],
     labels: [
       outer("lung", "Lung", 0, "-1.65, -.36, .1", -60, -20, 1.8, "The right lung has three parts, called lobes. The left has two, to leave room for the heart."),
-      outer("pipe", "Windpipe", 1, ".12, -.1, 1.9", 64, -26, 2, "Its proper name is the trachea. Tiny hairs sweep dust and germs up and out of it."),
-      outer("bronchus", "Bronchus", 1, ".32, -.1, .62", 96, -50, 2.6, "One main branch goes to each lung."),
+      outer("pipe", "Windpipe", 1, ".12, -.1, 1.9", 64, -26, 2, "Its proper name is the trachea. It is about 12 cm long and 2 cm wide. Tiny hairs sweep dust and germs up and out of it."),
+      outer("bronchus", "Bronchus", 1, ".32, -.1, .62", 96, -50, 2.6, "One main branch goes to each lung. The right one is about 2.5 cm long, the left one about 5 cm."),
       inner("branch", "Bronchioles", 2, "1.35, -.08, .75", 70, -40, 2.8, "The finest branches are only about half a millimetre wide."),
       inner("grape", "Air sacs", 3, "1.45, -.12, -.5", 70, 20, 3, "Alveoli, in bunches like grapes. Their walls are so thin that gases pass straight through."),
       outer("diaphragm", "Diaphragm", 4, "1.2, -.55, -1.46", 60, 40, 2, "When it jerks by itself, you have hiccups."),

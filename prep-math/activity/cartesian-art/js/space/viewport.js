@@ -340,7 +340,7 @@ export async function viewport(root, start, save, labelEvents) {
   door.onclick = async () => {
     canvas.focus({ preventScroll: true }); // the keys walk from here on, and the hint of the button goes
     if (pose) return leave();
-    if (await enter() && doc.room.first) labelEvents.onPick(doc.room.first);
+    if (await enter()) labelEvents.onArrive?.(doc.room.first);
   };
   function turn(dx, dy) {
     if (pose) {

@@ -428,6 +428,32 @@ try {
   await page.evaluate(() => document.body.classList.add("ca-fs"));
   assert.equal(await icons(), 1, "no icon while the graph fills the screen");
   await page.evaluate(() => document.body.classList.remove("ca-fs"));
+  // inside a model the note's arrows lead from room to room, and folding it leaves them in reach
+  if (!fallback) {
+    await model("heart");
+    await wait(1500);
+    await page.evaluate(() => document.querySelector("#space-door").click());
+    const note = page.locator(".space-about"), title = () => note.locator("h3").textContent(), key = (to) => page.evaluate((n) => document.querySelector(`.space-about [data-to="${n}"]`).click(), to);
+    await note.waitFor({ timeout: 30000 });
+    await wait(3000);
+    const first = await title();
+    const next = (await note.locator('[data-to="1"]').getAttribute("aria-label")).replace("On to: ", "");
+    await key(1);
+    assert.equal(await title(), next);
+    assert.notEqual(next, first);
+    await snapshot("note");
+    const box = await note.boundingBox(), wide = await page.evaluate(() => innerWidth);
+    assert(box.x >= 0 && box.x + box.width <= wide, "the note leaves the screen");
+    await key(0);
+    assert(await note.isVisible());
+    assert(!(await note.locator("p").isVisible()), "the note did not fold");
+    await key(-1);
+    assert.equal(await title(), first);
+    await key(0);
+    assert(await note.locator("p").isVisible(), "the note did not unfold");
+    await page.evaluate(() => document.querySelector("#space-door").click());
+    await wait(2500);
+  }
   // a film is planned, drawn, and on a computer its first frames are recorded
   await model("plant");
   await wait(2500);

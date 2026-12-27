@@ -219,15 +219,28 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
 /* what a label has to tell, at the foot of the free part of the graph */
 #ca-space .space-about {
   position: absolute; z-index: 5; bottom: 22px; left: calc(50% + var(--space-shift, 0px) / 2); translate: -50% 0; box-sizing: border-box;
-  width: min(420px, calc(100% - var(--space-shift, 0px) - 40px)); padding: 10px 14px 12px; background: var(--surface-primary); box-shadow: var(--shadow-lg);
+  width: min(420px, calc(100% - var(--space-shift, 0px) - 40px));
 }
 /* above the notice of the free tries, which lies on the page */
 @media not ((max-width: 640px) and (orientation: portrait)) { body:has(> .pp-try) #ca-space .space-about { bottom: 66px; } }
 #ca-space .space-about[hidden] { display: none; }
-#ca-space .space-about > div { display: flex; align-items: center; gap: 4px; }
-#ca-space .space-about h3 { flex: 1; margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 0.95rem; }
-#ca-space .space-about p { margin: 6px 0 0; font-size: 0.8rem; line-height: 1.55; color: var(--ink); }
-@media (max-width: 640px) and (orientation: portrait) { #ca-space .space-about { bottom: auto; top: 8px; left: 8px; right: 60px; width: auto; translate: none; padding: 6px 10px 8px; } #ca-space .space-about p { font-size: 0.72rem; line-height: 1.4; } }
+#ca-space .space-about-note { --pp-note-tilt: -0.6deg; display: block; box-sizing: border-box; padding: 14px 16px 12px; }
+#ca-space .space-about h3 { margin: 0; font: inherit; font-weight: 700; font-size: 1.14rem; color: inherit; }
+#ca-space .space-about p { margin: 2px 0 0; font: inherit; font-size: 0.95rem; line-height: 1.45; color: inherit; }
+#ca-space .space-about.is-folded p { display: none; }
+/* the arrows and the cross, flat, not on the note */
+#ca-space .space-about nav { display: flex; align-items: center; gap: 6px; width: max-content; margin: 8px auto 0; padding: 0 4px; background: var(--surface-primary); }
+#ca-space .space-about nav span { min-width: 5.4em; text-align: center; font-size: 0.8rem; color: var(--ink); }
+#ca-space .space-about nav .ca-dock-btn { width: 44px; height: 40px; background: none; box-shadow: none; }
+#ca-space .space-about nav .ca-dock-btn svg { width: 26px; height: 26px; }
+#ca-space .space-about.is-alone nav > :not([data-to="0"]) { display: none; }
+#ca-space .space-about.is-folded { width: max-content; max-width: calc(100% - var(--space-shift, 0px) - 40px); }
+@media (max-width: 640px) and (orientation: portrait) {
+  #ca-space .space-about { bottom: auto; top: 8px; left: 8px; right: 60px; width: auto; translate: none; }
+  #ca-space .space-about.is-folded { width: auto; max-width: none; }
+  #ca-space .space-about-note { padding: 10px 12px 9px; }
+  #ca-space .space-about p { font-size: 0.84rem; line-height: 1.35; }
+}
 
 /* going into a model as into a room */
 #ca-space .is-inside { background: var(--room, #2a0f0a); }

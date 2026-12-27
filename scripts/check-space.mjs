@@ -220,6 +220,31 @@ test("every model is on one shelf of the gallery, and the shelves name only mode
   for (const k of Object.keys(lessons)) assert(CATEGORIES[categoryOf(k)], k);
 });
 
+test("the organs have the sizes that are measured in people", () => {
+  // cm to a unit, then for each part: across, front to back, tall, each [least, most] in cm.
+  // From: thecommonvein.net (heart), PMC10361447 and PMC2813848 (kidney), tsda.org (airways), PMC7788733 (valves),
+  // eyewiki.org "Eye in Numbers", PMC4347057 (lens), wikipedia "Large intestine", bdsstudy.com (first lower molar).
+  // The height of a lung, the outer ear, the stomach, the liver and the gullet are usual textbook figures, not looked up.
+  const any = [0, 99], people = {
+    heart: [2.9, { muscle: [[7, 9], [5, 7], [8, 11]], aorta: [any, any, [10, 16]], svc: [[1.6, 2.4], any, any] }],
+    lungs: [10, { lung: [[12, 16], [11, 18], [23, 28]], windpipe: [[2, 2.7], [2, 2.7], [10, 15]] }],
+    kidney: [2.8, { cortex: [[4.5, 7.6], [3, 5], [10, 12]] }],
+    eye: [0.6, { sclera: [any, [2.3, 2.5], [2.3, 2.5]], cornea: [any, [1.1, 1.25], [1.1, 1.25]], lens: [[0.34, 0.46], [0.85, 0.97], [0.85, 0.97]] }],
+    tooth: [0.49, { enamel: [[1, 1.15], [0.95, 1.1], [0.6, 0.8]], root: [any, any, [1.2, 1.5]] }],
+    ear: [2.3, { pinna: [any, [3, 4], [5, 7]], canal: [[2.3, 3.1], any, any], drum: [any, [0.8, 1], [0.8, 1]] }],
+    gut: [13, { gullet: [any, any, [18, 27]], stomach: [any, any, [14, 26]], liver: [[15, 23], any, any] }],
+  };
+  for (const [name, [cm, parts]] of Object.entries(people)) {
+    const model = prepare(lesson(name));
+    for (const [id, want] of Object.entries(parts)) {
+      const p = model.patches.find((x) => x.id === id), low = [9, 9, 9], high = [-9, -9, -9];
+      for (let i = 0; i <= 24; i++) for (let j = 0; j <= 40; j++)
+        point(p.matrices[0], ...sample(p, model.vars, p.range[0] + ((p.range[1] - p.range[0]) * i) / 24, p.range[2] + ((p.range[3] - p.range[2]) * j) / 40, 0, 0).slice(0, 3)).forEach((x, k) => { low[k] = Math.min(low[k], x); high[k] = Math.max(high[k], x); });
+      want.forEach(([least, most], k) => { const is = (high[k] - low[k]) * cm; assert(is >= least && is <= most, `${name}, ${id}, ${"xyz"[k]}: ${is.toFixed(2)} cm`); });
+    }
+  }
+});
+
 test("every model is light enough to load on a small laptop, and has its picture", () => {
   for (const name of Object.keys(lessons)) {
     // each different formula is a program that the graphics chip has to build

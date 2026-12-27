@@ -104,6 +104,7 @@ const ICON = {
   close: PLOT.close,
   prev: svg(stroke("M15 5.5 8.5 12 15 18.5")),
   next: svg(stroke("M9 5.5 15.5 12 9 18.5")),
+  unfold: svg(stroke("M5 15.500 12 8.500l7 7", BLUE, 2.8)),
   paint: svg(`<path d="M10.2 3.2 18.6 11.6 11 19.200a2 2 0 0 1-2.8 0L3.6 14.600a2 2 0 0 1 0-2.800z" fill="${BLUE}"/><path d="M19.8 14.500c1.4 2 2 3 2 4a2 2 0 0 1-4 0c0-1 .6-2 2-4z" fill="${RED}"/>`),
   place: svg(`${stroke("M12 13V3.500M12 13l8 5M12 13l-8 5")}<circle cx="12" cy="13" r="2.6" fill="${RED}"/>`),
   zoomIn: svg(`<circle cx="10.5" cy="10.5" r="7.5" fill="${BLUE}"/>${stroke("M16.5 16.5 21 21", "var(--ink)", 2.8)}${stroke("M10.5 7.200v6.600M7.2 10.500h6.6", "#fff", 2)}`),
@@ -268,7 +269,7 @@ export function print({ nodes, functions, labels }) {
 /** A lesson that remembers what it was made as, so that a later visit can tell whether it was changed. */
 const fresh = (name) => { const doc = lesson(name); return { ...doc, made: print(doc) }; };
 // models as they were on the site before they remembered that
-const OLD = new Set("3f73td 1xre8l7 dq4k4s 9llyvm b04tq5 1j4rym5 1njvfho 1w9ik06 yvw75d xgbqse 1ffps24 kvlkek 1785qj9 12oazbf qm5vj1 1digdop 10384o9 fwah77 ylht3s 10eb1wc sel240 t0117r".split(" "));
+const OLD = new Set("3f73td 1xre8l7 dq4k4s 9llyvm b04tq5 1j4rym5 1njvfho 1w9ik06 yvw75d xgbqse 1ffps24 kvlkek 1785qj9 12oazbf qm5vj1 1digdop 10384o9 fwah77 ylht3s 10eb1wc sel240 t0117r 11ag24z 58yrbn 8qdee qdr040 6nh6um qov7s1 tiumfr".split(" "));
 
 async function init(start) {
   const get = (s) => root.querySelector(s);
@@ -317,6 +318,8 @@ async function init(start) {
 
   viewer = await viewport(root, start, save, {
     onEnter: () => { hushCard(); setCut(false, 1); if ((doc.room.step || 0) > doc.step) { doc.step = doc.room.step; arrive(); }  get("#space-hint").textContent = doc.room.hint || "Drag to look round. Tap or scroll to walk."; get("#space-hint").hidden = false; },
+    // the note of the first place, whose arrows lead on through the rooms
+    onArrive: (first) => { const id = first || stops()[0]?.id; if (id) tell(id); },
     onLeave: () => { hushCard(); get("#space-hint").hidden = true; },
     onPick(id) { if (findLabel(id)?.about) return tell(id); panes.clear(); panes.set(id, "label"); draw(); row(id)?.scrollIntoView({ block: "nearest" }); },
     onMove(id, dx, dy) { Object.assign(findLabel(id), { dx, dy }); update(); },
@@ -354,9 +357,10 @@ async function init(start) {
   cutButton.onclick = () => { const on = !isCut(doc); hushCard(); setCut(on); };
 
   /* ── looking around: a label that has something to tell takes the reader there ── */
-  const card = node(`<aside class="space-about" hidden aria-live="polite">
-    <div><h3></h3>${glyph("prev", "The one before", 'data-to="-1"')}${glyph("next", "The next one", 'data-to="1"')}${glyph("close", "Close", 'data-to="0"')}</div>
-    <p></p></aside>`);
+  // the words are on the note; the icons lie flat on a strip under it
+  const card = node(`<aside class="space-about" aria-label="About this place" hidden>
+    <div class="space-about-note pp-sticky pp-sticky--c0 pp-sticky--tape"><h3></h3><p aria-live="polite"></p></div>
+    <nav>${glyph("prev", "", 'data-to="-1"')}<span></span>${glyph("next", "", 'data-to="1"')}${glyph("close", "Close", 'data-to="0"')}</nav></aside>`);
   root.append(card);
   let told = "";
   const stops = () => (doc.labels || []).filter((l) => l.about && !l.hidden && (l.stage || 0) <= doc.step && (viewer.inside ? l.room !== false && l.room !== "cut" : !l.room || (l.room !== "only" && isCut(doc))));
@@ -369,12 +373,30 @@ async function init(start) {
     told = id;
     card.querySelector("h3").textContent = l.text;
     card.querySelector("p").textContent = l.about;
+    // the arrows say where they lead
+    const all = stops(), n = all.findIndex((x) => x.id === id), step = (by) => all[(n + by + all.length) % all.length];
+    card.classList.toggle("is-alone", all.length < 2 || n < 0);
+    if (n >= 0) for (const by of [-1, 1]) {
+      const b = card.querySelector(`[data-to="${by}"]`), words = `${by > 0 ? "On to" : "Back to"}: ${step(by).text}`;
+      b.dataset.tip = words;
+      b.setAttribute("aria-label", words);
+    }
+    card.querySelector("nav span").textContent = `${n + 1} of ${all.length}`;
+    const x = card.querySelector('[data-to="0"]');
+    x.dataset.tip = asRoom() && l.stand ? "Fold the note" : "Close";
+    x.setAttribute("aria-label", x.dataset.tip);
     card.hidden = false;
   }
-  function hushCard() { card.hidden = true; told = ""; }
+  function hushCard() { card.hidden = true; told = ""; if (card.classList.contains("is-folded")) { card.classList.remove("is-folded"); card.querySelector('[data-to="0"]').innerHTML = ICON.close; } }
   card.onclick = (e) => {
     const by = e.target.closest("[data-to]")?.dataset.to;
     if (by === undefined) return;
+    if (by === "0" && viewer.inside && !card.classList.contains("is-alone")) { // the way on stays in reach
+      const folded = card.classList.toggle("is-folded"), x = card.querySelector('[data-to="0"]');
+      x.innerHTML = ICON[folded ? "unfold" : "close"];
+      x.dataset.tip = folded ? "Unfold the note" : "Fold the note";
+      return x.setAttribute("aria-label", x.dataset.tip);
+    }
     if (by === "0") { hushCard(); if (!viewer.inside) viewer.whole(); return; }
     const all = stops(), n = all.findIndex((l) => l.id === told);
     if (all.length) tell(all[(n + Number(by) + all.length) % all.length].id);

@@ -147,7 +147,7 @@ export function tooth() {
   // a block with rounded corners, from the middle of its floor to the middle of its top
   const block = (x, y, low, high, k, top) => `(${x}F(v)R(sin(u)), D(-${y}F(v)R(cos(u)),${k}), ${low}+(${high}-(${low}))S((v-.2)/.6)+(${top})S(5v-3))`;
   return {
-    view: { size: 6.2, z: 2.6, yaw: 26, pitch: 14, zoom: 1, detail: "3" },
+    view: { size: 6.9, z: 2.9, yaw: 26, pitch: 14, zoom: 1, detail: "3" },
     vars: { c: [...open], d: [0, 0, 1, 0.01] },
     cut: "c",
     functions: [...plane,
@@ -159,23 +159,23 @@ export function tooth() {
       "H(x,z) = S(9(1.5d-sqrt((x-.55)^2+(z-1.45)^2)))", // how far the decay has come
     ].join("\n"),
     steps: [
-      ["Grow a crown", "The part you see. Four bumps, called cusps, crush the food. Enamel covers it."],
+      ["Grow a crown", "The part you see. Four bumps, called cusps, crush the food. This is a molar, $11$ mm wide: one step on the axes is about $5$ mm."],
       ["Set it in the jaw", "The gum holds it at the neck, and under the gum is bone."],
-      ["Cut it open", "Turn on the cross section. Under the enamel is dentine, and two roots reach deep into the bone. More than half of a tooth is hidden."],
+      ["Cut it open", "Turn on the cross section. Under the enamel is dentine, and two roots, each about $14$ mm long, reach deep into the bone. Nearly two thirds of the tooth is hidden."],
       ["Find the living part", "The pulp is alive. Nerves and blood vessels come up through the roots."],
       ["Let it decay", "Slide $d$. Acid from sugar makes a hole in the enamel, then in the dentine. When it nears the pulp, it hurts."],
     ],
-    views: [[4.2, 3.4, 26, 1], [6.2, 2.6, 26, 1], [6.2, 2.4, 16, 1.36], [6.2, 2.4, 12, 1.36], [6.2, 2.6, 16, 1.36]],
+    views: [[4.2, 4.1, 26, 1], [6.9, 2.9, 26, 1], [6.9, 2.7, 16, 1.36], [6.9, 2.7, 12, 1.36], [6.9, 2.9, 16, 1.36]],
     nodes: [
-      { id: "tooth", name: "Tooth", stage: 0, move: "0,0,2.8" },
+      { id: "tooth", name: "Tooth", stage: 0, move: "0,0,3.5" },
       part("enamel", "Enamel", 0, crown("", "0", "0"), "mix(mix(mix(#fffdf6,#f3e6c8,S(.5-1.6v)),#eaf2f6,C(y,0)),#3b2415,H(x,z))", { fine: [240, 120], rough: 0.12 }),
       part("gum", "Gum", 1, block("2.15", "1.30", "-1.25", "-.02", "-.02", ".20exp(-5(2.15F(v)-1.05)^2)"), "mix(#ee8d95,#d9606f,C(y,-.02))", { fine: [240, 150], rough: 0.2 }),
-      part("bone", "Jaw bone", 1, block("2.08", "1.22", "-2.75", "-.42", "-.01", "0"), "mix(#ead9b4,mix(#f0dfb8,#a9794a,S(3sin(15x+3sin(7z))sin(16z+3sin(8x))-1.1)),C(y,-.01))", { fine: [240, 150], rough: 0.7 }),
-      part("root", "Roots", 2, "(I(i)(P(v)+.02)+(.44-.028J(i))(1-v^2.6)^.6*cos(u), D((.44-.028J(i))(1-v^2.6)^.6*sin(u),.01J(i)), .06-(2.14-.03J(i))v)", "mix(mix(#c5545f,#d8bd86,S(i-1)),mix(#f3d48f,#e9c67e,.5+.5sin(8cos(u))),S(i-3))", { repeat: 6, fine: [64, 90], rough: 0.5 }),
+      part("bone", "Jaw bone", 1, block("2.08", "1.22", "-3.45", "-.42", "-.01", "0"), "mix(#ead9b4,mix(#f0dfb8,#a9794a,S(3sin(15x+3sin(7z))sin(16z+3sin(8x))-1.1)),C(y,-.01))", { fine: [240, 150], rough: 0.7 }),
+      part("root", "Roots", 2, "(I(i)(P(v)+.02)+(.44-.028J(i))(1-v^2.6)^.6*cos(u), D((.44-.028J(i))(1-v^2.6)^.6*sin(u),.01J(i)), .06-(2.86-.03J(i))v)", "mix(mix(#c5545f,#d8bd86,S(i-1)),mix(#f3d48f,#e9c67e,.5+.5sin(8cos(u))),S(i-3))", { repeat: 6, fine: [64, 90], rough: 0.5 }),
       part("dentine", "Dentine", 2, crown(".80", ".02", "-.02"), "mix(mix(#f6d998,#e6bf72,.5+.5sin(60u)),#4a2a14,H(x,z))", { fine: [180, 100], rough: 0.5 }),
       part("pulp", "Pulp", 3, crown(".42", ".04", ".02"), "mix(#e8606a,#c93a4c,.5+.5sin(9x)sin(11z))", { fine: [120, 60], rough: 0.3 }),
-      part("canal", "Root canals", 3, "(I(i)(P(v)-.10(1-v)^3)+(.15-.10v)cos(u), D((.15-.10v)sin(u),.035), .20-2.1v)", "#dc4f5c", { repeat: 2, fine: [30, 60], rough: 0.3 }),
-      part("nerve", "Nerve and blood vessels", 3, "(I(i)(P(v)-.10(1-v)^3)(1-.55(1-S(4v))^2)+(.055-.03v)(J(i)-1)+.02sin(16v+2J(i))+.017cos(u), -.05+.017sin(u), .55-2.7v)", "mix(mix(#ffe24d,#e0202c,S(J(i))),#2f62d9,S(J(i)-1))", { repeat: 6, fine: [10, 90], rough: 0.3 }),
+      part("canal", "Root canals", 3, "(I(i)(P(v)-.10(1-v)^3)+(.15-.10v)cos(u), D((.15-.10v)sin(u),.035), .20-2.8v)", "#dc4f5c", { repeat: 2, fine: [30, 60], rough: 0.3 }),
+      part("nerve", "Nerve and blood vessels", 3, "(I(i)(P(v)-.10(1-v)^3)(1-.55(1-S(4v))^2)+(.055-.03v)(J(i)-1)+.02sin(16v+2J(i))+.017cos(u), -.05+.017sin(u), .55-3.6v)", "mix(mix(#ffe24d,#e0202c,S(J(i))),#2f62d9,S(J(i)-1))", { repeat: 6, fine: [10, 90], rough: 0.3 }),
     ],
     labels: [
       label("enamel", "Enamel", 0, "1.12, -.02, .75", 70, -36, 2.4, "The hardest thing in your body, harder than bone. It has no living cells, so it cannot grow back."),
@@ -184,7 +184,7 @@ export function tooth() {
       label("bone", "Jaw bone", 1, "1.7, -.02, -1.75", 66, 10, 2, "The roots stand in sockets in this bone. The holes inside keep it light."),
       { ...label("dentine", "Dentine", 2, "-.72, -.04, .7", -88, -10, 2.6, "Under the enamel, softer and yellower. Fine tubes in it carry the feeling of hot and cold to the nerve."), room: true },
       { ...label("root", "Root", 2, "-.95, -.03, -1.1", -96, 18, 2.4, "It holds the tooth in the jaw. A thin layer called cementum covers it."), room: true },
-      { ...label("ligament", "Ligament", 2, "I(1)*P(.75)+.33, 0, -1.54", 84, 44, 4, "Thin fibres that tie the root to the bone. They let the tooth give a little when you bite."), room: true },
+      { ...label("ligament", "Ligament", 2, "I(1)*P(.75)+.33, 0, -2.08", 84, 44, 4, "Thin fibres that tie the root to the bone. They let the tooth give a little when you bite."), room: true },
       { ...label("pulp", "Pulp", 3, ".2, -.06, .42", 96, -76, 3.2, "The soft living middle. It feeds the tooth and feels pain."), room: true },
       { ...label("nerve", "Nerve and vessels", 3, "-.70, -.08, -1.0", -110, 60, 4, "Yellow is the nerve, red the artery and blue the vein. They enter at the tip of the root."), room: true },
     ],

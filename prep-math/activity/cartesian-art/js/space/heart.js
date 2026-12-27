@@ -1,15 +1,18 @@
-/* A human heart to walk through, 2 cm to a unit, seen from the front, so its own right side is on the left.
+/* A human heart to walk through, 2.9 cm to a unit (about 12 cm from top to tip, 9 to 10 across and 6 to 7 deep), seen from the front, so its own right side is on the left.
    Each chamber is a ball or an egg with openings (`holes`) where a valve or a vessel joins it. The places
    of the valves are worked out here, on the line from one chamber to the next, so that everything meets.
    A(t) is the beat: 1 while the ventricles squeeze, 0 while they fill. */
 import { add, at, cells, long, n, on, pipe, straight, unit, way, RING } from "./pipes.js";
-const LIFT = 2.5, rad = 180 / Math.PI;
+const LIFT = 2.6, rad = 180 / Math.PI;
+// it was laid out in a ball; a real heart is longer, narrower and flatter
+const SHAPE = [0.92, 0.8, 1.12], sq = (p) => p.map((c, k) => +(c * SHAPE[k]).toFixed(4));
+const shaped = (text) => text.replace(/^\((.*?), D\((.*),0\), (.*)\)$/s, (_, x, y, z) => `(${SHAPE[0]}(${x}), D(${SHAPE[1]}(${y}),0), ${SHAPE[2]}(${z}))`);
 // middle, half sizes, and how far the lower end leans to the reader's right
 export const ROOMS = {
-  ra: { mid: [-1, 0.1, 0.6], size: [0.7, 0.7, 0.7], lean: 0 },
-  rv: { mid: [-0.2, -0.46, -0.5], size: [0.64, 0.58, 0.86], lean: 0.3 },
-  la: { mid: [0.6, 0.85, 1.0], size: [0.66, 0.66, 0.66], lean: 0 },
-  lv: { mid: [0.95, 0.3, -0.5], size: [0.62, 0.6, 1.05], lean: 0.3 },
+  ra: { mid: sq([-1, 0.1, 0.6]), size: sq([0.7, 0.7, 0.7]), lean: 0 },
+  rv: { mid: sq([-0.2, -0.46, -0.5]), size: sq([0.64, 0.58, 0.86]), lean: 0.3 },
+  la: { mid: sq([0.6, 0.85, 1.0]), size: sq([0.66, 0.66, 0.66]), lean: 0 },
+  lv: { mid: sq([0.95, 0.3, -0.5]), size: sq([0.62, 0.6, 1.05]), lean: 0.3 },
 };
 /** Into a chamber's own directions. */
 const own = ({ lean }, [x, y, z]) => { const c = Math.sqrt(1 - lean * lean); return [c * x + lean * z, y, c * z - lean * x]; };
@@ -19,17 +22,18 @@ export const deep = (r, p) => long(own(r, add(p, r.mid, -1)).map((c, k) => c / r
 const { ra, rv, la, lv } = ROOMS;
 const midway = (a, b) => { const p = wallAt(a, way(a.mid, b.mid)), q = wallAt(b, way(b.mid, a.mid)); return add(p, add(q, p, -1), 0.5); };
 const V = {
-  tri: { at: midway(ra, rv), way: way(ra.mid, rv.mid), r: 0.35 },
-  mit: { at: midway(la, lv), way: way(la.mid, lv.mid), r: 0.32 },
-  pul: { at: wallAt(rv, [0.42, -0.1, 0.9]), way: unit([0.42, -0.1, 0.9]), r: 0.24 },
-  aor: { at: wallAt(lv, [-0.45, -0.28, 0.85]), way: unit([-0.45, -0.28, 0.85]), r: 0.25 },
+  tri: { at: midway(ra, rv), way: way(ra.mid, rv.mid), r: 0.37 },
+  mit: { at: midway(la, lv), way: way(la.mid, lv.mid), r: 0.34 },
+  pul: { at: wallAt(rv, [0.17, -0.27, 0.8]), way: unit([0.17, -0.27, 0.8]), r: 0.28 },
+  aor: { at: wallAt(lv, [0.06, -0.21, 0.85]), way: unit([0.06, -0.21, 0.85]), r: 0.30 },
 };
 // the big vessels: cubic curves through four points
 const from = (v, d) => add(v.at, v.way, d);
-const AORTA = [V.aor.at, from(V.aor, 3.1), [1.4, 2.25, 3.6], [0.85, 1.95, -1.7]];
-const TRUNK = [V.pul.at, from(V.pul, 1.25), [0.95, -0.35, 2.0], [2.0, 0.4, 1.8]];
-const FORK = [[0.9, -0.2, 1.62], [0.88, 0.35, 1.82], [0.2, 0.55, 1.82], [-1.95, 0.72, 1.72]];
-const SVC = [[-1, 0.17, 1.2], [-0.95, 0.22, 2.75]], IVC = [[-1.1, 0.36, 0.05], [-1.12, 0.42, -2.2]];
+const AORTA = [V.aor.at, from(V.aor, 2.67), [1.23, 1.95, 4.75], [0.78, 1.56, -1.9]];
+const TRUNK = [V.pul.at, from(V.pul, 1.24), [1.53, -1.21, 2.64], [1.95, 0.35, 1.96]];
+const FORK = [add(on(TRUNK, 0.88), [0.03, 0.17, -0.12]), [1.93, 0.84, 1.45], [0.04, 0.83, 2.53], [-1.8, 0.99, 2.12]]; // under the arch of the aorta
+const TOPS = [0.34, 0.41, 0.48].map((v) => on(AORTA, v)); // the three branches stand here
+const SVC = [[-1, 0.17, 1.2], [-0.95, 0.22, 2.75]].map(sq), IVC = [[-1.1, 0.36, 0.05], [-1.12, 0.42, -2.2]].map(sq);
 // four veins: left and right, upper and lower
 const VEINS = [[1, 0.18, 0.36], [1, 0.24, -0.3], [-1, 0.3, 0.32], [-1, 0.36, -0.26]].map((d) => { const p = wallAt(la, d); return [add(p, unit(d), -0.06), [d[0] > 0 ? 2.15 : -1.9, p[1] + 0.32, p[2] + (d[2] > 0 ? 0.22 : -0.12)]]; });
 const hole = (p, r) => [at(p), n(r)], ball = (v, more = 0.02) => hole(v.at, v.r + more);
@@ -42,6 +46,7 @@ function wall({ mid, size, lean }, out, ribs, squeeze, k) {
   return `(${n(mid[0])}+${part}(${n(c)}(${x})-${n(lean)}(${z})), D(${n(mid[1])}-${part}${s[1]}sin(pi v)cos(u),${k}), ${n(mid[2])}+${part}(${n(lean)}(${x})+${n(c)}(${z})))`;
 }
 export function heart() {
+  const three = (k) => { const [a, b, c] = TOPS.map((p) => p[k]); return `(${n(a)}+${n(b - a)}i(2-i)+${n(c - a)}i(i-1)/2)`; };
   const round = ["0", "2pi", "0", "1"];
   const part = (id, name, stage, eq, color, more = {}) => ({ id, name, stage, eq, color, parent: "heart", range: round, bump: 0, rough: 0.35, ...more });
   /** A valve has its own directions: z is the way the blood goes, and its ring has radius 1. */
@@ -53,7 +58,7 @@ export function heart() {
     ...(stand && { stand: at(stand) }) });
   const inner = { fine: [200, 110], rough: 0.22 }, flesh = "mix(#a8413c,#d98577,R(u,v))", cap = (inside, cut) => `mix(${inside},${cut},C(y,.02))`;
   const lifted = (p) => add(p, [0, 0, LIFT]);
-  const joints = { v: add(rv.mid, [0.05, 0, -0.2]), l: add(lv.mid, lv.mid.map((_, k) => [0.12, 0, -0.38][k])), top: [-1, 0.16, 1.25] };
+  const joints = { v: add(rv.mid, [0.05, 0, -0.2]), l: add(lv.mid, lv.mid.map((_, k) => [0.12, 0, -0.38][k])), top: sq([-1, 0.16, 1.25]) };
   const roads = [
     [ra.mid, ra.mid, 0.42], [ra.mid, joints.top, 0.15], [joints.top, SVC[1], 0.13], [ra.mid, IVC[0], 0.15], [IVC[0], IVC[1], 0.14],
     [ra.mid, V.tri.at, 0.2], [V.tri.at, joints.v, 0.2], [joints.v, joints.v, 0.36], [joints.v, V.pul.at, 0.14],
@@ -63,7 +68,7 @@ export function heart() {
     ...[0.08, 0.16, 0.24, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72, 0.8, 0.9, 0.98].map((v, k, all) => [k ? on(AORTA, all[k - 1]) : V.aor.at, on(AORTA, v), 0.13]),
   ].map(([a, b, r]) => [lifted(a), lifted(b), r]);
   return {
-    view: { size: 6.6, z: 2.7, yaw: 14, pitch: 10, zoom: 1, detail: "3" },
+    view: { size: 7.2, z: 2.95, yaw: 14, pitch: 10, zoom: 1, detail: "3" },
     vars: { c: [0, 0, 1, 0.01], r: [66, 30, 180, 1] },
     cut: "c",
     room: {
@@ -79,62 +84,64 @@ export function heart() {
       "A(t) = B(U(t r/60))",
       "R(u,v) = (.5+.5sin(6u+2.6sin(7v)+1.4sin(3u+9v)))S(4sin(pi v)-.6)", // the ridges of muscle on the walls
       ...RING,
-      "W(v) = (sin(pi v)+.0001)^.62", // how wide the heart is, from its tip to its top
+      "W(v) = (sin(pi v)+.0001)^.62*(.84+.16S(2.6v))", // how wide the heart is, from its tip to its top
+      "X(q) = exp(34(cos(q)-1))", // the grooves that the arteries lie in, padded with fat
       "Q(i,t) = U(i/36+.13t*r/66)", "V(v) = 1-abs(2v-1)^3",
     ].join("\n"),
     steps: [
-      ["Shape the muscle", "Your heart is about as big as your fist. It is a muscle that never rests, and it squeezes about $100000$ times a day."],
+      ["Shape the muscle", "Your heart is about as big as your fist, some $12$ cm from top to tip. Here one step on the axes is $2.9$ cm. It is a muscle that never rests, and it squeezes about $100000$ times a day."],
       ["Join the pipes", "Veins bring blood in at the top and arteries take it out. Blue is blood that has given its oxygen away, red is blood that is full of it."],
       ["Open four rooms", "Zoom in and ride down with the blood. There are two rooms on the right and two on the left, with a wall between the two sides."],
       ["Hang the doors", "Four valves let the blood go one way only. Press play, and slide $r$ to change how many times it beats in a minute."],
       ["Tie them down", "Strings hold the big valves, as the cords hold a parachute, so that they do not turn inside out."],
       ["Send the blood", "Follow it: right side, lungs, left side, body. One trip round takes about a minute."],
     ],
-    views: [[6.6, 2.7, 14, 1], [6.6, 2.7, 24, 1], [6.6, 2.7, 6, 1.36, "lra"], [6.6, 2.7, 6, 1.36, "ltri"], [6.6, 2.7, 6, 1.36, "lcord"], [6.6, 2.7, 10, 1.36, "lrv"]],
+    views: [[7.2, 2.95, 14, 1], [7.2, 2.95, 24, 1], [7.2, 2.95, 6, 1.36, "lra"], [7.2, 2.95, 6, 1.36, "ltri"], [7.2, 2.95, 6, 1.36, "lcord"], [7.2, 2.95, 10, 1.36, "lrv"]],
     nodes: [
       { id: "heart", name: "Heart", stage: 0, move: `0, 0, ${LIFT}` },
-      part("muscle", "Muscle", 0, "(.36+.72(1-v)^2-.10+1.46W(v)(1-.03A(t))sin(u), D(-.10-1.24W(v)(1-.03A(t))cos(u),0), -2.02+1.32(1-cos(pi v))+.10sin(u)W(v)S(3v-1.5))",
-        "mix(mix(mix(#8f2a26,#b84a3e,.5+.5sin(3u+9v)sin(5u-7v)),#e9c46a,S(1.7sin(2u+1.1+5v)*sin(3u-4v+.4)-.55+1.6S(5v-3.6))),#a63c36,C(y,0))",
-        { fine: [240, 150], rough: 0.28, holes: [hole(ra.mid, 0.745), hole(la.mid, 0.705), hole(V.tri.at, 0.46), hole(V.mit.at, 0.42), hole(add(V.pul.at, V.pul.way, 0.2), 0.24), hole(add(V.aor.at, V.aor.way, 0.25), 0.25), hole([-1.1, 0.37, -0.3], 0.27), hole([-1.1, 0.38, -0.75], 0.27)] }),
-      part("raout", "Right atrium", 0, wall(ra, 0.08, 0.03, 0.02, "0"), "mix(mix(#a43a38,#c65f50,.5+.5sin(5u+6v)),#a63c36,C(y,0))", { fine: [140, 90], rough: 0.28, holes: [ball(V.tri, 0.12), hole(SVC[0], 0.25), hole(add(IVC[0], [0, 0, -0.08]), 0.27)] }),
+      part("muscle", "Muscle", 0, shaped("(.36+.72(1-v)^2-.10+1.46W(v)(1-.03A(t))sin(u), D(-.10-1.24W(v)(1-.03A(t))cos(u),0), -2.02+1.32(1-cos(pi v))+.10sin(u)W(v)S(3v-1.5))"),
+        "mix(mix(mix(#8f2a26,#b84a3e,.5+.5sin(3u+9v)sin(5u-7v)),#e8cd92,.85S(.12sin(37v+9sin(5u))-.25+1.2X(u-.5-.35sin(6.424-6.78v))+.9X(u+.5-.35sin(5.424-6.78v))+1.3S(9v-7.3))),#a63c36,C(y,0))",
+        { fine: [240, 150], rough: 0.28, holes: [hole(ra.mid, 0.69), hole(la.mid, 0.65), hole(V.tri.at, 0.47), hole(V.mit.at, 0.43), hole(add(V.pul.at, V.pul.way, 0.2), 0.32), hole(add(V.aor.at, V.aor.way, 0.25), 0.33), hole(sq([-1.1, 0.37, -0.3]), 0.34), hole(sq([-1.1, 0.38, -0.75]), 0.34)] }),
+      part("raout", "Right atrium", 0, wall(ra, 0.08, 0.03, 0.02, "0"), "mix(mix(#a43a38,#c65f50,.5+.5sin(5u+6v)),#a63c36,C(y,0))", { fine: [140, 90], rough: 0.28, holes: [ball(V.tri, 0.12), hole(SVC[0], 0.31), hole(add(IVC[0], [0, 0, -0.08]), 0.34)] }),
       part("laout", "Left atrium", 0, wall(la, 0.08, 0.03, 0.02, "0"), "mix(mix(#a43a38,#c65f50,.5+.5sin(5u+6v)),#a63c36,C(y,0))", { fine: [140, 90], rough: 0.28, holes: [ball(V.mit, 0.12), ...VEINS.map(([p]) => hole(p, 0.17))] }),
-      part("coronary", "Coronary arteries", 0, "(.26+.72(1-(.93-.72v))^2+(1.47W(.93-.72v)(1-.03A(t))+.035cos(u))sin(-.5+1.0i+.35sin(4v+i)+.10sin(19v)), max(-.10-(1.25W(.93-.72v)(1-.03A(t))+.035cos(u))cos(-.5+1.0i+.35sin(4v+i)+.10sin(19v)), 2.9c-2.66), -2.02+1.32(1-cos(pi*(.93-.72v)))+.045sin(u))", "#d0312d", { repeat: 3, fine: [10, 110], rough: 0.2 }),
-      part("aorta", "Aorta", 1, pipe(AORTA, ".26"), "mix(#d8453f,#ee8a78,.5+.5sin(3u)sin(24v))", { fine: [60, 150], rough: 0.25 }),
-      part("arch", "Branches of the arch", 1, "(.31+.17i+.10v(i-1)+.085cos(u), .22+.27i+.085sin(u), 2.42+.10i-.13i^2+.75v)", "#d8453f", { repeat: 3, fine: [26, 12], rough: 0.25 }),
-      part("trunk", "Pulmonary artery", 1, pipe(TRUNK, "(.25-.05v)"), "mix(#3f63b8,#7f9be0,.5+.5sin(3u)sin(19v))", { fine: [60, 110], rough: 0.25, holes: [hole(FORK[0], 0.19)] }),
-      part("fork", "Its right branch", 1, pipe(FORK, ".18"), "mix(#3f63b8,#7f9be0,.5+.5sin(3u)sin(19v))", { fine: [44, 90], rough: 0.25 }),
-      part("svc", "Superior vena cava", 1, pipe(straight(SVC), ".24"), "mix(#3b57a6,#6f88cf,.5+.5sin(3u)sin(13v))", { fine: [44, 50], rough: 0.25 }),
-      part("ivc", "Inferior vena cava", 1, pipe(straight(IVC), ".26"), "mix(#3b57a6,#6f88cf,.5+.5sin(3u)sin(13v))", { fine: [44, 50], rough: 0.25 }),
+      part("flap", "Auricles", 0, "((2i-1)(.80+.42i)+(.30-.06i)sin(pi v)(1+.10sin(5u))cos(u)+(1-2i)(.34)v, D(-.42+.14i-.20sin(pi v)(1+.10sin(5u))sin(u)-.16sin(pi v),.02), 1.02+.10i-(.34+.05sin(7v))cos(pi v)*.75+.05sin(9v+u))", "mix(mix(#a43a38,#cf6c5a,.5+.5sin(11v+2u)),#a63c36,C(y,0))", { repeat: 2, fine: [70, 50], rough: 0.3 }),
+      part("coronary", "Coronary arteries", 0, "(.92(.26+.72(1-(.80-.59v))^2+(1.47W(.80-.59v)(1-.03A(t))+.035cos(u))sin(-.5+1.0i+.35sin(4v+i)+.10sin(19v))), max(.8(-.10-(1.25W(.80-.59v)(1-.03A(t))+.035cos(u))cos(-.5+1.0i+.35sin(4v+i)+.10sin(19v))), 2.9c-2.66), 1.12(-2.02+1.32(1-cos(pi*(.80-.59v))))+.045sin(u))", "#d0312d", { repeat: 3, fine: [10, 110], rough: 0.2 }),
+      part("aorta", "Aorta", 1, pipe(AORTA, "(.36-.05v)"), "mix(#d8453f,#ee8a78,.5+.5sin(3u)sin(24v))", { fine: [60, 150], rough: 0.25 }),
+      part("arch", "Branches of the arch", 1, `(${three(0)}+.10v(i-1)+(.115-.02i(2-i))cos(u), ${three(1)}+(.115-.02i(2-i))sin(u), ${three(2)}+.31+.76v)`, "#d8453f", { repeat: 3, fine: [26, 12], rough: 0.25 }),
+      part("trunk", "Pulmonary artery", 1, pipe(TRUNK, "(.32-.04v)"), "mix(#3f63b8,#7f9be0,.5+.5sin(3u)sin(19v))", { fine: [60, 110], rough: 0.25, holes: [hole(FORK[0], 0.19)] }),
+      part("fork", "Its right branch", 1, pipe(FORK, ".20"), "mix(#3f63b8,#7f9be0,.5+.5sin(3u)sin(19v))", { fine: [44, 90], rough: 0.25 }),
+      part("svc", "Superior vena cava", 1, pipe(straight(SVC), ".32"), "mix(#3b57a6,#6f88cf,.5+.5sin(3u)sin(13v))", { fine: [44, 50], rough: 0.25 }),
+      part("ivc", "Inferior vena cava", 1, pipe(straight(IVC), ".36"), "mix(#3b57a6,#6f88cf,.5+.5sin(3u)sin(13v))", { fine: [44, 50], rough: 0.25 }),
       ...VEINS.map((p, k) => part("vein" + k, "Pulmonary vein " + (k + 1), 1, pipe(straight(p), ".15"), "#d9544c", { fine: [36, 30], rough: 0.25 })),
-      part("ra", "Room 1: right atrium", 2, wall(ra, 0, 0.05, 0.03, ".02"), cap("mix(#9b3b44,#cf7f7c,R(u,v))", "#5b78c9"), { ...inner, holes: [ball(V.tri), hole(SVC[0], 0.24), hole(IVC[0], 0.25)] }),
+      part("ra", "Room 1: right atrium", 2, wall(ra, 0, 0.05, 0.03, ".02"), cap("mix(#9b3b44,#cf7f7c,R(u,v))", "#5b78c9"), { ...inner, holes: [ball(V.tri), hole(SVC[0], 0.30), hole(IVC[0], 0.32)] }),
       part("rv", "Room 2: right ventricle", 2, wall(rv, 0, 0.10, 0.10, ".02"), cap("mix(#93333c,#cc7672,R(u,v))", "#5b78c9"), { ...inner, holes: [ball(V.tri), ball(V.pul)] }),
       part("la", "Room 3: left atrium", 2, wall(la, 0, 0.02, 0.03, ".02"), cap("mix(#c5544c,#eba394,R(u,v))", "#e0564f"), { ...inner, holes: [ball(V.mit), ...VEINS.map(([p]) => hole(p, 0.15))] }),
       part("lv", "Room 4: left ventricle", 2, wall(lv, 0, 0.09, 0.12, ".02"), cap(flesh, "#e0564f"), { ...inner, holes: [ball(V.mit), ball(V.aor)] }),
       ...[["tri", "Tricuspid valve"], ["mit", "Mitral valve"], ["pul", "Pulmonary valve"], ["aor", "Aortic valve"]].flatMap(([id, name]) => [
         seat("s" + id, name, V[id]),
-        part("ring" + id, "Ring", 2, "((1.03+.09cos(v))cos(u), (1.03+.09cos(v))sin(u), .55sin(v))", "#ecc9ae", { parent: "s" + id, range: ["0", "2pi", "0", "2pi"], fine: [72, 20], rough: 0.3 }),
+        part("ring" + id, "Ring", 2, "((1.03+.09cos(v))cos(u), (1.03+.09cos(v))sin(u), .55sin(v))", "#e0a184", { parent: "s" + id, range: ["0", "2pi", "0", "2pi"], fine: [72, 20], rough: 0.3 }),
         part("leaf" + id, "Leaves", 3, leaf(id === "mit" ? 2 : 3, id === "tri" || id === "mit" ? "(1-A(t))" : "A(t)"), "mix(#fbe7d2,#eab99b,.5+.5sin(14u)v)", { parent: "s" + id, repeat: id === "mit" ? 2 : 3, range: ["0", "1", "0", "1"], fine: [40, 24], rough: 0.2 }),
       ]),
       ...[["tri", 3, "2.0"], ["mit", 2, "3.0"]].flatMap(([id, count, far]) => [
         part("cord" + id, "Strings", 4, string(count, far), "#fff3df", { parent: "s" + id, repeat: 6 * count, fine: [6, 16], rough: 0.3 }),
         part("pillar" + id, "Pillars of muscle", 4, pillar(count, far), "mix(#b04a44,#dc8d7e,.5+.5sin(5u+4v))", { parent: "s" + id, repeat: count, fine: [40, 40], rough: 0.25 }),
       ]),
-      part("bluein", "Blood without oxygen, coming in", 5, cells([[-0.97, 0.2, 2.5], [-1.0, 0.15, 0.2], add(V.tri.at, V.tri.way, -0.25), joints.v]), "mix(#7a1f3a,#4a2a7a,.5+.5sin(i))", { repeat: 36, fine: [28, 16], rough: 0.25 }),
+      part("bluein", "Blood without oxygen, coming in", 5, cells([sq([-0.97, 0.2, 2.5]), sq([-1.0, 0.15, 0.2]), add(V.tri.at, V.tri.way, -0.25), joints.v]), "mix(#7a1f3a,#4a2a7a,.5+.5sin(i))", { repeat: 36, fine: [28, 16], rough: 0.25 }),
       part("blueout", "Blood on its way to the lungs", 5, cells([joints.v, add(V.pul.at, V.pul.way, -0.55), add(V.pul.at, V.pul.way, 0.45), on(TRUNK, 0.75)]), "mix(#7a1f3a,#4a2a7a,.5+.5sin(i))", { repeat: 36, fine: [28, 16], rough: 0.25 }),
       part("redin", "Blood full of oxygen", 5, cells([VEINS[0][1], la.mid, add(V.mit.at, V.mit.way, -0.2), joints.l], 0.06), "mix(#e3262e,#ff5a4a,.5+.5sin(i))", { repeat: 36, fine: [28, 16], rough: 0.25 }),
       part("redout", "Blood on its way to the body", 5, cells([joints.l, add(V.aor.at, V.aor.way, -0.6), add(V.aor.at, V.aor.way, 0.6), on(AORTA, 0.36)]), "mix(#e3262e,#ff5a4a,.5+.5sin(i))", { repeat: 36, fine: [28, 16], rough: 0.25 }),
     ],
     labels: [
-      label("muscle", "Heart muscle", 0, [0.35, -1.34, -0.7], -120, 20, "It has its own electric spark, so it goes on beating by itself."),
-      label("coronary", "Coronary artery", 0, [0.9, -1.22, -0.35], 110, -10, "The heart feeds itself first. When one of these pipes is blocked, a person has a heart attack."),
-      label("svcout", "Superior vena cava", 1, [-0.96, -0.03, 2.3], -90, -10, "The big vein from the head and arms."),
-      label("paout", "Pulmonary artery", 1, add(on(TRUNK, 0.45), [0, -0.24, 0]), 110, 20, "It takes blood to the lungs. It is the only artery whose blood is short of oxygen."),
-      label("aortaout", "Aorta", 1, add(on(AORTA, 0.3), [0, -0.27, 0]), 60, -60, "The biggest artery, about as wide as a garden hose."),
+      label("muscle", "Heart muscle", 0, sq([0.35, -1.34, -0.7]), -120, 20, "It has its own electric spark, so it goes on beating by itself."),
+      label("coronary", "Coronary artery", 0, sq([0.9, -1.22, -0.35]), 110, -10, "The heart feeds itself first. When one of these pipes is blocked, a person has a heart attack."),
+      label("svcout", "Superior vena cava", 1, sq([-0.96, -0.03, 2.3]), -90, -10, "The big vein from the head and arms."),
+      label("paout", "Pulmonary artery", 1, add(on(TRUNK, 0.45), [0, -0.3, 0]), 110, 20, "It takes blood to the lungs. It is the only artery whose blood is short of oxygen."),
+      label("aortaout", "Aorta", 1, add(on(AORTA, 0.3), [0, -0.34, 0]), 60, -60, "The biggest artery, 2.5 to 3 cm wide where it leaves the heart."),
       // the way of the blood
-      label("svc", "Superior vena cava", 2, [-0.99, 0.18, 1.35], 60, 40, "Blood from the head and arms comes in here. Blood from the legs comes up through the floor behind you. It has given its oxygen away.", [-0.95, -0.2, 0.42]),
-      label("ra", "Right atrium", 2, [-1.5, 0.3, 0.35], -30, -46, "Room 1. Blood from the whole body gathers here. The word atrium means hall.", [-0.8, -0.2, 0.85]),
+      label("svc", "Superior vena cava", 2, sq([-0.99, 0.18, 1.35]), 60, 40, "Blood from the head and arms comes in here. Blood from the legs comes up through the floor behind you. It has given its oxygen away.", sq([-0.95, -0.2, 0.42])),
+      label("ra", "Right atrium", 2, sq([-1.5, 0.3, 0.35]), -30, -46, "Room 1. Blood from the whole body gathers here. The word atrium means hall.", sq([-0.8, -0.2, 0.85])),
       label("tri", "Tricuspid valve", 3, V.tri.at, 70, -50, "The first door. Tricuspid means three points: it has three leaves. When it shuts, you hear the first sound of the heartbeat, lub.", add(V.tri.at, V.tri.way, -0.62)),
-      label("rv", "Right ventricle", 2, [-0.35, -0.98, -0.75], -60, -40, "Room 2. When this room squeezes, it pushes the blood up to the lungs. Its walls are thinner than those on the left, for the lungs are near.", add(joints.v, [0.05, 0.28, 0.1])),
+      label("rv", "Right ventricle", 2, sq([-0.35, -0.98, -0.75]), -60, -40, "Room 2. When this room squeezes, it pushes the blood up to the lungs. Its walls are thinner than those on the left, for the lungs are near.", add(joints.v, [0.05, 0.28, 0.1])),
       label("cord", "Heart strings", 4, add(V.tri.at, V.tri.way, 0.52), 80, -40, "They hold the leaves of the valve. Short pillars of muscle pull them tight just before the room squeezes.", add(V.tri.at, V.tri.way, 0.98)),
       label("septum", "Septum", 2, wallAt(rv, [0.8, 0.5, -0.1]), 50, -50, "The wall between the right and the left side. The left ventricle is behind it. No blood goes through.", add(joints.v, [-0.3, -0.15, 0.05])),
       label("pul", "Pulmonary valve", 3, V.pul.at, 70, 30, "The door to the lungs. It opens when the room squeezes and snaps shut when it rests.", add(V.pul.at, V.pul.way, -0.72)),

@@ -1,5 +1,5 @@
 /* An ear, seen from outside, cut open, or walked through as a sound does: down the canal, past the eardrum and the
-   three little bones, and round the snail to the hair cells that hear it. The snail lies on its side, so that it can be walked. */
+   three little bones, and round the snail to the hair cells that hear it. 2.3 cm to a unit, but the inner ear is about four times too large. The snail lies on its side, so that it can be walked. */
 import { labelled, make, open, plane, stops } from "./cutaways.js";
 import { add, along, at, curve, n, on, passages, pipe, RING, straight } from "./pipes.js";
 
@@ -38,7 +38,7 @@ export function ear() {
       ...RING, "Q(i,t) = M(i/9+.22t)",
     ].join("\n"),
     steps: [
-      ["Catch the sound", "The outer ear is a funnel. Its folds also help you to tell whether a sound comes from above or below."],
+      ["Catch the sound", "The outer ear is a funnel about $6$ cm tall. Here one step on the axes is $2.3$ cm. Its folds also help you to tell whether a sound comes from above or below."],
       ["Lead it in", "Turn on the cross section, or zoom in to go inside. The ear canal is about 2.5 cm long and ends at the eardrum."],
       ["Shake three bones", "The eardrum shakes, and passes it on to the hammer, the anvil and the stirrup. Turn $s$ to make the sound louder."],
       ["Keep your balance", "Three curved canals are full of liquid. It moves when you turn your head, so you know which way is up."],
@@ -48,11 +48,11 @@ export function ear() {
     views: [[6.4, 2.2, -42, 1], [6.4, 2.2, -14, 1.2], [6.4, 2.25, -8, 1.36, "lbones", 2.2], [6.4, 2.4, 0, 1.36], [6.4, 2.3, 10, 1.3], [6.4, 2.3, -6, 1.3, "lincanal"]],
     nodes: [
       { id: "ear", name: "Ear", stage: 0, move: `0,0,${LIFT}` },
-      part("head", "Side of the head", 0, "(.45+1.78sin(pi v)cos(u)U(u,v), D(1.68sin(pi v)sin(u)U(u,v),0), -1.42cos(pi v)*U(u,v))", "mix(mix(#d89a70,#b87650,.5+.5sin(3y)sin(4z)),mix(mix(#e58a7c,#c9606a,.5+.5sin(20x+3sin(9z)+2sin(8y))),mix(#f3e3c2,#d9bd8e,.5+.5sin(30x+3sin(17z))sin(28z+3sin(19x))sin(27y+2sin(13x))),S(9(x+.86+.05sin(6z)+.05sin(7y)))),S(14(x+1.18)))", { fine: [220, 130], rough: 0.45, holes: [[at([-1.33, 0, 0.05]), ".21"]] }),
-      part("pinna", "Outer ear", 0, "(-1.36-.62max(0,v-.24)^1.3-.09exp(-((v-.93)/.06)^2)-.13exp(-((v-.62)/.09)^2)S(.7+cos(u-.5))+.10S(10v-9.3), (.80v-.13v*S(-1.6sin(u)))cos(u), (.76v+.34v^2)sin(u)+.10v^2)", "mix(#d89a70,#9c5c38,.35+.35sin(16v)+.2sin(3u))", { range: ["0", "2pi", ".24", "1"], fine: [140, 90], rough: 0.4 }),
-      part("canal", "Ear canal", 1, pipe(CANAL, "(.195+.02(1-v)^3)"), "mix(#d99a78,#a4583f,.5+.5sin(4u+5v)sin(26v+2sin(3u)))", { fine: [50, 110], rough: 0.35 }),
+      part("head", "Side of the head", 0, "(.45+1.78sin(pi v)cos(u)U(u,v), D(1.68sin(pi v)sin(u)U(u,v),0), -1.60cos(pi v)*U(u,v))", "mix(mix(#d89a70,#b87650,.5+.5sin(3y)sin(4z)),mix(mix(#e58a7c,#c9606a,.5+.5sin(20x+3sin(9z)+2sin(8y))),mix(#f3e3c2,#d9bd8e,.5+.5sin(30x+3sin(17z))sin(28z+3sin(19x))sin(27y+2sin(13x))),S(9(x+.86+.05sin(6z)+.05sin(7y)))),S(14(x+1.18)))", { fine: [220, 130], rough: 0.45, holes: [[at([-1.33, 0, 0.05]), ".21"]] }),
+      part("pinna", "Outer ear", 0, "(-1.36-.62max(0,v-.24)^1.3-.09exp(-((v-.93)/.06)^2)-.13exp(-((v-.62)/.09)^2)S(.7+cos(u-.5))+.10S(10v-9.3), (.80v-.13v*S(-1.6sin(u)))cos(u), (.84v+.42v^2)sin(u)+.17v^2)", "mix(#d89a70,#9c5c38,.35+.35sin(16v)+.2sin(3u))", { range: ["0", "2pi", ".24", "1"], fine: [140, 90], rough: 0.4 }),
+      part("canal", "Ear canal", 1, pipe(CANAL, "(.160+.05(1-v)^3)"), "mix(#d99a78,#a4583f,.5+.5sin(4u+5v)sin(26v+2sin(3u)))", { fine: [50, 110], rough: 0.35 }),
       part("drum", "Eardrum", 1, "(-.37+.07(1-v^2)+.012O(t)(1-v^2), .20v*cos(u), .20v*sin(u))", "mix(#f7e9dc,#d9a59a,.4+.3sin(18u)+.3v)", { fine: [70, 24], rough: 0.2, holes: [[at(DRUMDOOR), ".062"]] }),
-      part("middle", "Middle ear", 2, "(.02+.42sin(pi v)cos(u), D(.42sin(pi v)sin(u),.03), .06-.42cos(pi v))", "mix(#efb7a6,#c4727a,.5+.5sin(6u+2sin(9v))sin(12v))", { fine: [110, 70], rough: 0.3, holes: [[at([-0.36, 0, 0]), ".205"], [at([0.42, 0, 0.05]), ".125"], [at(THROAT[0]), ".075"]] }),
+      part("middle", "Middle ear", 2, "(.02+.42sin(pi v)cos(u), D(.42sin(pi v)sin(u),.03), .06-.42cos(pi v))", "mix(#efb7a6,#c4727a,.5+.5sin(6u+2sin(9v))sin(12v))", { fine: [110, 70], rough: 0.3, holes: [[at([-0.36, 0, 0]), ".19"], [at([0.42, 0, 0.05]), ".125"], [at(THROAT[0]), ".075"]] }),
       ...[["hammer", "Hammer", HAMMER, "(.02+.052S(3.4v-2.1))sqrt(1.0001-v^14)"], ["anvil", "Anvil", ANVIL, "(.022+.045S(1-2.6v))sqrt(1.0001-(1-v)^14)"]].map(([id, name, line, r]) => part(id, name, 2, pipe(line, `(${r})`).replace(/, /, ", -.42c+.010O(t)+"), "mix(#fff6e2,#dcc79c,.5+.5sin(9v+2u))", { fine: [28, 60], rough: 0.25 })),
       part("stirrup", "Stirrup", 2, "(.14+.23v+.012O(t)+.004cos(u), -.42c+.05+.014cos(u), .12+(2i-1)(.062sin(pi v/2)^.7)+.014sin(u))", "mix(#fff6e2,#dcc79c,.5+.5sin(9v))", { repeat: 2, fine: [14, 40], rough: 0.25 }),
       part("plate", "Foot of the stirrup", 2, "(.385+.012O(t)+.014cos(pi v), -.42c+.05+.05sin(pi v)cos(u), .12+.085sin(pi v)sin(u))", "#f3e4c0", { fine: [40, 16], rough: 0.25 }),
@@ -63,14 +63,14 @@ export function ear() {
       part("nerve", "Hearing nerve", 4, pipe(NERVE, "(.05+.05v)"), "mix(#ffe08a,#d99a2e,.5+.5sin(12u))", { fine: [48, 70], rough: 0.35 }),
       part("floor", "Floor of the cochlea", 5, "(.95+(B(u)+.74T(u)v)cos(A(u)), -.72+(B(u)+.74T(u)v)sin(A(u)), Z(u)-.66T(u))", "mix(mix(#8a4f9a,#c98ac0,.5+.5v),#ffe45c,.7S(1.4-16abs(u-.95(1-p))))", { range: ["0", ".985", "-1", "1"], fine: [420, 6], rough: 0.3 }),
       part("hairs", "Hair cells", 5, "(.95+(B(W(i))+T(W(i))(.36(4M(i/4)-1.5)+.10sqrt(1.0001-v^5)cos(u))+.02v^2J(i)O(t))cos(A(W(i)))-.10T(W(i))sqrt(1.0001-v^5)sin(u)sin(A(W(i))), -.72+(B(W(i))+T(W(i))(.36(4M(i/4)-1.5)+.10sqrt(1.0001-v^5)cos(u))+.02v^2J(i)O(t))sin(A(W(i)))+.10T(W(i))sqrt(1.0001-v^5)sin(u)cos(A(W(i))), Z(W(i))+T(W(i))(.40v-.68))", "mix(mix(#f4a3b4,#ffd9cf,v),#fff04a,J(i))", { repeat: 240, fine: [12, 16], rough: 0.2, glow: 0.15 }),
-      part("wavedrop", "Sound", 5, `(${P[0]}+0.003cos(v), ${P[1]}+(.13+0.003sin(v))cos(u), ${P[2]}+(.13+0.003sin(v))sin(u))`, "mix(#8fd3ff,#2f7fe0,.5+.5sin(i))", { repeat: 9, range: ["0", "2pi", "0", "2pi"], fine: [80, 8], rough: 0.1 }),
+      part("wavedrop", "Sound", 5, `(${P[0]}+0.003cos(v), ${P[1]}+(.115+0.003sin(v))cos(u), ${P[2]}+(.115+0.003sin(v))sin(u))`, "mix(#8fd3ff,#2f7fe0,.5+.5sin(i))", { repeat: 9, range: ["0", "2pi", "0", "2pi"], fine: [80, 8], rough: 0.1 }),
     ],
     labels: [
       outer("pinna", "Outer ear", 0, "-1.95, -.45, .7", -40, -40, 1.8, "Its proper name is the pinna. It is made of cartilage, so it bends without breaking."),
       inner("canal", "Ear canal", 1, "-.85, -.2, .1", -40, -80, 2.6, "It makes wax, which traps dust and keeps the skin from drying out."),
       inner("bones", "The three bones", 2, "-.02, -.45, .3", -30, -100, 3.4, "The smallest bones in your body. The stirrup is only about 3 mm long."),
       inner("loops", "Balance canals", 3, ".56, -.05, 1.02", 40, -70, 2.8, "The semicircular canals. Spin round and stop: the liquid goes on moving, and you feel dizzy."),
-      inner("snail", "Cochlea", 4, ".95, -1.5, .1", 60, 84, 2.8, "Cochlea means snail. Rolled out, it would be about 3.5 cm long."),
+      inner("snail", "Cochlea", 4, ".95, -1.5, .1", 60, 84, 2.8, "Cochlea means snail. A real one is only about 9 mm wide, the size of a pea. It is drawn four times too large, so that you can walk in it."),
       inner("nerve", "Hearing nerve", 4, "1.9, -.55, -.5", 60, 40, 2.8, "About 30,000 fibres, on their way to the brain."),
       go("incanal", "Ear canal", on(CANAL, 0.8), on(CANAL, 0.06), "You are a sound: air that is pushed and pulled. The blue rings are your waves, on their way in."),
       go("drum", "Eardrum", [-0.32, 0.02, 0.02], on(CANAL, 0.68), "A skin as thin as paper. It shakes when the waves hit it. A real one has no door: this one lets you through."),
