@@ -203,3 +203,9 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
   #ca-space .space-video-screen > * { max-height: 42dvh; }
   #ca-space .space-video-side { flex: none; width: 100%; max-width: 420px; }
 }
+@media (max-height: 780px) and (min-width: 761px) {
+  #ca-space .space-video-pick { width: 44px; height: 44px; }
+  #ca-space .space-video-time .ca-dial { max-width: 6rem; }
+  #ca-space .space-video h3 { margin-block: 8px 6px; }
+  #ca-space .space-video [role="status"] { margin: 6px 0; }
+}

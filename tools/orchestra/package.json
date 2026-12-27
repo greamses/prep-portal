@@ -1,0 +1,8 @@
+{
+  "name": "prep-portal-orchestra",
+  "private": true,
+  "type": "module",
+  "description": "Composing tool. Strudel (AGPL-3.0) runs here only; the site gets the notes it makes, never its code.",
+  "scripts": { "compose": "node compose.mjs" },
+  "dependencies": { "@strudel/core": "1.3.0", "@strudel/mini": "1.3.0", "@strudel/tonal": "1.3.0" }
+}

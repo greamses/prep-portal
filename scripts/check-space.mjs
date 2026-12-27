@@ -327,3 +327,35 @@ test("a function over a number keeps its bracket: W(v)/2 is never W times v/2", 
   assert.equal(kinds("(a+b)/(c)", true), "frac");
   assert.equal(kinds("x(a)/(b)", false), "x frac"); // Algebra Moves, as it was
 });
+
+test("the music fits the video, whatever the dice say", async () => {
+  const { compose } = await import("../prep-math/activity/cartesian-art/js/space/orchestra.js");
+  const home = new URL("../prep-math/activity/cartesian-art/music/", import.meta.url), open = (name) => JSON.parse(readFileSync(new URL(name, home), "utf8"));
+  const scores = open("scores.json"), index = open("index.json"), titles = new Set();
+  for (const [seconds, arrival] of [[3, 1.8], [10, 7.5], [20, 15.5], [60, 55.5]]) for (let seed = 1; seed <= 40; seed++) {
+    const piece = compose(scores, { seed, seconds, arrival, marks: [{ from: 0, typed: [0.1, 1], done: 1.2 }] });
+    titles.add(piece.title);
+    assert.ok(Math.abs(piece.bars * piece.beat * scores.find((p) => p.title === piece.title).beats - arrival) < 1e-6, "it arrives when the model is whole");
+    for (const e of piece.events) {
+      assert.ok(e.at >= 0 && e.at < seconds && e.long > 0 && e.at + e.long <= seconds + 0.02, `${piece.title} ${seed}: ${e.by} at ${e.at}`);
+      const near = e.name ? index.drums.find((n) => n.name === e.name) : index[e.by].reduce((a, b) => (Math.abs(b.midi - e.midi) < Math.abs(a.midi - e.midi) ? b : a));
+      assert.ok(near, `${e.by} ${e.name}`);
+      assert.ok(!near.midi || Math.abs(near.midi - e.midi) < 12.5, `${piece.title}: ${e.by} cannot play ${e.midi}`);
+    }
+  }
+  assert.equal(titles.size, scores.length);
+});
+
+test("pictures and sound lie in the video file where its index says", async () => {
+  const frames = Array.from({ length: 45 }, (_, i) => ({ data: Uint8Array.of(i, i), key: !i }));
+  const sound = { frames: Array.from({ length: 65 }, (_, i) => ({ data: Uint8Array.of(100 + i) })), config: { description: Uint8Array.of(18, 16) }, rate: 44100 };
+  const file = Buffer.from(await mp4({ frames, sound, config: { description: Uint8Array.of(1, 100, 0, 40) }, width: 8, height: 8, fps: 30 }).arrayBuffer());
+  let from = 0;
+  for (const [size, first] of [[2, 0], [1, 100]]) {
+    const at = (name) => { from = file.indexOf(name, from, "latin1") + 8; return from; };
+    const c = at("stsc"), runs = Array.from({ length: file.readUInt32BE(c) }, (_, i) => file.readUInt32BE(c + 8 + 12 * i));
+    const o = at("stco"), starts = runs.map((_, i) => file.readUInt32BE(o + 4 + 4 * i));
+    const read = runs.flatMap((n, i) => Array.from({ length: n }, (_, k) => file[starts[i] + k * size]));
+    assert.deepEqual(read, Array.from({ length: size === 2 ? 45 : 65 }, (_, i) => first + i));
+  }
+});

@@ -5,7 +5,7 @@ import { readSurface } from "./forms.js";
 import { createModel } from "./model.js";
 import { mathSpan } from "/utils/components/box-math-input.js";
 
-const END = 4.5; // seconds for the finished model
+export const END = 4.5; // seconds for the finished model
 const BIG = 23, FAIR = 17, SMALL = 11; // the largest and smallest writing, in units of the layout
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => x * x * (3 - 2 * x);
@@ -156,6 +156,13 @@ export async function planFilm(doc, title, w, h, seconds, stale) {
 
   return {
     width: mw, height: mh,
+    /** Move each change of scene to the nearest beat of the music. */
+    snap(beat) {
+      for (const x of scenes.slice(1)) x.from = Math.round(x.from / beat) * beat;
+      for (const [n, x] of scenes.entries()) x.long = Math.max(0.2, (scenes[n + 1]?.from ?? seconds - END) - x.from);
+    },
+    /** What there is to hear: a scene begins, an equation is written, its part is whole. */
+    marks: () => scenes.map((x) => ({ from: x.from, typed: x.count ? [x.from + 0.04 * x.long, x.from + 0.74 * x.long] : null, done: x.count ? x.from + 0.78 * x.long : 0 })),
     at(s) {
       const now = s * seconds, over = now >= seconds - END;
       const n = over ? scenes.length - 1 : Math.max(0, scenes.findLastIndex((x) => x.from <= now)), scene = scenes[n];

@@ -3,7 +3,8 @@
    takes longer, and its video is just as smooth. Loaded when its button is first pressed. */
 import { mp4 } from "./mp4.js";
 import { camera } from "./model.js";
-import { planFilm } from "./film.js";
+import { END, planFilm } from "./film.js";
+import { compose, library, perform, squeeze } from "./orchestra.js";
 import { createDial } from "/utils/components/dial.js";
 import { setTip } from "/utils/components/tooltip.js";
 import { UI } from "/utils/components/ui-icons.js";
@@ -24,6 +25,8 @@ const ICON = {
   square: frameOf(3.4, 3.4, 17.2, 17.2, GOLD),
   wide: frameOf(1.4, 5.600, 21.2, 12.8, GREEN),
   make: svg(`<circle cx="12" cy="12" r="10" fill="#fff"/><circle cx="12" cy="12" r="10" fill="none" stroke="${RED}" stroke-width="2"/><circle cx="12" cy="12" r="5.800" fill="${RED}"/>`),
+  music: svg(`<path d="M8.400 4.800 20 2.400v3.800L8.400 8.600z" fill="${BLUE}"/><path d="M8.400 6h2v12h-2zM18 4h2v11.400h-2z" fill="${BLUE}"/><ellipse cx="7" cy="18.200" rx="3.600" ry="2.900" fill="${RED}"/><ellipse cx="16.600" cy="15.600" rx="3.600" ry="2.900" fill="${GOLD}"/>`),
+  effects: svg(`<path d="M3 14.600 13.800 3.800l4 4L7 18.600 2.200 19.400z" fill="${GOLD}"/><path d="M13.800 3.800 16 1.600l4 4-2.200 2.200z" fill="${RED}"/><path d="M12 19.600c1.600-2.400 2.800 2.400 4.400 0s2.800 2.400 4.400 0" fill="none" stroke="${BLUE}" stroke-width="2.200"/>`),
   stop: svg(`<rect x="5" y="5" width="14" height="14" fill="${RED}"/>`),
 };
 const SITE = "prepportal.com.ng";
@@ -66,11 +69,12 @@ export function videoPanel(root, { viewer, prepare }) {
   box.innerHTML = `
     <header><h2>Make a video</h2><button type="button" class="ca-dock-btn" data-do="close" aria-label="Close" data-tip="Close">${UI.close()}</button></header>
     <div class="space-video-body">
-      <div class="space-video-screen"><canvas></canvas><video controls loop playsinline muted hidden></video></div>
+      <div class="space-video-screen"><canvas></canvas><video controls loop playsinline hidden></video></div>
       <div class="space-video-side">
         <div class="space-video-choices">
           <h3 id="space-video-move">Movement<small></small></h3><div role="group" aria-labelledby="space-video-move" data-pick="move"></div>
           <h3 id="space-video-shape">Shape<small></small></h3><div role="group" aria-labelledby="space-video-shape" data-pick="shape"></div>
+          <h3 id="space-video-sound">Sound<small></small></h3><div role="group" aria-labelledby="space-video-sound" data-pick="sound"></div>
           <h3>Seconds</h3><div class="space-video-time"></div>
         </div>
         <progress max="1" value="0" hidden aria-label="How much of the video is ready"></progress>
@@ -85,7 +89,9 @@ export function videoPanel(root, { viewer, prepare }) {
   root.append(box);
   const get = (s) => box.querySelector(s), act = (name) => get(`[data-do="${name}"]`);
   const screen = get("canvas"), player = get("video"), paper = get(".space-video-paper"), say = get("[role=status]"), bar = get("progress");
-  const picked = { move: "turn", shape: "tall", clip: 10, film: 60 };
+  const picked = { move: "turn", shape: "tall", clip: 10, film: 60, music: true, effects: true };
+  const chance = () => Math.floor(Math.random() * 2 ** 31);
+  let seed = chance(), last = "", tune = null, speaker = null, playing = null, began = 0;
   let doc, title, film = null, turn = 0, address = "", file = null, model, modelKey, story = null;
   const length = () => (picked.move === "build" ? "film" : "clip"), seconds = () => picked[length()];
   const dial = createDial({
@@ -120,6 +126,68 @@ export function videoPanel(root, { viewer, prepare }) {
       return b;
     }));
   }
+  /** Music, the sounds of the drawing, and another piece of music. */
+  function soundRow() {
+    const row = get('[data-pick="sound"]'), name = get("#space-video-sound small");
+    const button = (words, icon, press) => {
+      const b = el("button", "space-video-pick pp-plain", { type: "button", innerHTML: icon });
+      b.setAttribute("aria-label", words);
+      setTip(b, words);
+      b.onclick = press;
+      return b;
+    };
+    const paint = () => { name.textContent = picked.music ? tune?.piece.title || "" : ""; another.disabled = !picked.music; };
+    const flip = (key, words) => {
+      const b = button(words, ICON[key], () => {
+        picked[key] = !picked[key];
+        b.setAttribute("aria-pressed", String(picked[key]));
+        paint();
+        preview();
+      });
+      b.setAttribute("aria-pressed", String(picked[key]));
+      return b;
+    };
+    const another = button("Another piece", UI.dice(), () => { last = tune?.piece.title || ""; seed = chance(); preview(); });
+    row.replaceChildren(flip("music", "Music"), flip("effects", "Effects"), another);
+    soundRow.paint = paint;
+    paint();
+  }
+  /** Compose for what is chosen now. The orchestra plays it when `tune.play()` is first asked. */
+  async function score(stale) {
+    if (!picked.music && !picked.effects) { tune = null; return; }
+    const key = [seed, seconds(), picked.move === "build" && picked.shape, picked.music, picked.effects].join();
+    if (tune?.key === key) return;
+    tune = null;
+    try {
+      const { scores } = await library(), long = seconds();
+      if (stale()) return;
+      const wish = { seed, seconds: long, arrival: story ? long - END : long - Math.max(1.2, Math.min(3, long * 0.25)), not: last, music: picked.music, effects: picked.effects };
+      story?.snap(compose(scores, wish).beat);
+      const piece = compose(scores, { ...wish, marks: story ? story.marks() : [] });
+      let sound = null;
+      tune = { key, piece, play: async (stop) => (sound ||= await perform(piece, stop)) };
+    } catch (error) { console.error(error); } // a video without music is still a video
+    soundRow.paint();
+  }
+  function hush() {
+    playing?.stop();
+    playing = null;
+  }
+  /** The music beside the small picture, at the same place in it. */
+  function sing(sound) {
+    hush();
+    if (!speaker || document.hidden) return;
+    speaker.resume();
+    playing = new AudioBufferSourceNode(speaker, { buffer: sound, loop: true });
+    playing.connect(speaker.destination);
+    playing.start(0, ((performance.now() - began) / 1000) % sound.duration);
+    playing.sound = sound;
+  }
+  let waiting = null;
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { waiting = playing?.sound; hush(); player.pause(); }
+    else if (waiting && !box.hidden && box.dataset.stage === "ready") { sing(waiting); waiting = null; }
+  });
   function setLength() {
     const [from, to, by] = LENGTHS[length()];
     dial.setRange(from, to, seconds(), by);
@@ -179,12 +247,16 @@ export function videoPanel(root, { viewer, prepare }) {
   async function preview(words = "") {
     const mine = ++turn, stale = () => mine !== turn;
     clear();
+    hush();
     say.textContent = words;
     if (!film) return; // still opening: it plays as soon as the renderer is free
     try {
       if (!(await plan(stale))) return;
+      await score(stale);
+      if (stale()) return;
       if (words) say.textContent = words;
-      const began = performance.now();
+      began = performance.now();
+      tune?.play(stale).then((sound) => { if (sound && !stale()) sing(sound); }).catch((error) => console.error(error));
       while (!stale()) {
         await new Promise(requestAnimationFrame);
         if (stale() || !(await frame(screen, ((performance.now() - began) / 1000 / seconds()) % 1, 0.9, 1, stale))) continue;
@@ -221,6 +293,7 @@ export function videoPanel(root, { viewer, prepare }) {
 
   async function make() {
     const mine = ++turn, stale = () => mine !== turn;
+    hush();
     const [, w, h] = SHAPES[picked.shape], width = w * FINE, height = h * FINE, fps = picked.move === "build" ? 24 : 30, total = seconds() * fps; // a film moves gently: the frames of the cinema are enough
     stage("making");
     act("stop").focus();
@@ -235,6 +308,14 @@ export function videoPanel(root, { viewer, prepare }) {
       }
       if (!(await plan(stale))) return;
       wake = await navigator.wakeLock?.request("screen").catch(() => null);
+      // the sound first: it takes seconds, and the picture minutes
+      await score(stale);
+      if (stale()) return;
+      if (tune) say.textContent = "The orchestra is playing";
+      const heard = await tune?.play(stale).catch((error) => { console.error(error); return null; });
+      if (stale()) return;
+      const sound = heard ? await squeeze(heard) : null;
+      if (stale()) return;
       const frames = [];
       let decoder;
       encoder = new VideoEncoder({
@@ -277,7 +358,7 @@ export function videoPanel(root, { viewer, prepare }) {
       await encoder.flush();
       if (failed) throw failed;
       if (stale()) return;
-      const clip = mp4({ frames, config: decoder, width, height, fps });
+      const clip = mp4({ frames, config: decoder, width, height, fps, sound });
       file = new File([clip], title.toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".mp4", { type: "video/mp4" });
       address = URL.createObjectURL(file);
       // shown once it knows its own size, so that nothing jumps; a phone may not load it until it is played
@@ -285,7 +366,7 @@ export function videoPanel(root, { viewer, prepare }) {
       if (stale()) return;
       Object.assign(act("save"), { href: address, download: file.name });
       stage("done");
-      say.textContent = `Your video is ready: ${seconds()} seconds, ${(file.size / 1e6).toFixed(1)} MB.`;
+      say.textContent = `Your video is ready: ${seconds()} seconds, ${(file.size / 1e6).toFixed(1)} MB.${tune && !sound ? " It has no sound: this browser cannot put sound in a video." : ""}`;
       act("save").focus();
       player.play().catch(() => {});
     } catch (error) {
@@ -301,6 +382,8 @@ export function videoPanel(root, { viewer, prepare }) {
   function close() {
     turn++;
     clear();
+    hush();
+    speaker?.suspend();
     box.hidden = true;
     for (const other of root.children) if (other !== box) other.inert = false;
     film?.end();
@@ -331,8 +414,13 @@ export function videoPanel(root, { viewer, prepare }) {
     if (!moves.some(([k]) => k === picked.move)) picked.move = "turn";
     choices("move", moves);
     choices("shape", Object.entries(SHAPES).map(([k, [says]]) => [k, says, ICON[k]]));
+    seed = chance(); // other music each time
+    last = tune?.piece.title || "";
+    tune = null;
+    soundRow();
     setLength();
     story = null;
+    speaker ||= window.AudioContext ? new AudioContext() : null; // made while a key is being pressed, or it may not play
     box.hidden = false;
     for (const other of root.children) if (other !== box) other.inert = true;
     stage("ready");
