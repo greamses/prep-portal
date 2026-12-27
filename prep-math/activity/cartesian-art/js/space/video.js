@@ -86,8 +86,8 @@ export function videoPanel(root, { viewer, prepare }) {
         <progress max="1" value="0" hidden aria-label="How much of the video is ready"></progress>
         <p role="status"></p>
         <div class="space-video-acts">
-          ${[["make", "Make the video", ICON.make, 3], ["stop", "Stop", ICON.stop, 2], ["save", "Save", UI.download(), 3], ["save2", "Save the wide one", ICON.wide, 3], ["share", "Share", UI.share(), 1], ["again", "Make another", UI.again(), 2]].map(([name, words, icon, tone]) =>
-            `<${name.startsWith("save") ? "a" : 'button type="button"'} class="pp-sticky pp-sticky--c${tone} pp-note-btn" data-do="${name}" aria-label="${words}" data-tip="${words}" data-tip-side="bottom" ${name === "make" ? "" : "hidden"}>${icon}</${name.startsWith("save") ? "a" : "button"}>`).join("")}
+          ${[["make", "Make the video", ICON.make], ["stop", "Stop", ICON.stop], ["save", "Save", UI.download()], ["save2", "Save the wide one", ICON.wide], ["share", "Share", UI.share()], ["again", "Make another", UI.again()]].map(([name, words, icon]) =>
+            `<${name.startsWith("save") ? "a" : 'button type="button"'} class="space-video-act pp-plain" data-do="${name}" aria-label="${words}" data-tip="${words}" data-tip-side="bottom" ${name === "make" ? "" : "hidden"}>${icon}</${name.startsWith("save") ? "a" : "button"}>`).join("")}
         </div>
       </div>
     </div>

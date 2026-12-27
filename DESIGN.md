@@ -121,6 +121,8 @@ Mono uppercase chip with a tinted border. Tint via `--tile`. Status modifiers:
 ```
 
 ### Sticky note — `.pp-sticky`
+
+**Only words go on a sticky note.** A button that is an icon is flat: no note, no paper, no raised tile.
 Real paper: fixed pastel + dark ink, Shantell Sans, slight tilt. Colour with
 `.pp-sticky--c0…c5`, tilt with `--pp-note-tilt`, add tape with `.pp-sticky--tape`.
 ```html
