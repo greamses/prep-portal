@@ -8,6 +8,7 @@ Videos and voice recordings are not stored here.
 |---|---|
 | `parts.glsl.js` | All shapes, their looks and the underwater light: great white, orca, cage, latch, boat, diver, gloves, calf, fish, blood |
 | `grade.js` | Final picture: light shafts, floating dust, sonar rings, colour |
+| `stage.js` | The set for Parts 6 to 10: the larger cage with a door on each side |
 | `mk.py` | Shared shot helpers, and the Episode 1 orca ending |
 | `shots-ep1.js`, `ep2shots.js`, `ep3shots.js` ... | What happens in each shot; `cuts` holds the start second of each |
 | `shots-orca.js` | Studio views of the orca |
