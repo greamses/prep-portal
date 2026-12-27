@@ -15,12 +15,13 @@
        mjx-mi / mjx-mn / mjx-mo tokens it does in production. -->
   <script>
     MathJax = {
+      loader: { paths: { fonts: '/utils/vendor/mathjax-4.1.3/fonts' } },
       tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] },
       options: { skipHtmlTags: ['script', 'noscript', 'style', 'textarea', 'pre'] },
       startup: { typeset: false }
     };
   </script>
-  <script src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js" async></script>
+  <script src="/utils/vendor/mathjax-4.1.3/tex-chtml.js" async></script>
 
   <style>
     body { font-family: var(--font-display); background: var(--bg); color: var(--ink); margin: 0; }

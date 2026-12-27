@@ -64,7 +64,10 @@ import { SITE_INFO, SITE_PAGES, siteOverviewForPrompt, searchSitePages, bestSite
       }
       // No MathJax library anywhere → load the one we configured.
       const s = document.createElement("script");
-      s.src = "https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js";
+      // our own copy, whose fonts are ours too, also when the page wrote the config
+      const loader = (window.MathJax.loader ||= {});
+      loader.paths = { fonts: "/utils/vendor/mathjax-4.1.3/fonts", ...loader.paths };
+      s.src = "/utils/vendor/mathjax-4.1.3/tex-chtml.js";
       s.async = true;
       s.onload = () => (window.MathJax.startup?.promise || Promise.resolve()).then(ready).catch(ready);
       s.onerror = () => resolve(false);

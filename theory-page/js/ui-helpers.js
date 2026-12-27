@@ -428,6 +428,7 @@ export function initMathJax() {
   }
   
   window.MathJax = {
+    loader: { paths: { fonts: '/utils/vendor/mathjax-4.1.3/fonts' } },
     tex: {
       inlineMath: [
         ['$', '$']
@@ -451,7 +452,7 @@ export function initMathJax() {
   };
   
   const script = document.createElement('script');
-  script.src = 'https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js';
+  script.src = '/utils/vendor/mathjax-4.1.3/tex-chtml.js';
   script.async = true;
   script.onload = () => {
     console.log('MathJax script loaded');
