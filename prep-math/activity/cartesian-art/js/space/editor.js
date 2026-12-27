@@ -23,9 +23,9 @@ import { isAdminUser } from "../puzzles.js";
 
 const KEY = "ca-surfaces-v1";
 const INKS = ["#c74440", "#2d70b3", "#388c46", "#6042a6", "#fa7e19", "#1b8a8f", "#c2477e", "#5c4a3d"];
-const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", rose: "Rose", butterfly: "Butterfly", shell: "Seashell", pineapple: "Pineapple", drum: "Talking drum", watch: "Pocket watch", peacock: "Peacock", jellyfish: "Jellyfish", balloon: "Hot-air balloon", cupcake: "Cupcake", clownfish: "Clownfish", lamp: "Glass lamp", parasol: "Ankara parasol", ferris: "Ferris wheel", macaw: "Macaw", chameleon: "Chameleon", fruit: "Bowl of fruit", tops: "Spinning tops", free: "My graph" };
+const MODELS = { cone: "Cone", tree: "Tree", real: "Real Santa", flower: "Sunflower", rose: "Rose", butterfly: "Butterfly", shell: "Seashell", pineapple: "Pineapple", drum: "Talking drum", watch: "Pocket watch", peacock: "Peacock", jellyfish: "Jellyfish", balloon: "Hot-air balloon", cupcake: "Cupcake", clownfish: "Clownfish", lamp: "Glass lamp", parasol: "Ankara parasol", ferris: "Ferris wheel", macaw: "Macaw", chameleon: "Chameleon", fruit: "Bowl of fruit", tops: "Spinning tops", danfo: "Danfo bus", carousel: "Merry-go-round", gumballs: "Gumball machine", xylophone: "Xylophone", planets: "Planets", free: "My graph" };
 // How the gallery hangs them, the richest first. The steps are written here because counting them means building every model.
-const WALL = [["real", "hard", "9 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
+const WALL = [["real", "hard", "9 steps"], ["jellyfish", "hard", "8 steps"], ["peacock", "hard", "8 steps"], ["clownfish", "hard", "6 steps"], ["macaw", "hard", "6 steps"], ["chameleon", "hard", "6 steps"], ["carousel", "hard", "6 steps"], ["planets", "hard", "6 steps"], ["ferris", "medium", "6 steps"], ["danfo", "medium", "5 steps"], ["gumballs", "medium", "6 steps"], ["xylophone", "medium", "5 steps"], ["fruit", "medium", "6 steps"], ["tops", "medium", "5 steps"], ["balloon", "medium", "5 steps"], ["cupcake", "medium", "6 steps"], ["lamp", "medium", "5 steps"], ["parasol", "medium", "5 steps"], ["watch", "hard", "10 steps"], ["tree", "medium", "6 steps"], ["butterfly", "hard", "5 steps"], ["rose", "hard", "5 steps"], ["drum", "medium", "4 steps"], ["shell", "medium", "4 steps"], ["pineapple", "medium", "3 steps"], ["flower", "medium", "5 steps"], ["cone", "easy", "Two dials"], ["free", "", "Your own surfaces"]];
 const pictureOf = (k) => new URL(`../../img/${k}.webp`, import.meta.url).pathname;
 const SLIDER_WORDS = {
   ferris: { a: "Turn", h: "Colour" },
@@ -33,6 +33,11 @@ const SLIDER_WORDS = {
   chameleon: { h: "Mood", c: "Curl" },
   fruit: { h: "Bowl", n: "Petals" },
   tops: { k: "Lean", h: "Colour" },
+  danfo: { h: "Colour", n: "Bags" },
+  carousel: { h: "Colour", a: "Turn" },
+  gumballs: { h: "Colour", c: "Handle" },
+  xylophone: { h: "Colour", b: "Bars a second" },
+  planets: { h: "Paths", s: "Speed" },
   balloon: { s: "Twist", h: "Colour" },
   cupcake: { h: "Flavour", n: "Pleats" },
   clownfish: { h: "Anemone", b: "Bend" },

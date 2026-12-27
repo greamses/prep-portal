@@ -49,6 +49,7 @@ export function compose(scores, { seed, seconds, arrival, marks = [], not = "", 
   const events = [], tonic = piece.minor ? 9 : 0;
   let kind = "music"; // or "effect", or "both": what is left when the other is turned off
   const play = (by, midi, at, long, force, how) => {
+    while (by === "glockenspiel" && midi < 79) midi += 12; // it has nothing lower
     if (at < seconds && force > 0.02) events.push({ kind, by, midi, at: Math.max(0, at + d.between(-0.006, 0.006)), long: Math.min(long, seconds - at), force: force * d.between(0.93, 1.04), ...how });
   };
   const low = (midi) => 41 + (((midi - 41) % 12) + 12) % 12; // where the kettledrums live
