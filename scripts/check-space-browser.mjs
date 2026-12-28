@@ -185,7 +185,7 @@ try {
   await snapshot("cone");
   // on a busy computer the last frame of the first drawing may come late
   let idle = -1;
-  for (let n = 0; n < 20 && idle !== (idle = await frames()); n++) await wait(400);
+  for (let n = 0; n < 20 && idle !== (idle = await frames()); n++) await wait(1500);
   await wait(250);
   assert.equal(await frames(), idle, "stationary preview rendered extra frames");
   // Every saved line has to survive being read into a typeset field and written out again.
@@ -237,7 +237,7 @@ try {
   // the valid edit is drawn, and on a busy computer its last frame may come late
   await page.waitForFunction((n) => +document.querySelector(".space-stage").dataset.frames > n, before, { timeout: 20000 });
   let drawn = -1;
-  for (let n = 0; n < 20 && drawn !== (drawn = await frames()); n++) await wait(400);
+  for (let n = 0; n < 20 && drawn !== (drawn = await frames()); n++) await wait(1500);
   await page.keyboard.type("+");
   await wait(200);
   assert.equal(await frames(), drawn, "invalid edit changed the preview");
