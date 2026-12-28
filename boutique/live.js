@@ -120,6 +120,8 @@ export class Live {
       else { // the hem is lifted, the cloth gathers above it, and all of it goes over the head
         const h = Y.h, b = Math.min(h + Y.pack, Math.max(top, h + Y.pack)), e = Math.min(b, top), y2 = y >= b ? y : h + (b - h) * (y - low) / (e - low), k = smooth(0, .05, y2 - y); x = lerp(x, Math.sin(th) * (wide(y2) + wob * .012), k); z = lerp(z, B.cz(clamp(y2, B.hipY, B.Y(.9))) + Math.cos(th) * (deep(y2) + wob * .012), k); x *= Y.narrow; y = y2 + Y.dy; z += Y.dz; }
       g[j] = x; g[j + 1] = y; g[j + 2] = z; if (Y.held) hold(j, x = r[j], y = r[j + 1], z = r[j + 2]); }
+    // the hands are in the way: under them the cloth gives, so that fingers lie on it and never come through
+    const H = this.you.body(t), q = smooth(.08, .16, t); if (s !== 'bottom' && q > 0) for (const h of [H.left, H.right]) if (h.z > 0 && h.y < B.Y(.84)) for (let i = 0; i < n; i++) { const j = i * 3, y = g[j + 1] - h.y, d = Math.hypot(g[j] - h.x, y > 0 ? y * .7 : y) / .13; if (d < 1 && g[j + 2] > h.z - .16) { const z = h.z - .055 + d * d * .055; if (g[j + 2] > z) g[j + 2] = lerp(g[j + 2], z, q * (1 - smooth(B.Y(.76), B.Y(.84), h.y)) * (1 - .6 * held)); } }
   }
   wideArm(i) { if (this.arm === undefined) { let a = 0, h = 0; for (let j = 0; j < this.n; j++) { const X = Math.abs(this.r[j * 3]), y = this.r[j * 3 + 1]; if (y > this.B.Y(.66) && X > this.B.sw + .01) a++; if (y > this.B.Y(.66)) h = Math.max(h, Math.min(X, this.B.sw)); } this.arm = a > 3 && this.it.slot !== 'bottom'; this.half = h || .2; } if (!this.arm) return false; const y = this.r[i * 3 + 1], X = Math.abs(this.r[i * 3]), B = this.B; return Math.hypot(X - B.ax(y), this.r[i * 3 + 2] - B.az(y)) < B.ar(y) + .075 && X > B.rx(clamp(y, B.Y(.45), B.Y(.8))) - .005; }
   step(dt) {
