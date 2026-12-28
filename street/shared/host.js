@@ -43,7 +43,7 @@ export const HOST = {
   // the park is one thing, and stands in whichever place you look from
   sky, park: null, lend(who) { const K = HOST.park, s = HOST.scenes[who]; if (!K || !s || K.root.parent === s.scene) return; s.scene.add(K.root); K.root.position.set(AT.park[0] - AT[who][0], 0, AT.park[1] - AT[who][1]); K.root.updateMatrixWorld(true); SKYROOT.value.copy(K.root.position); },
   // only what can be seen is drawn
-  view(who, P, deep) { const g = HOST.scenes[who], z = P.z + AT[who][1], K = HOST.park; if (K) { K.root.visible = !deep; K.low.visible = who === 'park' || z > 8.4 && P.x + AT[who][0] > -9; } if (!g || !g.lane) return; g.lane.visible = !deep; for (const b in g.twins) g.twins[b].visible = !deep && z > 5.4; },
+  view(who, P, deep) { const g = HOST.scenes[who], z = P.z + AT[who][1], K = HOST.park; if (K) { K.root.visible = !deep; if (K.beyond) K.beyond.visible = who === 'park'; K.low.visible = who === 'park' || z > 8.4 && P.x + AT[who][0] > -9; } if (!g || !g.lane) return; g.lane.visible = !deep; for (const b in g.twins) g.twins[b].visible = !deep && z > 5.4; },
   out: z => { const t = Math.min(1, Math.max(0, (z - 6.9) / 1.6)); return t * t * (3 - 2 * t); }, // 0 in a shop, 1 in the sun
   stay: (who, p) => { stay(p, AT[who]); const other = who === 'boutique' ? p.x < -8.6 : p.x + AT[who][0] > -6.3; if (other) p.z = Math.max(p.z, LANE.z0 + .42 - AT[who][1]); },
   open: (who, q) => open(q.x + AT[who][0], q.z + AT[who][1]),

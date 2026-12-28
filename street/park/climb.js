@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { V, lerp, clamp } from './things.js';
 import { ROUND, DECK, BLOCK, WHEEL } from './world.js';
+import { CABLE } from './cable.js';
 const UP = V(0, 1, 0), near = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a)), ease = x => x * x * (3 - 2 * x), Q = a => new THREE.Quaternion().setFromAxisAngle(UP, a);
 
 // a body standing at (x, y, z) in a frame, turned by a
@@ -26,6 +27,10 @@ export function plan(r, i, me, you) {
     K = [stand(0, 0, 0, lo, 0), key(.6, [0, H + .06, lo + .16], 0, [w, up, mid], [-w, 0, lo], null, null, .12, [.14, 0]), stand(.6, 0, up, mid, 0, { l, r: rr, bend: .3, low: .03 }),
       key(.75, [0, up + H - .13, mid + .2], 0, [w, up, mid], [-w * .8, fl, -.22], l, rr, .62, [0, .62]), key(.75, [0, fl + H - .1, -.12], 0, [w * .8, fl, -.06], [-w * .8, fl, -.16], l, rr, .6, [.66, 0]),
       key(.55, [0, fl + H - .16, -.02], Math.PI * .55, [w * .6, fl, -.14], [-.02, fl, .1], [.42, 1.3, .4], rr, .55, [.05, .05]), key(.5, [0, fl + H - .22, .04], Math.PI, [-w, fl, -.02], [w, fl, -.02], [-.42, 1.15, -.38], [.42, 1.15, -.38], .5, [.05, .05]), sit(.65)];
+  } else if (r.name === 'cable') { // two steps up, in through the open side, turn, and sit down
+    O = V(S.p.x, 0, CABLE.dock); base = -Math.PI / 2; const fl = S.p.y - .505, a = Math.PI / 2, post = [.4, fl + 1.1, -.84], p2 = [-.4, fl + 1.1, -.84];
+    K = [stand(0, 0, 0, -2.85, 0), key(.5, [0, H + .06, -2.5], 0, [w, .15, -2.2], [-w, 0, -2.85], null, null, .1, [.12, 0]), key(.5, [0, H + .22, -1.85], 0, [w, .15, -2.2], [-w, .3, -1.6], null, null, .1, [0, .14]), key(.5, [0, H + .28, -1.3], 0, [w, .3, -1.15], [-w, .3, -1.6], null, p2, .1, [.12, 0]), key(.55, [0, fl + H - .03, -.75], 0, [w, .3, -1.15], [-w, fl, -.55], post, p2, .14, [0, .16]),
+      key(.5, [-.02, fl + H - .04, -.25], a * .4, [w, fl, -.12], [-w, fl, -.55], post, null, .1, [.16, 0]), key(.55, [-.12, fl + H - .04, 0], a, [-.05, fl, -w], [-.05, fl, w], null, null, .08, [.07, .07]), key(.4, [-.26, fl + H - .07, 0], a, [-.16, fl, -w], [-.14, fl, w], null, null, .12, [.05, .05]), sit(.7)];
   } else { // over the side of a car: near leg, then far leg, then down into the seat
     const train = r.name === 'coast', g = train ? DECK.h : 0; O = V(S.p.x, 0, S.p.z).addScaledVector(f, train ? .2 : .27); base = h; const toMe = V(me.x - O.x, 0, me.z - O.z).applyAxisAngle(UP, -h), s = train ? 1 : toMe.x > 0 ? 1 : -1, x = train ? O.z - (DECK.z1 + DECK.z2) / 2 - .1 : .84, fl = S.p.y - (train ? .3 : .34), rim = train ? 1.03 : .52, zz = -.02, I = -s * Math.PI / 2;
     const n = s > 0 ? 1 : 0, two = (a, b) => n ? [b, a] : [a, b], bar = train ? [s * .16, S.p.y + .14, .2] : [s * .1, S.p.y + .2, .14], back = [-s * .02, S.p.y + .42, -.5], seatHip = S.p.y + .1; // n: which foot is nearer the car
