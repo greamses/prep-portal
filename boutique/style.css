@@ -16,12 +16,14 @@ html, body { margin: 0; height: 100%; background: #1d1211; color: #f0e4d2; overf
 #stick i { width: 52px; height: 52px; border-radius: 50%; background: #f0e4d2; box-shadow: 0 2px 8px #1d121180; }
 .stick #stick { display: grid; }
 .stick #how { bottom: calc(max(1.4rem, env(safe-area-inset-bottom)) + 140px); }
-#mode, #vr { position: fixed; top: max(.6rem, env(safe-area-inset-top)); right: max(.6rem, env(safe-area-inset-right)); width: 48px; height: 48px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#mode, #vr, #full { position: fixed; top: max(.6rem, env(safe-area-inset-top)); right: max(.6rem, env(safe-area-inset-right)); width: 48px; height: 48px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #vr { right: calc(max(.6rem, env(safe-area-inset-right)) + 48px); }
-#vr svg { grid-area: 1 / 1; z-index: 1; width: 22px; height: 22px; fill: none; stroke: #f0e4d2; stroke-width: 1.6; }
-#vr[aria-pressed="true"] svg { stroke: #dcb469; }
-#mode::before, #vr::before { content: ""; grid-area: 1 / 1; width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #fff6e8b0; background: #1d121180; }
+#full { right: calc(max(.6rem, env(safe-area-inset-right)) + 96px); }
+#full[hidden] { display: none; }
+#vr svg, #full svg { grid-area: 1 / 1; z-index: 1; width: 22px; height: 22px; fill: none; stroke: #f0e4d2; stroke-width: 1.6; }
+#vr[aria-pressed="true"] svg, #full[aria-pressed="true"] svg { stroke: #dcb469; }
+#mode::before, #vr::before, #full::before { content: ""; grid-area: 1 / 1; width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #fff6e8b0; background: #1d121180; }
 #mode i { grid-area: 1 / 1; z-index: 1; width: 16px; height: 16px; border-radius: 50%; background: #f0e4d2; box-shadow: 0 1px 4px #1d121180; }
-#mode[aria-pressed="true"]::before, #vr[aria-pressed="true"]::before { border-color: #dcb469; }
+#mode[aria-pressed="true"]::before, #vr[aria-pressed="true"]::before, #full[aria-pressed="true"]::before { border-color: #dcb469; }
 #mode[aria-pressed="true"] i { background: #dcb469; }
-#mode:focus-visible, #vr:focus-visible { outline: 2px solid #dcb469; outline-offset: 2px; }
+#mode:focus-visible, #vr:focus-visible, #full:focus-visible { outline: 2px solid #dcb469; outline-offset: 2px; }

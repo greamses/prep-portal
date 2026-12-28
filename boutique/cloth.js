@@ -315,7 +315,7 @@ function sleeves(G, B, e, len, mat, o = {}) { // len: height the cuff ends at
     const D = settle(f, 16, 26, true, { pin: p => p[1] > B.capY - .012 ? 1 : 0, slackV: B.hung ? 1.003 : 1.03, slackU: 1.01, steps: 60, seed: s + 4,
       solve: B.hung ? (P, k, O) => split(P, k, O) : (P, k) => { const y = P[k + 1], r = B.ar(Math.min(y, B.capY)) + e * .3 + .002; if (y > len - .08) outside(P, k, s * B.ax(y), B.az(y), r, r * 1.08); } });
     B.sleeve[s] = (y, u) => D(u, 1 - (1 - clamp((y - len) / (top - len))) ** (1 / 1.3));
-    add(G, grid((u, v) => { const p = f(u, v), d = D(u, v); return [p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]; }, 26, 48, true), mat);
+    add(G, grid((u, v) => { const p = f(u, v), d = D(u, v); return [p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]; }, 26, 48, true), mat).userData.arm = 1;
   }
 }
 // Each leg runs up into its own half of the hips, meeting at a centre seam, as real trousers are cut.
@@ -475,7 +475,7 @@ const CUTS = {
   },
 };
 function rr(w, h, r) { const s = new THREE.Shape(); s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r * .6); s.quadraticCurveTo(w, h, w - r * .6, h); s.lineTo(-w + r * .6, h); s.quadraticCurveTo(-w, h, -w, h - r * .6); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h); return s; }
-function cuffs(G, B, e, len, mat) { for (const s of [-1, 1]) add(G, grid((u, v) => { const y = len - .004 + v * .045, p = limb(B, s, y, u * TAU, e), d = B.sleeve[s](y, u); return [p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]; }, 24, 3, true), mat); }
+function cuffs(G, B, e, len, mat) { for (const s of [-1, 1]) add(G, grid((u, v) => { const y = len - .004 + v * .045, p = limb(B, s, y, u * TAU, e), d = B.sleeve[s](y, u); return [p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]; }, 24, 3, true), mat).userData.arm = 1; }
 
 function coat(G, { B, M, D, g }, k) {
   const yb = B.Y(k.btn), hem = B.Y(k.y0), top = B.Y(.843);
@@ -559,13 +559,13 @@ export function merge(G) {
   G.traverse(o => { if (o.isMesh) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); } });
   const out = new THREE.Group();
   for (const [mat, list] of by) {
-    const P = [], N = [], U = [], I = [];
-    for (const o of list) {
+    const P = [], N = [], U = [], I = [], A = []; let arms = false; // which parts move with the arms
+    for (const o of list) { const on = o.userData.arm || 0; arms ||= !!on; for (let i = o.geometry.attributes.position.count; i--;) A.push(on);
       const a = o.geometry.attributes, base = P.length / 3; nm.getNormalMatrix(o.matrixWorld);
       for (let i = 0; i < a.position.count; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(o.matrixWorld); P.push(v.x, v.y, v.z); v.fromBufferAttribute(a.normal, i).applyMatrix3(nm).normalize(); N.push(v.x, v.y, v.z); U.push(a.uv.getX(i), a.uv.getY(i)); }
       const ix = o.geometry.index; for (let i = 0; i < ix.count; i++) I.push(base + ix.getX(i)); o.geometry.dispose();
     }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); if (arms) g.setAttribute('aArm', new THREE.Float32BufferAttribute(A, 1)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I);
     add(out, g, mat);
   }
   return out;

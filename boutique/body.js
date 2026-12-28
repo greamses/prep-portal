@@ -97,7 +97,7 @@ export function figureMesh(B, { skin, style, bare, hidden }) {
   }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(F.N, 3));
   let I = F.I; if (hidden || !bare) { const h = new Uint8Array(n); for (let i = 0; i < n; i++) h[i] = !bare && F.P[i * 3 + 1] < B.H * .045 || hidden && hidden(F.P[i * 3], F.P[i * 3 + 1], F.P[i * 3 + 2], .03, people[B.m.build].arm[i]) ? 1 : 0; I = []; for (let t = 0; t < F.I.length; t += 3) if (!(h[F.I[t]] && h[F.I[t + 1]] && h[F.I[t + 2]])) I.push(F.I[t], F.I[t + 1], F.I[t + 2]); }
-  g.setIndex(Array.isArray(I) ? I : new THREE.BufferAttribute(I, 1)); G.add(new THREE.Mesh(g, coat(skin)));
+  g.setIndex(Array.isArray(I) ? I : new THREE.BufferAttribute(I, 1)); g.setAttribute("aArm", new THREE.BufferAttribute(people[B.m.build].arm.slice(0, n), 1)); G.add(new THREE.Mesh(g, coat(skin)));
   G.children.forEach(o => { o.castShadow = o.receiveShadow = true; }); return G;
 }
 
