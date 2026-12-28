@@ -232,8 +232,10 @@ try {
     const typed = [...document.querySelectorAll("#ca-space .bxm-typed, #ca-space .bxm-still")].filter((e) => e.offsetParent);
     return typed.length > 8 && typed.every((e) => e.querySelector("svg"));
   });
+  const before = await frames();
   await type(z, "2.4v");
-  // the last frame of the valid edit may come late on a busy computer
+  // the valid edit is drawn, and on a busy computer its last frame may come late
+  await page.waitForFunction((n) => +document.querySelector(".space-stage").dataset.frames > n, before, { timeout: 20000 });
   let drawn = -1;
   for (let n = 0; n < 20 && drawn !== (drawn = await frames()); n++) await wait(400);
   await page.keyboard.type("+");
