@@ -76,11 +76,9 @@ html, body { margin: 0; height: 100%; background: #1d1211; color: #f0e4d2; overf
 @media (prefers-reduced-motion: reduce) { #who *, #who button, :is(#door, #draw) .name { transition-duration: .01s; animation: none; } }
 
 /* your card, and how loud things are */
-#purse { position: fixed; left: max(.7rem, env(safe-area-inset-left)); top: max(.75rem, env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 11px; border-radius: 18px; border: 1.5px solid #fff6e8b0; background: #1d1211a8; color: #fff6e8; font: 600 1rem/1 "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
-#purse svg { width: 21px; height: 21px; fill: none; stroke: #dcb469; stroke-width: 1.7; stroke-linecap: round; }
 #change { position: absolute; left: 40px; top: 40px; font-style: normal; font-weight: 700; opacity: 0; white-space: nowrap; text-shadow: 0 1px 6px #1d1211, 0 0 2px #1d1211; } #change.up { color: #9df0b0; } #change.down { color: #ffc3a8; } #change.go { animation: change 2s ease-out; }
 @keyframes change { 0% { opacity: 0; transform: translateY(8px); } 15%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
-#purse.no { animation: no .4s; border-color: #ff7a66; } @keyframes no { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+#purse.no { animation: no .4s; } #purse.no .note i:nth-child(2) { background-color: #a8402f; } @keyframes no { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
 #sets { position: fixed; z-index: 1; right: max(.8rem, env(safe-area-inset-right)); top: calc(max(.6rem, env(safe-area-inset-top)) + 54px); width: min(19rem, 84vw); box-sizing: border-box; padding: 8px 18px; border-radius: 16px; border: 1.5px solid #fff6e8b0; background: #1d1211e6; } #sets[hidden] { display: none; }
 #sets label { display: grid; grid-template-columns: 24px 4.2rem 1fr; align-items: center; gap: 10px; height: 52px; font: 500 1rem/1 "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; color: #f0e4d2; } #sets svg { width: 24px; height: 24px; fill: none; stroke: #dcb469; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } #sets .off svg { opacity: .4; }
 #sets input { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; }
@@ -113,7 +111,7 @@ html, body { margin: 0; height: 100%; background: #1d1211; color: #f0e4d2; overf
 #mode::before, #vr::before, #full::before, #self::before, #tune::before { width: 48px; height: 48px; border: 0; background: #f0e4d21f; } #vr svg, #full svg, #self svg, #tune svg { width: 27px; height: 27px; stroke: #fff6e8; } #mode i { width: 20px; height: 20px; }
 #mode[aria-pressed="true"]::before, #vr[aria-pressed="true"]::before, #full[aria-pressed="true"]::before, #self[aria-pressed="true"]::before, #tune[aria-pressed="true"]::before { background: #f2c14b; } #vr[aria-pressed="true"] svg, #full[aria-pressed="true"] svg, #self[aria-pressed="true"] svg, #tune[aria-pressed="true"] svg { stroke: #1d1211; } #mode[aria-pressed="true"] i { background: #1d1211; }
 /* the card shows itself when something changes on it, and with the menu */
-#purse { top: max(.8rem, env(safe-area-inset-top)); height: 44px; border: 0; border-radius: 12px; padding: 0 16px 0 12px; font-size: 1.12rem; background: #1d1211c4; opacity: 0; transform: translateY(-12px); transition: opacity .3s, transform .3s; } #purse.on, .menu #purse { opacity: 1; transform: none; } #change { left: 42px; top: 50px; font-size: 1.12rem; }
+#change { left: 42px; top: 58px; font-size: 1.12rem; }
 #sets { z-index: 4; border: 0; top: calc(max(.7rem, env(safe-area-inset-top)) + 64px); }
 @media (prefers-reduced-motion: reduce) { #fan, #mode, #vr, #full, #self, #tune, .menu #mode, .menu #vr, .menu #full, .menu #self, .menu #tune, #purse { transition-duration: .01s; transition-delay: 0s; } }
 
@@ -122,3 +120,17 @@ html, body { margin: 0; height: 100%; background: #1d1211; color: #f0e4d2; overf
 #pack[hidden] { display: none; } #pack::before { content: ""; grid-area: 1 / 1; width: 50px; height: 50px; border-radius: 50%; background: #f2c14b; } #pack svg { grid-area: 1 / 1; z-index: 1; width: 29px; height: 29px; fill: none; stroke: #1d1211; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } #pack:focus-visible { outline: 2px solid #fff6e8; outline-offset: 2px; border-radius: 50%; }
 .menu #pack { visibility: visible; opacity: 1; transform: translate(-58px, 58px); transition: transform .38s cubic-bezier(.2, 1.35, .4, 1), opacity .18s, visibility 0s; }
 @media (prefers-reduced-motion: reduce) { #pack, .menu #pack { transition-duration: .01s; transition-delay: 0s; } }
+
+/* your money: a banknote with a quarter circle cut out of each corner. Closed it is one note, a touch slides it out to the whole sum */
+#purse { --r: 11px; --w: 100px; position: fixed; left: max(.7rem, env(safe-area-inset-left)); top: max(.7rem, env(safe-area-inset-top)); display: flex; align-items: center; height: 50px; margin: 0; padding: 0 27px; border: 0; background: none; color: #fbf3dc; font: 700 1.2rem/1 "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; font-variant-numeric: tabular-nums; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; filter: drop-shadow(0 2px 5px #0c140f70); }
+#purse .note, #purse .note i { position: absolute; inset: 0; }
+#purse .note i { inset: var(--d); --c: calc(var(--d) * -1); --s: calc(var(--r) + var(--g)); --a: #0000 var(--s), #000 calc(var(--s) + .6px); -webkit-mask: radial-gradient(circle at var(--c) var(--c), var(--a)) 0 0, radial-gradient(circle at calc(100% - var(--c)) var(--c), var(--a)) 100% 0, radial-gradient(circle at var(--c) calc(100% - var(--c)), var(--a)) 0 100%, radial-gradient(circle at calc(100% - var(--c)) calc(100% - var(--c)), var(--a)) 100% 100%; -webkit-mask-size: 51% 51%; -webkit-mask-repeat: no-repeat; mask-size: 51% 51%; mask-repeat: no-repeat; }
+#purse .note i:nth-child(1) { --d: 0px; --g: 0px; background: #f4e7c3; }
+#purse .note i:nth-child(2) { --d: 2px; --g: 2px; background: #1f5a41; }
+#purse .note i:nth-child(3) { --d: 5px; --g: 5px; background: #d9b765; }
+#purse .note i:nth-child(4) { --d: 6px; --g: 6px; background: #1f5a41 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='38' fill='none' stroke='%23cfe6b8' stroke-opacity='.26' stroke-width='.7'%3E%3Cpath d='M0 19C9 1 27 1 36 19M0 19C9 37 27 37 36 19M0 19C9 8 27 8 36 19M0 19C9 30 27 30 36 19M0 19C9 14 27 14 36 19M0 19C9 24 27 24 36 19M0 0C9 18 27 18 36 0M0 38C9 20 27 20 36 38'/%3E%3C/svg%3E") 50% 50%; }
+#purse .coin { position: relative; flex: none; width: 34px; height: 34px; fill: #17432f; stroke: #f1d58c; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } #purse .coin .dots { fill: none; stroke-width: 1; stroke-dasharray: .1 2.29; }
+#purse .till { position: relative; overflow: hidden; width: 0; opacity: 0; transition: width .42s cubic-bezier(.3, 1.1, .4, 1), opacity .2s; } #purse.on .till { width: calc(var(--w) + 12px); opacity: 1; } #purse #sum { display: block; width: max-content; margin-left: 12px; text-shadow: 0 1px 2px #0c2017; }
+#purse:focus-visible { outline: 2px solid #f2c14b; outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { #purse .till { transition-duration: .01s; } }
+.menu #purse .till { width: 0; opacity: 0; }

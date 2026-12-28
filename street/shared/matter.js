@@ -1,7 +1,7 @@
 // What things are made of: brick, stone, oak, plaster, cloth. Every pattern is a formula, worked out once by the graphics chip
 // when the place opens, so nothing is downloaded. Each one gives colour, how rough it is, and its relief.
 import * as THREE from 'three';
-export const LITE = typeof navigator !== 'undefined' && (/Mobi|Android|Quest|iPhone|iPad/i.test(navigator.userAgent || '') || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || '')));
+import { LITE } from './power.js'; export { LITE };
 
 const HEAD = `precision highp float; precision highp int; varying vec2 q; uniform float uN, uAmp, uRep; uniform bool uFlat;
 float hash(ivec2 p,int s){ uint h=uint(p.x)*374761393u+uint(p.y)*668265263u+uint(s)*982451653u; h=(h^(h>>13))*1274126177u; return float((h^(h>>16))&0xffffffu)/16777215.; }

@@ -5,9 +5,12 @@ export const naira = n => '\u20a6' + Math.round(n).toLocaleString('en');
 
 /* ---------- the card: play money, one card for the whole street ---------- */
 const START = 250000; let sum = keep('card'); if (!Number.isFinite(sum) || sum < 0) sum = START; let shown = sum, timer = 0;
-const paint = () => { const e = $('sum'); if (e) e.textContent = naira(shown); };
+const paint = () => { const e = $('sum'); if (!e) return; e.textContent = naira(shown); $('purse').style.setProperty('--w', e.scrollWidth + 'px'); };
 const count = () => { cancelAnimationFrame(timer); const d = sum - shown; shown = Math.abs(d) < 40 ? sum : shown + d * .16; paint(); if (shown !== sum) timer = requestAnimationFrame(count); };
-let hide = 0; const peek = (s = 4000) => { const e = $('purse'); if (!e) return; e.classList.add('on'); clearTimeout(hide); hide = setTimeout(() => e.classList.remove('on'), s); };
+// the banknote in the corner: a touch slides it out to show all you have, another slides it back. It also comes out by itself when you pay or win
+let byHand = false; const note = on => { const e = $('purse'); paint(); e.classList.toggle('on', on); e.setAttribute('aria-expanded', on); };
+let hide = 0; { const e = $('purse'); if (e) e.addEventListener('click', () => { byHand = !e.classList.contains('on'); clearTimeout(hide); note(byHand); }); }
+ const peek = (s = 4000) => { const e = $('purse'); if (!e) return; note(true); clearTimeout(hide); hide = setTimeout(() => note(byHand), s); };
 const pop = (n) => { const e = $('change'); if (!e) return; peek(); e.textContent = (n > 0 ? '+' : '\u2212') + naira(Math.abs(n)); e.className = n > 0 ? 'up' : 'down'; void e.offsetWidth; e.classList.add('go'); };
 export const card = { get sum() { return sum; }, can: n => sum >= n, start: START,
   pay(n) { if (sum < n) { peek(); const e = $('purse'); if (e) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } return false; } sum -= n; keep('card', sum); pop(-n); count(); return true; },

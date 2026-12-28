@@ -6,7 +6,7 @@ import { extras, standFor } from './extras.js';
 import { BUILDS } from './builds.js';
 import { ITEMS, SIZES, CHART, CHART_K, SIZES_K, SHOE_SIZES, BODIES, FINISH, byId, isSmall } from './catalog.js';
 // headsets get lighter materials
-export const LITE = typeof navigator !== 'undefined' && /Oculus|Quest|Pico|Android|iPhone/i.test(navigator.userAgent || '');
+import { LITE } from '../shared/power.js'; export { LITE };
 export const TAU = Math.PI * 2;
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const lerp = (a, b, t) => a + (b - a) * t;

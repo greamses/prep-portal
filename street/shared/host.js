@@ -2,6 +2,7 @@
 // and hands you over as you walk from one to the next. You never see it happen: the lane is the same lane on both sides.
 import * as THREE from 'three';
 import { usePainter, LITE } from './matter.js';
+import { PHONE, lighter } from './power.js';
 import { AT, LANE, stay, open } from './street.js';
 import { buildStreet, sky } from './view.js';
 import { wind } from './trees.js';
@@ -12,7 +13,7 @@ import { Air } from './air.js';
 import { wait, waiting, card } from './hud.js';
 const SKYROOT = SKY.root, canvas = document.getElementById('shop'), CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-R.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1.25 : 2)); R.toneMapping = THREE.NeutralToneMapping; R.shadowMap.enabled = !LITE; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.xr.enabled = true; R.xr.setFramebufferScaleFactor(LITE ? .9 : 1); usePainter(R);
+R.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1.25 : PHONE ? 1.6 : 2)); R.toneMapping = THREE.NeutralToneMapping; R.shadowMap.enabled = !LITE; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.xr.enabled = true; R.xr.setFramebufferScaleFactor(LITE ? .9 : 1); usePainter(R);
 const film = new Film(R), EYE0 = new THREE.Vector3(), EYE1 = new THREE.Vector3();
 export const load = (u, f) => new THREE.TextureLoader().loadAsync(u).then(t => { t.colorSpace = THREE.SRGBColorSpace; f(t); return t; }), lightmap = t => { t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.channel = 1; };
 let up; const lane = load(new URL('../assets/street.webp?v=121f9a7a42', import.meta.url).href, lightmap).then(buildStreet);
@@ -23,11 +24,11 @@ const flat = g => { const I = g.index, n = I.count, J = []; for (let i = 0; i < 
 // on a phone a place is only worked out when you walk up to it
 const asked = {}, asks = {}; for (const k of ['toys', 'park']) asked[k] = new Promise(r => { asks[k] = r; });
 // too slow? then a slightly coarser picture, step by step
-let last = 0, late = 0, seen = 0; const ease = () => { const n = performance.now(), d = n - last; last = n; if (d > 400 || R.xr.isPresenting || waiting()) return; late += (d - late) * .05; if (++seen > 45 && late > 36 && R.getPixelRatio() > .75) { R.setPixelRatio(Math.max(.75, R.getPixelRatio() - .17)); seen = 0; } };
+let last = 0, late = 0, seen = 0; const ease = () => { const n = performance.now(), d = n - last; last = n; if (d > 400 || R.xr.isPresenting || waiting()) return; late += (d - late) * .05; if (++seen > 45 && late > 36 && R.getPixelRatio() > .75) { R.setPixelRatio(Math.max(.75, R.getPixelRatio() - .17)); seen = 0; } else if (!LITE && seen > 200 && late > 42) { seen = 0; lighter('slow'); } };
 // a phone that runs out of room for pictures starts again, lighter
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); wait('the street again'); try { const n = +(sessionStorage.getItem('again') || 0); if (n < 2) { sessionStorage.setItem('again', n + 1); setTimeout(() => location.reload(), 900); } } catch {} });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lighter('room'); wait('the street again'); try { const n = +(sessionStorage.getItem('again') || 0); if (n < 2) { sessionStorage.setItem('again', n + 1); setTimeout(() => location.reload(), 900); } } catch {} });
 export const HOST = {
-  card, need: k => LITE && !/Oculus|Quest|Pico/.test(navigator.userAgent) ? asked[k] /* a headset builds everything at once: a waiting picture cannot be shown inside it */ : Promise.resolve(), ready: (s, c) => film.ready(s, c),
+  card, need: k => PHONE ? asked[k] /* a headset builds everything at once: a waiting picture cannot be shown inside it */ : Promise.resolve(), ready: (s, c) => film.ready(s, c),
   now: 'boutique', shops: {}, keys: {}, ptr: new Map(), stick: { on: false, x: 0, y: 0, id: null }, src: [], person: null, opened: new Promise(r => { up = r; }), begin: () => up(),
   // a shop only hears you while you are in it
   on(who, el, type, fn, o) { el.addEventListener(type, e => { if (HOST.now === who) fn(e); }, o); },
@@ -45,7 +46,7 @@ export const HOST = {
   stay: (who, p) => { stay(p, AT[who]); const other = who === 'boutique' ? p.x < -8.6 : p.x + AT[who][0] > -6.3; if (other) p.z = Math.max(p.z, LANE.z0 + .42 - AT[who][1]); },
   open: (who, q) => open(q.x + AT[who][0], q.z + AT[who][1]),
   after(who, P, now) { if (!CALM) wind.value = now / 1000; const x = P.x + AT[who][0], z = P.z + AT[who][1]; if (HOST.park && who !== 'park') { HOST.lend(who); HOST.park.run(Math.min(.05, Math.max(.001, (now - (HOST.t || now)) / 1000)), { x, z }); } HOST.t = now; if (z < LANE.z0 + .25) { if (who !== 'park') wait(null); return; } const to = who === 'park' ? z < 19.6 ? 'boutique' : who : z > 20.1 ? 'park' : x < LANE.turn - .3 ? 'toys' : x > LANE.turn + .3 ? 'boutique' : who, B = HOST.shops[to]; { // you have come to a place that is still being drawn
-      const far = who !== 'park' && !(HOST.shops.park && HOST.shops.park.ready) && z > (LITE ? 15.6 : 17.4) && x > LANE.arch[0] - .6 && x < LANE.arch[1] + .6, toy = who === 'boutique' && !(HOST.shops.toys && HOST.shops.toys.ready) && Math.abs(x + 14) < 2.6 && z < (LITE ? 10.8 : 9.2); if (far) asks.park(); if (toy) asks.toys(); if (who !== 'park') wait(far ? 'the park' : toy ? 'the toy shop' : null); }
+      const far = who !== 'park' && !(HOST.shops.park && HOST.shops.park.ready) && z > (LITE || PHONE ? 15.6 : 17.4) && x > LANE.arch[0] - .6 && x < LANE.arch[1] + .6, toy = who === 'boutique' && !(HOST.shops.toys && HOST.shops.toys.ready) && Math.abs(x + 14) < 2.6 && z < (LITE || PHONE ? 10.8 : 9.2); if (far) asks.park(); if (toy) asks.toys(); if (who !== 'park') wait(far ? 'the park' : toy ? 'the toy shop' : null); }
     if (to === who || !B || !B.ready) return;
     const s = HOST.shops[who].give(), dx = AT[who][0] - AT[to][0], dz = AT[who][1] - AT[to][1]; for (const v of [s.at, s.focus]) if (v) { v.x += dx; v.z += dz; } for (const p of HOST.ptr.values()) { clearTimeout(p.wait); clearTimeout(p.lift); Object.assign(p, { f: null, held: false, own: false, carry: false, raised: false, fresh: false, you: 0, turn: undefined, play: undefined, none: false, trail: [] }); } HOST.now = to; B.take(s); },
   // what you hear where you stand: a shop's own music inside it, the lane's outside, the park's behind the arch
