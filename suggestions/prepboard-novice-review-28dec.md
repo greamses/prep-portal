@@ -48,3 +48,10 @@ Tested ahaboard.ai same titration prompt. Adopt:
 - Mobile homepage/dialog clean no clipping/overlap; demo one fixed board card.
 - Transparent free limits.
 Do not copy account wall before any lesson, CA$ pricing confusion, mobile board extending below subtitle/diagram hidden/panning at 100%, vivid pink simplification (teach faint pink endpoint).
+
+### Final AhaBoard findings to adopt
+- Skip via chat to final quiz; genuine hinge questions reversing setup, no highlighted answer, trap explanation pH 8.2, rinsing mechanism.
+- Speed 0.75-2x, transcript pauses lesson preserves turns.
+- End: rating, review board Download/Share/Replay/Recap/Continue; Recent Boards/All History persistent.
+- Endpoint refinement faint pale pink ~30s, 25.0cm3 pipette, white tile.
+- Avoid: mobile 100% pan, diagram behind caption, floating controls overlap, tiny labels, mic blocked banner, vivid pink before faint endpoint.
