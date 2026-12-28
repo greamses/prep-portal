@@ -33,7 +33,7 @@ export function buildWorld(scene, light) {
   }
   scene.add(G);
   // the sky, and glass in the windows
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 d; void main(){ float y=normalize(d).y; gl_FragColor=vec4(mix(vec3(3.4,3.5,3.4),vec3(.75,1.45,2.9),pow(clamp(y,0.,1.),.55)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); sky.position.y = -2; sky.name = 'sky'; scene.add(sky);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(170, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, vertexShader: 'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec3 d; void main(){ float y=normalize(d).y; gl_FragColor=vec4(mix(vec3(3.4,3.5,3.4),vec3(.75,1.45,2.9),pow(clamp(y,0.,1.),.55)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })); sky.position.y = -2; sky.name = 'sky'; scene.add(sky);
   const glass = new THREE.MeshPhysicalMaterial({ color: '#eef4f2', transparent: true, opacity: .07, roughness: .02, metalness: 0, specularIntensity: 1, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: .5 });
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 2.22), glass); p.position.set(s * 2.65, 1.61, 5.16); scene.add(p); }
   const top = new THREE.Mesh(new THREE.PlaneGeometry(1.6, .34), glass); top.position.set(0, 2.55, 5.16); scene.add(top);

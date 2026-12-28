@@ -8,7 +8,7 @@ import { KINDS, TRAIN, NOTES, bar, frameOf, bigDrum, mallet, basket, detail, CEL
 import { mergeParts } from './merge.js';
 import { pictures, Toybox, Shadows, Many } from './draw.js';
 import { openingStock } from './stock.js';
-import * as HAND from './hand.js';
+import { handGeo } from './palm.js';
 import * as snd from './sound.js';
 import { become } from './you/you.js';
 import { HOST, R, lightmap } from '../shared/host.js';
@@ -16,7 +16,7 @@ const HERE = new URL('./', import.meta.url).href, on = (el, type, fn, o) => HOST
 
 const $ = s => document.getElementById(s), canvas = $('shop'), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rest = () => new Promise(r => setTimeout(r)), UP = V(0, 1, 0);
 const TOUCH = matchMedia('(pointer: coarse)').matches, naira = n => '\u20a6' + n.toLocaleString('en'), fail = e => { console.error('toy shop', e); }; let shopOpen = false;
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .04, 140), me = new THREE.Group(); me.add(cam); scene.add(me); cam.rotation.order = 'YXZ'; me.position.set(0, 0, 9.1); let EYE = 1.6; cam.position.y = EYE; let yaw = 0, pitch = -.03;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .04, 400), me = new THREE.Group(); me.add(cam); scene.add(me); cam.rotation.order = 'YXZ'; me.position.set(0, 0, 9.1); let EYE = 1.6; cam.position.y = EYE; let yaw = 0, pitch = -.03;
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 /* ---------- things that fall, roll and stack ---------- */
@@ -78,7 +78,6 @@ function drawMoney(dt) { const n = [0, 0, 0, 0], put = (i, p, r = 0, ry = Math.P
 
 /* ---------- your hands and your basket ---------- */
 const own = {}; const bag = [];
-const handGeo = curl => { const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, q = new Int16Array(raw(HAND.P)), p = new Float32Array(q.length); for (let i = 0; i < q.length; i++) p[i] = q[i] / 1e5; const n = p.length / 3, L = .1; let low = 9; for (let i = 0; i < n; i++) low = Math.min(low, p[i * 3 + 1]); const y0 = low + L; let sx = 0, sz = 0, c = 0; for (let i = 0; i < n; i++) if (Math.abs(p[i * 3 + 1] - y0) < .012) { sx += p[i * 3]; sz += p[i * 3 + 2]; c++; } const x0 = sx / c, r = L / curl; if (curl > .05) for (let i = 0; i < n; i++) { const y = p[i * 3 + 1]; if (y > y0) continue; const a = (y0 - y) / L * curl, d = r + (p[i * 3] - x0); p[i * 3] = x0 - (r - d * Math.cos(a)); p[i * 3 + 1] = y0 - d * Math.sin(a); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(HAND.I)), 1)); g.computeVertexNormals(); g.userData = { hold: V(x0 - r, y0, sz / c) }; return g; };
 function ownHands() { const knit = new THREE.MeshStandardMaterial({ color: '#2f6f73', roughness: .95 }); own.make = curl => { const m = new THREE.Mesh(handGeo(curl), new THREE.MeshStandardMaterial({ color: you.tone, roughness: .55, side: THREE.DoubleSide })), cu = new THREE.Mesh(new THREE.CylinderGeometry(.034, .05, .5, 20, 1, true).translate(0, .33, .036), knit); cu.scale.z = .85; m.add(cu); return m; }; own.basket = single(basket()); own.basket.visible = false; own.bump = own.lift = 0; own.side = V(); own.toy = V(); }
 const inBasket = (i, m) => { const a = i * 2.4, r = i ? .055 + .02 * (i % 3) : 0; return M4.compose(V(Math.sin(a) * r * 1.3, .085 + (i / 4 | 0) * .055, Math.cos(a) * r), qt.setFromEuler(new THREE.Euler(.25 * Math.sin(i * 3), i * 1.7, .3 * Math.cos(i * 5))), V(.55, .55, .55)).premultiply(m); };
 const basketSphere = () => new THREE.Sphere(own.basket.position.clone().add(V(0, .12, 0)), .2);

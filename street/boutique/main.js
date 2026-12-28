@@ -17,7 +17,7 @@ const $ = s => document.getElementById(s), canvas = $('shop'), V = (x, y, z) => 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches, TOUCH = matchMedia('(pointer: coarse)').matches, money = n => SHOP.currency + n, fail = e => { $('say').textContent = 'The street could not open here: ' + (e && e.message || e); };
 addEventListener('error', e => { if (!shopOpen) fail(e.error || e.message); }); addEventListener('unhandledrejection', e => { if (!shopOpen) fail(e.reason); }); let shopOpen = false;
 
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .04, 140), me = new THREE.Group(); me.add(cam); scene.add(me); cam.rotation.order = 'YXZ';
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .04, 400), me = new THREE.Group(); me.add(cam); scene.add(me); cam.rotation.order = 'YXZ';
 me.position.set(-21.4, 0, 14.2); let EYE = 1.62; cam.position.y = EYE; let yaw = -1.25, pitch = -.02;
 
 /* ---------- who is shopping ---------- */

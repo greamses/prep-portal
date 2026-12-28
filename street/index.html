@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <base href="/street/">
 <title>Tamarind Close</title>
-<meta name="description" content="A walk-in 3D and VR street with a clothing boutique and a toy shop. Choose a person, walk down the lane, go into either shop, try clothes on at the mirror, play with the toys and pay at the till (demo).">
+<meta name="description" content="A walk-in 3D and VR street with a clothing boutique, a toy shop and an amusement park. Choose a person, walk down the lane, try clothes on at the mirror, play with the toys, pay at the till (demo), then ride the merry-go-round, big wheel, bumper cars and roller coaster.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,7 +15,7 @@
 <body>
 <div id="door" role="status"><p class="name">Tamarind Close</p><p id="say">Opening the gates</p><div id="who" role="group" aria-label="Who is out today?"><button type="button" data-you="woman" aria-pressed="false" aria-label="Walk as the woman"><span class="arch"></span><img src="boutique/assets/you/woman.webp" alt=""></button><button type="button" data-you="man" aria-pressed="false" aria-label="Walk as the man"><span class="arch"></span><img src="boutique/assets/you/man.webp" alt=""></button></div><div class="line"><i id="bar"></i></div></div>
 <script>document.getElementById("who").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && !window.early) { window.early = b.dataset.you; b.setAttribute("aria-pressed", "true"); document.body.classList.add("chosen"); } });</script>
-<canvas id="shop" tabindex="0" aria-label="A street with a clothes shop and a toy shop you can walk into. Arrow keys walk, drag to look, press on things to pick them up."></canvas>
+<canvas id="shop" tabindex="0" aria-label="A street with a clothes shop, a toy shop and an amusement park you can walk into. Arrow keys walk, drag to look, press on things to pick them up."></canvas>
 <div id="stick" role="img" aria-label="Analog stick: push up or down to walk, left or right to step sideways"><i></i></div>
 <button id="mode" type="button" aria-pressed="false" aria-label="Analog stick"><i></i></button>
 <button id="vr" type="button" aria-pressed="false" aria-label="VR mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h15A2.5 2.5 0 0 1 22 9v6a2.5 2.5 0 0 1-2.5 2.5h-3.2c-.9 0-1.7-.5-2.1-1.3l-.8-1.5a1.6 1.6 0 0 0-2.8 0l-.8 1.5c-.4.8-1.2 1.3-2.1 1.3H4.5A2.5 2.5 0 0 1 2 15V9a2.5 2.5 0 0 1 2.5-2.5z"/><circle cx="7.6" cy="11.4" r="1.7"/><circle cx="16.4" cy="11.4" r="1.7"/></svg></button>

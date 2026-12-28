@@ -1,0 +1,6 @@
+// The shape of your hand, for the headset.
+import * as THREE from 'three';
+import * as HAND from './hand.js';
+import { TAU, lerp, clamp, smooth } from './util.js';
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+export const handGeo = curl => { const raw = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)).buffer, q = new Int16Array(raw(HAND.P)), p = new Float32Array(q.length); for (let i = 0; i < q.length; i++) p[i] = q[i] / 1e5; const n = p.length / 3, L = .1; let low = 9; for (let i = 0; i < n; i++) low = Math.min(low, p[i * 3 + 1]); const y0 = low + L; let sx = 0, sz = 0, c = 0; for (let i = 0; i < n; i++) if (Math.abs(p[i * 3 + 1] - y0) < .012) { sx += p[i * 3]; sz += p[i * 3 + 2]; c++; } const x0 = sx / c, r = L / curl; if (curl > .05) for (let i = 0; i < n; i++) { const y = p[i * 3 + 1]; if (y > y0) continue; const a = (y0 - y) / L * curl, d = r + (p[i * 3] - x0); p[i * 3] = x0 - (r - d * Math.cos(a)); p[i * 3 + 1] = y0 - d * Math.sin(a); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setIndex(new THREE.BufferAttribute(new Uint16Array(raw(HAND.I)), 1)); g.computeVertexNormals(); g.userData = { hold: V(x0 - r, y0, sz / c) }; return g; };

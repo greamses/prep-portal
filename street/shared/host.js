@@ -3,13 +3,14 @@
 import * as THREE from 'three';
 import { usePainter, LITE } from './matter.js';
 import { AT, LANE, stay, open } from './street.js';
-import { buildStreet } from './view.js';
+import { buildStreet, sky } from './view.js';
 import { wind } from './trees.js';
-const canvas = document.getElementById('shop'), CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+import { SKY } from '../park/things.js';
+const SKYROOT = SKY.root, canvas = document.getElementById('shop'), CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 R.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1.5 : 2)); R.toneMapping = THREE.NeutralToneMapping; R.shadowMap.enabled = !LITE; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.xr.enabled = true; R.xr.setFramebufferScaleFactor(LITE ? .9 : 1); usePainter(R);
 export const load = (u, f) => new THREE.TextureLoader().loadAsync(u).then(t => { t.colorSpace = THREE.SRGBColorSpace; f(t); return t; }), lightmap = t => { t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.channel = 1; };
-let up; const lane = load(new URL('../assets/street.webp?v=458fc396cd', import.meta.url).href, lightmap).then(buildStreet);
+let up; const lane = load(new URL('../assets/street.webp?v=31c586adcc', import.meta.url).href, lightmap).then(buildStreet);
 // the same shape seen again elsewhere: nothing is copied, and what moves in one moves in the other
 const again = o => { let c; if (o.isInstancedMesh) { c = new THREE.InstancedMesh(o.geometry, o.material, 0); c.instanceMatrix = o.instanceMatrix; c.instanceColor = o.instanceColor; c.count = o.count; c.boundingSphere = o.boundingSphere; } else if (o.isMesh) c = new THREE.Mesh(o.userData.flat || o.geometry, o.material); else c = new THREE.Group(); c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.matrix.copy(o.matrix); c.matrixAutoUpdate = o.matrixAutoUpdate; c.frustumCulled = o.frustumCulled; c.renderOrder = o.renderOrder; for (const q of o.children) c.add(again(q)); return c; };
 // narrow leaves without their fold: half the triangles, and nobody can tell from across the lane or on a small screen
@@ -24,12 +25,14 @@ export const HOST = {
   meet() { for (const a in HOST.scenes) for (const b in HOST.fronts) if (a !== b && !HOST.scenes[a].twins[b]) { const t = HOST.scenes[a].twins[b] = new THREE.Group(); for (const o of HOST.fronts[b]) t.add(again(o)); t.traverse(o => { if (o.name === 'wing') o.visible = false; }); t.position.set(AT[b][0] - AT[a][0], 0, AT[b][1] - AT[a][1]); HOST.scenes[a].scene.add(t); } },
   // what stands in a shop's windows, as you last saw it
   dress(who, things) { for (const a in HOST.scenes) { const t = HOST.scenes[a].twins[who]; if (!t) continue; if (t.goods) t.remove(t.goods); t.goods = new THREE.Group(); for (const o of things) { t.goods.add(again(o)); } t.add(t.goods); } },
+  // the park is one thing, and stands in whichever place you look from
+  sky, park: null, lend(who) { const K = HOST.park, s = HOST.scenes[who]; if (!K || !s || K.root.parent === s.scene) return; s.scene.add(K.root); K.root.position.set(AT.park[0] - AT[who][0], 0, AT.park[1] - AT[who][1]); K.root.updateMatrixWorld(true); SKYROOT.value.copy(K.root.position); },
   // only what can be seen is drawn
-  view(who, P, deep) { const g = HOST.scenes[who], z = P.z + AT[who][1]; if (!g || !g.lane) return; g.lane.visible = !deep; for (const b in g.twins) g.twins[b].visible = !deep && z > 5.4; },
+  view(who, P, deep) { const g = HOST.scenes[who], z = P.z + AT[who][1], K = HOST.park; if (K) { K.root.visible = !deep; K.low.visible = who === 'park' || z > 8.4 && P.x + AT[who][0] > -9; } if (!g || !g.lane) return; g.lane.visible = !deep; for (const b in g.twins) g.twins[b].visible = !deep && z > 5.4; },
   out: z => { const t = Math.min(1, Math.max(0, (z - 6.9) / 1.6)); return t * t * (3 - 2 * t); }, // 0 in a shop, 1 in the sun
   stay: (who, p) => { stay(p, AT[who]); const other = who === 'boutique' ? p.x < -8.6 : p.x + AT[who][0] > -6.3; if (other) p.z = Math.max(p.z, LANE.z0 + .42 - AT[who][1]); },
   open: (who, q) => open(q.x + AT[who][0], q.z + AT[who][1]),
-  after(who, P, now) { if (!CALM) wind.value = now / 1000; const x = P.x + AT[who][0], z = P.z + AT[who][1]; if (z < LANE.z0 + .25) return; const to = x < LANE.turn - .3 ? 'toys' : x > LANE.turn + .3 ? 'boutique' : who, B = HOST.shops[to]; if (to === who || !B || !B.ready) return;
+  after(who, P, now) { if (!CALM) wind.value = now / 1000; const x = P.x + AT[who][0], z = P.z + AT[who][1]; if (HOST.park && who !== 'park') { HOST.lend(who); HOST.park.run(Math.min(.05, Math.max(.001, (now - (HOST.t || now)) / 1000)), { x, z }); } HOST.t = now; if (z < LANE.z0 + .25) return; const to = who === 'park' ? z < 19.6 ? 'boutique' : who : z > 20.1 ? 'park' : x < LANE.turn - .3 ? 'toys' : x > LANE.turn + .3 ? 'boutique' : who, B = HOST.shops[to]; if (to === who || !B || !B.ready) return;
     const s = HOST.shops[who].give(), dx = AT[who][0] - AT[to][0], dz = AT[who][1] - AT[to][1]; for (const v of [s.at, s.focus]) if (v) { v.x += dx; v.z += dz; } for (const p of HOST.ptr.values()) { clearTimeout(p.wait); clearTimeout(p.lift); Object.assign(p, { f: null, held: false, own: false, carry: false, raised: false, fresh: false, you: 0, turn: undefined, play: undefined, none: false, trail: [] }); } HOST.now = to; B.take(s); },
   start() { R.setAnimationLoop(t => HOST.shops[HOST.now].frame(t)); },
 };

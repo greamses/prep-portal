@@ -57,6 +57,9 @@ export async function become(who, { cam, scene, lite, room }) {
       const sp = you.out ? you.v : 0, k = 1 - Math.exp(-dt * 6); M.x += (clamp((sp - M.v) / dt * .012 + sp * .018, -.05, .08) - M.x) * k; M.z += (clamp((you.out ? you.w : 0) * sp * .035, -.09, .09) - M.z) * k; M.v = sp; group.rotation.set(M.x, you.fy + Math.PI, M.z); // leaning into a start and into a bend
       const c = POSE.uCurl.value; for (const i of [0, 1]) c.setComponent(i, lerp(c.getComponent(i), curl[i], 1 - Math.exp(-dt * 9))); wink -= dt; if (wink < 0) wink = 2 + Math.random() * 3.5; POSE.uLid.value = wink < .16 ? Math.sin(wink / .16 * Math.PI) : 0; POSE.uHead.value.z = clamp(-pitch * .7, -.4, .5) * (you.out ? .4 : 1);
       group.position.y = p.sole - walk(B, dt, f, s, reach); group.updateMatrixWorld(true); },
+    // on a seat: hips where they are put, legs bent, hands on whatever there is to hold
+    sit(at, q, dt, reach, curl, s, pitch) { const c = POSE.uCurl.value; for (const i of [0, 1]) c.setComponent(i, lerp(c.getComponent(i), curl[i], 1 - Math.exp(-dt * 9))); wink -= dt; if (wink < 0) wink = 2 + Math.random() * 3.5; POSE.uLid.value = wink < .16 ? Math.sin(wink / .16 * Math.PI) : 0; POSE.uHead.value.z = clamp(-pitch * .5, -.3, .3) * (you.out ? .3 : 1); walk(B, dt, 0, 0, reach, 1, { legs: [0, 0], bend: s.lean || 0, sit: s }); group.position.copy(at); group.quaternion.copy(q); group.updateMatrixWorld(true); last = null; },
+    lookOut(on) { POSE.uHead.value.w = on ? 0 : B.Y(.832); cam.layers[on ? 'enable' : 'disable'](8); cam.layers.enable(7); },
     handAt(i) { return group.localToWorld(handAt(B, i)); }, beat };
   return you;
 }
