@@ -1015,7 +1015,7 @@ export const PAGES = [
     intro:
       "Not every school has a stocked laboratory, and no school lets you repeat a practical twenty times. The Virtual Lab does. Carry out chemistry practicals with glassware that pours and burners that heat, and take an engine apart to see what moves what.",
     points: [
-      "Chemistry Lab: a 3D bench you walk around, for titrations and reactions",
+      "Coming soon, Chemistry Lab: a 3D bench you walk around, for titrations and reactions",
       "Chemistry Bench: loose apparatus you assemble yourself in 2D",
       "MotorLab: a V8 engine you strip down and run through the four-stroke cycle",
     ],
@@ -1023,7 +1023,7 @@ export const PAGES = [
   },
   {
     file: "virtual-lab/chemistry/index.html",
-    offHome: true, // not up yet: nothing on the home page leads to it
+    offHome: true, // not up yet: the home page and its neighbours do not link to it
     section: "labs",
     name: "Chemistry Lab (3D)",
     title: "Virtual Chemistry Lab 3D: Acids, Bases and pH",

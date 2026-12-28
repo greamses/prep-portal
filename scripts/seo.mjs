@@ -210,7 +210,7 @@ function noindexBlock(follow) {
 /* ── the about block ────────────────────────────────────────────────────── */
 function aboutBlock(page, access, html) {
   const sec = SECTIONS[page.section];
-  const siblings = PAGES.filter((p) => p.section === page.section && p.file !== page.file);
+  const siblings = PAGES.filter((p) => p.section === page.section && p.file !== page.file && !p.offHome);
   // A hub lists what it holds; every other page lists its neighbours.
   const gated = access !== "free";
   // The page keeps its own <h1> when it has one and is readable signed-out.
