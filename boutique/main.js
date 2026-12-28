@@ -260,7 +260,7 @@ const own = { spin: 0, zoom: 1, px: 0, py: 0, two: null,
       if (grip.has) { const len = grip.thing.userData.len || .1, y = clamp((len + .06) / g.scale.y, B.Y(.5), B.Y(.8)); const h = V(-hx, y, .1 + .5 * smooth(B.Y(.5), B.Y(.72), y)); own.rest[1].copy(g.localToWorld(h.clone())); reach[1] = own.offer && own.out ? spot && spot.m && !spot.self ? null : local(grip.at) : h; } }
     for (const i of [0, 1]) { const c = POSE.uCurl.value; c.setComponent(i, lerp(c.getComponent(i), !R.xr.isPresenting && (i ? grip.has : D.bag.visible) ? 1 : .12, 1 - Math.exp(-dt * 9))); }
     own.wink = (own.wink ?? 2) - dt; if (own.wink < 0) own.wink = 2 + Math.random() * 3.5; POSE.uLid.value = own.wink < .16 ? Math.sin(own.wink / .16 * Math.PI) : 0; POSE.uHead.value.z = clamp(-pitch * .7, -.4, .5) * (own.out ? .4 : 1);
-    const busy = dressing.find(d => d.act), act = busy && busy.act; if (act && !R.xr.isPresenting) { reach[0] = act.left; reach[1] = act.right; if (!own.out) act.bend *= .2; } own.busy = !!act;
+    const busy = dressing.find(d => d.act), act = busy && busy.act; if (act && !R.xr.isPresenting) { reach[0] = act.left; reach[1] = act.right; if (!own.out) act.bend *= .2; } own.busy = !!act; { const u = POSE.uTuck, on = act && busy.slot !== 'bottom'; u.value += ((on ? .11 : 0) - u.value) * (1 - Math.exp(-dt * 12)); if (!on && u.value < .002) u.value = 0; }
     bendy(g); for (const d of dressing) if (d.m === avatar && d.shell) bendy(d.shell); g.position.y -= walk(B, dt, f, s, reach, tight ? .62 : 1, act) * g.scale.y; } };
 const hands = []; let xr = null;
 // full screen: a page may only ask for it when you touch it, so the first touch does

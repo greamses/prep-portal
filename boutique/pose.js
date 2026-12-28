@@ -1,9 +1,9 @@
 // Lets the shopper's reflection walk: hips, knees, shoulders and elbows bend in the vertex shader,
 // and whatever is worn bends with the body underneath.
 import * as THREE from 'three';
-const V = (x, y, z) => new THREE.Vector3(x, y, z), U = { uHip: { value: V() }, uLeg: { value: new THREE.Vector4() }, uSh: { value: V() }, uEl: { value: new THREE.Vector4() }, uArmL: { value: new THREE.Matrix3() }, uArmR: { value: new THREE.Matrix3() }, uFist: { value: new THREE.Vector4(0, 0, 0, .1) }, uCurl: { value: new THREE.Vector2() }, uLid: { value: 0 }, uBend: { value: 0 }, uFoot: { value: new THREE.Vector4() }, uTwist: { value: 0 }, uHead: { value: new THREE.Vector4(9, 0, 0, 0) } };
+const V = (x, y, z) => new THREE.Vector3(x, y, z), U = { uHip: { value: V() }, uLeg: { value: new THREE.Vector4() }, uSh: { value: V() }, uEl: { value: new THREE.Vector4() }, uArmL: { value: new THREE.Matrix3() }, uArmR: { value: new THREE.Matrix3() }, uFist: { value: new THREE.Vector4(0, 0, 0, .1) }, uCurl: { value: new THREE.Vector2() }, uLid: { value: 0 }, uBend: { value: 0 }, uFoot: { value: new THREE.Vector4() }, uTwist: { value: 0 }, uTuck: { value: 0 }, uHead: { value: new THREE.Vector4(9, 0, 0, 0) } };
 export const POSE = U;
-const HEAD = `uniform vec3 uHip,uSh; uniform vec4 uLeg,uEl,uFist,uHead; uniform vec2 uCurl; uniform float uLid,uBend,uTwist; uniform vec4 uFoot; attribute float aArm; attribute vec3 aLid; uniform mat3 uArmL,uArmR;
+const HEAD = `uniform vec3 uHip,uSh; uniform vec4 uLeg,uEl,uFist,uHead; uniform vec2 uCurl; uniform float uLid,uBend,uTwist,uTuck; uniform vec4 uFoot; attribute float aArm; attribute vec3 aLid; uniform mat3 uArmL,uArmR;
 vec3 turnX(vec3 p,vec2 c,float a){ float s=sin(a),k=cos(a); vec2 q=p.yz-c; return vec3(p.x,c.x+q.x*k-q.y*s,c.y+q.x*s+q.y*k); }
 // p: where the point rests, v: the point or a direction to carry along (o=1 for points)
 vec3 posed0(vec3 p,vec3 v,float o){
@@ -22,7 +22,7 @@ vec3 posed(vec3 p,vec3 v,float o){ v=posed0(p,v,o); if(uTwist!=0.){ float b=uTwi
 `;
 const done = new WeakMap(); export const plainOf = new WeakMap();
 function posable(m) { if (m.userData.posed) return m; if (!done.has(m)) { const n = m.clone(), was = m.onBeforeCompile, key = m.customProgramCacheKey ? m.customProgramCacheKey() : ''; n.userData = { ...m.userData, posed: true };
-  n.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, U); s.vertexShader = HEAD + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=posed(position,objectNormal,0.);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=posed(position,transformed,1.);'); }; n.customProgramCacheKey = () => 'posed' + key; done.set(m, n); plainOf.set(n, m); } return done.get(m); }
+  n.onBeforeCompile = (s, r) => { was.call(m, s, r); Object.assign(s.uniforms, U); s.vertexShader = HEAD + s.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal=posed(position,objectNormal,0.);').replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed=posed(position,transformed,1.);').replace('#include <fog_vertex>', '#include <fog_vertex>\nif(uTuck>0.){ float tk=uTuck*smoothstep(uHip.x-.02,uHip.x+.14,position.y)*(1.-smoothstep(uHead.x-.03,uHead.x+.03,position.y))*(1.-smoothstep(.15,.7,aArm)*smoothstep(uEl.x+.05,uEl.x-.03,position.y)); vec4 bk=projectionMatrix*vec4(mvPosition.xyz*(1.+tk/length(mvPosition.xyz)),1.),fr=projectionMatrix*mvPosition; gl_Position.z+=(bk.z/bk.w-fr.z/fr.w)*gl_Position.w; }') /* while a top goes on or off, what it passes over never shows through it */; }; n.customProgramCacheKey = () => 'posed' + key; done.set(m, n); plainOf.set(n, m); } return done.get(m); }
 export const bendy = root => root.traverse(o => { if (o.isMesh && o.material && !o.userData.free && !o.material.userData.posed) o.material = posable(o.material); });
 
 // how a person walks, over one whole step cycle that begins as the heel lands: hip and knee from the gait laboratory, in radians
