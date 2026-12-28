@@ -74,6 +74,17 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
   const penLayer = el("g", { class: "pb-penlayer" });
   const pen = createPen(penLayer, gsap);
 
+  /* the paper: ruled like an exercise book, a margin down the left with the section's number in it */
+  const MARGIN = C.main.x - 22;
+  function ruled(g) {
+    if (!C.rule) return;
+    let d = "";
+    for (let y = C.rule.y; y < C.h - 12; y += C.rule.step) d += `M0 ${y + 3}H${C.w}`;
+    el("path", { class: "pb-rules", d }, g);
+    el("path", { class: "pb-margin", d: `M${MARGIN} 0V${C.h}` }, g);
+  }
+  const number = (g, n) => { el("text", { class: "pb-section__no", x: MARGIN / 2, y: C.rule?.y || 44, "text-anchor": "middle" }, g).textContent = String(n); };
+
   function addSection() {
     const i = sections.length;
     /* a grid, read like a page: across, then the next row */
@@ -81,14 +92,12 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
     const y = across ? Math.floor(i / COLUMNS) * (C.h + GAP) : i * (C.h + GAP);
     const g = el("g", { class: "pb-section", transform: `translate(${x} ${y})` }, world);
     el("rect", { class: "pb-paper", x: 0, y: 0, width: C.w, height: C.h }, g);
-    if (i > 0 || sections.length) {
-      const tag = el("text", { class: "pb-section__no", x: C.w - 34, y: 44, "text-anchor": "end" }, g);
-      tag.textContent = String(i + 1);
-    }
+    ruled(g);
+    if (i > 0) number(g, i + 1);
     const page = el("g", { class: "pb-page" }, g);
     /* EACH SECTION IS ONE IDEA: a key on its corner asks PrepBot to go deeper into it */
     const more = el("g", { class: "pb-more", "data-n": i + 1, role: "button", "aria-label": "Explain this part more", style: "display:none" }, g);
-    const mw = 250, mh = 50, mx = C.w - 30 - mw, my = C.h - 24 - mh; // bottom right: clear of the ribbon and the status line
+    const mw = 250, mh = 50, mx = C.w - 30 - mw, my = C.h - 24 - mh; // bottom right: clear of the menu and the status line
     el("rect", { x: mx, y: my, width: mw, height: mh, class: "pb-more__box" }, more);
     el("path", { d: `M${mx + 22} ${my + 25}h18M${mx + 31} ${my + 16}v18`, class: "pb-more__plus" }, more);
     const mt = el("text", { x: mx + 52, y: my + 33, class: "pb-more__text" }, more);
@@ -98,10 +107,7 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
     sections.push(s);
     enter(s);
     /* the first section's number appears once there is a second */
-    if (sections.length === 2) {
-      const t0 = el("text", { class: "pb-section__no", x: C.w - 34, y: 44, "text-anchor": "end" }, sections[0].g);
-      t0.textContent = "1";
-    }
+    if (sections.length === 2) number(sections[0].g, 1);
     return s;
   }
 
@@ -260,6 +266,7 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
         return null;
       }
       case "write": {
+        if (op.as === "date" && sections.some((s) => s.ops.some((o) => o.as === "date"))) return null; // one date to a board
         if (op.at || op.beside) {
           const spot = writeSpot(op);
           if (spot) {
@@ -302,6 +309,8 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       case "circle": {
         const t = items.get(op.target);
         if (!t?.box) return null;
+        /* a title with a line ruled under it: the writing leaves a line, as in a book */
+        if (op.op === "underline" && cur.ops.some((o) => o.id === op.target && o.as === "title") && t.box.y >= layout.canvas.main.y) layout.reserve({ ...t.box, h: t.box.h + 18 });
         return again(markKey(op), () => buildMark(op, page, markTarget(t, op.words)), page);
       }
       case "diagram": {
@@ -742,7 +751,7 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       if (live && !following && Date.now() - lookedAt > FOLLOW_AFTER_MS && (beat?.do || []).length) focusLive(0.7);
       const built = apply(beat?.do || [], live);
       showMore(cur);
-      if (live && following && autoCam) frame(built, beat);
+      if (live && following && autoCam && !beat.opening) frame(built, beat);
       if (!built.length) { pen.rest(); return Promise.resolve(); }
       if (!live) { built.forEach((b) => b.instant?.()); return Promise.resolve(); }
       return new Promise((resolve) => {

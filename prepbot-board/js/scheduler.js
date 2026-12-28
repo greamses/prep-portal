@@ -95,7 +95,7 @@ export function createScheduler({
       if (forTurn !== turn || !beat) return;
       const entry = { beat, clip: null };
       queue.push(entry);
-      if (queue.length <= 1 && !current) prep(entry); // the first one: start its audio now
+      if (queue.length <= 1 && !current?.clip) prep(entry); // the first one (or the one after a silent beat): start its audio now
       run(turn);
     },
 

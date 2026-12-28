@@ -1,7 +1,8 @@
 // Checks for PrepBoard's pure modules: node scripts/check-whiteboard.mjs
 import assert from "node:assert/strict";
 import { cleanOp, cleanBeat, boardSummary } from "../prepbot-board/js/protocol/ops.js";
-import { createLayout, wrapWords, splitAtEquals, overlaps, CANVAS } from "../prepbot-board/js/board/layout.js";
+import { createLayout, makeCanvas, wrapWords, splitAtEquals, overlaps, CANVAS } from "../prepbot-board/js/board/layout.js";
+import { headingFor, opening, settle, today } from "../prepbot-board/js/opening.js";
 import { niceTicks, makeMapper, compileFn, samplePlot, pathOf } from "../prepbot-board/js/board/plot.js";
 import { createScheduler } from "../prepbot-board/js/scheduler.js";
 import { createRequire } from "node:module";
@@ -150,6 +151,44 @@ t("fit shrinks then asks to break", () => {
   assert.equal(L.fit(500).scale, 1);
   assert.ok(L.fit(900).scale < 1 && !L.fit(900).tooWide);
   assert.ok(L.fit(3000).tooWide);
+});
+t("writing sits on the ruled lines", () => {
+  for (const aspect of [16 / 9, 1.4, 0.9, 0.46]) {
+    const C = makeCanvas(aspect, 0.1), L = createLayout(C), boxes = [];
+    for (let i = 0; i < 9; i++) {
+      const words = i % 3 !== 2, up = words ? 28 : 40, h = words ? 41 : 70;
+      const b = L.place("step", { w: 300, h, up, words, line: 0, lines: 1 });
+      if (b.turn) break;
+      const base = (b.y + up - C.rule.y) / C.rule.step;
+      assert.ok(Math.abs(base - Math.round(base)) < 1e-6, `baseline off the line (${aspect})`);
+      for (const o of boxes) assert.ok(o.y + o.h - 9 < b.y, "lines run into each other");
+      boxes.push(b);
+    }
+    assert.ok(boxes.length >= 3, `room for ${boxes.length} lines at ${aspect}`);
+    assert.ok(!overlaps(C.main, C.figure), `regions overlap at ${aspect}`);
+  }
+});
+t("a tall board keeps the date and title above the drawing", () => {
+  const C = makeCanvas(0.46, 0.08), L = createLayout(C);
+  const d = L.place("date", { w: 300, h: 35, up: 25, line: 0, lines: 1 }), t1 = L.place("title", { w: 500, h: 53, up: 37, line: 0, lines: 2 }), t2 = L.place("title", { w: 200, h: 53, up: 37, line: 1, lines: 2 });
+  assert.ok(d.y < t1.y && t1.y < t2.y && t2.y + t2.h <= C.figure.y);
+  assert.ok(L.place("step", { w: 300, h: 41, up: 28, words: true }).y >= C.main.y);
+});
+t("every lesson opens with the date and a title", () => {
+  const day = new Date(2026, 11, 28);
+  const own = { say: "Look.", do: [{ op: "write", id: "w1", as: "title", text: "The heart" }, { op: "write", id: "w2", as: "step", text: "It pumps" }] };
+  const [first, rest] = opening(own, { topic: "the heart" }, "check", day);
+  assert.deepEqual(first.do.map((o) => o.as || o.op), ["date", "title", "underline"]);
+  assert.equal(first.do[0].text, "Monday, 28 December 2026".replace(", ", today(day).includes(",") ? ", " : " "));
+  assert.equal(first.do[2].target, "w1");
+  assert.deepEqual(rest.do.map((o) => o.id), ["w2"]);
+  const lesson = { topic: "can you teach me about the water cycle please?" };
+  assert.equal(opening({ say: "Hi.", do: [] }, lesson, "check", day)[0].do[1].text.toLowerCase().includes("water cycle"), true);
+  assert.equal(settle(own, lesson).do[0].as, "step"); // ours already stands
+  assert.equal(settle({ do: [{ op: "clear" }, own.do[0]] }, lesson).do[1].as, "title"); // a new section has its own
+  for (const [said, title] of [["Explain photosynthesis.", "Photosynthesis"], ["How does the heart pump blood?", "How does the heart pump blood?"], ["please", "Please"], ["", "Today's lesson"]]) assert.equal(headingFor({ topic: said }), title);
+  assert.equal(headingFor({ topic: "x", materialName: "Chapter 3.pdf" }), "Chapter 3");
+  assert.equal(headingFor({ topic: "2x + 5 = 17" }, "homework"), "Homework");
 });
 t("portrait regions don't overlap", () => assert.ok(!overlaps(CANVAS.portrait.main, CANVAS.portrait.figure)));
 t("landscape regions don't overlap", () => assert.ok(!overlaps(CANVAS.landscape.main, CANVAS.landscape.figure)));

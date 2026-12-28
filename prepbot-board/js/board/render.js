@@ -262,7 +262,7 @@ export function buildWrite(op, page, measureLayer, layout, spot = null) {
   for (const [i, line] of lines.entries()) {
     const up = Math.max(...line.atoms.map((a) => a.up));
     const down = Math.max(...line.atoms.map((a) => a.down));
-    const size = { w: line.w, h: up + down };
+    const size = { w: line.w, h: up + down, up, words: line.atoms.every((a) => a.kind === "text"), line: i, lines: lines.length };
     let box = spotBoxes ? spotBoxes[i] : layout.place(op.as, size);
     if (box.turn) return { turn: true, cleanup: () => { group.remove(); lines.forEach((l) => l.atoms.forEach((a) => a.node.remove())); } };
     const g = el("g", { transform: `translate(${box.x} ${box.y}) scale(${box.scale})` }, group);

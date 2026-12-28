@@ -463,13 +463,15 @@ export function mountTools(host = document.body, { tools = ["board", "calculator
   follow();
 
   const SHUT = "wb-tools-shut";
-  function slide(away) {
+  /* `keep` false: only for now, not remembered for the next visit (PrepBoard, while it teaches) */
+  function slide(away, keep = true) {
     el.classList.toggle("is-shut", away);
     const tab = el.querySelector(".wb-tools__tab");
     tab.setAttribute("aria-expanded", String(!away));
     tab.setAttribute("aria-label", away ? "Bring the tools back" : "Put the tools away");
     tab.dataset.tip = away ? "Slide the tools back" : "Slide the tools away";
-    try { localStorage.setItem(SHUT, away ? "1" : "0"); } catch { /* not kept */ }
+    if (away) flies.forEach((fly) => { fly.hidden = true; });
+    if (keep) try { localStorage.setItem(SHUT, away ? "1" : "0"); } catch { /* not kept */ }
   }
   let was = false;
   try { was = localStorage.getItem(SHUT) === "1"; } catch { /* open */ }

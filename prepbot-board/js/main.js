@@ -16,6 +16,9 @@ import { local } from "./kokoro-local.js";
 import { createToolDriver, TOOL_NAMES } from "./tools.js";
 import { mountTools, TOOL_IDS } from "/utils/components/workbook/toolbar.js";
 import { createScheduler } from "./scheduler.js";
+import { opening, settle } from "./opening.js";
+import { ICONS } from "./icons.js";
+import { radialMenu } from "/utils/components/radial-menu.js";
 import { liveTurn } from "./turn.js";
 import { createListener } from "/utils/prepbot/listen.js";
 import { loadMath } from "/utils/components/workbook/mathify.js";
@@ -42,28 +45,6 @@ const params = new URLSearchParams(location.search);
 const paint = document.querySelector(".pb-paint");
 if (paint) paint.innerHTML = heroPaint();
 
-const ICONS = {
-  back: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 3.9 7 11.1a1.25 1.25 0 0 0 0 1.8l7.6 7.2a1.3 1.3 0 0 0 1.8-1.9L10 12l6.4-6.2a1.3 1.3 0 0 0-1.8-1.9z" fill="var(--accent-secondary)"/></svg>`,
-  again: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.6 12a7.6 7.6 0 1 1-2.3-5.4" fill="none" stroke="var(--accent-secondary)" stroke-width="3.2" stroke-linecap="round"/><path d="M13.6 7.2l6.4-3.4.4 6.8z" fill="var(--accent-danger)"/></svg>`,
-  mic: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.2" y="2.6" width="7.6" height="12.4" rx="3.8" fill="var(--accent-danger)"/><path d="M5.2 11.4a6.8 6.8 0 0 0 13.6 0" fill="none" stroke="var(--accent-secondary)" stroke-width="2.4" stroke-linecap="round"/><rect x="10.8" y="17.6" width="2.4" height="3.6" rx="1.2" fill="var(--accent-secondary)"/></svg>`,
-  hand: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 11V5.4a1.4 1.4 0 0 1 2.8 0V10h.4V3.8a1.4 1.4 0 0 1 2.8 0V10h.4V5a1.4 1.4 0 0 1 2.8 0v6.4h.3V8.6a1.3 1.3 0 0 1 2.6 0v5.6c0 4.2-3 7.4-7 7.4-3.1 0-5.1-1.6-6.4-4l-2.3-4.4a1.4 1.4 0 0 1 2.3-1.5z" fill="var(--accent-primary)"/><path d="M8.2 11v2.4" stroke="var(--accent-warning)" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-  bulb: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a7 7 0 0 0-4.2 12.6c.8.6 1.2 1.4 1.2 2.3v.5h6v-.5c0-.9.4-1.7 1.2-2.3A7 7 0 0 0 12 2.6z" fill="var(--accent-primary)"/><rect x="9" y="18.8" width="6" height="1.8" rx="0.9" fill="var(--accent-secondary)"/><rect x="10" y="21.2" width="4" height="1.6" rx="0.8" fill="var(--accent-secondary)"/><path d="M10.4 11.4l1.6 1.8 1.6-1.8" fill="none" stroke="#fff" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  checkin: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.4h16a1.6 1.6 0 0 1 1.6 1.6v9.6a1.6 1.6 0 0 1-1.6 1.6h-9l-4.6 3.6v-3.6H4a1.6 1.6 0 0 1-1.6-1.6V6A1.6 1.6 0 0 1 4 4.4z" fill="var(--accent-secondary)"/><path d="M10 9.2a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.3" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="14.4" r="1.1" fill="#fff"/></svg>`,
-  lecture: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7.4" y="3" width="14" height="10" fill="#fffdf6" stroke="var(--accent-secondary)" stroke-width="1.6"/><path d="M10 10.2c1.6-2.8 3-3.8 4.4-3.8s2.4 1.2 4.2.6" fill="none" stroke="var(--accent-danger)" stroke-width="1.5" stroke-linecap="round"/><circle cx="5" cy="9.4" r="2.4" fill="var(--accent-primary)"/><path d="M1.6 21.4v-4.6a3.4 3.4 0 0 1 6.8 0v4.6z" fill="var(--accent-primary)"/><path d="M7 15.4l3.4-2.6" stroke="var(--accent-warning)" stroke-width="1.6" stroke-linecap="round"/></svg>`,
-  homework: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="2.6" width="13.6" height="18.8" fill="var(--accent-secondary)"/><rect x="5.6" y="2.6" width="1.4" height="18.8" fill="#fff" opacity="0.5"/><rect x="8.6" y="7" width="6" height="1.6" fill="#fff"/><rect x="8.6" y="10.4" width="4.4" height="1.6" fill="#fff"/><path d="M19.2 8.2l2 2-7.4 7.4-2.8.8.8-2.8z" fill="var(--accent-primary)"/><path d="M19.2 8.2l2 2 .8-.8a1.4 1.4 0 0 0-2-2z" fill="var(--accent-danger)"/></svg>`,
-  prev: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 14.6 11.1 7a1.25 1.25 0 0 1 1.8 0l7.2 7.6a1.3 1.3 0 0 1-1.9 1.8L12 10l-6.2 6.4a1.3 1.3 0 0 1-1.9-1.8z" fill="var(--accent-secondary)" transform="rotate(-90 12 12)"/></svg>`,
-  next: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.9 14.6 11.1 7a1.25 1.25 0 0 1 1.8 0l7.2 7.6a1.3 1.3 0 0 1-1.9 1.8L12 10l-6.2 6.4a1.3 1.3 0 0 1-1.9-1.8z" fill="var(--accent-secondary)" transform="rotate(90 12 12)"/></svg>`,
-  overview: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.4" y="5" width="8.6" height="6.4" fill="var(--accent-secondary)"/><rect x="13" y="5" width="8.6" height="6.4" fill="var(--accent-primary)"/><rect x="2.4" y="13.4" width="8.6" height="6.4" fill="var(--accent-primary)"/><rect x="13" y="13.4" width="8.6" height="6.4" fill="var(--accent-danger)"/></svg>`,
-  follow: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.4" fill="none" stroke="var(--accent-secondary)" stroke-width="2.4"/><circle cx="12" cy="12" r="3.4" fill="var(--accent-danger)"/></svg>`,
-  toolbox: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v11H3z" fill="var(--accent-secondary)"/><path d="M8.6 9V6.2c0-.7.5-1.2 1.2-1.2h4.4c.7 0 1.2.5 1.2 1.2V9" fill="none" stroke="var(--accent-secondary)" stroke-width="2"/><path d="M3 13.4h18" stroke="#fff" stroke-width="1.6"/><rect x="10.4" y="12" width="3.2" height="3" fill="var(--accent-primary)"/></svg>`,
-  upload: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.8h8.2L19 7.6v13.6H6z" fill="var(--accent-secondary)"/><path d="M14.2 2.8v4.8H19z" fill="var(--accent-primary)"/><path d="M12.5 18v-6.6M9.6 14.2l2.9-2.9 2.9 2.9" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  doc: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2.8h8.2L19 7.6v13.6H6z" fill="var(--accent-secondary)"/><path d="M14.2 2.8v4.8H19z" fill="var(--accent-primary)"/><path d="M8.8 12h7.4M8.8 15.4h7.4M8.8 18.4h4.6" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>`,
-  keys: `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1.8" y="5.6" width="20.4" height="12.8" fill="var(--accent-secondary)"/><path d="M5 9h2M9 9h2M13 9h2M17 9h2M5 12h2M9 12h2M13 12h2M17 12h2M7.5 15.2h9" stroke="#fff" stroke-width="1.9" stroke-linecap="round"/></svg>`,
-  voice: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 9.2h3.6L12 5v14l-4.9-4.2H3.5z" fill="var(--accent-secondary)"/><path d="M15 9a4.2 4.2 0 0 1 0 6M17.6 6.4a7.8 7.8 0 0 1 0 11.2" fill="none" stroke="var(--accent-danger)" stroke-width="2.2" stroke-linecap="round"/></svg>`,
-  font: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19.4 8.4 4.6h2.4l5.4 14.8h-2.6l-1.3-3.8H6.9l-1.3 3.8zm4.6-6h3.9L9.6 7.6z" fill="var(--accent-secondary)"/><path d="M16.6 14.6c0-1.8 1.4-2.8 3.2-2.8 1 0 1.8.3 2.2.7v6.9h-2v-.6c-.5.5-1.1.8-1.9.8-1.7 0-2.9-1.1-2.9-2.6zm2.2.1c0 .7.5 1.1 1.2 1.1s1.3-.4 1.3-1.1-.6-1.1-1.3-1.1-1.2.4-1.2 1.1z" fill="var(--accent-danger)"/></svg>`,
-  play: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.8 20.4 12 6.6 20.2z" fill="var(--accent-success)"/></svg>`,
-  send: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 4.2 21 12 3.4 19.8l2.2-7.8z" fill="var(--accent-secondary)"/><path d="M5.6 12h7.6" stroke="var(--accent-primary)" stroke-width="2.4" stroke-linecap="round"/></svg>`,
-};
 document.querySelectorAll("[data-ico]").forEach((n) => { n.innerHTML = ICONS[n.dataset.ico] || ""; });
 import("/utils/components/tooltip.js").then((m) => m.mountTooltips()).catch(() => {});
 
@@ -164,9 +145,8 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     },
   };
   const models = modelLayer(document.querySelector(".pb-stage")); // the 3D viewer, one for the whole canvas
-  /* how much of the board the ribbon hides (folded away for now, it will be back) */
-  const ribbonBar = document.querySelector(".pb-ribbon__bar");
-  const coverNow = () => (ribbonBar.offsetTop + ribbonBar.offsetHeight) / (wrap.clientHeight || 1);
+  /* how much of the top of the board the menu's round key takes: a drawing starts below it */
+  const coverNow = () => 68 / (wrap.clientHeight || 1);
   let builtCover = 0;
   function build(replay = []) {
     builtAspect = aspectNow();
@@ -179,6 +159,10 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   /* THE TOOLS RAIL, in every teaching mode: a few tools on to start with, the rest
      in the rail's settings. PrepBot can still open any of them (toolRail.open). */
   const toolRail = mountTools(document.body, { tools: ["calculator", "graph", "gm", "column", "longdiv", "barmodel", "note"], at: "left" });
+  /* WHILE PREPBOT TEACHES the rail is out of the way (its tab brings it back); a new board puts it back */
+  let railAway = false;
+  const hideRail = () => { if (!railShut()) { railAway = true; toolRail.slide(true, false); } };
+  const showRail = () => { if (railAway) { railAway = false; if (railShut()) toolRail.slide(false, false); } };
   const railShut = () => toolRail.el.classList.contains("is-shut");
   let tools = null; // the driver, made once the voice exists (below)
   let toolsAuto = false; // the rail was brought out by PrepBot (not the learner), so it goes away again
@@ -190,7 +174,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
       const uses = (beat?.do || []).filter((o) => o.op === "tool");
       if (!uses.length || !s || !tools) return;
       /* the rail comes out for the tool, and goes back when PrepBot puts the tool away */
-      if (railShut()) { toolsAuto = true; toolRail.slide(false); }
+      if (railShut()) { toolsAuto = true; toolRail.slide(false, false); }
       await new Promise((r) => setTimeout(r, Math.max(0, s * 1000 - (Date.now() - t0) + 150)));
       for (const op of uses) await tools.use(op);
     },
@@ -213,22 +197,17 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     }, 220);
   });
   fit.observe(wrap);
-  fit.observe(ribbonBar); // its keys go onto a second row on a phone
 
-  /* the hand picker: the site's own dropdown (pp-select.js, a receipt list)
-     over a real <select>, its trigger shown as the rail's "Aa" icon */
+  /* the handwritings: the site's own dropdown over a real <select>, opened by its key in the ring */
   const picker = $("pb-hand");
   picker.innerHTML = Object.entries(HANDS).map(([k, h]) => `<option value="${k}">${h.label}</option>`).join("");
   picker.value = handKey;
   const { enhanceSelect } = await import("/utils/components/pp-select.js");
-  const fontSel = enhanceSelect(picker, { className: "pb-fontsel" });
-  const fontTrigger = fontSel?.querySelector(".pp-select-trigger");
-  if (fontTrigger) {
-    fontTrigger.insertAdjacentHTML("afterbegin", `<span class="pb-fontsel__icon" aria-hidden="true">${ICONS.font}</span>`);
-    fontTrigger.setAttribute("aria-label", "The hand PrepBoard writes in");
-    fontTrigger.dataset.tip = "The hand PrepBoard writes in";
-    fontTrigger.dataset.tipSide = "bottom";
-  }
+  const fontSel = enhanceSelect(picker);
+  const handTrigger = fontSel?.querySelector(".pp-select-trigger");
+  if (handTrigger) handTrigger.tabIndex = -1;
+  // after this press has finished: a press anywhere shuts an open list
+  $("pb-handkey").addEventListener("click", () => setTimeout(() => handTrigger?.click(), 0));
   picker.addEventListener("change", async () => {
     handKey = picker.value;
     try { localStorage.setItem(HAND_KEY, handKey); } catch {}
@@ -236,7 +215,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     setHand(handKey);
     redraw();
   });
-  /* the voice PrepBoard speaks in: the site's dropdown again, an icon key in Talk */
+  /* the voice PrepBoard speaks in: a face in the ring */
   const VOICE_KEY = "pb-voice3"; // a new key: everyone starts on Alice (the default since 2026-11-12)
   const ALICE = "Xb7hH8MSUJpSbSDYk0k2";
   let voiceKey = ALICE;
@@ -271,7 +250,19 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
       if (voiceKey.startsWith("local:")) getLocalVoice();
     },
   });
-  $("pb-voice").replaceWith(voicePick.el);
+
+  /* ── the menu ────────────────────────────────────────────────────────── */
+  if (params.get("embed") === "1") $("pb-back").hidden = true; // in a panel: its own close is the way out
+  const ring = radialMenu($("pb-ring"), {
+    label: "Menu",
+    groups: [
+      { label: "Board", icon: ICONS.g_board, items: ["pb-back", "pb-new", "pb-upload", "pb-toolsbtn"].map($) },
+      { label: "How PrepBot teaches", icon: ICONS.g_teach, items: [...document.querySelectorAll(".pb-style__btn")] },
+      { label: "Look around", icon: ICONS.g_view, items: ["pb-prev", "pb-next", "pb-overview", "pb-keys"].map($) },
+      { label: "Voice and handwriting", icon: ICONS.g_voice, items: [voicePick.key, $("pb-handkey")] },
+    ],
+  });
+  voicePick.key.addEventListener("click", () => ring.close()); // its faces have opened over the ring
   /* a free voice kept from before does not count for the admin (known once Firebase has said who is here,
      which the first sentence waits for too) */
   const whoIsHere = Promise.resolve(auth?.authStateReady?.()).catch(() => {}).then(() => {
@@ -284,7 +275,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   /* PrepBot working a sum on a tool talks in the lesson's voice, a sentence at a time */
   tools = createToolDriver({
     api: toolRail,
-    onIdle: () => { if (toolsAuto) { toolsAuto = false; toolRail.slide(true); } },
+    onIdle: () => { if (toolsAuto) { toolsAuto = false; toolRail.slide(true, false); } },
     speak: async (text) => {
       console.debug("[tool]", text);
       showSay(text, false);
@@ -327,7 +318,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     lesson.recorded = true;
     const { spoken, partial } = scheduler.record();
     const said = spoken.map((b) => b.say).join(" ");
-    const cut = partial ? ` [cut in during: "${partial.say}"]` : "";
+    const cut = partial?.say ? ` [cut in during: "${partial.say}"]` : "";
     if (said || cut) lesson.transcript.push({ role: "tutor", text: (said + cut).trim() });
   }
 
@@ -340,7 +331,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     thinking(false);
     const rec = scheduler.interrupt();
     const said = rec.spoken.map((b) => b.say).join(" ");
-    const cut = rec.partial ? ` [cut in during: "${rec.partial.say}"]` : "";
+    const cut = rec.partial?.say ? ` [cut in during: "${rec.partial.say}"]` : "";
     if (!lesson.recorded && (said || cut)) lesson.transcript.push({ role: "tutor", text: (said + cut).trim() });
     lesson.recorded = true;
     document.body.dataset.state = "listening";
@@ -366,7 +357,11 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     }
   }
 
-  async function runTurn(source, { label } = {}) {
+  /* A CLEAN BOARD opens as an exercise book does: the date, then the title underlined, then the lesson */
+  const opened = (beat) => (board.pages().flat().length ? [settle(beat, lesson)] : opening(beat, lesson, style));
+
+  async function runTurn(source, { label, on = false } = {}) {
+    if (!on) hideRail();
     const turn = scheduler.begin();
     lesson.recorded = false;
     document.body.dataset.state = "talking";
@@ -379,9 +374,9 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
         const sug = beat?.do?.find((o) => o.op === "suggest");
         if (sug) setPills(sug.pills);
         if (beat) {
-          if (first) { first = false; thinking(false); }
           ensureModels(beat.do); // a 3D model starts loading while the sentence before it is said
-          scheduler.push(beat, turn);
+          for (const b of first ? opened(beat) : [settle(beat, lesson)]) scheduler.push(b, turn);
+          if (first) { first = false; thinking(false); }
         }
       }
     } catch (e) {
@@ -488,7 +483,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     if (style !== "lecture" || lesson.hold || lesson.ended || !lesson.topic || params.get("fixture")) return;
     if ((lesson.run = (lesson.run || 0) + 1) > MAX_RUN) { showSay("Let's stop there. Ask anything to go on."); return; }
     keepRecord();
-    runTurn(liveBeats("[continue the lesson]", { continuing: true }));
+    runTurn(liveBeats("[continue the lesson]", { continuing: true }), { on: true });
   }
 
   /* homework: the hint key — "I'm stuck on this step" */
@@ -793,9 +788,9 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   $("pb-upload").addEventListener("click", () => fileIn.click());
   /* the tools rail: hidden until wanted (PrepBot putting a tool up shows it too) */
   const toolsBtn = $("pb-toolsbtn");
-  /* the ribbon's Tools key slides the rail away and back (as the rail's own tab does) */
-  const syncTools = () => toolsBtn.classList.toggle("is-up", !railShut());
-  toolsBtn.addEventListener("click", () => { toolRail.slide(!railShut()); syncTools(); });
+  /* the ring's Tools key slides the rail away and back (as the rail's own tab does) */
+  const syncTools = () => toolsBtn.setAttribute("aria-pressed", String(!railShut()));
+  toolsBtn.addEventListener("click", () => { railAway = false; toolRail.slide(!railShut()); syncTools(); });
   new MutationObserver(syncTools).observe(toolRail.el, { attributes: true, attributeFilter: ["class"] });
   syncTools();
   fileIn.addEventListener("change", async () => {
@@ -828,6 +823,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     lesson.material = ""; lesson.materialName = ""; showDoc(); setPills([]); tools?.closeAll();
     if (scheduler.busy) scheduler.interrupt();
     board.reset();
+    showRail();
     lesson.topic = "";
     lesson.transcript = [];
     lesson.recorded = true; // the old lesson's words do not follow it onto the new board
@@ -871,24 +867,11 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   svg.addEventListener("wheel", () => setTimeout(showSeeAll, 0), { passive: true });
   setInterval(showSeeAll, 1500);
 
-  /* the ribbon slides up out of the way (and back down from its pull tab) */
-  const ribbon = $("pb-ribbon");
-  const FOLD_KEY = "pb-ribbon-folded";
-  const fold = (on) => {
-    ribbon.classList.toggle("is-folded", on);
-    $("pb-fold").setAttribute("aria-expanded", String(!on));
-    try { localStorage.setItem(FOLD_KEY, on ? "1" : "0"); } catch {}
-  };
-  $("pb-fold").addEventListener("click", () => fold(true));
-  $("pb-unfold").addEventListener("click", () => fold(false));
-  try { if (localStorage.getItem(FOLD_KEY) === "1") fold(true); } catch {}
-
   /* ── keyboard shortcuts ────────────────────────────────────────────────
      Plain letters belong to typing (any letter raises the hand and starts
      the question), so the shortcuts are Alt + a letter; Space (hold) talks,
      the arrows move between sections, ? lists them all and Esc steps back. */
   const click = (id) => () => $(id)?.click();
-  const openPicker = (sel) => () => sel?.querySelector(".pp-select-trigger")?.click();
   const SHORTCUTS = [
     { keys: "Space (hold)", what: "Talk while held, let go to send" },
     { code: "KeyM", keys: "Alt+M", what: "Mic on or off", run: () => { if (!ear.supported) return; setOpen(!micOpen); showSay(micOpen ? "The mic is on. Just talk, and pause when you're done." : "Mic off.", true); } },
@@ -905,13 +888,14 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     { keys: "+ −", what: "Closer / further" },
     { keys: "0", what: "Back to where PrepBot is working" },
     { keys: "Home / End", what: "The first / last section" },
-    { code: "KeyW", keys: "Alt+W", what: "Choose the handwriting", run: openPicker(fontSel) },
+    { code: "KeyW", keys: "Alt+W", what: "Choose the handwriting", run: () => handTrigger?.click() },
     { code: "KeyV", keys: "Alt+V", what: "Choose the voice", run: () => voicePick?.open() },
-    { code: "KeyT", keys: "Alt+T", what: "Hide or show the tools", run: () => fold(!ribbon.classList.contains("is-folded")) },
+    { code: "KeyT", keys: "Alt+T", what: "Hide or show the tools", run: click("pb-toolsbtn") },
+    { code: "KeyB", keys: "Alt+B", what: "Open the menu", run: () => { ring.open(); $("pb-ring").querySelector(".pp-ring__group")?.focus(); } },
     { keys: "?", what: "This list" },
     { keys: "Esc", what: "Close this list, lower your hand, or stop PrepBot" },
   ];
-  /* the list itself: the site's receipt, under the ribbon */
+  /* the list itself: the site's receipt */
   const keysBtn = $("pb-keys");
   const keysPanel = document.createElement("div");
   keysPanel.className = "pb-keys pp-receipt";
@@ -924,7 +908,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   keysBtn.addEventListener("click", () => showKeys(keysPanel.hidden));
   document.addEventListener("pointerdown", (e) => { if (!keysPanel.hidden && !keysPanel.contains(e.target) && e.target !== keysBtn && !keysBtn.contains(e.target)) showKeys(false); });
   /* the keys named in each tooltip */
-  const tipKey = { "pb-mic": "Alt+M", "pb-raise": "Alt+H", "pb-hint": "Alt+K", "pb-upload": "Alt+U", "pb-new": "Alt+N", "pb-overview": "Alt+O", "pb-prev": "←", "pb-next": "→", "pb-fold": "Alt+T" };
+  const tipKey = { "pb-mic": "Alt+M", "pb-raise": "Alt+H", "pb-hint": "Alt+K", "pb-upload": "Alt+U", "pb-new": "Alt+N", "pb-overview": "Alt+O", "pb-prev": "←", "pb-next": "→", "pb-toolsbtn": "Alt+T", "pb-handkey": "Alt+W" };
   for (const [id, k] of Object.entries(tipKey)) { const n = $(id); if (n?.dataset.tip) n.dataset.tip += ` (${k})`; }
   document.querySelectorAll(".pb-style__btn").forEach((b, i) => { b.dataset.tip += ` (Alt+${i + 1})`; });
   document.addEventListener("keydown", (e) => {
@@ -971,7 +955,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const fixture = params.get("fixture");
   const asked = (params.get("q") || "").trim().slice(0, 400);
   if (fixture && params.get("instant") === "1") {
-    for await (const raw of fixtureBeats(fixture)) { const b = cleanBeat(raw); if (b) await board.play(b, 0); }
+    for await (const raw of fixtureBeats(fixture)) { const b = cleanBeat(raw); if (b) for (const x of opened(b)) await board.play(x, 0); }
     document.body.dataset.done = "1";
   } else if (fixture) {
     lesson.topic = fixture;

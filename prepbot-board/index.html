@@ -26,6 +26,7 @@
     </script>
     <link rel="stylesheet" href="/utils/components/nav.css" />
     <link rel="stylesheet" href="/utils/components/components.css" />
+    <link rel="stylesheet" href="/utils/components/radial-menu.css" />
     <link rel="stylesheet" href="/prepbot-board/css/board.css" />
     <link rel="stylesheet" href="/utils/components/sticky-ui.css" />
   </head>
@@ -39,73 +40,41 @@
         <p class="pb-visually-hidden" id="pb-caption" aria-live="polite"></p>
       </div>
 
-      <!-- THE RIBBON, office style: groups of keys along the top, each named
-           underneath; it slides up out of the way and back down -->
-      <header class="pb-ribbon" id="pb-ribbon" aria-label="Board tools">
-        <div class="pb-ribbon__bar">
-          <div class="pb-rgroup">
-            <div class="pb-rgroup__keys">
-              <a class="pb-ico" href="/" id="pb-back" data-tip="Back to Prep Portal" data-tip-side="bottom" aria-label="Back to Prep Portal" data-ico="back"></a>
-              <button type="button" class="pb-ico" id="pb-new" data-tip="New board" data-tip-side="bottom" aria-label="New board" data-ico="again"></button>
-              <button type="button" class="pb-ico" id="pb-toolsbtn" data-tip="The tools: calculator, written sums, bar model, number line, grapher" data-tip-side="bottom" aria-label="The tools" aria-pressed="false" data-ico="toolbox"></button>
-              <button type="button" class="pb-ico" id="pb-upload" data-tip="Upload a PDF or a photo of a page to learn from" data-tip-side="bottom" aria-label="Upload a PDF or a photo" data-ico="upload"></button>
-              <input type="file" id="pb-file" accept="application/pdf,image/*" hidden />
-            </div>
-            <span class="pb-rgroup__name">Board</span>
-          </div>
-          <div class="pb-rgroup">
-            <div class="pb-rgroup__keys" role="radiogroup" aria-label="How PrepBot teaches">
-              <button type="button" class="pb-ico pb-style__btn" data-style="check" role="radio" aria-checked="true" data-tip="Checks in: PrepBot stops to ask you questions" data-tip-side="bottom" aria-label="Checks in" data-ico="checkin"></button>
-              <button type="button" class="pb-ico pb-style__btn" data-style="lecture" role="radio" aria-checked="false" data-tip="Lecture: PrepBot teaches straight through; raise your hand to ask" data-tip-side="bottom" aria-label="Lecture" data-ico="lecture"></button>
-              <button type="button" class="pb-ico pb-style__btn" data-style="homework" role="radio" aria-checked="false" data-tip="Homework: you solve it step by step, with hints" data-tip-side="bottom" aria-label="Homework" data-ico="homework"></button>
-            </div>
-            <span class="pb-rgroup__name">Teaching</span>
-          </div>
-          <div class="pb-rgroup">
-            <!-- the site's own dropdown (pp-select.js) over a real <select>; its trigger dressed as an icon -->
-            <div class="pb-rgroup__keys pb-rail__fonts">
-              <select id="pb-hand" aria-label="The hand PrepBot writes in"></select>
-            </div>
-            <span class="pb-rgroup__name">Writing</span>
-          </div>
-          <div class="pb-rgroup">
-            <div class="pb-rgroup__keys">
-              <button type="button" class="pb-ico" id="pb-prev" data-tip="The section before" data-tip-side="bottom" aria-label="The section before" data-ico="prev"></button>
-              <button type="button" class="pb-ico" id="pb-next" data-tip="The section after" data-tip-side="bottom" aria-label="The section after" data-ico="next"></button>
-              <button type="button" class="pb-ico" id="pb-overview" data-tip="See the whole canvas" data-tip-side="bottom" aria-label="See the whole canvas" data-ico="overview"></button>
-              <button type="button" class="pb-ico" id="pb-keys" data-tip="Keyboard shortcuts (?)" data-tip-side="bottom" aria-label="Keyboard shortcuts" aria-expanded="false" data-ico="keys"></button>
-            </div>
-            <span class="pb-rgroup__name">View</span>
-          </div>
-          <div class="pb-rgroup">
-            <div class="pb-rgroup__keys">
-              <button type="button" class="pb-ico" id="pb-mic" data-tip="Tap to turn the mic on, or hold it to talk once" data-tip-side="bottom" aria-label="Turn the mic on" aria-pressed="false" data-ico="mic"></button>
-              <button type="button" class="pb-ico pb-hand-up" id="pb-raise" data-tip="Raise your hand to type a question" data-tip-side="bottom" aria-label="Raise your hand" data-ico="hand"></button>
-              <div class="pb-rail__fonts pb-voicepick"><select id="pb-voice" aria-label="The voice PrepBoard speaks in"></select></div>
-              <button type="button" class="pb-ico pb-hint" id="pb-hint" data-tip="I am stuck: give me a hint" data-tip-side="bottom" aria-label="Give me a hint" data-ico="bulb"></button>
-            </div>
-            <span class="pb-rgroup__name">Talk</span>
-          </div>
-          <button type="button" class="pb-ribbon__fold" id="pb-fold" data-tip="Hide the tools" data-tip-side="bottom" aria-label="Hide the tools" aria-expanded="true">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7" fill="none" stroke="var(--accent-secondary)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          </button>
-        </div>
-        <!-- the pull tab left showing when the ribbon is folded away -->
-        <button type="button" class="pb-ribbon__tab" id="pb-unfold" aria-label="Show the tools">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="var(--accent-secondary)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>Tools</span>
-        </button>
-      </header>
+      <!-- THE MENU: one round key in the corner, a ring of menus round it, each with a ring of
+           its own (utils/components/radial-menu.js). main.js moves the keys below into it. -->
+      <nav class="pb-ring" id="pb-ring" aria-label="Board menu"></nav>
+      <div hidden>
+        <a href="/" id="pb-back" data-tip="Back to Prep Portal" aria-label="Back to Prep Portal" data-ico="back"></a>
+        <button type="button" id="pb-new" data-tip="New board" aria-label="New board" data-ico="again"></button>
+        <button type="button" id="pb-upload" data-tip="Teach me from a PDF or photo" aria-label="Upload a PDF or a photo" data-ico="upload"></button>
+        <button type="button" id="pb-toolsbtn" data-tip="The tools rail" aria-label="The tools rail" aria-pressed="false" data-ico="toolbox"></button>
+        <button type="button" class="pb-style__btn" data-style="check" role="radio" aria-checked="true" data-tip="Checks in: asks you questions" aria-label="Checks in: PrepBot stops to ask you questions" data-ico="checkin"></button>
+        <button type="button" class="pb-style__btn" data-style="lecture" role="radio" aria-checked="false" data-tip="Lecture: teaches straight through" aria-label="Lecture: PrepBot teaches straight through; raise your hand to ask" data-ico="lecture"></button>
+        <button type="button" class="pb-style__btn" data-style="homework" role="radio" aria-checked="false" data-tip="Homework: you solve it, with hints" aria-label="Homework: you solve it step by step, with hints" data-ico="homework"></button>
+        <button type="button" id="pb-prev" data-stay data-tip="The section before" aria-label="The section before" data-ico="prev"></button>
+        <button type="button" id="pb-next" data-stay data-tip="The section after" aria-label="The section after" data-ico="next"></button>
+        <button type="button" id="pb-overview" data-stay data-tip="See the whole canvas" aria-label="See the whole canvas" data-ico="overview"></button>
+        <button type="button" id="pb-keys" data-tip="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts" aria-expanded="false" data-ico="keys"></button>
+        <button type="button" id="pb-handkey" data-tip="The handwriting" aria-label="The hand PrepBoard writes in" aria-haspopup="listbox" data-ico="hands"></button>
+        <input type="file" id="pb-file" accept="application/pdf,image/*" />
+      </div>
+      <!-- the handwritings: the site's own dropdown (pp-select.js), opened from the ring -->
+      <div class="pb-handlist"><select id="pb-hand" aria-label="The hand PrepBot writes in"></select></div>
 
-      <!-- the bottom line: what PrepBot is doing, and the typing box (a raised hand) -->
+      <!-- the bottom line: talk, raise a hand to type, what PrepBot is doing -->
       <div class="pb-dock">
         <div class="pb-pills" id="pb-pills" role="group" aria-label="Explain it another way" hidden></div>
         <p class="pb-doc" id="pb-doc" hidden><span class="pp-pill pb-doc__pill"><span class="pb-doc__icon" data-ico="doc"></span><span class="pb-doc__name" id="pb-doc-name"></span><button type="button" class="pb-doc__x" id="pb-doc-x" aria-label="Stop using this document">&times;</button></span></p>
-        <p class="pb-status" id="pb-status" aria-live="polite"></p>
-        <form class="pb-ask" id="pb-ask" autocomplete="off" hidden>
-          <input id="pb-input" type="text" maxlength="400" placeholder="Type your question…" aria-label="Your question" />
-          <button type="submit" class="pb-ico" id="pb-send" data-tip="Send" data-tip-side="top" aria-label="Send" data-ico="send"></button>
-        </form>
+        <div class="pb-dock__row">
+          <button type="button" class="pb-ico pp-plain" id="pb-mic" data-tip="Tap to turn the mic on, or hold it to talk once" data-tip-side="top" aria-label="Turn the mic on" aria-pressed="false" data-ico="mic"></button>
+          <button type="button" class="pb-ico pp-plain" id="pb-raise" data-tip="Raise your hand to type a question" data-tip-side="top" aria-label="Raise your hand" data-ico="hand"></button>
+          <button type="button" class="pb-ico pp-plain pb-hint" id="pb-hint" data-tip="I am stuck: give me a hint" data-tip-side="top" aria-label="Give me a hint" data-ico="bulb"></button>
+          <p class="pb-status" id="pb-status" aria-live="polite"></p>
+          <form class="pb-ask" id="pb-ask" autocomplete="off" hidden>
+            <input id="pb-input" type="text" maxlength="400" placeholder="Type your question…" aria-label="Your question" />
+            <button type="submit" class="pb-ico pp-plain" id="pb-send" data-tip="Send" data-tip-side="top" aria-label="Send" data-ico="send"></button>
+          </form>
+        </div>
       </div>
     </main>
 

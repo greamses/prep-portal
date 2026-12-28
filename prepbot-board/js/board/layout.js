@@ -30,35 +30,45 @@ export const SIZES = {
   title: { font: 38, gap: 20 },
   step: { font: 29, gap: 12 },
   note: { font: 25, gap: 10 },
+  date: { font: 25, gap: 10 },
 };
+
+/* THE RULING: the paper is ruled like an exercise book, and writing sits on the
+   lines (its baseline on a line, never between two). */
+export const RULE = 52;
+const FIRST_LINE = 100;
 
 /**
  * A canvas the SHAPE of the space the board is shown in, so the paper fills
  * it edge to edge (a panel, a phone, a wide screen) instead of sitting in it
  * letterboxed. The height (landscape) or width (portrait) stays 900 units, so
  * writing is the same size everywhere; the other side grows with the space.
- * `cover`: how much of the top (of the height, 0 to 1) the ribbon of tools hides.
+ * `cover`: how much of the top (of the height, 0 to 1) the menu's key takes, on the right.
  */
 export function makeCanvas(aspect = 16 / 9, cover = 0) {
   const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9;
+  const rule = { y: FIRST_LINE, step: RULE };
+  const under = Math.round(Math.min(0.28, cover) * (a >= 1.05 ? 900 : 900 / a) + 14); // clear of the key
   if (a >= 1.05) {
     const h = 900;
     const w = Math.round(Math.min(2400, Math.max(1000, h * a)));
-    /* the ribbon sits along the top and the status line at the bottom: the
-       writing starts below the ribbon and stops above the status line */
-    const top = Math.round(Math.max(120, Math.min(0.28, cover) * h + 14));
-    const s = Math.round(Math.min(h - 140 - top, w * 0.4));
-    const figure = { x: w - s - 60, y: top + 10, w: s, h: s };
-    /* the writing starts clear of the tools rail down the left edge */
-    return { w, h, main: { x: 120, y: top, w: figure.x - 120 - 50, h: 800 - top }, figure };
+    const top = FIRST_LINE - 40;
+    const fy = Math.max(FIRST_LINE, under);
+    const s = Math.round(Math.min(h - 140 - fy, w * 0.4));
+    const figure = { x: w - s - 60, y: fy, w: s, h: s };
+    /* the writing starts right of the margin and stops above the bottom line of keys */
+    return { w, h, rule, main: { x: 120, y: top, w: figure.x - 120 - 50, h: 800 - top }, figure };
   }
   const w = 900;
   const h = Math.round(Math.min(2400, Math.max(1000, w / a)));
-  const s = Math.round(Math.min(600, h * 0.36));
+  /* a tall board: the date and the title at the top, the drawing under them, the lesson under that */
+  const rows = h < 1400 ? 3 : 4;
+  const head = { rows, w: w - 120 - 150 };
+  const s = Math.round(Math.min(600, h * 0.34));
   /* to the right, leaving room on the left for the names of its parts */
-  const figure = { x: w - s - 40, y: Math.round(Math.max(150, Math.min(0.28, cover) * h + 24)), w: s, h: s };
-  const top = figure.y + s + 50;
-  return { w, h, figure, main: { x: 120, y: top, w: 900 - 120 - 36, h: h - top - 120 } };
+  const figure = { x: w - s - 40, y: FIRST_LINE + (rows - 1) * RULE + 34, w: s, h: s };
+  const top = figure.y + s + 30;
+  return { w, h, rule, head, figure, main: { x: 120, y: top, w: 900 - 120 - 36, h: h - top - 120 } };
 }
 
 /** The smallest a line may be shrunk to fit before it is broken instead. */
@@ -70,6 +80,10 @@ export function createLayout(shape = "landscape") {
   let y = C.main.y;
   const placed = [];
   const blocked = [];
+  let afterWords = false; // the thing above is a line of words, so its tails may share the space
+  let headRow = 0; // lines used at the top of a tall board
+  /* the top of a line whose baseline (`up` below its top) sits on the first ruled line at or below */
+  const onRule = (top, up) => (C.rule && up ? C.rule.y + Math.ceil((top + up - C.rule.y - 0.5) / C.rule.step) * C.rule.step - up : top);
 
   return {
     canvas: C,
@@ -80,6 +94,7 @@ export function createLayout(shape = "landscape") {
       y = C.main.y;
       placed.length = 0;
       blocked.length = 0;
+      headRow = 0;
     },
 
     /** Where the next thing in the column would start. */
@@ -91,6 +106,7 @@ export function createLayout(shape = "landscape") {
     /** Take a box of the column for something that is not a line (a sticky note). */
     reserve(box) {
       placed.push(box);
+      afterWords = false;
       y = Math.max(y, box.y + box.h);
     },
 
@@ -108,20 +124,34 @@ export function createLayout(shape = "landscape") {
     /**
      * Place one line of writing of size {w, h} (unscaled). Returns where it
      * goes, or { turn: true } when MAIN has no room left and the board must turn
-     * a page first (then call again).
+     * a page first (then call again). size.up is how far its baseline is below its
+     * top: on ruled paper the baseline is put on a line. size.words: only words, so
+     * tails and tall letters may share the space between two lines. On a tall
+     * board the date and a title (all size.lines of it, from its first) go to the top.
      */
     place(kind, size, { force = false } = {}) {
-      const gap = (SIZES[kind] || SIZES.step).gap;
+      const ruled = C.rule && size.up > 0;
+      const gap = ruled ? (size.words && afterWords ? -8 : 4) : (SIZES[kind] || SIZES.step).gap;
+      const up = (size.up || 0);
+      if (ruled && C.head && (kind === "date" || kind === "title")) {
+        const scale = Math.min(1, C.head.w / size.w);
+        const left = size.lines - (size.line || 0);
+        if (scale >= MIN_SCALE && headRow + left <= C.head.rows) {
+          const box = { x: C.main.x, y: C.rule.y + headRow++ * C.rule.step - up * scale, w: size.w * scale, h: size.h * scale, scale };
+          return box;
+        }
+      }
       const { scale } = this.fit(size.w);
       const h = size.h * scale;
-      let top = placed.length ? y + gap : y;
+      let top = onRule(placed.length ? y + gap : y, up * scale);
       /* step past anything written freely across the column */
       for (const b of blocked) {
-        if (b.x < C.main.x + size.w * scale && C.main.x < b.x + b.w && top < b.y + b.h && b.y < top + h) top = b.y + b.h + gap;
+        if (b.x < C.main.x + size.w * scale && C.main.x < b.x + b.w && top < b.y + b.h && b.y < top + h) top = onRule(b.y + b.h + Math.max(gap, 0), up * scale);
       }
       if (!force && placed.length && top + h > C.main.y + C.main.h) return { turn: true };
       const box = { x: C.main.x, y: top, w: size.w * scale, h, scale };
       placed.push(box);
+      afterWords = !!size.words;
       y = top + h;
       return box;
     },

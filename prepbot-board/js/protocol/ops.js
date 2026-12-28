@@ -84,7 +84,7 @@ const SPEC = {
     const math = str(o.math, 140);
     if (math) text = text ? `${text} $${math}$` : `$${math}$`;
     if (!text) return null;
-    const as = ["title", "step", "note"].includes(o.as) ? o.as : "step";
+    const as = ["title", "step", "note", "date"].includes(o.as) ? o.as : "step";
     const out = { op: "write", id: idOf(o.id, "w"), text, as, tone: tone(o.tone) || (as === "note" ? "blue" : "ink") };
     /* anywhere on the board: at a grid point, or beside something drawn */
     const at = pair(o.at);
