@@ -77,7 +77,28 @@ VOICES.forEach((v) => {
 });
 const kindOf = (id) => VOICES.find((v) => v.id === id)?.kind || "eleven";
 
-export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id, onEngine = null } = {}) {
+export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id, onEngine = null, onSpeak = null, onQuiet = null } = {}) {
+  let rate = 1; // how fast it talks (0.75 to 2)
+  /* whoever is listening (the teacher's face) hears of each sentence as it starts and ends */
+  const live = (clip, text) => {
+    const play = clip.play.bind(clip);
+    clip.text = text;
+    clip.length = clip.duration; // at the usual speed: what the lips are timed by
+    let from = 0, held = 0;
+    const stop = clip.pause.bind(clip);
+    clip.pause = (on) => {
+      if (on) held ||= performance.now();
+      else if (held) { from += performance.now() - held; held = 0; }
+      stop(on);
+    };
+    clip.play = () => {
+      from = performance.now();
+      clip.time ||= () => (((held || performance.now()) - from) / 1000) * rate;
+      onSpeak?.(clip);
+      return play().finally(() => onQuiet?.(clip));
+    };
+    return clip;
+  };
   let engine = null; // which free voice the server has: "kokoro" | "melo"
   let kokoroDown = false; // the free host is not set up (503) or keeps failing: ElevenLabs, then the browser
   let mode = muted ? "silent" : null;      // "eleven" | "browser" | "silent"
@@ -106,7 +127,7 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
     const res = await fetch(`${API_BASE}/api/tts/${free ? "kokoro" : "elevenlabs"}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify(free ? { text, voice: ["kokoro", "hf"].includes(kindOf(voiceId)) ? voiceId : "melo" } : { text, from: "board", voiceId: kindOf(voiceId) === "eleven" ? voiceId : undefined }),
+      body: JSON.stringify(free ? { text, voice: ["kokoro", "hf"].includes(kindOf(voiceId)) ? voiceId : "melo" } : { text, from: "board", marks: true, voiceId: kindOf(voiceId) === "eleven" ? voiceId : undefined }),
       signal,
     });
     if (!res.ok) {
@@ -115,20 +136,23 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
       throw e;
     }
     const data = await res.json();
-    return data.url || (data.audioContent ? `data:audio/${data.audioEncoding === "WAV" ? "wav" : "mpeg"};base64,${data.audioContent}` : null);
+    const src = data.url || (data.audioContent ? `data:audio/${data.audioEncoding === "WAV" ? "wav" : "mpeg"};base64,${data.audioContent}` : null);
+    return { src, marks: Array.isArray(data.marks) ? data.marks.map((t) => t / 100) : null };
   }
 
   function silentClip(text) {
-    let timer = null, done = null;
-    return {
+    let timer = null, done = null, left = 0, since = 0;
+    const run = () => { since = performance.now(); timer = setTimeout(() => done?.(), left); };
+    return live({
       kind: "silent",
-      duration: estimate(text),
+      duration: estimate(text) / rate,
       ready: Promise.resolve(true),
       play() {
-        return new Promise((r) => { done = r; timer = setTimeout(r, this.duration * 1000); });
+        return new Promise((r) => { done = r; left = this.duration * 1000; run(); });
       },
+      pause(on) { clearTimeout(timer); if (on) left -= performance.now() - since; else if (done) run(); },
       stop() { clearTimeout(timer); done?.(); },
-    };
+    }, sayMaths(text));
   }
 
   function browserClip(text) {
@@ -136,7 +160,7 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
     let done = null, safety = null;
     const clip = {
       kind: "browser",
-      duration: estimate(text),
+      duration: estimate(text) / rate,
       ready: Promise.resolve(true),
       play() {
         return new Promise((resolve) => {
@@ -144,7 +168,8 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
           try {
             const u = new SpeechSynthesisUtterance(spoken);
             u.lang = "en-GB";
-            u.rate = 1;
+            u.rate = rate;
+            u.onboundary = (e) => { if (e.name === "word" || !e.name) clip.onword?.(e.charIndex); };
             u.onend = () => done?.();
             u.onerror = () => done?.();
             speechSynthesis.cancel();
@@ -153,35 +178,47 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
           safety = setTimeout(() => done?.(), (clip.duration * 1.6 + 1.5) * 1000);
         });
       },
-      stop() { try { speechSynthesis.cancel(); } catch {} done?.(); },
+      pause(on) {
+        clearTimeout(safety);
+        try { if (on) speechSynthesis.pause(); else speechSynthesis.resume(); } catch {}
+        if (!on && done) safety = setTimeout(() => done?.(), (clip.duration * 1.6 + 1.5) * 1000);
+      },
+      stop() { try { speechSynthesis.resume(); speechSynthesis.cancel(); } catch {} done?.(); },
     };
-    return clip;
+    return live(clip, spoken);
   }
 
   function elevenClip(text, getSrc = fetchEleven) {
     const ctrl = new AbortController();
     const audio = new Audio();
     audio.preload = "auto";
-    let done = null, stopped = false, failed = false;
+    let done = null, stopped = false, failed = false, quiet = null;
     const clip = {
       kind: "eleven",
-      duration: estimate(text),
+      duration: estimate(text) / rate,
       failed: false,
       ready: null,
       play() {
-        if (failed || stopped) return silentClip(text).play();
+        if (failed || stopped) { clip.failed = true; quiet = silentClip(text); return quiet.play(); }
         return new Promise((resolve) => {
           done = () => { done = null; resolve(); };
           audio.onended = () => done?.();
           audio.onerror = () => done?.();
+          audio.playbackRate = rate;
           audio.play().catch(() => {
             /* autoplay blocked or broken: say it silently, the caption carries it */
             setTimeout(() => done?.(), clip.duration * 1000);
           });
         });
       },
+      pause(on) {
+        if (quiet) quiet.pause(on);
+        else if (on) audio.pause();
+        else if (done) audio.play().catch(() => done?.());
+      },
       stop() {
         stopped = true;
+        quiet?.stop();
         ctrl.abort();
         try { audio.pause(); audio.removeAttribute("src"); audio.load(); } catch {}
         done?.();
@@ -189,7 +226,7 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
     };
     clip.ready = (async () => {
       try {
-        const src = await getSrc(sayMaths(text), ctrl.signal);
+        const got = await getSrc(sayMaths(text), ctrl.signal), src = got?.src || got;
         if (!src || stopped) throw new Error("no audio");
         audio.src = src;
         await new Promise((res, rej) => {
@@ -197,7 +234,9 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
           audio.onerror = rej;
           setTimeout(res, 4000);
         });
-        if (Number.isFinite(audio.duration) && audio.duration > 0) clip.duration = audio.duration;
+        if (Number.isFinite(audio.duration) && audio.duration > 0) { clip.length = audio.duration; clip.duration = audio.duration / rate; }
+        clip.src = src;
+        clip.marks = got.marks || null;
         fails = 0;
         return true;
       } catch (e) {
@@ -210,7 +249,8 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
         return false;
       }
     })();
-    return clip;
+    clip.time = () => audio.currentTime;
+    return live(clip, sayMaths(text));
   }
 
   return {
@@ -242,7 +282,8 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
           proxy.kind = inner.kind;
           return inner.ready.then((ok) => { proxy.duration = inner.duration; return ok; });
         }),
-        play() { return inner ? inner.play() : silentClip(text).play(); },
+        play() { inner ||= silentClip(text); return inner.play(); },
+        pause(on) { inner?.pause(on); },
         stop() { stopped = true; inner?.stop(); },
       };
       return proxy;
@@ -251,6 +292,9 @@ export function createVoice({ auth = null, muted = false, voiceId = VOICES[0].id
     /** Speak in another of the board's voices from the next sentence on. */
     setVoice(id) { if (VOICES.some((v) => v.id === id)) { voiceId = id; if (mode === "browser" && auth?.currentUser) { mode = null; deciding = null; fails = 0; } } },
     get voiceId() { return voiceId; },
+    /** How fast it talks, from the next sentence on (a recording changes at once). */
+    setRate(r) { rate = Math.max(0.5, Math.min(2, Number(r) || 1)); },
+    get rate() { return rate; },
     get engine() { return engine; },
     /** The server says today's PrepBot-voice allowance is used: the browser's voice from now on. */
     useBrowser() {

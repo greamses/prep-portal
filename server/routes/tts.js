@@ -422,17 +422,22 @@ module.exports = function () {
       // 2) Warm-instance memory hit.
       const cacheKey = `${cacheVoice}|${text}`;
       const cached = cacheGet(cacheKey);
+      /* the teacher on the board moves its lips to the words: ElevenLabs can say when each letter
+         is spoken, for the same price. Kept beside the sound. */
+      const marked = board && req.body?.marks === true, marksKey = `${cacheKey}|marks`;
       if (cached) {
-        return res.json({ audioContent: cached, audioEncoding: "MP3", cached: "mem" });
+        let marks = null;
+        try { marks = marked ? JSON.parse(cacheGet(marksKey) || "null") : null; } catch (_) {}
+        return res.json({ audioContent: cached, audioEncoding: "MP3", cached: "mem", ...(marks && { marks }) });
       }
 
       let plain = false; // true: the lesson extras were refused, so ask without them
-      const say = (vid) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vid}`, {
+      const say = (vid) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vid}${marked ? "/with-timestamps" : ""}`, {
         method: "POST",
         headers: {
           "xi-api-key": apiKey,
           "Content-Type": "application/json",
-          Accept: "audio/mpeg",
+          Accept: marked ? "application/json" : "audio/mpeg",
         },
         body: JSON.stringify({
           text,
@@ -471,9 +476,16 @@ module.exports = function () {
         return res.status(502).json({ error: "ElevenLabs request failed." });
       }
 
-      const buf = Buffer.from(await elResponse.arrayBuffer());
+      let buf, marks = null;
+      if (marked) {
+        const j = await elResponse.json(), a = j.alignment;
+        buf = Buffer.from(j.audio_base64 || "", "base64");
+        // one time (in hundredths of a second) for each letter of the text, or none at all
+        if (a?.characters?.join("") === text && a.characters.length === text.length) marks = a.character_start_times_seconds.map((t) => Math.round(t * 100));
+      } else buf = Buffer.from(await elResponse.arrayBuffer());
       const base64 = buf.toString("base64");
-      if (fellBack) return res.json({ audioContent: base64, audioEncoding: "MP3", voice: ALICE });
+      if (fellBack) return res.json({ audioContent: base64, audioEncoding: "MP3", voice: ALICE, ...(marks && { marks }) });
+      if (marks) cacheSet(marksKey, JSON.stringify(marks));
       cacheSet(cacheKey, base64); // remember it so the next identical line is free
 
       // Best-effort persist to the static folder so it can be committed and
@@ -481,7 +493,7 @@ module.exports = function () {
       let outUrl = null;
       try { fs.writeFileSync(cacheFile, buf); outUrl = cacheUrl; } catch (_) {}
 
-      res.json({ audioContent: base64, audioEncoding: "MP3", url: outUrl });
+      res.json({ audioContent: base64, audioEncoding: "MP3", url: outUrl, ...(marks && { marks }) });
     } catch (err) {
       console.error("[/api/tts/elevenlabs]", err.message);
       res.status(500).json({ error: err.message });

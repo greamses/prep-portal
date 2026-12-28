@@ -38,6 +38,22 @@ def proxy(folder,hum):
     s=np.array([abs(hum[sc[a][0]]["xyz".index(a)]-hum[sc[a][1]]["xyz".index(a)])/sc[a][2] if a in sc else 1 for a in "xyz"])
     out=np.array([hum[int(r[0])] if len(r)<9 else hum[int(r[0])]*r[3]+hum[int(r[1])]*r[4]+hum[int(r[2])]*r[5]+np.array(r[6:9])*s for r in rows])
     _,t,f=obj(os.path.dirname(mh)+"/"+of); return out,t,f,dele
+# what the face does when it talks: build.py cast.json talk  (faces that talk, for talk.cjs)
+TALK=len(sys.argv)>2 and sys.argv[2]=="talk"
+MOVES="mouth-open mouth-compression mouth-parling mouth-part-later mouth-protusion mouth-pursing mouth-retraction mouth-depression mouth-depression-retraction mouth-eversion mouth-elevation mouth-upward-retraction mouth-corner-puller eye-left-closure eye-right-closure eyebrows-left-up eyebrows-right-up eyebrows-left-inner-up eyebrows-right-inner-up".split()
+def moves(h,at):
+    """How far each move takes the points of a part: at(body) says where they are."""
+    a=at(h); out={}
+    for m in MOVES:
+        g=h.copy(); target(g,m,1); d=at(g)-a; i=np.nonzero(np.abs(d).max(1)>1e-5)[0]
+        if len(i): out[m]={"i":base64.b64encode(i.astype("<u4").tobytes()).decode(),"d":base64.b64encode(d[i].astype("<f4").tobytes()).decode()}
+    return out
+def live(p,v,f,h,at):
+    """A part whose points can move: each point once, and which point every corner of a triangle is."""
+    if TALK:
+        e=lambda x,t:base64.b64encode(np.asarray(x).astype(t).tobytes()).decode()
+        p.update(q=e(v,"<f4"),ix=e(f.reshape(-1,2)[:,0],"<u4"),moves=moves(h,at))
+    return p
 def pack(v,t,f):
     n=np.zeros_like(v); a,b,c=(v[f[:,i,0]] for i in range(3)); fn=np.cross(b-a,c-a)
     for i in range(3): np.add.at(n,f[:,i,0],fn)
@@ -51,16 +67,24 @@ import hashlib
 SELF=open(__file__,"rb").read()
 for k,c in CAST.items():
     key=hashlib.sha1(SELF+json.dumps({a:b for a,b in c.items() if "Tint" not in a and a not in("glasses","hairGain")},sort_keys=True).encode()).hexdigest(); kf=D+k+".key"
-    if os.path.exists(kf) and open(kf).read()==key and os.path.exists(D+k+".json"): continue
+    if os.path.exists(kf) and open(kf).read()==key and os.path.exists(D+k+".json") and not TALK: continue
     h=BV.copy()
     for n,w in {**{f"universal-{c['sex']}-young-averagemuscle-averageweight":1,"mouth-corner-puller":.8,"eyebrows-left-up":.25,"eyebrows-right-up":.25,"eyebrows-left-inner-up":.3,"eyebrows-right-inner-up":.3,"eye-left-slit":.12,"eye-right-slit":.12},**c["targets"]}.items(): target(h,n,w)
     parts=[]; gone=set()
-    for kind,fo in [("clothes","clothes/"+c["clothes"]),("hair","hair/"+c["hair"]),("brow","eyebrows/"+c["brow"]),("lash","eyelashes/"+c.get("lash","eyelashes01")),("eye","eyes/high-poly")]:
+    for kind,fo in [("clothes","clothes/"+c["clothes"]),("hair","hair/"+c["hair"]),("brow","eyebrows/"+c["brow"]),("lash","eyelashes/"+c.get("lash","eyelashes01")),("eye","eyes/high-poly")]+([("teeth","teeth/teeth_base"),("tongue","tongue/tongue01")] if TALK else []):
         if not c.get({"clothes":"clothes","hair":"hair"}.get(kind,"brow")): continue
         v,t,f,d=proxy(fo,h)
         if kind=="clothes": gone|=d
-        parts.append({"kind":kind,"tex":tex("eyes/materials",c["eye"]+"_eye.png") if kind=="eye" else tex(fo),**pack(v,t,f)})
+        part={"kind":kind,"tex":tex("eyes/materials",c["eye"]+"_eye.png") if kind=="eye" else tex(fo),**pack(v,t,f)}
+        parts.append(live(part,v,f,h,lambda g,fo=fo:proxy(fo,g)[0]) if kind in("brow","lash","eye","teeth","tongue") else part)
+        if TALK and kind in("teeth","tongue"):
+            # "low": the lower teeth and the tongue sink behind the lower lip; "show": the upper teeth come down a little
+            g=h.copy(); target(g,"mouth-open",1); down=np.abs(proxy(fo,g)[0]-v).max(1)>.05
+            e=lambda i,d:{"i":base64.b64encode(np.nonzero(i)[0].astype("<u4").tobytes()).decode(),"d":base64.b64encode(np.tile(d,(int(i.sum()),1)).astype("<f4").tobytes()).decode()}
+            if kind=="tongue": part["moves"]["low"]=e(np.ones(len(v),bool),[0,-1.5,-.8])
+            else: part["moves"].update(low=e(down,[0,-1,-.25]),show=e(~down,[0,-1,.15]))
     keep=np.array([not any(i in gone for i in tri[:,0]) for tri in BF])
-    parts.insert(0,{"kind":"skin","tex":tex("skins/"+c["skin"]),**pack(h,BT,BF)}) if not gone else parts.insert(0,{"kind":"skin","tex":tex("skins/"+c["skin"]),**pack(h,BT,BF[keep])})
+    f=BF[keep] if gone else BF
+    parts.insert(0,live({"kind":"skin","tex":tex("skins/"+c["skin"]),**pack(h,BT,f)},h,f,h,lambda g:g))
     J={"eyes":[((h[14598:14670].min(0)+h[14598:14670].max(0))/2).tolist(),((h[14670:14742].min(0)+h[14670:14742].max(0))/2).tolist()],"top":float(h[:13380,1].max()),"nose":h[131].tolist(),"chin":h[791].tolist()}
-    json.dump({"parts":parts,"look":c,**J},open(D+k+".json","w")); open(kf,"w").write(key); print(k,[(p["kind"],len(p["p"])//48) for p in parts],[round(x,2) for x in J["nose"]],J["top"])
+    json.dump({"parts":parts,"look":c,**J},open(D+k+(".talk" if TALK else "")+".json","w")); TALK or open(kf,"w").write(key); print(k,[(p["kind"],len(p["p"])//48) for p in parts],[round(x,2) for x in J["nose"]],J["top"])

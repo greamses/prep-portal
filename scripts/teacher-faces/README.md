@@ -16,4 +16,17 @@ and has `three` 0.170 in `three/node_modules` and Playwright installed:
     YAWS=-36,-30,-24,-18,-12,-6,0,6,12,18,24,30,36 node render.cjs alice brian ...
     python pictures.py <repo>/utils/components/faces
 
+## The faces that talk
+
+`<name>-talk.webp` holds the still face, 34 mouths (jaw × lips, lips pressed, lip under teeth) and 12 pairs of
+eyes (lids, brows, a look at the board), about 100 KB. After the steps above:
+
+    python build.py cast.json talk        # mhdata/<name>.talk.json: the head with its moves, teeth and tongue
+    python talk.py frames                 # frames.json: the pictures to take
+    OPT="$(cat frames.json)" node render.cjs alice brian   # f-<name>.png
+    python talk.py pack <repo>/utils/components/faces alice brian
+
+`utils/components/speech-shapes.js` turns words into mouth shapes and times them; `talking-face.js` shows them.
+If OPEN, ROUND or the boxes change in `talk.py`, change them in `talking-face.js` too.
+
 The faces are invented people. None is made to look like a real person.

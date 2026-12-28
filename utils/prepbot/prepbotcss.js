@@ -1463,6 +1463,11 @@ const chatbotcss = `
 /* ══════════════════════════════════════════════════════
    MOBILE — fix navbar overlap
    ══════════════════════════════════════════════════════ */
+/* on a phone it is smaller and in the very corner: it must not lie over an answer or a Start button */
+@media (max-width: 640px) {
+    #chat-fab-wrap { bottom: 10px; right: 8px; gap: 4px; scale: 0.78; transform-origin: 100% 100%; }
+}
+
 @media (max-width: 480px) {
     #chat-window {
         width: calc(100vw - 12px);

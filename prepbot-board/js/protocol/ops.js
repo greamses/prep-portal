@@ -17,7 +17,7 @@
    Pure: no DOM (its one import is the objects' data) — node-testable (scripts/check-whiteboard.mjs).
    ========================================================================== */
 
-import { objectNamed } from "../board/objects.js";
+import { objectNamed, LIQUIDS } from "../board/objects.js";
 import { modelInWords, modelNamed, readyNamed } from "../board/model-names.js";
 import { cleanParts } from "../board/build3d.js";
 import { RECIPES } from "../board/recipes.js";
@@ -77,6 +77,7 @@ let penTurn = 0;
 const idOf = (v, prefix) => (typeof v === "string" && ID_RE.test(v) ? v : `${prefix}${++auto}`);
 
 /* Each op: what it needs, made safe. Returning null drops the op. */
+const liquidOf = (v) => { const n = str(v, 20).toLowerCase().replace(/^colou?rless$/, "clear").replace(/^(pale|light) pink$/, "faint pink"); return LIQUIDS[n] ? n : ""; };
 const SPEC = {
   /* A line of writing on the main column: words, maths, or both. Maths sits
      between $…$ (linear, 1/2 and x^2, or TeX); `math` is the shorthand for a
@@ -294,7 +295,20 @@ const SPEC = {
     const on = typeof o.on === "string" && o.on !== "grid" ? o.on : "grid";
     const n = num(o.size);
     return { op: "object", id: idOf(o.id, "o"), name, on, at: pair(o.at) || [5, 5], size: n === null ? 3 : Math.max(0.5, Math.min(9, Math.abs(n))),
-      active: o.active === undefined ? undefined : !!o.active, steps: o.steps === true, label: str(o.label, 30), tone: tone(o.tone) || "ink", ...(o.over ? { over: true } : {}) };
+      active: o.active === undefined ? undefined : !!o.active, steps: o.steps === true, label: str(o.label, 30), tone: tone(o.tone) || "ink", ...(liquidOf(o.liquid) ? { liquid: liquidOf(o.liquid) } : {}), ...(o.over ? { over: true } : {}) };
+  },
+
+  /* What is in a glass changes colour (an indicator at its end point). */
+  liquid(o) {
+    const color = liquidOf(o.color || o.tone);
+    return typeof o.on === "string" && color ? { op: "liquid", id: idOf(o.id, "lq"), on: o.on, color } : null;
+  },
+
+  /* A line rubbed out, or put right where it stands. */
+  erase(o) { return typeof o.target === "string" ? { op: "erase", id: idOf(o.id, "er"), target: o.target } : null; },
+  fix(o) {
+    const text = looksLikeMaths(str(o.text, 180));
+    return typeof o.target === "string" && text ? { op: "fix", id: o.target, target: o.target, text } : null;
   },
 
   /* One of the site's TOOLS, put up on the page (and a sum worked on it). */
@@ -422,6 +436,7 @@ export function boardSummary(items, max = 40) {
     if (it.label && typeof it.label === "string") out.label = it.label;
     if (it.op === "diagram") { out.name = it.name; if (it.steps) out.steps = true; }
     if (it.op === "object" || it.op === "model") out.name = it.name;
+    if (it.liquid || it.color) out.liquid = it.liquid || it.color;
     if (it.op === "build") { out.title = it.title; out.parts = [...new Set(it.parts.map((p) => p.name).filter(Boolean))]; }
     if (it.op === "model" && it.show) out.show = it.show;
     if (it.op === "show") { out.parts = it.parts; if (it.only) out.only = true; if (it.off) out.off = true; }

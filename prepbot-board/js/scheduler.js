@@ -35,6 +35,15 @@ export function createScheduler({
   let streamDone = false;
   let spoken = [];         // beats said in full this turn
   let partial = null;      // the beat being said when the learner cut in
+  let gate = null, openGate = null; // paused: nothing goes on until the gate opens
+
+  const hold = (on) => {
+    if (on === !!gate) return;
+    if (on) gate = new Promise((r) => { openGate = r; });
+    else { openGate(); gate = openGate = null; }
+    current?.clip?.pause?.(on);
+    board.pause?.(on);
+  };
 
   const prep = (entry) => {
     if (!entry.clip && entry.beat.say) entry.clip = voice.prepare(entry.beat.say);
@@ -57,6 +66,8 @@ export function createScheduler({
           await Promise.race([clip.ready, clock.sleep(clip.patience || readyWait)]); // a queued voice may ask for more patience
           if (myTurn !== turn) return;
         }
+        while (gate) { await gate; if (myTurn !== turn) return; }
+        entry.on = true;
         onBeat(beat);
         const seconds = clip ? clip.duration : 0.6;
         await Promise.all([clip ? clip.play() : clock.sleep(seconds), board.play(beat, seconds)]);
@@ -81,6 +92,7 @@ export function createScheduler({
 
     /** A new turn: forget the last one's beats (call before streaming). */
     begin() {
+      hold(false);
       turn++;
       queue = [];
       current = null;
@@ -111,6 +123,7 @@ export function createScheduler({
      * being said when they cut in is marked partial).
      */
     interrupt() {
+      hold(false);
       turn++;
       const cut = current;
       current = null;
@@ -120,6 +133,18 @@ export function createScheduler({
       queue = [];
       if (cut) partial = cut.beat;
       return { spoken: [...spoken], partial };
+    },
+
+    /** Stop where it is, and go on from the same word. */
+    pause(on) { hold(on); },
+    get paused() { return !!gate; },
+
+    /** On to the next sentence: this one's drawing is finished at once. */
+    skip() {
+      hold(false);
+      if (!current?.on) return;
+      current.clip?.stop();
+      board.finishNow();
     },
 
     /** What was said this turn, for the next turn's transcript. */

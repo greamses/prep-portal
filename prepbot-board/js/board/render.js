@@ -14,6 +14,7 @@
 
 import { toTeX } from "/utils/components/math-linear.js";
 import { SIZES, splitAtEquals } from "./layout.js";
+import { LIQUIDS } from "./objects.js";
 import { makeMapper, gridMapper, compileFn, samplePlot, pathOf } from "./plot.js";
 
 const NS = "http://www.w3.org/2000/svg";
@@ -847,13 +848,13 @@ function traceLine(tl, ln, at, dur, toBoard) {
 export function buildObject(op, page, mapper, obj) {
   const X = (v) => mapper.toX(v), Y = (v) => mapper.toY(v);
   const unit = Math.abs(X(1) - X(0));
-  const k = (op.size * unit) / obj.w;
+  const k = Math.min((op.size * unit) / obj.w, (9.6 * unit) / obj.h); // a tall one (a burette) still fits the panel
   const w = obj.w * k, h = obj.h * k;
   const ox = X(op.at[0]) - w / 2, oy = Y(op.at[1]) - h / 2;
   const g = el("g", { class: "pb-object", "data-id": op.id }, page);
   const inner = el("g", { transform: `translate(${ox.toFixed(1)} ${oy.toFixed(1)}) scale(${k.toFixed(4)})` }, g);
   const toBoard = (x, y) => [ox + x * k, oy + y * k];
-  const parts = Object.entries(obj.parts(op.active)).map(([name, p]) => ({ name, cx: p.cx, cy: p.cy, arrow: null, svg: p.svg }));
+  const parts = Object.entries(obj.parts(op.active, op.liquid ? LIQUIDS[op.liquid] : undefined)).map(([name, p]) => ({ name, cx: p.cx, cy: p.cy, arrow: null, svg: p.svg }));
   const box = { x: ox, y: oy, w, h };
   const d = { data: { name: obj.key, w: obj.w, h: obj.h, parts, steps: !!op.steps }, toBoard, inner, k, drawn: new Set(), box };
   /* drawn whole: every part now, one after another */

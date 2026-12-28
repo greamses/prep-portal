@@ -20,6 +20,11 @@ const rect = (x, y, w, h) => `M${x} ${y}H${x + w}V${y + h}H${x}Z`;
 const circ = (cx, cy, r) => `M${cx - r} ${cy}A${r} ${r} 0 1 0 ${cx + r} ${cy}A${r} ${r} 0 1 0 ${cx - r} ${cy}Z`;
 const T = (x, y, t, size = 18, c = INK) => `<text class="k-fill" x="${x}" y="${y}" font-size="${size}" font-family="JetBrains Mono, monospace" font-weight="700" text-anchor="middle" fill="${c}">${t}</text>`;
 
+/* what is in the glass: the names PrepBot may give, true to what is seen in the lab */
+export const LIQUIDS = { clear: "#e3eef2", water: "#cfe6f5", "faint pink": "#fbdde7", pink: "#f3a3bf", red: "#e2706a", orange: "#f2a65a", yellow: "#f6dd6b", green: "#9fdc8f", blue: "#8dbdf0", purple: "#b79be0", brown: "#b98a5c", white: "#fbfbf7", black: "#4a4744" };
+/** A filling whose colour can change ("liquid" op). */
+const Q = (d, c, o = 0.9) => F(d, c, o).replace("<path ", "<path data-liquid ");
+
 export const OBJECTS = {
   bulb: {
     w: 100, h: 110,
@@ -61,24 +66,57 @@ export const OBJECTS = {
   },
   beaker: {
     w: 90, h: 110,
-    parts: () => ({
+    parts: (on, c = "#9fd0f5") => ({
       beaker: { cx: 14, cy: 30, svg: L("M6 6Q12 8 14 14V100Q14 106 20 106H70Q76 106 76 100V8") },
-      liquid: { cx: 45, cy: 82, svg: F("M14.5 50H75.5V100Q75.5 105.5 70 105.5H20Q14.5 105.5 14.5 100Z", "#9fd0f5", 0.85) + L("M15 50H75", "#5a9bd0", 2.5) },
+      liquid: { cx: 45, cy: 82, svg: Q("M14.5 50H75.5V100Q75.5 105.5 70 105.5H20Q14.5 105.5 14.5 100Z", c, 0.85) + L("M15 50H75", "#7f9aa8", 2.5) },
       scale: { cx: 74, cy: 30, svg: L("M62 30H75M66 50H75M62 70H75M66 90H75", "#5a5a5a", 2) },
     }),
   },
   "test tube": {
     w: 40, h: 120,
-    parts: () => ({
+    parts: (on, c = "#cfe6f5") => ({
       "test tube": { cx: 8, cy: 40, svg: L("M8 4V100A12 12 0 0 0 32 100V4") + L("M3 4H37") },
-      liquid: { cx: 20, cy: 96, svg: F("M8.5 70V100A11.5 11.5 0 0 0 31.5 100V70Z", "#f5a7b8", 0.9) + L("M9 70H31", "#c25454", 2.2) },
+      liquid: { cx: 20, cy: 96, svg: Q("M8.5 70V100A11.5 11.5 0 0 0 31.5 100V70Z", c) + L("M9 70H31", "#7f9aa8", 2.2) },
     }),
   },
   flask: {
     w: 100, h: 110,
-    parts: () => ({
+    parts: (on, c = "#e3eef2") => ({
       neck: { cx: 62, cy: 20, svg: L("M38 4V40L8 98Q6 106 14 106H86Q94 106 92 98L62 40V4") + L("M33 4H67") },
-      liquid: { cx: 50, cy: 90, svg: F("M23 70H77L91 98Q93 105 86 105H14Q7 105 9 98Z", "#9fdc8f", 0.9) + L("M23 70H77", "#3f8f3f", 2.2) },
+      liquid: { cx: 50, cy: 90, svg: Q("M23 70H77L91 98Q93 105 86 105H14Q7 105 9 98Z", c) + L("M23 70H77", "#7f9aa8", 2.2) },
+    }),
+  },
+  /* a true burette: a long narrow tube, 0 at the TOP and 50 at the bottom, a tap and a jet */
+  burette: {
+    w: 60, h: 230,
+    parts: (on, c = "#e3eef2") => ({
+      tube: { cx: 21, cy: 60, svg: F("M22 4H38V176L33 186H27L22 176Z", "#f8fbfc", 0.9) + L("M22 4V176L27 186H33L38 176V4M19 4H41") },
+      liquid: { cx: 30, cy: 120, svg: Q("M23.6 26H36.4V175L32.4 184H27.6L23.6 175Z", c) + L("M23.6 25Q30 29 36.4 25", "#7f9aa8", 1.8) },
+      scale: { cx: 40, cy: 40, svg: L("M22 24h12M22 30h7M22 36h7M22 42h7M22 48h7M22 54h12M22 60h7M22 66h7M22 72h7M22 78h7M22 84h12M22 90h7M22 96h7M22 102h7M22 108h7M22 114h12M22 120h7M22 126h7M22 132h7M22 138h7M22 144h12", "#5a5a5a", 1.3) + T(48, 28, "0", 9) + T(50, 88, "25", 9) + T(50, 148, "50", 9) },
+      tap: { cx: 14, cy: 194, svg: F(rect(24, 188, 12, 12), "#c3c8cd") + L(rect(24, 188, 12, 12), INK, 2.5) + L(on ? "M30 184V204" : "M14 194H46", "#c25454", 5) },
+      jet: { cx: 30, cy: 214, svg: L("M27 200L28.6 220M33 200L31.4 220", INK, 2.6) + (on ? F("M30 222Q34 228 30 230Q26 228 30 222Z", "#7fb4dc") : "") },
+    }),
+  },
+  pipette: {
+    w: 40, h: 220,
+    parts: (on, c = "#e3eef2") => ({
+      stem: { cx: 17, cy: 30, svg: L("M17 4V72Q6 78 6 100V116Q6 136 17 142V206L19 216M23 4V72Q34 78 34 100V116Q34 136 23 142V206L21 216", INK, 2.8) },
+      liquid: { cx: 20, cy: 110, svg: Q("M18 44H22V73Q32.6 79 32.6 100V116Q32.6 135 22 141V206L20 214L18 206V141Q7.4 135 7.4 116V100Q7.4 79 18 73Z", c) },
+      mark: { cx: 25, cy: 43, svg: L("M14 43H26", "#c25454", 2.6) },
+      bulb: { cx: 34, cy: 108, svg: T(20, 112, "25", 11) },
+    }),
+  },
+  /* the whole apparatus, clamped and standing on its white tile */
+  titration: {
+    w: 170, h: 290,
+    parts: (on, c = "#e3eef2") => ({
+      stand: { cx: 148, cy: 60, svg: F(rect(62, 276, 100, 9), "#8a8f95") + L(rect(62, 276, 100, 9), INK, 2.5) + L("M146 276V6", "#6b6b6b", 5) },
+      clamp: { cx: 112, cy: 70, svg: L("M146 70H82", "#6b6b6b", 5) + F(rect(56, 62, 26, 16), "#9aa0a6") + L(rect(56, 62, 26, 16), INK, 2.4) },
+      burette: { cx: 60, cy: 40, svg: F("M61 6H77V160L72 168H66L61 160Z", "#f8fbfc", 0.92) + F("M62.6 26H75.4V159L71.4 167H66.6L62.6 159Z", "#e3eef2") + L("M61 6V160L66 168H72L77 160V6M58 6H80M62.6 26Q69 30 75.4 26", INK, 2.8) + L("M61 38h7M61 50h10M61 62h7M61 74h7M61 86h10M61 98h7M61 110h7M61 122h10M61 134h7M61 146h10", "#5a5a5a", 1.4) },
+      tap: { cx: 54, cy: 174, svg: F(rect(63, 169, 12, 10), "#c3c8cd") + L(rect(63, 169, 12, 10), INK, 2.2) + L(on ? "M69 164V184" : "M54 174H84", "#c25454", 4.5) + L("M66.6 179L68 194M71.4 179L70 194", INK, 2.2) + (on ? F("M69 197Q72.6 203 69 205Q65.4 203 69 197Z", "#7fb4dc") : "") },
+      flask: { cx: 40, cy: 222, svg: L("M58 200V222L36 262Q34 270 42 270H96Q104 270 102 262L80 222V200M54 200H84", INK, 3) },
+      liquid: { cx: 69, cy: 256, svg: Q("M45.6 246H92.4L100.6 262Q102 268.6 96 268.6H42Q36 268.6 37.4 262Z", c, 0.95) + L("M46 246H92", "#7f9aa8", 2) },
+      "white tile": { cx: 30, cy: 274, svg: F(rect(26, 270, 86, 6), "#ffffff") + L(rect(26, 270, 86, 6), "#8a8f95", 2) },
     }),
   },
   "bunsen burner": {
@@ -347,7 +385,8 @@ const ALIAS = {
   "light bulb": "bulb", lamp: "bulb", "electric bulb": "bulb", "incandescent bulb": "bulb",
   cell: "battery", "dry cell": "battery", batteries: "battery",
   bunsen: "bunsen burner", burner: "bunsen burner",
-  "conical flask": "flask", "erlenmeyer flask": "flask",
+  "conical flask": "flask", "erlenmeyer flask": "flask", buret: "burette",
+  "titration set": "titration", "titration apparatus": "titration", "titration setup": "titration", "titration set-up": "titration",
   lens: "convex lens", "magnifying glass": "convex lens", "bar magnet": "magnet",
   testtube: "test tube", "test-tube": "test tube",
   man: "person", woman: "person", boy: "person", girl: "person", child: "person", human: "person", pupil: "person", student: "person",

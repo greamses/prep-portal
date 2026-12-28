@@ -41,14 +41,15 @@ const FIRST_LINE = 100;
 /**
  * A canvas the SHAPE of the space the board is shown in, so the paper fills
  * it edge to edge (a panel, a phone, a wide screen) instead of sitting in it
- * letterboxed. The height (landscape) or width (portrait) stays 900 units, so
+ * letterboxed. The height (landscape) stays 900 units, or the width (portrait) 730, so
  * writing is the same size everywhere; the other side grows with the space.
  * `cover`: how much of the top (of the height, 0 to 1) the menu's key takes, on the right.
+ * `foot`: how much of the bottom the teacher and the keys take: writing stops above it.
  */
-export function makeCanvas(aspect = 16 / 9, cover = 0) {
+export function makeCanvas(aspect = 16 / 9, cover = 0, foot = 0) {
   const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9;
   const rule = { y: FIRST_LINE, step: RULE };
-  const under = Math.round(Math.min(0.28, cover) * (a >= 1.05 ? 900 : 900 / a) + 14); // clear of the key
+  const under = Math.round(Math.min(0.28, cover) * (a >= 1.05 ? 900 : 730 / a) + 14); // clear of the key
   if (a >= 1.05) {
     const h = 900;
     const w = Math.round(Math.min(2400, Math.max(1000, h * a)));
@@ -57,18 +58,18 @@ export function makeCanvas(aspect = 16 / 9, cover = 0) {
     const s = Math.round(Math.min(h - 140 - fy, w * 0.4));
     const figure = { x: w - s - 60, y: fy, w: s, h: s };
     /* the writing starts right of the margin and stops above the bottom line of keys */
-    return { w, h, rule, main: { x: 120, y: top, w: figure.x - 120 - 50, h: 800 - top }, figure };
+    return { w, h, rule, main: { x: 120, y: top, w: figure.x - 120 - 50, h: Math.min(800, Math.round(h * (1 - Math.min(0.3, foot)))) - top }, figure };
   }
-  const w = 900;
+  const w = 730, left = 92; // narrower than a wide board is tall, so that the writing is a quarter larger on a phone
   const h = Math.round(Math.min(2400, Math.max(1000, w / a)));
   /* a tall board: the date and the title at the top, the drawing under them, the lesson under that */
   const rows = h < 1400 ? 3 : 4;
-  const head = { rows, w: w - 120 - 150 };
+  const head = { rows, w: w - left - 128 };
   const s = Math.round(Math.min(600, h * 0.34));
   /* to the right, leaving room on the left for the names of its parts */
   const figure = { x: w - s - 40, y: FIRST_LINE + (rows - 1) * RULE + 34, w: s, h: s };
   const top = figure.y + s + 30;
-  return { w, h, rule, head, figure, main: { x: 120, y: top, w: 900 - 120 - 36, h: h - top - 120 } };
+  return { w, h, rule, head, figure, main: { x: left, y: top, w: w - left - 26, h: h - top - Math.max(120, Math.round(h * Math.min(0.3, foot))) } };
 }
 
 /** The smallest a line may be shrunk to fit before it is broken instead. */

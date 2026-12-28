@@ -1,6 +1,6 @@
 // Checks for PrepBoard's pure modules: node scripts/check-whiteboard.mjs
 import assert from "node:assert/strict";
-import { cleanOp, cleanBeat, boardSummary } from "../prepbot-board/js/protocol/ops.js";
+import { cleanOp, cleanBeat, boardSummary, OP_NAMES } from "../prepbot-board/js/protocol/ops.js";
 import { createLayout, makeCanvas, wrapWords, splitAtEquals, overlaps, CANVAS } from "../prepbot-board/js/board/layout.js";
 import { headingFor, opening, settle, today } from "../prepbot-board/js/opening.js";
 import { niceTicks, makeMapper, compileFn, samplePlot, pathOf } from "../prepbot-board/js/board/plot.js";
@@ -16,12 +16,60 @@ import * as LIBRARY from "../prep-math/activity/cartesian-art/js/space/lessons.j
 import { modelInWords, modelNamed } from "../prepbot-board/js/board/model-names.js";
 import { createModel } from "../prep-math/activity/cartesian-art/js/space/model.js";
 const { buildSystem, buildUserMessage, modelsFor } = require("../server/lib/whiteboard-prompt.js");
-const { createScanner } = require("../server/lib/whiteboard-protocol.js");
+const { createScanner, OPS } = require("../server/lib/whiteboard-protocol.js");
+import { objectNamed, OBJECT_NAMES } from "../prepbot-board/js/board/objects.js";
+import { shapesOf, timeline, mouthAt } from "../utils/components/speech-shapes.js";
 
 let n = 0;
 const t = (name, fn) => {
   try { fn(); n++; } catch (e) { console.error("FAIL", name); throw e; }
 };
+
+t("the server lets through exactly the ops the board knows", () => assert.deepEqual([...OPS].sort(), [...OP_NAMES].sort()));
+t("a turn that breaks off is noticed, and carried on without the half beat", () => {
+  const sc = createScanner();
+  assert.equal(sc.push('{"say":"One.","do":[]}\n{"say":"Two is cut o').length, 1);
+  assert.ok(sc.broken);
+  sc.again();
+  assert.ok(!sc.broken);
+  assert.equal(sc.push('{"say":"Two.","do":[]}\n{"ask":"Three?","do":[{"op":"liquid","on":"o1","color":"pink"}]}').at(-1).do.length, 0, "a question gave its answer away");
+  assert.ok(sc.stopped);
+});
+t("a line can be put right, rubbed out, and a liquid can change colour", () => {
+  assert.deepEqual(cleanOp({ op: "fix", target: "w3", text: "Acid: colourless" }), { op: "fix", id: "w3", target: "w3", text: "Acid: colourless" });
+  assert.equal(cleanOp({ op: "erase", target: "w3" }).target, "w3");
+  assert.equal(cleanOp({ op: "liquid", on: "o1", color: "pale pink" }).color, "faint pink");
+  assert.equal(cleanOp({ op: "liquid", on: "o1", color: "tartan" }), null);
+  assert.equal(cleanOp({ op: "object", name: "conical flask", liquid: "colourless" }).liquid, "clear");
+});
+t("a burette is a burette: a long tube with a tap, not a flask", () => {
+  for (const n of ["burette", "titration apparatus", "pipette"]) assert.ok(OBJECT_NAMES.includes(objectNamed(n).key), n);
+  const b = objectNamed("burette");
+  assert.ok(b.h > b.w * 3 && b.parts().tap && b.parts().scale);
+});
+t("the teacher's writing stops above the face and the keys", () => {
+  for (const [a, f] of [[1.8, 0.19], [0.5, 0.17]]) { const C = makeCanvas(a, 0.08, f); assert.ok(C.main.y + C.main.h <= C.h * (1 - f) + 1); }
+});
+t("the lips: closed on m, b and p, round on oo, stretched on ee, timed by the letters", () => {
+  const text = "Mummy, food feels big.", marks = [...text].map((_, i) => i * 0.1), line = timeline(text, 2.2, marks);
+  assert.ok(mouthAt(line, 0.05).shut);
+  const of = (w) => shapesOf(w).reduce((a, s) => (Math.abs(s.r) > Math.abs(a.r) ? s : a), { r: 0 });
+  assert.ok(of("food").r > 0.8 && of("feel").r < -0.8);
+  assert.ok(line.every((s) => s.t1 > s.t0 && s.t1 <= 2.21));
+  assert.ok(mouthAt(line, 9).quiet && mouthAt([], 1).quiet);
+});
+t("with no letter times, each phrase finds its own stretch of the sound", () => {
+  const loud = [...Array(100).fill(0.2), ...Array(60).fill(0), ...Array(40).fill(0.2)];
+  const line = timeline("a long first part of the talk here, then this.", 2, null, loud);
+  assert.ok(line.every((s) => s.t1 <= 1.01 || s.t0 >= 1.59), "a mouth moved in the silence");
+});
+t("a quiz never carries the answer, and a clue stays a clue", () => {
+  const turn = (learner) => buildUserMessage({ topic: "x", learner, grade: 8, transcript: [{ role: "tutor", text: "x" }], board: [{ id: "w5", kind: "write", text: "Acid: pink" }] });
+  assert.match(turn("Quiz me"), /THIS TURN IS A QUIZ/);
+  assert.match(turn("Give me a clue for your question"), /THIS TURN IS A CLUE/);
+  assert.match(turn("is it pink in acid?"), /w5 "Acid: pink"/);
+  assert.doesNotMatch(turn("Quiz me"), /way in for this turn/);
+});
 
 /* ── ops ─────────────────────────────────────────────────────────────── */
 t("unknown op dropped", () => assert.equal(cleanOp({ op: "explode" }), null));

@@ -13,7 +13,7 @@
     <link rel="icon" type="image/svg+xml" href="/logo/logo-light.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;600;700&family=Shantell+Sans:wght@500;600;700&family=Playwrite+US+Trad:wght@100..400&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700;900&family=JetBrains+Mono:wght@400;600;700&family=Shantell+Sans:wght@500;600;700&family=Patrick+Hand&display=swap" rel="stylesheet" />
     <script type="importmap">
       {
         "imports": {
@@ -47,6 +47,9 @@
         <a href="/" id="pb-back" data-tip="Back to Prep Portal" aria-label="Back to Prep Portal" data-ico="back"></a>
         <button type="button" id="pb-new" data-tip="New board" aria-label="New board" data-ico="again"></button>
         <button type="button" id="pb-upload" data-tip="Teach me from a PDF or photo" aria-label="Upload a PDF or a photo" data-ico="upload"></button>
+        <button type="button" id="pb-boards" data-tip="My boards" aria-label="My boards" aria-expanded="false" data-ico="boards"></button>
+        <button type="button" id="pb-words" data-tip="What PrepBot said" aria-label="What PrepBot said" aria-expanded="false" data-ico="words"></button>
+        <button type="button" id="pb-speed" data-stay></button>
         <button type="button" id="pb-toolsbtn" data-tip="The tools rail" aria-label="The tools rail" aria-pressed="false" data-ico="toolbox"></button>
         <button type="button" class="pb-style__btn" data-style="check" role="radio" aria-checked="true" data-tip="Checks in: asks you questions" aria-label="Checks in: PrepBot stops to ask you questions" data-ico="checkin"></button>
         <button type="button" class="pb-style__btn" data-style="lecture" role="radio" aria-checked="false" data-tip="Lecture: teaches straight through" aria-label="Lecture: PrepBot teaches straight through; raise your hand to ask" data-ico="lecture"></button>
@@ -61,13 +64,18 @@
       <!-- the handwritings: the site's own dropdown (pp-select.js), opened from the ring -->
       <div class="pb-handlist"><select id="pb-hand" aria-label="The hand PrepBot writes in"></select></div>
 
+      <!-- the teacher, talking (utils/components/talking-face.js): pressed, it offers the others -->
+      <button type="button" class="pb-teacher pp-plain" id="pb-teacher" data-tip-side="right" aria-label="Your teacher. Choose another"></button>
+
       <!-- the bottom line: talk, raise a hand to type, what PrepBot is doing -->
       <div class="pb-dock">
-        <div class="pb-pills" id="pb-pills" role="group" aria-label="Explain it another way" hidden></div>
+        <div class="pb-pills" id="pb-pills" role="group" aria-label="Things to ask" hidden></div>
         <p class="pb-doc" id="pb-doc" hidden><span class="pp-pill pb-doc__pill"><span class="pb-doc__icon" data-ico="doc"></span><span class="pb-doc__name" id="pb-doc-name"></span><button type="button" class="pb-doc__x" id="pb-doc-x" aria-label="Stop using this document">&times;</button></span></p>
         <div class="pb-dock__row">
           <button type="button" class="pb-ico pp-plain" id="pb-mic" data-tip="Tap to turn the mic on, or hold it to talk once" data-tip-side="top" aria-label="Turn the mic on" aria-pressed="false" data-ico="mic"></button>
-          <button type="button" class="pb-ico pp-plain" id="pb-raise" data-tip="Raise your hand to type a question" data-tip-side="top" aria-label="Raise your hand" data-ico="hand"></button>
+          <button type="button" class="pb-ico pp-plain" id="pb-raise" data-tip="Type your question" data-tip-side="top" aria-label="Type your question" data-ico="keys"></button>
+          <button type="button" class="pb-ico pp-plain" id="pb-pause" data-tip="Pause" data-tip-side="top" aria-label="Pause" data-ico="pause"></button>
+          <button type="button" class="pb-ico pp-plain" id="pb-skip" data-tip="On to the next sentence" data-tip-side="top" aria-label="On to the next sentence" data-ico="skip"></button>
           <button type="button" class="pb-ico pp-plain pb-hint" id="pb-hint" data-tip="I am stuck: give me a hint" data-tip-side="top" aria-label="Give me a hint" data-ico="bulb"></button>
           <p class="pb-status" id="pb-status" aria-live="polite"></p>
           <form class="pb-ask" id="pb-ask" autocomplete="off" hidden>

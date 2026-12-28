@@ -131,8 +131,11 @@ export function labelLayer(view, { onPick, onMove }) {
       for (const part of [el, line, dot]) part.style.display = item.hiddenBehind ? "none" : "";
       if (item.hiddenBehind) continue;
       const w = el.offsetWidth, h = el.offsetHeight;
-      const x = at[0] + l.dx;
-      let y = at[1] + l.dy;
+      // the name of a point that is in view is in view as a whole, however small the frame
+      const W = layer.clientWidth, H = layer.clientHeight, inView = at[0] >= 0 && at[0] <= W && at[1] >= 0 && at[1] <= H;
+      const within = (v, half, all) => (inView && all > half * 2 + 8 ? Math.min(all - half - 4, Math.max(half + 4, v)) : v);
+      const x = within(at[0] + l.dx, w / 2, W);
+      let y = within(at[1] + l.dy, h / 2, H);
       // two labels never lie on each other: the later one steps down
       for (let n = 0; n < 8; n++) {
         const hit = taken.find((r) => Math.abs(r.x - x) < (r.w + w) / 2 + 4 && Math.abs(r.y - y) < (r.h + h) / 2 + 2);

@@ -97,13 +97,15 @@ module.exports = function () {
 
     const system = buildSystem({ grade: input.grade, style: input.style });
     const messages = [{ role: "user", content: buildUserMessage(input) }];
-    const scanner = createScanner({ noAsk: input.style === "lecture" });
+    const scanner = createScanner({ noAsk: input.style === "lecture" && !/\bquiz\b|give me a clue/i.test(input.learner) });
     let sent = 0, spoken = 0, tokens = 0, provider = null;
+    const told = []; // the beats so far, in case the writing breaks off and has to be carried on
 
     const onDelta = (text) => {
       for (const beat of scanner.push(text)) {
         sent++;
         spoken += (beat.say || beat.ask || "").length;
+        told.push(beat);
         write({ type: "beat", beat });
       }
       if (scanner.stopped) ctrl.abort(); // asked, or enough: stop the model writing
@@ -124,6 +126,27 @@ module.exports = function () {
         console.warn(`[whiteboard] ${p.name} failed:`, e?.status || "", e?.message || e);
         if (sent) break; // it had started talking: don't switch voices mid-turn
       }
+    }
+
+    /* BROKEN OFF: a model or a network that stops in the middle of a turn left the learner with half
+       a lesson and no word about it. The same teacher is asked to carry on from the next beat. */
+    for (let tries = 0; tries < 2 && sent && !closed && !scanner.stopped && (scanner.broken || (sent < 3 && input.style !== "lecture")); tries++) {
+      scanner.again();
+      const more = [...messages, { role: "assistant", content: told.map((b) => JSON.stringify(b)).join("\n") },
+        { role: "user", content: "Your writing broke off there. Carry on with the very next beat, in the same format, and finish the turn as you meant to. Do not repeat or greet." }];
+      const had = sent;
+      for (const p of PROVIDERS) {
+        if (closed || sent > had) break;
+        if (!p.has()) continue;
+        try {
+          const out = await p.run({ system, messages: more, maxTokens: 2000, temperature: 0.55, signal: ctrl.signal, onDelta });
+          tokens += out?.tokens || 0;
+        } catch (e) {
+          if (e?.name === "AbortError" || ctrl.signal.aborted) break;
+          console.warn(`[whiteboard] ${p.name} could not carry on:`, e?.status || "", e?.message || e);
+        }
+      }
+      if (sent === had) break;
     }
 
     if (!closed) {

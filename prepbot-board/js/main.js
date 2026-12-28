@@ -17,7 +17,9 @@ import { createToolDriver, TOOL_NAMES } from "./tools.js";
 import { mountTools, TOOL_IDS } from "/utils/components/workbook/toolbar.js";
 import { createScheduler } from "./scheduler.js";
 import { opening, settle } from "./opening.js";
-import { ICONS } from "./icons.js";
+import { ICONS, speedIcon } from "./icons.js";
+import { boardKeeper } from "./keep.js";
+import { talkingFace } from "/utils/components/talking-face.js";
 import { radialMenu } from "/utils/components/radial-menu.js";
 import { liveTurn } from "./turn.js";
 import { createListener } from "/utils/prepbot/listen.js";
@@ -71,7 +73,7 @@ async function ready() {
 const HAND_KEY = "pb-hand";
 const loadedHands = new Set();
 async function loadHand(key) {
-  const h = HANDS[key] || HANDS.trad;
+  const h = HANDS[key] || HANDS.print;
   if (!loadedHands.has(h.family)) {
     /* the stylesheet has to ARRIVE before the font can be asked for: until it
        has, fonts.load() finds no such face, resolves at once, and the words get
@@ -90,8 +92,8 @@ async function loadHand(key) {
   ]).catch(() => {});
   return h;
 }
-let handKey = "trad";
-try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAND_KEY) : "trad"; } catch {}
+let handKey = "print"; // plain letters, for a young reader anywhere; the joined hands are a choice
+try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAND_KEY) : "print"; } catch {}
 
 (async () => {
   const { gsap, auth } = await ready();
@@ -159,11 +161,13 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const models = modelLayer(document.querySelector(".pb-stage")); // the 3D viewer, one for the whole canvas
   /* how much of the top of the board the menu's round key takes: a drawing starts below it */
   const coverNow = () => 68 / (wrap.clientHeight || 1);
+  /* and how much of the bottom the teacher and the keys take: the writing stops above them */
+  const footNow = () => (innerWidth <= 640 ? 132 : 136) / (wrap.clientHeight || 1);
   let builtCover = 0;
   function build(replay = []) {
     builtAspect = aspectNow();
     builtCover = coverNow();
-    current = createBoard(svg, { gsap, canvas: makeCanvas(builtAspect, builtCover), onTap: (e) => onTap(e), onMore: (idea) => onMore(idea), picture: pictureService, designer, models });
+    current = createBoard(svg, { gsap, canvas: makeCanvas(builtAspect, builtCover, footNow()), onTap: (e) => onTap(e), onMore: (idea) => onMore(idea), picture: pictureService, designer, models });
     if (replay.length) current.restore(replay);
     window.__pbBoard = current;
   }
@@ -173,6 +177,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const toolRail = mountTools(document.body, { tools: ["calculator", "graph", "gm", "column", "longdiv", "barmodel", "note"], at: "left" });
   /* WHILE PREPBOT TEACHES the rail is out of the way (its tab brings it back); a new board puts it back */
   let railAway = false;
+  if (innerWidth <= 640) toolRail.slide(true, false); // on a phone it would lie over the writing: its tab brings it
   const hideRail = () => { if (!railShut()) { railAway = true; toolRail.slide(true, false); } };
   const showRail = () => { if (railAway) { railAway = false; if (railShut()) toolRail.slide(false, false); } };
   const railShut = () => toolRail.el.classList.contains("is-shut");
@@ -180,6 +185,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   let toolsAuto = false; // the rail was brought out by PrepBot (not the learner), so it goes away again
   const board = {
     /* a beat that puts up a TOOL: drawn and said first, then the tool is used (a sum worked on it) */
+    pause: (on) => current.pause(on),
     play: async (beat, s) => {
       const t0 = Date.now();
       await current.play(beat, s);
@@ -236,8 +242,20 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const isPremium = (id) => VOICES.find((v) => v.id === id)?.kind === "eleven";
   const premiumFirst = (list) => [...list.filter((v) => v.kind === "eleven"), ...list.filter((v) => v.kind !== "eleven")];
   try { const v = localStorage.getItem(VOICE_KEY); if (VOICES.some((x) => x.id === v)) voiceKey = v; } catch {}
+  const lookOf = () => VOICES.find((v) => v.id === voiceKey) || VOICES[0];
+  const seat = $("pb-teacher"), teacher = talkingFace(lookOf().look);
+  seat.append(teacher.el);
+  const showTeacher = () => { const v = lookOf(); teacher.set(v.look); seat.dataset.tip = `${v.name} is your teacher. Press to choose another`; };
+  showTeacher();
   const voice = createVoice({
     auth, muted: params.get("mute") === "1", voiceId: voiceKey,
+    /* the teacher's lips follow the sentence */
+    onSpeak: (clip) => {
+      teacher.speak({ text: clip.text, seconds: clip.length, marks: clip.marks, src: clip.src, time: clip.time });
+      clip.onword = (at) => teacher.heard(at);
+      seat.classList.add("is-talking");
+    },
+    onQuiet: () => { teacher.quiet(); seat.classList.remove("is-talking"); },
     /* Kokoro's twelve voices only when its host is up; otherwise the one standard free voice */
     onEngine: (engine, hf) => {
       const keep = (v) => v.kind === "eleven" || (v.kind === "local" && local.supported) || (v.kind === "hf" && hf) || v.kind === (engine === "kokoro" ? "kokoro" : "melo");
@@ -247,6 +265,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
       }
       voicePick?.setVoices(premiumFirst(VOICES.filter(keep)));
       voicePick?.set(voiceKey);
+      showTeacher();
     },
   });
   /* the voices as faces (utils/components/voice-avatars.js): the names only in the tooltips */
@@ -259,6 +278,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
       /* the admin's board always opens in an ElevenLabs voice: a free one is for this visit only */
       if (!isAdmin() || isPremium(id)) try { localStorage.setItem(VOICE_KEY, voiceKey); } catch {}
       voice.setVoice(voiceKey);
+      showTeacher();
       if (voiceKey.startsWith("local:")) getLocalVoice();
     },
   });
@@ -268,10 +288,10 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const ring = radialMenu($("pb-ring"), {
     label: "Menu",
     groups: [
-      { label: "Board", icon: ICONS.g_board, items: ["pb-back", "pb-new", "pb-upload", "pb-toolsbtn"].map($) },
+      { label: "Board", icon: ICONS.g_board, items: ["pb-back", "pb-new", "pb-boards", "pb-upload", "pb-toolsbtn"].map($) },
       { label: "How PrepBot teaches", icon: ICONS.g_teach, items: [...document.querySelectorAll(".pb-style__btn")] },
       { label: "Look around", icon: ICONS.g_view, items: ["pb-prev", "pb-next", "pb-overview", "pb-keys"].map($) },
-      { label: "Voice and handwriting", icon: ICONS.g_voice, items: [voicePick.key, $("pb-handkey")] },
+      { label: "Voice and handwriting", icon: ICONS.g_voice, items: [voicePick.key, $("pb-speed"), $("pb-words"), $("pb-handkey")] },
     ],
   });
   voicePick.key.addEventListener("click", () => ring.close()); // its faces have opened over the ring
@@ -282,7 +302,20 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     voiceKey = ALICE;
     voice.setVoice(voiceKey);
     voicePick.set(voiceKey);
+    showTeacher();
   });
+  seat.addEventListener("click", () => setTimeout(() => voicePick.open(), 0));
+  /* how fast it talks: each press is the next speed, kept for next time */
+  const SPEEDS = [0.75, 1, 1.25, 1.5, 2], speedKey = $("pb-speed");
+  function setSpeed(r) {
+    voice.setRate(r);
+    speedKey.innerHTML = speedIcon(r);
+    speedKey.dataset.tip = `Speed: ${r === 1 ? "usual" : `${r} times`}`;
+    speedKey.setAttribute("aria-label", speedKey.dataset.tip);
+    try { localStorage.setItem("pb-speed", r); } catch {}
+  }
+  { let r = 1; try { r = Number(localStorage.getItem("pb-speed")); } catch {} setSpeed(SPEEDS.includes(r) ? r : 1); }
+  speedKey.addEventListener("click", () => setSpeed(SPEEDS[(SPEEDS.indexOf(voice.rate) + 1) % SPEEDS.length]));
   if (params.get("mute") !== "1") setTimeout(() => voice.wake(), 400);
   /* PrepBot working a sum on a tool talks in the lesson's voice, a sentence at a time */
   tools = createToolDriver({
@@ -314,14 +347,36 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const lesson = { topic: "", grade: Math.min(12, Math.max(1, Number(params.get("grade")) || 8)), transcript: [] }; // transcript: [{ role: "tutor"|"learner", text }]
   let streamCtrl = null;
 
+  /* PrepBot has stopped talking: the board is kept, and only NOW are there things to press */
+  let nextPills = null;
+  function rested(state) {
+    stillAt = Date.now();
+    document.body.dataset.state = state;
+    teacher.look("you");
+    keepBoard();
+    if (style === "lecture" && state === "idle" && !lesson.ended) return; // it goes straight on
+    if (state === "asking") setPills(["I'm lost", "Give me a clue", ...(nextPills || [])].slice(0, 5));
+    else setPills(lesson.ended ? ["Sum it up", "Quiz me", ...(nextPills || [])].slice(0, 5) : ["More detail", ...(nextPills || defaultPills())].slice(0, 6));
+  }
+  /* boards kept on this device (keep.js) */
+  const keeper = boardKeeper(() => auth?.currentUser?.uid || "");
+  function keepBoard() {
+    if (params.get("fixture") || !lesson.topic) return;
+    lesson.id ||= Date.now().toString(36);
+    const { spoken } = scheduler.record(), now = spoken.map((b) => b.say || "").join(" ");
+    try { keeper.save({ id: lesson.id, topic: lesson.topic, pages: board.pages(), transcript: lesson.recorded || !now ? lesson.transcript : [...lesson.transcript, { role: "tutor", text: now }] }); } catch (e) { console.warn("[board] not kept", e); }
+  }
+
   const scheduler = createScheduler({
     board,
     voice,
-    onBeat: (beat) => { heardSaid(beat.say || beat.ask); showSay(beat.say, false); if (status.textContent && !lesson.hold) status.textContent = ""; },
-    onAsk: () => { stillAt = Date.now(); document.body.dataset.state = "asking"; showSay("Your turn: answer with the mic, or raise your hand to type."); },
+    onBeat: (beat) => {
+      /* a teacher looks at the board to draw, and at you to ask */
+      teacher.look(beat.ask || !(beat.do || []).some((o) => o.op !== "suggest") ? "you" : "board"); heardSaid(beat.say || beat.ask); showSay(beat.say, false); if (status.textContent && !lesson.hold) status.textContent = ""; },
+    onAsk: () => { rested("asking"); showSay("Your turn: answer with the mic, or type it."); },
     /* a lecture carries on by itself; checking in waits for the learner */
-    onIdle: () => { stillAt = Date.now(); document.body.dataset.state = "idle"; if (style === "lecture") carryOn(); },
-    onEnd: () => { stillAt = Date.now(); document.body.dataset.state = "idle"; lesson.ended = true; showSay("That's the lesson. Ask anything you want to go over again."); },
+    onIdle: () => { rested("idle"); if (style === "lecture") carryOn(); },
+    onEnd: () => { lesson.ended = true; rested("idle"); showSay("That's the lesson. Ask anything you want to go over again."); },
   });
 
   /* what was said, into the lesson's transcript (only what the learner heard) */
@@ -348,7 +403,8 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     lesson.recorded = true;
     document.body.dataset.state = "listening";
     lesson.hold = true;
-    showSay(style === "lecture" ? "Paused. Talk, raise your hand to type, or tap the board to carry on." : "Go on, I'm listening.");
+    teacher.look("you");
+    showSay(style === "lecture" ? "Paused. Talk or type, or tap the board to carry on." : "Go on, I'm listening.");
   }
 
   /** One turn: beats from `source` (an async iterator of raw beat objects). */
@@ -361,6 +417,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     sendBtn.classList.toggle("is-busy", on);
     sendBtn.setAttribute("aria-busy", String(on));
     if (on) {
+      teacher.look("board");
       status.innerHTML = `${label}<span class="pb-dots" aria-hidden="true"><i></i><i></i><i></i></span>`;
       current.think?.(true);
     } else {
@@ -377,6 +434,9 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     const turn = scheduler.begin();
     lesson.recorded = false;
     document.body.dataset.state = "talking";
+    showPause();
+    setPills([]);
+    nextPills = null;
     thinking(true, label);
     let first = true;
     try {
@@ -384,7 +444,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
         if (turn !== scheduler.turn) return;
         const beat = cleanBeat(raw);
         const sug = beat?.do?.find((o) => o.op === "suggest");
-        if (sug) setPills(sug.pills);
+        if (sug) nextPills = sug.pills; // shown when it has finished talking
         if (beat) {
           ensureModels(beat.do); // a 3D model starts loading while the sentence before it is said
           for (const b of first ? opened(beat) : [settle(beat, lesson)]) scheduler.push(b, turn);
@@ -392,7 +452,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
         }
       }
     } catch (e) {
-      if (e?.name !== "AbortError") { console.warn("[board] turn failed", e); thinking(false); showSay("Sorry, I lost my place. Ask me again?"); }
+      if (e?.name !== "AbortError") { console.warn("[board] turn failed", e); thinking(false); document.body.dataset.state = "idle"; showSay("Sorry, I lost my place. Ask me again?"); }
     } finally {
       if (first && turn === scheduler.turn) thinking(false);
       scheduler.done(turn);
@@ -473,7 +533,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const HINT = "[hint please]";
   const PLACEHOLDER = {
     check: "Ask anything, or cut in while PrepBot talks…",
-    lecture: "Ask anything, or raise your hand to ask…",
+    lecture: "Ask anything…",
     homework: "Type your homework problem, then each step you try…",
   };
   const styleBtns = [...document.querySelectorAll(".pb-style__btn")];
@@ -510,9 +570,9 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const raise = $("pb-raise");
   const form = $("pb-ask");
   function setRaise(up) {
-    raise.innerHTML = ICONS[up ? (style === "lecture" ? "play" : "hand") : "hand"];
-    raise.dataset.tip = up ? (style === "lecture" ? "Lower your hand and carry on" : "Lower your hand") : "Raise your hand to type a question";
-    raise.setAttribute("aria-label", up ? "Lower your hand" : "Raise your hand");
+    raise.innerHTML = ICONS[up && style === "lecture" ? "play" : "keys"];
+    raise.dataset.tip = up ? (style === "lecture" ? "Carry on with the lesson" : "Close the typing box") : "Type your question";
+    raise.setAttribute("aria-label", up ? "Close the typing box" : "Type your question");
     raise.classList.toggle("is-up", up);
     raise.setAttribute("aria-pressed", String(up));
     form.hidden = !up;
@@ -523,7 +583,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     cutIn();
     lesson.hold = true;
     setRaise(true);
-    showSay(style === "lecture" ? "Hand up. Type your question, or lower your hand to carry on." : "Hand up. Type your question.");
+    showSay(style === "lecture" ? "Type your question, or press the green key to carry on." : "Type your question.");
   }
   raise.addEventListener("click", () => {
     if (lesson.hold || !form.hidden) {
@@ -542,6 +602,18 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     if ("+=-_0".includes(e.key) && form.hidden) return; // the canvas's own keys: zoom, and back to PrepBot
     if (form.hidden) { handUp(); input.value = e.key; e.preventDefault(); }
   });
+  /* pause where it is, and skip to the next sentence */
+  const pauseKey = $("pb-pause");
+  function showPause() {
+    const off = scheduler.paused;
+    pauseKey.innerHTML = ICONS[off ? "play" : "pause"];
+    pauseKey.dataset.tip = off ? "Carry on (Alt+P)" : "Pause (Alt+P)";
+    pauseKey.setAttribute("aria-label", off ? "Carry on" : "Pause");
+    teacher.hold(off);
+  }
+  pauseKey.addEventListener("click", () => { scheduler.pause(!scheduler.paused); showPause(); showSay(scheduler.paused ? "Paused." : ""); });
+  $("pb-skip").addEventListener("click", () => { scheduler.skip(); showPause(); });
+
   $("pb-ask").addEventListener("submit", (e) => {
     e.preventDefault();
     const text = input.value.trim();
@@ -614,6 +686,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     onText: (t) => {
       if (speaking() && isEchoNow(t)) return;
       status.textContent = `“${t}”`;
+      teacher.listen(true);
       /* the learner is talking: PrepBot stops at once (two words, so a cough does not) */
       if (speaking() && words(t).length >= 2) cutIn();
     },
@@ -629,6 +702,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
       }
     },
     onFinal: (t) => {
+      teacher.listen(false);
       const was = pushToTalk;
       pushToTalk = false;
       if (t && !(speaking() ? isEchoNow(t) : echoing() && isEcho(t))) { failures = 0; ask(ownWords(t)); return; }
@@ -705,7 +779,12 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const MATHS = /\d|equation|fraction|ratio|percent|algebra|area|angle|sum|divide|multipl|solve|graph|shape|number/i;
   const ASK_FOR = {
     "simpler": "Explain that again more simply, please.",
-    "quiz me": "Ask me a question to check I understood.",
+    "quiz me": "Quiz me: ask me one question to check I understood. Do not tell me the answer.",
+    "go on from here": "Go on with the lesson from here, please.",
+    "more detail": "Tell me more about that, in more detail, please.",
+    "i'm lost": "I'm lost. Go back to the part before this and explain it more simply, please.",
+    "give me a clue": "Give me a clue for your question, but not the answer.",
+    "sum it up": "Sum it all up in a few plain sentences, please.",
     "step by step": "Go through it again step by step, slower.",
     "worked example": "Show me a worked example of it.",
     "real-life example": "Give me a real-life example of it.",
@@ -715,17 +794,27 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     const pills = (list || []).slice(0, 6);
     pillsBox.innerHTML = pills.map((p) => `<button type="button" class="pp-pill pb-pill">${p.replace(/[<>&"]/g, "")}</button>`).join("");
     pillsBox.hidden = !pills.length;
+    pillsBox.scrollLeft = 0;
+  }
+  /* a blank board: things to try, a different few each time, and the last board to go on with */
+  const TRY = ["How does the heart pump blood?", "Why does the Moon change shape?", "How do I add fractions?", "Teach me photosynthesis", "How is a titration done?", "What makes a rainbow?", "Solve 3x + 5 = 20 with me", "How does a volcano erupt?", "What is a metaphor?", "Why do we have seasons?", "How do I find the area of a circle?", "How does electricity flow?"];
+  const GO_ON = "Go on with: ";
+  function starters() {
+    if (lesson.topic || scheduler.busy) return;
+    const last = keeper.list()[0], few = TRY.map((t) => [Math.random(), t]).sort((a, b) => a[0] - b[0]).slice(0, innerWidth <= 640 ? 3 : 4).map((x) => x[1]);
+    setPills([...(last ? [GO_ON + last.topic.slice(0, 40)] : []), ...few]);
+    form.hidden = false;
+    showSay("Ask PrepBot anything: type it, tap the mic and talk, or try one of these.");
   }
   const defaultPills = () => (MATHS.test(lesson.topic || "") ? ["Bar model", "Number line", "Step by step", "Worked example", "Simpler"] : ["Diagram", "Real-life example", "Analogy", "Step by step", "Simpler", "Quiz me"]);
   pillsBox.addEventListener("click", (e) => {
     const b = e.target.closest(".pb-pill");
     if (!b) return;
     const label = b.textContent.trim();
+    if (label.startsWith(GO_ON)) { openKept(keeper.list()[0]); return; }
+    if (!lesson.topic) { ask(label); return; }
     ask(ASK_FOR[label.toLowerCase()] || `Explain it again using a ${label.toLowerCase()}, please.`);
   });
-  /* the turn is over and PrepBot did not suggest any: the usual ones for the subject */
-  const afterTurn = () => { if (lesson.topic && pillsBox.hidden) setPills(defaultPills()); };
-  setInterval(() => { if (!scheduler.busy && document.body.dataset.state !== "talking") afterTurn(); }, 1200);
   onMore = (idea) => {
     const what = idea.title ? ` ("${idea.title}")` : "";
     ask(`Explain part ${idea.n}${what} more, in more detail and in a different way.`);
@@ -832,6 +921,8 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   $("pb-doc-x").addEventListener("click", () => { lesson.material = ""; lesson.materialName = ""; showDoc(); showSay("Okay, I've put the document away.", true); });
 
   $("pb-new").addEventListener("click", () => {
+    keepBoard();
+    lesson.id = "";
     lesson.material = ""; lesson.materialName = ""; showDoc(); setPills([]); tools?.closeAll();
     if (scheduler.busy) scheduler.interrupt();
     board.reset();
@@ -845,7 +936,20 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     setRaise(false);
     showSay("");
     document.body.dataset.state = "idle";
+    starters();
   });
+
+  /* a kept board, drawn back as it was, with what was said: the lesson can go on */
+  function openKept(b) {
+    if (!b) return;
+    $("pb-new").click();
+    setPills([]);
+    lesson.id = b.id; lesson.topic = b.topic; lesson.transcript = (b.transcript || []).slice();
+    build(b.pages);
+    form.hidden = true;
+    setPills(["Go on from here", "Sum it up", "Quiz me", "Simpler"]);
+    showSay("Here is your board. Ask to go on, or type a question.");
+  }
 
   /* the whole canvas at once, or back to where PrepBot is working */
   const seeAll = $("pb-overview");
@@ -887,7 +991,11 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const SHORTCUTS = [
     { keys: "Space (hold)", what: "Talk while held, let go to send" },
     { code: "KeyM", keys: "Alt+M", what: "Mic on or off", run: () => { if (!ear.supported) return; setOpen(!micOpen); showSay(micOpen ? "The mic is on. Just talk, and pause when you're done." : "Mic off.", true); } },
-    { code: "KeyH", keys: "Alt+H", what: "Raise or lower your hand (type a question)", run: click("pb-raise") },
+    { code: "KeyH", keys: "Alt+H", what: "Type a question, or close the typing box", run: click("pb-raise") },
+    { code: "KeyP", keys: "Alt+P", what: "Pause, or carry on", run: () => { if (document.body.dataset.state === "talking") pauseKey.click(); } },
+    { code: "KeyS", keys: "Alt+S", what: "On to the next sentence", run: click("pb-skip") },
+    { code: "KeyY", keys: "Alt+Y", what: "My boards", run: click("pb-boards") },
+    { code: "KeyR", keys: "Alt+R", what: "Read what PrepBot said", run: click("pb-words") },
     { code: "KeyK", keys: "Alt+K", what: "A hint (homework)", run: () => { if (style === "homework") $("pb-hint").click(); } },
     { code: "Digit1", keys: "Alt+1", what: "Teaching: checks in", run: () => document.querySelector('.pb-style__btn[data-style="check"]')?.click() },
     { code: "Digit2", keys: "Alt+2", what: "Teaching: lecture", run: () => document.querySelector('.pb-style__btn[data-style="lecture"]')?.click() },
@@ -905,7 +1013,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     { code: "KeyT", keys: "Alt+T", what: "Hide or show the tools", run: click("pb-toolsbtn") },
     { code: "KeyB", keys: "Alt+B", what: "Open the menu", run: () => { ring.open(); $("pb-ring").querySelector(".pp-ring__group")?.focus(); } },
     { keys: "?", what: "This list" },
-    { keys: "Esc", what: "Close this list, lower your hand, or stop PrepBot" },
+    { keys: "Esc", what: "Close this list, close the typing box, or stop PrepBot" },
   ];
   /* the list itself: the site's receipt */
   const keysBtn = $("pb-keys");
@@ -919,8 +1027,42 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const showKeys = (on) => { keysPanel.hidden = !on; keysBtn.setAttribute("aria-expanded", String(on)); };
   keysBtn.addEventListener("click", () => showKeys(keysPanel.hidden));
   document.addEventListener("pointerdown", (e) => { if (!keysPanel.hidden && !keysPanel.contains(e.target) && e.target !== keysBtn && !keysBtn.contains(e.target)) showKeys(false); });
+  /* two more receipts: my boards, and what PrepBot said (to read, in larger letters) */
+  const esc = (t) => String(t || "").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+  function receipt(key, title, fill) {
+    const el = document.createElement("div");
+    el.className = "pb-keys pp-receipt"; el.hidden = true;
+    el.setAttribute("role", "dialog"); el.setAttribute("aria-label", title);
+    el.innerHTML = `<div class="pp-receipt__paper pb-keys__paper"><p class="pb-keys__title">${title}</p><div class="pb-keys__list" tabindex="0"></div></div>`;
+    document.body.appendChild(el);
+    const list = el.querySelector(".pb-keys__list");
+    const show = (on) => { if (on) fill(list); el.hidden = !on; key.setAttribute("aria-expanded", String(on)); };
+    key.addEventListener("click", () => setTimeout(() => show(el.hidden), 0));
+    document.addEventListener("pointerdown", (e) => { if (!el.hidden && !el.contains(e.target) && !key.contains(e.target)) show(false); });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !el.hidden) { e.stopImmediatePropagation(); show(false); } }, true);
+    return { el, list, show, again: () => fill(list) };
+  }
+  const boardsList = receipt($("pb-boards"), "My boards", (list) => {
+    const kept = keeper.list();
+    list.innerHTML = kept.map((b) => `<div class="pb-list__row" data-id="${esc(b.id)}"><button type="button" class="pb-list__open pp-plain">${esc(b.topic)}<small>${new Date(b.at).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</small></button><button type="button" class="pb-list__x pp-plain" aria-label="Throw this board away" data-tip="Throw this board away">&times;</button></div>`).join("")
+      || `<p class="pb-said">Your boards are kept here, on this device, when a lesson has begun.</p>`;
+  });
+  boardsList.list.addEventListener("click", (e) => {
+    const id = e.target.closest(".pb-list__row")?.dataset.id;
+    if (!id) return;
+    if (e.target.closest(".pb-list__x")) { keeper.drop(id); boardsList.again(); return; }
+    boardsList.show(false);
+    openKept(keeper.list().find((b) => b.id === id));
+  });
+  receipt($("pb-words"), "What PrepBot said", (list) => {
+    const { spoken, partial } = scheduler.record(), now = lesson.recorded ? "" : [...spoken, partial].filter(Boolean).map((b) => b.say || "").join(" ");
+    const rows = [...lesson.transcript, ...(now ? [{ role: "tutor", text: now }] : [])];
+    list.innerHTML = rows.map((t) => `<p class="pb-said${t.role === "learner" ? " is-you" : ""}"><b>${t.role === "learner" ? "You" : "PrepBot"}:</b> ${esc(t.text.replace(/\[cut in during: "(.*?)"\]/g, "$1"))}</p>`).join("") || `<p class="pb-said">Nothing yet. Ask PrepBot something.</p>`;
+    list.scrollTop = list.scrollHeight;
+  });
+
   /* the keys named in each tooltip */
-  const tipKey = { "pb-mic": "Alt+M", "pb-raise": "Alt+H", "pb-hint": "Alt+K", "pb-upload": "Alt+U", "pb-new": "Alt+N", "pb-overview": "Alt+O", "pb-prev": "←", "pb-next": "→", "pb-toolsbtn": "Alt+T", "pb-handkey": "Alt+W" };
+  const tipKey = { "pb-skip": "Alt+S", "pb-boards": "Alt+Y", "pb-words": "Alt+R", "pb-mic": "Alt+M", "pb-raise": "Alt+H", "pb-hint": "Alt+K", "pb-upload": "Alt+U", "pb-new": "Alt+N", "pb-overview": "Alt+O", "pb-prev": "←", "pb-next": "→", "pb-toolsbtn": "Alt+T", "pb-handkey": "Alt+W" };
   for (const [id, k] of Object.entries(tipKey)) { const n = $(id); if (n?.dataset.tip) n.dataset.tip += ` (${k})`; }
   document.querySelectorAll(".pb-style__btn").forEach((b, i) => { b.dataset.tip += ` (Alt+${i + 1})`; });
   document.addEventListener("keydown", (e) => {
@@ -941,7 +1083,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     if (e.key === "?" && !typing) { e.preventDefault(); e.stopImmediatePropagation(); showKeys(keysPanel.hidden); }
   }, true);
 
-  window.__pb = { board, scheduler, voice, lesson, cutIn, redraw }; // for tests
+  window.__pb = { board, scheduler, voice, lesson, cutIn, redraw, teacher, ask, keeper }; // for tests
 
   /* opened from a side rail or PrepBot's chat: a frame inside another page */
   if (params.get("embed") === "1") document.body.classList.add("pb-embed");
@@ -979,6 +1121,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     openMicForLesson();
     runTurn(liveBeats(asked));
   } else {
-    showSay("Tap the mic and ask PrepBot anything, or raise your hand to type.");
+    await Promise.race([whoIsHere, new Promise((r) => setTimeout(r, 2500))]); // whose boards are kept here
+    starters();
   }
 })();

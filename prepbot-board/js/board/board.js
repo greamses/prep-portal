@@ -24,7 +24,7 @@ import { createLayout } from "./layout.js";
 import { cleanOp, boardSummary } from "../protocol/ops.js";
 import { el, buildWrite, buildGraph, buildPlot, buildPoint, buildArrow, buildMark, buildShape, buildHighlight, buildDiagram, buildLabel, buildPart, buildEmphasis, buildObject, buildMove, buildSticky, buildBars, buildBrace, buildSketch, buildPicture, buildModel3d, gridMapper, createPen, setPen } from "./render.js";
 import { ensureDiagrams, loadedDiagram, findPart, stepDiagram, needsLoad } from "./diagrams.js";
-import { objectNamed } from "./objects.js";
+import { objectNamed, LIQUIDS } from "./objects.js";
 import { partsOf } from "./parts.js";
 import { ensureModels, isModel, modelFor } from "./model3d.js";
 
@@ -43,7 +43,7 @@ const FOLLOW_AFTER_MS = 6000;  // a learner who looked away is brought back afte
 /* pictures already made this visit, so a redraw (resize, a new hand) needs no new one */
 const pictureCache = new Map(); // prompt → Promise<{ src, w, h, spots }>
 
-export function createBoard(svg, { gsap, orient = "landscape", canvas = null, onTap = null, onMore = null, picture = null, models = null, designer = null, autoCam = true } = {}) {
+export function createBoard(svg, { gsap, orient = "landscape", canvas = null, onTap = null, onMore = null, picture = null, models = null, designer = null, autoCam = false } = {}) {
   const shape = canvas || orient;
   let layout = createLayout(shape);   // the LIVE section's layout (each section has its own)
   const C = layout.canvas;
@@ -245,8 +245,17 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
   /* ── building ops ──────────────────────────────────────────────────────── */
   function nextSection(animated = true) {
     addSection();
-    if (animated && following) focusLive(0.9);
+    if (animated && following) focusLive(0.6);
     else if (!animated) { if (following) focusLive(0); }
+  }
+
+  /* take a thing and the marks on it off this section: their nodes, to be faded out */
+  function rubOut(id) {
+    const off = cur.ops.filter((o) => o.id === id || o.target === id).map((o) => o.id);
+    cur.ops = cur.ops.filter((o) => !off.includes(o.id));
+    const nodes = off.map((k) => items.get(k)?.node).filter(Boolean);
+    off.forEach((k) => items.delete(k));
+    return nodes;
   }
 
   /* Build one op in the live section; returns the built thing or null (skipped). */
@@ -258,12 +267,12 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
         if (cur.ops.length || cur !== sections[sections.length - 1]) {
           if (cur !== sections[sections.length - 1]) enter(sections[sections.length - 1]);
           if (cur.ops.length) nextSection(animated);
-          else if (animated && following) focusLive(0.9);
+          else if (animated && following) focusLive(0.6);
         }
         return null;
       case "look": {
         const s = sections[op.section - 1];
-        if (s && s !== cur) { enter(s); if (animated) focusLive(0.9); else focusLive(0); }
+        if (s && s !== cur) { enter(s); if (animated) focusLive(0.6); else focusLive(0); }
         return null;
       }
       case "write": {
@@ -305,6 +314,39 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       case "arrow": {
         const g = op.on === "grid" ? null : items.get(op.on);
         return buildArrow(op, page, g?.mapper || gridMapper(layout.canvas.figure));
+      }
+      /* rubbed out, with every mark that was on it */
+      case "erase": {
+        const t = items.get(op.target);
+        if (!t?.node) return null;
+        const gone = rubOut(op.target);
+        return { node: t.node, box: t.box, weight: 0.5, passing: true, draw: (tl, at) => tl.to(gone, { opacity: 0, duration: 0.45, onComplete: () => gone.forEach((n) => n.remove()) }, at), instant: () => gone.forEach((n) => n.remove()) };
+      }
+      /* put right in its own place: the wrong words do not stay on the board */
+      case "fix": {
+        const t = items.get(op.target), i = cur.ops.findIndex((o) => o.id === op.target && o.op === "write");
+        if (!t?.box || i < 0) return null;
+        const next = { ...cur.ops[i], text: op.text }, M = layout.canvas.main;
+        let w = buildWrite(next, page, measure, layout, { x: t.box.x, y: t.box.y, maxW: Math.max(t.box.w, M.x + M.w - t.box.x) });
+        if (w.box.h > t.box.h * 1.4) { // it needs more lines than the old one had: written below instead
+          w.node.remove();
+          w = buildWrite(next, page, measure, layout);
+          if (w.turn) { w.cleanup(); return null; }
+        }
+        const gone = rubOut(op.target);
+        cur.ops.splice(Math.min(i, cur.ops.length), 0, next);
+        const draw = w.draw.bind(w), show = w.instant?.bind(w);
+        return Object.assign(w, {
+          kept: true, weight: w.weight + 0.4,
+          draw(tl, at, dur) { tl.to(gone, { opacity: 0, duration: 0.35, onComplete: () => gone.forEach((n) => n.remove()) }, at); draw(tl, at + 0.4, Math.max(0.3, dur - 0.4)); },
+          instant() { gone.forEach((n) => n.remove()); show?.(); },
+        });
+      }
+      case "liquid": {
+        const t = items.get(op.on), fills = [...(t?.node?.querySelectorAll("[data-liquid]") || [])];
+        if (!fills.length) return null;
+        const to = LIQUIDS[op.color];
+        return { node: el("g", {}, page), box: t.box, weight: 1.2, draw: (tl, at, dur) => tl.to(fills, { attr: { fill: to }, duration: Math.min(2, Math.max(0.8, dur)) }, at), instant: () => fills.forEach((n) => n.setAttribute("fill", to)) };
       }
       case "underline":
       case "circle": {
@@ -794,7 +836,8 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       let b = null;
       try { b = build(op, animated); } catch (e) { console.warn("[board] op skipped", op, e); b = null; }
       if (op.op === "clear" || op.op === "look" || !b) continue;
-      cur.ops.push(b.opUsed || op);
+      if (b.passing) { built.push(b); continue; }
+      if (!b.kept) cur.ops.push(b.opUsed || op);
       if (!b.grown) items.set(op.id, b); // a model that grew is still the same one
       built.push(b);
     }
@@ -877,9 +920,12 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
 
     /** Jump whatever is being drawn to its end — the board stays as said. */
     finishNow() {
-      if (tl) { const t = tl; tl = null; t.progress(1); }
+      if (tl) { const t = tl; tl = null; t.paused(false); t.progress(1); }
       pen.rest(0.2);
     },
+
+    /** Stop the pencil in the middle of a stroke, and let it go on. */
+    pause(on) { tl?.paused(!!on); },
 
     /** See every section at once. */
     overview() { viewAll(); },

@@ -20,7 +20,8 @@
    every field properly before it draws anything.
    ========================================================================== */
 
-const OPS = new Set(["write", "graph", "plot", "point", "arrow", "underline", "circle", "highlight", "shape", "clear", "look", "diagram", "label", "part", "object", "move", "sticky", "bars", "brace", "suggest", "tool", "sketch", "picture", "model", "build", "view"]);
+/* the same names as prepbot-board/js/protocol/ops.js (scripts/check-whiteboard.mjs compares them) */
+const OPS = new Set(["write", "graph", "plot", "point", "arrow", "underline", "circle", "highlight", "shape", "clear", "look", "diagram", "label", "part", "object", "move", "sticky", "bars", "brace", "suggest", "tool", "sketch", "picture", "model", "build", "view", "show", "fix", "erase", "liquid"]);
 const MAX_BEATS = 18;
 const PROSE_AFTER = 400;
 
@@ -83,6 +84,8 @@ function createScanner({ maxBeats = MAX_BEATS, proseAfter = PROSE_AFTER, noAsk =
     if (stopped || !beat) return;
     /* a lecture never waits: a question the model asks anyway is just said */
     if (noAsk && beat.ask) { beat.say = beat.ask; delete beat.ask; }
+    /* a question does not show its own answer: the glass keeps its colour until the learner has said */
+    if (beat.ask) beat.do = beat.do.filter((o) => o.op !== "liquid");
     out.push(beat);
     emitted++;
     if (beat.ask || beat.end || emitted >= maxBeats) stopped = true;
@@ -177,6 +180,10 @@ function createScanner({ maxBeats = MAX_BEATS, proseAfter = PROSE_AFTER, noAsk =
       }
       return out;
     },
+    /** The writing broke off inside a beat? (Asked before end().) */
+    get broken() { return !stopped && !prose && start >= 0; },
+    /** Forget the half beat: the writing goes on in a new stream. */
+    again() { buf = ""; pos = 0; start = -1; depth = 0; inStr = esc = false; },
     get stopped() { return stopped; },
     get count() { return emitted; },
     stats,
