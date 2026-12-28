@@ -2,7 +2,7 @@ import { isCut, camera, project } from "./model.js";
 import { back, between, facing, roomCamera, step as walkOn, through, trip, wayIn, within } from "./room.js";
 import { labelLayer } from "./labels.js";
 import { pick } from "./pick.js";
-import { ICON } from "../graph-panel.js";
+import { VIEW as ICON } from "./icons.js";
 import { setTip } from "/utils/components/tooltip.js";
 
 const nice = (span) => {

@@ -37,26 +37,28 @@ export const SIZES = {
  * it edge to edge (a panel, a phone, a wide screen) instead of sitting in it
  * letterboxed. The height (landscape) or width (portrait) stays 900 units, so
  * writing is the same size everywhere; the other side grows with the space.
+ * `cover`: how much of the top (of the height, 0 to 1) the ribbon of tools hides.
  */
-export function makeCanvas(aspect = 16 / 9) {
+export function makeCanvas(aspect = 16 / 9, cover = 0) {
   const a = Number.isFinite(aspect) && aspect > 0 ? aspect : 16 / 9;
   if (a >= 1.05) {
     const h = 900;
     const w = Math.round(Math.min(2400, Math.max(1000, h * a)));
     /* the ribbon sits along the top and the status line at the bottom: the
        writing starts below the ribbon and stops above the status line */
-    const s = Math.round(Math.min(h - 260, w * 0.4));
-    const figure = { x: w - s - 60, y: 130, w: s, h: s };
+    const top = Math.round(Math.max(120, Math.min(0.28, cover) * h + 14));
+    const s = Math.round(Math.min(h - 140 - top, w * 0.4));
+    const figure = { x: w - s - 60, y: top + 10, w: s, h: s };
     /* the writing starts clear of the tools rail down the left edge */
-    return { w, h, main: { x: 120, y: 120, w: figure.x - 120 - 50, h: 680 }, figure };
+    return { w, h, main: { x: 120, y: top, w: figure.x - 120 - 50, h: 800 - top }, figure };
   }
   const w = 900;
   const h = Math.round(Math.min(2400, Math.max(1000, w / a)));
   const s = Math.round(Math.min(600, h * 0.36));
   /* to the right, leaving room on the left for the names of its parts */
-  const figure = { x: w - s - 40, y: 230, w: s, h: s };
+  const figure = { x: w - s - 40, y: Math.round(Math.max(150, Math.min(0.28, cover) * h + 24)), w: s, h: s };
   const top = figure.y + s + 50;
-  return { w, h, figure, main: { x: 44, y: top, w: 900 - 44 - 36, h: h - top - 120 } };
+  return { w, h, figure, main: { x: 120, y: top, w: 900 - 120 - 36, h: h - top - 120 } };
 }
 
 /** The smallest a line may be shrunk to fit before it is broken instead. */

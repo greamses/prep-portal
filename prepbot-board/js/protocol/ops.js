@@ -18,6 +18,9 @@
    ========================================================================== */
 
 import { objectNamed } from "../board/objects.js";
+import { modelInWords, modelNamed, readyNamed } from "../board/model-names.js";
+import { cleanParts } from "../board/build3d.js";
+import { RECIPES } from "../board/recipes.js";
 
 export const TONES = ["ink", "blue", "red", "green", "orange", "yellow"];
 
@@ -212,7 +215,36 @@ const SPEC = {
     const prompt = str(o.prompt, 300);
     if (!prompt) return null;
     const labels = (Array.isArray(o.labels) ? o.labels : []).slice(0, 8).map((l) => str(l, 40)).filter(Boolean);
+    /* what the 3D library has is never painted a second time */
+    const model = modelInWords(prompt);
+    if (model) return { op: "model", id: idOf(o.id, "m"), name: model, title: "" };
     return { op: "picture", id: idOf(o.id, "pic"), prompt, labels };
+  },
+
+  /* A real 3D MODEL of the site's library, in the figure panel: turned, opened,
+     walked into; its parts are named with "label" like a diagram's. */
+  model(o) {
+    const name = modelNamed(str(o.name, 40));
+    if (name) return { op: "model", id: idOf(o.id, "m"), name, title: str(o.title, 40) };
+    const ready = readyNamed(str(o.name, 40)); // one of the ready builds
+    return ready ? { op: "build", id: idOf(o.id, "m"), title: RECIPES[ready].title, parts: cleanParts(RECIPES[ready].parts) } : null;
+  },
+
+  /* A 3D model PUT TOGETHER from clues (board/build3d.js), for what the library
+     has not got. One that the library has is taken from there. */
+  build(o) {
+    const have = modelInWords(str(o.title || o.name, 40));
+    if (have) return { op: "model", id: idOf(o.id, "m"), name: have, title: "" };
+    const parts = cleanParts(o.parts);
+    return parts.length ? { op: "build", id: idOf(o.id, "m"), title: str(o.title || o.name, 40), parts } : null;
+  },
+
+  /* What to do with a 3D model: walk in, open its cross section, let it run. */
+  view(o) {
+    const TO = ["whole", "inside", "open", "closed", "run", "still"];
+    const ALIAS = { in: "inside", enter: "inside", outside: "whole", out: "whole", cut: "open", "cross section": "open", close: "closed", play: "run", start: "run", stop: "still", pause: "still" };
+    const raw = str(o.to || o.do, 20).toLowerCase(), to = TO.includes(raw) ? raw : ALIAS[raw];
+    return to && typeof o.on === "string" ? { op: "view", id: idOf(o.id, "v"), on: o.on, to } : null;
   },
 
   /* A drawn diagram from the site's own library, in the figure panel. */
@@ -376,7 +408,9 @@ export function boardSummary(items, max = 40) {
     if (it.op === "graph") { out.x = it.x; out.y = it.y; }
     if (it.label && typeof it.label === "string") out.label = it.label;
     if (it.op === "diagram") { out.name = it.name; if (it.steps) out.steps = true; }
-    if (it.op === "object") out.name = it.name;
+    if (it.op === "object" || it.op === "model") out.name = it.name;
+    if (it.op === "build") { out.title = it.title; out.parts = [...new Set(it.parts.map((p) => p.name).filter(Boolean))]; }
+    if (it.op === "view") out.to = it.to;
     if (it.op === "bars") out.rows = it.rows.map((r) => `${r.name}:${r.units}${r.more ? "+" + r.more.w : ""}`);
     if (it.op === "brace") { out.side = it.side; if (it.text) out.text = it.text; }
     if (it.op === "move") { out.from = it.from; out.to = it.to; }

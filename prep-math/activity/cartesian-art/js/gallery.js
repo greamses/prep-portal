@@ -102,7 +102,7 @@ function saveCurrent() {
 const DRAFT = "ca-draft-v1";
 export function keepDraft() {
   try {
-    if ((!location.search || /^\?embed=/.test(location.search)) && !location.hash) {
+    if ((!location.search || /^\?(embed|model)=/.test(location.search)) && !location.hash) {
       const d = JSON.parse(localStorage.getItem(DRAFT) || "null");
       if (d && Array.isArray(d.shapes) && d.shapes.length && !allPoints().length) loadShape({ shapes: normalizeShapes(d), grid: d.grid || null });
     }

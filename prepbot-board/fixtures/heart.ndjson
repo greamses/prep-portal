@@ -1,0 +1,7 @@
+{"say":"Let's follow one drop of blood through the heart.","do":[{"op":"write","id":"t","text":"How the heart pumps blood","as":"title"},{"op":"model","id":"m1","name":"heart"}]}
+{"say":"It comes back from the body, dark and tired, through this wide pipe at the top.","do":[{"op":"label","on":"m1","part":"superior vena cava"},{"op":"write","id":"w1","text":"1. Body to right atrium"}]}
+{"say":"Now come inside with me, down through the tricuspid valve.","do":[{"op":"label","on":"m1","part":"tricuspid valve"},{"op":"write","id":"w2","text":"2. Tricuspid valve to right ventricle"}]}
+{"say":"Here is the whole of it again, and look how it beats.","do":[{"op":"view","on":"m1","to":"whole"},{"op":"view","on":"m1","to":"run"}]}
+{"say":"And what does the blood carry? Water, for a start, and this is one molecule of it.","do":[{"op":"clear"},{"op":"write","id":"t2","text":"Water, one molecule","as":"title"},{"op":"build","id":"m2","title":"Water molecule","parts":[{"name":"oxygen","form":"ball","at":[0,0,0],"size":1.5,"color":"red"},{"name":"hydrogen","form":"ball","at":[1.0,0,-0.78],"size":0.95,"color":"white"},{"form":"ball","at":[-1.0,0,-0.78],"size":0.95,"color":"white"}]}]}
+{"say":"The two hydrogens sit at an angle of about a hundred and four degrees.","do":[{"op":"label","on":"m2","part":"hydrogen"},{"op":"write","id":"w3","text":"Angle H-O-H: $104.5$ degrees"}]}
+{"ask":"Which side of the heart do you think sends blood to the lungs?","do":[]}

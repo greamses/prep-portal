@@ -361,7 +361,7 @@ write("sitemap.xml", sitemap);
   if (!re.test(src)) throw new Error("seo: index.html has no seo:explore markers");
   const L = ["        <!-- seo:explore -->", `        <nav class="footer-explore" aria-label="Everything on Prep Portal">`];
   for (const [key, sec] of Object.entries(SECTIONS)) {
-    const pages = PAGES.filter((p) => p.section === key);
+    const pages = PAGES.filter((p) => p.section === key && !p.offHome);
     if (!pages.length) continue;
     L.push(`          <div class="footer-explore-group">`);
     L.push(`            <h3>${esc(sec.name)}</h3>`);

@@ -9,6 +9,35 @@
    Pure: builds strings — node-testable.
    ========================================================================== */
 
+/* The library of 3D models (written by scripts/board-models.mjs). The system
+   prompt lists the names; the parts of the few that fit THIS lesson go with the
+   learner's message, so the prompt stays short however large the library is. */
+const MODELS = require("./board-models.json");
+const marks = (m) => [m.inside && "walk-in", m.opens && "opens"].filter(Boolean).join(", ");
+const LIBRARY = MODELS.filter((m) => !m.ready).map((m) => `${m.key}: ${m.title}${marks(m) ? ` (${marks(m)})` : ""}`).join("; ");
+
+/* words that lead to a model without being its name */
+const LEADS = {
+  heart: "blood circulation circulatory cardiac pulse valve atrium ventricle artery vein aorta", lungs: "breathing respiration respiratory trachea bronchus alveoli alveolus oxygen gas exchange inhale exhale diaphragm asthma",
+  gut: "digestion digestive digest stomach intestine oesophagus esophagus enzyme liver pancreas bile villi nutrient swallow", kidney: "excretion excretory urine urea nephron filtration dialysis osmoregulation ureter",
+  eye: "vision sight see retina cornea lens pupil iris myopia short-sighted", ear: "hearing hear sound cochlea eardrum balance", tooth: "teeth dental enamel decay cavity molar", cell: "cells animal organelle organelles mitochondria mitochondrion nucleus dna ribosome membrane eukaryotic",
+  plant: "photosynthesis chloroplast chlorophyll cellulose vacuole plant-cell cells organelle", earth: "mantle core crust tectonic plates layers magnetic geology", volcano: "volcanic eruption magma lava igneous", planets: "planet planets solar orbit sun moon mars jupiter saturn astronomy space gravity eclipse",
+  watch: "gear gears cog clockwork mechanism spring", ferris: "circular centripetal rotation wheel", cone: "cones volume slant", flower: "fibonacci golden spiral seeds", pineapple: "fibonacci spiral", shell: "logarithmic spiral mollusc", butterfly: "symmetry insect metamorphosis lepidoptera",
+  hibiscus: "pollination stamen anther petal sepal flower flowering reproduction", hummingbird: "pollination nectar", clownfish: "symbiosis mutualism anemone", chameleon: "camouflage reptile adaptation", zebra: "camouflage herbivore", lion: "carnivore predator food-chain", elephant: "herbivore largest mammal", giraffe: "adaptation herbivore", treefrog: "amphibian frog", whale: "mammal ocean", turtle: "reptile", balloon: "hot-air convection density upthrust", xylophone: "pitch frequency vibration", drum: "vibration", tops: "spin angular", crane: "birds beak", toucan: "beak", owl: "nocturnal",
+};
+const READY = MODELS.filter((m) => m.ready).map((m) => `${m.key}: ${m.title}`).join("; ");
+const words = (s) => new Set(String(s || "").toLowerCase().replace(/[^a-z0-9\- ]/g, " ").split(/\s+/).flatMap((w) => [w, w.replace(/s$/, ""), w.replace(/es$/, "")]).filter((w) => w.length > 2));
+/** The models that fit what is being talked about, the best first. */
+function modelsFor(text, up = [], most = 3) {
+  const said = words(text);
+  const worth = MODELS.map((m) => {
+    if (up.includes(m.key)) return [99, m];
+    const hits = (list, by) => [...words(list)].filter((w) => said.has(w)).length * by;
+    return [hits(`${m.key.length > 3 ? m.key : ""} ${m.title}`, 3) + hits(LEADS[m.key], 2) + hits(m.words, 1) + (said.has(m.key) ? 2 : 0), m];
+  });
+  return worth.filter(([n]) => n >= 2).sort((a, b) => b[0] - a[0]).slice(0, most).map(([, m]) => m);
+}
+
 const GRADE_VOICE = (g) =>
   g <= 3 ? "ages 6 to 8: very short sentences, one idea at a time, everyday words, lots of pictures, no algebra symbols unless the topic is about them"
     : g <= 6 ? "ages 9 to 11: short sentences, every science or maths word explained the moment it is used"
@@ -110,8 +139,24 @@ HOW TO DRAW — the ops you may put in "do" (use ONLY these, with these fields):
       polygon {points:[[x,y],...]}   curve {points:[[x,y],...]}  (a smooth line through the points: a leaf, a hill, a wave, a river)
       sector {at, r, from, to}   a slice of a disc, angles in degrees anticlockwise from 3 o'clock (pie charts, fractions, angles)
     "fill": a tone for a soft wash inside; "tone": the outline colour; "label": a word under it. Build a picture from several shapes over a few beats, each drawn while you talk about it: the Sun, the Earth and the Moon; a plant cell; a circuit; a triangle with its angles; half of a pizza.
+- {"op":"model","id":"m1","name":"heart"}
+    A REAL 3D MODEL from the site's library, in the right-hand panel: lifelike, turning under the learner's finger. THIS IS YOUR FIRST CHOICE whenever the lesson is about something the library has. Never draw, sketch, build or ask for a picture of a thing that is in the library. The library ("name" is the word before the colon):
+      ${LIBRARY}
+      Ready builds, put up the same way: ${READY}.
+    A name that is in neither list shows NOTHING, and nothing can then be labelled: for such a thing use "build".
+    Teach FROM the model: put it up in the first or second beat, then in every beat go to the part you are talking about with "label" (or open it, or walk in), and keep asking the learner to look at it. One model stays up for the whole idea; do not put up the same model again, go to its next part. When a lesson is about something general, use the model that SHOWS it: symmetry with the butterfly, camouflage with the chameleon, spirals and Fibonacci with the sunflower or the pineapple, gears with the watch, circular motion with the Ferris wheel, pollination with the hummingbird, volume with the cone, floating and hot air with the balloon, orbits with the planets, sound with the xylophone or the drum, adaptation with the giraffe, the zebra or the clownfish. But only when it truly explains the idea: a model that only decorates is wrong, and then you write, plot, use the bar model or build.
+- {"op":"label","on":"m1","part":"aorta"}
+    On a 3D model this TAKES THE LEARNER TO that part and names it: the model turns and comes closer, and for a part that is inside, the learner is carried in or the model opens by itself. Use the part names given under "3D MODELS FOR THIS LESSON". One per beat, while you talk about that part, in an order that makes a journey (the way the blood, the air, the food, the light or the sound travels).
+- {"op":"view","on":"m1","to":"inside"}
+    What else a 3D model can do: "inside" (walk in, for models marked walk-in), "open" / "closed" (the cross section, for models marked opens), "whole" (back to all of it), "run" / "still" (let it move: the heart beats, the planets go round). Begin with the whole, go in, and come back to the whole at the end.
+- {"op":"build","id":"m2","title":"Water molecule","parts":[{"name":"oxygen","form":"ball","at":[0,0,0],"size":1.4,"color":"red"},{"name":"hydrogen","form":"ball","at":[1.1,0,-0.8],"size":0.9,"color":"white"},{"form":"ball","at":[-1.1,0,-0.8],"size":0.9,"color":"white"}]}
+    For a solid thing the library does NOT have, BUILD a 3D model from clues: say what it is made of, and the board makes it, lights it and lets the learner turn it. x goes right, y goes AWAY from the learner, z goes UP; keep everything within about -4 to 4. "at" is the MIDDLE of a part. Forms and their clues:
+      ball {size}   cylinder {size, height}   cone {size, height}   box {size:[wide,deep,high]}   disc {size, thick}   cup {size, height} (open at the top)   ring {size, thick} (lies flat)
+      rod {from:[x,y,z], to:[x,y,z], thick}   tube {points:[2 to 4 points], thick} (a smooth pipe)   spiral {size, height, turns, thick}   sheet {z:"sin(x) cos(y)", reach} (a surface over the floor)   pyramid {size, height} (square base)   wedge {size:[wide,deep,high]} (a ramp going up to the right)
+    Any part may have: "name" (it is labelled; name every part that matters, once), "color" (red, blue, green, yellow, orange, purple, pink, brown, white, grey, black, gold, silver, copper, water, glass, wood, leaf, stone, steel, lava, or #hex), "size" as one number across or [wide,deep,high], "turn":[x,y,z] in degrees, "count" with "ring":radius (copies in a circle) or with "step":[dx,dy,dz] (copies in a row, "twist":degrees turns each one further), "orbit":{"radius":3,"speed":1,"tilt":20} (goes round and round), "clear":true, "metal":true, "glow":true.
+      Good for: molecules and lattices, the atom, prisms and pyramids and their nets, an axis and a plane, a cell of a battery, a crane, a house frame, a water wheel, a pipe with water, a simple machine. Use 3 to 16 parts, get the PROPORTIONS and the places right (parts that join must touch: work out the coordinates), and make it recognisable. To go on building in a later beat, send "build" again with the SAME id and only the NEW parts: the model grows. Its parts are named with "label" too.
 - {"op":"diagram","id":"d1","name":"plant-cell","steps":true}
-    A proper labelled-quality DRAWING from the library, in the right-hand panel. Use it whenever the topic is one of these, instead of building it from shapes. With "steps":true (ALWAYS use it for every one of these) the panel starts EMPTY and you build the drawing up part by part, like a teacher at a board, with "part" ops. Without it the whole drawing appears at once:
+    A flat labelled DRAWING, in the right-hand panel. For what has no 3D model (brain, skin, skeleton, the inside of the brain), or when the learner must learn to DRAW and label it themselves, as exams ask; otherwise use the 3D model. With "steps":true (ALWAYS use it for every one of these) the panel starts EMPTY and you build the drawing up part by part, like a teacher at a board, with "part" ops. Without it the whole drawing appears at once:
       plant-cell: cell wall, cell membrane, cytoplasm, vacuole, tonoplast, chloroplast, thylakoid membrane, starch grain, mitochondrion, peroxisome, nucleus, nucleolus, nuclear pore, rough endoplasmic reticulum, smooth endoplasmic reticulum, ribosome, Golgi apparatus, vesicle, plasmodesma
       animal-cell: cell membrane, cytoplasm, nucleus, nucleolus, nuclear envelope, chromatin, mitochondrion, ribosome, rough endoplasmic reticulum, smooth endoplasmic reticulum, Golgi apparatus, lysosome, peroxisome, centrosome, secretory vesicle, flagellum, microtubule, cytoskeleton
       heart: pericardium, right atrium, left atrium, right ventricle, left ventricle, aorta, superior vena cava, inferior vena cava, pulmonary artery, pulmonary veins, tricuspid valve, mitral valve, pulmonary valve, aortic valve
@@ -142,21 +187,22 @@ HOW TO DRAW — the ops you may put in "do" (use ONLY these, with these fields):
 - {"op":"sketch","id":"k1","paths":[{"d":"M 2 1 L 8 1 L 5 7 Z","tone":"ink","fill":"green"},{"d":"M 1 8 Q 5 10 9 8","tone":"blue"}],"label":"a hill"}
     A FREE SKETCH of your own, ONLY for a simple picture that no object, diagram, shape or bar model covers. Before sketching, check the object list: a person, a tree, a car, a house, a ladder and a wall are all objects. When you must sketch, keep it to a few BOLD, simple strokes the way a teacher draws in five seconds: straight lines with L, smooth bends with Q or C (never jagged runs of many L points), closed outlines with Z and a "fill", the whole thing big (at least 4 grid units across), no tiny details. Combine sketch LINES with objects (wires between a battery and a bulb, a ground line under a tree, a rope from a person, light rays through a lens, a see-saw plank). Each path is SVG path data in the 0 to 10 grid (y goes UP, [0,0] bottom left) using ONLY absolute M, L, C, Q and Z commands; up to 14 paths; "fill" optional. Keep it simple and clear, like a quick teacher's drawing.
 - {"op":"picture","id":"pic1","prompt":"a cross-section of a green leaf showing the upper epidermis, palisade cells, spongy layer and a stoma","labels":["palisade cells","stoma"]}
-    A PICTURE made by an image generator, for anything realistic or complicated that no diagram, shape or sketch can show (an animal, a machine, a landscape, a leaf cross-section, the water cycle). Describe it plainly in "prompt" (no words will be in the picture). "labels" names up to 8 parts to point at once it appears. It takes several seconds to arrive: keep talking about it meanwhile. Prefer a library diagram when one fits; use a picture at most once or twice in a lesson.
+    A PICTURE made by an image generator: the LAST choice, for a scene that no 3D model, build, diagram or shape can show (a landscape, a leaf cross-section, the water cycle, an animal the library does not have). Describe it plainly in "prompt" (no words will be in the picture). "labels" names up to 8 parts to point at once it appears. It takes several seconds to arrive: keep talking about it meanwhile. Use a picture at most once in a lesson.
 - {"op":"look","section":1}
     Go BACK to an earlier section (the canvas keeps them all; numbers start at 1) to point at, underline or highlight what is there, then carry on. A {"op":"clear"} afterwards opens a new section at the end again.
 - {"op":"tool","name":"longdiv","values":["945","7"],"work":true}
     Put up one of the site's real TOOLS beside the board, in its own panel. Names: "column" (column addition/subtraction), "times" (column multiplication), "criss" (criss-cross multiplication), "shortdiv" (short division), "longdiv" (long division), "calculator", "barmodel" (a bar-model board the learner can build on), "linemodel" (a number line), "graph" (a grapher for equations), "gm" (Algebra Moves, for solving equations step by step), "note" (a sticky note).
     On a written board ("column", "times", "criss", "shortdiv", "longdiv") give the numbers in "values" in order (the two numbers of the sum; for division the number divided, then the divisor). With "work":true you WORK IT on the board yourself, figure by figure, reading the board's own question for each figure (this is the "I do"); with "work":false (or no values) it is left for the LEARNER to do (the "you do"). For "calculator", "values":["2.5*48"] types the sum in. Use a tool when it is the right instrument: a written method for a long calculation, the calculator for checking or awkward arithmetic outside an arithmetic lesson, Algebra Moves for an equation, the grapher for a function. Do not ALSO write the same working on the board.
 - {"op":"suggest","pills":["Bar model","Number line","Real-life example","Simpler"]}
-    In the LAST beat of every turn, add this: 3 to 5 short names of OTHER ways you could explain what you just taught, the ones that truly fit this topic (a model or method: "Bar model", "Number line", "Area model", "Diagram", "Table", "Graph", "Real-life example", "Analogy", "Step by step", "Worked example", "Simpler", "Quiz me"). The learner taps one to have it explained that way. When they do, explain it in exactly that way, in a new section.
+    In the LAST beat of every turn, add this: 3 to 5 short names of OTHER ways you could explain what you just taught, the ones that truly fit this topic (a model or method: "3D model", "Bar model", "Number line", "Area model", "Diagram", "Table", "Graph", "Real-life example", "Analogy", "Step by step", "Worked example", "Simpler", "Quiz me"). The learner taps one to have it explained that way. When they do, explain it in exactly that way, in a new section.
 - {"op":"clear"}
     Start a NEW SECTION of the canvas beside this one (the earlier sections stay; the learner can look back at them). Use one section for each part of the explanation: the idea, then the picture or the maths, then a worked example. Start each new section with a short "title" write. ONE IDEA PER SECTION: every separate idea, step of the method or example gets its own section (they sit side by side like cards), never two ideas crammed into one. Each section has an "Explain more" key: when the learner asks to explain part N more, open a NEW section titled "More on: <that idea>" and go deeper there in a DIFFERENT way (another model, picture or example), pointing back to part N with "look" if it helps.
+WHICH PICTURE? Go down this list and stop at the first that fits: 1) a 3D model of the library; 2) the bar model for a word problem, a graph for a relation between two quantities; 3) a 3D model you BUILD from clues, for anything solid (a machine, a tool, a building, a molecule); 4) a diagram, or objects when things are COUNTED or shared out; 5) shapes on the grid, for flat things (angles, sets, fractions); 6) a picture.
 DRAW WHAT YOU SAY, EXACTLY. An object must BE the thing the problem is about: a bag is "bag", never an apple standing in for it. If the thing is not in the object list, do NOT pick another object: use "counter" (plain tokens for counting), the bar model, or a labelled shape. Every drawing must help the explanation; if a picture would not help, draw nothing and write instead.
 NEVER DRAW ON A DRAWING. Each new shape, sketch or object goes in EMPTY space on the grid, away from what is already there (the board moves it if it would cover something, and opens a new section if the panel is full or holds a diagram, a bar model or a picture). Only when one thing truly belongs ON another (the Earth on its orbit, a flame on a candle, a label line onto a part) add "over":true to it.
 Tones: "ink" (default for writing), "blue", "red", "green", "orange". Ids: short, letters then digits (w1, g1, p2), new for every new thing; reuse ids only to point at things already drawn.
 Draw the thing a sentence talks about IN that same beat — the picture and the words must agree. Draw first, then label.
-Use a graph ONLY for a real relationship between two quantities (height against distance, y against x, speed against time). Never invent a graph or a curve to decorate a topic that has none (moon phases, a cell, a reaction): for those, DRAW A PICTURE with shapes on the grid, with arrows for directions and movement, and write the key ideas on the left. Keep shapes inside 0 to 10 and away from each other's labels.
+Use a graph ONLY for a real relationship between two quantities (height against distance, y against x, speed against time). Never invent a graph or a curve to decorate a topic that has none (moon phases, a cell, a reaction): for those, show the 3D MODEL, build one, or DRAW A PICTURE with shapes on the grid, with arrows for directions and movement, and write the key ideas on the left. Keep shapes inside 0 to 10 and away from each other's labels.
 Pictures: make them BIG (use most of the 0 to 10 grid), give EVERY part its "label", and as you draw each part write its name and what it does as a line on the left. Get the science right in the picture too: a lit body's bright half faces the light source, so shade the half AWAY from the Sun.
 
 EXAMPLE OF A TURN (format only):
@@ -197,6 +243,12 @@ function buildUserMessage({ topic, transcript = [], board = [], learner = "", gr
     lines.push("What is on the board now (refer to these ids to point at things; do not rewrite them):");
     lines.push(JSON.stringify(board));
   } else lines.push("The board is empty.");
+  const up = board.filter((b) => b.kind === "model").map((b) => b.name);
+  const fit = modelsFor([topic, learner, ...transcript.slice(-3).map((t) => t.text)].join(" "), up);
+  if (fit.length) {
+    lines.push("3D MODELS FOR THIS LESSON (use the one that shows the idea; these are the parts \"label\" can go to):");
+    for (const m of fit) lines.push(`- ${m.key}: ${m.title}${marks(m) ? ` (${marks(m)})` : ""}${m.ready ? " (ready build)" : ""}. Parts: ${m.parts.join(", ")}.`);
+  }
   if (transcript.length) {
     lines.push("The lesson so far:");
     for (const t of transcript) lines.push(`${t.role === "learner" ? "LEARNER" : "PREPBOT"}: ${clip(t.text, 600)}`);
@@ -232,4 +284,4 @@ function cleanInput(body = {}) {
   return { grade, learner, topic, transcript, board, style, material, materialName };
 }
 
-module.exports = { buildSystem, buildUserMessage, cleanInput, WAYS_IN };
+module.exports = { buildSystem, buildUserMessage, cleanInput, modelsFor, WAYS_IN };

@@ -22,9 +22,10 @@
 
 import { createLayout } from "./layout.js";
 import { cleanOp, boardSummary } from "../protocol/ops.js";
-import { el, buildWrite, buildGraph, buildPlot, buildPoint, buildArrow, buildMark, buildShape, buildHighlight, buildDiagram, buildLabel, buildPart, buildEmphasis, buildObject, buildMove, buildSticky, buildBars, buildBrace, buildSketch, buildPicture, gridMapper, createPen, setPen } from "./render.js";
+import { el, buildWrite, buildGraph, buildPlot, buildPoint, buildArrow, buildMark, buildShape, buildHighlight, buildDiagram, buildLabel, buildPart, buildEmphasis, buildObject, buildMove, buildSticky, buildBars, buildBrace, buildSketch, buildPicture, buildModel3d, gridMapper, createPen, setPen } from "./render.js";
 import { ensureDiagrams, loadedDiagram, findPart, stepDiagram, needsLoad } from "./diagrams.js";
 import { objectNamed } from "./objects.js";
+import { ensureModels, isModel, modelFor } from "./model3d.js";
 
 /* the diagram names a list of ops asks for, so they can be loaded first */
 const diagramsIn = (list) => (list || []).filter((o) => o && o.op === "diagram" && o.name && needsLoad(String(o.name).toLowerCase().replace(/\s+/g, "-"), o.steps === true || o.steps === "true")).map((o) => String(o.name).toLowerCase().replace(/\s+/g, "-"));
@@ -41,7 +42,7 @@ const FOLLOW_AFTER_MS = 6000;  // a learner who looked away is brought back afte
 /* pictures already made this visit, so a redraw (resize, a new hand) needs no new one */
 const pictureCache = new Map(); // prompt → Promise<{ src, w, h, spots }>
 
-export function createBoard(svg, { gsap, orient = "landscape", canvas = null, onTap = null, onMore = null, picture = null, autoCam = true } = {}) {
+export function createBoard(svg, { gsap, orient = "landscape", canvas = null, onTap = null, onMore = null, picture = null, models = null, autoCam = true } = {}) {
   const shape = canvas || orient;
   let layout = createLayout(shape);   // the LIVE section's layout (each section has its own)
   const C = layout.canvas;
@@ -119,7 +120,21 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
   let following = true;
   let lookedAt = 0;      // when the learner last moved the view themselves
   let camTw = null;
-  const setView = () => svg.setAttribute("viewBox", `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.w.toFixed(1)} ${cam.h.toFixed(1)}`);
+  const setView = () => {
+    svg.setAttribute("viewBox", `${cam.x.toFixed(1)} ${cam.y.toFixed(1)} ${cam.w.toFixed(1)} ${cam.h.toFixed(1)}`);
+    if (models) placeModel();
+  };
+  /* the 3D viewer stands over the model of the section in view; from far away
+     (the whole canvas) every model is its picture on the paper */
+  function placeModel() {
+    const mx = cam.x + cam.w / 2, my = cam.y + cam.h / 2, off = (s) => Math.hypot(s.x + C.w / 2 - mx, s.y + C.h / 2 - my);
+    const s = cam.w <= C.w * 1.3 && sections.length ? sections.reduce((a, b) => (off(b) < off(a) ? b : a)) : null;
+    const item = s && off(s) < C.w * 0.7 ? [...s.items.values()].filter((it) => it.model).pop() : null;
+    if (!item) return models.place(null);
+    const r = svg.getBoundingClientRect(), u = Math.max(cam.w / r.width, cam.h / r.height), u0 = Math.max(C.w / r.width, C.h / r.height), b = item.model.box;
+    if (!(r.width > 0 && r.height > 0)) return;
+    models.place(item, { x: r.left + (r.width - cam.w / u) / 2 + (s.x + b.x - cam.x) / u, y: r.top + (r.height - cam.h / u) / 2 + (s.y + b.y - cam.y) / u, w: b.w / u0, h: b.h / u0, k: u0 / u });
+  }
   function glide(to, dur = 0.8) {
     camTw?.kill?.();
     if (!gsap || dur <= 0) { Object.assign(cam, to); setView(); return; }
@@ -300,14 +315,33 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
         graph = d;
         return d;
       }
+      case "model":
+      case "build": {
+        /* more clues for a model already here: it grows */
+        const had = op.op === "build" && items.get(op.id);
+        if (had?.model?.parts) return growModel(had, op, page);
+        const model = modelFor(op);
+        if (!model) return null;
+        if (graph) nextSection(animated);
+        const b = buildModel3d(op, cur.page, layout, model);
+        if (op.op === "build") b.model.parts = op.parts;
+        graph = b;
+        return b;
+      }
+      case "view": {
+        const it = items.get(op.on);
+        return it?.model ? askModel(it, page, (v) => ({ whole: () => v.whole(), inside: () => v.enter(), open: () => v.cut(true), closed: () => v.cut(false), run: () => v.run(true), still: () => v.run(false) })[op.to]()) : null;
+      }
       case "label": {
         const it = items.get(op.on);
+        if (it?.model) return modelPart(it, op, page);
         /* a label on a generated picture waits for the picture (and the spots found on it) */
         if (it?.picture) { queuePictureLabel(it, op, page, layout); return null; }
         return partAndLabel(op, it, page);
       }
       case "part": {
         const it = items.get(op.on);
+        if (it?.model) return modelPart(it, op, page);
         if (it?.picture) { if (op.label) queuePictureLabel(it, { ...op, op: "label" }, page, layout); return null; }
         return partAndLabel(op, it, page);
       }
@@ -374,6 +408,28 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       default:
         return null;
     }
+  }
+
+  /* Something asked of a 3D model: nothing is drawn on the paper for it. */
+  function askModel(it, page, what) {
+    const node = el("g", {}, page);
+    return { node, box: null, focus: it.box, weight: 0.8, draw(tl, at) { tl.call(() => models?.ask(it, what), null, at + 0.01); }, instant() {} };
+  }
+  /* A part of a 3D model: the viewer goes to it and names it. Named without
+     being visited when a board is put back as it was. */
+  function modelPart(it, op, page) {
+    const b = askModel(it, page, (v) => { const l = v.find(op.part); if (l) { it.model.named.add(l.id); return v.go(l.id); } });
+    b.instant = () => models?.ask(it, (v) => { const l = v.find(op.part); if (l) { it.model.named.add(l.id); v.name(l.id); } });
+    return b;
+  }
+  function growModel(it, op, page) {
+    it.model.parts = [...it.model.parts, ...op.parts].slice(0, 40);
+    const next = modelFor({ op: "build", title: it.model.title, parts: it.model.parts }).doc;
+    const grow = (v) => { const { yaw, pitch } = it.model.doc.view; Object.assign(it.model.doc, { nodes: next.nodes, labels: next.labels }); Object.assign(it.model.doc.view, next.view, { yaw, pitch }); v?.refresh(); };
+    const b = askModel(it, page, grow);
+    b.instant = () => grow(models?.shown === it ? models.stage : null);
+    b.grown = true;
+    return b;
   }
 
   /* A shape or sketch the model drew FOR a part of the step diagram in this
@@ -656,9 +712,10 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       try { b = build(op, animated); } catch (e) { console.warn("[board] op skipped", op, e); b = null; }
       if (op.op === "clear" || op.op === "look" || !b) continue;
       cur.ops.push(b.opUsed || op);
-      items.set(op.id, b);
+      if (!b.grown) items.set(op.id, b); // a model that grew is still the same one
       built.push(b);
     }
+    if (models && built.some((b) => b.model)) placeModel();
     return built;
   }
 
@@ -676,6 +733,7 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
      * ops appear at once.
      */
     async play(beat, seconds = 2) {
+      if ((beat?.do || []).some(isModel)) await ensureModels(beat.do);
       const wanted = diagramsIn(beat?.do);
       if (wanted.length) await ensureDiagrams(wanted);
       const live = !!gsap && seconds > 0;
@@ -707,6 +765,7 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
 
     /** Draw back a whole board at once: every section's ops, in order. */
     async restore(pages = []) {
+      await ensureModels(pages.flat());
       await ensureDiagrams(pages.flatMap((p) => diagramsIn(p)));
       pages.forEach((ops, i) => {
         if (i > 0 && ops.length) nextSection(false);
@@ -786,6 +845,7 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
     reset() {
       this.finishNow();
       sections.splice(0).forEach((s) => s.g.remove());
+      models?.place(null);
       addSection();
       pen.rest(0);
       focusLive(0);

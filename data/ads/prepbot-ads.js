@@ -201,14 +201,6 @@ export const ADS = [
     href: "/virtual-lab/chemistry-2d/index.html",
   },
   {
-    id: "chemistry-3d",
-    feature: "3D Chemistry Lab",
-    headline: "Stand at the bench yourself",
-    say: "A laboratory you walk around in, with your own hands doing the pouring. The glassware breaks if you drop it.",
-    cta: "Walk in",
-    href: "/virtual-lab/chemistry/index.html",
-  },
-  {
     id: "exams",
     feature: "CBT exams",
     headline: "Sit a paper against the clock",

@@ -125,7 +125,6 @@ const NAV_CONFIG = [
       {
         text: "Maths", icon: I.shapes,
         children: [
-          { text: "Ask PrepBot", href: "/prepbot-board/" },
           {
             text: "Algebra",
             children: [
@@ -141,7 +140,7 @@ const NAV_CONFIG = [
       {
         text: "Science", icon: I.science,
         children: [
-          { text: "3D lab", href: "/virtual-lab/chemistry/" },
+          { text: "3D models", href: "/prep-math/activity/cartesian-art/?model=heart" },
           { text: "Experiments", href: "/virtual-lab/chemistry-2d/" },
           { text: "Heart", href: "/virtual-lab/biology/heart/" },
           { text: "Anatomy Atlas", href: "/virtual-lab/anatomy/" },

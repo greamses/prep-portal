@@ -117,6 +117,11 @@ function init() {
     // the page this is framed in (same site) can put lines on the graph: algebra-moves/js/rail-open.js
     window.caGraph = { receive: receiveRows };
   }
+  if (/[?&]model=/.test(location.search)) { // a link straight to a 3D model
+    const btn = $('.ca-toolrail-btn[data-panel="graph"]');
+    if (btn && !btn.classList.contains("is-active")) btn.click();
+    $("#eq-3d")?.click();
+  }
   initChrome(); // last: tooltips + sticky-note buttons for everything built above
 }
 

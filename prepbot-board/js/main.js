@@ -6,6 +6,7 @@
 
 import { createBoard } from "./board/board.js";
 import { makeCanvas } from "./board/layout.js";
+import { ensureModels, modelLayer } from "./board/model3d.js";
 import { HANDS, setHand } from "./board/render.js";
 import { cleanBeat } from "./protocol/ops.js";
 import { createVoice, VOICES } from "./voice.js";
@@ -161,9 +162,15 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
       return { src, ...size, spots };
     },
   };
+  const models = modelLayer(document.querySelector(".pb-stage")); // the 3D viewer, one for the whole canvas
+  /* how much of the board the ribbon hides (folded away for now, it will be back) */
+  const ribbonBar = document.querySelector(".pb-ribbon__bar");
+  const coverNow = () => (ribbonBar.offsetTop + ribbonBar.offsetHeight) / (wrap.clientHeight || 1);
+  let builtCover = 0;
   function build(replay = []) {
     builtAspect = aspectNow();
-    current = createBoard(svg, { gsap, canvas: makeCanvas(builtAspect), onTap: (e) => onTap(e), onMore: (idea) => onMore(idea), picture: pictureService });
+    builtCover = coverNow();
+    current = createBoard(svg, { gsap, canvas: makeCanvas(builtAspect, builtCover), onTap: (e) => onTap(e), onMore: (idea) => onMore(idea), picture: pictureService, models });
     if (replay.length) current.restore(replay);
     window.__pbBoard = current;
   }
@@ -197,13 +204,15 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   };
   build();
   let resizeT = null;
-  new ResizeObserver(() => {
+  const fit = new ResizeObserver(() => {
     clearTimeout(resizeT);
     resizeT = setTimeout(() => {
       const a = aspectNow();
-      if (Math.abs(a - builtAspect) / builtAspect > 0.06) redraw();
+      if (Math.abs(a - builtAspect) / builtAspect > 0.06 || Math.abs(coverNow() - builtCover) > 0.03) redraw();
     }, 220);
-  }).observe(wrap);
+  });
+  fit.observe(wrap);
+  fit.observe(ribbonBar); // its keys go onto a second row on a phone
 
   /* the hand picker: the site's own dropdown (pp-select.js, a receipt list)
      over a real <select>, its trigger shown as the rail's "Aa" icon */
@@ -358,6 +367,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
         if (sug) setPills(sug.pills);
         if (beat) {
           if (first) { first = false; thinking(false); }
+          ensureModels(beat.do); // a 3D model starts loading while the sentence before it is said
           scheduler.push(beat, turn);
         }
       }

@@ -1,0 +1,1554 @@
+[
+ {
+  "key": "cone",
+  "title": "Cone",
+  "words": "shape solid",
+  "parts": [
+   "Cone"
+  ]
+ },
+ {
+  "key": "tree",
+  "title": "Tree",
+  "words": "christmas fir",
+  "parts": [
+   "Tiers",
+   "Branches",
+   "Needles",
+   "Twigs",
+   "Branch",
+   "Spray",
+   "Trunk",
+   "Top shoot",
+   "Ruby ornaments",
+   "Ruby",
+   "Ruby cap",
+   "Gold ornaments",
+   "Gold",
+   "Gold cap",
+   "Ice ornaments",
+   "Ice"
+  ]
+ },
+ {
+  "key": "real",
+  "title": "Real Santa",
+  "words": "father christmas",
+  "parts": [
+   "Santa",
+   "Head",
+   "Face",
+   "Ear",
+   "Eyeball",
+   "Upper eyelid",
+   "Lower eyelid",
+   "Upper teeth",
+   "Tongue",
+   "Lower lip",
+   "Beard",
+   "Beard, lower layer",
+   "Moustache",
+   "Eyebrow",
+   "Hair at the sides",
+   "Hat"
+  ]
+ },
+ {
+  "key": "flower",
+  "title": "Sunflower",
+  "words": "sun yellow",
+  "parts": [
+   "Flower head",
+   "Petal",
+   "Petals behind",
+   "Dome",
+   "Seed",
+   "Cup",
+   "Sepals",
+   "Stem",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "rose",
+  "title": "Rose",
+  "words": "",
+  "parts": [
+   "Flower",
+   "Heart",
+   "Inner petals",
+   "Second ring",
+   "Third ring",
+   "Fourth ring",
+   "Fifth ring",
+   "Guard petals",
+   "Hip",
+   "Sepals",
+   "Stem",
+   "Thorns",
+   "Leaf sprays",
+   "Leaf stalk",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "butterfly",
+  "title": "Butterfly",
+  "words": "insect",
+  "parts": [
+   "Butterfly",
+   "Front wing",
+   "Back wing",
+   "Thorax",
+   "Abdomen",
+   "Head",
+   "Fur",
+   "Eyes",
+   "Feelers",
+   "Legs",
+   "Flower",
+   "Petals",
+   "Petals behind",
+   "Middle",
+   "Florets",
+   "Stem"
+  ]
+ },
+ {
+  "key": "shell",
+  "title": "Seashell",
+  "words": "snail beach ocean",
+  "parts": [
+   "Shell, lying down",
+   "Shell, rolled over",
+   "Whorls",
+   "Inside",
+   "Lip",
+   "Sand",
+   "Pebbles",
+   "Starfish"
+  ]
+ },
+ {
+  "key": "pineapple",
+  "title": "Pineapple",
+  "words": "fruit",
+  "parts": [
+   "Skin",
+   "Eyes",
+   "Eye",
+   "Bract",
+   "Crown"
+  ]
+ },
+ {
+  "key": "drum",
+  "title": "Talking drum",
+  "words": "music",
+  "parts": [
+   "Drum",
+   "Cords",
+   "Cords the other way",
+   "Wooden body",
+   "Drum skins",
+   "Top hoop",
+   "Bottom hoop",
+   "Bells",
+   "Bell",
+   "Clapper",
+   "Beater",
+   "Beater stick",
+   "Beater head"
+  ]
+ },
+ {
+  "key": "watch",
+  "title": "Pocket watch",
+  "words": "clock time",
+  "parts": [
+   "Leather pad",
+   "Stitches",
+   "Pocket watch",
+   "Case",
+   "Coin edge",
+   "Bezel",
+   "Main plate",
+   "Inner wall",
+   "Barrel",
+   "Barrel teeth",
+   "Barrel lid",
+   "Ratchet wheel",
+   "Ratchet edge",
+   "Centre wheel",
+   "Centre wheel, rim",
+   "Centre wheel, spokes"
+  ]
+ },
+ {
+  "key": "peacock",
+  "title": "Peacock",
+  "words": "bird",
+  "parts": [
+   "Train feathers",
+   "Feather eye",
+   "Barbs",
+   "Quill",
+   "Forked edge",
+   "Gold scales",
+   "Tail behind",
+   "Body and neck",
+   "Neck feathers",
+   "Back",
+   "Back feathers",
+   "Left wing",
+   "Flight feathers",
+   "Barred feathers",
+   "Right wing",
+   "Head"
+  ]
+ },
+ {
+  "key": "jellyfish",
+  "title": "Jellyfish",
+  "words": "ocean",
+  "parts": [
+   "Deep water",
+   "Jellyfish",
+   "Canals",
+   "Stomach",
+   "Inner skin",
+   "Bell",
+   "Pale spots",
+   "Rim",
+   "Frilled arms",
+   "Inner frills",
+   "Tentacles",
+   "Drifting specks"
+  ]
+ },
+ {
+  "key": "balloon",
+  "title": "Hot-air balloon",
+  "words": "hot air",
+  "parts": [
+   "Balloon",
+   "Envelope",
+   "Crown",
+   "Skirt",
+   "Basket",
+   "Basket floor",
+   "Leather rail",
+   "Ropes",
+   "Sandbags",
+   "Burner",
+   "Flame",
+   "Clouds",
+   "Puffs"
+  ]
+ },
+ {
+  "key": "cupcake",
+  "title": "Cupcake",
+  "words": "cake",
+  "parts": [
+   "Paper case",
+   "Case bottom",
+   "Cake",
+   "Icing",
+   "Tip",
+   "Sprinkles",
+   "Sugar pearls",
+   "Cherry",
+   "Stalk",
+   "Plate",
+   "Painted dots"
+  ]
+ },
+ {
+  "key": "clownfish",
+  "title": "Clownfish",
+  "words": "nemo reef ocean anemone",
+  "parts": [
+   "Clownfish",
+   "Body",
+   "Eyes",
+   "Eye",
+   "Tail fin",
+   "Back fins",
+   "Belly fin",
+   "Side fins",
+   "Far side fin",
+   "Anemone",
+   "Arms",
+   "Rock",
+   "Sea floor",
+   "Disc",
+   "Bubbles"
+  ]
+ },
+ {
+  "key": "lamp",
+  "title": "Glass lamp",
+  "words": "light glass",
+  "parts": [
+   "Glass shade",
+   "Rim",
+   "Cap",
+   "Finial",
+   "Light",
+   "Bead drops",
+   "Stem",
+   "Foot",
+   "Glass jewels",
+   "Pull chain",
+   "Chain end"
+  ]
+ },
+ {
+  "key": "parasol",
+  "title": "Ankara parasol",
+  "words": "umbrella",
+  "parts": [
+   "Parasol",
+   "Ribs",
+   "Struts",
+   "Cloth",
+   "Tassels",
+   "Point",
+   "Pole",
+   "Collars",
+   "Handle",
+   "Handle end"
+  ]
+ },
+ {
+  "key": "ferris",
+  "title": "Ferris wheel",
+  "words": "fairground",
+  "parts": [
+   "Legs",
+   "Axle",
+   "Rims",
+   "Inner rims",
+   "Spokes",
+   "Star",
+   "Cabin bars",
+   "Cabins",
+   "Seats",
+   "Cabin rods",
+   "Cabin roofs",
+   "Bulbs"
+  ]
+ },
+ {
+  "key": "macaw",
+  "title": "Macaw",
+  "words": "bird parrot",
+  "parts": [
+   "Branch",
+   "Macaw",
+   "Body",
+   "Head",
+   "Upper beak",
+   "Lower beak",
+   "Eyes",
+   "Wings",
+   "Wing feathers",
+   "Tail feathers",
+   "Toes",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "chameleon",
+  "title": "Chameleon",
+  "words": "lizard reptile",
+  "parts": [
+   "Branch",
+   "Body",
+   "Side stripe",
+   "Tail",
+   "Head",
+   "Eyes",
+   "Eye cones",
+   "Legs",
+   "Toes",
+   "Spikes",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "fruit",
+  "title": "Bowl of fruit",
+  "words": "bowl apple",
+  "parts": [
+   "Bowl",
+   "Rim",
+   "Foot",
+   "Oranges",
+   "Apples",
+   "Apple stalks",
+   "Bananas",
+   "Watermelon",
+   "Rind",
+   "Seeds",
+   "Grapes"
+  ]
+ },
+ {
+  "key": "tops",
+  "title": "Spinning tops",
+  "words": "spinning",
+  "parts": [
+   "Tops",
+   "Shoulders",
+   "Handles",
+   "Knobs",
+   "Metal points",
+   "Board",
+   "Painted edge"
+  ]
+ },
+ {
+  "key": "danfo",
+  "title": "Danfo bus",
+  "words": "lagos bus car",
+  "parts": [
+   "Body",
+   "Tyres",
+   "Hubcaps",
+   "Bumpers",
+   "Lamps",
+   "Mirrors",
+   "Roof rack",
+   "Rails",
+   "Bags",
+   "Rolled mats"
+  ]
+ },
+ {
+  "key": "carousel",
+  "title": "Merry-go-round",
+  "words": "horse fairground",
+  "parts": [
+   "Platform",
+   "Its edge",
+   "Middle",
+   "Roof",
+   "Painted band",
+   "Golden ball",
+   "Poles",
+   "Horses",
+   "Necks",
+   "Heads",
+   "Legs",
+   "Manes",
+   "Tails",
+   "Saddles",
+   "Bulbs"
+  ]
+ },
+ {
+  "key": "gumballs",
+  "title": "Gumball machine",
+  "words": "sweets",
+  "parts": [
+   "Base",
+   "Foot",
+   "Collar",
+   "Plate",
+   "Handle",
+   "Spout",
+   "Gumballs",
+   "Top of the heap",
+   "Glass",
+   "Lid",
+   "Lid knob",
+   "Loose balls"
+  ]
+ },
+ {
+  "key": "xylophone",
+  "title": "Xylophone",
+  "words": "music",
+  "parts": [
+   "Bars",
+   "Pegs",
+   "Pipes",
+   "Rails",
+   "End pieces",
+   "Legs",
+   "Beaters",
+   "Beater heads"
+  ]
+ },
+ {
+  "key": "planets",
+  "title": "Planets",
+  "words": "solar system sun space",
+  "parts": [
+   "Sun",
+   "Mercury",
+   "Venus",
+   "Earth",
+   "Moon",
+   "Mars",
+   "Jupiter",
+   "Saturn",
+   "Saturn's rings",
+   "Uranus",
+   "Neptune",
+   "Paths",
+   "Stars"
+  ]
+ },
+ {
+  "key": "heart",
+  "title": "Human heart",
+  "words": "blood organ biology",
+  "parts": [
+   "Heart muscle",
+   "Coronary artery",
+   "Cardiac vein",
+   "Fat",
+   "Apex",
+   "Right atrium",
+   "Auricle",
+   "Superior vena cava",
+   "Inferior vena cava",
+   "Pulmonary artery",
+   "Aorta",
+   "To the head and arms",
+   "Pulmonary vein",
+   "Pacemaker",
+   "Oval dent",
+   "Tricuspid valve",
+   "Right ventricle",
+   "Heart strings",
+   "Papillary muscle",
+   "Septum",
+   "Pulmonary valve",
+   "To the right lung",
+   "Left atrium",
+   "Mitral valve",
+   "Left ventricle",
+   "Aortic valve"
+  ],
+  "inside": true,
+  "opens": true
+ },
+ {
+  "key": "eye",
+  "title": "Human eye",
+  "words": "sight organ biology",
+  "parts": [
+   "Cornea",
+   "Sclera",
+   "Iris",
+   "Pupil",
+   "Retina",
+   "Choroid",
+   "Yellow spot",
+   "Blind spot",
+   "Pupil from behind",
+   "Vitreous humour",
+   "Aqueous humour",
+   "Lens",
+   "Blood vessels",
+   "Ciliary body",
+   "Suspensory ligaments",
+   "Optic nerve",
+   "Eye muscles",
+   "Slanting muscle",
+   "Lower slanting muscle"
+  ],
+  "inside": true,
+  "opens": true
+ },
+ {
+  "key": "cell",
+  "title": "Animal cell",
+  "words": "nucleus biology",
+  "parts": [
+   "Cell membrane",
+   "Nucleus",
+   "Nuclear pore",
+   "DNA",
+   "Chromatin",
+   "Nucleolus",
+   "Cytoplasm",
+   "Mitochondrion",
+   "Rough ER",
+   "Ribosomes",
+   "Smooth ER",
+   "Vesicle",
+   "Cytoskeleton",
+   "Golgi body",
+   "Lysosome",
+   "Vacuole",
+   "Centrioles"
+  ],
+  "inside": true,
+  "opens": true
+ },
+ {
+  "key": "plant",
+  "title": "Plant cell",
+  "words": "nucleus chloroplast biology",
+  "parts": [
+   "Cell wall",
+   "Cell membrane",
+   "Plasmodesma",
+   "Nucleus",
+   "Nuclear pore",
+   "DNA",
+   "Chromatin",
+   "Nucleolus",
+   "Cytoplasm",
+   "Vacuole",
+   "Chloroplast",
+   "Grana",
+   "Starch grain",
+   "Mitochondrion",
+   "Rough ER",
+   "Ribosomes",
+   "Golgi body"
+  ],
+  "inside": true,
+  "opens": true
+ },
+ {
+  "key": "tooth",
+  "title": "Tooth",
+  "words": "teeth dentist biology",
+  "parts": [
+   "Enamel",
+   "Neck",
+   "Cusp",
+   "Gum",
+   "Jaw bone",
+   "Dentine",
+   "Root",
+   "Ligament",
+   "Cementum",
+   "Root canal",
+   "Pulp",
+   "Nerve and vessels"
+  ],
+  "opens": true
+ },
+ {
+  "key": "kidney",
+  "title": "Kidney",
+  "words": "urine organ biology",
+  "parts": [
+   "Capsule",
+   "Cortex",
+   "Pyramid",
+   "Calyx",
+   "Renal pelvis",
+   "Ureter",
+   "Renal artery",
+   "Renal vein",
+   "Adrenal gland",
+   "Renal column",
+   "One nephron, enlarged",
+   "Filter",
+   "Way out for the blood",
+   "Bowman's capsule",
+   "Tubule",
+   "Loop of Henle",
+   "Collecting duct",
+   "Cup"
+  ],
+  "inside": true,
+  "opens": true
+ },
+ {
+  "key": "lungs",
+  "title": "Lungs",
+  "words": "breathing chest organ biology",
+  "parts": [
+   "Upper lobe",
+   "Middle lobe",
+   "Lower lobe",
+   "Left lung",
+   "Cardiac notch",
+   "Heart",
+   "Voice box",
+   "Windpipe",
+   "Left bronchus",
+   "Right bronchus",
+   "Bronchioles",
+   "Air sacs",
+   "One air sac, enlarged",
+   "Capillaries",
+   "Diaphragm",
+   "The fork",
+   "Bronchiole",
+   "Air sac",
+   "Into the blood",
+   "Capillary",
+   "To the heart"
+  ],
+  "inside": true,
+  "opens": true
+ },
+ {
+  "key": "ear",
+  "title": "Ear",
+  "words": "hearing sound organ biology",
+  "parts": [
+   "Outer ear",
+   "Ear lobe",
+   "Ear canal",
+   "Eardrum",
+   "Hammer",
+   "Anvil",
+   "Stirrup",
+   "Tube to the throat",
+   "Balance canals",
+   "Vestibule",
+   "Cochlea",
+   "Hearing nerve",
+   "Skull bone",
+   "Round window",
+   "Oval window",
+   "High notes",
+   "Hair cells",
+   "Low notes"
+  ],
+  "inside": true,
+  "opens": true
+ },
+ {
+  "key": "gut",
+  "title": "Digestive system",
+  "words": "stomach intestine liver food organ biology",
+  "parts": [
+   "Mouth",
+   "Salivary gland",
+   "Gullet",
+   "Stomach",
+   "Liver",
+   "Gall bladder",
+   "Pancreas",
+   "Duodenum",
+   "Small intestine",
+   "Ascending colon",
+   "Transverse colon",
+   "Appendix",
+   "Rectum",
+   "Tongue",
+   "Teeth",
+   "Uvula",
+   "Stomach wall",
+   "Pylorus",
+   "Where bile comes in",
+   "Villi",
+   "End of the small intestine",
+   "Large intestine",
+   "Colon"
+  ],
+  "inside": true,
+  "opens": true
+ },
+ {
+  "key": "volcano",
+  "title": "Volcano",
+  "words": "mountain lava geography",
+  "parts": [
+   "Crater",
+   "Ash and lava layers",
+   "Crust",
+   "Magma chamber",
+   "Main vent",
+   "Side vent",
+   "Lava flow",
+   "Ash cloud"
+  ],
+  "opens": true
+ },
+ {
+  "key": "earth",
+  "title": "Inside the Earth",
+  "words": "planet world globe",
+  "parts": [
+   "Crust",
+   "Upper mantle",
+   "Lower mantle",
+   "Outer core",
+   "Inner core",
+   "Convection",
+   "Magnetic field"
+  ],
+  "opens": true
+ },
+ {
+  "key": "lotus",
+  "title": "Lotus",
+  "words": "water lily pond",
+  "parts": [
+   "Pond",
+   "Lily pads",
+   "Lotus",
+   "Petals",
+   "Seed pod",
+   "Seeds",
+   "Stamens",
+   "Bud",
+   "Bud stalk"
+  ]
+ },
+ {
+  "key": "hibiscus",
+  "title": "Hibiscus",
+  "words": "zobo",
+  "parts": [
+   "Hibiscus",
+   "Petals",
+   "Column",
+   "Anthers",
+   "Pollen pads",
+   "Sepals",
+   "Flower stalks",
+   "Branch",
+   "Leaves",
+   "Leaf",
+   "Leaf stalk"
+  ]
+ },
+ {
+  "key": "dahlia",
+  "title": "Dahlias",
+  "words": "garden",
+  "parts": [
+   "Dahlia",
+   "Petals",
+   "Green cup",
+   "Stems",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "orchid",
+  "title": "Orchid",
+  "words": "",
+  "parts": [
+   "Orchids",
+   "Sepals",
+   "Petals",
+   "Lip",
+   "Column",
+   "Stem",
+   "Buds",
+   "Leaves",
+   "Pot",
+   "Moss"
+  ]
+ },
+ {
+  "key": "tulips",
+  "title": "Tulip field",
+  "words": "windmill garden",
+  "parts": [
+   "Petal",
+   "Petals",
+   "Stems",
+   "Leaves",
+   "Field",
+   "Windmill",
+   "Tower",
+   "Cap",
+   "Sails",
+   "Hub"
+  ]
+ },
+ {
+  "key": "frangipani",
+  "title": "Frangipani",
+  "words": "plumeria tropical",
+  "parts": [
+   "Bunch",
+   "Frangipani",
+   "Petals",
+   "Flower tubes",
+   "Buds",
+   "Leaves",
+   "Branch"
+  ]
+ },
+ {
+  "key": "flamelily",
+  "title": "Flame lily",
+  "words": "gloriosa climber wild nigeria",
+  "parts": [
+   "Flame lily",
+   "Petals",
+   "Stamens",
+   "Pollen",
+   "Ovary",
+   "Style",
+   "Flower stalks",
+   "Climbing stem",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "strelitzia",
+  "title": "Bird of paradise",
+  "words": "strelitzia crane tropical",
+  "parts": [
+   "Bird of paradise",
+   "Beak",
+   "Orange crest",
+   "Blue arrows",
+   "Stems",
+   "Leaves",
+   "Leaf stalks",
+   "Blades"
+  ]
+ },
+ {
+  "key": "passionflower",
+  "title": "Passion flower",
+  "words": "passion fruit climber",
+  "parts": [
+   "Passion flower",
+   "Petals",
+   "Crown of threads",
+   "Short threads",
+   "Cup",
+   "Column",
+   "Stamens",
+   "Pollen",
+   "Ovary",
+   "Styles",
+   "Vine",
+   "Flower stalk",
+   "Tendrils",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "daffodils",
+  "title": "Daffodils",
+  "words": "narcissus spring yellow bulb",
+  "parts": [
+   "Daffodils",
+   "Petals",
+   "Trumpet",
+   "Stamens",
+   "Necks",
+   "Stems",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "morningglory",
+  "title": "Morning glory",
+  "words": "blue climber vine",
+  "parts": [
+   "Morning glory",
+   "Funnel",
+   "Stamens",
+   "Green cups",
+   "Pole",
+   "Vine",
+   "Flower stalks",
+   "Buds",
+   "Leaves",
+   "Leaf stalks"
+  ]
+ },
+ {
+  "key": "flamingo",
+  "title": "Flamingos",
+  "words": "bird pink pair",
+  "parts": [
+   "Flamingos",
+   "Body",
+   "Neck",
+   "Head",
+   "Beak",
+   "Eyes",
+   "Black wing feathers",
+   "Wing feathers",
+   "Tail",
+   "Leg",
+   "Lifted leg",
+   "Folded shin",
+   "Water",
+   "Reeds"
+  ]
+ },
+ {
+  "key": "toucan",
+  "title": "Toucan",
+  "words": "bird beak",
+  "parts": [
+   "Branch",
+   "Toucan",
+   "Body",
+   "Head",
+   "Beak",
+   "Skin round the eye",
+   "Eyes",
+   "Wing feathers",
+   "Tail feathers",
+   "Red under the tail",
+   "Toes",
+   "Berries",
+   "Berry stalk",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "hummingbird",
+  "title": "Hummingbird",
+  "words": "bird nectar",
+  "parts": [
+   "Body",
+   "Head",
+   "Bill",
+   "Eyes",
+   "Wing feathers",
+   "Wing cover",
+   "Tail",
+   "Shining scales",
+   "Flowers",
+   "Trumpets",
+   "Stamens",
+   "Branch",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "owl",
+  "title": "Owl",
+  "words": "bird night moon",
+  "parts": [
+   "Branch",
+   "Body",
+   "Feathers",
+   "Head",
+   "Bowls of the face",
+   "Eyes",
+   "Beak",
+   "Brows",
+   "Ear tufts",
+   "Wing feathers",
+   "Tail",
+   "Claws",
+   "Moon",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "crane",
+  "title": "Crowned crane",
+  "words": "bird nigeria national",
+  "parts": [
+   "Body",
+   "Neck",
+   "Neck plumes",
+   "Head",
+   "Velvet cap",
+   "Wattle",
+   "Bill",
+   "Eyes",
+   "Crown",
+   "Wing feathers",
+   "Tail plumes",
+   "Legs",
+   "Toes"
+  ]
+ },
+ {
+  "key": "elephant",
+  "title": "Elephants",
+  "words": "mammal savanna africa calf",
+  "parts": [
+   "Elephants",
+   "Body",
+   "Head",
+   "Trunk",
+   "Tip of the trunk",
+   "Eyes",
+   "Eyelids",
+   "Ears",
+   "Ear",
+   "Tusks",
+   "Tusk",
+   "Legs",
+   "Toenails",
+   "Tail",
+   "Tail hair"
+  ]
+ },
+ {
+  "key": "giraffe",
+  "title": "Giraffe",
+  "words": "mammal savanna africa tall",
+  "parts": [
+   "Body",
+   "Neck",
+   "Head",
+   "Eyes",
+   "Horns",
+   "Ears",
+   "Nostrils",
+   "Mane",
+   "Legs",
+   "Tail",
+   "Tail hair",
+   "Acacia",
+   "Boughs",
+   "Leaves"
+  ]
+ },
+ {
+  "key": "zebra",
+  "title": "Zebra",
+  "words": "mammal savanna africa stripes horse",
+  "parts": [
+   "Body",
+   "Neck",
+   "Head",
+   "Eyes",
+   "Nostrils",
+   "Ears",
+   "Legs",
+   "Mane",
+   "Tail",
+   "Tail hair"
+  ]
+ },
+ {
+  "key": "lion",
+  "title": "Lion",
+  "words": "mammal savanna africa cat mane",
+  "parts": [
+   "Body",
+   "Chest",
+   "Legs",
+   "Hips",
+   "Head",
+   "Skull",
+   "Nose bridge",
+   "Lips",
+   "Chin",
+   "Nose",
+   "Eyes",
+   "Eyelids",
+   "Ears",
+   "Whiskers",
+   "Mane",
+   "Locks"
+  ]
+ },
+ {
+  "key": "panda",
+  "title": "Panda",
+  "words": "mammal bear bamboo china",
+  "parts": [
+   "Body",
+   "Head",
+   "Muzzle",
+   "Nose",
+   "Mouth",
+   "Ears",
+   "Eye patches",
+   "Eyes",
+   "Light in the eyes",
+   "Arm",
+   "Other arm",
+   "Legs",
+   "Feet",
+   "Bamboo",
+   "Leaves on it",
+   "Bamboo stems"
+  ]
+ },
+ {
+  "key": "treefrog",
+  "title": "Tree frog",
+  "words": "amphibian rainforest green",
+  "parts": [
+   "Body",
+   "Mouth",
+   "Nostrils",
+   "Eyes",
+   "Eyelids",
+   "Legs",
+   "Front legs",
+   "Thighs",
+   "Shins",
+   "Feet",
+   "Toes",
+   "Toe pads",
+   "Leaf",
+   "Leaf stalk",
+   "Dew"
+  ]
+ },
+ {
+  "key": "crystal",
+  "title": "Crystal chandelier",
+  "words": "light ceiling lamp",
+  "parts": [
+   "Chain",
+   "Crown",
+   "Big ring",
+   "Small ring",
+   "Strings",
+   "Bowl",
+   "Last crystal",
+   "Drops",
+   "Upper drops",
+   "Candles",
+   "Candle cups",
+   "Lights",
+   "Light in the middle"
+  ]
+ },
+ {
+  "key": "candelabra",
+  "title": "Brass chandelier",
+  "words": "candles light ceiling lamp",
+  "parts": [
+   "Chain",
+   "Column",
+   "Last drop",
+   "Lower arms",
+   "Upper arms",
+   "Arm",
+   "Curl",
+   "Leaf",
+   "Cup",
+   "Candle",
+   "Flames"
+  ]
+ },
+ {
+  "key": "glassgarden",
+  "title": "Glass chandelier",
+  "words": "murano light ceiling lamp",
+  "parts": [
+   "Chain",
+   "Column",
+   "Arms",
+   "Flowers",
+   "Dishes",
+   "Bells",
+   "Lights",
+   "Curls",
+   "Glass leaves",
+   "Drops",
+   "Last bubble"
+  ]
+ },
+ {
+  "key": "turtle",
+  "title": "Sea turtle",
+  "words": "tortoise ocean reef",
+  "parts": [
+   "Green turtle",
+   "Shell",
+   "Rim of the shell",
+   "Belly",
+   "Head",
+   "Eyes",
+   "Eye",
+   "Flippers",
+   "Sea floor",
+   "Tube sponges",
+   "Brain coral",
+   "Sea grass",
+   "Small fish",
+   "Bubbles"
+  ]
+ },
+ {
+  "key": "octopus",
+  "title": "Octopus",
+  "words": "squid ocean reef",
+  "parts": [
+   "Octopus",
+   "Body",
+   "Eyes",
+   "Eyelid",
+   "Eye",
+   "Arms",
+   "Arm",
+   "Suckers",
+   "Sea floor",
+   "Tube sponges",
+   "Brain coral",
+   "Sea grass",
+   "Small fish",
+   "Bubbles"
+  ]
+ },
+ {
+  "key": "seahorse",
+  "title": "Seahorses",
+  "words": "fish ocean reef",
+  "parts": [
+   "Seahorses",
+   "Body",
+   "Tail",
+   "Neck",
+   "Head",
+   "Eyes",
+   "Eye",
+   "Crown",
+   "Spines",
+   "Back fin",
+   "Side fins",
+   "Coral branch",
+   "Sea floor",
+   "Tube sponges",
+   "Brain coral",
+   "Sea grass"
+  ]
+ },
+ {
+  "key": "manta",
+  "title": "Manta rays",
+  "words": "stingray fish ocean",
+  "parts": [
+   "Manta rays",
+   "Body and wings",
+   "Horn fins",
+   "Mouth",
+   "Eyes",
+   "Eye",
+   "Tail",
+   "Back fin",
+   "Small fish",
+   "Bubbles"
+  ]
+ },
+ {
+  "key": "whale",
+  "title": "Humpback whale",
+  "words": "calf mammal ocean",
+  "parts": [
+   "Humpback whales",
+   "Body",
+   "Side fins",
+   "Tail flukes",
+   "Back fin",
+   "Eyes",
+   "Eye",
+   "Bumps",
+   "Small fish",
+   "Bubbles"
+  ]
+ },
+ {
+  "key": "water",
+  "title": "Water molecule",
+  "words": "h2o molecule covalent bond polar hydrogen oxygen",
+  "parts": [
+   "Oxygen",
+   "Hydrogen"
+  ],
+  "ready": true
+ },
+ {
+  "key": "methane",
+  "title": "Methane molecule",
+  "words": "ch4 alkane tetrahedral hydrocarbon covalent organic molecule",
+  "parts": [
+   "Carbon",
+   "Hydrogen",
+   "Covalent bond"
+  ],
+  "ready": true
+ },
+ {
+  "key": "carbondioxide",
+  "title": "Carbon dioxide molecule",
+  "words": "co2 double bond linear molecule",
+  "parts": [
+   "Carbon",
+   "Oxygen",
+   "Double bond"
+  ],
+  "ready": true
+ },
+ {
+  "key": "salt",
+  "title": "Salt crystal",
+  "words": "sodium chloride nacl ionic lattice crystal giant ion",
+  "parts": [
+   "Chloride ion",
+   "Sodium ion"
+  ],
+  "ready": true
+ },
+ {
+  "key": "atom",
+  "title": "Carbon atom",
+  "words": "atomic structure proton neutron electron shell nucleus orbit bohr element isotope",
+  "parts": [
+   "Proton",
+   "Neutron",
+   "First shell",
+   "Second shell",
+   "Electron"
+  ],
+  "ready": true
+ },
+ {
+  "key": "dna",
+  "title": "DNA",
+  "words": "double helix gene genetic base pair chromosome nucleotide inheritance",
+  "parts": [
+   "Backbone",
+   "Base pair"
+  ],
+  "ready": true
+ },
+ {
+  "key": "bridge",
+  "title": "Suspension bridge",
+  "words": "suspension bridge cable tension tower deck forces anchorage",
+  "parts": [
+   "Deck",
+   "Tower",
+   "Main cable",
+   "Hanger",
+   "Anchorage",
+   "River"
+  ],
+  "ready": true
+ },
+ {
+  "key": "pulley",
+  "title": "Movable pulley",
+  "words": "pulley pulleys rope lift effort load mechanical advantage simple machine",
+  "parts": [
+   "Beam",
+   "Fixed pulley",
+   "Movable pulley",
+   "Rope",
+   "Effort",
+   "Load"
+  ],
+  "ready": true
+ },
+ {
+  "key": "lever",
+  "title": "Lever",
+  "words": "lever levers fulcrum pivot seesaw moment moments effort load balance turning simple machine",
+  "parts": [
+   "Fulcrum",
+   "Beam",
+   "Load",
+   "Effort"
+  ],
+  "ready": true
+ },
+ {
+  "key": "ramp",
+  "title": "Inclined plane",
+  "words": "inclined inclination ramp slope friction simple machine wedge",
+  "parts": [
+   "Ramp",
+   "Load",
+   "Effort"
+  ],
+  "ready": true
+ },
+ {
+  "key": "magnet",
+  "title": "Bar magnet",
+  "words": "magnet magnets magnetic magnetism field pole poles attract repel",
+  "parts": [
+   "North pole",
+   "South pole",
+   "Field line"
+  ],
+  "ready": true
+ },
+ {
+  "key": "solids",
+  "title": "Solid shapes",
+  "words": "solid solids 3d shapes prism pyramid cube cuboid cylinder sphere cone faces edges vertices volume surface area",
+  "parts": [
+   "Cube",
+   "Cuboid",
+   "Cylinder",
+   "Sphere",
+   "Cone",
+   "Pyramid"
+  ],
+  "ready": true
+ },
+ {
+  "key": "eclipse",
+  "title": "Eclipse of the Sun",
+  "words": "eclipse solar lunar shadow umbra penumbra moon phases",
+  "parts": [
+   "Sun",
+   "Moon",
+   "Earth",
+   "Shadow of the Moon",
+   "Orbit of the Moon"
+  ],
+  "ready": true
+ },
+ {
+  "key": "pendulum",
+  "title": "Pendulum",
+  "words": "pendulum oscillation period swing simple harmonic amplitude",
+  "parts": [
+   "Support",
+   "String",
+   "Bob",
+   "Middle position",
+   "Swing"
+  ],
+  "ready": true
+ },
+ {
+  "key": "virus",
+  "title": "Virus",
+  "words": "virus viruses viral corona infection spike protein pathogen",
+  "parts": [
+   "Envelope",
+   "Spike"
+  ],
+  "ready": true
+ },
+ {
+  "key": "bacterium",
+  "title": "Bacterium",
+  "words": "bacteria bacterium bacterial prokaryote prokaryotic flagellum plasmid germ",
+  "parts": [
+   "Cell wall",
+   "DNA loop",
+   "Plasmid",
+   "Ribosome",
+   "Flagellum"
+  ],
+  "ready": true
+ },
+ {
+  "key": "windmill",
+  "title": "Windmill",
+  "words": "windmill windmills wind turbine turbines blade blades renewable generator electricity energy",
+  "parts": [
+   "Tower",
+   "Generator",
+   "Hub",
+   "Blade",
+   "Wind",
+   "Ground"
+  ],
+  "ready": true
+ }
+]

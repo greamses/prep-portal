@@ -6,6 +6,13 @@ import { niceTicks, makeMapper, compileFn, samplePlot, pathOf } from "../prepbot
 import { createScheduler } from "../prepbot-board/js/scheduler.js";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
+import fs from "node:fs";
+import { files } from "./board-models.mjs";
+import { buildModel, cleanParts, FORMS } from "../prepbot-board/js/board/build3d.js";
+import { RECIPES } from "../prepbot-board/js/board/recipes.js";
+import { modelInWords, modelNamed } from "../prepbot-board/js/board/model-names.js";
+import { createModel } from "../prep-math/activity/cartesian-art/js/space/model.js";
+const { buildSystem, buildUserMessage, modelsFor } = require("../server/lib/whiteboard-prompt.js");
 const { createScanner } = require("../server/lib/whiteboard-protocol.js");
 
 let n = 0;
@@ -39,6 +46,68 @@ t("end beat", () => assert.equal(cleanBeat({ end: true }).end, true));
 t("summary", () => {
   const s = boardSummary([{ op: "write", id: "w1", text: "a", as: "step" }, { op: "graph", id: "g", x: [0, 1], y: [0, 1] }]);
   assert.deepEqual(s[1], { id: "g", kind: "graph", x: [0, 1], y: [0, 1] });
+});
+
+/* ── 3D models ───────────────────────────────────────────────────────── */
+t("the list of 3D models is up to date (node scripts/board-models.mjs)", () => {
+  for (const [p, text] of Object.entries(files())) assert.equal(fs.readFileSync(new URL("../" + p, import.meta.url), "utf8").replace(/\r/g, ""), text, p);
+});
+t("a model by its key, its title and other names", () => {
+  for (const [said, key] of [["heart", "heart"], ["The human heart", "heart"], ["Digestive system", "gut"], ["plant cell", "plant"], ["Elephant", "elephant"], ["real", "real"], ["solar system", "planets"], ["", null], ["unicorn", null]]) assert.equal(modelNamed(said), key, said);
+});
+t("a picture of what the library has becomes its model, and nothing else does", () => {
+  for (const [said, key] of [["a realistic elephant standing in the savanna", "elephant"], ["a human heart showing its chambers", "heart"], ["a sea lion", null], ["a salt crystal", null], ["an electron shell", null], ["a cross-section of a green leaf", null], ["a battery cell", null]]) assert.equal(modelInWords(said), key, said);
+  assert.equal(cleanOp({ op: "picture", prompt: "a big lion" }).op, "model");
+  assert.equal(cleanOp({ op: "build", title: "Heart", parts: [{ form: "ball" }] }).name, "heart");
+});
+t("ops of 3D models are cleaned, and once more without a change", () => {
+  assert.equal(cleanOp({ op: "model", name: "dragon" }), null);
+  assert.equal(cleanOp({ op: "view", on: "m1", to: "enter" }).to, "inside");
+  assert.equal(cleanOp({ op: "view", on: "m1", to: "explode" }), null);
+  const once = cleanOp({ op: "build", id: "m1", title: "Bridge", parts: [{ name: "deck", form: "box", size: [6, 1, 0.2], color: "steel" }, { form: "rod", from: [0, 0, 0], to: [1, 0, 2], thick: 0.1, color: "glass" }, { form: "spiral", turns: 99, count: 3, step: [0, 0, 1], twist: 30 }, { form: "ball", count: 5, ring: 2, orbit: { radius: 3 } }, { form: "blob" }, { form: "sheet", z: "alert('x')" }] });
+  assert.equal(once.parts.length, 4);
+  const twice = cleanOp(JSON.parse(JSON.stringify(once)));
+  assert.deepEqual(twice.parts, once.parts);
+});
+t("every form of a built model is a model the 3D graph can draw", () => {
+  const need = { rod: { from: [0, 0, 0], to: [0, 0, 2] }, tube: { points: [[0, 0, 0], [1, 0, 1], [2, 1, 0], [3, 0, 1]] }, sheet: { z: "sin(x)cos(y)" } };
+  for (const form of FORMS) for (const more of [{}, { count: 6, ring: 2 }, { count: 3, step: [1, 0, 0] }, { turn: [90, 0, 20] }, ...(form === "sheet" ? [] : [{ orbit: { radius: 2, tilt: 30 } }])]) {
+    const doc = buildModel(cleanParts([{ form, name: "A part", ...need[form], ...more }])), m = createModel()(doc);
+    assert.ok(!m.error, `${form} ${JSON.stringify(more)}: ${m.error}`);
+    assert.ok(doc.view.size > 0.5 && doc.view.size < 80, form);
+  }
+});
+t("a rod keeps its width whichever way it runs", () => {
+  for (const to of [[2, 0, 0], [0, 2, 0], [0, -2, 0], [0, 0, 2], [1, 1, 1]]) {
+    const { eq } = buildModel(cleanParts([{ form: "rod", from: [0, 0, 0], to, thick: 0.4 }])).nodes.find((x) => x.id === "p0");
+    const env = { sqrt: Math.sqrt, min: Math.min, sin: Math.sin, cos: Math.cos };
+    const H = (a, c) => Math.hypot(a, c) + 1e-4, N = (a, b, c) => Math.hypot(a, b, c) + 1e-4;
+    Object.assign(env, { E: (a, b, c, u) => ((a * b * Math.sin(u)) / N(a, b, c) - c * Math.cos(u)) / H(a, c), F: (a, b, c, u) => ((b * c * Math.sin(u)) / N(a, b, c) + a * Math.cos(u)) / H(a, c), G: (a, b, c, u) => (-H(a, c) * Math.sin(u)) / N(a, b, c) });
+    const js = eq.slice(1, -1).replace(/(\d)([vA-Zm])/g, "$1*$2").replace(/\)([A-Z])/g, ")*$1");
+    const at = new Function("u", "v", ...Object.keys(env), `return [${js}]`);
+    for (const u of [0, 1, 2, 4]) {
+      const p = at(u, 0.5, ...Object.values(env)), far = Math.hypot(...p.map((c, i) => c - to[i] / 2));
+      assert.ok(Math.abs(far - 0.2) < 0.02, `${to}: ${far}`);
+    }
+  }
+});
+t("every ready build is whole: no clue is lost, and the 3D graph can draw it", () => {
+  for (const [key, { title, parts }] of Object.entries(RECIPES)) {
+    const op = cleanOp({ op: "model", name: key });
+    assert.equal(op.op, "build", key);
+    assert.equal(op.parts.length, parts.length, key);
+    assert.deepEqual(cleanOp({ op: "model", name: title }).parts, op.parts, title);
+    const m = createModel()(buildModel(op.parts));
+    assert.ok(!m.error, `${key}: ${m.error} at ${m.id}`);
+    assert.ok(m.labels.length >= 2, key);
+  }
+});
+t("the prompt offers the models that fit the lesson, with their parts", () => {
+  const first = (said) => modelsFor(said)[0]?.key;
+  for (const [said, key] of [["How does the heart pump blood?", "heart"], ["photosynthesis", "plant"], ["explain digestion", "gut"], ["why do volcanoes erupt", "volcano"], ["the solar system", "planets"], ["solve 2x + 5 = 17", undefined], ["simultaneous equations", undefined], ["how do we hear", "ear"], ["What is DNA made of?", "dna"], ["how does a suspension bridge stay up", "bridge"], ["the structure of an atom", "atom"]]) assert.equal(first(said), key, said);
+  const msg = buildUserMessage({ topic: "the heart", learner: "go on", grade: 8, board: [{ id: "m1", kind: "model", name: "heart" }] });
+  assert.ok(/Tricuspid valve/.test(msg));
+  assert.ok(/gut: Digestive system \(walk-in, opens\)/.test(buildSystem({ grade: 8 })));
 });
 
 /* ── layout ──────────────────────────────────────────────────────────── */

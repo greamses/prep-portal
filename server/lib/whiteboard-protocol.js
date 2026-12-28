@@ -20,7 +20,7 @@
    every field properly before it draws anything.
    ========================================================================== */
 
-const OPS = new Set(["write", "graph", "plot", "point", "arrow", "underline", "circle", "highlight", "shape", "clear", "look", "diagram", "label", "part", "object", "move", "sticky", "bars", "brace", "suggest", "tool", "sketch", "picture"]);
+const OPS = new Set(["write", "graph", "plot", "point", "arrow", "underline", "circle", "highlight", "shape", "clear", "look", "diagram", "label", "part", "object", "move", "sticky", "bars", "brace", "suggest", "tool", "sketch", "picture", "model", "build", "view"]);
 const MAX_BEATS = 18;
 const PROSE_AFTER = 400;
 
@@ -35,7 +35,7 @@ function shape(raw) {
   else if (say) beat.say = say;
   const ops = Array.isArray(raw.do) ? raw.do : [];
   beat.do = ops
-    .filter((o) => o && typeof o === "object" && OPS.has(o.op) && JSON.stringify(o).length <= 700)
+    .filter((o) => o && typeof o === "object" && OPS.has(o.op) && JSON.stringify(o).length <= (o.op === "build" ? 4000 : 700))
     .slice(0, 8);
   if (!beat.end && !beat.ask && !beat.say && !beat.do.length) return null;
   return beat;

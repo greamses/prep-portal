@@ -484,3 +484,14 @@ body:not([data-style="lecture"]) .pb-hand-up:not(.is-up) { display: inline-flex;
 .pb-voicepick .pp-vpick__key { width: 2.4rem; height: 2.4rem; }
 .pb-ribbon .pb-voicepick .pp-vpick__key { width: 2.15rem; height: 2.15rem; }
 .pb-ribbon .pb-voicepick .pp-vpick__key .pp-vav { width: 1.95rem; height: 1.95rem; }
+
+/* a 3D model on the board: its picture on the paper, and the viewer standing over it */
+.pb-model__room { fill: transparent; }
+.pb-model__picture { transition: opacity 0.35s; }
+.pb-model.is-live .pb-model__picture { opacity: 0; }
+.pb-model__name { font-family: var(--font-mono); font-size: 18px; fill: rgba(42, 39, 35, 0.62); }
+.pb-stage > .pb-model3d {
+  --ca-math: "STIX Two Text", serif; --surface-primary: #fffdf6; --ink: #2a2723; /* paper in both themes, like the board */
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; transition: opacity 0.35s;
+}
+.pb-stage > .pb-model3d[hidden] { display: none; }

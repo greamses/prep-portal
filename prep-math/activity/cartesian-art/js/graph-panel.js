@@ -1293,7 +1293,7 @@ export function initGraphPanel() {
       refresh();
       save();
       const { openSpace } = await import("./space/editor.js");
-      await openSpace(start);
+      await openSpace(start, new URLSearchParams(location.search).get("model"));
     } catch (error) {
       console.error("3D graph", error);
       alert("The 3D editor could not load. Your 2D graph is still here. Try again when connected.");

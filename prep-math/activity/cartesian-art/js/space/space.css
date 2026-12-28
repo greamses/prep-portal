@@ -261,3 +261,15 @@ body:has(.wb-tools--left.is-shut) .ca-studio #ca-space .space-dock { left: 34px;
   font-family: var(--font-display); font-size: 1.1rem; opacity: 0; pointer-events: none; transition: opacity 0.6s;
 }
 #ca-space .space-curtain.is-down { opacity: 1; }
+
+/* the viewer on another page (stage.js): the model alone, on whatever is behind it, with a strip of flat keys */
+#ca-space.is-bare { background: none; z-index: auto; display: block; }
+#ca-space.is-bare .space-stage { position: absolute; inset: 0 0 38px; margin: 0; border: 0; box-shadow: none; background: none; }
+#ca-space.is-bare .space-stage.is-inside { background: var(--room, #2a0f0a); }
+#ca-space .space-strip { position: absolute; z-index: 5; right: 0; bottom: 0; display: flex; gap: 2px; }
+#ca-space .space-key { width: 36px; height: 36px; padding: 6px; border: 0; border-radius: 0; background: none; box-shadow: none; cursor: pointer; }
+#ca-space .space-key[hidden] { display: none; }
+#ca-space .space-key svg { display: block; width: 24px; height: 24px; }
+#ca-space .space-key:is(:hover, .is-active) { background: var(--icon-bg, rgba(120, 170, 210, 0.18)); }
+#ca-space.is-bare .space-stage:not(.is-inside) .space-scene { mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); } /* a shadow fades out at the edge */
+#ca-space .space-label.is-told { outline: 2px solid var(--c); }

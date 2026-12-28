@@ -6,6 +6,7 @@ import { createModel, cutter, defaults, isCut, labelDefaults, sample } from "./m
 import { cone, lesson } from "./lessons.js";
 import { sliderNames } from "./math.js";
 import { viewport } from "./viewport.js";
+import { VIEW } from "./icons.js";
 import * as forms from "./forms.js";
 import { ICON as PLOT } from "../graph-panel.js";
 import { mountField, constant } from "../math-field.js";
@@ -109,6 +110,7 @@ const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>
 const BLUE = "var(--accent-secondary)", RED = "var(--accent-danger)", GREEN = "var(--accent-success)", GOLD = "var(--accent-primary)";
 const stroke = (d, c = BLUE, w = 2.4) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const ICON = {
+  ...VIEW,
   surface: svg(`<path d="M3 16c4-9 7 2 10-6 1.6-4 5-4 8-3v9c-4-2-6 1-9 3s-6 1-9-3z" fill="${BLUE}"/>${stroke("M18 2.500v6M15 5.500h6", GREEN, 2.6)}`),
   slider: svg(`<rect x="2.5" y="10.8" width="19" height="2.8" fill="${BLUE}"/><circle cx="9" cy="12.2" r="4.4" fill="${RED}"/>${stroke("M18.5 2.500v5M16 5h5", GREEN, 2.4)}`),
   group: svg(`<rect x="3" y="9" width="12" height="12" fill="${BLUE}"/><rect x="7" y="5" width="12" height="12" fill="${GOLD}" opacity=".85"/>${stroke("M20 1.500v5M17.5 4h5", GREEN, 2.2)}`),
@@ -116,8 +118,6 @@ const ICON = {
   help: svg(`<circle cx="12" cy="12" r="9.6" fill="${BLUE}"/>${stroke("M9.2 9.300c.2-3.6 5.8-3.4 5.6 0-.1 1.9-2.8 2-2.8 4.2", "#fff", 2.2)}<circle cx="12" cy="17.3" r="1.4" fill="#fff"/>`),
   restore: PLOT.reset,
   folder: svg(`<rect x="3" y="8" width="11" height="11" fill="${BLUE}"/><rect x="8.5" y="4" width="11" height="11" fill="${GOLD}" opacity=".9"/>`),
-  cut: svg(`<path d="M10.500 2.200a10 10 0 0 0 0 19.600z" fill="${BLUE}"/><path d="M13.500 2.200a10 10 0 0 1 0 19.600z" fill="#ffd9cf"/><path d="M13.500 5.200a7 7 0 0 1 0 13.600z" fill="${RED}"/><path d="M13.500 9a3.200 3.200 0 0 1 0 6z" fill="#fff"/>`),
-  door: svg(`<path d="M4 2h13v20H4z" fill="${BLUE}"/><path d="M7 5h7v17H7z" fill="#fff"/><path d="M22 11.800h-7V8.600L9.800 13l5.200 4.400v-3.200h7z" fill="${RED}"/>`),
   chevron: svg(stroke("M9 5.5 15.5 12 9 18.5")),
   only: svg(`<circle cx="12" cy="12" r="3.4" fill="${RED}"/>${stroke("M3.5 8V3.500H8M16 3.500h4.500V8M20.5 16v4.500H16M8 20.500H3.500V16")}`),
   eye: PLOT.eye,
@@ -129,9 +129,7 @@ const ICON = {
   place: svg(`${stroke("M12 13V3.500M12 13l8 5M12 13l-8 5")}<circle cx="12" cy="13" r="2.6" fill="${RED}"/>`),
   zoomIn: svg(`<circle cx="10.5" cy="10.5" r="7.5" fill="${BLUE}"/>${stroke("M16.5 16.5 21 21", "var(--ink)", 2.8)}${stroke("M10.5 7.200v6.600M7.2 10.500h6.6", "#fff", 2)}`),
   zoomOut: svg(`<circle cx="10.5" cy="10.5" r="7.5" fill="${BLUE}"/>${stroke("M16.5 16.5 21 21", "var(--ink)", 2.8)}${stroke("M7.2 10.500h6.6", "#fff", 2)}`),
-  home: svg(`<path d="M12 3 21.5 11.500H18.500V20.500H5.500V11.500H2.500z" fill="${BLUE}"/><rect x="10" y="14" width="4" height="6.5" fill="#fff"/>`),
   floor: svg(`<path d="M7 5h10l5 14H2z" fill="${BLUE}"/><path d="M4.8 11.500h14.400M12 5v14M9.5 5 7 19M14.5 5 17 19" stroke="#fff" stroke-width="1.3"/>`),
-  tag: svg(`<path d="M3 4h9.500L21.5 13 13 21.5 3 11.5z" fill="${GOLD}"/><circle cx="7.5" cy="8.5" r="1.9" fill="${RED}"/>`),
   copy: svg(`<rect x="3" y="3" width="12" height="12" fill="${BLUE}"/><rect x="9" y="9" width="12" height="12" fill="${GOLD}"/>`),
   undo: svg(`<path d="M9 5 3.5 10 9 15v-3.200c4.4 0 7.4 1.3 9.5 4.7-.6-4.9-3.6-8.4-9.5-9.100z" fill="${BLUE}"/>`),
   redo: svg(`<path d="M15 5l5.5 5L15 15v-3.200c-4.4 0-7.4 1.3-9.5 4.7.6-4.9 3.6-8.4 9.5-9.100z" fill="${BLUE}"/>`),
@@ -244,7 +242,7 @@ window.addEventListener("keydown", (e) => {
   if (root && !root.hidden && e.target === document.body) e.stopImmediatePropagation();
 }, true);
 
-export async function openSpace(start) {
+export async function openSpace(start, name) {
   if (root) {
     show(true);
     recentre();
@@ -270,7 +268,7 @@ export async function openSpace(start) {
   try {
     show(true);
     preloadMath();
-    await init(start);
+    await init(start, name);
     root.querySelector(".space-scene").focus({ preventScroll: true });
   } catch (e) {
     show(false);
@@ -291,7 +289,7 @@ const fresh = (name) => { const doc = lesson(name); return { ...doc, made: print
 // models as they were on the site before they remembered that
 const OLD = new Set("3f73td 1xre8l7 dq4k4s 9llyvm b04tq5 1j4rym5 1njvfho 1w9ik06 yvw75d xgbqse 1ffps24 kvlkek 1785qj9 12oazbf qm5vj1 1digdop 10384o9 fwah77 ylht3s 10eb1wc sel240 t0117r 11ag24z 58yrbn 8qdee qdr040 6nh6um qov7s1 tiumfr ysuesq d4s3e0 vg3qsg ht83rs k4l01r ed8m15 1jxw6ti z3wm46 2wheld 1e45xua".split(" "));
 
-async function init(start) {
+async function init(start, name) {
   const get = (s) => root.querySelector(s);
   const list = get("#space-list"), dock = get(".space-dock"), body = get(".space-dock > .ca-dock-body");
   const prepare = createModel();
@@ -327,6 +325,7 @@ async function init(start) {
       valid[k] = data;
     }
   } catch {}
+  if (name && Object.hasOwn(MODELS, name)) current = name; // the address asked for this one (?model=)
   function save() {
     if (valid[current] && doc) valid[current].view = { ...doc.view };
     try {

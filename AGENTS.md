@@ -33,6 +33,7 @@ All under `prep-math/activity/cartesian-art/`:
 - Keep it light. The cost is the number of *different* formulas, not the number of parts: aim for 20 or fewer, and repeat one part many times. Put anything essential in `repeat` copies, because `strands` are thinned on weak machines.
 - A colour may `mix` only hex colours or other mixes. Give an `hsv(...)` colour directly.
 - Run `node scripts/check-space.mjs`, and look at the picture yourself.
+- PrepBoard teaches with these models: run `node scripts/board-models.mjs` when a model is added or its labels change, and `node scripts/check-whiteboard.mjs`. Words that should lead a lesson to it go in `LEADS` in `server/lib/whiteboard-prompt.js`.
 - A model with an inside has a cross section, **off until the reader presses its button**: `cut: "c"` names the slider, and `D(y,k)` in `cutaways.js` does the cutting. Labels of what is inside say `room: true`; they wait for the cut.
 - Something hollow is also **entered like a room** when the reader zooms in: `room`, explained in `room.js`. One room: `eye.js`. A room within a room (the nucleus): `cell()` and `plant()` in `cutaways.js`. Several rooms joined by doors: `heart.js`, `kidney.js`, `lungs.js`, `ear.js` and `gut.js`, with `ways` (ends that meet must be equal to the last digit) and `holes` for the openings in a wall; pipes come from `pipes.js`.
 - A part of the body has its real proportions: say in the file how many cm one unit is, add its sizes to the test of measured sizes in `scripts/check-space.mjs`, and tell the reader what is drawn larger than life.

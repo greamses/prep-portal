@@ -111,11 +111,11 @@ const SHOT = {
 console.log(typeof age);`, file: "types.js", out: 1 }), css: WB_CSS };
   },
   /* the labs show themselves: a screenshot of each, taken from the lab (virtual-lab/<lab>/thumb.jpg) */
-  lab: async () => ({ img: "/virtual-lab/chemistry/thumb.jpg", alt: "Inside the 3D chemistry lab" }),
+  /* models of the 3D graph, set out together (cartesian-art/thumb-3d.jpg) */
+  models: async () => ({ img: "/prep-math/activity/cartesian-art/thumb-3d.jpg", alt: "A macaw, a carousel, a hibiscus, a tree frog, a cupcake and a butterfly, all 3D models" }),
+  heart: async () => ({ img: "/prep-math/activity/cartesian-art/thumb-heart.jpg", alt: "The 3D model of the human heart" }),
   moves: async () => ({ img: "/prep-math/activity/algebra-moves/thumb.jpg", alt: "An equation on the Algebra Moves canvas" }),
   tubes: async () => ({ img: "/virtual-lab/chemistry-2d/thumb.jpg", alt: "The chemistry bench, set up for a titration" }),
-  /* PrepBoard, mid-lesson: a screenshot of the board itself (prepbot-board/thumb.jpg) */
-  board: async () => ({ img: "/prepbot-board/thumb.jpg", alt: "PrepBot's whiteboard explaining why a kicked ball curves" }),
   /* the map the jigsaw drops its 37 states into */
   map: async () => {
     const { mapFrameSvg, loadFigure } = await import("/exam-archive/national/puzzles/js/mapjig.js");
@@ -154,8 +154,8 @@ export const BANDS = [
   {
     tag: "Start here",
     cards: [
-      { art: "lab", title: "Virtual Chemistry Lab", tag: "Chemistry", line: "Mix reagents, run a titration, watch it react on a real bench.", href: "/virtual-lab/chemistry/" },
-      { art: "board", title: "PrepBoard", tag: "Explainer", line: "Ask anything: PrepBot talks it through while it draws each step on the board.", href: "/prepbot-board/" },
+      { art: "models", title: "3D Models", tag: "3D", line: "Birds, flowers, sea life and machines made of maths: turn them, change them, build your own.", href: "/prep-math/activity/cartesian-art/?model=macaw" },
+      { art: "heart", title: "Inside the Heart", tag: "Biology", line: "Walk through a beating heart, from room to room, through its valves.", href: "/prep-math/activity/cartesian-art/?model=heart" },
       { art: "exams", title: "CBT papers", tag: "CBT", line: "Common Entrance, WASSCE, UTME, SAT and IGCSE style, on a clock.", href: "/exam-archive/national/exams/" },
       { art: "tubes", title: "Chemistry Bench", tag: "Reactions", line: "An open bench and a drawer of glassware: set up your own experiment.", href: "/virtual-lab/chemistry-2d/" },
     ],

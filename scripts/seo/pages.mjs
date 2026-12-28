@@ -1023,6 +1023,7 @@ export const PAGES = [
   },
   {
     file: "virtual-lab/chemistry/index.html",
+    offHome: true, // not up yet: nothing on the home page leads to it
     section: "labs",
     name: "Chemistry Lab (3D)",
     title: "Virtual Chemistry Lab 3D: Acids, Bases and pH",

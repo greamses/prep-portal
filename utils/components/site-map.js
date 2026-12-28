@@ -172,10 +172,9 @@ export const SITE_PAGES = [
     href: "/virtual-lab/",
     category: "science",
     overview: true,
-    blurb: "Virtual science lab — a walk-around 3D chemistry lab, and a chemistry bench where you set up your own experiments.",
+    blurb: "Virtual science lab — a chemistry bench where you set up your own experiments, and an engine to take apart.",
     keywords: ["virtual lab", "science lab", "3d lab"],
   },
-  { id: "virtual-lab-chemistry", title: "Virtual Chemistry Lab", href: "/virtual-lab/chemistry/", category: "science", blurb: "Mix reagents and run experiments in 3D.", keywords: ["chemistry lab", "chemistry", "reagents", "mix chemicals", "experiment"] },
   { id: "virtual-lab-chemistry-2d", title: "Chemistry Bench", href: "/virtual-lab/chemistry-2d/", category: "science", blurb: "Test-tube chemistry: precipitates, gases, displacement and the tests for ions, with a lab notebook.", keywords: ["chemistry bench", "test tube", "precipitate", "qualitative analysis", "test for ions", "litmus", "2d chemistry lab", "reactivity series"] },
 
   // ── Writing ─────────────────────────────────────────────────────────
@@ -206,7 +205,6 @@ export const SITE_PAGES = [
   },
   { id: "blogs-animal", title: "Amazing Animals", href: "/blogs/?s=animal", category: "reading", blurb: "Creatures that will surprise you.", keywords: ["animal biology", "animals", "wildlife"] },
   { id: "blogs-plants", title: "Green Wonders", href: "/blogs/?s=plants", category: "reading", blurb: "Plants with secret superpowers.", keywords: ["plant science", "plants", "botany"] },
-  { id: "prepbot-board", title: "PrepBoard", href: "/prepbot-board/", category: "core", blurb: "Ask anything and PrepBot explains it out loud while it draws each step on a whiteboard. Type /explainer in the chat to open it.", keywords: ["whiteboard", "explainer", "explain", "tutor", "draw", "board", "prepbot board"] },
   { id: "blogs-human-body", title: "Your Amazing Body", href: "/blogs/?s=humanbody", category: "reading", blurb: "What is going on inside you.", keywords: ["human body", "anatomy"] },
   { id: "blogs-inventions", title: "Inventions", href: "/blogs/?s=engineering&f=inventions", category: "reading", blurb: "Who made it, and how.", keywords: ["inventions", "inventors", "engineering"] },
   { id: "blogs-howitworks", title: "How It Works", href: "/blogs/?s=engineering&f=howitworks", category: "reading", blurb: "Open up everyday things.", keywords: ["how it works", "how things work", "engineering"] },
