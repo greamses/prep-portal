@@ -34,3 +34,6 @@ Prompts: titration step-by-step; WHAT IS INDICATOR?; wrong phenolphthalein idea;
 Titration order correct; chips relevant; phenolphthalein correction clear/kind; close returns bench/question preserving exam.
 
 Fix order: diagrams/indicator/quiz, mobile clipping/overlap, label/starters, skip+history, bench link.
+
+## Daniel observation 28 Dec
+PrepBoard moves a lot across screen; doesn't stay on one screen to explain. Keep explanation anchored one screen/viewport, minimise panning/movement while teaching, student should not chase board.
