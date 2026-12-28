@@ -2,12 +2,12 @@
 html, body { margin: 0; height: 100%; background: #1d1211; color: #f0e4d2; overflow: hidden; font-family: "Bodoni 72", Didot, "Playfair Display", Georgia, serif; overscroll-behavior: none; }
 #shop { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 #shop.held { cursor: grabbing; }
-#door { position: fixed; inset: 0; z-index: 2; display: grid; place-content: center; text-align: center; background: #3b1013; transition: opacity 1.6s ease .2s; }
+#door { position: fixed; inset: 0; z-index: 2; display: grid; grid-template-rows: auto auto 1fr auto; justify-items: center; text-align: center; background: linear-gradient(#2b0b0e 0 78%, #1c0709 78%); transition: opacity 1.6s ease .2s; padding: max(4.2vh, env(safe-area-inset-top)) 1rem max(3vh, env(safe-area-inset-bottom)); box-sizing: border-box; }
 #door.open { opacity: 0; pointer-events: none; }
-#door .name { font-size: clamp(2.2rem, 7vw, 4.4rem); margin: 0; color: #dcb469; letter-spacing: .02em; }
-#say { margin: .6rem 0 1.6rem; font-size: 1.05rem; color: #e9d6c2; }
-.line { width: min(16rem, 60vw); height: 1px; margin: 0 auto; background: #7a4a3c; }
-.line i { display: block; height: 1px; width: 0; background: #dcb469; }
+#door .name { font-size: clamp(1.9rem, 5.4vh, 3.6rem); line-height: 1.1; margin: 0; color: #dcb469; letter-spacing: .02em; }
+#say { margin: .5rem 0 0; font-size: clamp(1rem, 2.1vh, 1.25rem); color: #e9d6c2; }
+.line { width: min(16rem, 60vw); height: 2px; margin: 0; background: #5a2a26; }
+.line i { display: block; height: 2px; width: 0; background: #dcb469; }
 #how { position: fixed; left: 50%; bottom: max(1.4rem, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; width: min(34rem, 86vw); text-align: center; font-size: 1.05rem; line-height: 1.4; color: #fff6e8; text-shadow: 0 0 2px #1d1211, 0 1px 12px #1d1211, 0 0 24px #1d1211; opacity: 0; transition: opacity .8s; pointer-events: none; }
 #how.on { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { #door, #how { transition-duration: .01s; } }
@@ -27,10 +27,19 @@ html, body { margin: 0; height: 100%; background: #1d1211; color: #f0e4d2; overf
 #mode i { grid-area: 1 / 1; z-index: 1; width: 16px; height: 16px; border-radius: 50%; background: #f0e4d2; box-shadow: 0 1px 4px #1d121180; }
 #mode[aria-pressed="true"]::before, #vr[aria-pressed="true"]::before, #full[aria-pressed="true"]::before, #self[aria-pressed="true"]::before { border-color: #dcb469; }
 #mode[aria-pressed="true"] i { background: #dcb469; }
-#mode:focus-visible, #vr:focus-visible, #full:focus-visible, #self:focus-visible, #who button:focus-visible { outline: 2px solid #dcb469; outline-offset: 2px; }
+#mode:focus-visible, #vr:focus-visible, #full:focus-visible, #self:focus-visible { outline: 2px solid #dcb469; outline-offset: 2px; }
 
-#who { display: flex; justify-content: center; gap: clamp(.8rem, 3vw, 1.6rem); margin: 1.2rem 0 .4rem; }
-#who button { padding: 0; border: 1px solid #7a4a3c; border-radius: 10px; overflow: hidden; background: #4a1a1a; cursor: pointer; transition: opacity .3s, border-color .3s; }
-#who img { display: block; width: auto; height: min(48vh, 58vw, 23rem); aspect-ratio: 360 / 520; }
-#who button:hover, #who button[aria-pressed="true"] { border-color: #dcb469; }
-.chosen #who button[aria-pressed="false"] { opacity: .35; }
+/* two lit doorways, and the person you will be stands in each */
+#who { align-self: end; display: flex; align-items: flex-end; justify-content: center; gap: clamp(.9rem, 5vw, 4.5rem); margin: 0 0 3.2vh; --h: min(68vh, 96vw, 44rem); }
+#who button { position: relative; width: calc(var(--h) * .43); height: var(--h); padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transform-origin: 50% 100%; transition: transform .6s cubic-bezier(.2, .8, .2, 1), opacity .6s; }
+#who .arch { position: absolute; inset: 9% 0 0; border-radius: 999px 999px 0 0; background: radial-gradient(90% 46% at 50% 34%, #ffe3b059, #0000), linear-gradient(#b4502f 0 84%, #7d3420 84%); box-shadow: 0 0 0 1px #dcb46966, 0 0 0 7px #2b0b0e, 0 0 0 8px #dcb46940; transition: box-shadow .4s; }
+#who button + button .arch { background: radial-gradient(90% 46% at 50% 34%, #fff0c866, #0000), linear-gradient(#d39a45 0 84%, #94632a 84%); }
+#who img { position: absolute; left: 50%; bottom: 3.5%; height: 92%; width: auto; transform: translateX(-50%); transform-origin: 50% 100%; filter: drop-shadow(0 .5rem .5rem #2b0b0e73); transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+#who button:first-child img { height: 86.5%; }
+#who button:focus-visible { outline: none; }
+#who button:focus-visible .arch, #who button[aria-pressed="true"] .arch { box-shadow: 0 0 0 2px #ffd98a, 0 0 0 7px #2b0b0e, 0 0 0 8px #dcb469, 0 0 70px #ffc46a4d; }
+@media (hover: hover) { #who button:hover img { transform: translateX(-50%) scale(1.035); } }
+.chosen #who button[aria-pressed="true"] img { transform: translateX(-50%) scale(1.05); }
+.chosen #who button[aria-pressed="false"] { opacity: .28; transform: scale(.9); }
+@media (max-aspect-ratio: 3/4) { #who { align-self: center; margin: 0; --h: min(66vh, 95vw); } }
+@media (prefers-reduced-motion: reduce) { #who button, #who img, #who .arch { transition-duration: .01s; } }
