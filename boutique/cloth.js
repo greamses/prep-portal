@@ -1,7 +1,7 @@
 // Body and clothing geometry. Every garment is computed from the body's
 // measurements, so changing the body or the size changes the fit.
 import * as THREE from 'three';
-import { figureMesh } from './body.js';
+import { figureMesh, toneOf, skinOf } from './body.js';
 import { BUILDS } from './builds.js';
 import { ITEMS, SIZES, CHART, SHOE_SIZES, BODIES, FINISH, byId } from './catalog.js';
 // headsets get lighter materials
@@ -152,7 +152,7 @@ export function makeBody(m, spread = 0) { // the outline is measured from the ma
   const hipY = Y(.515), man = !m.bust, waistY = Y(man ? .592 : .625), chestY = Y(.735);
   const ax0 = col(D.arm, 1), az = col(D.arm, 2), ar = col(D.arm, 3), lx = col(D.leg, 1), lz = col(D.leg, 2), lr = col(D.leg, 3), big = clamp(ar(Y(.6)) / .034, .9, 1.25);
   const away = y => Math.max(0, spread - .03) * smooth(.77, .47, y / H), ax = y => ax0(y) + away(y);
-  return { m, H, Y, sw, rx, rz, cz, bulge, hipY, waistY, chestY, ax, az, ar, lx, lz, lr, away, man, capY: Y(.77), capH: Y(D.top + .004 - .77), big };
+  return { m, H, Y, nY: f => (f + (man ? .012 : 0)) * H, sw, rx, rz, cz, bulge, hipY, waistY, chestY, ax, az, ar, lx, lz, lr, away, man, capY: Y(.77), capH: Y(D.top + .004 - .77), big };
 }
 
 export const add = (G, geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
@@ -287,7 +287,7 @@ function shell(G, B, o, mat) {
     const waist = o.belt !== false && (o.fy && o.fy <= B.waistY && !waistOnly);
     const D = settle(f, o.gap ? 44 : 40, skirt && !waistOnly ? 34 : 26, !o.gap, {
       pin: (p, u, v) => { const y = p[1]; if (waistOnly) return y > B.waistY - .02 ? 1 : 0; if (tucked && y < B.waistY - .005) return 1; const top = smooth(B.Y(.775), B.Y(.805), y); const strapless = v > .985 ? 1 : 0; return Math.max(top > .5 ? 1 : top, strapless, waist && Math.abs(y - B.waistY) < .022 ? 1 : 0); },
-      solve: bodySolve(B, (o.ease || .01) * .55 + .002, o.under || 0), seed: (o.ease * 1e4 | 0) + (o.y0.length || 1), slackV: o.slackV ?? (B.hung ? 1.004 : o.gap ? 1.001 : tucked ? 1.03 : 1.016), slackU: o.slackU ?? (B.hung ? 1 : 1.012),
+      solve: bodySolve(B, (o.ease || .01) * .55 + .002, o.under || 0), seed: (o.ease * 1e4 | 0) + (o.y0.length || 1), slackV: o.slackV ?? (B.hung ? 1.004 : o.gap ? 1.001 : tucked ? 1.012 : 1.01), slackU: o.slackU ?? (B.hung ? 1 : 1.006),
     });
     o.uvOf = (y, t) => {
       if (!o.gap) { const a = ((t + Math.PI) % TAU + TAU) % TAU, tt = a - Math.PI, y0 = val(o.y0, tt), y1 = val(o.y1, tt); return [a / TAU, uncurveV((y - y0) / (y1 - y0))]; }
@@ -312,7 +312,7 @@ function sleeves(G, B, e, len, mat, o = {}) { // len: height the cuff ends at
   for (const s of [-1, 1]) {
     const yOf = v => lerp(len, B.capY + B.capH + e * .4, 1 - (1 - v) ** 1.3), top = B.capY + B.capH + e * .4;
     const f = (u, v) => { const y = yOf(v), d = smooth(B.Y(.74), len, y), a = u * TAU; return limb(B, s, y, a, e + d * (o.flare || 0) + (o.fold || .0025) * Math.sin(3 * a + y * 34) * Math.sin(Math.PI * v) + crease(y * 1.4, a + s) * .0016 * Math.sin(Math.PI * v), 1); };
-    const D = settle(f, 16, 26, true, { pin: p => p[1] > B.capY - .012 ? 1 : 0, slackV: B.hung ? 1.003 : 1.03, slackU: 1.01, steps: 60, seed: s + 4,
+    const D = settle(f, 16, 26, true, { pin: p => p[1] > B.capY - .012 ? 1 : 0, slackV: B.hung ? 1.003 : 1.012, slackU: 1.004, steps: 60, seed: s + 4,
       solve: B.hung ? (P, k, O) => split(P, k, O) : (P, k) => { const y = P[k + 1], r = B.ar(Math.min(y, B.capY)) + e * .3 + .002; if (y > len - .08) outside(P, k, s * B.ax(y), B.az(y), r, r * 1.08); } });
     B.sleeve[s] = (y, u) => D(u, 1 - (1 - clamp((y - len) / (top - len))) ** (1 / 1.3));
     add(G, grid((u, v) => { const p = f(u, v), d = D(u, v); return [p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]; }, 26, 48, true), mat).userData.arm = 1;
@@ -339,7 +339,7 @@ function straps(G, B, o, yF, yB, t, mat, r = .0035) {
 }
 // folded collar; g: half opening at the front, w: depth, drop: how far the points hang
 function collar(G, B, e, g, w, drop, mat, stand = .03) {
-  const y0 = B.Y(.838), top = y0 + stand;
+  const y0 = B.nY(.838), top = y0 + stand;
   const at = (t, r, y) => [(B.rx(y0) * .92 + r) * Math.sin(t), y, B.cz(y0) + (Math.max(B.rz(y0), .03) + r) * Math.cos(t)];
   add(G, grid((u, v) => at(lerp(g, TAU - g, u), e * lerp(.9, .35, v), lerp(y0 - .008, top, v)), 48, 4), mat);
   add(G, grid((u, v) => {
@@ -347,15 +347,15 @@ function collar(G, B, e, g, w, drop, mat, stand = .03) {
     return at(t, e * .35 + .003 + (w + f * drop * .5) * v, top + .003 * Math.sin(v * Math.PI) - (stand * .55 + f * drop) * k - w * .5 * v);
   }, 56, 8), mat);
 }
-const neck = (B, dip, wide = 0) => t => B.Y(.843) - wide - dip * Math.exp(-((fromFront(t) / .75) ** 2)) - .004 * Math.cos(t);
-const vneck = (B, dip, w = .5) => t => B.Y(.843) - dip * Math.max(0, 1 - fromFront(t) / w) ** .8;
+const neck = (B, dip, wide = 0) => t => B.nY(.843) - wide - dip * Math.exp(-((fromFront(t) / .75) ** 2)) - .004 * Math.cos(t);
+const vneck = (B, dip, w = .5) => t => B.nY(.843) - dip * Math.max(0, 1 - fromFront(t) / w) ** .8;
 
 /* ---------- patterns ---------- */
 // c: {B body, M main cloth, D same cloth darker, g size ease in metres, tucked, heel}
 const CUTS = {
   tee(G, { B, M, D, g, tucked, layer }) {
     const o = { ease: .011 + g, loose: .6, y0: tucked ? B.waistY - .05 : B.Y(.53), y1: neck(B, .02), tucked }; 
-    shell(G, B, o, M); sleeves(G, B, .011 + g, B.Y(.69), M, { flare: layer ? 0 : .012 });
+    shell(G, B, o, M); sleeves(G, B, .011 + g, B.Y(.69), M, { flare: layer ? 0 : .004 });
     add(G, grid((u, v) => { const t = u * TAU - Math.PI; return shellAt(B, o.y1(t) - .012 + v * .015, t, o, .002); }, 64, 3, true), D);
   },
   longtee(G, { B, M, g, tucked }) {
@@ -375,9 +375,9 @@ const CUTS = {
     shell(G, B, o, M); straps(G, B, o, B.Y(.768), B.Y(.742), .5, M);
   },
   rollneck(G, { B, M, g, tucked }) {
-    const o = { ease: .009 + g * .8, loose: .1, y0: tucked ? B.waistY - .05 : B.Y(.535), y1: B.Y(.846), su: 3, tucked };
+    const o = { ease: .009 + g * .8, loose: .1, y0: tucked ? B.waistY - .05 : B.Y(.535), y1: B.nY(.846), su: 3, tucked };
     shell(G, B, o, M); sleeves(G, B, .009 + g * .7, B.Y(.497), M);
-    add(G, grid((u, v) => { const t = u * TAU - Math.PI, y = lerp(B.Y(.838), B.Y(.884), v), e = .009 + .006 * Math.sin(v * Math.PI) ** .5 + .004 * (v < .1 ? 1 : 0); return [(B.rx(y) + e) * Math.sin(t), y, B.cz(y) + (B.rz(y) + e) * Math.cos(t), u * 2, y * 3]; }, 48, 14, true), M);
+    add(G, grid((u, v) => { const t = u * TAU - Math.PI, y = lerp(B.nY(.838), B.Y(B.man ? .876 : .884), v), e = .009 + .006 * Math.sin(v * Math.PI) ** .5 + .004 * (v < .1 ? 1 : 0); return [(B.rx(y) + e) * Math.sin(t), y, B.cz(y) + (B.rz(y) + e) * Math.cos(t), u * 2, y * 3]; }, 48, 14, true), M);
   },
   blazer(G, c) { coat(G, c, { y0: .485, btn: .632, ease: .03, loose: .45, cut: .3, lapel: .3, pockets: .565, buttons: [.632] }); },
   longcoat(G, c) { coat(G, c, { y0: .275, btn: .64, ease: .038, loose: .7, cut: 0, open: .3, lapel: .36, pockets: .54, flare: .05 }); },
@@ -389,7 +389,7 @@ const CUTS = {
     for (const s of [-1, 1]) for (const y of [.685, .655, .59, .555]) button(G, B, o, B.Y(y), s * .32, .008, flat('#3a2a1e', .35), .009);
   },
   trucker(G, c) {
-    const { B, M, D, g } = c, e = { ease: .03 + g, loose: .9 }, o = { ...e, y0: B.Y(.565), y1: B.Y(.843), gap: y => .1 + .16 * smooth(B.Y(.68), B.Y(.84), y) + .14 * smooth(B.Y(.66), B.Y(.56), y) };
+    const { B, M, D, g } = c, e = { ease: .03 + g, loose: .9 }, o = { ...e, y0: B.Y(.565), y1: B.nY(.843), gap: y => .1 + .16 * smooth(B.Y(.68), B.Y(.84), y) + .14 * smooth(B.Y(.66), B.Y(.56), y) };
     shell(G, B, o, M); sleeves(G, B, .025 + g, B.Y(.5), M, { fold: .004 });
     collar(G, B, .032, .3, .042, .04, M); cuffs(G, B, .028 + g, B.Y(.5), D);
     const thread = flat('#d8913b', .7);
@@ -478,13 +478,13 @@ function rr(w, h, r) { const s = new THREE.Shape(); s.moveTo(-w + r, -h); s.line
 function cuffs(G, B, e, len, mat) { for (const s of [-1, 1]) add(G, grid((u, v) => { const y = len - .004 + v * .045, p = limb(B, s, y, u * TAU, e), d = B.sleeve[s](y, u); return [p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]; }, 24, 3, true), mat).userData.arm = 1; }
 
 function coat(G, { B, M, D, g }, k) {
-  const yb = B.Y(k.btn), hem = B.Y(k.y0), top = B.Y(.843);
+  const yb = B.Y(k.btn), hem = B.Y(k.y0), top = B.nY(.843);
   const o = { ease: k.ease + g, loose: k.loose, y0: hem, y1: top, fold: k.fold || .004, n: 6, nv: 80, nu: 90 };
   if (k.flare) { o.fy = k.loose ? B.hipY : B.waistY; o.flare = k.flare; }
   o.gap = y => (k.open || .004) + (y < yb ? k.cut * ((yb - y) / (yb - hem)) ** 2 : .62 * ((y - yb) / (top - yb)) ** 1.1 * (k.open ? .7 : 1));
   shell(G, B, o, M);
   sleeves(G, B, k.ease * .8 + g, B.Y(.495), M, { fold: .004, flare: k.flare ? .008 : 0 });
-  const yl = B.Y(.822); // lapels, folded back along the opening
+  const yl = B.nY(.822); // lapels, folded back along the opening
   for (const s of [-1, 1]) {
     const w = y => k.lapel * smooth(yb - .005, lerp(yb, yl, .85), y) * (1 - .25 * smooth(lerp(yb, yl, .88), yl, y));
     const a = y => s * o.gap(y), b = y => s * (o.gap(y) + w(y));
@@ -549,9 +549,18 @@ export function buildGarment(item, ci, size, B, o = {}) {
   const G = new THREE.Group(), fit = size ? fitOf(item, size, B.m) : [];
   const room = fit.length ? Math.min(...fit.map(f => f[1])) : 0, M = fabric(item, ci), D = fabric(item, ci, .72);
   D.userData.accent = item.cols[ci][2];
-  simKey = [item.id, size, B.hung ? 1 : 0, B.spread || 0, Object.values(B.m).join(), o.heel || 0, o.tucked ? 1 : o.over ? 2 : 0, o.layer || 0, ''].join('|'); simN = 0;
+  simKey = [item.id, size, B.hung ? 1 : 0, B.spread || 0, Object.values({ ...B.m, person: '' }).join(), o.heel || 0, o.tucked ? 1 : o.over ? 2 : 0, o.layer || 0, ''].join('|'); simN = 0;
   CUTS[item.cut](G, { B, M, D, g: clamp(room / 100 / TAU, -.003, o.layer && item.slot !== 'outer' && item.slot !== 'bag' ? .003 : .045) + (o.over ? .008 : 0), heel: o.heel || 0, tucked: o.tucked, shelf: o.shelf, layer: o.layer || 0 });
-  const out = merge(G); out.userData.cover = G.cover || []; return out;
+  const out = merge(G); out.userData.cover = G.cover || []; if (!B.hung && !o.shelf && ['top', 'outer', 'dress'].includes(item.slot)) onShoulders(out, B, item.slot === 'outer' ? .015 : o.layer ? -.002 : 0, o.tucked || item.slot === 'dress'); return out;
+}
+// The upper part of whatever is worn lies on the real shoulders, chest and neck, so body and sleeve meet in one line.
+function onShoulders(G, B, thick, close) { // close: tucked in, so it follows the body down to the waist
+  const body = skinOf(B), limb = skinOf(B, 1); if (!body) return; const q = new THREE.Vector3(), n = new THREE.Vector3(), y0 = close ? B.waistY - .01 : B.Y(.66), y1 = close ? B.waistY + .05 : B.Y(.77);
+  G.traverse(o => { if (!o.isMesh) return; const { position: P, normal: N, aArm: A } = o.geometry.attributes;
+    for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), arm = A ? A.getX(i) : 0, w = arm ? smooth(B.Y(.66), B.Y(.735), y) : smooth(y0, y1, y); if (w <= 0) continue;
+      const d = (arm ? limb : body)(x, y, z, q, n); if (d === null || d < -.045) continue; const up = Math.max(0, n.y), E = lerp(.0095, .0055, up) + thick + (arm ? .0026 : 0), soft = arm ? .16 : Math.max(lerp(close ? .26 : .5, .16, smooth(B.Y(.7), B.Y(.77), y)), thick > .01 ? .45 : 0, .5 * smooth(B.nY(.83), B.nY(.845), y)), t = d < E ? E : E + Math.min(d - E, .05) * soft, k = w * smooth(-.045, -.03, d);
+      P.setXYZ(i, x + n.x * (t - d) * k, y + n.y * (t - d) * k, z + n.z * (t - d) * k); const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), s = nx * n.x + ny * n.y + nz * n.z < 0 ? -1 : 1, h = k * .8; q.set(lerp(nx, n.x * s, h), lerp(ny, n.y * s, h), lerp(nz, n.z * s, h)).normalize(); N.setXYZ(i, q.x, q.y, q.z); }
+    P.needsUpdate = N.needsUpdate = true; o.geometry.computeBoundingSphere(); });
 }
 // one mesh per material, so a full shop stays quick to draw
 export function merge(G) {
@@ -586,13 +595,13 @@ export class Mannequin {
     const full = Object.values(w).reduce((s, e) => Math.max(s, { aline: .075, gown: .05, pleat: .035, wrap: .035, mini: .02, trench: .03 }[byId[e.id].cut] || 0), 0), B = this.B = makeBody(this.m, full); B.spread = full;
     const made = {}; for (const slot in w) { const e = w[slot]; made[slot] = buildGarment(byId[e.id], e.ci, e.size, B, { heel: slot === 'shoes' ? heel : heel + sole, tucked: slot === 'top' && !!w.bottom && !B.man, over: slot === 'top' && !!w.bottom && B.man, layer: w.outer ? .024 : 0 }); made[slot].userData.pick = { ...e, slot, who: this }; }
     const covers = s => made[s] ? made[s].userData.cover : [];
-    const trim = (g, list, m) => { if (list.length) g.traverse(o => { if (!o.geometry) return; if (!o.geometry.index) o.geometry.setIndex([...Array(o.geometry.attributes.position.count).keys()]); const p = o.geometry.attributes.position, n = p.count, h = new Uint8Array(n), I = o.geometry.index.array, J = []; for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); h[i] = list.some(f => f(x, y, z, m)) ? 1 : 0; } for (let t = 0; t < I.length; t += 3) if (!(h[I[t]] && h[I[t + 1]] && h[I[t + 2]])) J.push(I[t], I[t + 1], I[t + 2]); o.geometry.setIndex(J); }); };
+    const trim = (g, list, m) => { if (list.length) g.traverse(o => { if (!o.geometry) return; if (!o.geometry.index) o.geometry.setIndex([...Array(o.geometry.attributes.position.count).keys()]); const p = o.geometry.attributes.position, sl = o.geometry.attributes.aArm, n = p.count, h = new Uint8Array(n), I = o.geometry.index.array, J = []; for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); h[i] = !(sl && sl.getX(i)) && list.some(f => f(x, y, z, m)) ? 1 : 0; } for (let t = 0; t < I.length; t += 3) if (!(h[I[t]] && h[I[t + 1]] && h[I[t + 2]])) J.push(I[t], I[t + 1], I[t + 2]); o.geometry.setIndex(J); }); };
     const tuck = () => { if (made.top && w.bottom) { if (B.man) trim(made.bottom, covers('top'), .05); else trim(made.top, covers('bottom'), .06); } if (cut === 'boot' && w.bottom) trim(made.shoes, covers('bottom'), -.03); }; if (coming !== 'bottom' && !(B.man && coming === 'top')) tuck();
     const over = B.man && made.top && made.bottom; if (over && !made.outer) made.bottom.traverse(o => { if (o.material) o.material = beneath(o.material, B.Y(.66), B.Y(.7), .022); });
     if (made.outer) for (const k of ['top', 'bottom', 'dress']) if (made[k]) made[k].traverse(o => { if (o.material) o.material = beneath(o.material, ...(/cami|slip/.test(byId[w[k].id].cut) ? [B.Y(.68), B.Y(.72)] : [B.Y(.755), B.Y(.8)]), over && k === 'bottom' ? .052 : .03); });
-    const skin = skip => { const all = ['top', 'bottom', 'dress', 'outer'].filter(k => k !== skip).flatMap(covers); return figureMesh(B, { skin: FINISH[this.skin], style: this.style, bare: !w.shoes, hidden: all.length ? (x, y, z, m = .03, arm = 0) => all.some(f => (arm < .35 || f.sleeve || y > B.Y(.64) && all.some(q => q.sleeve)) && f(arm > .35 && f.sleeve ? 9 : x, y, z, m)) : null }); };
+    const skin = skip => { const all = ['top', 'bottom', 'dress', 'outer'].filter(k => k !== skip).flatMap(covers); return figureMesh(B, { skin: FINISH[this.skin], style: this.style, hat: !!w.hat, bare: !w.shoes, hidden: all.length ? (x, y, z, m = .03, arm = 0) => all.some(f => (arm < .35 || f.sleeve || y > B.Y(.64) && all.some(q => q.sleeve)) && f(arm > .35 && f.sleeve ? 9 : x, y, z, m)) : null }); };
     let figure = skin(coming); this.group.add(figure); this.settle = coming ? () => { const n = skin(); n.traverse(o => o.layers.mask = this.group.children[0].layers.mask); this.group.remove(figure); figure.traverse(q => q.geometry && q.geometry.dispose()); this.group.add(n); figure = n; if (coming === 'bottom' || B.man && coming === 'top') tuck(); this.settle = null; } : null;
-    if (w.shoes && cut !== 'boot' && cut !== 'sneaker') { const f = new THREE.Group(); for (const s of [-1, 1]) foot(f, B, s, heel, 0, flat(FINISH[this.skin], .45)); this.group.add(f); }
+    if (w.shoes && cut !== 'boot' && cut !== 'sneaker') { const f = new THREE.Group(); for (const s of [-1, 1]) foot(f, B, s, heel, 0, flat(toneOf(this.m) || FINISH[this.skin], .45)); this.group.add(f); }
     this.made = made; for (const s in made) this.group.add(made[s]);
     this.lift = heel + sole; return this;
   }

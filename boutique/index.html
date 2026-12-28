@@ -13,11 +13,12 @@
 <script type="importmap">{"imports":{"three":"/boutique/vendor/three.module.min.js"}}</script>
 </head>
 <body>
-<div id="door" role="status"><p class="name">Tamarind Row</p><p id="say">Opening the shop</p><div class="line"><i id="bar"></i></div></div>
+<div id="door" role="status"><p class="name">Tamarind Row</p><div id="who" role="group" aria-label="Who is shopping today?"><button type="button" data-you="woman" aria-pressed="false" aria-label="Shop as the woman"><img src="assets/you/woman.webp" alt="" width="360" height="520"></button><button type="button" data-you="man" aria-pressed="false" aria-label="Shop as the man"><img src="assets/you/man.webp" alt="" width="360" height="520"></button></div><p id="say">Opening the shop</p><div class="line"><i id="bar"></i></div></div>
 <canvas id="shop" tabindex="0" aria-label="A clothes shop you can walk through. Arrow keys walk, drag to look, press on clothes to pick them up."></canvas>
 <div id="stick" role="img" aria-label="Analog stick: push up or down to walk, left or right to step sideways"><i></i></div>
 <button id="mode" type="button" aria-pressed="false" aria-label="Analog stick"><i></i></button>
 <button id="vr" type="button" aria-pressed="false" aria-label="VR mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h15A2.5 2.5 0 0 1 22 9v6a2.5 2.5 0 0 1-2.5 2.5h-3.2c-.9 0-1.7-.5-2.1-1.3l-.8-1.5a1.6 1.6 0 0 0-2.8 0l-.8 1.5c-.4.8-1.2 1.3-2.1 1.3H4.5A2.5 2.5 0 0 1 2 15V9a2.5 2.5 0 0 1 2.5-2.5z"/><circle cx="7.6" cy="11.4" r="1.7"/><circle cx="16.4" cy="11.4" r="1.7"/></svg></button>
+<button id="self" type="button" aria-pressed="false" aria-label="See yourself from outside"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.4"/><path d="M5.500 19.500c.4-4 3-6 6.500-6s6.100 2 6.500 6"/></svg></button>
 <button id="full" type="button" aria-pressed="false" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5V5h4.500M14.500 5H19v4.500M19 14.500V19h-4.500M9.500 19H5v-4.500"/></svg></button>
 <p id="how" aria-live="polite"></p>
 <script type="module" src="main.js"></script>

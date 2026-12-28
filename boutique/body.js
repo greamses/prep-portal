@@ -77,27 +77,54 @@ export async function loadPeople(buf) {
   let arm; const shape = first => { const P = new Float32Array(n * 3); for (let k = 0; k < 3; k++) { const z = two(n); let v = 0; for (let i = 0; i < n; i++) { v += z[i] & 1 ? -(z[i] + 1 >> 1) : z[i] >> 1; P[i * 3 + k] = v / 16383 + [-.3, 0, -.2][k]; } } if (first) { arm = new Float32Array(n); for (let i = 0; i < n; i++) arm[i] = b[at + i] / 255; at += n; } return P; };
   people = {}; Object.keys(BUILDS).forEach((k, i) => { const P = shape(!i); people[k] = { P, T, arm, n }; });
 }
+// The two shoppers. Their bodies are those of two of the mannequins, with a real face, skin, eyes and hair (tools/human.py).
+const humans = {};
+export async function loadHuman(who, base, tex) {
+  if (humans[who]) return humans[who];
+  const [buf, skin, hair, eyes] = await Promise.all([import(`./${who}.js`).then(q => Uint8Array.from(atob(q.default), c => c.charCodeAt(0))), ...['skin', 'hair', 'eyes'].map(k => tex(`${base}${who}-${k}.webp`))]);
+  const b = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()), jl = new DataView(b.buffer).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(b.subarray(4, 4 + jl))); let at = 4 + jl;
+  const cols = (n, k, f) => { const O = f ? new Float32Array(n * k) : new Uint32Array(n * k); for (let c = 0; c < k; c++) { let v = 0; for (let i = 0; i < n; i++) { const z = b[at + i] | b[at + n + i] << 8; v += z & 1 ? -(z + 1 >> 1) : z >> 1; O[i * k + c] = f ? f(v, c) : v; } at += n * 2; } return O; };
+  const parts = {}; for (const k in head.parts) { const [n, m, l] = head.parts[k], q = parts[k] = { n, P: cols(n, 3, (v, c) => v / 32000 - [.3, 0, .2][c]), uv: cols(n, 2, v => v / 16000 - 1), T: cols(m * 3, 1), lid: new Float32Array(n * 3) }, ids = cols(l, 1), d = cols(l, 3, v => (v - 20000) / 1e5); ids.forEach((i, j) => { for (let c = 0; c < 3; c++) q.lid[i * 3 + c] = d[j * 3 + c]; }); if (k === 'body') { q.src = cols(n, 1); q.arm = cols(n, 1, v => v / 255); } }
+  const std = o => LITE ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial({ ...o, sheen: .25, sheenRoughness: .5, sheenColor: new THREE.Color('#8a5a48') });
+  return humans[who] = { ...parts.body, parts, tone: '#' + new THREE.Color().setRGB(...head.tone, THREE.SRGBColorSpace).getHexString(), mat: { skin: std({ map: skin, roughness: .56, emissive: '#ffffff', emissiveMap: skin, emissiveIntensity: .16 }), hair: new THREE.MeshStandardMaterial({ map: hair, roughness: who[0] === 'm' ? 1 : .6, envMapIntensity: who[0] === 'm' ? .5 : 1, side: THREE.DoubleSide, alphaTest: .3, alphaToCoverage: !LITE }), eye: new THREE.MeshPhysicalMaterial({ map: eyes, roughness: .18, clearcoat: LITE ? 0 : .8, clearcoatRoughness: .05 }), fine: new THREE.MeshStandardMaterial({ map: eyes, transparent: true, depthWrite: false, roughness: .8, side: THREE.DoubleSide }) } };
+}
+const frameOf = m => humans[m.person] || people && people[m.build];
 const posed = {};
 function shaped(B, style) { // life size, feet at the origin, arms moved out if a full skirt needs the room, head turned
-  const key = [B.m.build, B.m.height, B.spread, style].join(); if (posed[key]) return posed[key]; const { P, arm, n, T } = people[B.m.build], H = B.H, O = new Float32Array(n * 3), turn = [0, .3, -.3][style || 0] || 0;
+  const key = [B.m.person, B.m.build, B.m.height, B.spread, style].join(); if (posed[key]) return posed[key]; const { P, arm, n, T, src } = frameOf(B.m), H = B.H, O = new Float32Array(n * 3), turn = [0, .3, -.3][style || 0] || 0;
   for (let i = 0; i < n; i++) { let x = P[i * 3] * H, y = P[i * 3 + 1], z = (P[i * 3 + 2] - .025) * H; const a = arm[i];
     if (a > 0) x += Math.sign(x) * a * B.away(y * H);
     const th = turn * smooth(.835, .885, y); if (th && a < .1) { const c = Math.cos(th), q = Math.sin(th), pz = B.cz(.88 * H), X = x * c + (z - pz) * q; z = pz - x * q + (z - pz) * c; x = X; }
     O[i * 3] = x; O[i * 3 + 1] = y * H; O[i * 3 + 2] = z; }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(O, 3)); g.setIndex(new THREE.BufferAttribute(T, 1)); g.computeVertexNormals(); return posed[key] = { P: O, N: g.attributes.normal.array, I: T };
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(O, 3)); g.setIndex(new THREE.BufferAttribute(T, 1)); g.computeVertexNormals(); if (src) weld(g.attributes.normal.array, src); return posed[key] = { P: O, N: g.attributes.normal.array, I: T };
+}
+// points that were cut apart for the picture still share one smooth surface
+function weld(N, src) { const S = new Float32Array(src.length * 3); src.forEach((s, i) => { for (let c = 0; c < 3; c++) S[s * 3 + c] += N[i * 3 + c]; }); src.forEach((s, i) => { const l = hyp(S[s * 3], S[s * 3 + 1], S[s * 3 + 2]) || 1; for (let c = 0; c < 3; c++) N[i * 3 + c] = S[s * 3 + c] / l; }); }
+// distance from a point to the body and the way out, both smoothed over a couple of centimetres
+const skins = {};
+export function skinOf(B, sleeve) { // sleeves feel only the arm, and the rest only the trunk, until both meet at the shoulder
+  if (!frameOf(B.m)) return null; const key = [B.m.build, B.m.height, B.spread, sleeve].join(), { arm } = people[B.m.build]; if (skins[key]) return skins[key];
+  const F = shaped({ ...B, m: { ...B.m, person: undefined } }, 0), C = .03, map = new Map(), id = (a, b, c) => (a + 64) * 65536 + (b + 8) * 256 + c + 64; for (let i = 0; i < F.P.length; i += 3) { const y = F.P[i + 1]; if (y < B.Y(.57) || y > B.Y(.9) || (sleeve ? arm[i / 3] < .5 && y < B.Y(.745) : arm[i / 3] > .35 && y < B.Y(.765))) continue; const k = id(Math.floor(F.P[i] / C), Math.floor(y / C), Math.floor(F.P[i + 2] / C)); (map.get(k) || map.set(k, []).get(k)).push(i); }
+  return skins[key] = (x, y, z, q, n) => { let near = 1e9, X = Math.floor(x / C), Y = Math.floor(y / C), Z = Math.floor(z / C); const L = []; for (const R of [1, 2]) { L.length = 0; near = 1e9; for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) { const l = map.get(id(X + a, Y + b, Z + c)); if (l) for (const i of l) { const d = (F.P[i] - x) ** 2 + (F.P[i + 1] - y) ** 2 + (F.P[i + 2] - z) ** 2; near = Math.min(near, d); L.push(i, d); } } if (near < (C * R) ** 2) break; }
+    if (!L.length) return null; const s = 2 * (.011 + Math.sqrt(near) * .35) ** 2; let W = 0; q.set(0, 0, 0); n.set(0, 0, 0); for (let j = 0; j < L.length; j += 2) { const i = L[j], w = Math.exp(-(L[j + 1] - near) / s); W += w; q.x += w * F.P[i]; q.y += w * F.P[i + 1]; q.z += w * F.P[i + 2]; n.x += w * F.N[i]; n.y += w * F.N[i + 1]; n.z += w * F.N[i + 2]; }
+    if (n.lengthSq() < 1e-4 * W * W) return null; q.divideScalar(W); n.normalize(); return (x - q.x) * n.x + (y - q.y) * n.y + (z - q.z) * n.z; };
 }
 const mats = {};
 // one satin lacquer for the whole figure
 const coat = c => mats[c] ??= LITE ? new THREE.MeshStandardMaterial({ color: c, roughness: .42 }) : new THREE.MeshPhysicalMaterial({ color: c, roughness: .5, clearcoat: .35, clearcoatRoughness: .32 });
 // hidden(x, y, z): true where clothes cover the skin, so nothing is drawn there
-export function figureMesh(B, { skin, style, bare, hidden }) {
+function face(G, Q, B, hat) { // eyes, lashes, brows and hair
+  for (const k of ['eye', 'lash', 'brow', 'hair']) { const q = Q.parts[k], g = new THREE.BufferGeometry(), P = new Float32Array(q.n * 3), H = B.H; for (let i = 0; i < q.n; i++) { let x = q.P[i * 3] * H, y = q.P[i * 3 + 1] * H, z = (q.P[i * 3 + 2] - .025) * H; if (hat && k === 'hair') { const t = smooth(.945, .965, y / H), c = B.cz(.88 * H); x = lerp(x, x * .86, t); z = lerp(z, c + (z - c) * .86, t); y = Math.min(y, lerp(y, .985 * H, t)); } P.set([x, y, z], i * 3); }
+    g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2)); g.setAttribute('aLid', new THREE.BufferAttribute(q.lid, 3)); g.setAttribute('aArm', new THREE.BufferAttribute(new Float32Array(q.n), 1)); g.setIndex(new THREE.BufferAttribute(q.T, 1)); g.computeVertexNormals(); const o = new THREE.Mesh(g, Q.mat[k === 'lash' || k === 'brow' ? 'fine' : k]); o.renderOrder = k === 'hair' ? 2 : 1; o.userData.head = true; G.add(o); } }
+export const toneOf = m => humans[m.person] && humans[m.person].tone;
+export function figureMesh(B, { skin, style, bare, hidden, hat }) {
   if (!people) return new THREE.Group(); const F = shaped(B, style), G = new THREE.Group(), g = new THREE.BufferGeometry(), n = F.P.length / 3;
   let P = F.P; if (hidden) { // cloth presses on what it covers, so near its edge the figure stays just inside it
-    P = P.slice(); const { arm } = people[B.m.build]; for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (arm[i] > .3 || y < B.Y(.5) || y > B.Y(.8) || !hidden(x, y, z, -.03)) continue; const rx = B.rx(y), rz = B.rz(y), c = B.cz(y) + B.bulge(y, Math.atan2(x / rx, (z - B.cz(y)) / rz)), q = Math.hypot(x / rx, (z - c) / rz); if (q > .975) { P[i * 3] = x * .975 / q; P[i * 3 + 2] = c + (z - c) * .975 / q; } }
+    P = P.slice(); const { arm } = frameOf(B.m); for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (arm[i] > .3 || y < B.Y(.5) || y > B.Y(.8) || !hidden(x, y, z, -.03)) continue; const rx = B.rx(y), rz = B.rz(y), c = B.cz(y) + B.bulge(y, Math.atan2(x / rx, (z - B.cz(y)) / rz)), q = Math.hypot(x / rx, (z - c) / rz); if (q > .975) { P[i * 3] = x * .975 / q; P[i * 3 + 2] = c + (z - c) * .975 / q; } }
   }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(F.N, 3));
-  let I = F.I; if (hidden || !bare) { const h = new Uint8Array(n); for (let i = 0; i < n; i++) h[i] = !bare && F.P[i * 3 + 1] < B.H * .045 || hidden && hidden(F.P[i * 3], F.P[i * 3 + 1], F.P[i * 3 + 2], .03, people[B.m.build].arm[i]) ? 1 : 0; I = []; for (let t = 0; t < F.I.length; t += 3) if (!(h[F.I[t]] && h[F.I[t + 1]] && h[F.I[t + 2]])) I.push(F.I[t], F.I[t + 1], F.I[t + 2]); }
-  g.setIndex(Array.isArray(I) ? I : new THREE.BufferAttribute(I, 1)); g.setAttribute("aArm", new THREE.BufferAttribute(people[B.m.build].arm.slice(0, n), 1)); G.add(new THREE.Mesh(g, coat(skin)));
+  let I = F.I; if (hidden || !bare) { const h = new Uint8Array(n); for (let i = 0; i < n; i++) h[i] = !bare && F.P[i * 3 + 1] < B.H * .045 || hidden && hidden(F.P[i * 3], F.P[i * 3 + 1], F.P[i * 3 + 2], .03, frameOf(B.m).arm[i]) ? 1 : 0; I = []; for (let t = 0; t < F.I.length; t += 3) if (!(h[F.I[t]] && h[F.I[t + 1]] && h[F.I[t + 2]])) I.push(F.I[t], F.I[t + 1], F.I[t + 2]); }
+  g.setIndex(Array.isArray(I) ? I : new THREE.BufferAttribute(I, 1)); g.setAttribute("aArm", new THREE.BufferAttribute(frameOf(B.m).arm.slice(0, n), 1)); const Q = humans[B.m.person]; if (Q) { g.setAttribute('uv', new THREE.BufferAttribute(Q.uv, 2)); g.setAttribute('aLid', new THREE.BufferAttribute(Q.lid, 3)); } G.add(new THREE.Mesh(g, Q ? Q.mat.skin : coat(skin))); if (Q) face(G, Q, B, hat);
   G.children.forEach(o => { o.castShadow = o.receiveShadow = true; }); return G;
 }
 
