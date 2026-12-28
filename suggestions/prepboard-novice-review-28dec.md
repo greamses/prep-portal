@@ -37,3 +37,14 @@ Fix order: diagrams/indicator/quiz, mobile clipping/overlap, label/starters, ski
 
 ## Daniel observation 28 Dec
 PrepBoard moves a lot across screen; doesn't stay on one screen to explain. Keep explanation anchored one screen/viewport, minimise panning/movement while teaching, student should not chase board.
+
+## AhaBoard comparison — better parts to adopt (28 Dec)
+Tested ahaboard.ai same titration prompt. Adopt:
+- Front-and-centre labelled entry, Topic/Exam Prep/Homework chips, examples, file/URL, language. PrepBoard buried icon-only.
+- Immediate misconception correction speech+board, correct burette/flask/stopcock labels, core goal first.
+- Pause ~30s, check question without revealing answer.
+- Chips I'm lost/More detail/Give example; tap board item Explain/Simpler/Example/Copy.
+- Pause, speed, zoom, transcript, type message, change tutor, end lesson controls.
+- Mobile homepage/dialog clean no clipping/overlap; demo one fixed board card.
+- Transparent free limits.
+Do not copy account wall before any lesson, CA$ pricing confusion, mobile board extending below subtitle/diagram hidden/panning at 100%, vivid pink simplification (teach faint pink endpoint).
