@@ -4,20 +4,24 @@ const $ = s => document.getElementById(s), keep = (k, v) => { try { if (v === un
 export const naira = n => '\u20a6' + Math.round(n).toLocaleString('en');
 
 /* ---------- the card: play money, one card for the whole street ---------- */
-const START = 250000; let sum = keep('card'); if (!Number.isFinite(sum) || sum < 0) sum = START; let shown = sum, timer = 0;
+const START = 250000; let sum = keep('card'); if (!Number.isFinite(sum) || sum < 0) sum = START; let free = keep('maker') === 1, shown = free ? Infinity : sum, timer = 0;
 const paint = () => { const e = $('sum'); if (!e) return; e.textContent = naira(shown); $('purse').style.setProperty('--w', e.scrollWidth + 'px'); };
-const count = () => { cancelAnimationFrame(timer); const d = sum - shown; shown = Math.abs(d) < 40 ? sum : shown + d * .16; paint(); if (shown !== sum) timer = requestAnimationFrame(count); };
+const count = () => { cancelAnimationFrame(timer); if (free) { shown = Infinity; paint(); return; } const d = sum - shown; shown = Math.abs(d) < 40 ? sum : shown + d * .16; paint(); if (shown !== sum) timer = requestAnimationFrame(count); };
 // the banknote in the corner: a touch slides it out to show all you have, another slides it back. It also comes out by itself when you pay or win
 let byHand = false; const note = on => { const e = $('purse'); paint(); e.classList.toggle('on', on); e.setAttribute('aria-expanded', on); };
 let hide = 0; { const e = $('purse'); if (e) e.addEventListener('click', () => { byHand = !e.classList.contains('on'); clearTimeout(hide); note(byHand); }); }
  const peek = (s = 4000) => { const e = $('purse'); if (!e) return; note(true); clearTimeout(hide); hide = setTimeout(() => note(byHand), s); };
 const pop = (n) => { const e = $('change'); if (!e) return; peek(); e.textContent = (n > 0 ? '+' : '\u2212') + naira(Math.abs(n)); e.className = n > 0 ? 'up' : 'down'; void e.offsetWidth; e.classList.add('go'); };
-export const card = { get sum() { return sum; }, can: n => sum >= n, start: START,
-  pay(n) { if (sum < n) { peek(); const e = $('purse'); if (e) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } return false; } sum -= n; keep('card', sum); pop(-n); count(); return true; },
-  win(n) { if (!(n > 0)) return; sum += n; keep('card', sum); pop(n); count(); } };
+export const card = { get sum() { return free ? Infinity : sum; }, get free() { return free; }, can: n => free || sum >= n, start: START,
+  pay(n) { if (free) { pop(-n); return true; } if (sum < n) { peek(); const e = $('purse'); if (e) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } return false; } sum -= n; keep('card', sum); pop(-n); count(); return true; },
+  win(n) { if (!(n > 0)) return; if (free) { pop(n); return; } sum += n; keep('card', sum); pop(n); count(); } };
 // what things in the park cost, and what winning brings. The hoop, the cans and the kite are free, so there is always a way to earn
 export const PRICE = { round: 1000, wheel: 1500, dodge: 2000, coast: 3000, hockey: 1000, claw: 1000, race: 2000 }, PRIZE = { hockey: 15000, hoop: 1000, star: 200, race: [30000, 20000, 10000, 5000] };
 export const short = n => 'That costs ' + naira(n) + '. Win some first: the basketball hoop and Sky Kite are free.';
+
+// the maker of the street never runs out: hold the banknote, type the maker's code. Only a fingerprint of the code is kept here
+{ const e = $('purse'), f = $('maker'); let t = 0, held = false; if (e && f) { const shut = () => { f.hidden = true; f.value = ''; }; e.addEventListener('pointerdown', () => { held = false; t = setTimeout(() => { held = true; f.hidden = false; f.focus(); }, 1300); }); for (const n of ['pointerup', 'pointerleave', 'pointercancel']) e.addEventListener(n, () => clearTimeout(t)); e.addEventListener('contextmenu', q => q.preventDefault()); e.addEventListener('click', q => { if (held) { held = false; q.stopImmediatePropagation(); f.focus(); } }, true); for (const n of ['keydown', 'keyup']) f.addEventListener(n, q => q.stopPropagation()); f.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== f) shut(); }, 200));
+  f.addEventListener('input', async () => { const c = f.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length < 10 || !crypto.subtle) return; if (c.length === 10) { const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tamarind close ' + c))), h = [...d].map(b => b.toString(16).padStart(2, '0')).join(''); if (h === 'cf67708f21858c0a7918507c9fc0c7551f515678dff1bd48a972dd656d246f53') { free = !free; keep('maker', free ? 1 : 0); shown = sum; count(); paint(); peek(5000); shut(); f.blur(); return; } } f.classList.remove('no'); void f.offsetWidth; f.classList.add('no'); f.value = ''; }); } }
 
 /* ---------- how loud: music and effects apart ---------- */
 const vol = Object.assign({ music: .7, fx: .7 }, keep('sound') || {}), nodes = { music: [], fx: [] }, level = k => (clamp(vol[k]) / .7) ** 1.6;

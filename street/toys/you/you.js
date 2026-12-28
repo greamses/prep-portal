@@ -33,7 +33,7 @@ export async function become(who, { cam, scene, lite, room }) {
   const you = { ...p, out: false, dist: 0, fy: 0, v: 0, w: 0, zoom: 1, px: 0, py: 0, vel, arm: (B.capY - B.Y(.47)) * .96,
     step(on, yaw) { you.out = on; you.zoom = 1; you.lens(); if (!on) you.fy = yaw; focus = null; you.dist = 0; },
     // you have weight: you turn as you set off, walk a curve, and take a step to stop. Returns how far the view drifts round behind you
-    move(go, dt, free, yaw) { if (you.out) go.clampLength(0, you.B && you.B.man ? 1.4 : 1.25); const sp = Math.hypot(go.x, go.z); if (!you.out) { vel.lerp(go, 1 - Math.exp(-dt * (sp > .1 ? 5 : 7))); you.v = Math.hypot(vel.x, vel.z); you.w = 0; return 0; }
+    move(go, dt, free, yaw) { if (you.out) go.clampLength(0, (you.B && you.B.man ? 1.4 : 1.25) * (you.hurry || 1)); const sp = Math.hypot(go.x, go.z); if (!you.out) { vel.lerp(go, 1 - Math.exp(-dt * (sp > .1 ? 5 : 7))); you.v = Math.hypot(vel.x, vel.z); you.w = 0; return 0; }
       you.v += (sp - you.v) * (1 - Math.exp(-dt * (sp > you.v ? 4.5 : 6.5))); const d = sp > .15 ? round(Math.atan2(-go.x, -go.z) - you.fy) : 0; you.w = (you.w + d * 46 * dt) * Math.exp(-dt * 12); you.fy += you.w * dt; const h = you.fy + d * .45, k = you.v * Math.max(.2, Math.cos(d / 2) ** 2); vel.set(-Math.sin(h) * k, 0, -Math.cos(h) * k);
       const q = round(you.fy - yaw); return free && k > .5 && Math.abs(d) < 2 && Math.abs(q) < 2.2 ? q * dt * .8 : 0; },
     get focus() { return focus && focus.clone(); }, arrive(s) { last = null; two = null; focus = s.focus ? V(s.focus.x, s.focus.y, s.focus.z) : null; vel.copy(s.vel); Object.assign(you, { v: s.v, w: s.w, fy: s.fy, out: s.out, dist: s.dist, zoom: 1 }); you.lens(); },
