@@ -22,7 +22,7 @@ me.position.set(0, 0, 12.2); let EYE = 1.62; cam.position.y = EYE; let yaw = 0, 
 /* ---------- who is shopping ---------- */
 // a woman or a man, chosen at the door; each comes in clothes of their own, which are always there under whatever is tried on
 const YOU = { woman: { body: 'mid', own: { top: ['tee', 0], bottom: ['jean', 0], shoes: ['sneak', 0] } }, man: { body: 'broad', own: { top: ['tee', 1], bottom: ['jean', 1], shoes: ['sneak', 0] } } }; let who = null;
-const chosen = new Promise(ok => { const q = new URLSearchParams(location.search).get('you'), pick = k => { if (who) return; who = k; document.body.classList.add('chosen'); for (const b of document.querySelectorAll('#who button')) b.setAttribute('aria-pressed', b.dataset.you === k); ok(k); }; for (const b of document.querySelectorAll('#who button')) b.addEventListener('click', () => { snd.wake(); pick(b.dataset.you); }); if (YOU[q]) pick(q); });
+const chosen = new Promise(ok => { const q = new URLSearchParams(location.search).get('you'), pick = k => { if (who) return; who = k; document.body.classList.add('chosen'); for (const b of document.querySelectorAll('#who button')) b.setAttribute('aria-pressed', b.dataset.you === k); ok(k); }; for (const b of document.querySelectorAll('#who button')) b.addEventListener('click', () => { snd.wake(); pick(b.dataset.you); }); if (YOU[q]) pick(q); else if (YOU[window.early]) pick(window.early); });
 const decent = () => { const w = avatar.wear, own = YOU[who].own; for (const s in own) if (!w[s] && !(w.dress && s !== 'shoes')) w[s] = { id: own[s][0], ci: own[s][1], size: bestSize(byId[own[s][0]], avatar.m), own: true }; };
 
 /* ---------- opening up ---------- */

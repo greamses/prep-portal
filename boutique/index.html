@@ -14,6 +14,7 @@
 </head>
 <body>
 <div id="door" role="status"><p class="name">Tamarind Row</p><div id="who" role="group" aria-label="Who is shopping today?"><button type="button" data-you="woman" aria-pressed="false" aria-label="Shop as the woman"><img src="assets/you/woman.webp" alt="" width="360" height="520"></button><button type="button" data-you="man" aria-pressed="false" aria-label="Shop as the man"><img src="assets/you/man.webp" alt="" width="360" height="520"></button></div><p id="say">Opening the shop</p><div class="line"><i id="bar"></i></div></div>
+<script>document.getElementById("who").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && !window.early) { window.early = b.dataset.you; b.setAttribute("aria-pressed", "true"); document.body.classList.add("chosen"); } });</script>
 <canvas id="shop" tabindex="0" aria-label="A clothes shop you can walk through. Arrow keys walk, drag to look, press on clothes to pick them up."></canvas>
 <div id="stick" role="img" aria-label="Analog stick: push up or down to walk, left or right to step sideways"><i></i></div>
 <button id="mode" type="button" aria-pressed="false" aria-label="Analog stick"><i></i></button>
