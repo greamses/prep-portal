@@ -133,14 +133,14 @@ function orbiting(eq, { radius, speed, tilt }) {
 
 /** Clues (cleaned) → a model for the 3D viewer. */
 export function buildModel(parts) {
-  const nodes = [], labels = [], low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  const nodes = [], labels = [], spots = [], low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
   parts.forEach((p, k) => {
     const s = shape(p), id = "p" + k, own = p.form === "rod" || p.form === "tube";
     const reach = s.reach.map((q) => q.map((c, i) => c + p.at[i]));
     const bent = p.turn.some(Boolean), half = Math.hypot(...s.reach[1]);
     const ring = p.count > 1 && p.ring, far = p.count > 1 && !ring ? p.step.map((c) => c * (p.count - 1)) : [0, 0, 0];
     for (let i = 0; i < 3; i++) {
-      const more = (ring && i < 2 ? ring : 0) + (p.orbit ? p.orbit.radius : 0);
+      const more = (ring && i < 2 ? ring : 0) + (p.orbit ? p.orbit.radius * (i < 2 ? 1 : Math.abs(Math.sin((p.orbit.tilt * Math.PI) / 180))) : 0);
       low[i] = Math.min(low[i], (bent ? p.at[i] - half : reach[0][i]) + Math.min(0, far[i]) - more);
       high[i] = Math.max(high[i], (bent ? p.at[i] + half : reach[1][i]) + Math.max(0, far[i]) + more);
     }
@@ -156,12 +156,20 @@ export function buildModel(parts) {
     if (!p.name || labels.some((l) => l.text === p.name)) return;
     // the name is tied to the top of the first of them; what goes round is named where it goes
     const top = own ? p.points[p.points.length > 2 ? 1 : 0].map((c, i) => (p.points.length > 2 ? c : (c + p.points[1][i]) / 2)) : { spiral: [s.reach[1][0], 0, s.reach[1][2]], ring: [0, s.reach[0][1], 0], cup: [0, s.reach[0][1], s.reach[1][2]], sheet: [0, 0, 0] }[p.form] || [0, 0, s.reach[1][2]];
+    spots.push(p.at.map((c, i) => c + (p.orbit ? [p.orbit.radius, 0, 0] : top)[i] + (ring && !i ? ring : 0)));
     labels.push({ id: "l" + k, text: p.name, at: (p.orbit ? [p.orbit.radius, 0, 0] : top).map(n).join(", "), parent: id, dx: k % 2 ? 62 : -62, dy: -36, size: "s", color: "#2d70b3", still: true });
   });
   const middle = low.map((c, i) => (c + high[i]) / 2), wide = 1.12 * Math.max(high[0] - low[0], high[1] - low[1]), tall = high[2] - low[2];
+  /* a wide flat thing (planets, an atom) is seen from higher up, and its names stand outside it */
+  const across = high[0] - low[0], deep = high[1] - low[1], flat = Math.min(across, deep) > 0.45 * Math.max(across, deep) && tall < 0.5 * Math.max(across, deep);
+  if (flat) labels.forEach((l, k) => {
+    const [x, y] = spots[k].map((c, i) => c - middle[i]);
+    if (Math.abs(x) > 0.08 * across) l.dx = x < 0 ? -56 : 56;
+    l.dy = y < -0.05 * deep ? 38 : -38;
+  });
   /* the reader turns it about its own middle */
   for (const node of nodes) { node.parent = "all"; }
   nodes.unshift({ id: "all", name: "Model", stage: 0, move: `${n(-middle[0])}, ${n(-middle[1])}, ${n(-middle[2])}` });
-  const doc = { view: { size: Math.max(0.6, 1.2 * Math.max(wide * 0.9, tall, wide * 0.42 + tall * 0.75)), z: 0, yaw: 24, pitch: 18, zoom: 1, detail: "3" }, vars: {}, functions: FUNCTIONS.join("\n"), steps: [["", ""]], step: 0, nodes, labels };
+  const doc = { view: { size: Math.max(0.6, 1.2 * Math.max(wide * 0.9, tall, wide * (flat ? 0.72 : 0.42) + tall * 0.75)) * (flat ? 1.12 : 1), z: 0, yaw: flat ? 10 : 24, pitch: flat ? 44 : 18, zoom: 1, detail: "3" }, vars: {}, functions: FUNCTIONS.join("\n"), steps: [["", ""]], step: 0, nodes, labels };
   return doc;
 }
