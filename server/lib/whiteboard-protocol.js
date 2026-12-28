@@ -21,7 +21,7 @@
    ========================================================================== */
 
 /* the same names as prepbot-board/js/protocol/ops.js (scripts/check-whiteboard.mjs compares them) */
-const OPS = new Set(["write", "graph", "plot", "point", "arrow", "underline", "circle", "highlight", "shape", "clear", "look", "diagram", "label", "part", "object", "move", "sticky", "bars", "brace", "suggest", "tool", "sketch", "picture", "model", "build", "view", "show", "fix", "erase", "liquid"]);
+const OPS = new Set(["write", "graph", "plot", "point", "arrow", "underline", "circle", "highlight", "shape", "clear", "look", "diagram", "label", "part", "object", "move", "sticky", "bars", "brace", "suggest", "tool", "sketch", "picture", "model", "build", "view", "show", "fix", "erase", "liquid", "lab", "mix"]);
 const MAX_BEATS = 18;
 const PROSE_AFTER = 400;
 

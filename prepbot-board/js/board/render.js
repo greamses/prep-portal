@@ -744,7 +744,7 @@ export function buildModel3d(op, page, layout, model) {
   if (model.title) { const name = el("text", { x: F.x + F.w / 2, y: F.y + F.h, "text-anchor": "middle", class: "pb-model__name" }, g); name.textContent = model.title; }
   return {
     node: g, box: { ...box, h: F.h }, weight: 0.7,
-    model: model.doc ? { ...model, box, named: new Set() } : null, frame: box,
+    model: model.doc ? { ...model, box, named: new Set(model.names) } : null, frame: box,
     draw(tl, at, dur) { tl.from(g, { opacity: 0, duration: Math.min(0.6, dur) }, at); },
   };
 }

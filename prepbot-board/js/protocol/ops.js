@@ -21,6 +21,7 @@ import { objectNamed, LIQUIDS } from "../board/objects.js";
 import { modelInWords, modelNamed, readyNamed } from "../board/model-names.js";
 import { cleanParts } from "../board/build3d.js";
 import { RECIPES } from "../board/recipes.js";
+import { glassNamed, MOST_GLASS } from "../board/glass3d.js";
 
 export const TONES = ["ink", "blue", "red", "green", "orange", "yellow"];
 
@@ -88,6 +89,13 @@ const idOf = (v, prefix) => (typeof v === "string" && ID_RE.test(v) ? v : `${pre
 
 /* Each op: what it needs, made safe. Returning null drops the op. */
 const liquidOf = (v) => { const n = str(v, 20).toLowerCase().replace(/^colou?rless$/, "clear").replace(/^(pale|light) pink$/, "faint pink"); return LIQUIDS[n] ? n : ""; };
+const rgbOf = (v) => (Array.isArray(v) && v.length === 3 && v.every((c) => Number.isFinite(c) && c >= 0 && c <= 255) ? v.map(Math.round) : null);
+/* what is seen in a glass: numbers and colours only */
+function madeOf(m) {
+  if (!m || typeof m !== "object" || !rgbOf(m.rgb)) return null;
+  const within = (v, hi) => Math.max(0, Math.min(hi, num(v) || 0));
+  return { level: within(m.level, 1), rgb: rgbOf(m.rgb), a: within(m.a, 1), bed: within(m.bed, 6), bits: m.bits ? 1 : 0, gas: m.gas ? str(m.gas, 8) : null, ...(rgbOf(m.bedRgb) && { bedRgb: rgbOf(m.bedRgb) }), ...(rgbOf(m.bitsRgb) && { bitsRgb: rgbOf(m.bitsRgb) }) };
+}
 const SPEC = {
   /* A line of writing on the main column: words, maths, or both. Maths sits
      between $…$ (linear, 1/2 and x^2, or TeX); `math` is the shorthand for a
@@ -298,6 +306,9 @@ const SPEC = {
      grid or a graph; its parts can be labelled like a diagram's. */
   object(o) {
     let name = String(o.name || "").toLowerCase().replace(/[^a-z -]/g, "").trim();
+    /* laboratory glass is never a flat drawing: it stands on the 3D bench */
+    const glass = /^titration/.test(name) ? ["conical flask", "burette"] : [glassNamed(name)].filter(Boolean);
+    if (glass.length) return SPEC.lab({ id: o.id, glass: glass.map((g, i) => ({ name: g, ...(liquidOf(o.liquid) && !i && { liquid: o.liquid }) })) });
     if (!objectNamed(name)) return null;
     /* an object standing in for something else ("apple" labelled "bag"): draw the thing the label names */
     const named = objectNamed(String(o.label || "").toLowerCase().replace(/[^a-z -]/g, "").trim());
@@ -306,6 +317,25 @@ const SPEC = {
     const n = num(o.size);
     return { op: "object", id: idOf(o.id, "o"), name, on, at: pair(o.at) || [5, 5], size: n === null ? 3 : Math.max(0.5, Math.min(9, Math.abs(n))),
       active: o.active === undefined ? undefined : !!o.active, steps: o.steps === true, label: str(o.label, 30), tone: tone(o.tone) || "ink", ...(liquidOf(o.liquid) ? { liquid: liquidOf(o.liquid) } : {}), ...(o.over ? { over: true } : {}) };
+  },
+
+  /* LABORATORY GLASS in 3D (board/glass3d.js) with real substances in it. `made`, what is seen in each,
+     is put in by the lab's own rules (board/lab.js), never believed from the AI. */
+  lab(o) {
+    const glass = (Array.isArray(o.glass) ? o.glass : [o.glass || o]).map((g) => {
+      const name = glassNamed(typeof g === "string" ? g : g?.name);
+      if (!name) return null;
+      const holds = (Array.isArray(g.holds) ? g.holds : g.holds ? [g.holds] : []).map((h) => str(h, 40)).filter(Boolean).slice(0, 4), liquid = liquidOf(g.liquid);
+      return { name, ...(holds.length && { holds }), ...(liquid && !holds.length && { liquid }), ...(madeOf(g.made) && { made: madeOf(g.made) }) };
+    }).filter(Boolean).slice(0, MOST_GLASS);
+    return glass.length ? { op: "lab", id: idOf(o.id, "lab"), title: str(o.title, 40), glass } : null;
+  },
+  /* Something is added to a glass of the lab; without `add`, the burette over it is run until the colour turns. */
+  mix(o) {
+    if (typeof o.on !== "string") return null;
+    const to = Math.round(num(o.to) || 0), made = madeOf(o.made), left = madeOf(o.left), drop = madeOf(o.drop);
+    return { op: "mix", id: idOf(o.id, "x"), on: o.on, to: to >= 1 && to <= MOST_GLASS ? to : glassNamed(o.to) || 1, add: str(o.add, 40), much: ["drops", "excess"].includes(o.much) ? o.much : "",
+      ...(made && drop && { made, drop: { rgb: drop.rgb, a: drop.a }, name: str(o.name, 50), kind: str(o.kind, 12), seen: str(o.seen, 160), eq: str(o.eq, 120), ...(left && { left, from: Math.round(num(o.from) || 2) }) }) };
   },
 
   /* What is in a glass changes colour (an indicator at its end point). */
@@ -447,6 +477,8 @@ export function boardSummary(items, max = 40) {
     if (it.op === "diagram") { out.name = it.name; if (it.steps) out.steps = true; }
     if (it.op === "object" || it.op === "model") out.name = it.name;
     if (it.liquid || it.color) out.liquid = it.liquid || it.color;
+    if (it.op === "lab") out.glass = it.glass.map((g, i) => `${i + 1}: ${g.name}${g.holds ? " with " + g.holds.join(" and ") : ""}`);
+    if (it.op === "mix") { out.to = it.to; out.added = it.name || it.add; if (it.seen) out.seen = it.seen; }
     if (it.op === "build") { out.title = it.title; out.parts = [...new Set(it.parts.map((p) => p.name).filter(Boolean))]; }
     if (it.op === "model" && it.show) out.show = it.show;
     if (it.op === "show") { out.parts = it.parts; if (it.only) out.only = true; if (it.off) out.off = true; }

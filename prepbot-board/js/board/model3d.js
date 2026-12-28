@@ -12,6 +12,8 @@
    ========================================================================== */
 import { buildModel } from "./build3d.js";
 import { partsOf } from "./parts.js";
+import { benchOf, between, dropper, fill } from "./glass3d.js";
+import { LIQUIDS } from "./objects.js";
 import { modelNamed, titleOf } from "./model-names.js";
 
 const SPACE = "/prep-math/activity/cartesian-art/";
@@ -19,7 +21,7 @@ let library = null; // the module of the models, once it is here
 const loadLibrary = async () => (library ||= await import(`${SPACE}js/space/lessons.js`));
 export const useLibrary = (m) => { library = m; }; // for the tests, which have no pages to load it from
 
-export const isModel = (o) => o && (o.op === "model" || o.op === "build");
+export const isModel = (o) => o && (o.op === "model" || o.op === "build" || o.op === "lab");
 /** Have what these ops ask for at hand, so that the board can build at once. */
 export async function ensureModels(ops) {
   if ((ops || []).some((o) => o?.op === "model")) await loadLibrary().catch(() => null);
@@ -37,12 +39,61 @@ export function modelFor(op, said = "") {
   return m;
 }
 function find(op) {
+  if (op.op === "lab") return bench(op);
   if (op.op === "build") { const doc = buildModel(op.parts); return { title: op.title, doc, picture: null, runs: op.parts.some((p) => p.form === "stream" || p.orbit) }; }
   const key = modelNamed(op.name);
   if (!key || !library?.lessons[key]) return null;
   const doc = library.lesson(key);
   doc.view.detail ||= "3";
   return { key, title: op.title || titleOf(key), doc, picture: `${SPACE}img/${key}.webp` };
+}
+
+/* glass on the bench, with what is in it */
+const TOP = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16));
+const madeFrom = (g) => g.made || { level: g.liquid || g.holds ? 0.6 : 0, rgb: TOP(LIQUIDS[g.liquid] || "#cfe6f0"), a: /^(clear|water)$/.test(g.liquid || "clear") ? 0.2 : 0.6, bed: 0, bits: 0 };
+function bench(op) {
+  const { doc, pieces } = benchOf(op.glass.map((g) => g.name));
+  pieces.forEach((p, i) => { p.made = madeFrom(op.glass[i]); fill(doc, p, p.made); });
+  const said = op.glass.map((g) => (g.holds || []).join(" + "));
+  // each glass has the name of what is in it, or its own name when it is empty
+  doc.labels = pieces.map((p, i) => ({ id: "n" + i, text: said[i] || p.name, parent: p.id, at: p.z ? "-.7, 0, 15" : "0, 0, -1.7", dx: p.z ? -Math.round(24 + 3.7 * (said[i] || p.name).length) : 0, dy: p.z ? -8 : 14, size: "s", color: "#2d70b3", still: true, leader: !!p.z, stage: 0 }));
+  return { title: op.title || "", doc, picture: null, runs: true, lab: pieces, names: doc.labels.map((l) => l.id) };
+}
+/** Something is added: the dropper comes, lets it fall, and what the lab says is seen comes about. */
+export async function pour(it, op, v) {
+  const { doc, lab } = it.model, p = lab[op.to - 1], tap = op.left && lab[op.from - 1];
+  if (!p || !op.made) return;
+  const was = p.made, tapWas = tap?.made, mark = (p.turn = (p.turn || 0) + 1), solid = op.kind === "solid";
+  p.made = op.made;
+  if (tap) tap.made = op.left;
+  const end = () => { fill(doc, p, op.made); if (tap) fill(doc, tap, op.left); dropper(doc, p, null); v?.refresh(); };
+  if (!v || matchMedia("(prefers-reduced-motion: reduce)").matches) return end();
+  v.run(true);
+  const long = tap ? 6500 : solid ? 2600 : 4600, begun = performance.now();
+  await new Promise((done) => {
+    const tick = () => {
+      if (p.turn !== mark || v.doc !== doc) return done();
+      const k = Math.min(1, (performance.now() - begun) / long);
+      if (k >= 1) { end(); return done(); }
+      const go = solid ? k : Math.max(0, Math.min(1, (k - 0.12) / 0.88)); // the dropper is seen before it lets go
+      const now = between(was, op.made, go);
+      if (tap) { // the colour turns at the last drop, not on the way
+        now.rgb = go > 0.93 ? op.made.rgb : was.rgb; now.a = go > 0.93 ? op.made.a : was.a;
+        fill(doc, tap, between(tapWas, op.left, go));
+      }
+      fill(doc, p, now);
+      if (tap) dropper(doc, p, go > 0.02 && go < 0.95 ? op.drop.rgb : null, 0.5, op.drop.a, tap);
+      else dropper(doc, p, solid || k > 0.82 ? null : op.drop.rgb, 1 - Math.min(1, go / 0.72), op.drop.a);
+      v.refresh();
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+}
+/** What is in the first glass changes colour, because PrepBot says so. */
+export function tint(it, op, v) {
+  const p = it.model.lab.find((q) => q.made.level > 0.02) || it.model.lab[0], rgb = TOP(LIQUIDS[op.color]);
+  return pour(it, { to: it.model.lab.indexOf(p) + 1, made: { ...p.made, level: Math.max(0.5, p.made.level), rgb, a: /^(clear|water)$/.test(op.color) ? 0.2 : 0.55 }, drop: { rgb, a: 0.3 }, kind: "solid" }, v);
 }
 
 /* the viewer, and the order in which it is asked things */

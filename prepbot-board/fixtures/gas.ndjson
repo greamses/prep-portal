@@ -1,0 +1,4 @@
+{"say":"These are marble chips.","do":[{"op":"write","text":"An acid and a carbonate","as":"title"},{"op":"lab","id":"L1","glass":[{"name":"conical flask","holds":["marble chips"]},{"name":"test tube","holds":["zinc"]}]}]}
+{"say":"I'm adding hydrochloric acid. Watch the bubbles.","do":[{"op":"mix","id":"x1","on":"L1","to":1,"add":"hydrochloric acid"}]}
+{"say":"And copper sulfate goes onto the zinc.","do":[{"op":"mix","id":"x2","on":"L1","to":2,"add":"copper sulfate"}]}
+{"ask":"Which gas is it?","do":[]}

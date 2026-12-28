@@ -26,7 +26,7 @@ import { el, buildWrite, buildGraph, buildPlot, buildPoint, buildArrow, buildMar
 import { ensureDiagrams, loadedDiagram, findPart, stepDiagram, needsLoad } from "./diagrams.js";
 import { objectNamed, LIQUIDS } from "./objects.js";
 import { partsOf } from "./parts.js";
-import { ensureModels, isModel, modelFor } from "./model3d.js";
+import { ensureModels, isModel, modelFor, pour, tint } from "./model3d.js";
 
 /* the diagram names a list of ops asks for, so they can be loaded first */
 const diagramsIn = (list) => (list || []).filter((o) => o && o.op === "diagram" && o.name && needsLoad(String(o.name).toLowerCase().replace(/\s+/g, "-"), o.steps === true || o.steps === "true")).map((o) => String(o.name).toLowerCase().replace(/\s+/g, "-"));
@@ -343,7 +343,9 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
         });
       }
       case "liquid": {
-        const t = items.get(op.on), fills = [...(t?.node?.querySelectorAll("[data-liquid]") || [])];
+        const t = items.get(op.on);
+        if (t?.model?.lab) { const b = askModel(t, page, (v) => tint(t, op, v)); b.instant = () => void tint(t, op, null); return b; }
+        const fills = [...(t?.node?.querySelectorAll("[data-liquid]") || [])];
         if (!fills.length) return null;
         const to = LIQUIDS[op.color];
         return { node: el("g", {}, page), box: t.box, weight: 1.2, draw: (tl, at, dur) => tl.to(fills, { attr: { fill: to }, duration: Math.min(2, Math.max(0.8, dur)) }, at), instant: () => fills.forEach((n) => n.setAttribute("fill", to)) };
@@ -367,6 +369,15 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
         graph = d;
         return d;
       }
+      case "mix": {
+        const it = items.get(op.on);
+        if (!it?.model?.lab || !op.made) return null;
+        const b = askModel(it, page, (v) => pour(it, op, v));
+        b.weight = 2.4;
+        b.instant = () => { pour(it, op, null); if (models?.shown === it) models.stage.refresh(); };
+        return b;
+      }
+      case "lab":
       case "model":
       case "build": {
         /* more clues for a model already here: it grows */

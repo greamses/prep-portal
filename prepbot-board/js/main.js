@@ -7,6 +7,7 @@
 import { createBoard } from "./board/board.js";
 import { makeCanvas } from "./board/layout.js";
 import { ensureModels, modelLayer } from "./board/model3d.js";
+import { labBook, loadChem, needsChem } from "./board/lab.js";
 import { HANDS, setHand } from "./board/render.js";
 import { cleanBeat } from "./protocol/ops.js";
 import { createVoice, VOICES } from "./voice.js";
@@ -349,6 +350,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
 
   /* PrepBot has stopped talking: the board is kept, and only NOW are there things to press */
   let nextPills = null;
+  const labs = labBook();
   function rested(state) {
     stillAt = Date.now();
     document.body.dataset.state = state;
@@ -446,8 +448,13 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
         const sug = beat?.do?.find((o) => o.op === "suggest");
         if (sug) nextPills = sug.pills; // shown when it has finished talking
         if (beat) {
+          if (beat.do) { if (needsChem(beat.do)) await loadChem().catch(() => null); if (turn !== scheduler.turn) return; try { beat.do = labs.work(beat.do); } catch (e) { console.warn("[board] lab", e); } } // what happens in a glass is the lab's answer
           ensureModels(beat.do); // a 3D model starts loading while the sentence before it is said
+          /* the equation is written when the learner has seen it happen, not before */
+          const eq = beat.ask ? [] : beat.do.filter((o) => o.op === "write" && beat.do.some((m) => m.op === "mix" && o.id === m.id + "eq"));
+          if (eq.length) beat.do = beat.do.filter((o) => !eq.includes(o));
           for (const b of first ? opened(beat) : [settle(beat, lesson)]) scheduler.push(b, turn);
+          if (eq.length) scheduler.push({ say: "", do: eq }, turn);
           if (first) { first = false; thinking(false); }
         }
       }
@@ -927,6 +934,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     lesson.material = ""; lesson.materialName = ""; showDoc(); setPills([]); tools?.closeAll();
     if (scheduler.busy) scheduler.interrupt();
     board.reset();
+    labs.again();
     showRail();
     lesson.topic = "";
     lesson.transcript = [];
@@ -947,6 +955,8 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     setPills([]);
     lesson.id = b.id; lesson.topic = b.topic; lesson.transcript = (b.transcript || []).slice();
     build(b.pages);
+    const old = (b.pages || []).flat();
+    if (needsChem(old)) loadChem().then(() => labs.again(old)).catch(() => null); else labs.again();
     form.hidden = true;
     setPills(["Go on from here", "Sum it up", "Quiz me", "Simpler"]);
     showSay("Here is your board. Ask to go on, or type a question.");
@@ -1110,7 +1120,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   const fixture = params.get("fixture");
   const asked = (params.get("q") || "").trim().slice(0, 400);
   if (fixture && params.get("instant") === "1") {
-    for await (const raw of fixtureBeats(fixture)) { const b = cleanBeat(raw); if (b) for (const x of opened(b)) await board.play(x, 0); }
+    for await (const raw of fixtureBeats(fixture)) { const b = cleanBeat(raw); if (b && needsChem(b.do)) { await loadChem(); b.do = labs.work(b.do); } if (b) for (const x of opened(b)) await board.play(x, 0); }
     document.body.dataset.done = "1";
   } else if (fixture) {
     lesson.topic = fixture;

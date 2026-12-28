@@ -18,6 +18,10 @@ import { createModel } from "../prep-math/activity/cartesian-art/js/space/model.
 const { buildSystem, buildUserMessage, modelsFor } = require("../server/lib/whiteboard-prompt.js");
 const { createScanner, OPS } = require("../server/lib/whiteboard-protocol.js");
 import { objectNamed, OBJECT_NAMES } from "../prepbot-board/js/board/objects.js";
+import * as chem from "../virtual-lab/chemistry-2d/js/chem.js";
+import { facts } from "./board-lab.mjs";
+import { labBook, substance, useChem } from "../prepbot-board/js/board/lab.js";
+import { benchOf, dropper, fill, GLASS, glassNamed } from "../prepbot-board/js/board/glass3d.js";
 import { shapesOf, timeline, mouthAt } from "../utils/components/speech-shapes.js";
 
 let n = 0;
@@ -40,7 +44,40 @@ t("a line can be put right, rubbed out, and a liquid can change colour", () => {
   assert.equal(cleanOp({ op: "erase", target: "w3" }).target, "w3");
   assert.equal(cleanOp({ op: "liquid", on: "o1", color: "pale pink" }).color, "faint pink");
   assert.equal(cleanOp({ op: "liquid", on: "o1", color: "tartan" }), null);
-  assert.equal(cleanOp({ op: "object", name: "conical flask", liquid: "colourless" }).liquid, "clear");
+  assert.equal(cleanOp({ op: "object", name: "conical flask", liquid: "colourless" }).glass[0].liquid, "clear", "glass is never a flat drawing"); 
+});
+t("every piece of laboratory glass is a formula that holds, full or empty", () => {
+  for (const name of [...Object.keys(GLASS).map((k) => [k]), ["conical flask", "burette"], ["test tube", "beaker", "gas jar", "funnel"]]) {
+    const { doc, pieces } = benchOf(name);
+    for (const level of [0, 0.5, 1]) {
+      for (const p of pieces) { fill(doc, p, { level, rgb: [80, 160, 230], a: 0.5, bed: level, bits: 1, gas: "CO2", cloud: 1 }); dropper(doc, p, [9, 9, 9], 0.5); }
+      const m = createModel()(doc);
+      assert.ok(!m.error, `${name}: ${m.id} ${m.field} ${m.error}`);
+    }
+  }
+  assert.equal(glassNamed("Erlenmeyer flask"), "conical flask"); assert.equal(glassNamed("beakers"), "beaker"); assert.equal(glassNamed("glass of water"), null);
+});
+t("what is seen in a glass is the Chemistry Bench's answer, never the AI's", () => {
+  useChem(chem);
+  const run = (holds, add, more) => labBook().work([cleanOp({ op: "lab", id: "L", glass: [{ name: "test tube", holds, made: { level: 1, rgb: [255, 0, 0], a: 1 } }] }), cleanOp({ op: "mix", id: "x", on: "L", add, seen: "It turns purple.", eq: "A -> B", made: { level: 1, rgb: [255, 0, 0], a: 1 }, drop: { rgb: [1, 1, 1] }, ...more })]);
+  const [lab, mix, eq] = run(["copper sulphate"], "NaOH");
+  assert.ok(lab.glass[0].made.rgb[2] > lab.glass[0].made.rgb[0], "copper sulfate is blue");
+  assert.match(mix.seen, /pale blue precipitate/); assert.ok(mix.made.bed > 0); assert.match(eq.text, /Cu\(OH\)_\{2\}/);
+  assert.equal(run(["marble chips"], "hydrochloric acid")[1].made.gas, "CO2");
+  assert.equal(run(["copper sulfate"], "unicorn tears").length, 1, "what the lab has not got is not mixed");
+  const book = labBook(), beats = [[{ op: "lab", id: "L", glass: [{ name: "beaker", holds: ["copper sulfate"] }] }, { op: "mix", id: "x", on: "L", add: "sodium hydroxide" }], [{ op: "liquid", on: "L", color: "red" }, { op: "write", text: "CuSO4(aq) + 2NaOH(aq) -> Cu(OH)2(s) + Na2SO4(aq)" }]].map((b) => book.work(b.map(cleanOp)));
+  assert.equal(beats[0].length, 3); assert.equal(beats[1].length, 0, "the AI neither recolours it nor writes its equation again");
+  assert.equal(substance("lime water"), null); assert.equal(substance("dilute sulphuric acid"), "h2so4"); assert.equal(substance("conc. sulfuric acid"), "ch2so4");
+  // cleaned again on the board, nothing of it is lost
+  assert.deepEqual(cleanOp(mix), mix);
+  const ti = labBook().work([cleanOp({ op: "lab", id: "T", glass: [{ name: "conical flask", holds: ["hydrochloric acid", "phenolphthalein"] }, { name: "burette", holds: ["sodium hydroxide"] }] }), cleanOp({ op: "mix", id: "x", on: "T" })]);
+  assert.match(ti[1].seen, /pink/); assert.ok(ti[1].left.level < 1); assert.match(ti[2].text, /NaCl/);
+});
+t("the teacher is told what the lab will show", () => {
+  assert.equal(fs.readFileSync(new URL("../server/lib/lab-facts.json", import.meta.url), "utf8").replace(/\r/g, ""), facts(), "run node scripts/board-lab.mjs");
+  const m = (topic) => buildUserMessage({ topic, learner: topic, grade: 9 });
+  assert.match(m("the reaction of copper sulfate and sodium hydroxide"), /copper\(II\) sulfate \+ sodium hydroxide: A pale blue|sodium hydroxide \+ copper\(II\) sulfate: A pale blue/);
+  assert.doesNotMatch(m("fractions"), /LAB RESULTS/);
 });
 t("a burette is a burette: a long tube with a tap, not a flask", () => {
   for (const n of ["burette", "titration apparatus", "pipette"]) assert.ok(OBJECT_NAMES.includes(objectNamed(n).key), n);
