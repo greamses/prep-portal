@@ -60,7 +60,17 @@ function looksLikeMaths(text) {
 /* The numbers in a problem, set as maths (so 3/4 is a real fraction and
    12500 reads 12,500), with the words around them left in the hand. A "$"
    for money becomes "＄" first, so it is never taken for the start of maths. */
+/* cm^3 is a unit, not algebra: upright, with its power raised, in words and at the end of a sum */
+export function unitPowers(text) {
+  const up = (n) => (n === "2" ? "²" : "³");
+  return String(text || "").split(/(\$[^$]+\$)/).map((part) => {
+    if (/^\$[^$]+\$$/.test(part)) return part.replace(/^\$(.*\d)(?:\s|\\,|~)*(?:\\(?:text|mathrm)\{\s*)?([mckd]m)\}?\s*\^\{?([23])\}?\$$/, (_, sum, unit, n) => `$${sum}$ ${unit}${up(n)}`);
+    return part.replace(/(^|[^A-Za-z])([mckd]?m)\s?\^\{?([23])\}?(?!\w)/g, (_, pre, unit, n) => pre + unit + up(n));
+  }).join("");
+}
+
 export function mathsNumbers(text) {
+  text = unitPowers(text);
   /* already done (ops are cleaned again on the board): leave it as it is */
   if (/＄|\$\d[\d.,\/ ]*%?\$/.test(String(text || ""))) return text;
   const money = String(text || "").replace(/\$(?=\s?\d)/g, "＄");
@@ -83,9 +93,9 @@ const SPEC = {
      between $…$ (linear, 1/2 and x^2, or TeX); `math` is the shorthand for a
      line that is only maths. */
   write(o) {
-    let text = looksLikeMaths(str(o.text, 180));
+    let text = unitPowers(looksLikeMaths(str(o.text, 180)));
     const math = str(o.math, 140);
-    if (math) text = text ? `${text} $${math}$` : `$${math}$`;
+    if (math) text = text ? `${text} $${math}$` : unitPowers(`$${math}$`);
     if (!text) return null;
     const as = ["title", "step", "note", "date"].includes(o.as) ? o.as : "step";
     const out = { op: "write", id: idOf(o.id, "w"), text, as, tone: tone(o.tone) || (as === "note" ? "blue" : "ink") };
@@ -307,7 +317,7 @@ const SPEC = {
   /* A line rubbed out, or put right where it stands. */
   erase(o) { return typeof o.target === "string" ? { op: "erase", id: idOf(o.id, "er"), target: o.target } : null; },
   fix(o) {
-    const text = looksLikeMaths(str(o.text, 180));
+    const text = unitPowers(looksLikeMaths(str(o.text, 180)));
     return typeof o.target === "string" && text ? { op: "fix", id: o.target, target: o.target, text } : null;
   },
 

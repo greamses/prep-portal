@@ -415,6 +415,23 @@ await (async () => {
   await new Promise((r) => setTimeout(r, 40));
   assert.ok(!ev.includes("beat:after"), "beats after an ask are not said"); n++;
 })();
+await (async () => { // the question is over before the stream is: it still waits for the learner
+  const { sch, ev } = rig();
+  sch.begin();
+  sch.push({ say: "q", ask: true, do: [] });
+  await until(() => ev.includes("ask:q"));
+  sch.push({ say: "late", do: [] }); sch.done();
+  await new Promise((r) => setTimeout(r, 40));
+  assert.deepEqual(ev, ["beat:q", "ask:q"], "a question waits, whenever the stream closes"); n++;
+})();
+{
+  const w = (text) => cleanOp({ op: "write", text }).text;
+  assert.equal(w("Too high by about 0.05 cm^3"), "Too high by about 0.05 cm³");
+  assert.equal(w("Volume used = $24.50 - 0.00 = 24.50 cm^3$"), "Volume used = $24.50 - 0.00 = 24.50$ cm³");
+  assert.equal(w("Area $= 12\\text{ m}^2$"), "Area $= 12\\text{ m}^2$");
+  assert.equal(w(w("Final reading is $24.50 cm^3$")), "Final reading is $24.50$ cm³");
+  assert.equal(w("$y = 5m^3$"), "$y = 5m^3$", "algebra is left alone"); n++;
+}
 await (async () => {
   const { sch, ev, stops, log } = rig();
   sch.begin();

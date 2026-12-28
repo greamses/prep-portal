@@ -33,6 +33,7 @@ export function createScheduler({
   let current = null;      // { beat, clip }
   let runningTurn = null;  // the turn whose loop is running, if any
   let streamDone = false;
+  let over = false;        // it has asked, or ended: what the stream still sends is not said, and its close is not "idle"
   let spoken = [];         // beats said in full this turn
   let partial = null;      // the beat being said when the learner cut in
   let gate = null, openGate = null; // paused: nothing goes on until the gate opens
@@ -74,8 +75,8 @@ export function createScheduler({
         if (myTurn !== turn) return;
         spoken.push(beat);
         current = null;
-        if (beat.end) { onEnd(beat); return; }
-        if (beat.ask) { queue = []; onAsk(beat); return; }
+        if (beat.end) { over = true; queue = []; onEnd(beat); return; }
+        if (beat.ask) { over = true; queue = []; onAsk(beat); return; }
         await clock.sleep(gap);
       }
       if (myTurn === turn && streamDone && !queue.length) onIdle();
@@ -98,13 +99,13 @@ export function createScheduler({
       current = null;
       spoken = [];
       partial = null;
-      streamDone = false;
+      streamDone = over = false;
       return turn;
     },
 
     /** One beat for this turn. Beats from an older turn are ignored. */
     push(beat, forTurn = turn) {
-      if (forTurn !== turn || !beat) return;
+      if (forTurn !== turn || !beat || over) return;
       const entry = { beat, clip: null };
       queue.push(entry);
       if (queue.length <= 1 && !current?.clip) prep(entry); // the first one (or the one after a silent beat): start its audio now
@@ -115,7 +116,7 @@ export function createScheduler({
     done(forTurn = turn) {
       if (forTurn !== turn) return;
       streamDone = true;
-      if (runningTurn !== turn && !queue.length) onIdle();
+      if (!over && runningTurn !== turn && !queue.length) onIdle();
     },
 
     /**

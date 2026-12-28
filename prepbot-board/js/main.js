@@ -791,6 +791,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     "analogy": "Explain it with an analogy.",
   };
   function setPills(list) {
+    list = [...new Map(list.map((t) => [String(t).trim().toLowerCase(), t])).values()]; // the same choice is never there twice
     const pills = (list || []).slice(0, 6);
     pillsBox.innerHTML = pills.map((p) => `<button type="button" class="pp-pill pb-pill">${p.replace(/[<>&"]/g, "")}</button>`).join("");
     pillsBox.hidden = !pills.length;
