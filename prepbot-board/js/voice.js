@@ -59,29 +59,14 @@ export const VOICES = [
   { id: "local:bm_george", kind: "local", label: "George: steady, British" },
   { id: "local:bm_fable", kind: "local", label: "Fable: storyteller, British" },
   /* ElevenLabs: paid, metered — Teacher Dansum's own voice first (the default), then five more,
-     each a drawn character (utils/components/voice-avatars.js) */
+     each a teacher's face (utils/components/voice-avatars.js) */
   ...ELEVEN_VOICES.map((v) => ({ id: v.id, label: `${v.name}: ${v.note}`, look: v.look })),
 ];
 
-/* the free voices get a face too: the same voice the same face wherever it runs */
-const FACE = {
-  skin: ["#f3d2b3", "#d9a679", "#a8714a", "#6e4429", "#4a2c1a"],
-  hairC: ["#1b1410", "#5a3a22", "#c98b3c", "#2a1a10", "#8a4b25", "#3a2a20"],
-  shirt: ["#c2527a", "#4f7a3a", "#d98b2b", "#7058a8", "#3b8f86", "#2f6f8f", "#b5653a"],
-  bg: ["#f6d6e0", "#dcebcf", "#f8e3c2", "#e2dbf3", "#d3eeea", "#cfe6ef", "#f1dccb"],
-};
-function freeLook(id) {
-  const base = id.replace(/^(hf|local):/, "");
-  let h = 7;
-  for (const c of base) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const pick = (arr, n) => arr[(h >>> n) % arr.length];
-  const she = /^.f_/.test(base) || base === "melo";
-  return {
-    skin: pick(FACE.skin, 1), hairC: pick(FACE.hairC, 4), shirt: pick(FACE.shirt, 7), bg: pick(FACE.bg, 10),
-    hair: she ? pick(["bob", "long", "puffs"], 13) : pick(["short", "side", "curly"], 13),
-    glasses: (h >>> 16) % 4 === 0, beard: !she && (h >>> 18) % 3 === 0, earrings: she && (h >>> 20) % 3 === 0,
-  };
-}
+/* the free voices get a face too, one named after each: the same voice the same face wherever it runs */
+const BG = ["#f6d6e0", "#dcebcf", "#f8e3c2", "#e2dbf3", "#d3eeea", "#cfe6ef", "#f1dccb"];
+const FREE = ["heart", "bella", "nicole", "sarah", "michael", "fenrir", "puck", "emma", "isabella", "george", "fable", "lewis", "melo"];
+const freeLook = (id) => { const face = id.replace(/^(hf|local):/, "").replace(/^.._/, ""); return { face, bg: BG[FREE.indexOf(face) % BG.length] }; };
 const GROUP = { eleven: "Premium", kokoro: "Free", melo: "Free", local: "Free, made on this device", hf: "Free, may be delayed" };
 VOICES.forEach((v) => {
   v.kind = v.kind || "eleven";

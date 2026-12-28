@@ -248,7 +248,7 @@ body.is-thinking .pb-status { color: var(--ink); }
 .pb-ring .pp-ring__key[hidden] { display: none; }
 .pb-ring .pp-ring__key svg { width: 28px; height: 28px; }
 .pb-ring .pp-ring__hub svg { width: 28px; height: 28px; }
-.pb-ring .pp-vpick__key svg { width: 34px; height: 34px; }
+.pb-ring .pp-vpick__key .pp-vav { width: 34px; height: 34px; }
 /* the handwritings open under the key */
 .pb-stage > .pb-handlist { position: absolute; z-index: 9; right: 12px; top: 68px; width: min(17rem, calc(100vw - 24px)); height: 0; }
 .pb-handlist .pp-select-trigger { position: absolute; opacity: 0; pointer-events: none; }

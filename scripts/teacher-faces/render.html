@@ -1,0 +1,27 @@
+<!doctype html><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script><body style="margin:0;background:#fbf7ee"><script type="module">
+import * as T from "three"; import {RoomEnvironment} from "three/addons/environments/RoomEnvironment.js";
+const S=384,r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(S,S);document.body.append(r.domElement);
+r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.NeutralToneMapping;r.toneMappingExposure=1.05;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;
+const f32=b=>new Float32Array(Uint8Array.from(atob(b),c=>c.charCodeAt(0)).buffer);
+const env=new T.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;
+const CAST=await(await fetch("/cast.json")).json();
+window.show=async(key,yaws,opt={})=>{const d=await(await fetch("/d/"+key+".json")).json(),c=CAST[key],sc=new T.Scene(),g=new T.Group();sc.environment=env;sc.environmentIntensity=.45;
+ const L=(x,y,z,i,col=0xffffff,sh)=>{const l=new T.DirectionalLight(col,i);l.position.set(x,y+7,z);l.target.position.set(0,7,0);sc.add(l,l.target);if(sh){l.castShadow=true;l.shadow.mapSize.set(2048,2048);Object.assign(l.shadow.camera,{left:-3,right:3,top:3,bottom:-3,near:1,far:20});l.shadow.bias=-.0006;l.shadow.normalBias=.02;l.shadow.radius=6}};
+ L(-3,4,7,2.1,0xfff1e0,true);L(5,1,5,.7,0xdfeaff);L(2,5,-6,1.6);
+ for(const p of d.parts){const G=new T.BufferGeometry();G.setAttribute("position",new T.BufferAttribute(f32(p.p),3));G.setAttribute("normal",new T.BufferAttribute(f32(p.n),3));G.setAttribute("uv",new T.BufferAttribute(f32(p.u),2));
+  const m=await new T.TextureLoader().loadAsync("/s/"+p.tex);m.colorSpace=T.SRGBColorSpace;m.anisotropy=8;
+  const cut=p.kind==="hair"||p.kind==="brow"||p.kind==="lash";const tint=p.kind==="hair"?c.hairTint:p.kind==="clothes"?c.shirtTint:p.kind==="brow"?c.browTint:null;
+  const mk=o=>{const M=mk0(o);if(tint){const k=p.kind==="hair"?[.18,.9]:p.kind==="brow"?[.2,1]:[.5,1.1];M.onBeforeCompile=q=>{q.fragmentShader=q.fragmentShader.replace("#include <map_fragment>","vec4 tx=texture2D(map,vMapUv);float lu=dot(tx.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=vec3("+(p.kind==="clothes"?"0.55+1.2*sqrt(lu)":"0.35+"+(c.hairGain??2.2).toFixed(2)+"*sqrt(lu)")+");diffuseColor.a*=tx.a;")};M.customProgramCacheKey=()=>(p.kind==="clothes")+"g"+(c.hairGain??2.2)}return M};
+  const mk0=o=>new T.MeshPhysicalMaterial({map:m,color:p.kind==="skin"&&c.skinTint?new T.Color(...c.skinTint):new T.Color(tint||(p.kind==="eye"&&c.eye==="brown"?"#9a8078":"#fff")),roughness:p.kind==="skin"?.55:p.kind==="eye"?.12:p.kind==="hair"?.72:.9,...(p.kind==="skin"&&!c.skinTint?{sheen:.3,sheenColor:new T.Color("#ff8a66"),sheenRoughness:.6}:{}),side:cut?T.DoubleSide:T.FrontSide,...o});
+  const add=(mat,o,sh)=>{const M=new T.Mesh(G,mat);M.renderOrder=o;M.castShadow=sh;M.receiveShadow=p.kind!=="eye";g.add(M)};
+  if(cut){add(mk({alphaTest:.55}),1,p.kind==="hair");add(mk({transparent:true,depthWrite:false,alphaTest:.02}),2,false)}else add(mk({transparent:p.kind==="eye",alphaTest:p.kind==="eye"?.01:0}),p.kind==="eye"?1:0,true)}
+ if(c.glasses){const mt=new T.MeshPhysicalMaterial({color:c.glasses,roughness:.35,metalness:.2}),e=d.eyes.map(a=>new T.Vector3(...a)),z=Math.max(d.nose[2]-.18,e[0].z+.32);
+  for(const p of e){const t=new T.Mesh(new T.TorusGeometry(.215,.017,12,48),mt);t.scale.set(1.08,.92,1);t.position.set(p.x*1.04,p.y-.03,z);t.rotation.y=p.x*.35;t.castShadow=true;g.add(t);
+   const s=Math.sign(p.x),tube=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([[p.x+s*.22,p.y+.0,z-.03],[s*.66,p.y+.03,z-.35],[s*.74,p.y+.03,z-1.0],[s*.72,p.y-.12,z-1.25]].map(a=>new T.Vector3(...a))),24,.013,8),mt);g.add(tube)}
+  const b=new T.Mesh(new T.TubeGeometry(new T.QuadraticBezierCurve3(new T.Vector3(e[1].x*1.04+Math.sign(e[0].x)*.23,e[0].y,z),new T.Vector3(0,e[0].y+.09,z+.05),new T.Vector3(e[0].x*1.04-Math.sign(e[0].x)*.23,e[0].y,z)),16,.015,8),mt);g.add(b)}
+ const pz=.45;g.position.set(0,0,-pz);const piv=new T.Group();piv.add(g);sc.add(piv);
+ const y=opt.y??d.nose[1]+.12,cam=new T.PerspectiveCamera(opt.fov??15.4,1,.1,50);cam.position.set(0,y+.25,opt.z??11);cam.lookAt(0,y,0);
+ const out=document.createElement("canvas");out.width=S*yaws.length;out.height=S;const q=out.getContext("2d");
+ yaws.forEach((a,i)=>{piv.rotation.y=a*Math.PI/180;r.render(sc,cam);q.drawImage(r.domElement,S*i,0)});
+ sc.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose()});return out.toDataURL("image/png")};window.ok=1;
+</script>
