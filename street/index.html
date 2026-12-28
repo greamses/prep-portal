@@ -12,10 +12,72 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"/street/vendor/three.module.min.js"}}</script>
+<!-- parts -->
+<link rel="modulepreload" href="main.js" data-k="1">
+<link rel="modulepreload" href="boutique/main.js" data-k="32">
+<link rel="modulepreload" href="vendor/three.module.min.js" data-k="166">
+<link rel="modulepreload" href="vendor/Reflector.js" data-k="2">
+<link rel="modulepreload" href="boutique/catalog.js" data-k="4">
+<link rel="modulepreload" href="boutique/cloth.js" data-k="19">
+<link rel="modulepreload" href="boutique/body.js" data-k="6">
+<link rel="modulepreload" href="boutique/builds.js" data-k="2">
+<link rel="modulepreload" href="boutique/extras.js" data-k="6">
+<link rel="modulepreload" href="shared/drone.js" data-k="4">
+<link rel="modulepreload" href="shared/hud.js" data-k="2">
+<link rel="modulepreload" href="park/things.js" data-k="13">
+<link rel="modulepreload" href="toys/sdf.js" data-k="1">
+<link rel="modulepreload" href="shared/matter.js" data-k="5">
+<link rel="modulepreload" href="park/world.js" data-k="9">
+<link rel="modulepreload" href="shared/shape.js" data-k="1">
+<link rel="modulepreload" href="shared/street.js" data-k="5">
+<link rel="modulepreload" href="shared/shopping.js" data-k="5">
+<link rel="modulepreload" href="boutique/world.js" data-k="10">
+<link rel="modulepreload" href="boutique/plants.js" data-k="3">
+<link rel="modulepreload" href="boutique/view.js" data-k="4">
+<link rel="modulepreload" href="boutique/stock.js" data-k="1">
+<link rel="modulepreload" href="boutique/live.js" data-k="12">
+<link rel="modulepreload" href="boutique/pose.js" data-k="6">
+<link rel="modulepreload" href="boutique/sound.js" data-k="1">
+<link rel="modulepreload" href="shared/host.js" data-k="3">
+<link rel="modulepreload" href="shared/view.js" data-k="2">
+<link rel="modulepreload" href="shared/trees.js" data-k="4">
+<link rel="modulepreload" href="shared/music.js" data-k="5">
+<link rel="modulepreload" href="shared/film.js" data-k="4">
+<link rel="modulepreload" href="shared/air.js" data-k="3">
+<link rel="modulepreload" href="toys/main.js" data-k="18">
+<link rel="modulepreload" href="toys/vendor/cannon-es.min.js" data-k="35">
+<link rel="modulepreload" href="toys/util.js" data-k="1">
+<link rel="modulepreload" href="toys/world.js" data-k="5">
+<link rel="modulepreload" href="toys/view.js" data-k="3">
+<link rel="modulepreload" href="toys/toys.js" data-k="8">
+<link rel="modulepreload" href="toys/merge.js" data-k="1">
+<link rel="modulepreload" href="toys/draw.js" data-k="3">
+<link rel="modulepreload" href="toys/stock.js" data-k="1">
+<link rel="modulepreload" href="toys/palm.js" data-k="1">
+<link rel="modulepreload" href="toys/hand.js" data-k="19">
+<link rel="modulepreload" href="toys/sound.js" data-k="1">
+<link rel="modulepreload" href="toys/you/you.js" data-k="5">
+<link rel="modulepreload" href="park/main.js" data-k="16">
+<link rel="modulepreload" href="park/rides.js" data-k="9">
+<link rel="modulepreload" href="park/games.js" data-k="9">
+<link rel="modulepreload" href="park/sound.js" data-k="2">
+<link rel="modulepreload" href="park/puck.js" data-k="1">
+<link rel="modulepreload" href="park/lounge.js" data-k="3">
+<link rel="modulepreload" href="park/folk.js" data-k="2">
+<link rel="modulepreload" href="park/climb.js" data-k="2">
+<link rel="modulepreload" href="boutique/people.js" data-k="299">
+<!-- /parts -->
 </head>
 <body>
-<div id="door" role="status"><div id="who" role="group" aria-label="Who is out today?"><button type="button" data-you="woman" aria-pressed="false" aria-label="Walk as the woman"><span class="in"><img class="at" src="assets/entry/at-woman.webp" alt=""><img class="one" src="assets/entry/woman.webp" alt=""></span></button><button type="button" data-you="boy" aria-pressed="false" aria-label="Walk as the boy"><span class="in"><img class="at" src="assets/entry/at-boy.webp" alt=""><img class="one" src="assets/entry/boy.webp" alt=""></span></button><button type="button" data-you="girl" aria-pressed="false" aria-label="Walk as the girl"><span class="in"><img class="at" src="assets/entry/at-girl.webp" alt=""><img class="one" src="assets/entry/girl.webp" alt=""></span></button><button type="button" data-you="man" aria-pressed="false" aria-label="Walk as the man"><span class="in"><img class="at" src="assets/entry/at-man.webp" alt=""><img class="one" src="assets/entry/man.webp" alt=""></span></button></div><h1 class="name" aria-label="Tamarind Close"><span class="big" data-t="Tamarind" aria-hidden="true">Tamarind</span><span class="neon" aria-hidden="true">Close</span></h1><p id="say">Opening the gates</p><div class="line"><i id="bar"></i></div></div>
-<script>document.getElementById("who").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && !window.early) { window.early = b.dataset.you; b.setAttribute("aria-pressed", "true"); document.body.classList.add("chosen"); } });</script>
+<div id="door" role="status"><div id="who" role="group" aria-label="Who is out today?"><button type="button" data-you="woman" aria-pressed="false" aria-label="Walk as the woman"><span class="in"><img class="at" src="assets/entry/at-woman.webp" alt=""><img class="one" src="assets/entry/woman.webp" alt=""></span></button><button type="button" data-you="boy" aria-pressed="false" aria-label="Walk as the boy"><span class="in"><img class="at" src="assets/entry/at-boy.webp" alt=""><img class="one" src="assets/entry/boy.webp" alt=""></span></button><button type="button" data-you="girl" aria-pressed="false" aria-label="Walk as the girl"><span class="in"><img class="at" src="assets/entry/at-girl.webp" alt=""><img class="one" src="assets/entry/girl.webp" alt=""></span></button><button type="button" data-you="man" aria-pressed="false" aria-label="Walk as the man"><span class="in"><img class="at" src="assets/entry/at-man.webp" alt=""><img class="one" src="assets/entry/man.webp" alt=""></span></button></div><h1 class="name" aria-label="Tamarind Close"><span class="big" data-t="Tamarind" aria-hidden="true">Tamarind</span><span class="neon" aria-hidden="true">Close</span></h1><p id="say">Drawing the street</p><div class="line"><i id="bar"></i></div></div>
+<script>
+// how much of the street has arrived and how much is built, so the picture never stands still without a reason
+(function () { var L = {}, all = 0, net = 0, made = 0, now = 0, $ = function (i) { return document.getElementById(i); }; document.querySelectorAll("link[data-k]").forEach(function (l) { L[l.href] = +l.dataset.k; all += +l.dataset.k; });
+  var got = function (n) { if (L[n]) { net += L[n]; delete L[n]; } }; try { new PerformanceObserver(function (l) { l.getEntries().forEach(function (e) { got(e.name); }); }).observe({ type: "resource", buffered: true }); } catch (e) {}
+  var t = setInterval(function () { var goal = made > 0 ? 45 + 55 * made : 45 * Math.min(1, net / all); now = made >= 1 ? 100 : Math.max(now, now + (goal - now) * .22, Math.min(goal + 5, now + .035)); $("bar").style.width = $("rail").style.width = now + "%"; $("pct").textContent = Math.floor(now) + "%"; if (made >= 1) clearInterval(t); }, 120);
+  window.built = function (p, s) { made = Math.max(made, p, .001); if (s) { $("say").textContent = s; $("step").textContent = s; } }; })();
+document.getElementById("who").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b && !window.early) { window.early = b.dataset.you; b.setAttribute("aria-pressed", "true"); document.body.classList.add("chosen"); } });</script>
+<div id="draw" role="status" aria-live="polite"><div class="pad"><div class="show"><div class="back"><svg viewBox="0 0 320 150" aria-hidden="true"><path d="M6 138H314"/><path d="M14 138V66H92V138M10 66 20 50H86L96 66M14 80q8 9 16 0t16 0 16 0 16 0 14 0M22 128V92H48V128ZM58 138V92H82V138"/><path d="M112 138V70H176V138M106 70 144 44 182 70M122 118V84H142V118ZM150 138V88H168V138"/><path d="M200 138V92A14 14 0 0 1 228 92V138M196 92H232"/><circle cx="276" cy="70" r="38"/><circle cx="276" cy="70" r="6"/><path d="M276 32V108M238 70H314M249 43 303 97M303 43 249 97M276 76 256 138M276 76 296 138"/><path d="M270 28h12v9h-12zM270 103h12v9h-12zM233 65h9v10h-9zM310 65h9v10h-9z"/></svg></div></div><div class="pen"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 37 7 26 29 4a3 3 0 0 1 4 0l3 3a3 3 0 0 1 0 4L14 33Z"/><path d="M7 26 14 33M3 37 8 35"/></svg></div></div><p id="drawing">Drawing the street</p><p id="pct" aria-hidden="true">0%</p><div class="rail"><i id="rail"></i></div><p id="step">Fetching the colours</p></div>
 <canvas id="shop" tabindex="0" aria-label="A street with a clothes shop, a toy shop and an amusement park you can walk into. Arrow keys walk, drag to look, press on things to pick them up."></canvas>
 <div id="riding"><div id="pace" role="slider" tabindex="0" aria-label="Speed of the ride" aria-orientation="vertical" aria-valuemin="40" aria-valuemax="180" aria-valuenow="100"><svg class="fast" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg><b></b><svg class="slow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></div><button id="off" type="button" aria-label="Get off"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="4.500" r="2"/><path d="M9 8v6l-3 6M9 14l4 6M9 9.500l4 2.500M18 6v9M14.800 12l3.200 3.300L21.200 12"/></svg></button></div>
 <div id="stick" role="img" aria-label="Analog stick: push up or down to walk, left or right to step sideways"><i></i></div>
@@ -23,7 +85,10 @@
 <button id="vr" type="button" aria-pressed="false" aria-label="VR mode"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 6.5h15A2.5 2.5 0 0 1 22 9v6a2.5 2.5 0 0 1-2.5 2.5h-3.2c-.9 0-1.7-.5-2.1-1.3l-.8-1.5a1.6 1.6 0 0 0-2.8 0l-.8 1.5c-.4.8-1.2 1.3-2.1 1.3H4.5A2.5 2.5 0 0 1 2 15V9a2.5 2.5 0 0 1 2.5-2.5z"/><circle cx="7.6" cy="11.4" r="1.7"/><circle cx="16.4" cy="11.4" r="1.7"/></svg></button>
 <button id="self" type="button" aria-pressed="false" aria-label="See yourself from outside"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="3.4"/><path d="M5.500 19.500c.4-4 3-6 6.500-6s6.100 2 6.500 6"/></svg></button>
 <button id="full" type="button" aria-pressed="false" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9.5V5h4.500M14.500 5H19v4.500M19 14.500V19h-4.500M9.500 19H5v-4.500"/></svg></button>
-<button id="tune" type="button" aria-pressed="true" aria-label="Music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.700" cy="17.500" r="2.300"/><circle cx="16.700" cy="15.500" r="2.300"/><path class="off" d="M4 4l16 16"/></svg></button>
+<button id="tune" type="button" aria-pressed="false" aria-controls="sets" aria-label="Sound settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h7M17 7h2M5 12h2M12 12h7M5 17h8M18 17h1"/><circle cx="14.500" cy="7" r="2.200"/><circle cx="9.500" cy="12" r="2.200"/><circle cx="15.500" cy="17" r="2.200"/></svg></button>
+<div id="sets" hidden role="group" aria-label="Sound settings"><label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.700" cy="17.500" r="2.300"/><circle cx="16.700" cy="15.500" r="2.300"/></svg><span>Music</span><input id="v-music" type="range" min="0" max="100" step="1"></label><label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500ZM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg><span>Effects</span><input id="v-fx" type="range" min="0" max="100" step="1"></label></div>
+<div id="purse" aria-label="Play money on your card"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12.500" rx="2.200"/><path d="M3 10.500h18M6.500 15h4"/></svg><b id="sum"></b><i id="change" aria-hidden="true"></i></div>
+<div id="alarm" aria-hidden="true"></div>
 <p id="how" aria-live="polite"></p>
 <script type="module" src="main.js"></script>
 </body>

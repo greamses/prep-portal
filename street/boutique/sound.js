@@ -1,6 +1,7 @@
 // Every sound is synthesised; there are no recordings.
+import { sound } from '../shared/hud.js';
 let A, out, noiseBuf;
-export function wake() { if (A) { A.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; A = new C(); out = A.createGain(); out.gain.value = .5; out.connect(A.destination); noiseBuf = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; hum(); }
+export function wake() { if (A) { A.resume(); return; } const C = window.AudioContext || window.webkitAudioContext; if (!C) return; A = new C(); out = A.createGain(); sound.tie('fx', out, .5); out.connect(A.destination); noiseBuf = A.createBuffer(1, A.sampleRate * 2, A.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; hum(); }
 const tone = (f, t, d, g, type = 'sine') => { const o = A.createOscillator(), v = A.createGain(); o.type = type; o.frequency.value = f; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + .004); v.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(v).connect(out); o.start(t); o.stop(t + d + .05); };
 const hiss = (f, q, t, d, g, type = 'bandpass') => { const s = A.createBufferSource(), b = A.createBiquadFilter(), v = A.createGain(); s.buffer = noiseBuf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(g, t + d * .25); v.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b).connect(v).connect(out); s.start(t, Math.random()); s.stop(t + d + .05); };
 function hum() { const s = A.createBufferSource(), b = A.createBiquadFilter(), v = A.createGain(); s.buffer = noiseBuf; s.loop = true; b.type = 'lowpass'; b.frequency.value = 260; v.gain.value = .028; s.connect(b).connect(v).connect(out); s.start(); }
@@ -13,3 +14,4 @@ export const beep = on(t => tone(1890, t, .11, .09, 'square'));
 export const paid = on(t => { tone(1318, t, .16, .08); tone(1760, t + .15, .3, .08); });
 export const print = on(t => { for (let i = 0; i < 22; i++) hiss(3100, 5, t + .4 + i * .06, .04, .09); });
 export const paper = on(t => { hiss(4200, .5, t, .2, .1); hiss(6500, .7, t + .1, .2, .06); });
+export const alarm = on((t, hi) => { const f = hi ? 1180 : 880; tone(f, t, .34, .07, 'square'); tone(f * 2, t, .3, .03); });

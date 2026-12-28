@@ -26,10 +26,9 @@ html, body { margin: 0; height: 100%; background: #1d1211; color: #f0e4d2; overf
 #full { right: calc(max(.6rem, env(safe-area-inset-right)) + 96px); }
 #self { right: calc(max(.6rem, env(safe-area-inset-right)) + 144px); }
 #tune { right: calc(max(.6rem, env(safe-area-inset-right)) + 192px); }
-#tune[aria-pressed="true"] .off { display: none; }
 #full[hidden] { display: none; }
 #vr svg, #full svg, #self svg, #tune svg { grid-area: 1 / 1; z-index: 1; width: 22px; height: 22px; fill: none; stroke: #f0e4d2; stroke-width: 1.6; }
-#vr[aria-pressed="true"] svg, #full[aria-pressed="true"] svg, #self[aria-pressed="true"] svg { stroke: #dcb469; }
+#vr[aria-pressed="true"] svg, #full[aria-pressed="true"] svg, #self[aria-pressed="true"] svg, #tune[aria-pressed="true"] svg { stroke: #dcb469; }
 #mode::before, #vr::before, #full::before, #self::before, #tune::before { content: ""; grid-area: 1 / 1; width: 36px; height: 36px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #fff6e8b0; background: #1d121180; }
 #mode i { grid-area: 1 / 1; z-index: 1; width: 16px; height: 16px; border-radius: 50%; background: #f0e4d2; box-shadow: 0 1px 4px #1d121180; }
 #mode[aria-pressed="true"]::before, #vr[aria-pressed="true"]::before, #full[aria-pressed="true"]::before, #self[aria-pressed="true"]::before { border-color: #dcb469; }
@@ -72,3 +71,31 @@ html, body { margin: 0; height: 100%; background: #1d1211; color: #f0e4d2; overf
   #door .name { bottom: auto; top: 50%; font-size: min(23vw, 20vh); translate: 0 -56%; }
 }
 @media (prefers-reduced-motion: reduce) { #who *, #who button, #door .name { transition-duration: .01s; animation: none; } }
+
+/* your card, and how loud things are */
+#purse { position: fixed; left: max(.7rem, env(safe-area-inset-left)); top: max(.75rem, env(safe-area-inset-top)); display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 11px; border-radius: 18px; border: 1.5px solid #fff6e8b0; background: #1d1211a8; color: #fff6e8; font: 600 1rem/1 "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; font-variant-numeric: tabular-nums; pointer-events: none; }
+#purse svg { width: 21px; height: 21px; fill: none; stroke: #dcb469; stroke-width: 1.7; stroke-linecap: round; }
+#change { position: absolute; left: 40px; top: 40px; font-style: normal; font-weight: 700; opacity: 0; white-space: nowrap; text-shadow: 0 1px 6px #1d1211, 0 0 2px #1d1211; } #change.up { color: #9df0b0; } #change.down { color: #ffc3a8; } #change.go { animation: change 2s ease-out; }
+@keyframes change { 0% { opacity: 0; transform: translateY(8px); } 15%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px); } }
+#purse.no { animation: no .4s; border-color: #ff7a66; } @keyframes no { 25%, 75% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+#sets { position: fixed; z-index: 1; right: max(.8rem, env(safe-area-inset-right)); top: calc(max(.6rem, env(safe-area-inset-top)) + 54px); width: min(19rem, 84vw); box-sizing: border-box; padding: 8px 18px; border-radius: 16px; border: 1.5px solid #fff6e8b0; background: #1d1211e6; } #sets[hidden] { display: none; }
+#sets label { display: grid; grid-template-columns: 24px 4.2rem 1fr; align-items: center; gap: 10px; height: 52px; font: 500 1rem/1 "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; color: #f0e4d2; } #sets svg { width: 24px; height: 24px; fill: none; stroke: #dcb469; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } #sets .off svg { opacity: .4; }
+#sets input { -webkit-appearance: none; appearance: none; width: 100%; height: 44px; margin: 0; background: none; cursor: pointer; }
+#sets input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #dcb469 var(--v, 70%), #f0e4d240 0); } #sets input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #dcb469 var(--v, 70%), #f0e4d240 0); }
+#sets input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; margin-top: -9px; border-radius: 50%; background: #f0e4d2; box-shadow: 0 1px 5px #1d1211; } #sets input::-moz-range-thumb { width: 24px; height: 24px; border: 0; border-radius: 50%; background: #f0e4d2; }
+#sets input:focus-visible { outline: 2px solid #dcb469; outline-offset: 2px; border-radius: 8px; }
+#alarm { position: fixed; inset: 0; pointer-events: none; opacity: 0; box-shadow: inset 0 0 90px 24px #ff2a1a; } #alarm.on { animation: ring .72s ease-in-out infinite; } @keyframes ring { 50% { opacity: .75; } }
+
+/* a place being drawn. Only things the phone can move by itself, so it keeps going while the street is worked out */
+#draw { position: fixed; inset: 0; z-index: 3; display: none; flex-direction: column; align-items: center; justify-content: center; background: #f6efe1; color: #33261f; text-align: center; font-family: "Avenir Next", "Segoe UI", Roboto, "Helvetica Neue", sans-serif; }
+.chosen #draw, #draw.again { display: flex; animation: drawn .5s ease-out; } @keyframes drawn { from { opacity: 0; } }
+#draw .pad { --w: min(74vw, 96vh, 30rem); position: relative; width: var(--w); height: calc(var(--w) * .47); margin-bottom: 1.4vh; }
+#draw .show { position: absolute; inset: 0; overflow: hidden; animation: open 5s cubic-bezier(.4, 0, .5, 1) infinite; will-change: transform; } #draw .back { animation: hold 5s cubic-bezier(.4, 0, .5, 1) infinite; will-change: transform; }
+#draw .back svg { display: block; width: 100%; fill: none; stroke: #4a3328; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#draw .pen { position: absolute; inset: 0; animation: pen 5s cubic-bezier(.4, 0, .5, 1) infinite; will-change: transform; } #draw .pen svg { position: absolute; left: 0; bottom: 14%; width: 11%; fill: #f2b92f; stroke: #4a3328; stroke-width: 2.4; stroke-linejoin: round; transform-origin: 0 100%; animation: scribble .5s ease-in-out infinite alternate; will-change: transform; }
+@keyframes open { 0% { transform: translateX(-100%); } 78%, 100% { transform: none; } } @keyframes hold { 0% { transform: translateX(100%); } 78%, 100% { transform: none; } } @keyframes pen { 0% { transform: none; } 78%, 100% { transform: translateX(100%); } } @keyframes scribble { from { transform: translateY(6%) rotate(-5deg); } to { transform: translateY(-260%) rotate(4deg); } }
+#draw p { margin: 0; } #drawing { font-size: clamp(1.25rem, 4.6vh, 1.9rem); font-weight: 700; } #pct { font-size: clamp(1.1rem, 4vh, 1.6rem); font-weight: 600; color: #a1410f; font-variant-numeric: tabular-nums; margin: .5vh 0 1vh !important; } #step { min-height: 1.4em; margin-top: 1.4vh !important; padding: 0 1rem; font-size: 1rem; color: #6b574a; }
+#draw .rail { width: min(66vw, 22rem); height: 10px; border-radius: 5px; background: #33261f22; overflow: hidden; } #draw .rail i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, #e2614a, #f2b92f); transition: width .3s; }
+#draw.again #pct { display: none; } #draw.again .rail i { width: 38% !important; transition: none; animation: go 1.4s ease-in-out infinite alternate; will-change: transform; } @keyframes go { from { transform: translateX(-20%); } to { transform: translateX(182%); } }
+#draw.bad .pad { opacity: .35; } #draw.bad .pad * { animation-play-state: paused; }
+@media (max-width: 420px) { #purse { top: calc(max(.6rem, env(safe-area-inset-top)) + 54px); } }

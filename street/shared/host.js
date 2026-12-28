@@ -9,6 +9,7 @@ import { SKY } from '../park/things.js';
 import { music } from './music.js';
 import { Film } from './film.js';
 import { Air } from './air.js';
+import { wait, waiting, card } from './hud.js';
 const SKYROOT = SKY.root, canvas = document.getElementById('shop'), CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 R.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1.5 : 2)); R.toneMapping = THREE.NeutralToneMapping; R.shadowMap.enabled = !LITE; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.xr.enabled = true; R.xr.setFramebufferScaleFactor(LITE ? .9 : 1); usePainter(R);
@@ -20,6 +21,7 @@ const again = o => { let c; if (o.isInstancedMesh) { c = new THREE.InstancedMesh
 // narrow leaves without their fold: half the triangles, and nobody can tell from across the lane or on a small screen
 const flat = g => { const I = g.index, n = I.count, J = []; for (let i = 0; i < n;) { const q = k => I.getX(i + k); if (i + 12 <= n && q(0) === q(3) && q(8) === q(11) && q(1) === q(7) && q(2) === q(6)) { J.push(q(0), q(4), q(2), q(6), q(10), q(8)); i += 12; } else { J.push(q(0), q(1), q(2)); i += 3; } } const f = new THREE.BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(J); return f; };
 export const HOST = {
+  card,
   now: 'boutique', shops: {}, keys: {}, ptr: new Map(), stick: { on: false, x: 0, y: 0, id: null }, src: [], person: null, opened: new Promise(r => { up = r; }), begin: () => up(),
   // a shop only hears you while you are in it
   on(who, el, type, fn, o) { el.addEventListener(type, e => { if (HOST.now === who) fn(e); }, o); },
@@ -36,12 +38,14 @@ export const HOST = {
   out: z => { const t = Math.min(1, Math.max(0, (z - 6.9) / 1.6)); return t * t * (3 - 2 * t); }, // 0 in a shop, 1 in the sun
   stay: (who, p) => { stay(p, AT[who]); const other = who === 'boutique' ? p.x < -8.6 : p.x + AT[who][0] > -6.3; if (other) p.z = Math.max(p.z, LANE.z0 + .42 - AT[who][1]); },
   open: (who, q) => open(q.x + AT[who][0], q.z + AT[who][1]),
-  after(who, P, now) { if (!CALM) wind.value = now / 1000; const x = P.x + AT[who][0], z = P.z + AT[who][1]; if (HOST.park && who !== 'park') { HOST.lend(who); HOST.park.run(Math.min(.05, Math.max(.001, (now - (HOST.t || now)) / 1000)), { x, z }); } HOST.t = now; if (z < LANE.z0 + .25) return; const to = who === 'park' ? z < 19.6 ? 'boutique' : who : z > 20.1 ? 'park' : x < LANE.turn - .3 ? 'toys' : x > LANE.turn + .3 ? 'boutique' : who, B = HOST.shops[to]; if (to === who || !B || !B.ready) return;
+  after(who, P, now) { if (!CALM) wind.value = now / 1000; const x = P.x + AT[who][0], z = P.z + AT[who][1]; if (HOST.park && who !== 'park') { HOST.lend(who); HOST.park.run(Math.min(.05, Math.max(.001, (now - (HOST.t || now)) / 1000)), { x, z }); } HOST.t = now; if (z < LANE.z0 + .25) { if (who !== 'park') wait(null); return; } const to = who === 'park' ? z < 19.6 ? 'boutique' : who : z > 20.1 ? 'park' : x < LANE.turn - .3 ? 'toys' : x > LANE.turn + .3 ? 'boutique' : who, B = HOST.shops[to]; { // you have come to a place that is still being drawn
+      const far = who !== 'park' && !(HOST.shops.park && HOST.shops.park.ready) && z > 17.4 && x > LANE.arch[0] - .3 && x < LANE.arch[1] + .3, toy = who === 'boutique' && !(HOST.shops.toys && HOST.shops.toys.ready) && Math.abs(x + 14) < 1.9 && z < 9.2; if (who !== 'park') wait(far ? 'the park' : toy ? 'the toy shop' : null); }
+    if (to === who || !B || !B.ready) return;
     const s = HOST.shops[who].give(), dx = AT[who][0] - AT[to][0], dz = AT[who][1] - AT[to][1]; for (const v of [s.at, s.focus]) if (v) { v.x += dx; v.z += dz; } for (const p of HOST.ptr.values()) { clearTimeout(p.wait); clearTimeout(p.lift); Object.assign(p, { f: null, held: false, own: false, carry: false, raised: false, fresh: false, you: 0, turn: undefined, play: undefined, none: false, trail: [] }); } HOST.now = to; B.take(s); },
   // what you hear where you stand: a shop's own music inside it, the lane's outside, the park's behind the arch
   hear(who, p, dt, inside, yaw = 0) { const x = p.x + AT[who][0], z = p.z + AT[who][1], O = HOST.organ && !inside ? HOST.organ(x, z, yaw) : [0, 0], [organ, pan] = O, o = inside ? 0 : 1, k = Math.min(1, Math.max(0, (z - 20) / 12)); music.mix({ boutique: who === 'boutique' ? Math.max(1 - o, .22 * Math.max(0, 1 - Math.hypot(x, z - 7) / 6)) : 0, toys: who === 'toys' ? Math.max(1 - o, .22 * Math.max(0, 1 - Math.hypot(x + 14, z - 7) / 6)) : 0, street: o * (1 - k) * .8, park: o * k * (1 - .75 * organ) * .8, waltz: organ }, dt, pan); }, music,
   draw(scene, cam, dt = .016, closer = null) { if (HOST.drone) HOST.drone.run(scene, cam, dt, HOST.now); const back = closer ? closer.bend(cam, dt, R.xr.isPresenting) : null; { const e = cam.getWorldPosition(EYE0), z = e.z + AT[HOST.now][1], k = closer && closer.k && closer.o && !R.xr.isPresenting ? closer.k : 0, out = HOST.now === 'park' ? (HOST.under || 0) > .5 ? .15 : 1 : HOST.out(z); air.run(scene, e, dt, HOST.now, HOST.now === 'park' && HOST.under ? 0 : out); film.draw(scene, cam, dt, { out, close: k * k * (3 - 2 * k), focus: k ? e.distanceTo(closer.o.getWorldPosition(EYE1)) : 1, polish: HOST.now === 'park' ? 0 : (1 - out) * .9 }); } if (back) back(); }, film,
-  start() { R.setAnimationLoop(t => HOST.shops[HOST.now].frame(t)); },
+  start() { let n = 0; R.setAnimationLoop(t => { if (waiting() && ++n % 8) return; HOST.shops[HOST.now].frame(t); }); },
 };
 for (const i of [0, 1]) { const c = R.xr.getController(i); c.addEventListener('connected', e => { HOST.src[i] = e.data; }); c.addEventListener('disconnected', () => { HOST.src[i] = null; }); }
 const air = HOST.air = new Air(HOST);
