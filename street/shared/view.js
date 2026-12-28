@@ -1,0 +1,23 @@
+// Draws the close with its measured light, plants the trees, and paints the sky and the far tree line.
+import * as THREE from 'three';
+import { buildSheets, layout, MATS, TREES } from './street.js';
+import { made, LITE } from './matter.js';
+import { plant, rng } from './trees.js';
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), TAU = Math.PI * 2;
+export function sheetsToMeshes(S, L, SIZE, H, MATS, light, more = () => ({})) {
+  const by = {}; S.forEach((s, i) => { const k = s.m, g = by[k] ??= { P: [], N: [], U: [], V: [], I: [], two: false }, r = L[i], rep = MATS[k][4], w = s.nu + 1, base = g.P.length / 3, e = 1e-3; g.two ||= s.two;
+    for (let j = 0; j <= s.nv; j++) for (let q = 0; q <= s.nu; q++) { const u = q / s.nu, v = j / s.nv, p = s.f(u, v), uu = clamp(u, e, 1 - e), vv = clamp(v, e, 1 - e), a = s.f(uu + e, vv), b = s.f(uu - e, vv), c = s.f(uu, vv + e), d = s.f(uu, vv - e), x = [a[0] - b[0], a[1] - b[1], a[2] - b[2]], y = [c[0] - d[0], c[1] - d[1], c[2] - d[2]], n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = Math.hypot(...n) || 1; g.P.push(p[0], p[1], p[2]); g.N.push(n[0] / l, n[1] / l, n[2] / l);
+      // flat ground and long walls take their pattern from where they stand, so that it runs on without a break
+      const flat = Math.abs(n[1] / l) > .98, long = s.w > 2 || s.h > 2; let U = u * s.w / rep, V = v * s.h / rep; if (long && flat) { U = p[0] / rep; V = -p[2] / rep; } else if (long && Math.abs(n[1] / l) < .1) { U = (Math.abs(n[0]) > Math.abs(n[2]) ? -Math.sign(n[0]) * p[2] : Math.sign(n[2]) * p[0]) / rep; V = p[1] / rep; } else if (k !== 'brick') { U += (i * .37) % 1; V += (i * .61) % 1; } if (k === 'wood') [U, V] = [V, U]; if (k === 'tile') { V = u * s.w / rep; U = v * s.h / rep * 2; [U, V] = [V, U]; }
+      g.U.push(U, V); g.V.push((r.x + u * (r.w - 1) + .5) / SIZE, (r.y + v * (r.h - 1) + .5) / H); }
+    for (let j = 0; j < s.nv; j++) for (let q = 0; q < s.nu; q++) { const a = base + j * w + q; g.I.push(a, a + 1, a + w, a + 1, a + w + 1, a + w); } });
+  const G = new THREE.Group(); for (const k in by) { const g = by[k], geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.N, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.U, 2)); geo.setAttribute('uv1', new THREE.Float32BufferAttribute(g.V, 2)); geo.setIndex(g.I); const m = made(MATS[k], light, { ...(g.two ? { side: THREE.DoubleSide } : {}), ...more(k) }), o = new THREE.Mesh(geo, m); o.name = k; o.matrixAutoUpdate = false; G.add(o); } return G;
+}
+// trees further off than you can walk, painted once on a ring
+function horizon() { const c = document.createElement('canvas'); c.width = LITE ? 2048 : 4096; c.height = c.width / 16; const x = c.getContext('2d'), k = c.height / 256; x.scale(k, k); const R = rng(17), W = 4096; for (let row = 0; row < 3; row++) for (let i = 0; i < 80; i++) { const X = i / 80 * W + (R() - .5) * 40, h = 70 + 70 * R() + (2 - row) * 34, r = 34 + 30 * R(); for (let j = 0; j < 90; j++) { const a = R() * TAU, q = Math.sqrt(R()), px = X + Math.cos(a) * q * r * 1.2, py = 256 - h * .62 - Math.sin(a) * q * h * .46, l = (.5 + .5 * Math.sin(a - .9) * q) * (.8 + .4 * R()) * (1 - row * .14); x.fillStyle = `rgb(${70 + 66 * l},${92 + 72 * l},${52 + 30 * l})`; for (const o of [0, W, -W]) { if (px + o < -40 || px + o > W + 40) continue; x.beginPath(); x.ellipse(px + o, py, 5 + 9 * R(), 4 + 6 * R(), R() * 3, 0, TAU); x.fill(); } } }
+  const g = x.createLinearGradient(0, 150, 0, 256); g.addColorStop(0, '#3c4c2a00'); g.addColorStop(1, '#3c4c2aff'); x.globalCompositeOperation = 'source-over'; x.fillStyle = g; x.fillRect(0, 150, W, 106); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t; }
+export function buildStreet(light) {
+  const S = buildSheets(), SIZE = 2048, L = layout(S, SIZE), H = Math.floor((L.used + 7) / 4) * 4, G = sheetsToMeshes(S, L, SIZE, H, MATS, light, k => ({ sun: true, ...(k === 'pane' ? { envMapIntensity: .8 } : k === 'lamp' ? { emissive: '#ffe2b0', emissiveIntensity: .7 } : {}) }));
+  G.add(plant(TREES)); const far = new THREE.Mesh(new THREE.CylinderGeometry(44, 44, 11, 64, 1, true), new THREE.MeshBasicMaterial({ map: horizon(), side: THREE.BackSide, alphaTest: .4, color: new THREE.Color(1.25, 1.25, 1.2) })); far.position.set(-5, 5.2, 13); G.add(far);
+  const turf = new THREE.Mesh(new THREE.RingGeometry(.01, 60, 24, 8).rotateX(-Math.PI / 2).rotateY(.137), new THREE.MeshBasicMaterial({ color: '#8d8c69' })); turf.position.set(-5.3, -.12, 32); G.add(turf); return G;
+}

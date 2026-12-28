@@ -1,6 +1,6 @@
 // Where everything is kept in the shop.
-import { ITEMS, LOOKS, SIZES } from './catalog.js';
-import { ROOM, RAIL, PLINTH, FIT } from './world.js';
+import { ITEMS, LOOKS, SIZES, byId } from './catalog.js';
+import { ROOM, RAIL, PLINTH, FIT, NOOKS } from './world.js';
 export const lift = it => it.slot === 'bottom' ? .60 : it.id === 'gown' ? .32 : it.cut === 'cami' || it.id === 'slip' ? .265 : .245; // how high each cut hangs
 export function railSlots() {
   const S = [], side = (list, s) => list.forEach((item, b) => {
@@ -9,10 +9,10 @@ export function railSlots() {
   });
   side([...ITEMS.filter(i => i.slot === 'top'), ...ITEMS.filter(i => i.slot === 'outer')], -1); side([...ITEMS.filter(i => i.slot === 'bottom'), ...ITEMS.filter(i => i.slot === 'dress')], 1); return S;
 }
-export function shelfSlots() { // shoes left, hats and bags right
-  const S = [], ys = [1.505, 1.035, .565, 1.975].map(y => y + .001);
-  const row = (it, s, y) => it.cols.forEach((c, ci) => S.push({ item: it, ci, s, x: s * (ROOM.x - .2), y, z: -4.8 - ci * .65, ry: s > 0 ? -Math.PI / 2 : Math.PI / 2 }));
-  ITEMS.filter(i => i.slot === 'shoes').forEach((it, i) => row(it, -1, [1.505, 1.035, .565, 1.975][i])); [...ITEMS.filter(i => i.slot === 'hat'), ...ITEMS.filter(i => i.slot === 'bag')].forEach((it, i) => row(it, 1, [1.505, 1.975, .565, 1.035][i])); return S;
+export function shelfSlots() { // the rooms off the hall: a column for each thing, a row for each colour
+  const S = [];
+  for (const k in NOOKS) for (const r of NOOKS[k].racks) r.items.forEach((id, i) => { const item = byId[id], u = r.from + (r.to - r.from) * (i + .5) / r.items.length; item.cols.forEach((c, ci) => { const p = r.at + r.dir * (r.depth * .52), y = r.rows[r.rows.length - 1 - ci] + .001; S.push({ item, ci, room: k, y, ...(r.axis === 'z' ? { x: u, z: p, ry: r.dir > 0 ? 0 : Math.PI } : { x: p, z: u, ry: r.dir * Math.PI / 2 }) }); }); });
+  return S;
 }
 const look = (k, x, y, z, ry, style) => ({ ...LOOKS[k], x, y, z, ry, style });
 export const figures = [

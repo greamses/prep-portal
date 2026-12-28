@@ -170,7 +170,7 @@ export const SITE_PAGES = [
   { id: "virtual-lab-chemistry", title: "Virtual Chemistry Lab", href: "/virtual-lab/chemistry/index.html", category: "science", blurb: "Mix reagents and run experiments in 3D.", keywords: ["chemistry lab", "chemistry", "reagents", "mix chemicals", "experiment"] },
   { id: "virtual-lab-biology", title: "Virtual Biology Lab", href: "/virtual-lab/biology/index.html", category: "science", blurb: "3D biology lab.", keywords: ["biology lab", "biology"] },
   { id: "virtual-lab-physics", title: "Virtual Physics Lab", href: "/virtual-lab/physics/index.html", category: "science", blurb: "3D physics lab.", keywords: ["physics lab", "physics"] },
-  { id: "boutique", title: "Boutique", href: "/boutique/index.html", category: "games", blurb: "Walk round a 3D clothes shop, dress mannequins and pay at a demo till, on screen or in VR.", keywords: ["boutique", "clothes shop", "3d shop", "vr", "virtual reality", "mannequin", "dressing room"] },
+  { id: "street", title: "Tamarind Close", href: "/street/index.html", category: "games", blurb: "Walk down a 3D street, dress mannequins in the boutique, play with the toys and pay at a demo till, on screen or in VR.", keywords: ["street", "toy shop", "toys", "boutique", "clothes shop", "3d shop", "vr", "virtual reality", "mannequin", "dressing room"] },
 
   // ── Writing ─────────────────────────────────────────────────────────
   {

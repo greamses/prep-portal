@@ -189,7 +189,7 @@ const NAV_CONFIG = [
         children: [
           { text: "Anatomy Atlas", href: "/virtual-lab/anatomy/index.html", description: "Explore the human body in 3D" },
           { text: "MotorLab", href: "/virtual-lab/motorlab/index.html", description: "Assemble and run a 3D V8 engine" },
-          { text: "Boutique", href: "/boutique/index.html", description: "Walk round a 3D clothes shop, in VR too" },
+          { text: "Tamarind Close", href: "/street/index.html", description: "Walk down a 3D street with a clothes shop and a toy shop, in VR too" },
           { text: "Writing Evaluator", href: "/writing/index.html", description: "Grade essays with red pen feedback" },
           { text: "Theory Practice", href: "/theory-page/index.html", description: "AI-marked theory & essay questions" },
           { text: "AI Flashcards", href: "/flashcards/library.html", description: "Remember everything fast" },

@@ -2,8 +2,9 @@
 // measurements, so changing the body or the size changes the fit.
 import * as THREE from 'three';
 import { figureMesh, toneOf, skinOf } from './body.js';
+import { extras, standFor } from './extras.js';
 import { BUILDS } from './builds.js';
-import { ITEMS, SIZES, CHART, SHOE_SIZES, BODIES, FINISH, byId } from './catalog.js';
+import { ITEMS, SIZES, CHART, SHOE_SIZES, BODIES, FINISH, byId, isSmall } from './catalog.js';
 // headsets get lighter materials
 export const LITE = typeof navigator !== 'undefined' && /Oculus|Quest|Pico|Android|iPhone/i.test(navigator.userAgent || '');
 export const TAU = Math.PI * 2;
@@ -119,8 +120,9 @@ const LOOK = { // roughness, relief strength, soft fuzz (sheen)
   plain: [.88, .5, .25], twill: [.82, .55, .35], satin: [.36, .22, 0], rib: [.95, 1, .7], denim: [.9, .8, .15], leather: [.42, .5, 0], felt: [1, .6, .8], stripe: [.9, .45, .3], check: [.96, .8, .7], wax: [.72, .35, 0], floral: [.8, .4, .2],
 };
 const matCache = {};
+const METALS = { '#gold': '#d8ac57', '#silver': '#cfd1d4', '#rose': '#d39a83' };
 export function fabric(item, ci, tint) {
-  const c = item.cols[ci].slice(1), key = item.f + c + (tint || '');
+  const c = item.cols[ci].slice(1).map(k => METALS[k] || k), key = item.f + c + (tint || '');
   if (matCache[key]) return matCache[key];
   const F = LOOK[item.f], o = { roughness: F[0], normalMap: relief(item.f), normalScale: new THREE.Vector2(F[1], F[1]), side: THREE.DoubleSide };
   if (typeof document === 'undefined' || !['stripe', 'check', 'wax', 'floral'].includes(item.f)) o.color = new THREE.Color(c[0]);
@@ -474,6 +476,7 @@ const CUTS = {
     if (!shelf) { g.scale.setScalar(1.16); g.position.set(.018, B.Y(.965), -.006); g.rotation.set(-.12, 0, -.24); }
   },
 };
+export const stand = slot => standFor(slot, { add, grid, flat });
 function rr(w, h, r) { const s = new THREE.Shape(); s.moveTo(-w + r, -h); s.lineTo(w - r, -h); s.quadraticCurveTo(w, -h, w, -h + r); s.lineTo(w, h - r * .6); s.quadraticCurveTo(w, h, w - r * .6, h); s.lineTo(-w + r * .6, h); s.quadraticCurveTo(-w, h, -w, h - r * .6); s.lineTo(-w, -h + r); s.quadraticCurveTo(-w, -h, -w + r, -h); return s; }
 function cuffs(G, B, e, len, mat) { for (const s of [-1, 1]) add(G, grid((u, v) => { const y = len - .004 + v * .045, p = limb(B, s, y, u * TAU, e), d = B.sleeve[s](y, u); return [p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]; }, 24, 3, true), mat).userData.arm = 1; }
 
@@ -529,8 +532,10 @@ function shoe(G, { B, M, D, heel }, e, k) {
   }
 }
 
+Object.assign(CUTS, extras({ add, grid, tube, flat, brass, shellAt, foot, shoe, lerp, smooth, clamp, TAU, skinOf, LITE }));
+
 /* ---------- putting an item on a body ---------- */
-export const HEEL = { pump: .07, boot: .035 }, SOLE = { sneaker: .026, loafer: .011, pump: .005, boot: .01 };
+export const HEEL = { pump: .07, boot: .035, sandal: .05 }, SOLE = { sneaker: .026, hightop: .026, sandal: .008, loafer: .011, pump: .005, boot: .01 };
 export const REF = makeBody(BODIES.mid);
 
 // how the garment's size compares with the body, in cm
@@ -540,21 +545,21 @@ export function fitOf(item, size, m) {
   return zones.map(z => [z, Math.round(CHART[z][i] - m[z])]);
 }
 export function bestSize(item, m) {
-  if (item.slot === 'shoes') return '39'; if (item.slot === 'bag' || item.slot === 'hat') return 'One size';
+  if (item.slot === 'shoes') return '39'; if (isSmall(item.slot)) return 'One size';
   return SIZES.find(s => fitOf(item, s, m).every(([, d]) => d >= -1)) || 'XL';
 }
-export const sizesOf = item => item.slot === 'shoes' ? SHOE_SIZES : item.slot === 'bag' || item.slot === 'hat' ? ['One size'] : SIZES;
+export const sizesOf = item => item.slot === 'shoes' ? SHOE_SIZES : isSmall(item.slot) ? ['One size'] : SIZES;
 
 export function buildGarment(item, ci, size, B, o = {}) {
   const G = new THREE.Group(), fit = size ? fitOf(item, size, B.m) : [];
   const room = fit.length ? Math.min(...fit.map(f => f[1])) : 0, M = fabric(item, ci), D = fabric(item, ci, .72);
   D.userData.accent = item.cols[ci][2];
   simKey = [item.id, size, B.hung ? 1 : 0, B.spread || 0, Object.values({ ...B.m, person: '' }).join(), o.heel || 0, o.tucked ? 1 : o.over ? 2 : 0, o.layer || 0, ''].join('|'); simN = 0;
-  CUTS[item.cut](G, { B, M, D, g: clamp(room / 100 / TAU, -.003, o.layer && item.slot !== 'outer' && item.slot !== 'bag' ? .003 : .045) + (o.over ? .008 : 0), heel: o.heel || 0, tucked: o.tucked, shelf: o.shelf, layer: o.layer || 0 });
-  const out = merge(G); out.userData.cover = G.cover || []; if (!B.hung && !o.shelf && ['top', 'outer', 'dress'].includes(item.slot)) onShoulders(out, B, item.slot === 'outer' ? .015 : o.layer ? -.002 : 0, o.tucked || item.slot === 'dress', ['tee', 'longtee', 'rollneck'].includes(item.cut)); return out;
+  CUTS[item.cut](G, { B, M, D, item, ci, g: clamp(room / 100 / TAU, -.003, o.layer && item.slot !== 'outer' && !isSmall(item.slot) ? .003 : .045) + (o.over ? .008 : 0), heel: o.heel || 0, tucked: o.tucked, shelf: o.shelf, layer: o.layer || 0 });
+  const out = merge(G); out.userData.cover = G.cover || []; if (!B.hung && !o.shelf && ['top', 'outer', 'dress'].includes(item.slot)) onShoulders(out, B, item.slot === 'outer' ? .015 : o.layer ? -.002 : 0, o.tucked || item.slot === 'dress', ['tee', 'longtee', 'rollneck'].includes(item.cut), !!o.over); return out;
 }
 // The upper part of whatever is worn lies on the real shoulders, chest and neck, so body and sleeve meet in one line.
-function onShoulders(G, B, thick, close, knit) { const hug = B.man && knit; // hug: a man's jersey, worn over the trousers, that keeps to his sides all the way down
+function onShoulders(G, B, thick, close, knit, loose) { const hug = B.man && knit && loose; // hug: a man's jersey, worn over the trousers, that keeps to his sides all the way down
   // close: tucked in, so it follows the body down to the waist
   const body = skinOf(B), upper = skinOf(B, 1); if (!body) return; const q = new THREE.Vector3(), n = new THREE.Vector3(), y0 = hug ? B.Y(.5) : close ? B.waistY - .01 : B.Y(.66), y1 = hug ? B.Y(.54) : close ? B.waistY + .05 : B.Y(.77);
   // below the biceps the arm is a plain taper, so the cloth is laid round its axis, clear of the hand
@@ -598,15 +603,17 @@ export class Mannequin {
     const old = this.group.children.slice(); old.forEach(o => { o.userData.live && o.userData.live.dispose(); o.traverse(q => q.geometry && !q.userData.keep && q.geometry.dispose()); }); this.group.clear();
     const w = this.wear, cut = w.shoes && byId[w.shoes.id].cut, heel = HEEL[cut] || 0, sole = SOLE[cut] || 0;
     const full = Object.values(w).reduce((s, e) => Math.max(s, { aline: .075, gown: .05, pleat: .035, wrap: .035, mini: .02, trench: .03 }[byId[e.id].cut] || 0), 0), B = this.B = makeBody(this.m, full); B.spread = full;
-    const made = {}; for (const slot in w) { const e = w[slot]; made[slot] = buildGarment(byId[e.id], e.ci, e.size, B, { heel: slot === 'shoes' ? heel : heel + sole, tucked: slot === 'top' && !!w.bottom && !B.man, over: slot === 'top' && !!w.bottom && B.man, layer: w.outer ? .024 : 0 }); made[slot].userData.pick = { ...e, slot, who: this }; }
+    const out = B.man && !w.belt; // his shirt hangs over his trousers, unless he wears a belt
+    const made = {}; for (const slot in w) { const e = w[slot]; made[slot] = buildGarment(byId[e.id], e.ci, e.size, B, { heel: slot === 'shoes' ? heel : heel + sole, tucked: slot === 'top' && !!w.bottom && !out, over: slot === 'top' && !!w.bottom && out, layer: w.outer ? .024 : 0 }); made[slot].userData.pick = { ...e, slot, who: this }; }
     const covers = s => made[s] ? made[s].userData.cover : [];
     const trim = (g, list, m) => { if (list.length) g.traverse(o => { if (!o.geometry) return; if (!o.geometry.index) o.geometry.setIndex([...Array(o.geometry.attributes.position.count).keys()]); const p = o.geometry.attributes.position, sl = o.geometry.attributes.aArm, n = p.count, h = new Uint8Array(n), I = o.geometry.index.array, J = []; for (let i = 0; i < n; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); h[i] = !(sl && sl.getX(i)) && list.some(f => f(x, y, z, m)) ? 1 : 0; } for (let t = 0; t < I.length; t += 3) if (!(h[I[t]] && h[I[t + 1]] && h[I[t + 2]])) J.push(I[t], I[t + 1], I[t + 2]); o.geometry.setIndex(J); }); };
-    const tuck = () => { if (made.top && w.bottom) { if (B.man) trim(made.bottom, covers('top'), .05); else trim(made.top, covers('bottom'), .06); } if (cut === 'boot' && w.bottom) trim(made.shoes, covers('bottom'), -.03); }; if (coming !== 'bottom' && !(B.man && coming === 'top')) tuck();
-    const over = B.man && made.top && made.bottom; if (over && !made.outer) made.bottom.traverse(o => { if (o.material) o.material = beneath(o.material, B.Y(.66), B.Y(.7), .022); });
+    const tuck = () => { if (made.top && w.bottom) { if (out) trim(made.bottom, covers('top'), .05); else trim(made.top, covers('bottom'), .06); } if (cut === 'boot' && w.bottom) trim(made.shoes, covers('bottom'), -.03); }; if (coming !== 'bottom' && !(out && coming === 'top')) tuck();
+    const over = out && made.top && made.bottom; if (over && !made.outer) made.bottom.traverse(o => { if (o.material) o.material = beneath(o.material, B.Y(.66), B.Y(.7), .022); });
     if (made.outer) for (const k of ['top', 'bottom', 'dress']) if (made[k]) made[k].traverse(o => { if (o.material) o.material = beneath(o.material, ...(/cami|slip/.test(byId[w[k].id].cut) ? [B.Y(.68), B.Y(.72)] : [B.Y(.755), B.Y(.8)]), over && k === 'bottom' ? .052 : .03); });
     const skin = skip => { const all = ['top', 'bottom', 'dress', 'outer'].filter(k => k !== skip).flatMap(covers).concat(this.under || []); return figureMesh(B, { skin: FINISH[this.skin], style: this.style, hat: !!w.hat, bare: !w.shoes, hidden: all.length ? (x, y, z, m = .03, arm = 0) => all.some(f => (arm < .35 || f.sleeve || y > B.Y(.64) && all.some(q => q.sleeve)) && f(arm > .35 && f.sleeve ? 9 : x, y, z, m)) : null }); };
-    let figure = skin(coming); this.group.add(figure); this.settle = coming ? () => { const n = skin(); n.traverse(o => o.layers.mask = this.group.children[0].layers.mask); this.group.remove(figure); figure.traverse(q => q.geometry && q.geometry.dispose()); this.group.add(n); figure = n; if (coming === 'bottom' || B.man && coming === 'top') tuck(); this.settle = null; } : null;
-    if (w.shoes && cut !== 'boot' && cut !== 'sneaker') { const f = new THREE.Group(); for (const s of [-1, 1]) foot(f, B, s, heel, 0, flat(toneOf(this.m) || FINISH[this.skin], .45)); this.group.add(f); }
+    let figure = skin(coming); this.group.add(figure); this.settle = coming ? () => { const n = skin(); n.traverse(o => o.layers.mask = this.group.children[0].layers.mask); this.group.remove(figure); figure.traverse(q => q.geometry && q.geometry.dispose()); this.group.add(n); figure = n; if (coming === 'bottom' || out && coming === 'top') tuck(); this.settle = null; } : null;
+    if (w.shoes && !['boot', 'sneaker', 'hightop'].includes(cut)) { const f = new THREE.Group(); for (const s of [-1, 1]) foot(f, B, s, heel, 0, flat(toneOf(this.m) || FINISH[this.skin], .45)); this.group.add(f); }
+    const th = [0, .3, -.3][this.style || 0] || 0, pz = B.cz(B.Y(.88)); if (th) for (const s of ['hat', 'glasses', 'ears']) if (made[s]) made[s].traverse(o => { if (o.geometry) o.geometry.translate(0, 0, -pz).rotateY(th).translate(0, 0, pz); }); // the head is turned a little
     this.made = made; for (const s in made) this.group.add(made[s]);
     this.lift = heel + sole; return this;
   }

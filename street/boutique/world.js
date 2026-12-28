@@ -14,11 +14,26 @@ export const MIRROR = { x: 0, z: -6.93, w: 1.5, h: 2.25 };
 export const FIT = { x0: .9, x1: 5.4, z0: -7.2, z1: -12, h: 3, door: [1.5, 2.9, 2.42], win: [-10.75, -8.15, .55, 2.6], stand: { x: 3.2, z: -9.95, w: 2.3, d: .8, y: .1 } };
 export const MIRROR2 = { x: 3.2, z: -11.95, w: 2.3, h: 2.25 };
 
+// the hall behind the right-hand wall, with a room for each kind of thing. door: from, to, height
+export const HALL = { x0: 5.7, x1: 12.9, z0: -6.65, z1: -4.25, h: 2.9, door: [-6.4, -4.5, 2.42] };
+// racks: shelves on one wall. at: the wall, dir: which way they face, items stand in columns and colours in rows
+export const NOOKS = {
+  shoes: { name: 'Shoes', wall: 'rose', x0: 5.75, x1: 9.2, z0: -4.1, z1: -.6, h: 2.9, door: [7.4, 8.95, 2.35], mirror: { x: 6.56, z: -4.1, w: 1.15 }, racks: [{ axis: 'z', at: -.6, dir: -1, from: 5.9, to: 9.05, depth: .36, rows: [.5, .98, 1.46], items: ['sneak', 'hightop', 'loafer', 'boot', 'pump', 'sandal'] }] },
+  bags: { name: 'Bags', wall: 'sage', x0: 9.35, x1: 12.8, z0: -4.1, z1: -.6, h: 2.9, door: [9.6, 11.15, 2.35], mirror: { x: 12.0, z: -4.1, w: 1.15 }, racks: [{ axis: 'z', at: -.6, dir: -1, from: 9.6, to: 12.55, depth: .36, rows: [.42, 1.0, 1.58], items: ['tote', 'cross', 'backpack', 'sling'] }] },
+  extras: { name: 'Accessories', wall: 'ink', x0: 5.75, x1: 9.2, z0: -10.3, z1: -6.8, h: 2.9, door: [6.65, 8.3, 2.35], mirror: { x: 7.475, z: -10.3, w: 1.5 }, racks: [{ axis: 'x', at: 5.75, dir: 1, from: -9.9, to: -7.9, depth: .32, rows: [.86, 1.21, 1.56], items: ['chain', 'pearls', 'hoops'] }, { axis: 'x', at: 9.2, dir: -1, from: -9.9, to: -7.9, depth: .32, rows: [.86, 1.21, 1.56], items: ['belt', 'watch'] }] },
+  glasses: { name: 'Glasses', wall: 'mist', x0: 9.35, x1: 12.8, z0: -10.3, z1: -6.8, h: 2.9, door: [10.25, 11.9, 2.35], mirror: { x: 11.075, z: -10.3, w: 1.5 }, racks: [{ axis: 'x', at: 9.35, dir: 1, from: -9.9, to: -7.9, depth: .3, rows: [1.06, 1.33, 1.6], items: ['aviator', 'specs'] }, { axis: 'x', at: 12.8, dir: -1, from: -9.9, to: -7.9, depth: .3, rows: [1.06, 1.33, 1.6], items: ['square', 'cateye'] }] },
+  hats: { name: 'Hats and caps', wall: 'ochre', x0: 13.05, x1: 16.3, z0: -7.45, z1: -3.45, h: 2.9, door: [-6.3, -4.6, 2.35], end: true, mirror: { x: 14.7, z: -7.45, w: 1.5 }, racks: [{ axis: 'x', at: 16.3, dir: -1, from: -7.1, to: -3.8, depth: .42, rows: [.72, 1.15, 1.58], items: ['cap', 'brim', 'bucket', 'beret', 'beanie'] }] },
+};
+export const ROOMS = [{ k: 'shop', x0: -5.5, x1: 5.5, z0: -7, z1: 7 }, { k: 'fit', x0: FIT.x0, x1: FIT.x1, z0: FIT.z1, z1: FIT.z0 }, { k: 'hall', ...HALL }, ...Object.entries(NOOKS).map(([k, n]) => ({ ...n, k }))];
+// inside walls, each a line with openings in it: what you can see and reach past, and what you walk into
+export const WALLS = [{ axis: 'z', at: -7.1, lo: -9, hi: 5.6, doors: [FIT.door] }, { axis: 'x', at: 5.6, lo: -12.2, hi: 7, doors: [HALL.door], wing: true }, { axis: 'z', at: -4.175, lo: 5.6, hi: 12.97, doors: [NOOKS.shoes.door, NOOKS.bags.door], wing: true }, { axis: 'z', at: -6.725, lo: 5.6, hi: 12.97, doors: [NOOKS.extras.door, NOOKS.glasses.door], wing: true }, { axis: 'x', at: 12.975, lo: -10.5, hi: -.4, doors: [NOOKS.hats.door], wing: true }, { axis: 'x', at: 9.275, lo: -4.175, hi: -.4, doors: [], wing: true }, { axis: 'x', at: 9.275, lo: -10.5, hi: -6.725, doors: [], wing: true }];
+
 // name: [colour, roughness, metal, texture, metres per repeat]
 export const MATS = {
-  floor: ['#ad9579', .42, 0, 'oak', 1.2], plaster: ['#d9cfc2', .95, 0, 'plaster', 2], ceiling: ['#e4ded4', .97, 0, null, 1], trim: ['#cfc4b5', .6, 0, null, 1],
-  wood: ['#96785a', .5, 0, 'grain', 1], dark: ['#3a2a20', .45, 0, 'grain', 1], stone: ['#c9bba6', .4, 0, 'stone', 1.1], brass: ['#b98d4a', .3, 1, null, 1], velvet: ['#5b1424', .95, 0, null, 1],
-  lacquer: ['#4a1418', .28, 0, null, 1], stucco: ['#cdb79a', .95, 0, 'plaster', 2.2], paving: ['#8f8a82', .9, 0, 'paving', 1.6], black: ['#1c1a1a', .4, 0, null, 1], paper: ['#e6dfd2', .9, 0, null, 1], rug: ['#7a3a30', 1, 0, 'weave', .5], leaf: ['#3c5a34', .7, 0, null, 1], clay: ['#a4593c', .9, 0, null, 1], linen: ['#b9a88f', .95, 0, 'weave', .3], bark: ['#9a8d7c', .95, 0, 'grain', .4], foliage: ['#4e6038', .55, 0, null, 1], glow: ['#fff1dc', 1, 0, null, 1],
+  floor: ['#ad9579', .42, 0, 'oak', 1.2], plaster: ['#d9cfc2', .95, 0, 'plaster', 2], ceiling: ['#e4ded4', .97, 0, 'plaster', 2], trim: ['#cfc4b5', .6, 0, 'paint', 1],
+  wood: ['#96785a', .5, 0, 'grain', 1], dark: ['#3a2a20', .45, 0, 'grain', 1], stone: ['#c9bba6', .4, 0, 'stone', 1.1], brass: ['#b98d4a', .3, 1, 'steel', 0.6], velvet: ['#5b1424', .95, 0, 'pile', 0.5],
+  lacquer: ['#4a1418', .28, 0, 'paint', 1.1], stucco: ['#cdb79a', .95, 0, 'render', 2.2], paving: ['#8f8a82', .9, 0, 'paving', 1.6], black: ['#1c1a1a', .4, 0, null, 1], paper: ['#e6dfd2', .9, 0, null, 1], rug: ['#7a3a30', 1, 0, 'weave', .5], leaf: ['#3c5a34', .7, 0, 'pile', 0.6], clay: ['#a4593c', .9, 0, 'render', 0.7], linen: ['#b9a88f', .95, 0, 'weave', 0.3], bark: ['#9a8d7c', .95, 0, 'bark', .5], foliage: ['#4e6038', .55, 0, null, 1], glow: ['#fff1dc', 1, 0, null, 1],
+  rose: ['#c39a8b', .95, 0, 'plaster', 2], sage: ['#8d9a80', .95, 0, 'plaster', 2], ink: ['#46526a', .9, 0, 'plaster', 2], mist: ['#b9c4c8', .95, 0, 'plaster', 2], ochre: ['#c79c5c', .95, 0, 'plaster', 2],
 };
 
 export function buildSheets() {
@@ -37,8 +52,8 @@ export function buildSheets() {
   /* room */
   quad('floor', [-X, 0, Z], [2 * X, 0, 0], [0, 0, -2 * Z], { d: 62 });
   quad('ceiling', [-X, H, -Z], [2 * X, 0, 0], [0, 0, 2 * Z], { d: 34 });
-  quad('plaster', [-X, 0, Z], [0, 0, -2 * Z], [0, H, 0], { d: 60 }); quad('plaster', [X, 0, -Z], [0, 0, 2 * Z], [0, H, 0], { d: 60 }); { const [a, b, t] = FIT.door; quad('plaster', [-X, 0, -Z], [a + X, 0, 0], [0, H, 0], { d: 60 }); quad('plaster', [b, 0, -Z], [X - b, 0, 0], [0, H, 0], { d: 60 }); quad('plaster', [a, t, -Z], [b - a, 0, 0], [0, H - t, 0], { d: 60 }); }
-  for (const s of [-1, 1]) { box('trim', s * (X - .01), .06, 0, .02, .12, 2 * Z, 'bfk' + (s > 0 ? 'r' : 'l')); box('trim', s * (X - .05), H - .05, 0, .1, .1, 2 * Z, 'tfk' + (s > 0 ? 'r' : 'l')); }
+  quad('plaster', [-X, 0, Z], [0, 0, -2 * Z], [0, H, 0], { d: 60 }); { const [a, b, t] = HALL.door, o = { d: 60 }; quad('plaster', [X, 0, -Z], [0, 0, a + Z], [0, H, 0], o); quad('plaster', [X, 0, b], [0, 0, Z - b], [0, H, 0], o); quad('plaster', [X, t, a], [0, 0, b - a], [0, H - t, 0], o); } { const [a, b, t] = FIT.door; quad('plaster', [-X, 0, -Z], [a + X, 0, 0], [0, H, 0], { d: 60 }); quad('plaster', [b, 0, -Z], [X - b, 0, 0], [0, H, 0], { d: 60 }); quad('plaster', [a, t, -Z], [b - a, 0, 0], [0, H - t, 0], { d: 60 }); }
+  for (const s of [-1, 1]) { if (s < 0) box('trim', s * (X - .01), .06, 0, .02, .12, 2 * Z, 'bfkl'); else { const [a, b] = HALL.door; box('trim', X - .01, .06, (a - Z) / 2, .02, .12, a + Z, 'bfkr'); box('trim', X - .01, .06, (b + Z) / 2, .02, .12, Z - b, 'bfkr'); } box('trim', s * (X - .05), H - .05, 0, .1, .1, 2 * Z, 'tfk' + (s > 0 ? 'r' : 'l')); }
   { const [a, b] = FIT.door; box('trim', (a - X) / 2, .06, -Z + .01, a + X, .12, .02, 'bkl'); box('trim', (b + X) / 2, .06, -Z + .01, X - b, .12, .02, 'bkr'); } box('trim', 0, H - .05, -Z + .05, 2 * X, .1, .1, 'tklr');
   /* shopfront: inside skin, frame, outside skin */
   const gx = .8, wx0 = 1.2, wx1 = 5.05, wy0 = .5, wy1 = 2.72, zi = Z, zo = Z + .32, top = H + .5;
@@ -61,9 +76,9 @@ export function buildSheets() {
     pole('brass', [xi, ry, zA], [xi, ry, zB], .0125); for (let i = 0; i <= bays; i += 1.5) pole('brass', [xi, 2.1, zA - Math.min(i, bays - .001) * step + (i % 3 ? 0 : i ? .06 : -.06)], [xi, ry, zA - Math.min(i, bays - .001) * step + (i % 3 ? 0 : i ? .06 : -.06)], .007);
     // boxes and folded clothes on the top shelf
     const R = rng(s > 0 ? 41 : 97); for (let z = zA - .35; z > zB + .3; z -= .44 + R() * .2) { const k = R(); if (k < .4) { let y = 2.1375; for (let q = 0; q < 1 + R() * 2; q++) { const h = .12 + R() * .05, ww = .34 - q * .03; box(['paper', 'dark', 'linen'][R() * 3 | 0], s * (X - .25), y + h / 2, z, .3, h, ww, 'b', { d: 24 }); y += h; } } else if (k < .85) fold(sheet, ['linen', 'rug', 'paper', 'dark'][R() * 4 | 0], s * (X - .25), 2.1375, z, 2 + R() * 4 | 0, Math.PI / 2, R); }
-    /* back corner shelving: shoes left, bags and hats right */
-    for (const y of [.55, 1.02, 1.49, 1.96]) box('wood', s * (X - .2), y, -5.45, .4, .03, 2.1, (s > 0 ? 'r' : 'l'), { d: 60 });
-    for (const z of [-4.4, -6.5]) box('wood', s * (X - .2), 1.02, z, .4, 2.04, .03, 'b' + (s > 0 ? 'r' : 'l'), { d: 46 }); box('wood', s * (X - .012), 1.02, -5.45, .02, 1.98, 2.07, (s > 0 ? 'r' : 'l') + 'tbfk', { d: 60 });
+    /* back corner shelving on the left; on the right the hall begins */
+    if (s > 0) continue; for (const y of [.55, 1.02, 1.49, 1.96]) { box('wood', s * (X - .2), y, -5.45, .4, .03, 2.1, 'lfk', { d: 60 }); for (let z = -4.66; z > -6.4; z -= .4) { const k = R(); if (k < .3) box(['paper', 'dark', 'linen'][R() * 3 | 0], s * (X - .2), y + .085, z, .3, .14, .32, 'b', { d: 24 }); else fold(sheet, ['linen', 'rug', 'paper', 'dark', 'velvet'][R() * 5 | 0], s * (X - .2), y + .0155, z, 3 + R() * 4 | 0, Math.PI / 2, R); } }
+    for (const z of [-4.4, -6.5]) box('wood', s * (X - .2), 1.02, z, .4, 2.04, .03, 'bl', { d: 46 }); box('wood', s * (X - .012), 1.02, -5.45, .02, 1.98, 2.07, 'ltbfk', { d: 60 });
   }
   /* fitting corner: curtains each side of the mirror */
   // left: a drawn curtain. right: two curtains tied back on either side of the way into the dressing room
@@ -86,32 +101,16 @@ export function buildSheets() {
   /* ceiling track lights */
   for (const x of [-3.1, 0, 3.1]) { box('black', x, H - .02, 0, .035, .035, 11.5, 't'); for (const z of cell(-5.6, 5.6, 7)) { const a = x ? Math.sign(x) * .75 : 0; pole('black', [x, H - .05, z], [x + Math.sin(a) * .17, H - .06 - Math.cos(a) * .17, z], .036, { nu: 18 }); } }
   courtyard(sheet, quad, box, so, grow, turn);
-  street(sheet, quad, box, so);
+  { const n = S.length; wing(sheet, quad, box, pole, turn); for (let i = n; i < S.length; i++) S[i].wing = true; }
   return S;
 }
 export const LAMPS = []; for (const x of [-3.1, 0, 3.1]) for (let i = 0; i < 7; i++) { const z = lerp(-5.6, 5.6, (i + .5) / 7), a = x ? Math.sign(x) * .75 : 0; LAMPS.push({ p: [x + Math.sin(a) * .18, 3.4 - .06 - Math.cos(a) * .18, z], d: [Math.sin(a), -Math.cos(a), 0], wall: !!x }); } for (const x of [2.45, 3.95]) for (const z of [-8.7, -10.9]) LAMPS.push({ p: [x, FIT.h - .16, z], d: [0, -1, 0], wall: false });
 
+{ const { z0, z1, h } = HALL, down = (x, z, dx = 0, dz = 0, y = h) => { const l = Math.hypot(dx, 1, dz); LAMPS.push({ p: [x + dx / l * .18, y - .06 - .18 / l, z + dz / l * .18], d: [dx / l, -1 / l, dz / l], wall: false, wing: true }); }; for (const x of [7.1, 9.3, 11.5]) down(x, (z0 + z1) / 2); for (const n of Object.values(NOOKS)) { const cx = (n.x0 + n.x1) / 2, cz = (n.z0 + n.z1) / 2; for (const r of n.racks) for (const k of [.26, .74]) { const q = lerp(r.from, r.to, k); r.axis === 'z' ? down(q, r.at + r.dir * 1.25, 0, -r.dir * .55) : down(r.at + r.dir * 1.2, q, -r.dir * .55, 0); } down(n.mirror.x, n.mirror.z + 1.1, 0, .12); if (n.racks.length < 2) down(cx, cz); } }
+
 function fold(sheet, m, x, y, z, n, turn, R) { for (let k = 0; k < n; k++) { const w = .135 + .008 * R(), d = .165 + .008 * R(), h = .034 + .008 * R(), a0 = turn + (R() - .5) * .09, c = Math.cos(a0), s = Math.sin(a0), Y = y, r = q => Math.sign(q) * Math.abs(q) ** .28; sheet(m, (u, v) => { const a = u * TAU, t = v * 2 - 1, e = Math.pow(Math.max(0, 1 - Math.abs(t) ** 5), .5) * .1 + .9 * Math.min(1, (1 - Math.abs(t)) * 9), px = w * r(Math.sin(a)) * e, pz = d * r(Math.cos(a)) * e; return [x + px * c + pz * s, Y + (v < .12 ? 0 : v > .88 ? 1 : (v - .12) / .76) * h + .002 * Math.sin(a * 3 + k) * e, z - px * s + pz * c]; }, 1, .16, { nu: 28, nv: 10, d: 34 }); y += h * .96; } }
 
-/* A quiet old street across from the shop. */
-function street(sheet, quad, box, so) {
-  const Z = 7.32, far = 19.5;
-  quad('paving', [-30, -.02, 27], [60, 0, 0], [0, 0, -(27 - Z)], { d: 14, street: true });
-  box('stucco', 0, 9, 5.6, 12.4, 10.2, 3.4, 'bk', { street: true, d: 10 }); // floors above the shop
-  const win = (x, y, z, w, h, face, sh) => { const b = (m, X, Y, W, H2, D) => box(m, X, Y, z + face * D / 2, W, H2, D, face > 0 ? 'k' : 'f', so); b('stone', x, y - h / 2 - .06, w + .3, .1, .14); b('stone', x, y + h / 2 + .08, w + .26, .14, .09); for (const s of [-1, 1]) { b('stone', x + s * (w / 2 + .05), y, .1, h, .07); if (sh) b(sh, x + s * (w / 2 + .1 + w * .26), y, w * .5, h, .05); b('trim', x + s * w * .25, y, .05, h, .05); } b('black', x, y, w, h, .012); b('trim', x, y + h * .12, w, .05, .05); b('trim', x, y, .06, h, .05); };
-  for (const y of [5.6, 8.7, 11.8]) for (const x of [-4.4, -1.5, 1.5, 4.4]) win(x, y, 7.3, 1.1, 1.8, 1, 'leaf');
-  const R = rng(63), cols = ['stucco', 'clay', 'paper', 'linen', 'stucco', 'trim', 'clay'];
-  let x = -25; for (let i = 0; x < 25; i++) {
-    const w = 6 + R() * 2.5, h = 9 + R() * 4.5, c = x + w / 2, fz = far + (R() - .5) * .3, n = w > 7.2 ? 3 : 2; quad(cols[i % 7], [x + w, 0, fz], [-w, 0, 0], [0, h, 0], { d: 12, street: true }); box('stone', c, h + .05, fz + .05, w + .1, .25, .7, 'k', so); box('clay', c, h + .35, fz + .5, w, .35, 1.2, 'k', so); box('stone', c, 3.45, fz - .04, w, .14, .1, 'k', so);
-    for (let f = 0; f < Math.floor((h - 4.2) / 2.9) + 1; f++) for (let k = 0; k < n; k++) win(x + w * (k + .5) / n, 5 + f * 2.9, fz, 1, 1.75, -1, i % 3 ? ['leaf', 'dark', 'lacquer'][i % 3] : null);
-    // ground floor: a door and a shop window with an awning
-    box('dark', x + w * .18, 1.2, fz - .04, 1, 2.4, .08, 'bk', so); box('stone', x + w * .18, 2.5, fz - .06, 1.3, .16, .14, 'k', so); box('black', x + w * .62, 1.55, fz - .02, w * .5, 1.9, .04, 'k', so); box('trim', x + w * .62, 1.55, fz - .05, .07, 1.9, .07, 'k', so); box('trim', x + w * .62, .5, fz - .05, w * .52, .2, .1, 'k', so);
-    if (i % 2) { const aw = w * .54, ax = x + w * .62; sheet(i % 4 === 1 ? 'velvet' : 'linen', (u, v) => [ax + aw / 2 - aw * u, 2.6 + .5 * v, fz - 1.1 * (1 - v)], aw, 1.2, { d: 12, street: true, two: true }); sheet(i % 4 === 1 ? 'velvet' : 'linen', (u, v) => [ax + aw / 2 - aw * u, 2.42 + .18 * v - .04 * Math.abs(Math.sin(u * 22)) * (1 - v), fz - 1.1], aw, .2, { d: 12, nu: 90, street: true, two: true }); }
-    x += w;
-  }
-}
 
-/* Lightmap layout: every sheet gets its own rectangle in one square image. */
 export function layout(sheets, size) {
   const list = sheets.map((s, i) => { if (s.leaves) { const n = s.leaves.dots.length, w = 96; return { i, w, h: Math.ceil(n / w), leaf: true }; } const d = s.street ? Math.min(s.d, 14 + 16 * (s.near ? 1 : 0)) : s.d; return { i, w: clamp(Math.round(s.w * d) + 1, 3, 1000), h: clamp(Math.round(s.h * d) + 1, 3, 1000) }; }), out = [];
   list.sort((a, b) => b.h - a.h); let x = 0, y = 0, row = 0; for (const r of list) { if (x + r.w > size) { x = 0; y += row; row = 0; } out[r.i] = { x, y, w: r.w, h: r.h, leaf: r.leaf }; x += r.w; row = Math.max(row, r.h); }
@@ -141,6 +140,34 @@ function dressingRoom(sheet, quad, box, pole, turn) {
   box('wood', x1 - .015, 1.72, -8.5, .03, .1, 1.5, 'r', { d: 46 }); for (let i = 0; i < 5; i++) pole('brass', [x1 - .03, 1.72, -9.1 + i * .3], [x1 - .11, 1.75, -9.1 + i * .3], .009);
   turn('wood', x1 - .42, 0, -11.5, v => v < .2 ? [.17 * (1 - v * 3.6), v * .1] : v < .8 ? [.03, .02 + (v - .2) * .9] : [.03 + (v - .8) * 1.1, .56], 30, 20, { w: 1, h: 1, d: 40 }); turn('wood', x1 - .42, .56, -11.5, v => [.25 * (1 - v) + .001, .02 * Math.min(1, v * 9)], 30, 9, { w: 1, h: .3, d: 40 }); turn('clay', x1 - .42, .58, -11.5, v => [.05 + .08 * Math.sin(v * 1.5), v * .09], 30, 8, { w: .6, h: .12, d: 60 });
 }
+/* the hall and its rooms */
+function wing(sheet, quad, box, pole, turn) {
+  // a wall with openings: axis z stands at z and runs along x
+  const wall = (m, axis, at, dir, lo, hi, h, doors, d = 32) => { const o = { d }, q = (a, b, y0, y1) => axis === 'z' ? (dir > 0 ? quad(m, [a, y0, at], [b - a, 0, 0], [0, y1 - y0, 0], o) : quad(m, [b, y0, at], [a - b, 0, 0], [0, y1 - y0, 0], o)) : dir > 0 ? quad(m, [at, y0, b], [0, 0, a - b], [0, y1 - y0, 0], o) : quad(m, [at, y0, a], [0, 0, b - a], [0, y1 - y0, 0], o), skirt = (a, b) => { const c = (a + b) / 2, w = b - a; axis === 'z' ? box('trim', c, .055, at + dir * .009, w, .11, .018, 'blr' + (dir > 0 ? 'k' : 'f'), { d: 16 }) : box('trim', at + dir * .009, .055, c, .018, .11, w, 'bfk' + (dir > 0 ? 'l' : 'r'), { d: 16 }); }; let p = lo; for (const [a, b, t] of doors) { q(p, a, 0, h); skirt(p, a); q(a, b, t, h); p = b; } q(p, hi, 0, h); skirt(p, hi); };
+  // the way through a wall, lined with wood, and a frame round it on the side you come from
+  const way = (axis, u, v, [a, b, t], sides) => { const o = { d: 30 }, w = b - a, L = v - u; if (axis === 'z') { quad('wood', [a, 0, v], [0, 0, -L], [0, t, 0], o); quad('wood', [b, 0, u], [0, 0, L], [0, t, 0], o); quad('wood', [a, t, u], [w, 0, 0], [0, 0, L], o); quad('wood', [a, .003, v], [w, 0, 0], [0, 0, -L], o); } else { quad('wood', [u, 0, a], [L, 0, 0], [0, t, 0], o); quad('wood', [v, 0, b], [-L, 0, 0], [0, t, 0], o); quad('wood', [u, t, a], [L, 0, 0], [0, 0, w], o); quad('wood', [u, .003, b], [L, 0, 0], [0, 0, -w], o); }
+    for (const [at, dir] of sides) { const f = .07, e = .022, z = at + dir * e / 2, so = { d: 24 }; if (axis === 'z') { for (const x of [a - f / 2, b + f / 2]) box('wood', x, (t + f) / 2, z, f, t + f, e, 'b', so); box('wood', (a + b) / 2, t + f / 2, z, w, f, e, 'lr', so); } else { for (const x of [a - f / 2, b + f / 2]) box('wood', z, (t + f) / 2, x, e, t + f, f, 'b', so); box('wood', z, t + f / 2, (a + b) / 2, e, f, w, 'fk', so); } } };
+  const H = HALL; quad('stone', [H.x0, 0, H.z1], [H.x1 - H.x0, 0, 0], [0, 0, H.z0 - H.z1], { d: 40 }); quad('ceiling', [H.x0, H.h, H.z0], [H.x1 - H.x0, 0, 0], [0, 0, H.z1 - H.z0], { d: 22 });
+  wall('plaster', 'x', H.x0, 1, H.z0, H.z1, H.h, [H.door]); wall('plaster', 'x', H.x1, -1, H.z0, H.z1, H.h, [NOOKS.hats.door]); wall('plaster', 'z', H.z1, -1, H.x0, H.x1, H.h, [NOOKS.shoes.door, NOOKS.bags.door]); wall('plaster', 'z', H.z0, 1, H.x0, H.x1, H.h, [NOOKS.extras.door, NOOKS.glasses.door]);
+  way('x', 5.5, H.x0, H.door, [[5.5, -1]]); box('rug', 9.3, .006, -5.45, 5.6, .012, 1.05, 'b', { d: 34 });
+  for (const k in NOOKS) { const n = NOOKS[k], cx = (n.x0 + n.x1) / 2, cz = (n.z0 + n.z1) / 2, north = n.z0 > H.z0 && !n.end; quad('floor', [n.x0, 0, n.z1], [n.x1 - n.x0, 0, 0], [0, 0, n.z0 - n.z1], { d: 44 }); quad('ceiling', [n.x0, n.h, n.z0], [n.x1 - n.x0, 0, 0], [0, 0, n.z1 - n.z0], { d: 22 });
+    wall(n.wall, 'x', n.x0, 1, n.z0, n.z1, n.h, n.end ? [n.door] : []); wall(n.wall, 'x', n.x1, -1, n.z0, n.z1, n.h, []); wall(n.wall, 'z', n.z0, 1, n.x0, n.x1, n.h, north ? [n.door] : []); wall(n.wall, 'z', n.z1, -1, n.x0, n.x1, n.h, !north && !n.end ? [n.door] : []);
+    if (n.end) way('x', H.x1, n.x0, n.door, [[H.x1, -1]]); else if (north) way('z', H.z1, n.z0, n.door, [[H.z1, -1]]); else way('z', n.z1, H.z0, n.door, [[H.z0, 1]]);
+    for (const r of n.racks) rack(box, r, k); frame(box, n.mirror); }
+  for (const l of LAMPS) if (l.wing) pole('black', [l.p[0] - l.d[0] * .18, 2.9, l.p[2] - l.d[2] * .18], [l.p[0] - l.d[0] * .012, l.p[1] - l.d[1] * .012, l.p[2] - l.d[2] * .012], .036, { nu: 16 });
+  // somewhere to sit and tie a lace, a pouf, a round table for trying things
+  { const x = 7.35, z = -2.35; box('linen', x, .43, z, 1.5, .11, .5, '', { d: 40 }); box('wood', x, .36, z, 1.44, .03, .46, 't', { d: 30 }); for (const a of [-1, 1]) for (const b of [-1, 1]) box('wood', x + a * .66, .175, z + b * .18, .04, .35, .04, 'bt', { d: 20 }); box('rug', x, .006, z, 2.3, .012, 1.5, 'b', { d: 34 }); }
+  turn('velvet', 11.0, 0, -2.4, v => v < .7 ? [.36 + .02 * Math.sin(v / .7 * Math.PI), .03 + v / .7 * .36] : [.36 * Math.max(0, Math.cos((v - .7) / .3 * Math.PI / 2)) ** .5 + .001, .39 + .05 * Math.sin((v - .7) / .3 * Math.PI / 2)], 40, 16, { w: 2.2, h: .8, d: 34 }); box('rug', 11.05, .006, -2.4, 2.1, .012, 1.5, 'b', { d: 34 });
+  box('rug', 7.475, .006, -8.75, 1.35, .012, 1.9, 'b', { d: 34 }); box('rug', 11.075, .006, -8.75, 1.35, .012, 1.9, 'b', { d: 34 }); box('rug', 14.55, .006, -5.45, 1.5, .012, 2, 'b', { d: 34 });
+}
+function rack(box, r, k) { // shelves, two ends, a back panel, and boxes underneath
+  const w = r.to - r.from + .06, c = (r.from + r.to) / 2, top = r.rows[r.rows.length - 1] + (k === 'bags' ? .58 : .42), put = (m, u, y, out, len, h, d, skip, o) => { const p = r.at + r.dir * (out + d / 2); r.axis === 'z' ? box(m, u, y, p, len, h, d, skip.replace('X', r.dir > 0 ? 'k' : 'f').replace('E', 'lr'), o) : box(m, p, y, u, d, h, len, skip.replace('X', r.dir > 0 ? 'l' : 'r').replace('E', 'fk'), o); };
+  put(k === 'extras' ? 'dark' : 'wood', c, top / 2, 0, w, top, .015, 'bXE', { d: 40 }); for (const y of r.rows) put('wood', c, y - .015, .015, w - .06, .03, r.depth - .015, 'XE', { d: 40 }); put('wood', c, top, 0, w, .035, r.depth, 'X', { d: 34 });
+  for (const e of [r.from - .015, r.to + .015]) put('wood', e, top / 2, 0, .03, top, r.depth, 'bX', { d: 32 });
+  put('wood', c, .1, .015, w - .06, .2, r.depth - .05, 'bXE', { d: 32 }); const R = rng(k.length * 31 + Math.round(r.at * 7 + 90)); if (r.rows[0] > .6) for (let i = 0; i < 2; i++) put('wood', lerp(r.from, r.to, i / 2 + .25), .2 + (r.rows[0] - .25) / 2, .015, (r.to - r.from) / 2 - .02, r.rows[0] - .26, r.depth - .04, 'bX', { d: 30 }); // drawers
+  for (let u = r.from + .22; u < r.to - .2; u += .4 + R() * .15) if (R() < .75) put(['paper', 'dark', 'linen'][R() * 3 | 0], u, top + .0175 + .065, .06, .34, .13, .24, 'b', { d: 16 });
+}
+function frame(box, { x, z, w }) { const h = 2.25, y = .12, f = .05; box('brass', x, y + h / 2, z + .03, w + .02, h + .02, .03, 'k'); for (const s of [-1, 1]) box('dark', x + s * (w / 2 + f / 2), y + h / 2, z + .045, f, h + 2 * f, .06, 'k', { d: 24 }); box('dark', x, y - f / 2, z + .045, w, f, .06, 'klr', { d: 24 }); box('dark', x, y + h + f / 2, z + .045, w, f, .06, 'klr', { d: 24 }); }
 function courtyard(sheet, quad, box, so, grow, turn) { // the garden you see from the window
   const o = { street: true, d: 14 }, xw = -4.8, zb = -14.2, e = FIT.x0 - .26, q = (...a) => quad(...a, o);
   q('paving', [xw, .001, -7.2], [e - xw, 0, 0], [0, 0, zb + 7.2]); q('stucco', [e, 0, -7.2], [xw - e, 0, 0], [0, 3.7, 0]); q('paper', [xw, 0, -7.2], [0, 0, zb + 7.2], [0, 2.7, 0]); q('paper', [xw, 0, zb], [e + .3 - xw, 0, 0], [0, 2.7, 0]);

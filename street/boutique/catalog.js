@@ -8,7 +8,8 @@ export const SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 export const CHART = { chest: [82, 87, 92, 99, 107], waist: [64, 69, 74, 81, 89], hip: [90, 95, 100, 107, 115] };
 export const SHOE_SIZES = ['36', '37', '38', '39', '40', '41', '42', '43', '44'];
 
-export const SLOTS = { top: 'Tops', outer: 'Coats and jackets', bottom: 'Trousers and skirts', dress: 'Dresses', shoes: 'Shoes', bag: 'Bags', hat: 'Hats' };
+export const SLOTS = { top: 'Tops', outer: 'Coats and jackets', bottom: 'Trousers and skirts', dress: 'Dresses', shoes: 'Shoes', bag: 'Bags', hat: 'Hats and caps', glasses: 'Glasses', neck: 'Necklaces', ears: 'Earrings', belt: 'Belts', wrist: 'Watches' };
+export const isSmall = slot => !['top', 'outer', 'bottom', 'dress'].includes(slot); // no hanger: it stands on a shelf
 
 export const ITEMS = [
   { id: 'tee', slot: 'top', cut: 'tee', f: 'plain', name: 'Crew tee', price: 38, about: 'Heavy organic cotton, cut straight with a close neck rib.',
@@ -60,23 +61,58 @@ export const ITEMS = [
   { id: 'boot', slot: 'shoes', cut: 'boot', f: 'leather', name: 'Ankle boot', price: 190, about: 'Sleek leather with a 4 cm stacked heel.',
     cols: [['Black', '#1f1d20'], ['Cognac', '#8e4a22'], ['Bone', '#ddd3c2']] },
 
+  { id: 'hightop', slot: 'shoes', cut: 'hightop', f: 'plain', name: 'High-top', price: 88, about: 'Canvas to the ankle on a white rubber sole.',
+    cols: [['Black', '#232228'], ['Red', '#b8262a'], ['Ecru', '#e6dcc8']] },
+  { id: 'sandal', who: 'women', slot: 'shoes', cut: 'sandal', f: 'leather', name: 'Heeled sandal', price: 120, about: 'Two soft straps, one at the ankle, and a 5 cm heel.',
+    cols: [['Tan', '#a7683a'], ['Black', '#1c1b1e'], ['Emerald', '#0f6b52']] },
+
   { id: 'tote', slot: 'bag', cut: 'tote', f: 'leather', name: 'Market tote', price: 130, about: 'Unlined leather, big enough for a laptop and a loaf.',
     cols: [['Tan', '#ab6a38'], ['Black', '#222024'], ['Cobalt', '#2445a8']] },
   { id: 'cross', who: 'women', slot: 'bag', cut: 'cross', f: 'leather', name: 'Crossbody bag', price: 175, about: 'A small flap bag with a brass clasp and a long strap.',
     cols: [['Tomato', '#c02f20'], ['Black', '#1f1d21'], ['Lilac', '#ab94cf']] },
+  { id: 'backpack', slot: 'bag', cut: 'backpack', f: 'leather', name: 'City backpack', price: 160, about: 'Two buckles, one big pocket, and straps that sit flat.',
+    cols: [['Cognac', '#8e4a22'], ['Black', '#222024'], ['Forest', '#2c4a38']] },
+  { id: 'sling', slot: 'bag', cut: 'sling', f: 'leather', name: 'Bucket bag', price: 145, about: 'A drawstring bucket on a long strap.',
+    cols: [['Mustard', '#c08a2c'], ['Wine', '#651a33'], ['Navy', '#28304a']] },
   { id: 'brim', slot: 'hat', cut: 'brim', f: 'felt', name: 'Wide-brim hat', price: 78, about: 'Wool felt with a pinched crown and a grosgrain band.',
     cols: [['Black', '#232125'], ['Camel', '#b98a55'], ['Wine', '#651a33']] },
   { id: 'beret', slot: 'hat', cut: 'beret', f: 'felt', name: 'Wool beret', price: 45, about: 'Boiled wool. Tilt it whichever way you like.',
     cols: [['Red', '#b8262a'], ['Black', '#232125'], ['Oat', '#d6c7ad']] },
+  { id: 'cap', slot: 'hat', cut: 'cap', f: 'twill', name: 'Baseball cap', price: 34, about: 'Six panels of brushed cotton and a curved peak.',
+    cols: [['Navy', '#28304a'], ['Red', '#b8262a'], ['Stone', '#c9b48e']] },
+  { id: 'bucket', slot: 'hat', cut: 'bucket', f: 'denim', name: 'Bucket hat', price: 42, about: 'Soft denim with a stitched brim.',
+    cols: [['Mid blue', '#4d74a3'], ['Olive', '#5e6440'], ['Ecru', '#e4dac6']] },
+  { id: 'beanie', slot: 'hat', cut: 'beanie', f: 'plain', name: 'Ribbed beanie', price: 30, about: 'Lambswool rib with a deep turn-up.',
+    cols: [['Mustard', '#cf9427'], ['Black', '#232226'], ['Teal', '#127f86']] },
+
+  { id: 'aviator', slot: 'glasses', cut: 'aviator', f: 'leather', name: 'Aviator sunglasses', price: 135, about: 'A fine metal frame with a double bridge.',
+    cols: [['Gold, green lens', '#gold', '#24382c'], ['Silver, grey lens', '#silver', '#23262c'], ['Rose, brown lens', '#rose', '#5a3324']] },
+  { id: 'specs', slot: 'glasses', cut: 'round', f: 'leather', name: 'Round glasses', price: 110, about: 'Light round frames with clear lenses.',
+    cols: [['Gold', '#gold', '#dfe8ea'], ['Black', '#1c1b1e', '#dfe8ea'], ['Silver', '#silver', '#dfe8ea']] },
+  { id: 'square', slot: 'glasses', cut: 'square', f: 'leather', name: 'Square sunglasses', price: 98, about: 'Thick acetate, squared off at the corners.',
+    cols: [['Black', '#17161a', '#1a1c20'], ['Tortoise', '#6b3c1e', '#3a2418'], ['Clear', '#cfd6d6', '#39424c']] },
+  { id: 'cateye', who: 'women', slot: 'glasses', cut: 'cateye', f: 'leather', name: 'Cat-eye sunglasses', price: 105, about: 'Swept up at the corners.',
+    cols: [['Black', '#17161a', '#1a1c20'], ['Red', '#a81f2b', '#2a1c20'], ['Ivory', '#ece4d4', '#3a2a22']] },
+
+  { id: 'chain', slot: 'neck', cut: 'chain', f: 'leather', name: 'Pendant chain', price: 72, about: 'A fine chain with one small stone.',
+    cols: [['Gold, garnet', '#gold', '#8d1128'], ['Silver, onyx', '#silver', '#16161a'], ['Gold, emerald', '#gold', '#0f6b52']] },
+  { id: 'pearls', who: 'women', slot: 'neck', cut: 'pearls', f: 'leather', name: 'Pearl necklace', price: 140, about: 'Forty-six round pearls on silk.',
+    cols: [['Ivory', '#f0e8da'], ['Blush', '#e3c1b2'], ['Slate', '#5b6070']] },
+  { id: 'hoops', slot: 'ears', cut: 'hoops', f: 'leather', name: 'Hoop earrings', price: 48, about: 'Hollow hoops that weigh almost nothing.',
+    cols: [['Gold', '#gold'], ['Silver', '#silver'], ['Rose', '#rose']] },
+  { id: 'belt', slot: 'belt', cut: 'belt', f: 'leather', name: 'Leather belt', price: 65, about: 'Bridle leather with a solid buckle. Tucks the shirt in.',
+    cols: [['Black', '#1f1d20'], ['Tan', '#a7683a'], ['Oxblood', '#5b1620']] },
+  { id: 'watch', slot: 'wrist', cut: 'watch', f: 'leather', name: 'Slim watch', price: 180, about: 'A thin case on a leather strap.',
+    cols: [['Tan and gold', '#a7683a', '#f2ede2', 'gold'], ['Black and silver', '#1f1d20', '#14161c', 'silver'], ['Navy and gold', '#28304a', '#20305c', 'gold']] },
 ];
 export const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 
 // [item, colour index] sets worn by the mannequins around the shop.
 export const LOOKS = {
   windowL: { name: 'Fuchsia suit', body: 'mid', skin: 3, wear: [['cami', 0], ['blazer', 2], ['tailored', 2], ['pump', 1]] },
-  windowR: { name: 'Marigold day', body: 'curvy', skin: 4, wear: [['wax', 0], ['pump', 0], ['cross', 1]] },
+  windowR: { name: 'Marigold day', body: 'curvy', skin: 4, wear: [['wax', 0], ['pump', 0], ['cross', 1], ['cateye', 1], ['hoops', 0]] },
   centreA: { name: 'Gallery evening', body: 'mid', skin: 1, wear: [['gown', 0], ['pump', 1]] },
-  centreB: { name: 'Sunday coat', body: 'broad', skin: 4, wear: [['roll', 2], ['check', 0], ['jean', 0], ['boot', 1]] },
+  centreB: { name: 'Sunday coat', body: 'broad', skin: 4, wear: [['roll', 2], ['check', 0], ['jean', 0], ['boot', 1], ['specs', 1]] },
   centreC: { name: 'Left Bank', body: 'slim', skin: 2, wear: [['breton', 0], ['pleat', 0], ['sneak', 0], ['beret', 0]] },
   her: { name: 'Dressing room, women', body: 'mid', skin: 0, wear: [['slip', 1]] },
   him: { name: 'Dressing room, men', body: 'broad', skin: 3, wear: [['shirt', 1], ['jean', 0]] },

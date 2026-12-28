@@ -44,9 +44,9 @@ const PUBLIC_PREFIXES = [
   // server/routes/ai.js (isPremiumUser → 402), so opening the page itself up
   // to anonymous visitors doesn't bypass the premium gate.
   "/exam-archive", "/theory-page", "/writing", "/prep-math",
-  // Walk-in 3D/VR shop demo: no account data and no paid features, and nobody
+  // Walk-in 3D/VR street demo: no account data and no paid features, and nobody
   // wants to type a password inside a headset.
-  "/boutique",
+  "/street",
 ];
 
 function isPublic(path) {

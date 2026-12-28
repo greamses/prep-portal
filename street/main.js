@@ -1,0 +1,5 @@
+// Tamarind Close: a gated lane with a boutique and a toy shop. Everything you see is worked out here, from formulas.
+import './boutique/main.js';
+import './toys/main.js';
+import { HOST, R } from './shared/host.js';
+Object.defineProperty(window, 'shopTest', { get: () => window[HOST.now + 'Test'] }); window.street = { HOST, R };
