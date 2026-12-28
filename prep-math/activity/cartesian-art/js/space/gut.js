@@ -28,6 +28,12 @@ const bulge = (v) => 0.092 + 0.29 * Math.sin(Math.PI * v) ** 1.1; // how wide th
 export function gut() {
   const part = make("gut"), label = labelled("gut"), go = stops("gut", 5), outer = (...a) => ({ ...label(...a), room: false });
   const cut = (text, k) => { const [x, ...rest] = text.slice(1, -1).split(/, (?=\()/); return `(${x}, D(${rest[0]},${k}), ${rest[1]})`; };
+  // copies 0 and 1 are the lower and the upper jaw, then the same on the other side
+  const tooth = (id, name, count, angle, eq) => {
+    const side = "(2(floor(i/2)-2floor(i/4))-1)", a = `(${angle})`;
+    return part(id, name, 0, eq, "mix(#e6d3a6,#fffaf0,S(.25+2.2v))", { repeat: count, fine: [40, 30], rough: 0.12,
+      move: `.235sin${a}*${side},${n(MOUTH[1])}-.262cos${a},${n(MOUTH[2])}+(4(i/2-floor(i/2))-1).172`, turn: `0,0,57.29578${a}*${side}`, scale: "1,1,1-4(i/2-floor(i/2))" });
+  };
   const ring = (r) => `(X(w)+${r}E(K(w),L(w),M(w),u), Y(w)+${r}G(K(w),L(w),M(w),u), Z(w)+${r}F(K(w),L(w),M(w),u))`, seat = "K(P(i)),L(P(i)),M(P(i))";
   return {
     view: { size: 7.8, z: 3.35, yaw: 16, pitch: 8, zoom: 1, detail: "3" },
@@ -44,6 +50,7 @@ export function gut() {
       "A(f) = cos(f)*cos(f)*cos(f)/1.12", "B(f) = sin(f)*sin(f)*sin(f)/.92",
       "R(u,v) = (.165+.065abs(sin(34v))^.6(.7+.3cos(3u)))sqrt(1.0001-(1-S(16v))^2)", // pouches, and a closed end
       "V(v) = 1-abs(2v-1)^3",
+      "I(v,q) = (.88+.30sin(pi v))max(0,cos(pi v/2))^.45*q/(abs(q)+.0001)^.45", // a crown from its neck to its top, its round outline made square
       "Q(i,t) = i/24+.05t-floor(i/24+.05t)",
     ].join("\n"),
     steps: [
@@ -58,11 +65,16 @@ export function gut() {
     nodes: [
       { id: "gut", name: "Digestive system", stage: 0, move: `0,0,${LIFT}` },
       part("mouth", "Mouth", 0, `(.38sin(pi v)sin(u), ${n(MOUTH[1])}-.40sin(pi v)cos(u), ${n(MOUTH[2])}-.27cos(pi v))`, "mix(#e8848a,#b8404e,.5+.5sin(3u)sin(24v))", { fine: [90, 60], rough: 0.25, holes: [[at(BACK), ".095"], [at(add(MOUTH, [0, -0.42, 0])), ".17"]] }),
-      part("lips", "Lips", 0, `((.19+.042cos(v))cos(u), ${n(MOUTH[1] - 0.36)}+.05cos(u)^2-.05sin(v), ${n(MOUTH[2])}+(.145+.045cos(v))sin(u))`, "mix(#d9525f,#a8323f,.5+.5sin(30u))", { range: ["0", "2pi", "0", "2pi"], fine: [70, 20], rough: 0.2 }),
-      part("teeth", "Teeth", 0, `(.27sin((floor(i/2)-7)*.27)+.030V(v)cos(u), ${n(MOUTH[1])}-.29cos((floor(i/2)-7)*.27)+.026V(v)sin(u), ${n(MOUTH[2])}+(4(i/2-floor(i/2))-1)(.165-.07v))`, "mix(#fffdf4,#efe3c4,.5+.5sin(3i))", { repeat: 30, fine: [16, 14], rough: 0.12 }),
+      part("lips", "Lips", 0, `((.19+.042cos(v))cos(u), ${n(MOUTH[1] - 0.36)}+.05cos(u)^2-.05sin(v), ${n(MOUTH[2])}+(.145+.045cos(v))sin(u))`, "mix(#d9606b,#c04a57,.5+.3sin(30u)*sin(v)+.2cos(v))", { range: ["0", "2pi", "0", "2pi"], fine: [70, 20], rough: 0.2 }),
+      part("gums", "Gums", 0, `((.235+.030cos(u)(1.0001-(2v-1)^16)^.5)sin(1.83(2v-1)), ${n(MOUTH[1])}-(.262+.030cos(u)(1.0001-(2v-1)^16)^.5)cos(1.83(2v-1)), ${n(MOUTH[2])}+(2i-1)(.186+.031sin(u)(1.0001-(2v-1)^16)^.5))`, "mix(#ee8d95,#cf5665,.5+.5sin(u))", { repeat: 2, fine: [24, 150], rough: 0.2 }),
+      // 28 teeth at their real widths, each touching the next: cutting teeth, canines, premolars and molars
+      tooth("front", "Front teeth", 8, ".139+.243floor(i/4)", "((.0335-.0075floor(i/4))(.78+.22v)sin(u)/(abs(sin(u))+.0001)^.45*(1.0001-v^16)^.5, (.027-.019v^1.2)cos(u)/(abs(cos(u))+.0001)^.45*(1.0001-v^16)^.5, .082v)"),
+      tooth("canine", "Canines", 4, ".605", "(.0297(.80+.20sin(pi v))sin(u)/(abs(sin(u))+.0001)^.45*(1.0001-v^5)^.5, (.031-.014v^2)cos(u)/(abs(cos(u))+.0001)^.45*(1.0001-v^5)^.5, .084v-.013abs(sin(u))v^3)"),
+      tooth("premolar", "Premolars", 8, ".831+.213floor(i/4)", "(.0255I(v,sin(u)), .032I(v,cos(u)), .049sin(pi v/2)^.8+.017I(v,1)^2sin(pi v/2)^4cos(u)^2)"),
+      tooth("teeth", "Molars", 8, "1.298+.294floor(i/4)", "(.0365I(v,sin(u)), .036I(v,cos(u)), .050sin(pi v/2)^.8+.013I(v,1)^2sin(pi v/2)^4(.5-.5cos(4u)))"),
       part("tongue", "Tongue", 0, `(.19sin(pi v)cos(u), ${n(MOUTH[1])}+.05-.27cos(pi v), ${n(MOUTH[2])}-.205+.055sin(pi v)sin(u)-.03sin(pi v)exp(-40(sin(pi v)cos(u))^2))`, "mix(#f08a96,#d4566a,.5+.5sin(40u)sin(40v))", { fine: [50, 40], rough: 0.4 }),
       part("uvula", "Uvula", 0, `(.026sin(pi v)^.7cos(u), .02+.026sin(pi v)^.7sin(u), ${n(MOUTH[2])}+.245-.13v)`, "#d8505f", { fine: [20, 24], rough: 0.2 }),
-      part("glands", "Salivary glands", 0, `((2i-1)(.40+.07sin(pi v)cos(u)), -.12+.13sin(pi v)sin(u), ${n(MOUTH[2])}-.10-.15cos(pi v)+.02sin(5u+7v))`, "mix(#f3c98a,#d99a63,.5+.5sin(9u)sin(16v))", { repeat: 2, fine: [40, 30], rough: 0.4 }),
+      part("glands", "Salivary glands", 0, `((2i-1)(.445+.07sin(pi v)cos(u)), -.12+.13sin(pi v)sin(u), ${n(MOUTH[2])}-.10-.15cos(pi v)+.02sin(5u+7v))`, "mix(#f3c98a,#d99a63,.5+.5sin(9u)sin(16v))", { repeat: 2, fine: [40, 30], rough: 0.4 }),
       part("gullet", "Gullet", 0, pipe(GULLET, ".085"), "mix(#eba093,#bf5a62,.5+.5sin(5u)sin(40v))", { fine: [40, 90], rough: 0.25 }),
       part("stomach", "Stomach", 1, cut(pipe(STOMACH, "(.092+.29sin(pi v)^1.1+.012sin(pi v)sin(12u+4sin(5v)))"), "0"), "mix(mix(#f2a08e,#c4505a,.5+.5sin(12u+4sin(5v))),mix(#ffd0b4,#d9606a,.5+.5sin(60(x-z)+4sin(9z))),C(y,0))", { fine: [130, 120], rough: 0.22 }),
       part("liver", "Liver", 2, "(-.78+.76sin(pi v)^.75cos(u), D(-.06-.40sin(pi v)^.75sin(u)*(.75-.25cos(u)),.1), 1.36-(.38-.18cos(u)sin(pi v))cos(pi v))", "mix(#8a3324,#5e1f18,.5+.5sin(9x+3sin(7z))sin(8z))", { fine: [110, 60], rough: 0.2 }),
@@ -85,7 +97,7 @@ export function gut() {
     ],
     labels: tie([
       outer("mouth", "Mouth", 0, ".3, -.45, 3.33", 60, -20, 2, "Spit begins to turn starch into sugar. Chew bread for a minute, and it tastes sweet."),
-      outer("glands", "Salivary gland", 0, `-.43, -.24, ${n(MOUTH[2] - 0.08)}`, -110, 0, 2.6, "It makes spit, about a litre a day in all."),
+      outer("glands", "Salivary gland", 0, `-.445, -.25, ${n(MOUTH[2] - 0.10)}`, -110, 0, 2.6, "It makes spit, about a litre a day in all."),
       outer("gullet", "Gullet", 0, at(side((v) => on(GULLET, v), 0.5, [0, -1, 0], 0.085)), 74, -10, 2.4, "Its proper name is the oesophagus. It is about 25 cm long. A mouthful takes about 8 seconds to go down."),
       outer("stomach", "Stomach", 1, ".95, -.32, 1.1", 86, -30, 2.4, "A strong bag of muscle. It can hold about a litre and a half."),
       outer("liver", "Liver", 2, "-1.1, -.35, 1.45", -60, -30, 2.2, "The largest organ inside you. It makes bile, cleans the blood and stores sugar."),
@@ -98,7 +110,7 @@ export function gut() {
       outer("appendix", "Appendix", 4, "-.90, -.19, -1.9", -100, 20, 3, "A thin blind tube, about as long as your finger. When it swells up, it has to be taken out."),
       outer("rectum", "Rectum", 4, at(side((v) => on(OUT, v), 0.7, [0.3, -1, 0], 0.123)), 90, 24, 2.6, "The last piece. It stores what is left until you go to the toilet."),
       go("tongue", "Tongue", add(MOUTH, [0, 0.06, -0.152]), add(MOUTH, [0, -0.2, 0.03]), "You are a bite of food. The tongue tastes you, turns you round and pushes you to the back.", add(MOUTH, [0, 0.10, -0.10])),
-      go("teeth", "Teeth", add(MOUTH, [0.252, 0.014, -0.12]), add(MOUTH, [-0.08, -0.08, 0.02]), "The front teeth cut, and the back teeth grind. Small pieces are easier to digest."),
+      go("teeth", "Teeth", add(MOUTH, [0.252, 0.014, -0.12]), add(MOUTH, [-0.08, -0.08, 0.02]), "The front teeth cut, and the back teeth grind. A grown-up has 28, and up to four wisdom teeth more.", add(MOUTH, [0.24, -0.12, -0.06])),
       go("uvula", "Uvula", [0, 0, MOUTH[2] + 0.17], add(MOUTH, [0, -0.12, 0]), "This little drop of flesh lifts when you swallow and helps to shut the way to the nose."),
       go("ingullet", "Gullet", side((v) => on(GULLET, v), 0.45, [1, 0, 0], 0.083), on(GULLET, 0.2), "Rings of muscle squeeze behind you and push you down, like toothpaste in a tube.", on(GULLET, 0.5)),
       go("instomach", "Stomach wall", side((v) => on(STOMACH, v), 0.55, [0, 1, -0.4], bulge(0.55)), on(STOMACH, 0.3), "The folds let the stomach stretch after a big meal. Its acid kills germs. A coat of slime protects the wall from it."),

@@ -289,7 +289,7 @@ export function print({ nodes, functions, labels }) {
 /** A lesson that remembers what it was made as, so that a later visit can tell whether it was changed. */
 const fresh = (name) => { const doc = lesson(name); return { ...doc, made: print(doc) }; };
 // models as they were on the site before they remembered that
-const OLD = new Set("3f73td 1xre8l7 dq4k4s 9llyvm b04tq5 1j4rym5 1njvfho 1w9ik06 yvw75d xgbqse 1ffps24 kvlkek 1785qj9 12oazbf qm5vj1 1digdop 10384o9 fwah77 ylht3s 10eb1wc sel240 t0117r 11ag24z 58yrbn 8qdee qdr040 6nh6um qov7s1 tiumfr ysuesq d4s3e0 vg3qsg ht83rs k4l01r ed8m15 1jxw6ti z3wm46 2wheld".split(" "));
+const OLD = new Set("3f73td 1xre8l7 dq4k4s 9llyvm b04tq5 1j4rym5 1njvfho 1w9ik06 yvw75d xgbqse 1ffps24 kvlkek 1785qj9 12oazbf qm5vj1 1digdop 10384o9 fwah77 ylht3s 10eb1wc sel240 t0117r 11ag24z 58yrbn 8qdee qdr040 6nh6um qov7s1 tiumfr ysuesq d4s3e0 vg3qsg ht83rs k4l01r ed8m15 1jxw6ti z3wm46 2wheld 1e45xua".split(" "));
 
 async function init(start) {
   const get = (s) => root.querySelector(s);
