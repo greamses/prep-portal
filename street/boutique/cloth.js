@@ -1,7 +1,7 @@
 // Body and clothing geometry. Every garment is computed from the body's
 // measurements, so changing the body or the size changes the fit.
 import * as THREE from 'three';
-import { figureMesh, toneOf, skinOf, crownOf, roundOf } from './body.js';
+import { figureMesh, skinOf, crownOf, roundOf, ringOf } from './body.js';
 import { extras, standFor } from './extras.js';
 import { BUILDS } from './builds.js';
 import { ITEMS, SIZES, CHART, CHART_K, SIZES_K, SHOE_SIZES, BODIES, FINISH, byId, isSmall } from './catalog.js';
@@ -450,7 +450,7 @@ const CUTS = {
   },
   sneaker(G, c) { shoe(G, c, .006, { sole: '#f7f5ef', slab: .03, cut: s => s < .42 ? .075 + .02 * smooth(.3, 0, s) : 1, laces: true }); },
   loafer(G, c) { shoe(G, c, .005, { sole: '#2a1c16', slab: .014, cut: s => lerp(.052, .06, s), strap: true }); },
-  pump(G, c) { shoe(G, c, .004, { sole: '#2a1c16', slab: .007, cut: s => s < .12 ? .062 : lerp(.04, .034, s), block: true }); },
+  pump(G, c) { shoe(G, c, .004, { sole: '#2a1c16', slab: .007, cut: s => lerp(.034, .028, smooth(.2, .6, s)) + .026 * smooth(.17, .05, s) + .03 * smooth(.62, .8, s), block: true }); },
   boot(G, c) {
     shoe(G, c, .006, { sole: '#1d1614', slab: .013, block: true });
     const { B, M } = c; for (const s of [-1, 1]) add(G, grid((u, v) => { const y = lerp(.025, B.Y(.125), v), a = u * TAU, r = B.lr(y) + .006; return [s * B.lx(y) + r * Math.sin(a), y, B.lz(y) + r * (1.02 + .06 * (1 - v)) * Math.cos(a), u, y * 3]; }, 24, 12, true), M);
@@ -517,7 +517,9 @@ function trousers(G, { B, M, D, g }, k) {
     const D = settle(f, 24, 44, true, { pin: p => p[1] > B.waistY - .03 ? 1 : 0, slackV: B.hung ? 1.002 : 1.003, slackU: 1.006, steps: 60, seed: s + 9,
       solve: (P, q, O) => { const y = P[q + 1]; if (B.hung) split(P, q, O); else if (y > B.Y(.5)) outside(P, q, 0, B.cz(y), B.rx(y) + e * .5, B.rz(y) + e * .5); else { const r = B.lr(Math.max(0, y)) + e * .4; outside(P, q, s * B.lx(y), B.lz(y), r, r); } P[q] = Math.abs(O[q]) < .001 ? O[q] : s * Math.max(s * P[q], .001); } });
     o.legD[s] = D;
-    add(G, grid((u, v) => { const p = f(u, v), d = D(u, v); return [p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]; }, 44, 80, true), M);
+    // the hem hangs outside the back of a shoe
+    const behind = p => { if (!B.shod || p[1] > .15) return p; const z0 = B.lz(0) - .01, x0 = s * B.lx(0), x = p[0] - x0, z = p[2] - z0; if (z >= 0) return p; const r = Math.hypot(x, z), a = -z / r, want = 1 / ((x / r / .047) ** 4 + (z / r / .071) ** 4) ** .25, k = lerp(r, Math.max(r, want), smooth(0, .35, a) * smooth(.15, .085, p[1])) / r; p[0] = x0 + x * k; p[2] = z0 + z * k; return p; };
+    add(G, grid((u, v) => { const p = f(u, v), d = D(u, v); return behind([p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]); }, 44, 80, true), M);
   }
   band(G, B, o, B.waistY - .012, B.waistY + .024, .002, k.jean ? M : D);
   button(G, B, o, B.waistY + .006, 0, .006, k.jean ? brass() : flat('#1a181c', .3), .007);
@@ -535,13 +537,13 @@ function shoe(G, { B, M, D, heel }, e, k) {
   for (const s of [-1, 1]) {
     foot(G, B, s, heel, e, M, { cut: k.cut }); foot(G, B, s, heel, e + .003, flat(k.sole, .6), { slab: k.slab });
     const at = (q, y) => { const F = footShape(heel), z = F.z(q); return [s * B.lx(0) + z * s * .16, y + F.b(q), z + B.lz(0)]; };
-    if (k.block) { const m = add(G, new THREE.CylinderGeometry(.027, .021, heel + .008, 16), D), p = at(.13, 0); m.position.set(p[0], -(heel) / 2 - .006, p[2]); }
+    if (k.block) { const m = add(G, new THREE.CylinderGeometry(.027, .021, heel + .008, 20), M), p = at(.13, 0); m.position.set(p[0], -(heel) / 2 - .006, p[2]); }
     if (k.laces) for (let i = 0; i < 5; i++) { const q = .43 + i * .055, p = at(q, footShape(0).t(q) + e + .001), m = add(G, new THREE.BoxGeometry(.034, .004, .006), flat('#ffffff', .8)); m.position.set(...p); m.rotation.x = .35; }
     if (k.strap) { const q = .56; foot(G, B, s, heel, e + .003, D, { s0: q - .05, s1: q + .05, cut: () => .064 }); }
   }
 }
 
-Object.assign(CUTS, extras({ add, grid, tube, flat, brass, shellAt, foot, shoe, lerp, smooth, clamp, TAU, skinOf, crownOf, roundOf, LITE }));
+Object.assign(CUTS, extras({ add, grid, tube, flat, brass, shellAt, foot, shoe, lerp, smooth, clamp, TAU, skinOf, crownOf, roundOf, ringOf, LITE }));
 
 /* ---------- putting an item on a body ---------- */
 export const HEEL = { stiletto: .1, strappy: .1, pump: .07, boot: .035, sandal: .05 }, SOLE = { sneaker: .026, hightop: .026, sandal: .008, loafer: .011, pump: .005, stiletto: .004, strappy: .006, boot: .01 };
@@ -619,7 +621,7 @@ export class Mannequin {
   render(coming) { // coming: the slot being put on right now, so what lies under it still shows
     const old = this.group.children.slice(); old.forEach(o => { o.userData.live && o.userData.live.dispose(); o.traverse(q => q.geometry && !q.userData.keep && q.geometry.dispose()); }); this.group.clear();
     const w = this.wear, cut = w.shoes && byId[w.shoes.id].cut, heel = HEEL[cut] || 0, sole = SOLE[cut] || 0;
-    const full = Object.values(w).reduce((s, e) => Math.max(s, { aline: .075, gown: .05, pleat: .035, wrap: .035, mini: .02, trench: .03 }[byId[e.id].cut] || 0), 0), B = this.B = makeBody(this.m, full); B.spread = full;
+    const full = Object.values(w).reduce((s, e) => Math.max(s, { aline: .075, gown: .05, pleat: .035, wrap: .035, mini: .02, trench: .03 }[byId[e.id].cut] || 0), 0), B = this.B = makeBody(this.m, full); B.spread = full; B.shod = !!w.shoes; if (cut && !['boot', 'sneaker', 'hightop'].includes(cut)) B.shoe = { cut, F: footShape(heel, cut === 'stiletto'), closed: cut === 'stiletto' ? 'point' : /pump|loafer/.test(cut) };
     const out = B.man && !w.belt; // his shirt hangs over his trousers, unless he wears a belt
     const cloth = p => { let k = 0; for (const s of ['top', 'dress', 'outer']) if (made[s] && made[s].userData.cover.some(f => f(p[0], p[1], p[2], .004))) k = Math.max(k, s === 'outer' ? .03 : .0125); return k; }; cloth.key = ['top', 'dress', 'outer'].map(s => w[s] ? w[s].id + w[s].size : '').join();
     const made = {}; for (const slot of Object.keys(w).sort((a, b) => /neck|wrist/.test(a) - /neck|wrist/.test(b))) { const e = w[slot]; made[slot] = buildGarment(byId[e.id], e.ci, e.size, B, { heel: slot === 'shoes' ? heel : heel + sole, tucked: slot === 'top' && !!w.bottom && !out, over: slot === 'top' && !!w.bottom && out, layer: w.outer && slot !== 'neck' ? .024 : 0, cloth: slot === 'neck' ? Object.assign(cloth, { front: frontOf(B, ['top', 'dress', 'outer'].map(s => made[s]).filter(Boolean)) }) : slot === 'wrist' ? sleeveOf(['top', 'outer', 'dress'].map(s => made[s]).filter(Boolean)) : null }); made[slot].userData.pick = { ...e, slot, who: this }; }
@@ -628,9 +630,8 @@ export class Mannequin {
     const tuck = () => { if (made.top && w.bottom) { if (out) trim(made.bottom, covers('top'), .05); else trim(made.top, covers('bottom'), .06); } if (cut === 'boot' && w.bottom) trim(made.shoes, covers('bottom'), -.03); }; if (coming !== 'bottom' && !(out && coming === 'top')) tuck();
     const over = out && made.top && made.bottom; if (over && !made.outer) made.bottom.traverse(o => { if (o.material) o.material = beneath(o.material, B.Y(.66), B.Y(.7), .022); });
     if (made.outer) for (const k of ['top', 'bottom', 'dress']) if (made[k]) made[k].traverse(o => { if (o.material) o.material = beneath(o.material, ...(/cami|slip/.test(byId[w[k].id].cut) ? [B.Y(.68), B.Y(.72)] : [B.Y(.755), B.Y(.8)]), over && k === 'bottom' ? .052 : .03); });
-    const skin = skip => { const all = ['top', 'bottom', 'dress', 'outer'].filter(k => k !== skip).flatMap(covers).concat(this.under || []); return figureMesh(B, { skin: FINISH[this.skin], style: this.style, hat: !!w.hat && !/band|bow|tiara/.test(byId[w.hat.id].cut), bare: !w.shoes, foot: w.shoes && !['boot', 'sneaker', 'hightop', 'loafer'].includes(cut) ? .118 : 0, hidden: all.length ? (x, y, z, m = .03, arm = 0) => all.some(f => (arm < .35 || f.sleeve || y > B.Y(.64) && all.some(q => q.sleeve)) && f(arm > .35 && f.sleeve ? 9 : x, y, z, m)) : null }); };
+    const skin = skip => { const all = ['top', 'bottom', 'dress', 'outer'].filter(k => k !== skip).flatMap(covers).concat(this.under || []); return figureMesh(B, { skin: FINISH[this.skin], style: this.style, hat: !!w.hat && !/band|bow|tiara/.test(byId[w.hat.id].cut), bare: !w.shoes, hidden: all.length ? (x, y, z, m = .03, arm = 0) => all.some(f => (arm < .35 || f.sleeve || y > B.Y(.64) && all.some(q => q.sleeve)) && f(arm > .35 && f.sleeve ? 9 : x, y, z, m)) : null }); };
     let figure = skin(coming); this.group.add(figure); this.settle = coming ? () => { const n = skin(); n.traverse(o => o.layers.mask = this.group.children[0].layers.mask); this.group.remove(figure); figure.traverse(q => q.geometry && q.geometry.dispose()); this.group.add(n); figure = n; if (coming === 'bottom' || out && coming === 'top') tuck(); this.settle = null; } : null;
-    if (w.shoes && !['boot', 'sneaker', 'hightop'].includes(cut)) { const f = new THREE.Group(); for (const s of [-1, 1]) foot(f, B, s, heel, heel === .1 ? -.0015 : 0, flat(toneOf(this.m) || FINISH[this.skin], .45), { toe: cut === 'stiletto' }); if (cut !== 'loafer') { const zf = B.lz(0) - .02, K = [[.132, 0], [.118, 0], [.106, 0], [.082, .62], [.05, 1]].map(([y, e]) => { const r = roundOf(B, Math.max(y, .1)); return { x: lerp(r.x, B.lx(0) - .003, e), z: lerp(r.z, zf, e), rx: lerp(r.rx, .029, e), rz: lerp(r.rz, .04, e) }; }), Y = [.132, .118, .106, .082, .05], q = flat(toneOf(this.m) || FINISH[this.skin], .45); for (const s of [-1, 1]) add(f, grid((u, v) => { const t = v * 4, i = Math.min(3, t | 0), e = t - i, k = n => lerp(K[i][n], K[i + 1][n], e), a = u * TAU, r = v < .3 ? -.0006 : .0003; return [s * k('x') + (k('rx') + r) * Math.sin(a), lerp(Y[i], Y[i + 1], e), k('z') + (k('rz') + r) * Math.cos(a)]; }, 24, 16, true), q); } this.group.add(f); }
     const th = [0, .3, -.3][this.style || 0] || 0, pz = B.cz(B.Y(.88)); if (th) for (const s of ['hat', 'glasses', 'ears']) if (made[s]) made[s].traverse(o => { if (o.geometry) o.geometry.translate(0, 0, -pz).rotateY(th).translate(0, 0, pz); for (const x of o.userData.spans || []) if (!x.turned) { const [X, Y, Z] = x.p; x.p = [X * Math.cos(th) + (Z - pz) * Math.sin(th), Y, pz - X * Math.sin(th) + (Z - pz) * Math.cos(th)]; x.turned = 1; } }); // the head is turned a little
     this.made = made; for (const s in made) this.group.add(made[s]);
     this.lift = heel + sole; return this;
