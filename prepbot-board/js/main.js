@@ -144,6 +144,18 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
       return { src, ...size, spots };
     },
   };
+  /* 3D models of what the library does not have: designed on the server, kept for this visit */
+  const designs = new Map();
+  const designer = (title) => {
+    if (!designs.has(title)) designs.set(title, (async () => {
+      const token = await auth?.currentUser?.getIdToken();
+      if (!token) throw new Error("signed out");
+      const res = await fetch(`${location.port === "5500" ? "http://127.0.0.1:5000" : ""}/api/whiteboard/model`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: JSON.stringify({ title }) });
+      if (!res.ok) throw new Error("model " + res.status);
+      return res.json();
+    })().catch((e) => { designs.delete(title); throw e; }));
+    return designs.get(title);
+  };
   const models = modelLayer(document.querySelector(".pb-stage")); // the 3D viewer, one for the whole canvas
   /* how much of the top of the board the menu's round key takes: a drawing starts below it */
   const coverNow = () => 68 / (wrap.clientHeight || 1);
@@ -151,7 +163,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   function build(replay = []) {
     builtAspect = aspectNow();
     builtCover = coverNow();
-    current = createBoard(svg, { gsap, canvas: makeCanvas(builtAspect, builtCover), onTap: (e) => onTap(e), onMore: (idea) => onMore(idea), picture: pictureService, models });
+    current = createBoard(svg, { gsap, canvas: makeCanvas(builtAspect, builtCover), onTap: (e) => onTap(e), onMore: (idea) => onMore(idea), picture: pictureService, designer, models });
     if (replay.length) current.restore(replay);
     window.__pbBoard = current;
   }

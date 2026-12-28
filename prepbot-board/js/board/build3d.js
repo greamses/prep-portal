@@ -8,12 +8,16 @@
    lit, turned and labelled by the same viewer, and every part is a formula.
 
    Clues come from a language model: every number is clamped, every word is
-   looked up, and only a "sheet" may bring a formula of its own.
+   looked up, and only a "sheet" or a "surface" may bring a formula of its own.
+   That formula is read by the 3D graph's own parser (never run as code) and
+   tried at many points first: one that breaks, or flies off, is left out.
 
    Pure: no DOM — node-testable (scripts/check-whiteboard.mjs).
    ========================================================================== */
 
-export const FORMS = ["ball", "rod", "cylinder", "cone", "box", "ring", "disc", "cup", "tube", "spiral", "sheet", "pyramid", "wedge"];
+import { language } from "../../../prep-math/activity/cartesian-art/js/space/math.js";
+
+export const FORMS = ["ball", "rod", "cylinder", "cone", "box", "ring", "disc", "cup", "tube", "spiral", "sheet", "pyramid", "wedge", "arrow", "stream", "leaf", "blob", "surface"];
 const COLOURS = {
   red: "#d94a3d", blue: "#3b82c4", green: "#4c9a4e", yellow: "#f2c230", orange: "#ec8a2c", purple: "#8457b8", pink: "#e884a8", brown: "#8a5a38",
   white: "#f4f1ea", grey: "#9aa3ab", gray: "#9aa3ab", black: "#33363b", gold: "#e0a528", silver: "#c3cad1", copper: "#c2703d", skin: "#e0ac86", cream: "#f3e2bd",
@@ -28,10 +32,11 @@ const three = (v, d = [0, 0, 0]) => (Array.isArray(v) && v.length === 3 ? v.map(
 const word = (v, max = 30) => (typeof v === "string" ? v.replace(/[<>$\\]/g, "").replace(/\s+/g, " ").trim().slice(0, max) : "");
 const hex = (v) => (/^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null);
 
+const ALONG = new Set(["rod", "tube", "arrow", "stream"]); // what runs from one place to another
 /** One clue, made safe, or null. */
 export function cleanPart(p, i = 0) {
   if (!p || typeof p !== "object") return null;
-  const ALIAS = { sphere: "ball", egg: "ball", ellipsoid: "ball", stick: "rod", bar: "rod", line: "rod", bond: "rod", cube: "box", block: "box", cuboid: "box", torus: "ring", donut: "ring", plate: "disc", circle: "disc", bowl: "cup", beaker: "cup", glass: "cup", pipe: "tube", curve: "tube", wire: "tube", helix: "spiral", spring: "spiral", coil: "spiral", surface: "sheet", wave: "sheet", ramp: "wedge" };
+  const ALIAS = { sphere: "ball", egg: "ball", ellipsoid: "ball", stick: "rod", bar: "rod", line: "rod", bond: "rod", cube: "box", block: "box", cuboid: "box", torus: "ring", donut: "ring", plate: "disc", circle: "disc", bowl: "cup", beaker: "cup", glass: "cup", pipe: "tube", curve: "tube", wire: "tube", helix: "spiral", spring: "spiral", coil: "spiral", surface: "sheet", wave: "sheet", ramp: "wedge", flow: "stream", particles: "stream", current: "stream", cell: "blob", lump: "blob", petal: "leaf", vector: "arrow", formula: "surface", parametric: "surface" };
   const said = word(p.form || p.shape || p.kind).toLowerCase(), form = FORMS.includes(said) ? said : ALIAS[said];
   if (!form) return null;
   const colour = word(p.color || p.colour).toLowerCase();
@@ -41,7 +46,7 @@ export function cleanPart(p, i = 0) {
   out.size = Array.isArray(p.size) && p.size.length === 3 ? p.size.map((c) => num(c, 1, 0.03, 20)) : one ? [one, one, one] : [1, 1, 1];
   if (p.height !== undefined) out.size[2] = num(p.height, out.size[2], 0.03, 20);
   out.thick = num(p.thick ?? p.thickness, null, 0.01, 4);
-  if (form === "rod" || form === "tube") {
+  if (ALONG.has(form)) {
     const pts = (Array.isArray(p.points) ? p.points : [p.from, p.to]).slice(0, 4).filter((q) => Array.isArray(q) && q.length === 3).map((q) => three(q));
     if (pts.length < 2 || pts.every((q) => Math.hypot(...q.map((c, k) => c - pts[0][k])) < 0.02)) return null;
     out.points = pts;
@@ -53,14 +58,24 @@ export function cleanPart(p, i = 0) {
     out.z = z;
     out.reach = num(p.reach, 3, 0.5, 10);
   }
-  out.count = Math.round(num(p.count, 1, 1, 60));
-  if (out.count > 1) {
+  if (form === "surface") {
+    const f = ["x", "y", "z"].map((k) => String(p[k] ?? "").replace(/^\s*[xyz]\s*=\s*/, "").trim()), ends = (v, d) => (Array.isArray(v) && v.length === 2 && v.every((q) => /^[\d.\s+\-*/()pi]{1,16}$/.test(String(q))) ? v.map(String) : d);
+    if (f.some((q) => !q || q.length > 220 || !/^[\w\s+\-*/^().,]+$/.test(q))) return null;
+    Object.assign(out, { x: f[0], y: f[1], z: f[2], u: ends(p.u, ["0", "2pi"]), v: ends(p.v, ["0", "1"]) });
+    if (!tried(out)) return null;
+  }
+  if (form === "stream") {
+    out.count = Math.round(num(p.count, 8, 2, 30)); // so many, one behind the other
+    out.speed = num(p.speed, 1, 0.1, 5);
+    if (!one && !Array.isArray(p.size)) out.size = [0.2, 0.2, 0.2];
+  } else out.count = Math.round(num(p.count, 1, 1, 60));
+  if (out.count > 1 && form !== "stream") {
     out.ring = num(p.ring, 0, 0, 12);
     out.step = Array.isArray(p.step) ? three(p.step) : null;
     out.twist = num(p.twist, 0, -180, 180); // each copy turned this much further
     if (!out.ring && !out.step) out.step = [out.size[0] * 1.3, 0, 0];
   }
-  if (p.orbit && typeof p.orbit === "object") out.orbit = { radius: num(p.orbit.radius, 2, 0.1, 12), speed: num(p.orbit.speed, 1, -6, 6), tilt: num(p.orbit.tilt, 0, -90, 90) };
+  if (p.orbit && typeof p.orbit === "object" && form !== "stream") out.orbit = { radius: num(p.orbit.radius, 2, 0.1, 12), speed: num(p.orbit.speed, 1, -6, 6), tilt: num(p.orbit.tilt, 0, -90, 90) };
   if (p.clear || p.alpha || colour === "glass") // (what was cleaned is cleaned again on the board)
     out.alpha = 0.35;
   if (p.metal || ["gold", "silver", "copper", "steel"].includes(colour)) out.metal = true;
@@ -82,6 +97,29 @@ const FUNCTIONS = [
   "U(v) = max(0,min(1,min(.98+.4(v-.7),max(.4(v-.25),.02+2.4(v-.3)))))",
   "Q(u) = 1/max(abs(cos(u)),abs(sin(u)))", // the edge of a square, seen from its middle
 ];
+
+FUNCTIONS.push("W(a,b) = a+b-floor(a+b)"); // how far along its way each one of a stream is
+
+/** Where a formula of the teacher's own really goes: its corners, or null when it breaks or flies off. */
+const known = new Map();
+function tried(p) {
+  const key = [p.x, p.y, p.z, p.u, p.v].join("|");
+  if (known.has(key)) return known.get(key);
+  let reach = null;
+  try {
+    const maths = language({}, FUNCTIONS.join("\n")), xyz = maths.surface(`(${p.x}, ${p.y}, ${p.z})`, false), [a, b, c, d] = [...p.u, ...p.v].map((q) => maths.bound(q).run({}));
+    if (!(a < b && c < d && b - a < 200 && d - c < 200)) throw 0;
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (const t of [0, 1.7]) for (let i = 0; i <= 24; i++) for (let j = 0; j <= 24; j++) {
+      const q = xyz.map((f) => f.run({ u: a + ((b - a) * i) / 24, v: c + ((d - c) * j) / 24, t, i: 0 }));
+      if (!q.every((z) => Number.isFinite(z) && Math.abs(z) < 20)) throw 0;
+      q.forEach((z, k) => { low[k] = Math.min(low[k], z); high[k] = Math.max(high[k], z); });
+    }
+    if (Math.hypot(...high.map((z, k) => z - low[k])) > 0.05) reach = [low, high];
+  } catch { reach = null; }
+  known.set(key, reach);
+  return reach;
+}
 
 /** A smooth curve through 2 to 4 points, as the four points of a cubic. */
 function cubic(p) {
@@ -108,15 +146,24 @@ function shape(p) {
     case "cup": return { eq: `(${a}cos(u)min(1,7v), ${b}sin(u)min(1,7v), ${n(h)}max(0,(7v-1)/6)-${c})`, reach: box(w / 2, d / 2, -h / 2, h / 2) };
     case "ring": { const r = p.thick ? p.thick / 2 : w * 0.06; return { eq: `((${n(w / 2 - r)}+${n(r)}cos(2pi v))cos(u), (${n(d / 2 - r)}+${n(r)}cos(2pi v))sin(u), ${n(r)}sin(2pi v))`, reach: box(w / 2, d / 2, -r, r) }; }
     case "spiral": { const r = p.thick ? p.thick / 2 : 0.07; return { eq: `((${a}+${n(r)}cos(u))cos(${n(2 * p.turns)}pi v), (${b}+${n(r)}cos(u))sin(${n(2 * p.turns)}pi v), ${n(h)}v-${c}+${n(r)}sin(u))`, fine: [16, Math.min(420, Math.round(24 + 44 * p.turns))], reach: box(w / 2 + r, d / 2 + r, -h / 2 - r, h / 2 + r) }; }
+    case "surface": return { eq: `(${p.x}, ${p.y}, ${p.z})`, range: [...p.u, ...p.v], reach: tried(p) || box(1, 1, -1, 1) };
+    /* a leaf lies along x, folded a little along its rib; its height is how far the tip droops */
+    case "leaf": return { fine: [30, 60], eq: `(${n(w)}(v-.5), ${b}u*(sin(pi v^.75)+.03), ${n(w * 0.05)}abs(u)sin(pi v)-${n(Array.isArray(p.size) && h !== w ? h : w * 0.12)}v^2)`, range: ["-1", "1", "0", "1"], color: `mix(${p.color},#f2f5d8,.45exp(-40abs(u))+.22exp(-9abs(sin(7pi(v-.25abs(u))))))`, reach: box(w / 2, d / 2, -h / 2, h / 8) };
+    case "blob": return { eq: `(${a}(1+.07sin(3u+4v))cos(u)sin(pi v), ${b}(1+.07sin(2u+5v))sin(u)sin(pi v), -${c}(1+.05sin(3u))cos(pi v))`, reach: box(w * 0.53, d * 0.53, -h * 0.53, h * 0.53) };
     case "sheet": return { eq: `z = ${p.z}`, range: [n(-p.reach), n(p.reach), n(-p.reach), n(p.reach)], reach: box(p.reach, p.reach, -1, 1.5) };
     default: { // a rod or a tube: a pipe along a curve, its ends drawn in
-      const r = p.thick ? p.thick / 2 : 0.08, still = (i) => p.points.every((s) => Math.abs(s[i] - p.points[0][i]) < 0.02);
+      const r = p.form === "stream" ? w / 2 : p.thick ? p.thick / 2 : 0.08, still = (i) => p.points.every((s) => Math.abs(s[i] - p.points[0][i]) < 0.02);
       // one that runs exactly from front to back has no "across" to measure from (H is nothing): lean it a hair
       const q = cubic(still(0) && still(2) ? p.points.map((s, k) => [s[0] + 0.02 * k, s[1], s[2]]) : p.points);
-      const poly = (k) => `(${n(k[0])}+v*(${n(k[1])}+v*(${n(k[2])}+v*(${n(k[3] || 0)}))))`;
+      const poly = (k, v = "v") => `(${n(k[0])}+${v}*(${n(k[1])}+${v}*(${n(k[2])}+${v}*(${n(k[3] || 0)}))))`;
       const ks = [0, 1, 2].map((i) => [q[0][i], 3 * (q[1][i] - q[0][i]), 3 * (q[0][i] - 2 * q[1][i] + q[2][i]), q[3][i] - q[0][i] + 3 * (q[1][i] - q[2][i])]);
-      const way = ks.map((k) => poly([k[1], 2 * k[2], 3 * k[3]])).join(","), wide = `${n(r)}min(1,min(40v,40-40v))`;
-      return { eq: `(${poly(ks[0])}+${wide}E(${way},u), ${poly(ks[1])}+${wide}G(${way},u), ${poly(ks[2])}+${wide}F(${way},u))`, reach: [0, 1].map((k) => [0, 1, 2].map((i) => (k ? Math.max : Math.min)(...p.points.map((s) => s[i])) + (k ? r : -r))) };
+      const around = (r) => [0, 1].map((k) => [0, 1, 2].map((i) => (k ? Math.max : Math.min)(...p.points.map((s) => s[i])) + (k ? r : -r)));
+      if (p.form === "stream") { // balls one behind the other; each comes out of nothing and goes into nothing
+        const s = `W(${n(0.12 * p.speed)}t,i/${p.count})`, big = `min(1,min(9${s},9-9${s}))`;
+        return { fine: [14, 10], eq: `(${poly(ks[0], s)}+${a}${big}cos(u)sin(pi v), ${poly(ks[1], s)}+${b}${big}sin(u)sin(pi v), ${poly(ks[2], s)}-${c}${big}cos(pi v))`, reach: around(r) };
+      }
+      const way = ks.map((k) => poly([k[1], 2 * k[2], 3 * k[3]])).join(","), wide = p.form === "arrow" ? `${n(r)}max(0,min(min(1,40v)+max(0,50(v-.74)),10(1-v)))` : `${n(r)}min(1,min(40v,40-40v))`;
+      return { eq: `(${poly(ks[0])}+${wide}E(${way},u), ${poly(ks[1])}+${wide}G(${way},u), ${poly(ks[2])}+${wide}F(${way},u))`, ...(p.form === "arrow" && { fine: [20, 90] }), reach: around(p.form === "arrow" ? 2.5 * r : r) };
     }
   }
 }
@@ -135,10 +182,10 @@ function orbiting(eq, { radius, speed, tilt }) {
 export function buildModel(parts) {
   const nodes = [], labels = [], spots = [], low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
   parts.forEach((p, k) => {
-    const s = shape(p), id = "p" + k, own = p.form === "rod" || p.form === "tube";
+    const s = shape(p), id = "p" + k, own = ALONG.has(p.form), flows = p.form === "stream";
     const reach = s.reach.map((q) => q.map((c, i) => c + p.at[i]));
     const bent = p.turn.some(Boolean), half = Math.hypot(...s.reach[1]);
-    const ring = p.count > 1 && p.ring, far = p.count > 1 && !ring ? p.step.map((c) => c * (p.count - 1)) : [0, 0, 0];
+    const ring = p.count > 1 && p.ring, far = p.count > 1 && !ring && !flows ? p.step.map((c) => c * (p.count - 1)) : [0, 0, 0];
     for (let i = 0; i < 3; i++) {
       const more = (ring && i < 2 ? ring : 0) + (p.orbit ? p.orbit.radius * (i < 2 ? 1 : Math.abs(Math.sin((p.orbit.tilt * Math.PI) / 180))) : 0);
       low[i] = Math.min(low[i], (bent ? p.at[i] - half : reach[0][i]) + Math.min(0, far[i]) - more);
@@ -146,16 +193,16 @@ export function buildModel(parts) {
     }
     const move = p.at.map((c, i) => {
       if (ring && i < 2) return `${n(c)}+${n(ring)}${i ? "sin" : "cos"}(2pi i/${p.count})`;
-      return p.count > 1 && !ring && p.step[i] ? `${n(c)}+${n(p.step[i])}i` : n(c);
+      return p.count > 1 && !ring && !flows && p.step[i] ? `${n(c)}+${n(p.step[i])}i` : n(c);
     });
     const turn = p.turn.map((c, i) => (i === 2 && (ring || p.twist) ? `${n(c)}+${n(ring ? 360 / p.count : p.twist)}i` : n(c)));
     nodes.push({
-      id, name: p.name || p.form[0].toUpperCase() + p.form.slice(1), stage: 0, eq: p.orbit ? orbiting(s.eq, p.orbit) : s.eq, range: s.range || ["0", "2pi", "0", "1"], color: p.color,
-      move: move.join(", "), turn: turn.join(", "), bump: 0.02, rough: p.metal ? 0.22 : 0.45, ...(p.metal && { metal: 0.8 }), ...(p.alpha && { alpha: p.alpha }), ...(p.glow && { glow: 0.7 }), ...(p.count > 1 && { repeat: p.count }), ...(s.fine && (s.fine !== FLAT || p.count < 7) && { fine: s.fine }),
+      id, name: p.name || p.form[0].toUpperCase() + p.form.slice(1), stage: 0, eq: p.orbit ? orbiting(s.eq, p.orbit) : s.eq, range: s.range || ["0", "2pi", "0", "1"], color: s.color || p.color,
+      move: move.join(", "), turn: turn.join(", "), bump: 0.02, rough: p.metal ? 0.22 : 0.45, ...(p.metal && { metal: 0.8 }), ...(p.alpha && { alpha: p.alpha }), ...(p.glow && { glow: 0.7 }), ...(p.form === "leaf" && { thin: 0.3 }), ...((flows || p.form === "arrow") && { moves: true }), ...(p.count > 1 && { repeat: p.count }), ...(s.fine && (s.fine !== FLAT || p.count < 7) && { fine: s.fine }),
     });
     if (!p.name || labels.some((l) => l.text === p.name)) return;
     // the name is tied to the top of the first of them; what goes round is named where it goes
-    const top = own ? p.points[p.points.length > 2 ? 1 : 0].map((c, i) => (p.points.length > 2 ? c : (c + p.points[1][i]) / 2)) : { spiral: [s.reach[1][0], 0, s.reach[1][2]], ring: [0, s.reach[0][1], 0], cup: [0, s.reach[0][1], s.reach[1][2]], sheet: [0, 0, 0] }[p.form] || [0, 0, s.reach[1][2]];
+    const top = own ? p.points[p.points.length > 2 ? 1 : 0].map((c, i) => (p.points.length > 2 ? c : (c + p.points[1][i]) / 2)) : { spiral: [s.reach[1][0], 0, s.reach[1][2]], ring: [0, s.reach[0][1], 0], cup: [0, s.reach[0][1], s.reach[1][2]], sheet: [0, 0, 0], leaf: [0, 0, 0] }[p.form] || [0, 0, s.reach[1][2]];
     spots.push(p.at.map((c, i) => c + (p.orbit ? [p.orbit.radius, 0, 0] : top)[i] + (ring && !i ? ring : 0)));
     labels.push({ id: "l" + k, text: p.name, at: (p.orbit ? [p.orbit.radius, 0, 0] : top).map(n).join(", "), parent: id, dx: k % 2 ? 62 : -62, dy: -36, size: "s", color: "#2d70b3", still: true });
   });

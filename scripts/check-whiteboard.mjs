@@ -11,6 +11,8 @@ import fs from "node:fs";
 import { files } from "./board-models.mjs";
 import { buildModel, cleanParts, FORMS } from "../prepbot-board/js/board/build3d.js";
 import { RECIPES } from "../prepbot-board/js/board/recipes.js";
+import { modelFor, useLibrary } from "../prepbot-board/js/board/model3d.js";
+import * as LIBRARY from "../prep-math/activity/cartesian-art/js/space/lessons.js";
 import { modelInWords, modelNamed } from "../prepbot-board/js/board/model-names.js";
 import { createModel } from "../prep-math/activity/cartesian-art/js/space/model.js";
 const { buildSystem, buildUserMessage, modelsFor } = require("../server/lib/whiteboard-prompt.js");
@@ -65,14 +67,63 @@ t("ops of 3D models are cleaned, and once more without a change", () => {
   assert.equal(cleanOp({ op: "model", name: "dragon" }), null);
   assert.equal(cleanOp({ op: "view", on: "m1", to: "enter" }).to, "inside");
   assert.equal(cleanOp({ op: "view", on: "m1", to: "explode" }), null);
-  const once = cleanOp({ op: "build", id: "m1", title: "Bridge", parts: [{ name: "deck", form: "box", size: [6, 1, 0.2], color: "steel" }, { form: "rod", from: [0, 0, 0], to: [1, 0, 2], thick: 0.1, color: "glass" }, { form: "spiral", turns: 99, count: 3, step: [0, 0, 1], twist: 30 }, { form: "ball", count: 5, ring: 2, orbit: { radius: 3 } }, { form: "blob" }, { form: "sheet", z: "alert('x')" }] });
+  const once = cleanOp({ op: "build", id: "m1", title: "Bridge", parts: [{ name: "deck", form: "box", size: [6, 1, 0.2], color: "steel" }, { form: "rod", from: [0, 0, 0], to: [1, 0, 2], thick: 0.1, color: "glass" }, { form: "spiral", turns: 99, count: 3, step: [0, 0, 1], twist: 30 }, { form: "ball", count: 5, ring: 2, orbit: { radius: 3 } }, { form: "wobble" }, { form: "sheet", z: "alert('x')" }] });
   assert.equal(once.parts.length, 4);
   const twice = cleanOp(JSON.parse(JSON.stringify(once)));
   assert.deepEqual(twice.parts, once.parts);
 });
+t("a formula of the teacher's own is tried before it is let in", () => {
+  const own = (x, y, z, more) => cleanParts([{ form: "surface", x, y, z, ...more }]).length;
+  assert.equal(own("cos(u)sin(pi v)", "sin(u)sin(pi v)", "cos(pi v)"), 1);
+  assert.equal(own("cos(u)", "sin(u)", "1/v"), 0, "flies off");
+  assert.equal(own("sqrt(-1-u)", "v", "u"), 0, "has no value");
+  assert.equal(own("u", "v", "alert(1)"), 0, "an unknown word");
+  assert.equal(own("0", "0", "0"), 0, "nothing to see");
+  assert.equal(own("u", "v", "sin(u)", { u: ["3", "1"] }), 0, "runs backwards");
+});
+useLibrary(LIBRARY);
+t("a model that is only named waits for its design", () => {
+  const op = cleanOp({ op: "build", id: "m1", title: "Nitrogen cycle" });
+  assert.deepEqual(op, { op: "build", id: "m1", title: "Nitrogen cycle", parts: [] });
+  assert.deepEqual(cleanOp(op), op);
+  assert.equal(cleanOp({ op: "build", title: "Photosynthesis" }).parts.length > 9, true, "one that is ready is not designed again");
+  const { buildMakerPrompt, readModel } = require("../server/lib/model-maker.js"), brief = buildMakerPrompt("Water cycle");
+  for (const f of FORMS) if (f !== "sheet") assert.ok(brief.includes(f), "the brief names " + f);
+  const example = brief.slice(brief.lastIndexOf('{"title"')), made = readModel("```json\n" + example + "\n```");
+  assert.equal(cleanParts(made.parts).length, made.parts.length, "its own example is sound");
+  assert.equal(readModel(example.slice(0, -130)).parts.length, made.parts.length - 1, "cut short, it keeps what was finished");
+  assert.equal(readModel("sorry"), null);
+  const m = modelFor(cleanOp({ op: "build", title: "Water cycle x", parts: made.parts }), "Then comes the rain.");
+  assert.ok(!m.on.whole && m.auto && m.runs);
+  assert.equal(m.on.on.size, 9, "the place and the rain, not yet the vapour");
+});
+t("words switch on the equations of a part, and only those", () => {
+  const see = (key, ...show) => { const m = modelFor({ op: "model", name: key, ...(show.length && { show }) }); return m; };
+  for (const [key, word, id] of [["heart", "aorta", "aorta"], ["eye", "retina", "retina"], ["lungs", "alveoli", "sac"], ["gut", "stomach", "stomach"], ["ear", "eardrum", "drum"], ["plant", "chloroplasts", "chloro"], ["elephant", "trunk", "trunk"]]) {
+    const { doc, on } = see(key, word), m = createModel()({ ...doc, step: doc.steps.length - 1 });
+    assert.ok(!m.error, `${key}: ${m.error}`);
+    assert.ok(on.on.has(id) && !on.whole, `${key} ${word}: ${[...on.on]}`);
+    assert.equal(m.patches.length, on.on.size, "what is off is not worked out");
+    on.all();
+    assert.ok(on.whole && createModel()({ ...doc, step: doc.steps.length - 1 }).patches.length > m.patches.length);
+  }
+  const { on } = see("heart", "left ventricle");
+  assert.deepEqual([...on.add(["aorta"])], ["aorta"]);
+  assert.deepEqual([...on.add(["aorta"])], []);
+  assert.deepEqual(on.said("The blood goes up into the aorta, and the heart rests."), ["Aorta"]);
+  assert.ok(see("elephant").on.whole, "an animal is there whole");
+  assert.ok(!see("heart").on.whole, "an organ starts from outside");
+  assert.ok(see("heart", "all").on.whole);
+  const leaf = modelFor(cleanOp(cleanOp({ op: "model", name: "photosynthesis", show: ["guard cells", "chloroplasts"] })));
+  assert.equal(leaf.on.on.size, 6, "every row of a part, and nothing else");
+  assert.equal(leaf.runs, true);
+  assert.ok(!modelFor({ op: "model", name: "heart" }, "This is the mitral valve.").on.on.has("muscle"));
+  /* every part a lesson is offered can be switched on by its name */
+  for (const m of require("../server/lib/board-models.json")) if (!m.ready && see(m.key).on.named) { const { on } = see(m.key); for (const p of m.parts) assert.ok(on.match(p).length || ["Vitreous humour", "Aqueous humour", "Cytoplasm"].includes(p) || p === m.title, `${m.key}: ${p}`); }
+});
 t("every form of a built model is a model the 3D graph can draw", () => {
-  const need = { rod: { from: [0, 0, 0], to: [0, 0, 2] }, tube: { points: [[0, 0, 0], [1, 0, 1], [2, 1, 0], [3, 0, 1]] }, sheet: { z: "sin(x)cos(y)" } };
-  for (const form of FORMS) for (const more of [{}, { count: 6, ring: 2 }, { count: 3, step: [1, 0, 0] }, { turn: [90, 0, 20] }, ...(form === "sheet" ? [] : [{ orbit: { radius: 2, tilt: 30 } }])]) {
+  const need = { rod: { from: [0, 0, 0], to: [0, 0, 2] }, tube: { points: [[0, 0, 0], [1, 0, 1], [2, 1, 0], [3, 0, 1]] }, sheet: { z: "sin(x)cos(y)" }, arrow: { from: [0, 0, 0], to: [1, 0, 2] }, stream: { points: [[0, 0, 0], [1, 0, 1], [2, 1, 0]] }, surface: { x: "(1+.3cos(2pi v))cos(u)", y: "(1+.3cos(2pi v))sin(u)", z: ".3sin(2pi v)" } };
+  for (const form of FORMS) for (const more of [{}, { count: 6, ring: 2 }, { count: 3, step: [1, 0, 0] }, { turn: [90, 0, 20] }, ...(["sheet", "stream"].includes(form) ? [] : [{ orbit: { radius: 2, tilt: 30 } }])]) {
     const doc = buildModel(cleanParts([{ form, name: "A part", ...need[form], ...more }])), m = createModel()(doc);
     assert.ok(!m.error, `${form} ${JSON.stringify(more)}: ${m.error}`);
     assert.ok(doc.view.size > 0.5 && doc.view.size < 80, form);
@@ -126,7 +177,7 @@ t("every ready build is whole: no clue is lost, and the 3D graph can draw it", (
 });
 t("the prompt offers the models that fit the lesson, with their parts", () => {
   const first = (said) => modelsFor(said)[0]?.key;
-  for (const [said, key] of [["How does the heart pump blood?", "heart"], ["photosynthesis", "plant"], ["explain digestion", "gut"], ["why do volcanoes erupt", "volcano"], ["the solar system", "planets"], ["solve 2x + 5 = 17", undefined], ["simultaneous equations", undefined], ["how do we hear", "ear"], ["What is DNA made of?", "dna"], ["how does a suspension bridge stay up", "bridge"], ["the structure of an atom", "atom"], ["Why does the moon change shape?", "moonphases"], ["what is an eclipse", "eclipse"]]) assert.equal(first(said), key, said);
+  for (const [said, key] of [["How does the heart pump blood?", "heart"], ["photosynthesis", "photosynthesis"], ["plant cell", "plant"], ["explain digestion", "gut"], ["why do volcanoes erupt", "volcano"], ["the solar system", "planets"], ["solve 2x + 5 = 17", undefined], ["simultaneous equations", undefined], ["how do we hear", "ear"], ["What is DNA made of?", "dna"], ["how does a suspension bridge stay up", "bridge"], ["the structure of an atom", "atom"], ["Why does the moon change shape?", "moonphases"], ["what is an eclipse", "eclipse"]]) assert.equal(first(said), key, said);
   const msg = buildUserMessage({ topic: "the heart", learner: "go on", grade: 8, board: [{ id: "m1", kind: "model", name: "heart" }] });
   assert.ok(/Tricuspid valve/.test(msg));
   assert.ok(/gut: Digestive system \(walk-in, opens\)/.test(buildSystem({ grade: 8 })));

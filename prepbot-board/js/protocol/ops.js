@@ -42,6 +42,8 @@ const range = (v) => {
   if (!p || p[0] === p[1]) return null;
   return p[0] < p[1] ? p : [p[1], p[0]];
 };
+/* the names of parts, or nothing */
+const wordsOf = (v) => { const list = (Array.isArray(v) ? v : typeof v === "string" ? v.split(",") : []).slice(0, 12).map((w) => str(w, 40)).filter(Boolean); return list.length ? list : null; };
 const tone = (v) => (TONES.includes(v) ? v : null);
 
 /* A line written without its $…$ that is plainly an equation ("2x + 5 - 5 = 17 - 5")
@@ -224,10 +226,10 @@ const SPEC = {
   /* A real 3D MODEL of the site's library, in the figure panel: turned, opened,
      walked into; its parts are named with "label" like a diagram's. */
   model(o) {
-    const name = modelNamed(str(o.name, 40));
-    if (name) return { op: "model", id: idOf(o.id, "m"), name, title: str(o.title, 40) };
+    const name = modelNamed(str(o.name, 40)), show = wordsOf(o.show); // only the parts these words mean
+    if (name) return { op: "model", id: idOf(o.id, "m"), name, title: str(o.title, 40), ...(show && { show }) };
     const ready = readyNamed(str(o.name, 40)); // one of the ready builds
-    return ready ? { op: "build", id: idOf(o.id, "m"), title: RECIPES[ready].title, parts: cleanParts(RECIPES[ready].parts) } : null;
+    return ready ? { op: "build", id: idOf(o.id, "m"), title: RECIPES[ready].title, parts: cleanParts(RECIPES[ready].parts), ...(show && { show }) } : null;
   },
 
   /* A 3D model PUT TOGETHER from clues (board/build3d.js), for what the library
@@ -235,8 +237,19 @@ const SPEC = {
   build(o) {
     const have = modelInWords(str(o.title || o.name, 40));
     if (have) return { op: "model", id: idOf(o.id, "m"), name: have, title: "" };
-    const parts = cleanParts(o.parts);
-    return parts.length ? { op: "build", id: idOf(o.id, "m"), title: str(o.title || o.name, 40), parts } : null;
+    const parts = cleanParts(o.parts), show = wordsOf(o.show), title = str(o.title || o.name, 60);
+    /* only named: it is designed while the lesson goes on (POST /api/whiteboard/model) */
+    if (!parts.length) {
+      const ready = readyNamed(title);
+      return !title ? null : ready ? SPEC.model({ name: ready, id: o.id, show: o.show }) : o.parts?.length ? null : { op: "build", id: idOf(o.id, "m"), title, parts: [] };
+    }
+    return parts.length ? { op: "build", id: idOf(o.id, "m"), title: str(o.title || o.name, 40), parts, ...(show && { show }) } : null;
+  },
+
+  /* Switch on more parts of a 3D model ("only": and the others off), or take some away. */
+  show(o) {
+    const parts = wordsOf(o.parts || o.part || o.show);
+    return parts && typeof o.on === "string" ? { op: "show", id: idOf(o.id, "s"), on: o.on, parts, ...(o.only === true && { only: true }), ...(o.off === true && { off: true }) } : null;
   },
 
   /* What to do with a 3D model: walk in, open its cross section, let it run. */
@@ -410,6 +423,8 @@ export function boardSummary(items, max = 40) {
     if (it.op === "diagram") { out.name = it.name; if (it.steps) out.steps = true; }
     if (it.op === "object" || it.op === "model") out.name = it.name;
     if (it.op === "build") { out.title = it.title; out.parts = [...new Set(it.parts.map((p) => p.name).filter(Boolean))]; }
+    if (it.op === "model" && it.show) out.show = it.show;
+    if (it.op === "show") { out.parts = it.parts; if (it.only) out.only = true; if (it.off) out.off = true; }
     if (it.op === "view") out.to = it.to;
     if (it.op === "bars") out.rows = it.rows.map((r) => `${r.name}:${r.units}${r.more ? "+" + r.more.w : ""}`);
     if (it.op === "brace") { out.side = it.side; if (it.text) out.text = it.text; }

@@ -25,6 +25,7 @@ import { cleanOp, boardSummary } from "../protocol/ops.js";
 import { el, buildWrite, buildGraph, buildPlot, buildPoint, buildArrow, buildMark, buildShape, buildHighlight, buildDiagram, buildLabel, buildPart, buildEmphasis, buildObject, buildMove, buildSticky, buildBars, buildBrace, buildSketch, buildPicture, buildModel3d, gridMapper, createPen, setPen } from "./render.js";
 import { ensureDiagrams, loadedDiagram, findPart, stepDiagram, needsLoad } from "./diagrams.js";
 import { objectNamed } from "./objects.js";
+import { partsOf } from "./parts.js";
 import { ensureModels, isModel, modelFor } from "./model3d.js";
 
 /* the diagram names a list of ops asks for, so they can be loaded first */
@@ -42,7 +43,7 @@ const FOLLOW_AFTER_MS = 6000;  // a learner who looked away is brought back afte
 /* pictures already made this visit, so a redraw (resize, a new hand) needs no new one */
 const pictureCache = new Map(); // prompt → Promise<{ src, w, h, spots }>
 
-export function createBoard(svg, { gsap, orient = "landscape", canvas = null, onTap = null, onMore = null, picture = null, models = null, autoCam = true } = {}) {
+export function createBoard(svg, { gsap, orient = "landscape", canvas = null, onTap = null, onMore = null, picture = null, models = null, designer = null, autoCam = true } = {}) {
   const shape = canvas || orient;
   let layout = createLayout(shape);   // the LIVE section's layout (each section has its own)
   const C = layout.canvas;
@@ -328,8 +329,17 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       case "build": {
         /* more clues for a model already here: it grows */
         const had = op.op === "build" && items.get(op.id);
+        if (had?.coming) return null;
         if (had?.model?.parts) return growModel(had, op, page);
-        const model = modelFor(op);
+        if (op.op === "build" && !op.parts.length) {
+          if (!designer) return null;
+          if (graph) nextSection(animated);
+          const b = buildModel3d(op, cur.page, layout, { title: op.title });
+          graph = b;
+          comeLater(b, op);
+          return b;
+        }
+        const model = modelFor(op, saying);
         if (!model) return null;
         if (graph) nextSection(animated);
         const b = buildModel3d(op, cur.page, layout, model);
@@ -339,10 +349,18 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       }
       case "view": {
         const it = items.get(op.on);
-        return it?.model ? askModel(it, page, (v) => ({ whole: () => v.whole(), inside: () => v.enter(), open: () => v.cut(true), closed: () => v.cut(false), run: () => v.run(true), still: () => v.run(false) })[op.to]()) : null;
+        if (it?.coming) { it.coming.asked.push(op); return null; }
+        /* the whole of it, its rooms and its cross section need every part */
+        return it?.model ? askModel(it, page, (v) => ({ whole: () => { everyPart(it, v); return v.whole(); }, inside: () => { everyPart(it, v); return v.enter(); }, open: () => { everyPart(it, v); return v.cut(true); }, closed: () => v.cut(false), run: () => v.run(true), still: () => v.run(false) })[op.to]()) : null;
+      }
+      case "show": {
+        const it = items.get(op.on);
+        if (it?.coming) { it.coming.asked.push(op); return null; }
+        return it?.model ? turnOn(it, op, page) : null;
       }
       case "label": {
         const it = items.get(op.on);
+        if (it?.coming) { it.coming.asked.push(op); return null; }
         if (it?.model) return modelPart(it, op, page);
         /* a label on a generated picture waits for the picture (and the spots found on it) */
         if (it?.picture) { queuePictureLabel(it, op, page, layout); return null; }
@@ -350,6 +368,7 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       }
       case "part": {
         const it = items.get(op.on);
+        if (it?.coming) { it.coming.asked.push(op); return null; }
         if (it?.model) return modelPart(it, op, page);
         if (it?.picture) { if (op.label) queuePictureLabel(it, { ...op, op: "label" }, page, layout); return null; }
         return partAndLabel(op, it, page);
@@ -424,17 +443,72 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
     const node = el("g", {}, page);
     return { node, box: null, focus: it.box, weight: 0.8, draw(tl, at) { tl.call(() => models?.ask(it, what), null, at + 0.01); }, instant() {} };
   }
-  /* A part of a 3D model: the viewer goes to it and names it. Named without
-     being visited when a board is put back as it was. */
-  function modelPart(it, op, page) {
-    const b = askModel(it, page, (v) => { const l = v.find(op.part); if (l) { it.model.named.add(l.id); return v.go(l.id); } });
-    b.instant = () => models?.ask(it, (v) => { const l = v.find(op.part); if (l) { it.model.named.add(l.id); v.name(l.id); } });
+  /* Only the parts the lesson needs are switched on (parts.js); each new one is seen to grow. */
+  const everyPart = (it, v) => { if (!it.model.on.whole) { it.model.on.all(); v?.refresh(); } if (it.model.runs) v?.run(true); };
+  /* what flows starts to flow when it comes on */
+  const growIn = (it, v, fresh, all) => { const done = v.grow(fresh, all); if (it.model.runs && fresh.size) v.run(true); return done; };
+  function switchParts(it, op) {
+    const { on } = it.model;
+    if (op.off) { on.off(op.parts); return new Set(); }
+    if (!op.only) return on.add(op.parts);
+    const was = new Set(on.on);
+    return on.only(op.parts) ? new Set([...on.on].filter((id) => !was.has(id))) : new Set();
+  }
+  function turnOn(it, op, page) {
+    const b = askModel(it, page, (v) => growIn(it, v, switchParts(it, op), it.model.on.on));
+    b.instant = () => { switchParts(it, op); if (models?.shown === it) models.stage.refresh(); };
     return b;
+  }
+  /* A part of a 3D model: switched on if it is off, then the viewer goes to it and names it. Named
+     without being visited when a board is put back as it was. */
+  function modelPart(it, op, page) {
+    const b = askModel(it, page, async (v) => {
+      const some = !it.model.on.whole;
+      if (some) { const fresh = it.model.on.add([op.part]); if (fresh.size) await growIn(it, v, fresh); }
+      const l = v.find(op.part);
+      if (l) { it.model.named.add(l.id); return v.go(l.id, some); }
+    });
+    b.instant = () => { if (!it.model.on.whole) it.model.on.add([op.part]); models?.ask(it, (v) => { const l = v.find(op.part); if (l) { it.model.named.add(l.id); v.name(l.id); } }); };
+    return b;
+  }
+  /* PrepBot speaks of a part that is off: it comes on by itself. */
+  let saying = "";
+  function hear(text, over) {
+    const it = graph?.model ? graph : null;
+    saying = text || "";
+    if (graph?.coming) { graph.coming.said += " " + saying; graph.coming.over ||= over; }
+    /* the lesson pauses: what PrepBot built itself is there to be looked at whole */
+    if (it?.model.auto && over && !it.model.on.whole) return void models?.ask(it, (v) => growIn(it, v, it.model.on.all(), it.model.on.on));
+    if (!it || it.model.on.whole) return;
+    const words = it.model.on.said(saying);
+    if (words.length) models?.ask(it, (v) => { const fresh = it.model.on.add(words); if (fresh.size) return growIn(it, v, fresh, it.model.on.on); });
+  }
+  /* A model that is still being designed: its place is kept, and what is asked of it meanwhile waits. */
+  function comeLater(it, op) {
+    it.coming = { asked: [], said: saying, over: false };
+    const wait = el("text", { x: it.frame.x + it.frame.w / 2, y: it.frame.y + it.frame.h / 2, "text-anchor": "middle", class: "pb-picture__wait" }, it.node);
+    wait.textContent = "Making a 3D model of it";
+    designer(op.title).then((made) => {
+      const clean = cleanOp({ op: "build", id: op.id, title: op.title, parts: made?.parts });
+      if (!clean?.parts?.length) throw new Error("no parts");
+      op.parts = clean.parts; // the board remembers it as it was made
+      if (!it.node.isConnected) return;
+      const { asked, said, over } = it.coming;
+      it.coming = null;
+      wait.remove();
+      const name = it.node.querySelector(".pb-model__name");
+      if (name) name.textContent = `${op.title} (simplified model)`; // nobody has checked it
+      it.model = { ...modelFor(op, said), box: it.frame, named: new Set(), parts: op.parts };
+      if (over) it.model.on.all();
+      placeModel();
+      const now = { call: (f) => f() };
+      for (const o of asked) (o.op === "view" ? build(o, true) : o.op === "show" ? turnOn(it, o, it.node) : modelPart(it, o, it.node))?.draw(now, 0);
+    }).catch(() => { it.coming = null; wait.textContent = "The 3D model could not be made just now."; });
   }
   function growModel(it, op, page) {
     it.model.parts = [...it.model.parts, ...op.parts].slice(0, 40);
-    const next = modelFor({ op: "build", title: it.model.title, parts: it.model.parts }).doc;
-    const grow = (v) => { const { yaw, pitch } = it.model.doc.view; Object.assign(it.model.doc, { nodes: next.nodes, labels: next.labels }); Object.assign(it.model.doc.view, next.view, { yaw, pitch }); v?.refresh(); };
+    const { doc: next, runs } = modelFor({ op: "build", title: it.model.title, parts: it.model.parts });
+    const grow = (v) => { const had = new Set(it.model.doc.nodes.map((x) => x.id)); const { yaw, pitch } = it.model.doc.view; Object.assign(it.model.doc, { nodes: next.nodes, labels: next.labels }); Object.assign(it.model.doc.view, next.view, { yaw, pitch }); it.model.on = partsOf(it.model.doc); it.model.runs = runs; if (!v) return; if (runs) v.run(true); return v.grow(new Set(next.nodes.map((x) => x.id).filter((x) => !had.has(x)))); };
     const b = askModel(it, page, grow);
     b.instant = () => grow(models?.shown === it ? models.stage : null);
     b.grown = true;
@@ -749,6 +823,7 @@ export function createBoard(svg, { gsap, orient = "landscape", canvas = null, on
       setPen(live ? pen : null); // instant drawing: no pencil
       /* a learner who looked away a while ago is brought back to where PrepBot is drawing */
       if (live && !following && Date.now() - lookedAt > FOLLOW_AFTER_MS && (beat?.do || []).length) focusLive(0.7);
+      hear([beat?.say, beat?.ask].filter(Boolean).join(" "), !!(beat?.ask || beat?.end || (beat?.do || []).some((o) => o.op === "suggest")));
       const built = apply(beat?.do || [], live);
       showMore(cur);
       if (live && following && autoCam && !beat.opening) frame(built, beat);

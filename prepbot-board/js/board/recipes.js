@@ -18,7 +18,26 @@ const TETRA = [[0, 0, 1], [0.943, 0, -0.333], [-0.471, 0.816, -0.333], [-0.471, 
 const PHASES = ["New Moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full Moon", "Waning gibbous", "Last quarter", "Waning crescent"]
   .map((name, i) => ({ name, form: "ball", size: 0.6, at: [+(2.4 * Math.cos(Math.PI * (1 + i / 4)) - 0.03).toFixed(3), +(2.4 * Math.sin(Math.PI * (1 + i / 4))).toFixed(3), 0], color: "cream" }));
 
+/* a slice of a leaf, cut open towards the reader: what goes in, what comes out, and where the sugar is made */
+const LEAF = [
+  { name: "Upper skin", form: "box", size: [6.8, 2, 0.2], at: [0, 0.1, 2.12], color: "#dcebb4" },
+  { name: "Palisade cells", form: "cylinder", size: 0.8, height: 1.45, at: [-2.98, 0, 1.25], color: "#a6d480", count: 8, step: [0.85, 0, 0] },
+  { name: "Palisade cells", form: "cylinder", size: 0.8, height: 1.45, at: [-2.98, 0.85, 1.25], color: "#7cb556", count: 8, step: [0.85, 0, 0] },
+  ...[[-0.17, 0.8], [0.17, 1.1], [-0.15, 1.42], [0.16, 1.72]].map(([x, z], i) => ({ name: "Chloroplasts", form: "ball", size: [0.3, 0.24, 0.2], at: [-2.98 + x, -0.35, z], color: "#2f7d32", count: 8, step: [0.85, 0, 0] })),
+  { name: "Spongy cells", form: "blob", size: 0.95, at: [-2.9, 0.2, -0.15], color: "#a9d183", count: 2, step: [1.15, 0.1, -0.15] }, { name: "Spongy cells", form: "blob", size: 0.9, at: [-2.75, 0.3, -1.15], color: "#9cc876", count: 2, step: [1.05, 0, -0.1] },
+  { name: "Spongy cells", form: "blob", size: 0.9, at: [0.55, 0.35, -1.2], color: "#9cc876", count: 3, step: [1.1, 0, 0.02] },
+  { name: "Vein", form: "tube", points: [[3.6, 0.1, -0.25], [2.2, 0.1, -0.25], [0.7, 0.1, -0.1]], thick: 0.75, color: "glass" },
+  { name: "Lower skin", form: "box", size: [2.3, 2, 0.2], at: [-2.25, 0.1, -1.95], color: "#dcebb4" }, { name: "Lower skin", form: "box", size: [3.3, 2, 0.2], at: [1.75, 0.1, -1.95], color: "#dcebb4" },
+  { name: "Guard cells", form: "ball", size: [0.42, 1.3, 0.36], at: [-0.88, 0, -1.93], color: "#4c9a4e" }, { name: "Guard cells", form: "ball", size: [0.42, 1.3, 0.36], at: [-0.12, 0, -1.93], color: "#4c9a4e" },
+  { name: "Sunlight", form: "arrow", from: [-3.1, -0.4, 4.3], to: [-2.3, -0.2, 2.5], thick: 0.13, color: "#f4b81e", glow: true, count: 4, step: [1.5, 0, 0] },
+  { name: "Water", form: "stream", points: [[4.2, -0.05, -0.2], [2.2, -0.1, -0.15], [0.9, -0.3, 0], [0.4, -0.7, 1]], size: 0.2, count: 10, color: "blue" },
+  { name: "Carbon dioxide", form: "stream", points: [[-1.6, -0.2, -3.6], [-0.55, 0, -2], [-0.7, -0.3, -0.6], [-1.3, -0.7, 0.9]], size: 0.22, count: 9, color: "#6b7178" },
+  { name: "Oxygen", form: "stream", points: [[0, -0.7, 0.8], [-0.2, -0.3, -0.7], [-0.42, 0, -2], [0.9, -0.2, -3.6]], size: 0.2, count: 9, color: "red" },
+  { name: "Sugar", form: "stream", points: [[1.4, -0.7, 1], [1.5, -0.4, 0.1], [2.4, -0.15, -0.4], [4.2, -0.05, -0.45]], size: [0.24, 0.24, 0.24], count: 8, color: "orange" },
+];
+
 export const RECIPES = {
+  photosynthesis: { title: "Photosynthesis in a leaf", words: "photosynthesis leaf stoma stomata sunlight carbon dioxide oxygen glucose sugar chlorophyll chloroplast palisade spongy guard gas exchange transpiration food plant", parts: LEAF },
   water: { title: "Water molecule", words: "h2o molecule covalent bond polar hydrogen oxygen", parts: [
     { name: "Oxygen", form: "ball", size: 1.5, color: "red" }, { name: "Hydrogen", form: "ball", at: [H * 0.86, 0, -H * 0.67], size: 0.95, color: "white" }, { form: "ball", at: [-H * 0.86, 0, -H * 0.67], size: 0.95, color: "white" }] },
   methane: { title: "Methane molecule", words: "ch4 alkane tetrahedral hydrocarbon covalent organic molecule", parts: [

@@ -11,11 +11,13 @@
    sections are their pictures, drawn on the paper, until the reader is there.
    ========================================================================== */
 import { buildModel } from "./build3d.js";
+import { partsOf } from "./parts.js";
 import { modelNamed, titleOf } from "./model-names.js";
 
 const SPACE = "/prep-math/activity/cartesian-art/";
 let library = null; // the module of the models, once it is here
 const loadLibrary = async () => (library ||= await import(`${SPACE}js/space/lessons.js`));
+export const useLibrary = (m) => { library = m; }; // for the tests, which have no pages to load it from
 
 export const isModel = (o) => o && (o.op === "model" || o.op === "build");
 /** Have what these ops ask for at hand, so that the board can build at once. */
@@ -23,9 +25,19 @@ export async function ensureModels(ops) {
   if ((ops || []).some((o) => o?.op === "model")) await loadLibrary().catch(() => null);
 }
 
-/** The model behind an op: { title, doc, picture } or null. */
-export function modelFor(op) {
-  if (op.op === "build") return { title: op.title, doc: buildModel(op.parts), picture: null };
+/** The model behind an op: { title, doc, picture, on } or null. `on` says which of its equations are
+    switched on: those of the parts asked for; else those spoken of; else what is seen from outside.
+    An animal or a flower, whose inside the library does not name, is there whole. */
+export function modelFor(op, said = "") {
+  const m = find(op);
+  if (!m) return null;
+  m.on = partsOf(m.doc);
+  if (!(op.show && m.on.only(op.show)) && op.op === "model" && m.on.named && !(op.show || []).some((w) => /^(all|whole|everything)$/i.test(w)) && !m.on.only(m.on.said(said))) m.on.first();
+  if (op.op === "build" && !op.show && m.doc.nodes.some((n) => n.moves)) { m.on.first(); m.on.add(m.on.said(said)); m.auto = true; } // what moves in it comes on when it is spoken of
+  return m;
+}
+function find(op) {
+  if (op.op === "build") { const doc = buildModel(op.parts); return { title: op.title, doc, picture: null, runs: op.parts.some((p) => p.form === "stream" || p.orbit) }; }
   const key = modelNamed(op.name);
   if (!key || !library?.lessons[key]) return null;
   const doc = library.lesson(key);
@@ -64,6 +76,8 @@ export function modelLayer(stageEl) {
     if (wanted !== item) return;
     poster(item, false);
     host.style.opacity = 1;
+    if (item.model.runs) s.run(true); // what flows is seen flowing
+    if (!item.model.on.whole) s.grow(new Set(item.model.on.on), item.model.on.on);
   }
   return {
     /** Where the item in view is on the screen: { x, y, w, h } at the usual size, and k, how much larger it is now. */

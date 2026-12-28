@@ -321,6 +321,7 @@ body.is-thinking .pb-status { color: var(--ink); }
 /* a 3D model on the board: its picture on the paper, and the viewer standing over it */
 .pb-model__room { fill: transparent; }
 .pb-model__picture { transition: opacity 0.35s; }
+.pb-model__picture.is-part { opacity: 0.14; } /* only some of it is on */
 .pb-model.is-live .pb-model__picture { opacity: 0; }
 .pb-model__name { font-family: var(--font-mono); font-size: 18px; fill: rgba(42, 39, 35, 0.62); }
 .pb-stage > .pb-model3d {

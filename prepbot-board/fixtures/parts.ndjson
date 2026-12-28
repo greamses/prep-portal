@@ -1,0 +1,5 @@
+{"say": "Let's look at the way out of the heart.", "do": [{"op": "write", "id": "t", "text": "Out of the heart", "as": "title"}, {"op": "model", "id": "m1", "name": "heart", "show": ["left ventricle"]}]}
+{"say": "The strong left ventricle squeezes, and the blood is pushed through the aortic valve.", "do": [{"op": "label", "on": "m1", "part": "aortic valve"}, {"op": "write", "id": "w1", "text": "Left ventricle to aortic valve"}]}
+{"say": "Then up it goes, into the aorta.", "do": [{"op": "write", "id": "w2", "text": "Aortic valve to aorta"}]}
+{"say": "And here is where all of that sits in the whole heart.", "do": [{"op": "view", "on": "m1", "to": "whole"}]}
+{"ask": "Why must that wall be so thick?", "do": []}

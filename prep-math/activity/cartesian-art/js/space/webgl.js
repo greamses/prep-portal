@@ -286,7 +286,11 @@ export function webgl(canvas, context) {
     // A stationary frame always restores the requested resolution.
     const real = detail === 3 && REAL[drag ? "moving" : "still"][power[drag ? "moving" : "still"]];
     const level = [detail, drag, real && real.triangles].join();
-    if (previous === model && resolution === level) return;
+    if (previous === model && resolution === level) {
+      // the same model, but a part of it may be growing (stage.js grow): how far it is traced can change
+      for (const p of model.patches) batches.get(p.id)?.userData.own.limits.value.set(...p.range);
+      return;
+    }
     resolution = level;
     previous = model;
     uniforms.sliders.value.set(Object.values(model.vars));

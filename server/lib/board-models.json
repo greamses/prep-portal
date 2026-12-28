@@ -1348,6 +1348,26 @@
   ]
  },
  {
+  "key": "photosynthesis",
+  "title": "Photosynthesis in a leaf",
+  "words": "photosynthesis leaf stoma stomata sunlight carbon dioxide oxygen glucose sugar chlorophyll chloroplast palisade spongy guard gas exchange transpiration food plant",
+  "parts": [
+   "Upper skin",
+   "Palisade cells",
+   "Chloroplasts",
+   "Spongy cells",
+   "Vein",
+   "Lower skin",
+   "Guard cells",
+   "Sunlight",
+   "Water",
+   "Carbon dioxide",
+   "Oxygen",
+   "Sugar"
+  ],
+  "ready": true
+ },
+ {
   "key": "water",
   "title": "Water molecule",
   "words": "h2o molecule covalent bond polar hydrogen oxygen",

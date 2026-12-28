@@ -9,6 +9,7 @@
 import { createModel, cutter, isCut, point, sample } from "./model.js";
 import { viewport } from "./viewport.js";
 import { VIEW } from "./icons.js";
+import { names, plain } from "./words.js";
 import { setTip } from "/utils/components/tooltip.js";
 
 const css = () => new Promise((resolve, reject) => {
@@ -20,20 +21,6 @@ const css = () => new Promise((resolve, reject) => {
   document.head.append(link);
 });
 const key = (id, words) => `<button type="button" id="space-${id}" class="space-key" aria-label="${words}" data-tip="${words}">${VIEW[{ time: "play", tags: "tag" }[id] || id] || ""}</button>`;
-
-/** The same word however it is written: "The Mitochondria" is "mitochondrion". */
-export const plain = (s) => String(s || "").toLowerCase().replace(/^(the|a|an) /, "").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim()
-  .split(" ").map((w) => ({ mitochondria: "mitochondrion", nuclei: "nucleus", atria: "atrium", teeth: "tooth", feet: "foot", alveoli: "alveolus", bronchi: "bronchus", villi: "villus", vertebrae: "vertebra" })[w] || (w.length > 3 ? w.replace(/(?<=[^su])s$/, "") : w)).join(" ");
-/* names from other books for what the labels call something else */
-const ALSO = {
-  "windpipe": "trachea", "voice box": "larynx", "air sac": "alveolus", "gullet": "oesophagus|esophagus", "outer ear": "pinna|auricle", "eardrum": "tympanic membrane",
-  "hammer": "malleus", "anvil": "incus", "stirrup": "stapes", "tube to the throat": "eustachian tube", "balance canal": "semicircular canal", "hearing nerve": "auditory nerve|cochlear nerve",
-  "yellow spot": "fovea|macula", "vitreous humour": "vitreous humor", "aqueous humour": "aqueous humor", "sclera": "white of the eye", "golgi body": "golgi apparatus|golgi",
-  "rough er": "rough endoplasmic reticulum|endoplasmic reticulum", "smooth er": "smooth endoplasmic reticulum", "grana": "thylakoid|granum", "filter": "glomerulus", "calyx": "calyce",
-  "tricuspid valve": "right atrioventricular valve", "mitral valve": "bicuspid valve|left atrioventricular valve", "heart string": "tendon|chordae tendineae", "pacemaker": "sinoatrial node|sa node",
-  "vena cava": "vena cavae", "canine": "canine tooth", "dentine": "dentin", "tusk": "ivory", "trunk": "proboscis", "chromatin": "chromosome", "centriole": "centrosome",
-};
-const names = (text) => { const p = plain(text); return [p, ...(ALSO[p] || "").split("|").filter(Boolean)]; };
 
 export async function spaceStage(host, { onPick } = {}) {
   await css();
@@ -134,6 +121,54 @@ export async function spaceStage(host, { onPick } = {}) {
     const worth = (q) => q.reduce((s, c, k) => s + c * eye[k], 0) - 0.8 * Math.hypot(...q.map((c, k) => c - mid[k]));
     return places.reduce((a, b) => (worth(b) > worth(a) ? b : a));
   }
+  /** The space some parts take up: { low, high }, or null. */
+  function bounds(ids) {
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+    for (const p of model.patches) {
+      if (!ids.has(p.id) || !p.visible) continue;
+      const every = Math.max(1, Math.ceil(p.matrices.length / 24));
+      for (let c = 0; c < p.matrices.length; c += every) for (let a = 0; a <= 8; a++) for (let b = 0; b <= 6; b++) {
+        const [x, y, z] = sample(p, model.vars, p.range[0] + (a / 8) * (p.range[1] - p.range[0]), p.range[2] + (b / 6) * (p.range[3] - p.range[2]), 0, 0);
+        point(p.matrices[c], x, y, z).forEach((q, k) => { low[k] = Math.min(low[k], q); high[k] = Math.max(high[k], q); });
+      }
+    }
+    return high[0] >= low[0] ? { low, high } : null;
+  }
+  /** Come as close as shows these parts whole. */
+  function frame(ids) {
+    const b = bounds(ids);
+    if (!b || viewer.inside) return;
+    const mid = b.low.map((c, k) => (c + b.high[k]) / 2), [w, d, h] = b.high.map((c, k) => c - b.low[k]);
+    viewer.visit(mid, Math.max(0.7, Math.min(6, doc.view.size / (1.3 * Math.max(0.05, h + 0.3 * d, w, 0.8 * Math.hypot(w, d))))));
+  }
+  let sweep = 0;
+  /** The equations of these parts were just switched on in the document: each traces its surface, from its
+      first line to its last. `on`: all that is on now, to be seen whole. */
+  async function grow(ids, on) {
+    const was = doc, mark = ++sweep;
+    update();
+    if (on) frame(on);
+    const fresh = model.patches.filter((p) => ids.has(p.id) && p.visible), ends = fresh.map((p) => p.range[3]);
+    if (!fresh.length || !viewer.gpu || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const at = (k) => { fresh.forEach((p, n) => { p.range[3] = p.range[2] + (ends[n] - p.range[2]) * k; }); viewer.set(model, doc, ""); }, mine = model;
+    const going = () => doc === was && mark === sweep && model === mine;
+    at(0.02);
+    // a part that is new to this machine is learned first, or it would be there before it was seen to grow
+    const since = performance.now();
+    await new Promise((r) => setTimeout(r, 120));
+    while (going() && get(".space-stage").classList.contains("is-learning") && performance.now() - since < 5000) await new Promise((r) => setTimeout(r, 60));
+    const begun = performance.now(), long = 1100;
+    await new Promise((done) => {
+      const tick = () => {
+        const p = Math.min(1, (performance.now() - begun) / long);
+        if (!going()) { fresh.forEach((q, n) => { q.range[3] = ends[n]; }); return done(); }
+        at(p < 1 ? 0.02 + 0.98 * p * p * (3 - 2 * p) : 1);
+        if (p < 1) requestAnimationFrame(tick); else done();
+      };
+      tick();
+    });
+  }
+
   /** The label for a word, or undefined. `inside` prefers the one met on the way through. */
   function find(word, inside = viewer.inside) {
     const want = plain(word);
@@ -149,11 +184,21 @@ export async function spaceStage(host, { onPick } = {}) {
     doc.labels = [...(doc.labels || []), l];
     return l;
   }
+  /** Is the place of this label inside another part that is on? */
+  function hidden(l) {
+    const { at } = model.labels.find((x) => x.id === l.id) || {};
+    return !!at && model.patches.some((p) => {
+      if (!p.visible || p.id === l.of || p.matrices.length > 1) return false;
+      const b = bounds(new Set([p.id]));
+      return b && at.every((c, k) => c > b.low[k] + 0.04 * (b.high[k] - b.low[k]) && c < b.high[k] - 0.04 * (b.high[k] - b.low[k]));
+    });
+  }
   /** Name a part, without going there. */
   function name(id) { shown.add(id); update(); }
-  /** Go and look at a part, and name it. */
-  async function go(id) {
-    const l = doc.labels.find((x) => x.id === id), was = doc, room = !!doc.room && viewer.gpu;
+  /** Go and look at a part, and name it. `alone`: only some parts are on, so there is no wall to walk
+      through; a part that another one hides is met by opening the model. */
+  async function go(id, alone) {
+    const l = doc.labels.find((x) => x.id === id), was = doc, room = !alone && !!doc.room && viewer.gpu;
     if (!l) return;
     shown.add(id);
     told = id;
@@ -161,14 +206,14 @@ export async function spaceStage(host, { onPick } = {}) {
     if (within) await cut(false, 300);
     else {
       if (viewer.inside && !(await viewer.leave())) return;
-      if (l.room) await cut(true); else if (l.shut) await cut(false);
+      if (l.room && (!alone || hidden(l))) await cut(true); else if (l.shut) await cut(false);
     }
     if (doc !== was) return;
     update();
     const { at, look, stand } = model.labels.find((x) => x.id === id) || {};
     if (!at) return;
     if (within) await viewer.face(look || at, l.off, doc.room.crowded && l.from, stand);
-    else if (!l.still) viewer.visit(at, l.near || 2, l.from); // a small model is seen whole: its part is named where it is
+    else if (!l.still) viewer.visit(at, Math.max(l.near || 2, alone ? doc.view.zoom : 0), l.from); // a small model is seen whole: its part is named where it is
     update();
   }
   return {
@@ -181,7 +226,7 @@ export async function spaceStage(host, { onPick } = {}) {
       all = false;
       update();
     },
-    find, go, name, whole, cut,
+    find, go, name, whole, cut, grow,
     enter: async () => { if (!viewer.canEnter()) return cut(true); get("#space-door").click(); },
     run(on) { const b = get("#space-time"); if (!b.hidden && (b.getAttribute("aria-pressed") === "true") !== on) b.click(); },
     pause: () => viewer.pause(),

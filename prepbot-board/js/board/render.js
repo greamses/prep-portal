@@ -739,11 +739,11 @@ export function buildModel3d(op, page, layout, model) {
   const g = el("g", { class: "pb-model", "data-id": op.id }, page);
   const box = { x: F.x, y: F.y, w: F.w, h: tall };
   el("rect", { ...rectOf(box), class: "pb-model__room" }, g);
-  if (model.picture) el("image", { href: model.picture, x: F.x + 30, y: F.y + 10, width: F.w - 60, height: tall - 20, class: "pb-model__picture", preserveAspectRatio: "xMidYMid meet" }, g);
+  if (model.picture) el("image", { href: model.picture, x: F.x + 30, y: F.y + 10, width: F.w - 60, height: tall - 20, class: `pb-model__picture${model.on && !model.on.whole ? " is-part" : ""}`, preserveAspectRatio: "xMidYMid meet" }, g);
   if (model.title) { const name = el("text", { x: F.x + F.w / 2, y: F.y + F.h, "text-anchor": "middle", class: "pb-model__name" }, g); name.textContent = model.title; }
   return {
     node: g, box: { ...box, h: F.h }, weight: 0.7,
-    model: { ...model, box, named: new Set() },
+    model: model.doc ? { ...model, box, named: new Set() } : null, frame: box,
     draw(tl, at, dur) { tl.from(g, { opacity: 0, duration: Math.min(0.6, dur) }, at); },
   };
 }

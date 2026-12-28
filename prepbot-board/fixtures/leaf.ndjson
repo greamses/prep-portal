@@ -1,0 +1,6 @@
+{"say": "This is a slice of a leaf, cut open so that we can look in.", "do": [{"op": "write", "id": "t", "text": "How a leaf makes food", "as": "title"}, {"op": "model", "id": "m1", "name": "photosynthesis", "show": ["Palisade cells", "Chloroplasts", "Upper skin", "Lower skin", "Spongy cells"]}]}
+{"say": "Sunlight falls on it from above.", "do": [{"op": "show", "on": "m1", "parts": ["Sunlight"]}]}
+{"say": "Water comes in along the vein.", "do": [{"op": "show", "on": "m1", "parts": ["Water", "Vein"]}, {"op": "write", "id": "w1", "text": "Water comes from the roots"}]}
+{"say": "Carbon dioxide comes in at the bottom, between the guard cells.", "do": [{"op": "show", "on": "m1", "parts": ["Carbon dioxide", "Guard cells"]}, {"op": "label", "on": "m1", "part": "Guard cells"}]}
+{"say": "The chloroplasts turn all of that into sugar, and oxygen goes out.", "do": [{"op": "view", "on": "m1", "to": "whole"}, {"op": "label", "on": "m1", "part": "Oxygen"}]}
+{"ask": "What are the three things that go in?", "do": []}

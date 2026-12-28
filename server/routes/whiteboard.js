@@ -13,12 +13,14 @@
    ========================================================================== */
 
 const express = require("express");
+const admin = require("firebase-admin");
 const { authenticate } = require("../middleware/auth");
 const access = require("../lib/access");
 const { createScanner } = require("../lib/whiteboard-protocol");
 const { buildSystem, buildUserMessage, cleanInput } = require("../lib/whiteboard-prompt");
 const { streamGemini, streamClaude, streamGroq } = require("../lib/ai-stream");
 const { startTurn, endTurn } = require("../lib/board-usage");
+const { buildMakerPrompt, readModel } = require("../lib/model-maker");
 const { guardrail } = require("../lib/guardrails");
 
 const PROVIDERS = [
@@ -26,6 +28,27 @@ const PROVIDERS = [
   { name: "claude", run: streamClaude, has: () => !!process.env.ANTHROPIC_API_KEY },
   { name: "groq", run: streamGroq, has: () => !!process.env.GROQ_API_KEY },
 ];
+
+/* Who designs a 3D model, the best first, and how many seconds each may take. A free Gemini key allows
+   only some 20 requests a day to the big model; the light one designs well when it may think first
+   (about 10 s). A design is kept (boardModels), so it is asked for once and not by every learner. */
+const DESIGNERS = [["gemini-3.8-flash", 20], ["gemini-3.5-flash-lite", 24], ["groq", 12]];
+async function design(who, prompt, ms) {
+  const signal = AbortSignal.timeout(ms);
+  if (who === "groq") {
+    if (!process.env.GROQ_API_KEY) return null;
+    const r = await fetch("https://api.groq.com/openai/v1/chat/completions", { method: "POST", signal, headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.GROQ_API_KEY}` }, body: JSON.stringify({ model: "openai/gpt-oss-120b", max_completion_tokens: 5500, temperature: 0.4, messages: [{ role: "user", content: prompt }] }) });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return { made: readModel(j.choices?.[0]?.message?.content), tokens: j.usage?.total_tokens || 0 };
+  }
+  if (!process.env.GEMINI_API_KEY) return null;
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${who}:generateContent`, { method: "POST", signal, headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.4, maxOutputTokens: 12000, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "medium" } } }) });
+  if (!r.ok) return null;
+  const j = await r.json();
+  return { made: readModel((j.candidates?.[0]?.content?.parts || []).filter((x) => !x.thought).map((x) => x.text || "").join("")), tokens: j.usageMetadata?.totalTokenCount || 0 };
+}
+const kept = (title) => admin.firestore().collection("boardModels").doc(title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "none");
 
 module.exports = function () {
   const router = express.Router();
@@ -115,6 +138,37 @@ module.exports = function () {
     }
     /* count it — the model was billed even if the learner left */
     endTurn(uid, email, { tokens: tokens || Math.round(spoken / 3), chars: spoken });
+  });
+
+  /* POST /api/whiteboard/model — design a 3D model of something the library does
+     not have. Answers { title, parts, simplified }: clues, made safe and turned
+     into formulas in the browser (prepbot-board/js/board/build3d.js). */
+  router.post("/model", authenticate, async (req, res) => {
+    const verdict = await access.canUse(req, "whiteboard");
+    if (!verdict.allowed) return res.status(403).json({ error: "feature_disabled" });
+    const title = String(req.body?.title || "").replace(/[^\p{L}\p{N} ,'()-]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+    if (title.length < 3 || guardrail(title)) return res.status(400).json({ error: "what model?" });
+    try {
+      const old = await kept(title).get();
+      /* one by the light model is asked for again after two weeks: the big one may be free by then */
+      if (old.exists && (old.data().by === DESIGNERS[0][0] || Date.now() - old.data().at < 14 * 864e5)) { const { title: t, parts, simplified } = JSON.parse(old.data().model); return res.json({ title: t, parts, simplified }); }
+    } catch (_) { /* nothing kept: design it */ }
+    const uid = req.user?.uid, email = req.user?.email;
+    if (!(await startTurn(uid, email)).ok) return res.status(429).json({ error: "limited" });
+    const prompt = buildMakerPrompt(title);
+    let tokens = 0;
+    for (const [who, seconds] of DESIGNERS) {
+      try {
+        const out = await design(who, prompt, seconds * 1000);
+        tokens += out?.tokens || 0;
+        if (!out?.made) continue;
+        endTurn(uid, email, { tokens });
+        if (who !== "groq" && out.made.parts.length >= 8) await kept(title).set({ model: JSON.stringify(out.made), by: who, at: Date.now() }).catch(() => {});
+        return res.json(out.made);
+      } catch (e) { console.warn(`[whiteboard] model by ${who}:`, e?.name || e); }
+    }
+    endTurn(uid, email, { tokens });
+    res.status(502).json({ error: "could not design it" });
   });
 
   /* POST /api/whiteboard/locate — where are these parts on this picture?
