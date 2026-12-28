@@ -8,6 +8,7 @@ import { rasterizer } from "../prep-math/activity/cartesian-art/js/space/raster.
 import { pick } from "../prep-math/activity/cartesian-art/js/space/pick.js";
 import { facing, roomCamera, route, step, through, trip, wayIn, within } from "../prep-math/activity/cartesian-art/js/space/room.js";
 import { between as wallBetween, walls } from "../prep-math/activity/cartesian-art/js/space/sight.js";
+import * as forms from "../prep-math/activity/cartesian-art/js/space/forms.js";
 import { mp4 } from "../prep-math/activity/cartesian-art/js/space/mp4.js";
 
 const prepare = createModel();
@@ -243,6 +244,16 @@ test("the organs have the sizes that are measured in people", () => {
         point(p.matrices[0], ...sample(p, model.vars, p.range[0] + ((p.range[1] - p.range[0]) * i) / 24, p.range[2] + ((p.range[3] - p.range[2]) * j) / 40, 0, 0).slice(0, 3)).forEach((x, k) => { low[k] = Math.min(low[k], x); high[k] = Math.max(high[k], x); });
       want.forEach(([least, most], k) => { const is = (high[k] - low[k]) * cm; assert(is >= least && is <= most, `${name}, ${id}, ${"xyz"[k]}: ${is.toFixed(2)} cm`); });
     }
+  }
+});
+
+test("every shape and colour can be opened in its card and written out again", () => {
+  for (const name of Object.keys(lessons)) for (const n of lesson(name).nodes) {
+    if (n.eq === undefined) continue;
+    const where = `${name}, ${n.id}: `;
+    assert.notEqual(forms.readColour(n.color).mode, "own", where + "its colour has no card");
+    assert.doesNotThrow(() => forms.writeColour(forms.readColour(n.color)), where + "a colour may mix only hex colours or other mixes");
+    assert.doesNotThrow(() => forms.writeSurface(forms.readSurface(n.eq)), where + "shape");
   }
 });
 
