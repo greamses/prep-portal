@@ -354,12 +354,12 @@ const vneck = (B, dip, w = .5) => t => B.nY(.843) - dip * Math.max(0, 1 - fromFr
 // c: {B body, M main cloth, D same cloth darker, g size ease in metres, tucked, heel}
 const CUTS = {
   tee(G, { B, M, D, g, tucked, layer }) {
-    const o = { ease: .011 + g, loose: .6, y0: tucked ? B.waistY - .05 : B.Y(.53), y1: neck(B, .02), tucked }; 
+    const o = { ease: .011 + g, loose: B.man ? .08 : .6, y0: tucked ? B.waistY - .05 : B.Y(.53), y1: neck(B, .02), tucked }; 
     shell(G, B, o, M); sleeves(G, B, .011 + g, B.Y(.69), M, { flare: layer ? 0 : .004 });
     add(G, grid((u, v) => { const t = u * TAU - Math.PI; return shellAt(B, o.y1(t) - .012 + v * .015, t, o, .002); }, 64, 3, true), D);
   },
   longtee(G, { B, M, g, tucked }) {
-    const o = { ease: .011 + g, loose: .55, y0: tucked ? B.waistY - .05 : B.Y(.53), y1: neck(B, .012, .014), tucked };
+    const o = { ease: .011 + g, loose: B.man ? .08 : .55, y0: tucked ? B.waistY - .05 : B.Y(.53), y1: neck(B, .012, B.man ? 0 : .014), tucked };
     shell(G, B, o, M); sleeves(G, B, .011 + g, B.Y(.515), M);
   },
   shirt(G, { B, M, D, g, tucked, layer }) {
@@ -551,14 +551,15 @@ export function buildGarment(item, ci, size, B, o = {}) {
   D.userData.accent = item.cols[ci][2];
   simKey = [item.id, size, B.hung ? 1 : 0, B.spread || 0, Object.values({ ...B.m, person: '' }).join(), o.heel || 0, o.tucked ? 1 : o.over ? 2 : 0, o.layer || 0, ''].join('|'); simN = 0;
   CUTS[item.cut](G, { B, M, D, g: clamp(room / 100 / TAU, -.003, o.layer && item.slot !== 'outer' && item.slot !== 'bag' ? .003 : .045) + (o.over ? .008 : 0), heel: o.heel || 0, tucked: o.tucked, shelf: o.shelf, layer: o.layer || 0 });
-  const out = merge(G); out.userData.cover = G.cover || []; if (!B.hung && !o.shelf && ['top', 'outer', 'dress'].includes(item.slot)) onShoulders(out, B, item.slot === 'outer' ? .015 : o.layer ? -.002 : 0, o.tucked || item.slot === 'dress'); return out;
+  const out = merge(G); out.userData.cover = G.cover || []; if (!B.hung && !o.shelf && ['top', 'outer', 'dress'].includes(item.slot)) onShoulders(out, B, item.slot === 'outer' ? .015 : o.layer ? -.002 : 0, o.tucked || item.slot === 'dress', B.man && ['tee', 'longtee', 'rollneck'].includes(item.cut)); return out;
 }
 // The upper part of whatever is worn lies on the real shoulders, chest and neck, so body and sleeve meet in one line.
-function onShoulders(G, B, thick, close) { // close: tucked in, so it follows the body down to the waist
-  const body = skinOf(B), limb = skinOf(B, 1); if (!body) return; const q = new THREE.Vector3(), n = new THREE.Vector3(), y0 = close ? B.waistY - .01 : B.Y(.66), y1 = close ? B.waistY + .05 : B.Y(.77);
+function onShoulders(G, B, thick, close, hug) { // hug: a man's jersey, worn over the trousers, that keeps to his sides all the way down
+  // close: tucked in, so it follows the body down to the waist
+  const body = skinOf(B), limb = skinOf(B, 1); if (!body) return; const q = new THREE.Vector3(), n = new THREE.Vector3(), y0 = hug ? B.Y(.5) : close ? B.waistY - .01 : B.Y(.66), y1 = hug ? B.Y(.54) : close ? B.waistY + .05 : B.Y(.77);
   G.traverse(o => { if (!o.isMesh) return; const { position: P, normal: N, aArm: A } = o.geometry.attributes;
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), arm = A ? A.getX(i) : 0, w = arm ? smooth(B.Y(.66), B.Y(.735), y) : smooth(y0, y1, y); if (w <= 0) continue;
-      const d = (arm ? limb : body)(x, y, z, q, n); if (d === null || d < -.045) continue; const up = Math.max(0, n.y), E = lerp(.0095, .0055, up) + thick + (arm ? .0026 : 0), soft = arm ? .16 : Math.max(lerp(close ? .26 : .5, .16, smooth(B.Y(.7), B.Y(.77), y)), thick > .01 ? .45 : 0, .5 * smooth(B.nY(.83), B.nY(.845), y)), t = d < E ? E : E + Math.min(d - E, .05) * soft, k = w * smooth(-.045, -.03, d);
+      const d = (arm ? limb : body)(x, y, z, q, n); if (d === null || d < -.045) continue; const up = Math.max(0, n.y), E = lerp(.0095, .0055, up) + (hug && !arm ? .011 * smooth(B.Y(.66), B.Y(.61), y) + .011 * smooth(B.Y(.61), B.Y(.565), y) : 0) + thick + (arm ? .0026 : 0), soft = arm ? .16 : Math.max(lerp(hug ? .2 : close ? .26 : .5, .16, smooth(B.Y(.7), B.Y(.77), y)), thick > .01 ? .45 : 0, .5 * smooth(B.nY(.83), B.nY(.845), y)), t = d < E ? E : E + Math.min(d - E, .05) * soft, k = w * smooth(-.045, -.03, d);
       P.setXYZ(i, x + n.x * (t - d) * k, y + n.y * (t - d) * k, z + n.z * (t - d) * k); const nx = N.getX(i), ny = N.getY(i), nz = N.getZ(i), s = nx * n.x + ny * n.y + nz * n.z < 0 ? -1 : 1, h = k * .8; q.set(lerp(nx, n.x * s, h), lerp(ny, n.y * s, h), lerp(nz, n.z * s, h)).normalize(); N.setXYZ(i, q.x, q.y, q.z); }
     P.needsUpdate = N.needsUpdate = true; o.geometry.computeBoundingSphere(); });
 }
