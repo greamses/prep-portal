@@ -11,6 +11,7 @@ import { HANDS, setHand } from "./board/render.js";
 import { cleanBeat } from "./protocol/ops.js";
 import { createVoice, VOICES } from "./voice.js";
 import { voicePicker } from "/utils/components/voice-avatars.js";
+import { isAdminUser } from "/utils/features.js";
 import { local } from "./kokoro-local.js";
 import { createToolDriver, TOOL_NAMES } from "./tools.js";
 import { mountTools, TOOL_IDS } from "/utils/components/workbook/toolbar.js";
@@ -237,8 +238,11 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
   });
   /* the voice PrepBoard speaks in: the site's dropdown again, an icon key in Talk */
   const VOICE_KEY = "pb-voice3"; // a new key: everyone starts on Alice (the default since 2026-11-12)
-  let voiceKey = "Xb7hH8MSUJpSbSDYk0k2";
+  const ALICE = "Xb7hH8MSUJpSbSDYk0k2";
+  let voiceKey = ALICE;
   let voicePick = null;
+  const isAdmin = () => isAdminUser({ email: auth?.currentUser?.email });
+  const isPremium = (id) => VOICES.find((v) => v.id === id)?.kind === "eleven";
   const premiumFirst = (list) => [...list.filter((v) => v.kind === "eleven"), ...list.filter((v) => v.kind !== "eleven")];
   try { const v = localStorage.getItem(VOICE_KEY); if (VOICES.some((x) => x.id === v)) voiceKey = v; } catch {}
   const voice = createVoice({
@@ -247,7 +251,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     onEngine: (engine, hf) => {
       const keep = (v) => v.kind === "eleven" || (v.kind === "local" && local.supported) || (v.kind === "hf" && hf) || v.kind === (engine === "kokoro" ? "kokoro" : "melo");
       if (!VOICES.some((v) => v.id === voiceKey && keep(v))) {
-        voiceKey = "Xb7hH8MSUJpSbSDYk0k2";
+        voiceKey = ALICE;
         voice.setVoice(voiceKey);
       }
       voicePick?.setVoices(premiumFirst(VOICES.filter(keep)));
@@ -261,12 +265,21 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     label: "The voice PrepBoard speaks in",
     onPick: (id) => {
       voiceKey = id;
-      try { localStorage.setItem(VOICE_KEY, voiceKey); } catch {}
+      /* the admin's board always opens in an ElevenLabs voice: a free one is for this visit only */
+      if (!isAdmin() || isPremium(id)) try { localStorage.setItem(VOICE_KEY, voiceKey); } catch {}
       voice.setVoice(voiceKey);
       if (voiceKey.startsWith("local:")) getLocalVoice();
     },
   });
   $("pb-voice").replaceWith(voicePick.el);
+  /* a free voice kept from before does not count for the admin (known once Firebase has said who is here,
+     which the first sentence waits for too) */
+  const whoIsHere = Promise.resolve(auth?.authStateReady?.()).catch(() => {}).then(() => {
+    if (!isAdmin() || isPremium(voiceKey)) return;
+    voiceKey = ALICE;
+    voice.setVoice(voiceKey);
+    voicePick.set(voiceKey);
+  });
   if (params.get("mute") !== "1") setTimeout(() => voice.wake(), 400);
   /* PrepBot working a sum on a tool talks in the lesson's voice, a sentence at a time */
   tools = createToolDriver({
@@ -293,7 +306,7 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
       else showSay("This device is too slow to make the natural voice in time, so the free online voice will speak. It may work on a newer computer.", true);
     }).catch(() => showSay("The natural voice could not be downloaded. The free online voice will speak instead.", true));
   }
-  if (voiceKey.startsWith("local:") && params.get("mute") !== "1") getLocalVoice();
+  whoIsHere.then(() => { if (voiceKey.startsWith("local:") && params.get("mute") !== "1") getLocalVoice(); });
   let openMicForLesson = () => {}, heardSaid = () => {}, stillAt = 0; // stillAt: when PrepBot last stopped talking
   const lesson = { topic: "", grade: Math.min(12, Math.max(1, Number(params.get("grade")) || 8)), transcript: [] }; // transcript: [{ role: "tutor"|"learner", text }]
   let streamCtrl = null;
