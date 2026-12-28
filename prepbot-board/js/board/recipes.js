@@ -13,6 +13,11 @@ const H = 1.09; // from the middle of a methane or water molecule to a hydrogen,
 const bond = (to, thick = 0.16) => ({ form: "rod", from: [0, 0, 0], to, thick, color: "grey" });
 const TETRA = [[0, 0, 1], [0.943, 0, -0.333], [-0.471, 0.816, -0.333], [-0.471, -0.816, -0.333]].map((p) => p.map((c) => +(c * 1.5).toFixed(3)));
 
+/* the Moon at eight places on its way round (the Sun is on the left): over each dark ball lies a
+   bright one, a hair nearer the Sun, so the half that shows bright is the half that is lit */
+const PHASES = ["New Moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full Moon", "Waning gibbous", "Last quarter", "Waning crescent"]
+  .map((name, i) => ({ name, form: "ball", size: 0.6, at: [+(2.4 * Math.cos(Math.PI * (1 + i / 4)) - 0.03).toFixed(3), +(2.4 * Math.sin(Math.PI * (1 + i / 4))).toFixed(3), 0], color: "cream" }));
+
 export const RECIPES = {
   water: { title: "Water molecule", words: "h2o molecule covalent bond polar hydrogen oxygen", parts: [
     { name: "Oxygen", form: "ball", size: 1.5, color: "red" }, { name: "Hydrogen", form: "ball", at: [H * 0.86, 0, -H * 0.67], size: 0.95, color: "white" }, { form: "ball", at: [-H * 0.86, 0, -H * 0.67], size: 0.95, color: "white" }] },
@@ -57,6 +62,8 @@ export const RECIPES = {
     { name: "Sphere", form: "ball", size: 1.4, at: [-2.4, 2.2, 0.7], color: "green" }, { name: "Cone", form: "cone", size: 1.4, height: 1.8, at: [-0.2, 2.2, 0.9], color: "blue" }, { name: "Pyramid", form: "pyramid", size: 1.5, height: 1.7, at: [2, 2.2, 0.85], color: "purple" }] },
   eclipse: { title: "Eclipse of the Sun", words: "eclipse eclipses solar umbra penumbra", parts: [
     { name: "Sun", form: "ball", size: 2.4, at: [-4, 0, 0], color: "yellow", glow: true }, { name: "Moon", form: "ball", size: 0.75, at: [0.9, 0, 0], color: "silver" }, { name: "Earth", form: "ball", size: 1.3, at: [3.4, 0, 0], color: "blue" }, { name: "Shadow of the Moon", form: "cone", size: 0.72, height: 1.95, at: [1.9, 0, 0], turn: [0, 90, 0], color: "black", clear: true }, { name: "Orbit of the Moon", form: "ring", size: 5, thick: 0.03, at: [3.4, 0, 0], color: "grey" }] },
+  moonphases: { title: "Phases of the Moon", words: "moon phase phases lunar month crescent gibbous quarter waxing waning full shape", parts: [
+    { name: "Sun", form: "ball", size: 1.8, at: [-4.8, 0, 0], color: "yellow", glow: true }, { name: "Earth", form: "ball", size: 0.95, color: "blue" }, ...PHASES, { form: "ball", size: 0.6, color: "black", count: 8, ring: 2.4 }, { name: "Orbit of the Moon", form: "ring", size: 4.8, thick: 0.03, color: "grey" }] },
   pendulum: { title: "Pendulum", words: "pendulum oscillation period swing simple harmonic amplitude", parts: [
     { name: "Support", form: "box", size: [3, 0.6, 0.2], at: [0, 0, 3.2], color: "wood" }, { name: "String", form: "rod", from: [0, 0, 3.1], to: [1.3, 0, 0.3], thick: 0.05, color: "cream" }, { name: "Bob", form: "ball", size: 0.7, at: [1.42, 0, 0.04], color: "gold" }, { name: "Middle position", form: "rod", from: [0, 0, 3.1], to: [0, 0, -0.35], thick: 0.025, color: "grey" }, { name: "Swing", form: "tube", points: [[1.4, 0, 0], [0, 0, -0.35], [-1.4, 0, 0]], thick: 0.04, color: "blue" }] },
   virus: { title: "Virus", words: "virus viruses viral corona infection spike protein pathogen", parts: [

@@ -125,7 +125,7 @@ t("every ready build is whole: no clue is lost, and the 3D graph can draw it", (
 });
 t("the prompt offers the models that fit the lesson, with their parts", () => {
   const first = (said) => modelsFor(said)[0]?.key;
-  for (const [said, key] of [["How does the heart pump blood?", "heart"], ["photosynthesis", "plant"], ["explain digestion", "gut"], ["why do volcanoes erupt", "volcano"], ["the solar system", "planets"], ["solve 2x + 5 = 17", undefined], ["simultaneous equations", undefined], ["how do we hear", "ear"], ["What is DNA made of?", "dna"], ["how does a suspension bridge stay up", "bridge"], ["the structure of an atom", "atom"]]) assert.equal(first(said), key, said);
+  for (const [said, key] of [["How does the heart pump blood?", "heart"], ["photosynthesis", "plant"], ["explain digestion", "gut"], ["why do volcanoes erupt", "volcano"], ["the solar system", "planets"], ["solve 2x + 5 = 17", undefined], ["simultaneous equations", undefined], ["how do we hear", "ear"], ["What is DNA made of?", "dna"], ["how does a suspension bridge stay up", "bridge"], ["the structure of an atom", "atom"], ["Why does the moon change shape?", "moonphases"], ["what is an eclipse", "eclipse"]]) assert.equal(first(said), key, said);
   const msg = buildUserMessage({ topic: "the heart", learner: "go on", grade: 8, board: [{ id: "m1", kind: "model", name: "heart" }] });
   assert.ok(/Tricuspid valve/.test(msg));
   assert.ok(/gut: Digestive system \(walk-in, opens\)/.test(buildSystem({ grade: 8 })));

@@ -1502,6 +1502,25 @@
   "ready": true
  },
  {
+  "key": "moonphases",
+  "title": "Phases of the Moon",
+  "words": "moon phase phases lunar month crescent gibbous quarter waxing waning full shape",
+  "parts": [
+   "Sun",
+   "Earth",
+   "New Moon",
+   "Waxing crescent",
+   "First quarter",
+   "Waxing gibbous",
+   "Full Moon",
+   "Waning gibbous",
+   "Last quarter",
+   "Waning crescent",
+   "Orbit of the Moon"
+  ],
+  "ready": true
+ },
+ {
   "key": "pendulum",
   "title": "Pendulum",
   "words": "pendulum oscillation period swing simple harmonic amplitude",

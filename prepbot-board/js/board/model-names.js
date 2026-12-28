@@ -13,7 +13,7 @@ for (const [w, key] of Object.entries(ALSO)) if (MODEL_LIST.some((m) => m.key ==
 
 /** The ready build a name means, or null: "dna", "a suspension bridge". */
 const READY = new Map(Object.entries(RECIPES).flatMap(([key, { title }]) => [[key, key], [one(title), key]]));
-for (const [w, key] of Object.entries({ "water molecule": "water", h2o: "water", "carbon atom": "atom", "double helix": "dna", "carbon dioxide": "carbondioxide", "sodium chloride": "salt", "inclined plane": "ramp", "seesaw": "lever", "solar eclipse": "eclipse", bacteria: "bacterium", "3d shape": "solids" })) READY.set(one(w), key);
+for (const [w, key] of Object.entries({ "water molecule": "water", h2o: "water", "carbon atom": "atom", "double helix": "dna", "carbon dioxide": "carbondioxide", "sodium chloride": "salt", "inclined plane": "ramp", "seesaw": "lever", "solar eclipse": "eclipse", "moon phases": "moonphases", "the moon": "moonphases", bacteria: "bacterium", "3d shape": "solids" })) READY.set(one(w), key);
 export const readyNamed = (name) => { const key = String(name || "").toLowerCase().trim(); return Object.hasOwn(RECIPES, key) ? key : READY.get(one(name)) || null; };
 
 /** The key of the model a name means, or null. */
