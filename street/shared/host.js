@@ -6,11 +6,15 @@ import { AT, LANE, stay, open } from './street.js';
 import { buildStreet, sky } from './view.js';
 import { wind } from './trees.js';
 import { SKY } from '../park/things.js';
+import { music } from './music.js';
+import { Film } from './film.js';
+import { Air } from './air.js';
 const SKYROOT = SKY.root, canvas = document.getElementById('shop'), CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 R.setPixelRatio(Math.min(devicePixelRatio, LITE ? 1.5 : 2)); R.toneMapping = THREE.NeutralToneMapping; R.shadowMap.enabled = !LITE; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.xr.enabled = true; R.xr.setFramebufferScaleFactor(LITE ? .9 : 1); usePainter(R);
+const film = new Film(R), EYE0 = new THREE.Vector3(), EYE1 = new THREE.Vector3();
 export const load = (u, f) => new THREE.TextureLoader().loadAsync(u).then(t => { t.colorSpace = THREE.SRGBColorSpace; f(t); return t; }), lightmap = t => { t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.channel = 1; };
-let up; const lane = load(new URL('../assets/street.webp?v=31c586adcc', import.meta.url).href, lightmap).then(buildStreet);
+let up; const lane = load(new URL('../assets/street.webp?v=f7197fc0bd', import.meta.url).href, lightmap).then(buildStreet);
 // the same shape seen again elsewhere: nothing is copied, and what moves in one moves in the other
 const again = o => { let c; if (o.isInstancedMesh) { c = new THREE.InstancedMesh(o.geometry, o.material, 0); c.instanceMatrix = o.instanceMatrix; c.instanceColor = o.instanceColor; c.count = o.count; c.boundingSphere = o.boundingSphere; } else if (o.isMesh) c = new THREE.Mesh(o.userData.flat || o.geometry, o.material); else c = new THREE.Group(); c.name = o.name; c.position.copy(o.position); c.quaternion.copy(o.quaternion); c.scale.copy(o.scale); c.matrix.copy(o.matrix); c.matrixAutoUpdate = o.matrixAutoUpdate; c.frustumCulled = o.frustumCulled; c.renderOrder = o.renderOrder; for (const q of o.children) c.add(again(q)); return c; };
 // narrow leaves without their fold: half the triangles, and nobody can tell from across the lane or on a small screen
@@ -34,6 +38,10 @@ export const HOST = {
   open: (who, q) => open(q.x + AT[who][0], q.z + AT[who][1]),
   after(who, P, now) { if (!CALM) wind.value = now / 1000; const x = P.x + AT[who][0], z = P.z + AT[who][1]; if (HOST.park && who !== 'park') { HOST.lend(who); HOST.park.run(Math.min(.05, Math.max(.001, (now - (HOST.t || now)) / 1000)), { x, z }); } HOST.t = now; if (z < LANE.z0 + .25) return; const to = who === 'park' ? z < 19.6 ? 'boutique' : who : z > 20.1 ? 'park' : x < LANE.turn - .3 ? 'toys' : x > LANE.turn + .3 ? 'boutique' : who, B = HOST.shops[to]; if (to === who || !B || !B.ready) return;
     const s = HOST.shops[who].give(), dx = AT[who][0] - AT[to][0], dz = AT[who][1] - AT[to][1]; for (const v of [s.at, s.focus]) if (v) { v.x += dx; v.z += dz; } for (const p of HOST.ptr.values()) { clearTimeout(p.wait); clearTimeout(p.lift); Object.assign(p, { f: null, held: false, own: false, carry: false, raised: false, fresh: false, you: 0, turn: undefined, play: undefined, none: false, trail: [] }); } HOST.now = to; B.take(s); },
+  // what you hear where you stand: a shop's own music inside it, the lane's outside, the park's behind the arch
+  hear(who, p, dt, inside, yaw = 0) { const x = p.x + AT[who][0], z = p.z + AT[who][1], O = HOST.organ && !inside ? HOST.organ(x, z, yaw) : [0, 0], [organ, pan] = O, o = inside ? 0 : 1, k = Math.min(1, Math.max(0, (z - 20) / 12)); music.mix({ boutique: who === 'boutique' ? Math.max(1 - o, .22 * Math.max(0, 1 - Math.hypot(x, z - 7) / 6)) : 0, toys: who === 'toys' ? Math.max(1 - o, .22 * Math.max(0, 1 - Math.hypot(x + 14, z - 7) / 6)) : 0, street: o * (1 - k) * .8, park: o * k * (1 - .75 * organ) * .8, waltz: organ }, dt, pan); }, music,
+  draw(scene, cam, dt = .016, closer = null) { if (HOST.drone) HOST.drone.run(scene, cam, dt, HOST.now); const back = closer ? closer.bend(cam, dt, R.xr.isPresenting) : null; { const e = cam.getWorldPosition(EYE0), z = e.z + AT[HOST.now][1], k = closer && closer.k && closer.o && !R.xr.isPresenting ? closer.k : 0, out = HOST.now === 'park' ? (HOST.under || 0) > .5 ? .15 : 1 : HOST.out(z); air.run(scene, e, dt, HOST.now, HOST.now === 'park' && HOST.under ? 0 : out); film.draw(scene, cam, dt, { out, close: k * k * (3 - 2 * k), focus: k ? e.distanceTo(closer.o.getWorldPosition(EYE1)) : 1, polish: HOST.now === 'park' ? 0 : (1 - out) * .9 }); } if (back) back(); }, film,
   start() { R.setAnimationLoop(t => HOST.shops[HOST.now].frame(t)); },
 };
 for (const i of [0, 1]) { const c = R.xr.getController(i); c.addEventListener('connected', e => { HOST.src[i] = e.data; }); c.addEventListener('disconnected', () => { HOST.src[i] = null; }); }
+const air = HOST.air = new Air(HOST);

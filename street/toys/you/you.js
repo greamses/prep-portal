@@ -1,6 +1,6 @@
 // You, on this street: a whole dressed person, seen through your own eyes or from outside. Every building uses this file.
 import * as THREE from 'three';
-import { POSE, bendy, walk, handAt, beat } from '../../boutique/pose.js';
+import { POSE, bendy, walk, legTo, handAt, beat } from '../../boutique/pose.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, round = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /* ---------- who ---------- */
@@ -29,6 +29,7 @@ async function person(who, lite) {
 // room(q, P): may the outside eye be at q while you stand at P?
 export async function become(who, { cam, scene, lite, room }) {
   const p = who.group ? who : await person(who, lite), { group, B } = p, vel = V(), M = { x: 0, z: 0, v: 0 }; group.rotation.order = 'YXZ'; if (group !== who.group) scene.add(group); let last = null, wink = 2, focus = null, two = null;
+  const hipH = B.hipY + .02; let foot = 0, count = 0; group.traverse(o => { const q = o.isMesh && o.geometry.attributes.position; if (q) for (let i = 0; i < q.count; i += 3) if (q.getX(i) > 0 && q.getY(i) > .02 && q.getY(i) < .14) { foot += q.getX(i); count++; } }); foot = count ? foot / count : .1;
   const you = { ...p, out: false, dist: 0, fy: 0, v: 0, w: 0, zoom: 1, px: 0, py: 0, vel, arm: (B.capY - B.Y(.47)) * .96,
     step(on, yaw) { you.out = on; you.zoom = 1; you.lens(); if (!on) you.fy = yaw; focus = null; you.dist = 0; },
     // you have weight: you turn as you set off, walk a curve, and take a step to stop. Returns how far the view drifts round behind you
@@ -59,6 +60,13 @@ export async function become(who, { cam, scene, lite, room }) {
       group.position.y = p.sole - walk(B, dt, f, s, reach); group.updateMatrixWorld(true); },
     // on a seat: hips where they are put, legs bent, hands on whatever there is to hold
     sit(at, q, dt, reach, curl, s, pitch) { const c = POSE.uCurl.value; for (const i of [0, 1]) c.setComponent(i, lerp(c.getComponent(i), curl[i], 1 - Math.exp(-dt * 9))); wink -= dt; if (wink < 0) wink = 2 + Math.random() * 3.5; POSE.uLid.value = wink < .16 ? Math.sin(wink / .16 * Math.PI) : 0; POSE.uHead.value.z = clamp(-pitch * .5, -.3, .3) * (you.out ? .3 : 1); walk(B, dt, 0, 0, reach, 1, { legs: [0, 0], bend: s.lean || 0, sit: s }); group.position.copy(at); group.quaternion.copy(q); group.updateMatrixWorld(true); last = null; },
+    // climbing: hips and feet are put somewhere, and the legs bend to suit
+    hipH, foot, stands: hipH + p.sole,
+    climb(m, dt, curl, pitch) { group.quaternion.copy(m.q); group.position.copy(V(0, -hipH, 0).applyQuaternion(m.q)).add(m.hip); group.updateMatrixWorld(true); const L = { hip: [], knee: [], line: [], foot: [] }, ank = B.Y(.047), az = (B.lz ? B.lz(ank) : 0) - .02; for (const i of [0, 1]) { const f = group.worldToLocal(m.feet[i].clone()), [a, n] = legTo(B, f.y + p.sole + ank - hipH, f.z + az); L.hip[i] = a; L.knee[i] = n; L.line[i] = i ? f.x + foot : foot - f.x; L.foot[i] = clamp(-(a + n), -.55, .75); }
+      const c = POSE.uCurl.value; for (const i of [0, 1]) c.setComponent(i, lerp(c.getComponent(i), m.hands[i] ? .9 : curl[i], 1 - Math.exp(-dt * 9))); POSE.uLid.value = 0; POSE.uHead.value.z = clamp(-pitch * .4, -.3, .3) - m.bend * .55; walk(B, dt, 0, 0, m.hands.map((h, i) => h ? group.worldToLocal(h.clone()) : curl[i] === 1 ? { loose: 1 } : null), 1, { legs: [0, 0], bend: m.bend, limbs: L }); last = null; },
+    // sitting, described the same way
+    seated(S, a, H) { const f = V(0, 0, 1).applyQuaternion(S.q), hip = V(0, .095, .01).applyQuaternion(S.q).add(S.p), T = hipH - B.Y(.285), K = B.Y(.285) - B.Y(.047), y = -T * Math.cos(a.hip) - K * Math.cos(a.knee - a.hip), z = T * Math.sin(a.hip) - K * Math.sin(a.knee - a.hip), az = (B.lz ? B.lz(B.Y(.047)) : 0) - .02, put = q => q.applyQuaternion(S.q).add(hip); return { hip, q: S.q.clone(), a: Math.atan2(f.x, f.z), bend: 0, feet: [1, -1].map(s => put(V(s * (foot + a.wide), y - p.sole - B.Y(.047), z - az))), hands: H.map(h => h.loose ? null : put(V(h.x, h.y - hipH, h.z))) }; },
+    get eyes() { const b = POSE.uBend.value, y = you.eye - hipH, z = .085; return group.localToWorld(V(0, hipH + y * Math.cos(b) - z * Math.sin(b), y * Math.sin(b) + z * Math.cos(b))); },
     lookOut(on) { POSE.uHead.value.w = on ? 0 : B.Y(.832); cam.layers[on ? 'enable' : 'disable'](8); cam.layers.enable(7); },
     handAt(i) { return group.localToWorld(handAt(B, i)); }, beat };
   return you;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { figureMesh, toneOf, skinOf } from './body.js';
 import { extras, standFor } from './extras.js';
 import { BUILDS } from './builds.js';
-import { ITEMS, SIZES, CHART, SHOE_SIZES, BODIES, FINISH, byId, isSmall } from './catalog.js';
+import { ITEMS, SIZES, CHART, CHART_K, SIZES_K, SHOE_SIZES, BODIES, FINISH, byId, isSmall } from './catalog.js';
 // headsets get lighter materials
 export const LITE = typeof navigator !== 'undefined' && /Oculus|Quest|Pico|Android|iPhone/i.test(navigator.userAgent || '');
 export const TAU = Math.PI * 2;
@@ -540,15 +540,15 @@ export const REF = makeBody(BODIES.mid);
 
 // how the garment's size compares with the body, in cm
 export function fitOf(item, size, m) {
-  const i = SIZES.indexOf(size); if (i < 0) return [];
+  const kid = item.who === 'kids', i = (kid ? SIZES_K : SIZES).indexOf(size); if (i < 0) return [];
   const zones = { top: ['chest', 'waist'], outer: ['chest', 'waist'], bottom: ['waist', 'hip'], dress: ['chest', 'waist', 'hip'] }[item.slot] || [];
-  return zones.map(z => [z, Math.round(CHART[z][i] - m[z])]);
+  return zones.map(z => [z, Math.round((kid ? CHART_K : CHART)[z][i] - m[z])]);
 }
 export function bestSize(item, m) {
-  if (item.slot === 'shoes') return '39'; if (isSmall(item.slot)) return 'One size';
-  return SIZES.find(s => fitOf(item, s, m).every(([, d]) => d >= -1)) || 'XL';
+  if (item.slot === 'shoes') return m.kid ? '33' : '39'; if (isSmall(item.slot)) return 'One size';
+  return (item.who === 'kids' ? SIZES_K : SIZES).find(s => fitOf(item, s, m).every(([, d]) => d >= -1)) || (item.who === 'kids' ? '10-11' : 'XL');
 }
-export const sizesOf = item => item.slot === 'shoes' ? SHOE_SIZES : isSmall(item.slot) ? ['One size'] : SIZES;
+export const sizesOf = item => item.slot === 'shoes' ? SHOE_SIZES : isSmall(item.slot) ? ['One size'] : item.who === 'kids' ? SIZES_K : SIZES;
 
 export function buildGarment(item, ci, size, B, o = {}) {
   const G = new THREE.Group(), fit = size ? fitOf(item, size, B.m) : [];
@@ -565,7 +565,7 @@ function onShoulders(G, B, thick, close, knit, loose) { const hug = B.man && kni
   // below the biceps the arm is a plain taper, so the cloth is laid round its axis, clear of the hand
   const limb = (x, y, z, q, n) => { const k = smooth(B.Y(.65), B.Y(.69), y), a = k > 0 ? upper(x, y, z, q, n) : null; if (k === 1) return a; const c = Math.sign(x) * B.ax(y), dx = x - c, dz = z - B.az(y), r = Math.hypot(dx, dz) || 1e-4, d = r - B.ar(y); if (a === null) { n.set(dx / r, 0, dz / r); return d; } n.set(lerp(dx / r, n.x, k), n.y * k, lerp(dz / r, n.z, k)).normalize(); return lerp(d, a, k); };
   // a man's chest under jersey: two broad muscles, full above and tucked in below
-  const pec = (x, y) => { const v = (y - B.Y(.735)) / B.H; return .0125 * Math.exp(-(((Math.abs(x) - B.H * .043) / (B.H * .036)) ** 4)) * smooth(-.034, -.008, v) * (1 - smooth(.012, .062, v)); };
+  const pec = (x, y) => { if (B.m.kid) return 0; const v = (y - B.Y(.735)) / B.H; return .0125 * Math.exp(-(((Math.abs(x) - B.H * .043) / (B.H * .036)) ** 4)) * smooth(-.034, -.008, v) * (1 - smooth(.012, .062, v)); };
   G.traverse(o => { if (!o.isMesh) return; const { position: P, normal: N, aArm: A } = o.geometry.attributes; let low = 9; if (A) for (let i = 0; i < P.count; i++) if (A.getX(i)) low = Math.min(low, P.getY(i)); const long = low < B.Y(.6) || hug; // a sleeve that covers the arm lies along it to the wrist
     for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), arm = A ? A.getX(i) : 0, w = arm ? long ? 1 : smooth(B.Y(.66), B.Y(.735), y) : smooth(y0, y1, y); if (w <= 0) continue;
       const d = (arm ? limb : body)(x, y, z, q, n); if (d === null || d < -.045) continue; const up = Math.max(0, n.y), E = lerp(.0095, .0055, up) + (hug && !arm ? .011 * smooth(B.Y(.66), B.Y(.61), y) + .011 * smooth(B.Y(.61), B.Y(.565), y) : 0) + thick + (arm ? .0026 - (knit ? .0055 : .003) * (1 - smooth(B.Y(.69), B.Y(.75), y)) : 0), soft = arm ? lerp(knit ? .1 : thick > .01 ? .6 : .22, .16, smooth(B.Y(.66), B.Y(.735), y)) : Math.max(lerp(hug ? .2 : close ? .26 : .5, .16, smooth(B.Y(.7), B.Y(.77), y)), thick > .01 ? .45 : 0, .5 * smooth(B.nY(.83), B.nY(.845), y)), t = (d < E ? E : E + Math.min(d - E, .05) * soft) + (hug && !arm && n.z > 0 ? pec(x, y) * smooth(0, .4, n.z) : 0), k = w * smooth(-.045, -.03, d);

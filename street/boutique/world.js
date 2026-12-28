@@ -7,6 +7,7 @@ import { plants } from './plants.js';
 
 export const ROOM = { x: 5.5, z: 7, h: 3.4 };
 export const RAIL = { y: 1.74, off: .44, bays: 9, step: 1.0, z0: 5.25 }; // rails along both side walls
+export const KIDRAIL = { x: 2.95, z0: -1.55, z1: .35, y: 1.24 }; // the children's rail stands on the floor, low enough for them
 export const COUNTER = { x: [2.05, 2.75], z: [3.0, 4.8], y: .98 };
 export const PLINTH = { x: 2.05, z: -2.5, y: .16 };
 export const MIRROR = { x: 0, z: -6.93, w: 1.5, h: 2.25 };

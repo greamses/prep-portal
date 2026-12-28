@@ -6,6 +6,8 @@ export const SHOP = { name: 'Tamarind Row', currency: '$', delivery: 12, freeOve
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL'];
 // Body measurements in cm that each size is cut for.
 export const CHART = { chest: [82, 87, 92, 99, 107], waist: [64, 69, 74, 81, 89], hip: [90, 95, 100, 107, 115] };
+// children's sizes go by age
+export const SIZES_K = ['6-7', '8-9', '10-11'], CHART_K = { chest: [64, 70, 76], waist: [54, 58, 62], hip: [68, 75, 79] };
 export const SHOE_SIZES = ['36', '37', '38', '39', '40', '41', '42', '43', '44'];
 
 export const SLOTS = { top: 'Tops', outer: 'Coats and jackets', bottom: 'Trousers and skirts', dress: 'Dresses', shoes: 'Shoes', bag: 'Bags', hat: 'Hats and caps', glasses: 'Glasses', neck: 'Necklaces', ears: 'Earrings', belt: 'Belts', wrist: 'Watches' };
@@ -51,6 +53,20 @@ export const ITEMS = [
     cols: [['Red floral', '#a81f2b', '#f7d9cf', '#f0b23c'], ['Navy floral', '#202a55', '#f3d3dc', '#7fa6d8'], ['Cream floral', '#f1e6d0', '#c2473f', '#4c6b9e']] },
   { id: 'gown', who: 'women', slot: 'dress', cut: 'gown', f: 'satin', name: 'Evening gown', price: 420, about: 'Strapless duchess satin with a boned bodice and a full floor-length skirt.',
     cols: [['Garnet', '#8d1128'], ['Midnight', '#1b2352'], ['Gold', '#c89a45']] },
+
+  // the children's rail: cut to children's own measurements (see CHART_K)
+  { id: 'ktee', who: 'kids', slot: 'top', cut: 'tee', f: 'plain', name: 'Play tee', price: 18, about: 'Soft jersey that survives the playground.',
+    cols: [['Sunshine', '#f2b92f'], ['Sky', '#5aa9dc'], ['Coral', '#ee6a58']] },
+  { id: 'kstripe', who: 'kids', slot: 'top', cut: 'longtee', f: 'stripe', name: 'Stripy top', price: 22, about: 'Long sleeves for cool mornings.',
+    cols: [['Green stripe', '#f6f1e2', '#2f9d6b'], ['Pink stripe', '#fbf0ee', '#e0578c'], ['Blue stripe', '#f3efe6', '#2f6fc0']] },
+  { id: 'kdenim', who: 'kids', slot: 'outer', cut: 'trucker', f: 'denim', name: 'Little denim jacket', price: 46, about: 'Like the grown-up one, only softer.',
+    cols: [['Mid blue', '#5b84b4'], ['Rose', '#d98a94']] },
+  { id: 'kjean', who: 'kids', slot: 'bottom', cut: 'jean', f: 'denim', name: 'Comfy jean', price: 32, about: 'Stretch denim with room to climb.',
+    cols: [['Blue', '#3f639a'], ['Light wash', '#8fb0d2'], ['Mustard', '#c8912e']] },
+  { id: 'kskirt', who: 'kids', slot: 'bottom', cut: 'pleat', f: 'plain', name: 'Twirly skirt', price: 28, about: 'Pleats that fly out when you spin.',
+    cols: [['Berry', '#b3346a'], ['Teal', '#1f9490']] },
+  { id: 'kdress', who: 'kids', slot: 'dress', cut: 'aline', f: 'wax', name: 'Party wax dress', price: 48, about: 'Bright printed cotton with a full skirt.',
+    cols: [['Marigold', '#f0a724', '#2657b5', '#d6402c'], ['Pink', '#e2588f', '#fbe39a', '#3a7fc0']] },
 
   { id: 'sneak', slot: 'shoes', cut: 'sneaker', f: 'leather', name: 'Court sneaker', price: 95, about: 'Smooth leather on a cupped rubber sole.',
     cols: [['White', '#f3f2ee'], ['Black', '#27262b'], ['Tomato', '#c93a26']] },
@@ -116,6 +132,8 @@ export const LOOKS = {
   centreC: { name: 'Left Bank', body: 'slim', skin: 2, wear: [['breton', 0], ['pleat', 0], ['sneak', 0], ['beret', 0]] },
   her: { name: 'Dressing room, women', body: 'mid', skin: 0, wear: [['slip', 1]] },
   him: { name: 'Dressing room, men', body: 'broad', skin: 3, wear: [['shirt', 1], ['jean', 0]] },
+  kidA: { name: 'Playground', body: 'boy', skin: 3, wear: [['ktee', 1], ['kjean', 2], ['hightop', 1], ['cap', 1]] },
+  kidB: { name: 'Birthday', body: 'girl', skin: 4, wear: [['kdress', 0], ['sneak', 0]] },
   start: { name: 'Your look', body: 'mid', skin: 0, wear: [['shirt', 0], ['wide', 1], ['loafer', 0], ['tote', 0]] },
 };
 
@@ -124,6 +142,8 @@ export const BODIES = {
   mid: { label: 'Mid', build: 'mid', height: 172, chest: 92, waist: 63, hip: 107, bust: 1 },
   curvy: { label: 'Curvy', build: 'curvy', height: 170, chest: 94, waist: 65, hip: 112, bust: 1 },
   broad: { label: 'Broad', build: 'broad', height: 185, chest: 94, waist: 76, hip: 98, bust: 0 },
+  girl: { label: 'Girl', build: 'girl', height: 136, chest: 63, waist: 53, hip: 77, bust: 0, kid: true },
+  boy: { label: 'Boy', build: 'boy', height: 142, chest: 75, waist: 61, hip: 73, bust: 0, kid: true },
 };
 export const SKINS = ['#e2bfab', '#d8b097', '#bf9478', '#93684f', '#5f4236', '#46312a'];
 // what the mannequins are lacquered in
