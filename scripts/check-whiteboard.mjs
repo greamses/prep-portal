@@ -77,6 +77,27 @@ t("every form of a built model is a model the 3D graph can draw", () => {
     assert.ok(doc.view.size > 0.5 && doc.view.size < 80, form);
   }
 });
+t("a beat left open does not swallow the lesson, however the stream is cut up", () => {
+  const text = [
+    '{"say":"One.","do":[{"op":"build","id":"m1","title":"A","parts":[{"form":"ball","at":[0,0,0]}]}', // "]}" forgotten
+    '{"say":"A brace { and a \\"quote\\" in it.","do":[]}',
+    '{"say":"Three.","do":[{"op":"write","id":"w1","text":"x"}]}',
+    '{"say":"Four.","do":[{"op":"build","id":"m2","parts":[{"form":"ball"}',
+    '{"end":true}',
+  ].join("\n");
+  for (let size = 1; size < 40; size++) {
+    const s = createScanner(), beats = [];
+    for (let i = 0; i < text.length; i += size) beats.push(...s.push(text.slice(i, i + size)));
+    beats.push(...s.end());
+    assert.deepEqual(beats.map((b) => b.say || "end"), ["One.", 'A brace { and a "quote" in it.', "Three.", "Four.", "end"], `pieces of ${size}`);
+    assert.equal(beats[0].do[0].parts.length, 1);
+    assert.equal(beats[3].do[0].parts.length, 1);
+  }
+  const last = createScanner(), out = [...last.push('{"say":"Only.","do":[{"op":"write","id":"w1","text":"x"}]'), ...last.end()];
+  assert.equal(out[0].say, "Only.");
+  const pretty = createScanner(), all = [...pretty.push('{"beats":[\n{"say":"a","do":[]},\n{"say":"b","do":[]}\n]}'), ...pretty.end()];
+  assert.deepEqual(all.map((b) => b.say), ["a", "b"]);
+});
 t("a rod keeps its width whichever way it runs", () => {
   for (const to of [[2, 0, 0], [0, 2, 0], [0, -2, 0], [0, 0, 2], [1, 1, 1]]) {
     const { eq } = buildModel(cleanParts([{ form: "rod", from: [0, 0, 0], to, thick: 0.4 }])).nodes.find((x) => x.id === "p0");

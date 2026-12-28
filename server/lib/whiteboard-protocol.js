@@ -49,6 +49,23 @@ function tryParse(text) {
 
 const SENTENCE = /[^.!?]+[.!?]+["')\]]*\s*/g;
 
+/* A model that nests deep (the parts of a 3D build) sometimes forgets the last "]}"
+   of a beat. The next beat then looks as if it were inside this one, and the whole
+   rest of the lesson would be waited for in vain. So: a line that starts a new beat
+   while the last one is still open closes it. */
+const NEW_BEAT = /^\{\s*"(?:say|ask|end|do|suggest)"\s*:/, MAYBE = 24; // characters needed to tell
+function closed(text) {
+  const open = [];
+  let inStr = false, esc = false;
+  for (const ch of text) {
+    if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; }
+    else if (ch === '"') inStr = true;
+    else if (ch === "{" || ch === "[") open.push(ch === "{" ? "}" : "]");
+    else if (ch === "}" || ch === "]") { if (open.pop() !== ch) return null; }
+  }
+  return inStr ? null : text.trimEnd().replace(/,$/, "") + open.reverse().join("");
+}
+
 function createScanner({ maxBeats = MAX_BEATS, proseAfter = PROSE_AFTER, noAsk = false } = {}) {
   let buf = "";          // text not yet consumed
   let pos = 0;           // scan position in buf
@@ -71,7 +88,18 @@ function createScanner({ maxBeats = MAX_BEATS, proseAfter = PROSE_AFTER, noAsk =
     if (beat.ask || beat.end || emitted >= maxBeats) stopped = true;
   }
 
-  function scan(out) {
+  function take(out, text) {
+    const raw = text ? tryParse(text) : undefined;
+    if (raw === undefined) { stats.dropped++; return; }
+    found++;
+    if (raw && Array.isArray(raw.beats)) raw.beats.forEach((b) => emit(out, shape(b)));
+    else {
+      const b = shape(raw);
+      if (b) emit(out, b); else stats.dropped++;
+    }
+  }
+
+  function scan(out, final) {
     while (pos < buf.length && !stopped) {
       const ch = buf[pos];
       if (start < 0) {
@@ -85,20 +113,16 @@ function createScanner({ maxBeats = MAX_BEATS, proseAfter = PROSE_AFTER, noAsk =
         else if (ch === "\\") esc = true;
         else if (ch === '"') inStr = false;
       } else if (ch === '"') inStr = true;
-      else if (ch === "{") depth++;
+      else if (ch === "{" && /\n\s*$/.test(buf.slice(Math.max(start, pos - 12), pos)) && !/^\{\s*"beats"/.test(buf.slice(start, start + 20))) {
+        const next = buf.slice(pos, pos + MAYBE);
+        if (next.length < MAYBE && !final && !NEW_BEAT.test(next)) break; // not enough of it yet
+        if (NEW_BEAT.test(next)) { take(out, closed(buf.slice(start, pos))); start = -1; continue; } // read again, as a beat of its own
+        depth++;
+      } else if (ch === "{") depth++;
       else if (ch === "}") {
         depth--;
         if (depth === 0) {
-          const raw = tryParse(buf.slice(start, pos + 1));
-          if (raw === undefined) stats.dropped++;
-          else {
-            found++;
-            if (raw && Array.isArray(raw.beats)) raw.beats.forEach((b) => emit(out, shape(b)));
-            else {
-              const b = shape(raw);
-              if (b) emit(out, b); else stats.dropped++;
-            }
-          }
+          take(out, buf.slice(start, pos + 1));
           start = -1;
         }
       }
@@ -143,6 +167,8 @@ function createScanner({ maxBeats = MAX_BEATS, proseAfter = PROSE_AFTER, noAsk =
       const out = [];
       if (stopped) return out;
       if (prose) { proseOut(out, true); return out; }
+      scan(out, true);
+      if (start >= 0 && !stopped) { take(out, closed(buf.slice(start))); start = -1; } // the last beat, left open
       if (!emitted && rawAll.trim()) {
         /* nothing readable at all: say it as prose */
         prose = stats.prose = true;
