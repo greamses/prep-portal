@@ -1,0 +1,94 @@
+// Everything the shop sells. Edit names, prices, colours and text here.
+// who: 'women' or 'men'; leave it out for things anyone can wear.
+// cut: which pattern in garments.js draws it. f: fabric (see FABRICS in garments.js).
+export const SHOP = { name: 'Tamarind Row', currency: '$', delivery: 12, freeOver: 250 };
+
+export const SIZES = ['XS', 'S', 'M', 'L', 'XL'];
+// Body measurements in cm that each size is cut for.
+export const CHART = { chest: [82, 87, 92, 99, 107], waist: [64, 69, 74, 81, 89], hip: [90, 95, 100, 107, 115] };
+export const SHOE_SIZES = ['36', '37', '38', '39', '40', '41', '42', '43', '44'];
+
+export const SLOTS = { top: 'Tops', outer: 'Coats and jackets', bottom: 'Trousers and skirts', dress: 'Dresses', shoes: 'Shoes', bag: 'Bags', hat: 'Hats' };
+
+export const ITEMS = [
+  { id: 'tee', slot: 'top', cut: 'tee', f: 'plain', name: 'Crew tee', price: 38, about: 'Heavy organic cotton, cut straight with a close neck rib.',
+    cols: [['White', '#f4f1ec'], ['Ink', '#22242c'], ['Tomato', '#c93a26']] },
+  { id: 'breton', slot: 'top', cut: 'longtee', f: 'stripe', name: 'Breton top', price: 58, about: 'Long-sleeved cotton jersey with a wide, boat-like neck.',
+    cols: [['Navy stripe', '#f3efe6', '#22315e'], ['Red stripe', '#f3efe6', '#b32a24'], ['Black stripe', '#f3efe6', '#1c1c1f']] },
+  { id: 'shirt', who: 'men', slot: 'top', cut: 'shirt', f: 'plain', name: 'Poplin shirt', price: 84, about: 'Crisp cotton poplin with a proper collar and a loose body.',
+    cols: [['Sky', '#a9c6e6'], ['White', '#f6f6f4'], ['Rose', '#e5a3ab']] },
+  { id: 'cami', who: 'women', slot: 'top', cut: 'cami', f: 'satin', name: 'Silk camisole', price: 76, about: 'Washed silk on fine straps. Sits well under a blazer.',
+    cols: [['Champagne', '#e2c39b'], ['Wine', '#6d1631'], ['Black', '#1d1c20']] },
+  { id: 'roll', who: 'men', slot: 'top', cut: 'rollneck', f: 'rib', name: 'Ribbed roll neck', price: 118, about: 'Merino rib, close to the body, long in the sleeve.',
+    cols: [['Mustard', '#cf9427'], ['Oat', '#d9cbb4'], ['Black', '#232226']] },
+
+  { id: 'blazer', slot: 'outer', cut: 'blazer', f: 'twill', name: 'One-button blazer', price: 240, about: 'Wool twill with a soft shoulder and flap pockets.',
+    cols: [['Black', '#26252b'], ['Cobalt', '#2445a8'], ['Fuchsia', '#c22a6b']] },
+  { id: 'check', who: 'men', slot: 'outer', cut: 'longcoat', f: 'check', name: 'Checked wool coat', price: 390, about: 'Double-faced wool to the knee, worn open.',
+    cols: [['Camel check', '#b98a55', '#5b3a22'], ['Grey check', '#8f9096', '#3a3b42'], ['Plum check', '#7d3a56', '#2f1524']] },
+  { id: 'trench', slot: 'outer', cut: 'trench', f: 'twill', name: 'Belted trench', price: 320, about: 'Cotton gabardine, tied at the waist, with a storm collar.',
+    cols: [['Stone', '#c9b48e'], ['Navy', '#28304a'], ['Brick', '#a14a30']] },
+  { id: 'denimj', slot: 'outer', cut: 'trucker', f: 'denim', name: 'Denim jacket', price: 145, about: 'Rigid 13 oz denim, boxy, with two chest pockets.',
+    cols: [['Mid blue', '#4d74a3'], ['Indigo', '#26375e'], ['Ecru', '#e4dac6']] },
+
+  { id: 'jean', slot: 'bottom', cut: 'jean', f: 'denim', name: 'Straight jean', price: 110, about: 'High rise and a straight leg that skims the ankle.',
+    cols: [['Indigo', '#2b3d66'], ['Light wash', '#86a5c8'], ['Black', '#26262b']] },
+  { id: 'wide', slot: 'bottom', cut: 'wide', f: 'plain', name: 'Wide-leg trouser', price: 130, about: 'Fluid crepe that falls from the hip to the floor.',
+    cols: [['Ivory', '#ece4d4'], ['Tomato', '#c93a26'], ['Black', '#222126']] },
+  { id: 'tailored', slot: 'bottom', cut: 'tailored', f: 'twill', name: 'Tailored trouser', price: 125, about: 'Tapered wool with a pressed crease. Pairs with the blazer.',
+    cols: [['Black', '#26252b'], ['Cobalt', '#2445a8'], ['Fuchsia', '#c22a6b']] },
+  { id: 'pleat', who: 'women', slot: 'bottom', cut: 'pleat', f: 'satin', name: 'Pleated midi skirt', price: 115, about: 'Knife pleats in heavy satin that swing as you walk.',
+    cols: [['Copper', '#b8673a'], ['Lilac', '#ab94cf'], ['Midnight', '#23294d']] },
+  { id: 'mini', who: 'women', slot: 'bottom', cut: 'mini', f: 'leather', name: 'Leather mini', price: 160, about: 'Soft lambskin in a short A-line.',
+    cols: [['Black', '#1f1d20'], ['Oxblood', '#5f1722'], ['Tan', '#a9683a']] },
+
+  { id: 'slip', who: 'women', slot: 'dress', cut: 'slip', f: 'satin', name: 'Bias slip dress', price: 168, about: 'Satin cut on the bias, so it follows the body and moves.',
+    cols: [['Rose', '#d98a94'], ['Emerald', '#0f6b52'], ['Black', '#1d1c20']] },
+  { id: 'wax', who: 'women', slot: 'dress', cut: 'aline', f: 'wax', name: 'Wax print dress', price: 185, about: 'Bold printed cotton with a fitted waist and a full skirt.',
+    cols: [['Marigold', '#e79a1c', '#1c3f8f', '#c22f22'], ['Teal', '#127f86', '#f2b632', '#5d1433'], ['Coral', '#e2583e', '#fae3b4', '#1d2550']] },
+  { id: 'wrap', who: 'women', slot: 'dress', cut: 'wrap', f: 'floral', name: 'Floral wrap dress', price: 175, about: 'Light viscose crepe with short sleeves and a waist tie.',
+    cols: [['Red floral', '#a81f2b', '#f7d9cf', '#f0b23c'], ['Navy floral', '#202a55', '#f3d3dc', '#7fa6d8'], ['Cream floral', '#f1e6d0', '#c2473f', '#4c6b9e']] },
+  { id: 'gown', who: 'women', slot: 'dress', cut: 'gown', f: 'satin', name: 'Evening gown', price: 420, about: 'Strapless duchess satin with a boned bodice and a full floor-length skirt.',
+    cols: [['Garnet', '#8d1128'], ['Midnight', '#1b2352'], ['Gold', '#c89a45']] },
+
+  { id: 'sneak', slot: 'shoes', cut: 'sneaker', f: 'leather', name: 'Court sneaker', price: 95, about: 'Smooth leather on a cupped rubber sole.',
+    cols: [['White', '#f3f2ee'], ['Black', '#27262b'], ['Tomato', '#c93a26']] },
+  { id: 'loafer', who: 'men', slot: 'shoes', cut: 'loafer', f: 'leather', name: 'Penny loafer', price: 150, about: 'Polished calf with a hand-sewn apron.',
+    cols: [['Oxblood', '#5b1620'], ['Black', '#1e1c1f'], ['Tan', '#a7683a']] },
+  { id: 'pump', who: 'women', slot: 'shoes', cut: 'pump', f: 'leather', name: 'Block-heel pump', price: 165, about: 'A 7 cm heel that you can stand in all evening.',
+    cols: [['Red', '#b51f27'], ['Black', '#1c1b1e'], ['Nude', '#d3a78c']] },
+  { id: 'boot', slot: 'shoes', cut: 'boot', f: 'leather', name: 'Ankle boot', price: 190, about: 'Sleek leather with a 4 cm stacked heel.',
+    cols: [['Black', '#1f1d20'], ['Cognac', '#8e4a22'], ['Bone', '#ddd3c2']] },
+
+  { id: 'tote', slot: 'bag', cut: 'tote', f: 'leather', name: 'Market tote', price: 130, about: 'Unlined leather, big enough for a laptop and a loaf.',
+    cols: [['Tan', '#ab6a38'], ['Black', '#222024'], ['Cobalt', '#2445a8']] },
+  { id: 'cross', who: 'women', slot: 'bag', cut: 'cross', f: 'leather', name: 'Crossbody bag', price: 175, about: 'A small flap bag with a brass clasp and a long strap.',
+    cols: [['Tomato', '#c02f20'], ['Black', '#1f1d21'], ['Lilac', '#ab94cf']] },
+  { id: 'brim', slot: 'hat', cut: 'brim', f: 'felt', name: 'Wide-brim hat', price: 78, about: 'Wool felt with a pinched crown and a grosgrain band.',
+    cols: [['Black', '#232125'], ['Camel', '#b98a55'], ['Wine', '#651a33']] },
+  { id: 'beret', slot: 'hat', cut: 'beret', f: 'felt', name: 'Wool beret', price: 45, about: 'Boiled wool. Tilt it whichever way you like.',
+    cols: [['Red', '#b8262a'], ['Black', '#232125'], ['Oat', '#d6c7ad']] },
+];
+export const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
+
+// [item, colour index] sets worn by the mannequins around the shop.
+export const LOOKS = {
+  windowL: { name: 'Fuchsia suit', body: 'mid', skin: 3, wear: [['cami', 0], ['blazer', 2], ['tailored', 2], ['pump', 1]] },
+  windowR: { name: 'Marigold day', body: 'curvy', skin: 4, wear: [['wax', 0], ['pump', 0], ['cross', 1]] },
+  centreA: { name: 'Gallery evening', body: 'mid', skin: 1, wear: [['gown', 0], ['pump', 1]] },
+  centreB: { name: 'Sunday coat', body: 'broad', skin: 4, wear: [['roll', 2], ['check', 0], ['jean', 0], ['boot', 1]] },
+  centreC: { name: 'Left Bank', body: 'slim', skin: 2, wear: [['breton', 0], ['pleat', 0], ['sneak', 0], ['beret', 0]] },
+  her: { name: 'Dressing room, women', body: 'mid', skin: 0, wear: [['slip', 1]] },
+  him: { name: 'Dressing room, men', body: 'broad', skin: 3, wear: [['shirt', 1], ['jean', 0]] },
+  start: { name: 'Your look', body: 'mid', skin: 0, wear: [['shirt', 0], ['wide', 1], ['loafer', 0], ['tote', 0]] },
+};
+
+export const BODIES = {
+  slim: { label: 'Slim', build: 'slim', height: 173, chest: 90, waist: 60, hip: 96, bust: 1 },
+  mid: { label: 'Mid', build: 'mid', height: 172, chest: 92, waist: 63, hip: 107, bust: 1 },
+  curvy: { label: 'Curvy', build: 'curvy', height: 170, chest: 94, waist: 65, hip: 112, bust: 1 },
+  broad: { label: 'Broad', build: 'broad', height: 185, chest: 94, waist: 76, hip: 98, bust: 0 },
+};
+export const SKINS = ['#e2bfab', '#d8b097', '#bf9478', '#93684f', '#5f4236', '#46312a'];
+// what the mannequins are lacquered in
+export const FINISH = ['#ece6dc', '#d6c9b7', '#b7aa9b', '#8b7d71', '#3b3836', '#211f1f'];
