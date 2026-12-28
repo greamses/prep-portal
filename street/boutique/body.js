@@ -103,11 +103,26 @@ function weld(N, src) { const S = new Float32Array(src.length * 3); src.forEach(
 // distance from a point to the body and the way out, both smoothed over a couple of centimetres
 const skins = {};
 export function skinOf(B, sleeve) { // sleeves feel only the arm, and the rest only the trunk, until both meet at the shoulder
-  if (!frameOf(B.m)) return null; const key = [B.m.build, B.m.height, B.spread, sleeve].join(), { arm } = people[B.m.build]; if (skins[key]) return skins[key];
-  const F = shaped({ ...B, m: { ...B.m, person: undefined } }, 0), C = .03, map = new Map(), id = (a, b, c) => (a + 64) * 65536 + (b + 8) * 256 + c + 64; for (let i = 0; i < F.P.length; i += 3) { const y = F.P[i + 1]; if (y < B.Y(sleeve ? .53 : .48) || y > B.Y(.9) || (sleeve ? arm[i / 3] < .5 && y < B.Y(.745) : arm[i / 3] > .35 && y < B.Y(.765))) continue; const k = id(Math.floor(F.P[i] / C), Math.floor(y / C), Math.floor(F.P[i + 2] / C)); (map.get(k) || map.set(k, []).get(k)).push(i); }
+  if (!frameOf(B.m)) return null; const real = sleeve === 'real', key = [B.m.build, B.m.height, B.spread, sleeve, real && B.m.person].join(); if (skins[key]) return skins[key]; const { arm } = real ? frameOf(B.m) : people[B.m.build]; if (real) sleeve = 0;
+  const F = shaped(real ? B : { ...B, m: { ...B.m, person: undefined } }, 0), C = .03, map = new Map(), id = (a, b, c) => (a + 64) * 65536 + (b + 8) * 256 + c + 64; for (let i = 0; i < F.P.length; i += 3) { const y = F.P[i + 1]; if (y < B.Y(sleeve ? .53 : .48) || y > B.Y(.9) || (sleeve ? arm[i / 3] < .5 && y < B.Y(.745) : arm[i / 3] > .35 && y < B.Y(.765))) continue; const k = id(Math.floor(F.P[i] / C), Math.floor(y / C), Math.floor(F.P[i + 2] / C)); (map.get(k) || map.set(k, []).get(k)).push(i); }
   return skins[key] = (x, y, z, q, n) => { let near = 1e9, X = Math.floor(x / C), Y = Math.floor(y / C), Z = Math.floor(z / C); const L = []; for (const R of [1, 2]) { L.length = 0; near = 1e9; for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) for (let c = -R; c <= R; c++) { const l = map.get(id(X + a, Y + b, Z + c)); if (l) for (const i of l) { const d = (F.P[i] - x) ** 2 + (F.P[i + 1] - y) ** 2 + (F.P[i + 2] - z) ** 2; near = Math.min(near, d); L.push(i, d); } } if (near < (C * R) ** 2) break; }
-    if (!L.length) return null; const s = 2 * (.011 + Math.sqrt(near) * .35) ** 2; let W = 0; q.set(0, 0, 0); n.set(0, 0, 0); for (let j = 0; j < L.length; j += 2) { const i = L[j], w = Math.exp(-(L[j + 1] - near) / s); W += w; q.x += w * F.P[i]; q.y += w * F.P[i + 1]; q.z += w * F.P[i + 2]; n.x += w * F.N[i]; n.y += w * F.N[i + 1]; n.z += w * F.N[i + 2]; }
+    if (!L.length) return null; const s = real ? 2 * (.0045 + Math.sqrt(near) * .12) ** 2 : 2 * (.011 + Math.sqrt(near) * .35) ** 2; let W = 0; q.set(0, 0, 0); n.set(0, 0, 0); for (let j = 0; j < L.length; j += 2) { const i = L[j], w = Math.exp(-(L[j + 1] - near) / s); W += w; q.x += w * F.P[i]; q.y += w * F.P[i + 1]; q.z += w * F.P[i + 2]; n.x += w * F.N[i]; n.y += w * F.N[i + 1]; n.z += w * F.N[i + 2]; }
     if (n.lengthSq() < 1e-4 * W * W) return null; q.divideScalar(W); n.normalize(); return (x - q.x) * n.x + (y - q.y) * n.y + (z - q.z) * n.z; };
+}
+// how high the crown is, hair and all, in every direction from ear to ear at depth z: what a hairband lies on
+const crowns = {};
+export function crownOf(B, z) {
+  const key = [B.m.person, B.m.build, B.m.height].join(); if (crowns[key]) return crowns[key]; if (!frameOf(B.m)) return { y: B.Y(.925), r: () => .1 }; const F = shaped({ ...B, spread: B.spread }, 0), y = B.Y(.925), K = 36, R = new Float32Array(K + 1), H = B.H, hair = humans[B.m.person] && humans[B.m.person].parts.hair, put = (a, b, c) => { if (Math.abs(c - z) > .02 || b < y - .02) return; const t = Math.atan2(a, b - y), i = Math.round((t / 1.75 + 1) / 2 * K); if (i >= 0 && i <= K) R[i] = Math.max(R[i], hyp(a, b - y)); };
+  for (let i = 0; i < F.P.length; i += 3) put(F.P[i], F.P[i + 1], F.P[i + 2]); if (hair) for (let i = 0; i < hair.n; i++) put(hair.P[i * 3] * H, hair.P[i * 3 + 1] * H, (hair.P[i * 3 + 2] - .025) * H);
+  for (let i = 0; i <= K; i++) if (!R[i]) { let a = i, c = i; while (a > 0 && !R[a]) a--; while (c < K && !R[c]) c++; R[i] = R[a] && R[c] ? (R[a] + R[c]) / 2 : R[a] || R[c] || .08; } for (let n = 0; n < 4; n++) { const S = R.slice(); for (let i = 1; i < K; i++) R[i] = (S[i - 1] + S[i] * 2 + S[i + 1]) / 4; for (let i = 0; i <= K / 2; i++) R[i] = R[K - i] = Math.max(R[i], R[K - i]); }
+  return crowns[key] = { y, r: a => { const p = clamp((a / 1.75 + 1) / 2) * K, i = Math.min(K - 1, p | 0); return R[i] + (R[i + 1] - R[i]) * (p - i); } };
+}
+// the round of a wrist or an ankle at height y, measured on the figure itself: centre and half-widths
+const rounds = {};
+export function roundOf(B, y, arm) {
+  const key = [B.m.person, B.m.build, B.m.height, B.spread, y.toFixed(3), arm].join(); if (rounds[key]) return rounds[key]; if (!frameOf(B.m)) return arm ? { x: B.ax(y), z: B.az(y), rx: B.ar(y), rz: B.ar(y) } : { x: B.lx(y), z: B.lz(y), rx: B.lr(y), rz: B.lr(y) }; const F = shaped(B, 0), A = frameOf(B.m).arm; let h = .008, a, b, c, d, n;
+  do { a = c = 9; b = d = -9; n = 0; for (let i = 0; i < F.P.length; i += 3) if (F.P[i] > 0 && Math.abs(F.P[i + 1] - y) < h && (A[i / 3] > .5) === !!arm) { a = Math.min(a, F.P[i]); b = Math.max(b, F.P[i]); c = Math.min(c, F.P[i + 2]); d = Math.max(d, F.P[i + 2]); n++; } h *= 1.5; } while (n < 8 && h < .1);
+  return rounds[key] = { x: (a + b) / 2, z: (c + d) / 2, rx: (b - a) / 2, rz: (d - c) / 2 };
 }
 const mats = {};
 // one satin lacquer for the whole figure
@@ -117,13 +132,13 @@ function face(G, Q, B, hat) { // eyes, lashes, brows and hair
   for (const k of ['eye', 'lash', 'brow', 'hair']) { const q = Q.parts[k], g = new THREE.BufferGeometry(), P = new Float32Array(q.n * 3), H = B.H; for (let i = 0; i < q.n; i++) { let x = q.P[i * 3] * H, y = q.P[i * 3 + 1] * H, z = (q.P[i * 3 + 2] - .025) * H; if (hat && k === 'hair') { const t = smooth(.945, .965, y / H), c = B.cz(.88 * H); x = lerp(x, x * .86, t); z = lerp(z, c + (z - c) * .86, t); y = Math.min(y, lerp(y, .985 * H, t)); } P.set([x, y, z], i * 3); }
     g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.BufferAttribute(q.uv, 2)); g.setAttribute('aLid', new THREE.BufferAttribute(q.lid, 3)); g.setAttribute('aArm', new THREE.BufferAttribute(new Float32Array(q.n), 1)); g.setIndex(new THREE.BufferAttribute(q.T, 1)); g.computeVertexNormals(); const o = new THREE.Mesh(g, Q.mat[k === 'lash' || k === 'brow' ? 'fine' : k]); o.renderOrder = k === 'hair' ? 2 : 1; o.userData.head = true; G.add(o); } }
 export const toneOf = m => humans[m.person] && humans[m.person].tone;
-export function figureMesh(B, { skin, style, bare, hidden, hat }) {
+export function figureMesh(B, { skin, style, bare, hidden, hat, foot }) {
   if (!people) return new THREE.Group(); const F = shaped(B, style), G = new THREE.Group(), g = new THREE.BufferGeometry(), n = F.P.length / 3;
   let P = F.P; if (hidden) { // cloth presses on what it covers, so near its edge the figure stays just inside it
     P = P.slice(); const { arm } = frameOf(B.m); for (let i = 0; i < n; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (arm[i] > .3 || y < B.Y(.5) || y > B.Y(.8) || !hidden(x, y, z, -.03)) continue; const rx = B.rx(y), rz = B.rz(y), c = B.cz(y) + B.bulge(y, Math.atan2(x / rx, (z - B.cz(y)) / rz)), q = Math.hypot(x / rx, (z - c) / rz); if (q > .975) { P[i * 3] = x * .975 / q; P[i * 3 + 2] = c + (z - c) * .975 / q; } }
   }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(F.N, 3));
-  let I = F.I; if (hidden || !bare) { const h = new Uint8Array(n); for (let i = 0; i < n; i++) h[i] = !bare && F.P[i * 3 + 1] < B.H * .045 || hidden && hidden(F.P[i * 3], F.P[i * 3 + 1], F.P[i * 3 + 2], .03, frameOf(B.m).arm[i]) ? 1 : 0; I = []; for (let t = 0; t < F.I.length; t += 3) if (!(h[F.I[t]] && h[F.I[t + 1]] && h[F.I[t + 2]])) I.push(F.I[t], F.I[t + 1], F.I[t + 2]); }
+  let I = F.I; if (hidden || !bare) { const h = new Uint8Array(n); for (let i = 0; i < n; i++) h[i] = !bare && F.P[i * 3 + 1] < (foot || B.H * .045) || hidden && hidden(F.P[i * 3], F.P[i * 3 + 1], F.P[i * 3 + 2], .03, frameOf(B.m).arm[i]) ? 1 : 0; I = []; for (let t = 0; t < F.I.length; t += 3) if (!(h[F.I[t]] && h[F.I[t + 1]] && h[F.I[t + 2]])) I.push(F.I[t], F.I[t + 1], F.I[t + 2]); }
   g.setIndex(Array.isArray(I) ? I : new THREE.BufferAttribute(I, 1)); g.setAttribute("aArm", new THREE.BufferAttribute(frameOf(B.m).arm.slice(0, n), 1)); const Q = humans[B.m.person]; if (Q) { g.setAttribute('uv', new THREE.BufferAttribute(Q.uv, 2)); g.setAttribute('aLid', new THREE.BufferAttribute(Q.lid, 3)); } G.add(new THREE.Mesh(g, Q ? Q.mat.skin : coat(skin))); if (Q) face(G, Q, B, hat);
   G.children.forEach(o => { o.castShadow = o.receiveShadow = true; }); return G;
 }

@@ -31,17 +31,19 @@ const PATTERN = {
   bark: [.8, .02, `float w=fbm(u,5,91,3); vec3 k=cell(vec2(u.x*14.+w*2.4,u.y*5.+w*1.2),ivec2(14,5),92); float cr=smoothstep(.02,.34,k.y-k.x), g=fbm(u,40,95,3); c=vec3(.55+.55*cr)*(.72+.5*g)*mix(vec3(1.,.95,.88),vec3(.9,1.,.9),w); h=.75*cr+.25*g; r=.56;`],
   steel: [.6, .0002, `float a=fbm(u,50,97,3), b=fbm(u,6,99,4); c=vec3(.94+.1*b); h=a; r=.42+.24*b+.06*a;`],
 };
+// how bright each one is on average, worked out once and written down, so the graphics chip is never kept waiting
+const MEAN = {"oak":0.4627,"grain":0.5081,"plaster":0.5839,"render":0.5647,"stone":0.5429,"paving":0.4776,"setts":0.3854,"brick":0.2744,"boards":0.5647,"paint":0.5804,"weave":0.4706,"pile":0.5529,"grass":0.4514,"bark":0.4741,"steel":0.5843};
 let R0 = null; const cache = {}, white = { map: null, relief: null, mean: 1 };
 export const usePainter = R => { R0 = R; };
 export function pattern(kind) {
   if (cache[kind]) return cache[kind]; if (!R0 || !PATTERN[kind]) return cache[kind] = white;
   const R = R0, [rep, amp, body] = PATTERN[kind], n = { oak: 2048, setts: 1024, brick: 1024, paving: 1024 }[kind] || 1024, N = LITE ? n / 2 : n, cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), scene = new THREE.Scene(), one = (frag, w, o, u = {}) => {
     const t = new THREE.WebGLRenderTarget(w, w, { depthBuffer: false, generateMipmaps: w > 1, minFilter: w > 1 ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: LITE ? 4 : 8, ...o }), m = new THREE.ShaderMaterial({ toneMapped: false, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { uN: { value: w }, uAmp: { value: amp }, uRep: { value: rep }, uFlat: { value: false }, ...u }, vertexShader: 'varying vec2 q; void main(){ q=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: frag });
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); mesh.frustumCulled = false; scene.clear(); scene.add(mesh); const was = R.getRenderTarget(), xr = R.xr.enabled; R.xr.enabled = false; R.setRenderTarget(t); R.render(scene, cam); if (w === 1) { const px = new Uint8Array(4); R.readRenderTargetPixels(t, 0, 0, 1, 1, px); t.px = px; } R.setRenderTarget(was); R.xr.enabled = xr; m.dispose(); mesh.geometry.dispose(); return t; };
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); mesh.frustumCulled = false; scene.clear(); scene.add(mesh); const was = R.getRenderTarget(), xr = R.xr.enabled; R.xr.enabled = false; R.setRenderTarget(t); R.render(scene, cam); R.setRenderTarget(was); R.xr.enabled = xr; m.dispose(); mesh.geometry.dispose(); return t; };
   const code = HEAD + `void pat(vec2 u,out vec3 c,out float h,out float r){ ${body} }\n`;
   const map = one(code + 'void main(){ vec3 c; float h,r; pat(fract(q),c,h,r); gl_FragColor=vec4(clamp(c/1.7,0.,1.),clamp(r,0.,1.)); }', N, { colorSpace: THREE.SRGBColorSpace }).texture;
   const relief = one(code + 'void main(){ vec3 c; float a,b,d,r,e=1./uN; pat(fract(q),c,a,r); pat(fract(q+vec2(e,0.)),c,b,r); pat(fract(q+vec2(0.,e)),c,d,r); float k=uAmp/(uRep*e); vec3 n=normalize(vec3((a-b)*k,(a-d)*k,1.)); gl_FragColor=vec4(n*.5+.5,a); }', N, {}).texture;
-  const avg = one('precision highp float; varying vec2 q; uniform sampler2D t; void main(){ vec3 c=vec3(0.); for(int y=0;y<8;y++) for(int x=0;x<8;x++) c+=textureLod(t,(vec2(x,y)+.5)/8.,7.).rgb; gl_FragColor=vec4(c/64.,1.); }', 1, {}, { t: { value: map } }), mean = (avg.px[0] * .3 + avg.px[1] * .59 + avg.px[2] * .11) / 255 || .5; avg.dispose();
+  const mean = MEAN[kind] || .5;
   return cache[kind] = { map, relief, mean };
 }
 
