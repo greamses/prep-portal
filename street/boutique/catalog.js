@@ -10,7 +10,7 @@ export const CHART = { chest: [82, 87, 92, 99, 107], waist: [64, 69, 74, 81, 89]
 export const SIZES_K = ['6-7', '8-9', '10-11'], CHART_K = { chest: [64, 70, 76], waist: [54, 58, 62], hip: [68, 75, 79] };
 export const SHOE_SIZES = ['36', '37', '38', '39', '40', '41', '42', '43', '44'];
 
-export const SLOTS = { top: 'Tops', outer: 'Coats and jackets', bottom: 'Trousers and skirts', dress: 'Dresses', shoes: 'Shoes', bag: 'Bags', hat: 'Hats and caps', glasses: 'Glasses', neck: 'Necklaces', ears: 'Earrings', belt: 'Belts', wrist: 'Watches' };
+export const SLOTS = { top: 'Tops', outer: 'Coats and jackets', bottom: 'Trousers and skirts', dress: 'Dresses', shoes: 'Shoes', bag: 'Bags', hat: 'Hats and caps', glasses: 'Glasses', neck: 'Necklaces', ears: 'Earrings', belt: 'Belts', wrist: 'Watches', under: 'Underwear' };
 export const isSmall = slot => !['top', 'outer', 'bottom', 'dress'].includes(slot); // no hanger: it stands on a shelf
 
 export const ITEMS = [
@@ -52,6 +52,21 @@ export const ITEMS = [
   { id: 'mini', who: 'women', slot: 'bottom', cut: 'mini', f: 'leather', name: 'Leather mini', price: 160, about: 'Soft lambskin in a short A-line.',
     cols: [['Black', '#1f1d20'], ['Oxblood', '#5f1722'], ['Tan', '#a9683a']] },
 
+  { id: 'minijean', who: 'women', slot: 'bottom', cut: 'mini', f: 'denim', name: 'Denim mini skirt', price: 72, about: 'Rigid denim in a short A-line, with a real button.',
+    cols: [['Mid blue', '#4d74a3'], ['Ecru', '#e4dac6'], ['Black', '#26262b']] },
+  { id: 'miniwax', who: 'women', slot: 'bottom', cut: 'mini', f: 'wax', name: 'Wax print mini', price: 78, about: 'Printed cotton that keeps its shape.',
+    cols: [['Marigold', '#e79a1c', '#1c3f8f', '#c22f22'], ['Teal', '#127f86', '#f2b632', '#5d1433'], ['Coral', '#e2583e', '#fae3b4', '#1d2550']] },
+  { id: 'bumshort', who: 'women', slot: 'bottom', cut: 'bumshort', f: 'denim', name: 'Denim bum shorts', price: 58, about: 'High waist, short leg, four pockets.',
+    cols: [['Light wash', '#86a5c8'], ['Indigo', '#2b3d66'], ['White', '#efece4']] },
+  { id: 'trunks', who: 'men', slot: 'bottom', cut: 'trunks', f: 'floral', name: 'Swim shorts', price: 48, about: 'Quick to dry, with a drawcord.',
+    cols: [['Navy floral', '#202a55', '#f3d3dc', '#7fa6d8'], ['Coral', '#e2583e', '#fae3b4', '#1d2550'], ['Teal', '#127f86', '#f2b632', '#eef6f0']] },
+
+  // swimwear hangs with the tops
+  { id: 'swimsuit', who: 'women', slot: 'dress', cut: 'swimsuit', f: 'satin', name: 'One-piece swimsuit', price: 68, about: 'Holds firm, dries fast. The pool in the park is open.',
+    cols: [['Navy', '#1d2c5c'], ['Tomato', '#c93a26'], ['Emerald', '#0f6b52']] },
+  { id: 'bikini', who: 'women', slot: 'dress', cut: 'bikini', f: 'stripe', name: 'High-waist bikini', price: 62, about: 'A sporty top and a high waist that stay put when you dive.',
+    cols: [['Navy stripe', '#f3efe6', '#22315e'], ['Red stripe', '#f3efe6', '#b32a24'], ['Green stripe', '#f6f1e2', '#1f7d5a']] },
+
   { id: 'slip', who: 'women', slot: 'dress', cut: 'slip', f: 'satin', name: 'Bias slip dress', price: 168, about: 'Satin cut on the bias, so it follows the body and moves.',
     cols: [['Rose', '#d98a94'], ['Emerald', '#0f6b52'], ['Black', '#1d1c20']] },
   { id: 'wax', who: 'women', slot: 'dress', cut: 'aline', f: 'wax', name: 'Wax print dress', price: 185, about: 'Bold printed cotton with a fitted waist and a full skirt.',
@@ -72,6 +87,10 @@ export const ITEMS = [
     cols: [['Blue', '#3f639a'], ['Light wash', '#8fb0d2'], ['Mustard', '#c8912e']] },
   { id: 'kskirt', who: 'kids', slot: 'bottom', cut: 'pleat', f: 'plain', name: 'Twirly skirt', price: 28, about: 'Pleats that fly out when you spin.',
     cols: [['Berry', '#b3346a'], ['Teal', '#1f9490']] },
+  { id: 'ksun', who: 'kids', slot: 'top', cut: 'longtee', f: 'plain', name: 'Swim top', price: 24, about: 'Long sleeves that keep the sun off in the water.',
+    cols: [['Aqua', '#2fa8b8'], ['Orange', '#f08a35']] },
+  { id: 'kswim', who: 'kids', slot: 'bottom', cut: 'trunks', f: 'stripe', name: 'Swim shorts', price: 20, about: 'Made for splashing.',
+    cols: [['Blue stripe', '#f3efe6', '#2f6fc0'], ['Coral stripe', '#fbf0ee', '#e2583e']] },
   { id: 'kdress', who: 'kids', slot: 'dress', cut: 'aline', f: 'wax', name: 'Party wax dress', price: 48, about: 'Bright printed cotton with a full skirt.',
     cols: [['Marigold', '#f0a724', '#2657b5', '#d6402c'], ['Pink', '#e2588f', '#fbe39a', '#3a7fc0']] },
 
@@ -152,6 +171,14 @@ export const ITEMS = [
     cols: [['Black', '#1f1d20'], ['Tan', '#a7683a'], ['Oxblood', '#5b1620']] },
   { id: 'watch', slot: 'wrist', cut: 'watch', f: 'leather', name: 'Slim watch', price: 180, about: 'A thin case on a leather strap.',
     cols: [['Tan and gold', '#a7683a', '#f2ede2', 'gold'], ['Black and silver', '#1f1d20', '#14161c', 'silver'], ['Navy and gold', '#28304a', '#20305c', 'gold']] },
+
+  // underwear is sold in its box and is not tried on
+  { id: 'bras', who: 'women', slot: 'under', cut: 'brabox', f: 'plain', name: 'Soft bra', price: 36, about: 'Wire-free, in brushed cotton. One in the box.',
+    cols: [['Sand', '#d9b795'], ['Black', '#26242a'], ['Berry', '#8c2c52']] },
+  { id: 'panties', who: 'women', slot: 'under', cut: 'rollbox', f: 'plain', name: 'Cotton panties', price: 24, about: 'Three full-cut pairs in soft cotton.',
+    cols: [['Pastels', '#e9b8b5', '#cfe0d2', '#f0e2c4'], ['Plain', '#f2eee6', '#d9b795', '#26242a'], ['Brights', '#c93a26', '#2445a8', '#e0a52a']] },
+  { id: 'boxers', who: 'men', slot: 'under', cut: 'rollbox', f: 'plain', name: 'Boxer shorts', price: 28, about: 'Three pairs with a soft waistband.',
+    cols: [['Blues', '#22315e', '#7fa6d8', '#dfe6ee'], ['Greys', '#26262b', '#8f9096', '#dcdad6'], ['Brights', '#0f6b52', '#c93a26', '#e0a52a']] },
 ];
 export const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 

@@ -30,6 +30,11 @@ export function extras({ add, grid, tube, flat, brass, shellAt, foot, shoe, lerp
     if (!shelf) g.position.set(0, F.y, F.z);
   };
 
+  /* ---------- underwear, folded in an open box ---------- */
+  const tray = (G, w, d, h, c) => { const card = flat(c, .8), put = (W, H, L, x, y, z, m = card) => { const q = add(G, new THREE.BoxGeometry(W, H, L), m); q.position.set(x, y, z); }; put(w, .003, d, 0, .0015, 0); for (const s of [-1, 1]) { put(.003, h, d, s * w / 2, h / 2, 0); put(w, h, .003, 0, h / 2, s * d / 2); } put(w * .5, .022, .0015, 0, h * .5, d / 2 + .0022, flat('#c9a25a', .4)); }; // a lined card tray
+  const brabox = (G, { B, M, D, shelf }) => { if (!shelf) return; tray(G, .25, .17, .045, '#efe4d6'); for (const s of [-1, 1]) { add(G, grid((u, v) => { const a = u * TAU, b = v * Math.PI / 2, r = Math.cos(b) ** .7; return [s * .056 + .054 * r * Math.sin(a), .012 + .046 * Math.sin(b), .01 + .056 * r * Math.cos(a), u * 2, v]; }, 32, 12, true), M); add(G, grid((u, v) => { const a = u * TAU; return [s * .056 + (.0545 + .003 * Math.cos(v * TAU)) * Math.sin(a), .013 + .003 * Math.sin(v * TAU), .01 + (.0565 + .003 * Math.cos(v * TAU)) * Math.cos(a)]; }, 32, 8, true), D); tube(G, [[s * .06, .03, -.043], [s * .085, .022, -.066], [s * .05, .018, -.074], [s * .015, .02, -.062]], .003, D, 16); } tube(G, [[-.012, .028, .022], [0, .024, .026], [.012, .028, .022]], .004, D, 8); };
+  const rollbox = (G, { item, ci, M, shelf }) => { if (!shelf) return; tray(G, .24, .17, .045, item.who === 'men' ? '#2b3038' : '#efe4d6'); const c = item.cols[ci]; for (let i = 0; i < 3; i++) { const m = i ? flat(c[i + 1], .9) : M, x = (i - 1) * .075; add(G, grid((u, v) => { const a = u * TAU, t = v * 2 - 1, e = Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 7)), r = .033 * (.35 + .65 * e) * (1 + .05 * Math.sin(a + i)); return [x + r * Math.sin(a), .036 + r * Math.cos(a), t * .07, u * 2, v]; }, 28, 18, true), m); add(G, grid((u, v) => { const a = u * TAU, r = .0345; return [x + r * Math.sin(a) * (1 + .03 * Math.sin(a + i)), .036 + r * Math.cos(a), .012 + v * .02]; }, 28, 1, true), flat(item.who === 'men' ? '#e9e4da' : c[i + 1], .7)); for (const s of [-1, 1]) add(G, grid((u, v) => { const a = u * 3 * TAU, r = .003 + .024 * u; return [x + (r + .0022 * v) * Math.sin(a), .036 + (r + .0022 * v) * Math.cos(a), s * .0705]; }, 54, 1), flat(new THREE.Color(c[i + 1]).multiplyScalar(.72).getStyle(), .9)); } };
+
   /* ---------- caps and hats: they sit where the others do ---------- */
   const seat = (g, B, shelf, dy = 0, tilt = -.1) => { if (!shelf) { g.position.set(0, B.Y(.955) + dy, .004); g.rotation.x = tilt; g.scale.setScalar(1.16); } };
   const OX = .079, OZ = .0968; // the round of the head
@@ -171,7 +176,7 @@ export function extras({ add, grid, tube, flat, brass, shellAt, foot, shoe, lerp
     const o = { ease: .02 + layer, loose: .6 }, s = -1, p = shellAt(B, B.hipY + .02, s * .62, o, .055); g.position.set(p[0], B.hipY - .13, p[2]); g.rotation.y = s * .5; const at = (y, t, k = .004) => shellAt(B, y, t, o, k).slice(0, 3);
     tube(G, [[p[0] + .06, B.hipY + .05, p[2] + .05], at(B.waistY, s * .7), at(B.chestY - .03, s * .25, .012), at(B.Y(.79), .45), [B.sw * .5, B.Y(.832) + .012 + layer, -.012], at(B.Y(.77), 2.6), at(B.Y(.68), 3.5), at(B.waistY, -2.35), at(B.hipY + .05, -1.6, .012), [p[0] - .05, B.hipY + .05, p[2] - .07]], .0045, D, 90);
   };
-  return { round: spectacles('round'), square: spectacles('square'), cateye: spectacles('cat'), aviator: spectacles('aviator'), cap, bucket, beanie, chain, locket, pearls, lariat, collar, hoops, drops, chandelier, studs, band, bow, tiara, stiletto, strappy, belt, watch, hightop, sandal, backpack, sling };
+  return { brabox, rollbox, round: spectacles('round'), square: spectacles('square'), cateye: spectacles('cat'), aviator: spectacles('aviator'), cap, bucket, beanie, chain, locket, pearls, lariat, collar, hoops, drops, chandelier, studs, band, bow, tiara, stiletto, strappy, belt, watch, hightop, sandal, backpack, sling };
 }
 // what small things rest on in the shop; the thing itself is drawn in place on it
 export function standFor(slot, { add, grid, flat }) {

@@ -1,6 +1,6 @@
 // Draws the close with its measured light, plants the trees, and paints the sky and the far tree line.
 import * as THREE from 'three';
-import { buildSheets, layout, MATS, TREES } from './street.js';
+import { buildSheets, layout, MATS, TREES, HOLE } from './street.js';
 import { made, LITE } from './matter.js';
 import { plant, rng, wind } from './trees.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), TAU = Math.PI * 2;
@@ -20,5 +20,5 @@ export const sky = () => new THREE.ShaderMaterial({ side: THREE.BackSide, depthW
 export function buildStreet(light) {
   const S = buildSheets(), SIZE = 2048, L = layout(S, SIZE), H = Math.floor((L.used + 7) / 4) * 4, G = sheetsToMeshes(S, L, SIZE, H, MATS, light, k => ({ sun: true, ...(k === 'pane' ? { envMapIntensity: .8 } : k === 'lamp' ? { emissive: '#ffe2b0', emissiveIntensity: .7 } : {}) }));
   G.add(plant(TREES)); const far = new THREE.Mesh(new THREE.CylinderGeometry(74, 74, 18, 72, 1, true), new THREE.MeshBasicMaterial({ map: horizon(), side: THREE.BackSide, alphaTest: .4, color: new THREE.Color(1.25, 1.25, 1.2) })); far.position.set(4, 8.6, 29); G.add(far);
-  const turf = new THREE.Mesh(new THREE.RingGeometry(.01, 118, 24, 8).rotateX(-Math.PI / 2).rotateY(.137), new THREE.MeshBasicMaterial({ color: new THREE.Color('#7f8d47').multiplyScalar(2) })); turf.position.set(-19.3, -.12, 47); G.add(turf); return G;
+  const turf = new THREE.Mesh(new THREE.RingGeometry(.01, 118, 24, 8).rotateX(-Math.PI / 2).rotateY(.137), new THREE.MeshBasicMaterial({ color: new THREE.Color('#7f8d47').multiplyScalar(2) })); turf.position.set(-19.3, -.12, 47); turf.material.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vPool;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvPool=position+vec3(-19.3,0.,47.);'); s.fragmentShader = 'varying vec3 vPool; uniform vec4 uPool;\n' + s.fragmentShader.replace('void main() {', 'void main() { if(vPool.x>uPool.x&&vPool.x<uPool.y&&vPool.z>uPool.z&&vPool.z<uPool.w) discard;'); s.uniforms.uPool = { value: new THREE.Vector4(...HOLE) }; }; G.add(turf); return G;
 }

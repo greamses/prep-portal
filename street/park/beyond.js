@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TRACK } from './track.js';
 import { CABLE, HILL, land, HOUSE_GAP } from './cable.js';
-import { TREES } from './world.js';
+import { TREES, POOL } from './world.js';
 import { LITE, SUNSIDE } from '../shared/matter.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, col = new THREE.Color(), HAZE = [2.35, 2.65, 2.95];
 const rnd = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -28,7 +28,7 @@ function country(trees) { // rings of ground, closer together near the park
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('aF', new THREE.Float32BufferAttribute(F, 2)); g.setIndex(I);
   const m = bare(), map = shadeMap(trees); m.onBeforeCompile = s => { s.uniforms.uShade = { value: map }; s.vertexShader = 'attribute vec2 aF; varying vec2 vF; varying vec3 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvF=aF; vW=position;'); s.fragmentShader = `uniform sampler2D uShade; varying vec2 vF; varying vec3 vW;
 float hh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+vec2(1.)),f.x),f.y); }\n` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-  { vec2 w=vW.xz; float d=length(vW-cameraPosition), px=max(fwidth(w.x),fwidth(w.y)); float a=nn(w*.12)*.5+nn(w*.45)*.3+nn(w*1.7)*.2; float fine=nn(w*9.)*.6+nn(w*23.)*.4; float k=1.-smoothstep(.02,.16,px); diffuseColor.rgb*=.74+.52*a+(fine-.5)*.42*k; float r=dot(w,vec2(${(-Math.sin(.32)).toFixed(4)},${Math.cos(.32).toFixed(4)})); diffuseColor.rgb*=1.-vF.x*vF.y*.16*(.5+.5*sin(r*2.6))*(1.-smoothstep(.3,1.,px)); vec2 s=vec2((w.x-(${MAP.x0.toFixed(1)}))/${(MAP.x1 - MAP.x0).toFixed(1)},(w.y-(${MAP.z0.toFixed(1)}))/${(MAP.z1 - MAP.z0).toFixed(1)}); if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.) diffuseColor.rgb*=texture2D(uShade,s).rgb; }`); }; m.customProgramCacheKey = () => 'country'; const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o; }
+  { vec2 w=vW.xz; if(w.x>${POOL.x0.toFixed(1)}&&w.x<${POOL.x1.toFixed(1)}&&w.y>${POOL.z0.toFixed(1)}&&w.y<${POOL.z1.toFixed(1)}) discard; float d=length(vW-cameraPosition), px=max(fwidth(w.x),fwidth(w.y)); float a=nn(w*.12)*.5+nn(w*.45)*.3+nn(w*1.7)*.2; float fine=nn(w*9.)*.6+nn(w*23.)*.4; float k=1.-smoothstep(.02,.16,px); diffuseColor.rgb*=.74+.52*a+(fine-.5)*.42*k; float r=dot(w,vec2(${(-Math.sin(.32)).toFixed(4)},${Math.cos(.32).toFixed(4)})); diffuseColor.rgb*=1.-vF.x*vF.y*.16*(.5+.5*sin(r*2.6))*(1.-smoothstep(.3,1.,px)); vec2 s=vec2((w.x-(${MAP.x0.toFixed(1)}))/${(MAP.x1 - MAP.x0).toFixed(1)},(w.y-(${MAP.z0.toFixed(1)}))/${(MAP.z1 - MAP.z0).toFixed(1)}); if(s.x>0.&&s.x<1.&&s.y>0.&&s.y<1.) diffuseColor.rgb*=texture2D(uShade,s).rgb; }`); }; m.customProgramCacheKey = () => 'country'; const o = new THREE.Mesh(g, m); o.frustumCulled = false; return o; }
 
 /* ---------- far trees: round heads of leaves, light where the sun is ---------- */
 function crown(seed, tall) { // a trunk, and leaves in many small heads that shade each other

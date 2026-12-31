@@ -16,7 +16,7 @@ export const card = { get sum() { return free ? Infinity : sum; }, get free() { 
   pay(n) { if (free) { pop(-n); return true; } if (sum < n) { peek(); const e = $('purse'); if (e) { e.classList.remove('no'); void e.offsetWidth; e.classList.add('no'); } return false; } sum -= n; keep('card', sum); pop(-n); count(); return true; },
   win(n) { if (!(n > 0)) return; if (free) { pop(n); return; } sum += n; keep('card', sum); pop(n); count(); } };
 // what things in the park cost, and what winning brings. The hoop, the cans and the kite are free, so there is always a way to earn
-export const PRICE = { round: 1000, wheel: 1500, dodge: 2000, coast: 3000, hockey: 1000, claw: 1000, race: 2000, cable: 1500, chess: 500 }, PRIZE = { chess: 20000, hockey: 15000, hoop: 1000, star: 200, race: [30000, 20000, 10000, 5000] };
+export const PRICE = { round: 1000, wheel: 1500, dodge: 2000, coast: 3000, hockey: 1000, claw: 1000, race: 2000, cable: 1500, chess: 500, pool: 1000, castle: 500, drink: 800 }, PRIZE = { chess: 20000, hockey: 15000, hoop: 1000, star: 200, race: [30000, 20000, 10000, 5000] };
 export const short = n => 'That costs ' + naira(n) + '. Win some first: the basketball hoop and Sky Kite are free.';
 
 // the maker of the street never runs out: hold the banknote, type the maker's code. Only a fingerprint of the code is kept here

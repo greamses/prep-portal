@@ -3,6 +3,7 @@
 import { shapes } from './shape.js';
 const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const AT = { boutique: [0, 0], toys: [-14, 2], park: [15, 42] }; // where each building stands
+export const HOLE = [15 + 8.4, 15 + 15.2, 42 + 10.2, 42 + 17.8]; // the park's pool goes down here: no ground across it
 export const LANE = { x0: -23.5, x1: 24.5, z0: 7.32, z1: 19.4, gate: [10.7, 16.3], turn: -7.55, arch: [8, 12.4] }; // turn: between the two shops
 export const MATS = {
   setts: ['#8b857c', .92, 0, 'setts', 1.68], paving: ['#a79f92', .9, 0, 'paving', 1.92], kerb: ['#aaa59c', .7, 0, 'stone', 1.1], brick: ['#9d8c7b', .95, 0, 'brick', 1.8], cap: ['#c2b8a6', .75, 0, 'stone', 1.1],

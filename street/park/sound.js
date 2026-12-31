@@ -11,6 +11,9 @@ const TUNE = [76, 79, 84, 83, 79, 0, 74, 77, 83, 81, 79, 0, 77, 81, 86, 83, 81, 
 export const organ = on((t, speed, g) => { if (speed < .25 || g < .004) { next = 0; return; } if (next < t) next = t + .05; while (next < t + .3) { const b = beat % 48, bar = CH[BARS[b / 3 | 0]], d = .3 / Math.max(.5, speed), k = b % 3; if (k === 0) tone(bar[0], next, d * .9, .11 * g, 'triangle'); else for (const f of bar.slice(1)) tone(f, next, d * .5, .028 * g, 'square'); const n = TUNE[b]; if (n) { const L = TUNE[(b + 1) % 48] ? 1 : 1.8; tone(hz(n), next, d * L, .06 * g, 'square', 0, .015); tone(hz(n) * 2.003, next, d * L, .035 * g, 'triangle', 0, .015); tone(hz(n + 12), next, .05, .03 * g); } beat++; next += d; } });
 export const rumble = on((t, speed, g) => { windF.frequency.setTargetAtTime(160 + speed * 78, t, .1); windG.gain.setTargetAtTime(g * Math.min(.95, speed * .04), t, .08); });
 export const whoosh = on((t, g) => { hiss(420, .6, t, 1.5, .34 * g); hiss(1100, .5, t + .15, 1.9, .2 * g); });
+export const splash = on((t, g) => { hiss(900, .5, t, .28, .5 * g); hiss(2600, .7, t + .03, .4, .3 * g); hiss(380, .8, t, .22, .4 * g); if (g > .3) for (let i = 0; i < 5; i++) tone(500 + 700 * Math.random(), t + .1 + i * .06, .07, .03 * g, 'sine', 1300); });
+export const glug = on(t => { const f = 260 + 90 * Math.random(); tone(f, t, .09, .1, 'sine', f * 1.7); });
+export const boing = on((t, g) => { tone(70, t, .22, .4 * g, 'sine', 130); hiss(240, .8, t, .18, .3 * g); });
 export const clack = on((t, g) => { hiss(2100, 3, t, .03, .22 * g); tone(420, t, .03, .06 * g, 'square'); });
 export const bump = on((t, g) => { tone(95, t, .2, .5 * g, 'sine', 48); hiss(500, .7, t, .09, .3 * g); });
 export const bell = on((t, g = 1) => { for (const s of [0, .22]) { tone(1318, t + s, .7, .09 * g); tone(1318 * 2.76, t + s, .3, .03 * g); } });

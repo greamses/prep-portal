@@ -382,7 +382,7 @@ const CUTS = {
     collar(G, B, .02, .05, .03, .038, M); cuffs(G, B, slim + .003, B.Y(.5), M);
   },
   cami(G, { B, M, g, tucked }) {
-    const o = { ease: .009 + g, loose: .4, tucked, y0: tucked ? B.waistY - .05 : B.Y(.545), y1: t => { const a = fromFront(t); return B.Y(.772) - .03 * Math.exp(-((a / .22) ** 2)) - .022 * smooth(.6, 1.5, a) - .03 * smooth(1.6, 2.7, a); } };
+    const o = { ease: .009 + g, loose: tucked ? 0 : .4, tucked, y0: tucked ? B.waistY - .05 : B.Y(.545), y1: t => { const a = fromFront(t); return B.Y(.772) - .03 * Math.exp(-((a / .22) ** 2)) - .022 * smooth(.6, 1.5, a) - .03 * smooth(1.6, 2.7, a); } };
     shell(G, B, o, M); straps(G, B, o, B.Y(.768), B.Y(.742), .5, M);
   },
   rollneck(G, { B, M, g, tucked }) {
@@ -415,6 +415,10 @@ const CUTS = {
     const h = [B.Y(.563), B.Y(.59)]; for (let k = 0; k < 1; k++) add(G, grid((u, v) => { const y = lerp(h[0], h[1], v), q = o.gap(y); return shellAt(B, y, lerp(q, TAU - q, u), o, .004); }, 60, 3), D);
   },
   jean(G, c) { trousers(G, c, { ease: .009, len: .07, w: y => .012 * smooth(c.B.Y(.36), c.B.Y(.2), y) + .012 * smooth(c.B.Y(.2), c.B.Y(.06), y), jean: true }); },
+  bumshort(G, c) { trousers(G, c, { ease: .009, len: .414, rise: [.402, .414], w: y => .005 * smooth(c.B.Y(.49), c.B.Y(.414), y), jean: true }); },
+  trunks(G, c) { trousers(G, c, { ease: .012, len: c.B.m.kid ? .35 : .33, w: y => (c.B.m.kid ? .004 : 0) + (c.B.m.kid ? .015 : .024) * smooth(c.B.Y(.47), c.B.Y(.335), y), plain: true }); cord(G, c); },
+  swimsuit(G, c) { const { B, M, g } = c, e = .008 + g * .5; trousers(G, c, { ease: e, len: .416, rise: [.409, .416], w: () => .001, plain: true, one: true }); const o = { ease: e + .001, loose: 0, tucked: true, y0: B.waistY - .012, y1: t => { const a = fromFront(t); return B.Y(.785) - .03 * Math.exp(-((a / .24) ** 2)) - .02 * smooth(.6, 1.5, a) - .03 * smooth(1.6, 2.7, a); } }; shell(G, B, o, M); straps(G, B, o, B.Y(.78), B.Y(.752), .5, M); },
+  bikini(G, c) { const { B, M, D, g } = c, e = .008 + g * .5; trousers(G, c, { ease: e, len: .416, rise: [.409, .416], w: () => .001, plain: true }); const o = { ease: e + .001, loose: 0, tucked: true, y0: B.Y(.684), y1: t => { const a = fromFront(t); return B.Y(.785) - .026 * Math.exp(-((a / .24) ** 2)) - .02 * smooth(.6, 1.5, a) - .03 * smooth(1.6, 2.7, a); } }; shell(G, B, o, M); band(G, B, o, B.Y(.684), B.Y(.7), .002, D); straps(G, B, o, B.Y(.78), B.Y(.752), .5, M); },
   wide(G, c) { trousers(G, c, { ease: .012, len: .06, w: y => .062 * smooth(c.B.Y(.46), c.B.Y(.05), y), crease: .12 }); },
   tailored(G, c) { trousers(G, c, { ease: .011, len: .074, w: y => .018 * smooth(c.B.Y(.4), c.B.Y(.2), y) + .004, crease: .28 }); },
   pleat(G, { B, M, D, g }) {
@@ -509,19 +513,19 @@ function coat(G, { B, M, D, g }, k) {
 }
 function trousers(G, { B, M, D, g }, k) {
   const e = k.ease + g * .5, o = { ease: e + .002, y0: B.Y(.468), y1: B.waistY + .022, nv: 30 };
-  (G.cover ??= []).push((x, y, z, m) => y > B.Y(k.len) + m && y < B.waistY + .02 - m * .6 && Math.abs(x) < B.rx(Math.max(y, B.hipY)) + .03);
+  (G.cover ??= []).push((x, y, z, m) => y > B.Y(k.rise ? k.rise[1] : k.len) + m * (k.plain ? .3 : 1) && y < B.waistY + .02 - m * .6 && Math.abs(x) < B.rx(Math.max(y, B.hipY)) + (k.plain ? .09 : .03));
   o.at = (y, t, off) => { const a = fromFront(((t % TAU) + TAU) % TAU), s = Math.sin(t) >= 0 ? 1 : -1, u = s > 0 ? a / TAU : 1 - a / TAU, v = (y - B.Y(k.len)) / (o.y1 - B.Y(k.len)), p = half(B, s, y, u, e, k.w(y), k.crease), d = o.legD[s](u, v), n = [Math.sin(t), Math.cos(t)]; return [p[0] + d[0] + n[0] * off, y + d[1], p[2] + d[2] + n[1] * off, t / TAU * 3, y * 3]; }; o.legD = {};
   const lo = B.Y(k.len), hi = o.y1, yOf = v => lerp(lo, hi, v);
   for (const s of [-1, 1]) {
-    const f = (u, v) => { const y = yOf(v), p = half(B, s, y, u, e, k.w(y), k.crease), c = crease(y * .8, u * TAU + s) * .0012 * Math.sin(Math.PI * Math.min(1, v * 1.25)); p[2] += c * Math.sign(p[2] || 1); return p; };
-    const D = settle(f, 24, 44, true, { pin: p => p[1] > B.waistY - .03 ? 1 : 0, slackV: B.hung ? 1.002 : 1.003, slackU: 1.006, steps: 60, seed: s + 9,
+    const legline = u => { if (!k.rise) return lo; const a = s * u * TAU; return B.Y(lerp(k.rise[0], k.rise[1], smooth(-.75, .85, Math.sin(a))) - .012 * Math.max(0, -Math.cos(a))); }, f = (u, v) => { const y = lerp(legline(u), hi, v), p = half(B, s, y, u, e, k.w(y), k.crease), c = crease(y * .8, u * TAU + s) * .0012 * Math.sin(Math.PI * Math.min(1, v * 1.25)); p[2] += c * Math.sign(p[2] || 1); return p; };
+    const D = k.plain || k.rise ? () => [0, 0, 0] : settle(f, 24, 44, true, { pin: p => p[1] > B.waistY - .03 ? 1 : 0, slackV: B.hung ? 1.002 : 1.003, slackU: 1.006, steps: 60, seed: s + 9,
       solve: (P, q, O) => { const y = P[q + 1]; if (B.hung) split(P, q, O); else if (y > B.Y(.5)) outside(P, q, 0, B.cz(y), B.rx(y) + e * .5, B.rz(y) + e * .5); else { const r = B.lr(Math.max(0, y)) + e * .4; outside(P, q, s * B.lx(y), B.lz(y), r, r); } P[q] = Math.abs(O[q]) < .001 ? O[q] : s * Math.max(s * P[q], .001); } });
     o.legD[s] = D;
     // the hem hangs outside the back of a shoe
     const behind = p => { if (!B.shod || p[1] > .15) return p; const z0 = B.lz(0) - .01, x0 = s * B.lx(0), x = p[0] - x0, z = p[2] - z0; if (z >= 0) return p; const r = Math.hypot(x, z), a = -z / r, want = 1 / ((x / r / .047) ** 4 + (z / r / .071) ** 4) ** .25, k = lerp(r, Math.max(r, want), smooth(0, .35, a) * smooth(.15, .085, p[1])) / r; p[0] = x0 + x * k; p[2] = z0 + z * k; return p; };
     add(G, grid((u, v) => { const p = f(u, v), d = D(u, v); return behind([p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]); }, 44, 80, true), M);
   }
-  band(G, B, o, B.waistY - .012, B.waistY + .024, .002, k.jean ? M : D);
+  if (!k.one) band(G, B, o, B.waistY - .012, B.waistY + .024, .002, k.jean ? M : D); if (k.plain) return;
   button(G, B, o, B.waistY + .006, 0, .006, k.jean ? brass() : flat('#1a181c', .3), .007);
   patch(G, B, o, -.03, .015, B.Y(.505), B.waistY - .012, .002, D, 3, 12);
   if (k.jean) {
@@ -533,6 +537,8 @@ function trousers(G, { B, M, D, g }, k) {
     }
   }
 }
+// a drawcord tied at the front of a waistband
+function cord(G, { B }) { const m = flat('#f4efe4', .8), z = B.cz(B.waistY) + B.rz(B.waistY) + .02, y = B.waistY; for (const s of [-1, 1]) { tube(G, [[0, y, z], [s * .014, y + .012, z + .004], [s * .026, y + .002, z + .003], [0, y, z + .002]], .0017, m, 14); tube(G, [[0, y, z], [s * .008, y - .03, z + .004], [s * .012, y - .065, z + .002]], .0017, m, 10); } }
 function shoe(G, { B, M, D, heel }, e, k) {
   for (const s of [-1, 1]) {
     foot(G, B, s, heel, e, M, { cut: k.cut }); foot(G, B, s, heel, e + .003, flat(k.sole, .6), { slab: k.slab });

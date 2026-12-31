@@ -11,7 +11,7 @@ A walk-in 3D street for the browser, phones and VR glasses, made for Prep Portal
 |---|---|---|
 | Women's, men's and children's clothes shops | `boutique/` | cloth simulation in `cloth.js`, items in `catalog.js`, dressing in `live.js`, walks in `pose.js` |
 | Toy shop | `toys/` | physics by cannon-es |
-| Amusement park | `park/` | `rides.js` all rides, `track.js` coaster physics, `cable.js` cable cars, `beyond.js` countryside, `games.js` game room, `chess.js` and `rules.js` chess, `race.js` car race, `climb.js` getting on and off, `world.js` layout, walls and fences |
+| Amusement park | `park/` | `rides.js` all rides, `track.js` coaster physics, `cable.js` cable cars, `beyond.js` countryside, `games.js` game room, `chess.js` and `rules.js` chess, `race.js` car race, `climb.js` getting on and off, `fun.js` swimming pool, juice bar and bouncing castle, `world.js` layout, walls and fences |
 | Shared | `shared/` | `host.js` moves you between places, `street.js` the lane, `hud.js` menu, money and prices, `power.js` picks light or full graphics, `drone.js` deliveries, `music.js` |
 
 Conventions: metres; `AT` in `shared/street.js` says where each place stands; each place uses its own local coordinates; `SOLID` boxes are what you cannot walk through. `LITE` and `PHONE` mean a weaker device.
@@ -32,13 +32,11 @@ After adding or removing a JavaScript file run `python3 tools/parts.py`. Address
 - Unpaid goods set off the alarm. Paid goods are packed and delivered by drone.
 - Rides and games cost play money; some games pay prizes.
 
+Short clothes (`trunks`, `bumshort`, `swimsuit`, `bikini` in `cloth.js`) are drawn without the settling step, which would let them sag. The skin pictures have dark shorts painted in, so swimwear has short legs that cover them. Underwear is sold boxed and is never worn; G-strings were left out because children use the site.
+
 ## Not built yet
 1. **The owner's house**: on the lane opposite the toy shop, behind the wall (street x -22 to -7, z 19.5 to 31), with a living room, kitchen, bedroom and a wardrobe where drone deliveries arrive. Ask whether it should copy their real home.
-2. **Swimming pool** in the park.
-3. **Outdoor bar** in the park. Children use the same site, so soft drinks, juice and mocktails are the safe choice.
-4. **Bouncing castle** in the park, with real bounce physics.
-5. **More clothes**: miniskirts, very short shorts, swimsuits and bikinis; underwear, bras, panties and G-strings. The adult items belong in the adult women's and men's shops only, never in the children's shop or on the child characters. Underwear is best sold folded, boxed or on hangers, not worn by the characters. Children get ordinary swimwear such as swim shorts and sun tops.
-6. Later: day and night (asked about, not confirmed), a bank, a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
+2. Later: day and night (asked about, not confirmed), a bank, a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
 
 ## Known faults
 - From high on the rides there is a straight line where the park lawn meets the field, and the coaster's shadow stops there (`park/beyond.js`, `park/world.js`).
