@@ -46,14 +46,15 @@
 <link rel="modulepreload" href="boutique/men.js" data-k="2">
 <link rel="modulepreload" href="boutique/stock.js" data-k="1">
 <link rel="modulepreload" href="boutique/live.js" data-k="12">
-<link rel="modulepreload" href="boutique/pose.js" data-k="8">
+<link rel="modulepreload" href="boutique/pose.js" data-k="9">
 <link rel="modulepreload" href="boutique/sound.js" data-k="1">
 <link rel="modulepreload" href="shared/alarm.js" data-k="1">
 <link rel="modulepreload" href="shared/host.js" data-k="5">
 <link rel="modulepreload" href="shared/atm.js" data-k="4">
 <link rel="modulepreload" href="shared/talk.js" data-k="9">
-<link rel="modulepreload" href="shared/phone.js" data-k="7">
+<link rel="modulepreload" href="shared/phone.js" data-k="12">
 <link rel="modulepreload" href="shared/ask.js" data-k="1">
+<link rel="modulepreload" href="shared/bank.js" data-k="4">
 <link rel="modulepreload" href="shared/video.js" data-k="2">
 <link rel="modulepreload" href="shared/music.js" data-k="1">
 <link rel="modulepreload" href="shared/film.js" data-k="4">
@@ -94,14 +95,15 @@
 <link rel="modulepreload" href="home/view.js" data-k="7">
 <link rel="modulepreload" href="home/world.js" data-k="12">
 <link rel="modulepreload" href="home/tele.js" data-k="2">
-<link rel="modulepreload" href="beauty/main.js" data-k="20">
-<link rel="modulepreload" href="beauty/work.js" data-k="7">
+<link rel="modulepreload" href="beauty/main.js" data-k="21">
+<link rel="modulepreload" href="beauty/work.js" data-k="8">
 <link rel="modulepreload" href="beauty/view.js" data-k="3">
 <link rel="modulepreload" href="beauty/world.js" data-k="7">
-<link rel="modulepreload" href="cars/main.js" data-k="27">
+<link rel="modulepreload" href="cars/main.js" data-k="28">
 <link rel="modulepreload" href="cars/car.js" data-k="12">
-<link rel="modulepreload" href="cars/cabin.js" data-k="10">
-<link rel="modulepreload" href="cars/cockpit.js" data-k="5">
+<link rel="modulepreload" href="cars/cabin.js" data-k="11">
+<link rel="modulepreload" href="cars/inner.js" data-k="8">
+<link rel="modulepreload" href="cars/cockpit.js" data-k="6">
 <link rel="modulepreload" href="cars/ayo.js" data-k="1">
 <link rel="modulepreload" href="shared/atlas.js" data-k="3">
 <link rel="modulepreload" href="cars/bank.js" data-k="10">
@@ -144,7 +146,7 @@ document.getElementById("who").addEventListener("click", function (e) { var b = 
 <input id="maker" type="text" hidden maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Maker's code" placeholder="Maker’s code">
 <section id="cell" hidden role="dialog" aria-label="Phone"><div id="glass"><header><time id="now"></time><i class="lens"></i><span class="bars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19v-3M9 19v-7M15 19V8M21 19V4"/></svg><svg viewBox="0 0 30 24" aria-hidden="true"><rect x="2" y="6" width="22" height="12" rx="3"/><rect x="4.500" y="8.500" width="13" height="7" rx="1" class="full"/><path d="M27 10v4"/></svg></span></header>
 <main id="homescr"><div id="clock"><b></b><span></span></div><div id="apps"></div><div id="dock"></div></main>
-<main id="msgs" class="app"><div id="people"></div><div id="thread"><nav><span id="whom"></span></nav><div id="talks" aria-live="polite"></div><div id="quick"></div><form id="write"><input id="words" type="text" maxlength="160" autocomplete="off" placeholder="Message" aria-label="Message"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg></button></form></div></main>
+<main id="msgs" class="app"><div id="people"></div><div id="thread"><nav><span id="whom"></span></nav><div id="talks" aria-live="polite"></div><div id="quick"></div><div id="tray" hidden></div><form id="write"><button id="plus" type="button" aria-label="Photo, money, place, stickers" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.500v13M5.500 12h13"/></svg></button><input id="words" type="text" maxlength="160" autocomplete="off" placeholder="Message" aria-label="Message"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg></button></form></div></main>
 <main id="else" class="app"></main>
 <footer><button id="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5L7 12l9 7z"/></svg></button><button id="homebtn" type="button" aria-label="Home screen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg></button><button id="hang" type="button" aria-label="Put the phone away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></footer></div></section>
 <div id="veil" aria-hidden="true"></div>

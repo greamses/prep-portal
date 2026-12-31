@@ -4,15 +4,17 @@ const $ = s => document.getElementById(s), keep = (k, v) => { try { if (v === un
 export const naira = n => '\u20a6' + Math.round(n).toLocaleString('en');
 
 /* ---------- the card: play money, one card for the whole street ---------- */
-const START = 250000; let sum = keep('card'); if (!Number.isFinite(sum) || sum < 0) sum = START; let free = keep('maker') === 1;
+const START = 250000; let sum = keep('card'); if (!Number.isFinite(sum) || sum < 0) sum = START; let free = keep('maker') === 1, ice = keep('ice') || 0;
 // nothing about money stands on the screen: the cash machine by the park gate shows it, and the bank writes to your phone when it moves
-const log = keep('log') || [], ears = []; export { keep }; export const onMoney = f => ears.push(f); const tell = (n, what, ok = true) => { if (ok) { log.push({ n, what }); while (log.length > 12) log.shift(); keep('log', log); } for (const f of ears) f(n, what, ok); };
-export const card = { get sum() { return free ? Infinity : sum; }, get free() { return free; }, log, can: n => free || sum >= n, start: START,
-  pay(n, what = 'Tamarind Close') { if (!free) { if (sum < n) { tell(-n, what, false); return false; } sum -= n; keep('card', sum); } if (n > 0) tell(-n, what); return true; },
+const log = keep('log') || [], ears = []; export { keep }; export const onMoney = f => ears.push(f); const tell = (n, what, ok = true) => { if (ok) { log.push({ n, what, t: Date.now() }); while (log.length > 80) log.shift(); keep('log', log); } for (const f of ears) f(n, what, ok); };
+export const card = { get sum() { return free ? Infinity : sum; }, get free() { return free; }, log, can: n => !ice && (free || sum >= n), start: START, get ice() { return ice; }, freeze(on) { ice = on ? 1 : 0; keep('ice', ice); },
+  pay(n, what = 'Tamarind Close') { if (ice && n > 0) { tell(-n, what, false); return false; } if (!free) { if (sum < n) { tell(-n, what, false); return false; } sum -= n; keep('card', sum); } if (n > 0) tell(-n, what); return true; },
   win(n, what = 'Tamarind Park') { if (!(n > 0)) return; if (!free) { sum += n; keep('card', sum); } tell(n, what); } };
+// savings grow by one in a hundred each day
+export const savings = { now() { const s = keep('save') || { n: 0, t: Date.now() }, d = Math.max(0, (Date.now() - s.t) / 864e5); return { n: s.n * 1.01 ** d, t: Date.now() }; }, put(n) { if (free || !card.can(n) || !card.pay(n, 'Into savings')) return false; keep('save', { n: savings.now().n + n, t: Date.now() }); return true; }, take(n) { const s = savings.now(), q = Math.floor(Math.min(s.n, n)); if (q < 1) return 0; keep('save', { n: Math.max(0, s.n - q), t: Date.now() }); card.win(q, 'From savings'); return q; } };
 // what things in the park cost, and what winning brings. The hoop, the cans and the kite are free, so there is always a way to earn
 export const PRICE = { round: 1000, wheel: 1500, dodge: 2000, coast: 3000, hockey: 1000, claw: 1000, race: 2000, horse: 4000, boat: 4000, cable: 1500, chess: 500, pool: 1000, castle: 500, drink: 800 }, PRIZE = { chess: 20000, hockey: 15000, hoop: 1000, star: 200, race: [30000, 20000, 10000, 5000], horse: [60000, 35000, 20000, 8000], boat: [60000, 35000, 15000, 5000] };
-export const short = n => 'That costs ' + naira(n) + '. Win some first: the basketball hoop and Sky Kite are free.';
+export const short = n => card.ice ? 'Your card is frozen. You can switch that off in the Bank app.' : 'That costs ' + naira(n) + '. Win some first: the basketball hoop and Sky Kite are free.';
 
 // the maker of the street never runs out: hold the screen of the cash machine, type the maker's code. Only a fingerprint of the code is kept here
 { const f = $('maker'); if (f) { const shut = () => { f.hidden = true; f.value = ''; }; for (const n of ['keydown', 'keyup']) f.addEventListener(n, q => q.stopPropagation()); f.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== f) shut(); }, 200));
