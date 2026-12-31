@@ -142,3 +142,11 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 
 ## The keyboard in the page
 `shared/keys.js`: on touch devices every text field gets `inputmode="none"` and the page shows its own letters, because a phone's keyboard does not turn when only the page is turned (`shared/turn.js`). In the phone it sits inside the phone, elsewhere at the foot of the screen (`--kb` is its height). It types through `setRangeText` and an `input` event; its last key sends an Enter `keydown` and then submits the form. New text fields need nothing. The band of the round menu follows the icons through `--r`, set in `shared/hud.js`.
+
+## Walking onto the plane, two classes, and your own driver
+- **cars/jetway.js**: the covered way from gate 2 to the plane door (floor heights, walls, room for the camera). Its walls are a little thicker for the walker than they look, so the eye never goes through the glass.
+- **cars/flight.js**: `Cabin` holds the other passengers (they wait at the gate, board, sit and walk off); `Flight` is you on board: walking, sitting, getting up, the bed, eating and drinking. What is held (glass, fork) is placed at the hand every frame.
+- **cars/classes.js** and **cars/service.js**: the shapes of a suite, a meal, a snack and the trolley, and the two robots who serve. First class: welcome drink, lunch on a laid table, a bed. Economy: called second, a trolley with a snack, a curtain between the two. Asking for the bed while the table is laid makes the robot clear it first.
+- **cars/jet.js** `PUSH` and `TOUR` are the course: pushback, taxi through the near crossing at x -400, take-off, round the valley, landing, back to gate 2. `node --input-type=module --check` and a timing page are the quickest way to test a change there.
+- The plane does not leave until the first-class robot is back in the galley, so any new job must bring it home.
+- **Your driver**: buying a car calls `HOST.phone.meet('driver')`. Every message to Zuri goes to `HOST.driver(text)` in cars/main.js, which answers in plain words and really sends the car (`LOTS` nearest to you, 9.5 m short of the cab's place). `HOST.phone.tell(id, text)` lets the game write a message first.
