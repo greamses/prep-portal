@@ -125,3 +125,11 @@ Walking up to the gate 2 desk from any side with a ticket boards you (cars/main.
 
 ## Buying a car, and the test drive
 Beside a car that is not yours, in the car house or sitting in it, the ring shows a card (`wish` in cars/main.js): the first press tells the price, the second within nine seconds pays. A test drive lasts `TEST` seconds (three minutes); the flag in the ring ends it sooner (`finish`). The car then takes you home, the long way back passes while you doze, and you step out. While `f.over` is set nothing can turn it round. The card reader on each stand still works.
+
+## The football academy (cars/pitch.js)
+- `ACAD` places it on the avenue, 200 m past the zoo; gate at local z = 0, +z goes in. Pitch 100 x 64 m round (0, 45). The robot keeper has the goal at x = -50.
+- `Ball` is the whole ball: gravity, drag, spin (Magnus), bounce, rolling, posts, net, fence and whatever `bodies` holds. `aimAt` finds the strike by trying it out ahead; `strike` goes over or round the wall.
+- `buildPitch().tick(dt, you, velocity, heading, playing)` moves everything and returns events (`kick`, `goal`, `save`, `ran`...); `atPitch` in cars/main.js turns them into sounds and words.
+- Dribbling: each touch sends the ball just far enough to be caught up with. Keeper: waits a moment, guesses, dives; `keeper.level` rises when you score.
+- Drills start by themselves: cross the yellow line with the ball (cones), stand in the yellow circle (passing). Bests are kept in `keep('ball')`, the day's session in `keep('foot')`.
+- Body: `RUN` and `KICK` in boutique/pose.js. Running blends in above 2.55 m/s, so walking is as before.
