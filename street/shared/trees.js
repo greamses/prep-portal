@@ -41,11 +41,15 @@ function sprays() {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 export const wind = { value: 0 };
-export function plant(where) { // where: [kind, x, z, size, y]
-  const G = new THREE.Group(), by = {}; for (const w of where) (by[w[0]] ??= []).push(w); const tex = sprays(), bark = pattern('bark');
+let made1; export function foliage() { // what leaves and bark are made of; one set for every tree there is
+  if (made1) return made1; const tex = sprays(), bark = pattern('bark');
   const geo = g => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(g.P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(g.U, 2)); q.setAttribute('color', new THREE.Float32BufferAttribute(g.C, 3)); q.setAttribute('aSway', new THREE.Float32BufferAttribute(g.W, 1)); q.setIndex(g.I); return q; };
   const leaves = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, side: THREE.DoubleSide, alphaTest: .42 }); leaves.onBeforeCompile = s => { s.uniforms.uWind = wind; s.vertexShader = 'uniform float uWind; attribute float aSway;\n' + s.vertexShader.replace('#include <project_vertex>', 'vec3 root=vec3(instanceMatrix[3]); float gust=.55+.45*sin(uWind*.31+root.x*.21); transformed+=aSway*gust*vec3(.045*sin(uWind*.9+root.x+position.y*.6)+.02*sin(uWind*3.7+position.x*5.+position.y*7.),.016*sin(uWind*3.1+position.z*6.),.03*cos(uWind*.8+root.z)+.018*sin(uWind*4.1+position.z*5.));\n#include <project_vertex>'); s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'vec2 fw=fwidth(vMapUv)*vec2(1024.,512.); diffuseColor.a*=1.+.22*max(0.,log2(max(fw.x,fw.y))); \n#include <alphatest_fragment>'); }; // far away the leaves would thin out: keep the crown full
   const wood = new THREE.MeshBasicMaterial({ map: bark.map, vertexColors: true }); wood.color.setScalar(1 / bark.mean);
+  return made1 = { geo, leaves, wood };
+}
+export function plant(where) { // where: [kind, x, z, size, y]
+  const G = new THREE.Group(), by = {}, { geo, leaves, wood } = foliage(); for (const w of where) (by[w[0]] ??= []).push(w);
   for (const k in by) { const T = grow(k), L = by[k], M = new THREE.Matrix4(), ql = geo(T.leaf), qw = geo(T.wood); for (const [g, m, big] of [[ql, leaves, 1], [qw, wood, 0]]) { const o = new THREE.InstancedMesh(g, m, L.length); L.forEach(([, x, z, s, y = 0], i) => { M.makeScale(s, s * (1 + .06 * Math.sin(x * 3)), s).setPosition(x, y, z); o.setMatrixAt(i, M); const q = .9 + .16 * Math.abs(Math.sin(x * 1.7 + z)); if (big) o.setColorAt(i, new THREE.Color(q * (1 + .06 * Math.sin(x)), q, q)); }); o.computeBoundingSphere(); o.name = 'tree'; G.add(o); } }
   return G;
 }

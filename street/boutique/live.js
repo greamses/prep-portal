@@ -3,6 +3,7 @@
 // The drawn cloth is then bent to follow the patches on the graphics chip, so it costs very little.
 import * as THREE from 'three';
 import { byId } from './catalog.js';
+const part = it => it.on ? { ...it, slot: it.on } : it; // underwear moves like the clothes it stands in for
 import { carry, plainOf } from './pose.js';
 import { LITE, clamp, lerp, smooth } from './cloth.js';
 
@@ -69,7 +70,7 @@ const tmp = new THREE.Matrix4(), inv = new THREE.Matrix4(), w3 = [0, 0, 0], noop
 export class Live {
   // group: what buildGarment returned. B: the body it is on, or null when it hangs from a hanger
   constructor(group, id, B) {
-    const it = this.it = byId[id], meshes = group.children.filter(o => o.isMesh); this.group = group; this.B = B; const Q = patches(meshes); if (!Q) { this.dead = true; return; }
+    const it = this.it = part(byId[id]), meshes = group.children.filter(o => o.isMesh); this.group = group; this.B = B; const Q = patches(meshes); if (!Q) { this.dead = true; return; }
     const n = this.n = Q.m; this.r = Q.X; this.x = Q.X.slice(); this.p = Q.X.slice(); this.v = new Float32Array(n * 3); this.nrm = Q.M; this.sleeve = Q.arm; this.goal = Q.X.slice(); this.q = new Float32Array(n * 4); for (let i = 0; i < n; i++) this.q[i * 4 + 3] = 1;
     const mass = WEIGHT[it.f] || .2; this.fly = AIR * .5 / mass; // how strongly the air moves this cloth
     let top = -9, low = 9; for (let i = 0; i < n; i++) { top = Math.max(top, this.r[i * 3 + 1]); low = Math.min(low, this.r[i * 3 + 1]); } this.top = top; this.low = low;
@@ -180,7 +181,7 @@ export const RIGID = { shoes: 1, hat: 1, bag: 1, glasses: 1, neck: 1, ears: 1, b
 export class Dressing {
   // m: who. g: the worn garment. way: 1 putting on, -1 pulling off. hand(): where the hand is, in the room
   constructor(m, g, id, way, { wait = 0, hand, done, you, still, from = 1 } = {}) {
-    const it = byId[id]; Object.assign(this, { m, g, id, way, wait, hand, done, you, still, slot: it.slot }); this.rigid = !!RIGID[it.slot]; this.t = way > 0 ? from : 0; this.time = it.slot === 'dress' ? 1.75 : it.slot === 'bottom' ? 1.6 : this.rigid ? .7 : 1.35; this.off = new THREE.Vector3(); this.B = m.B;
+    const it = part(byId[id]); Object.assign(this, { m, g, id, way, wait, hand, done, you, still, slot: it.slot }); this.rigid = !!RIGID[it.slot]; this.t = way > 0 ? from : 0; this.time = it.slot === 'dress' ? 1.75 : it.slot === 'bottom' ? 1.6 : this.rigid ? .7 : 1.35; this.off = new THREE.Vector3(); this.B = m.B;
     if (!this.rigid) { this.live = g.userData.live ||= new Live(g, id, m.B); if (this.live.dead) this.rigid = true; else if (still) {} else { const L = this.live, m_ = this.m; for (const o of L.drawn) { o.userData.was = o.material; const base = you && plainOf.get(o.material) || o.material, m = o.material = base.clone(); m.onBeforeCompile = base.onBeforeCompile; m.customProgramCacheKey = base.customProgramCacheKey; m.polygonOffset = true; m.polygonOffsetFactor = 0; m.polygonOffsetUnits = it.slot === 'bottom' && this.B.man && m_.wear.top ? 0 : you && it.slot !== 'bottom' ? -7000 : -3000; o.userData.free = !!you; } /* what is moving lies on top of what stays */ if (you) { L.begin(way); this.time = L.you.time; } if (wait > 0 && way > 0) g.visible = false; this.live.t = Math.max(.001, this.t); if (way > 0) { this.aim(); this.live.path(this.t, this.off); this.live.jump(); } } } if (this.rigid) { this.place(); if (wait > 0 && way > 0) g.visible = false; }
   }
   aim() { const h = this.hand && this.hand(); if (!h) { this.off.set(0, 0, 0); return; } const p = this.g.parent ? this.g.parent.worldToLocal(h.clone()) : h.clone(), H = this.m.B.H, at = this.slot === 'bottom' ? new THREE.Vector3(0, 1.0, .42) : this.slot === 'outer' ? new THREE.Vector3(.62, H * .75, .3) : new THREE.Vector3(0, H * 1.0, .62); this.off.copy(p.sub(at)).clampLength(0, .9); this.off.multiplyScalar(.75); }

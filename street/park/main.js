@@ -17,7 +17,7 @@ import { plan, moment } from './climb.js';
 import { parcels, Closer } from '../shared/shopping.js';
 const on = (el, type, fn, o) => HOST.on('park', el, type, fn, o), $ = s => document.getElementById(s), canvas = $('shop'), rest = () => new Promise(r => setTimeout(r, 12)), UP = V(0, 1, 0), TOUCH = matchMedia('(pointer: coarse)').matches, Q = () => new THREE.Quaternion(), qt = Q(), M4 = new THREE.Matrix4(), one = V(1, 1, 1);
 for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, snd.wake, { passive: true });
-const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .04, 400), me = new THREE.Group(); me.add(cam); scene.add(me); cam.rotation.order = 'YXZ';
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .05, 1000), me = new THREE.Group(); me.add(cam); scene.add(me); cam.rotation.order = 'YXZ';
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches; let dome = null, kick = 0, walkers = null, play = null, you, park, ready = false, EYE = 1.6, yaw = Math.PI, pitch = 0, wantWalk = 0, walked = 0, then = 0, xr = null, asked = false, beats = 0, cur = { x: 0, y: 0 }, ride = null, near = null, push = 0, cool = null, wish = null, lastP = null, inner = []; const stick = HOST.stick, keys = HOST.keys, ptr = HOST.ptr, hands = [], P0 = { x: 0, z: -20 };
 const sun = new THREE.DirectionalLight('#fff0dc', 8.4), cast = V();
 function say(s, tip) { if (tip && performance.now() < say.keep) return false; say.keep = tip ? 0 : performance.now() + 4500; const h = $('how'); h.textContent = s; h.classList.add('on'); clearTimeout(say.t); say.t = setTimeout(() => h.classList.remove('on'), 5200); } const told = {}, once = (k, s) => { if (!told[k] && say(s, 1) !== false) told[k] = 1; };

@@ -1,5 +1,5 @@
 // Where everything is kept in the shop.
-import { ITEMS, LOOKS, SIZES, byId } from './catalog.js';
+import { ITEMS, LOOKS, SIZES, byId, GROWN } from './catalog.js';
 import { ROOM, RAIL, RAILS, PLINTH, FIT, NOOKS, NEXT } from './world.js';
 export const lift = it => it.slot === 'bottom' ? .60 : it.id === 'gown' ? .32 : it.cut === 'cami' || it.id === 'slip' ? .265 : .245; // how high each cut hangs
 const SWIM = i => i.cut === 'swimsuit' || i.cut === 'bikini';
@@ -13,7 +13,7 @@ export function railSlots() {
 }
 export function shelfSlots() { // the rooms off the hall: a column for each thing, a row for each colour
   const S = [];
-  const all = { ...NOOKS, ...NEXT }; for (const k in all) for (const r of all[k].racks) r.items.forEach((id, i) => { const item = byId[id], u = r.from + (r.to - r.from) * (i + .5) / r.items.length; item.cols.forEach((c, ci) => { const p = r.at + r.dir * (r.depth * .52), y = r.rows[r.rows.length - 1 - ci] + .001; S.push({ item, ci, room: k, y, ...(r.axis === 'z' ? { x: u, z: p, ry: r.dir > 0 ? 0 : Math.PI } : { x: p, z: u, ry: r.dir * Math.PI / 2 }) }); }); });
+  const all = { ...NOOKS, ...NEXT }; for (const k in all) for (const r of all[k].racks) r.items.forEach((id, i) => { const item = byId[id], u = r.from + (r.to - r.from) * (i + .5) / r.items.length; if (item.slot === 'under' && !GROWN) return; item.cols.forEach((c, ci) => { const p = r.at + r.dir * (r.depth * .52), y = r.rows[r.rows.length - 1 - ci] + .001; S.push({ item, ci, room: k, y, ...(r.axis === 'z' ? { x: u, z: p, ry: r.dir > 0 ? 0 : Math.PI } : { x: p, z: u, ry: r.dir * Math.PI / 2 }) }); }); });
   return S;
 }
 const look = (k, x, y, z, ry, style) => ({ ...LOOKS[k], x, y, z, ry, style });

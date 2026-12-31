@@ -42,3 +42,14 @@ Short clothes (`trunks`, `bumshort`, `swimsuit`, `bikini` in `cloth.js`) are dra
 - From high on the rides there is a straight line where the park lawn meets the field, and the coaster's shadow stops there (`park/beyond.js`, `park/world.js`).
 - A speck of skin by the laces of the children's sneakers; a slightly ragged edge on the camisole at the armpit.
 - Never tried on a real phone or headset. iPhone Safari may refuse full screen and its silent switch may mute music. The coaster may cause motion sickness in VR; there is a ride speed setting.
+
+## Underwear and the adult check (important before merging)
+Underwear (bras, panties, G-strings, boxers) is only in the grown-ups' shops. `tools/to-site.sh` writes `<html data-grown="no">`
+into the website copy, and with that the underwear is not in the shop at all. When the website has verified that a visitor is an adult,
+serve the page with `data-grown="yes"` (or without the attribute). Do this on the server: do not trust something a child can change.
+Underwear and swimwear are cut from the body itself (`snug` in boutique/body.js): a formula says where the cloth ends.
+Grown-ups can try it on indoors; at the door they are back in their own clothes (`covered` in boutique/main.js). G-strings are shown on mannequins only.
+
+## The country round the park
+Woods: `park/woods.js`. Near trees are drawn leaf by leaf; far ones are pictures of the same trees taken when the park opens.
+Mountains, fields and shade: `park/beyond.js`. Cable cars: `park/cable.js`.

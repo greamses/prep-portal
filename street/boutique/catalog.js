@@ -11,6 +11,9 @@ export const SIZES_K = ['6-7', '8-9', '10-11'], CHART_K = { chest: [64, 70, 76],
 export const SHOE_SIZES = ['36', '37', '38', '39', '40', '41', '42', '43', '44'];
 
 export const SLOTS = { top: 'Tops', outer: 'Coats and jackets', bottom: 'Trousers and skirts', dress: 'Dresses', shoes: 'Shoes', bag: 'Bags', hat: 'Hats and caps', glasses: 'Glasses', neck: 'Necklaces', ears: 'Earrings', belt: 'Belts', wrist: 'Watches', under: 'Underwear' };
+// the website sets data-grown="no" on the page until it knows that the visitor is an adult: then the underwear is not in the shop at all
+export const GROWN = typeof document === 'undefined' || document.documentElement.dataset.grown !== 'no';
+export const partOf = it => it.on || it.slot; // where on the body it goes
 export const isSmall = slot => !['top', 'outer', 'bottom', 'dress'].includes(slot); // no hanger: it stands on a shelf
 
 export const ITEMS = [
@@ -172,12 +175,14 @@ export const ITEMS = [
   { id: 'watch', slot: 'wrist', cut: 'watch', f: 'leather', name: 'Slim watch', price: 180, about: 'A thin case on a leather strap.',
     cols: [['Tan and gold', '#a7683a', '#f2ede2', 'gold'], ['Black and silver', '#1f1d20', '#14161c', 'silver'], ['Navy and gold', '#28304a', '#20305c', 'gold']] },
 
-  // underwear is sold in its box and is not tried on
-  { id: 'bras', who: 'women', slot: 'under', cut: 'brabox', f: 'plain', name: 'Soft bra', price: 36, about: 'Wire-free, in brushed cotton. One in the box.',
+  // underwear stands in its box on the shelf; on: which clothes it takes the place of while you try it on
+  { id: 'bras', who: 'women', slot: 'under', on: 'top', cut: 'bra', f: 'plain', name: 'Soft bra', price: 36, about: 'Wire-free, in brushed cotton. One in the box.',
     cols: [['Sand', '#d9b795'], ['Black', '#26242a'], ['Berry', '#8c2c52']] },
-  { id: 'panties', who: 'women', slot: 'under', cut: 'rollbox', f: 'plain', name: 'Cotton panties', price: 24, about: 'Three full-cut pairs in soft cotton.',
+  { id: 'panties', who: 'women', slot: 'under', on: 'bottom', cut: 'panties', f: 'plain', name: 'Cotton panties', price: 24, about: 'Three full-cut pairs in soft cotton.',
     cols: [['Pastels', '#e9b8b5', '#cfe0d2', '#f0e2c4'], ['Plain', '#f2eee6', '#d9b795', '#26242a'], ['Brights', '#c93a26', '#2445a8', '#e0a52a']] },
-  { id: 'boxers', who: 'men', slot: 'under', cut: 'rollbox', f: 'plain', name: 'Boxer shorts', price: 28, about: 'Three pairs with a soft waistband.',
+  { id: 'gstring', who: 'women', slot: 'under', on: 'bottom', form: 1, cut: 'gstring', f: 'plain', name: 'G-string', price: 22, about: 'A light triangle on a soft cord. Shown on the mannequin.',
+    cols: [['Black', '#26242a'], ['Berry', '#8c2c52'], ['Ivory', '#f2eee6']] },
+  { id: 'boxers', who: 'men', slot: 'under', on: 'bottom', cut: 'boxers', f: 'plain', name: 'Boxer shorts', price: 28, about: 'Three pairs with a soft waistband.',
     cols: [['Blues', '#22315e', '#7fa6d8', '#dfe6ee'], ['Greys', '#26262b', '#8f9096', '#dcdad6'], ['Brights', '#0f6b52', '#c93a26', '#e0a52a']] },
 ];
 export const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
