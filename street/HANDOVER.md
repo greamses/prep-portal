@@ -134,6 +134,13 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - Drills start by themselves: cross the yellow line with the ball (cones), stand in the yellow circle (passing). Bests are kept in `keep('ball')`, the day's session in `keep('foot')`.
 - Body: `RUN` and `KICK` in boutique/pose.js. Running blends in above 2.55 m/s, so walking is as before.
 
+## National kits (boutique/kit.js, cars/kitroom.js)
+- `NATIONS` holds twelve countries: colours, pattern, flag. The designs are our own; no real crest or maker's mark. Add a line there and a place in `BAYS` for another country.
+- `kitMat(part, i)` paints the cloth: one picture round the body (front in the middle, back at both ends), sleeves below it. `KIT.no` is the number on the back. `kitCuts` are the patterns: shirt, shorts, socks (`snug` on the leg) and boots with studs.
+- Catalogue items `kitshirt`, `kitshorts`, `kitsocks`, `kitboots` (children: `kkitshirt`, `kkitshorts`) carry `kit: 1`, so the boutique does not hang them. A new slot `socks`. A kit shirt always hangs over the shorts; socks are not drawn under long trousers.
+- `buildKits` is the room left of the academy gate. Touch a kit: it is paid once (`keep('kits')`) and hangs in the cubicle; step in and the curtain closes; `HOST.closet.suit(list)` changes everything at once behind it, `plainly()` gives back what you came in. The kit then also hangs in the wardrobe at home, and stays on in every place and sport.
+- Tobe (`kitman`, `serveKit`) fetches a country's kit when asked and prints a number from 1 to 99.
+
 ## Sitting in the back, the cab app, tracks and smoke, the rotate key
 - You never sit in front. `s.rear` in `SPEC` (cars/car.js) is your place; IJI and AFEFE were lengthened by `LONG` for it, and a low footrest (`stool` in cars/inner.js) stands where the front passenger's seat was. The `#pov` button switches between your own eyes and the view from outside; `nextView` goes through inside, window and mirror.
 - `shared/cab.js` is the Cab app. It talks to `HOST.cab` in cars/main.js: `trip(lot)` gives road, time and fare, `book`, `cancel`, `state`. Nobody boards the cab without a booking, except in a headset, where the cab takes the card itself.

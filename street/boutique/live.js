@@ -177,7 +177,7 @@ const act = {
     at(t) { const end = smooth(.9, 1, t); return { h: lerp(L.top, .17, smooth(.12, .56, t)), pack: clamp(tall * .2, .1, .17), free: [smooth(.6, .7, t), smooth(.76, .86, t)], sx: -.12 * end, dy: .4 * end, dz: 0 }; },
     body(t) { const w = Math.max(this.at(t).h, .3) - .03, side = at3(B.ax(Y(.47)) + .02, Y(.49), .06), hand = at3((w > B.hipY ? B.rx(w) : lerp(B.lx(w) + B.lr(w), B.rx(B.hipY), smooth(Y(.42), B.hipY, w))) + .035, w, .07), k = smooth(0, .12, t) * smooth(.74, .58, t), p = mix(side, hand, k), up = (a, b) => smooth(a, a + .075, t) * smooth(b, b - .075, t); return { left: p, right: at3(-p.x, p.y, p.z), bend: 1.0 * smooth(.12, .42, t) * smooth(.78, .56, t), legs: [up(.58, .74), up(.74, .9)] }; } }; },
 };
-export const RIGID = { shoes: 1, hat: 1, bag: 1, glasses: 1, neck: 1, ears: 1, belt: 1, wrist: 1 };
+export const RIGID = { shoes: 1, socks: 1, hat: 1, bag: 1, glasses: 1, neck: 1, ears: 1, belt: 1, wrist: 1 };
 export class Dressing {
   // m: who. g: the worn garment. way: 1 putting on, -1 pulling off. hand(): where the hand is, in the room
   constructor(m, g, id, way, { wait = 0, hand, done, you, still, from = 1 } = {}) {

@@ -9,7 +9,7 @@ export function railSlots() {
     item.cols.forEach((c, ci) => ['S', 'M', 'L'].forEach((size, k) => { const first = n === 0; S.push({ item, ci, size, s, x: s * (ROOM.x - RAIL.off), y: lift(item), z: z + .312 - n * .078, ry: (s > 0 ? Math.PI : 0) + (first ? -.42 * s * 1 : (Math.sin(n * 7.1 + b * 3) * .07)), bay: b }); n++; }));
   });
   for (const K of RAILS) { let k = 0; const list = K.items.map(id => byId[id]), z = K.men ? ['S', 'M', 'L'] : ['6-7', '10-11'], all = list.reduce((n, i) => n + i.cols.length, 0) * z.length - 1; for (const item of list) item.cols.forEach((c, ci) => z.forEach(size => { S.push({ item, ci, size, s: 1, rail: K, kid: !K.men, x: K.x, y: 0, z: K.z1 - .1 - (K.z1 - K.z0 - .2) * k / all, ry: (K.x === 14.5 ? 0 : Math.PI) * !!K.men + Math.sin(k * 7.1) * .06, bay: 0 }); k++; })); }
-  const own = i => i.who !== 'kids' && i.who !== 'men'; side([...ITEMS.filter(i => i.slot === 'top'), ...ITEMS.filter(i => i.slot === 'outer' || SWIM(i))].filter(own), -1); side([...ITEMS.filter(i => i.slot === 'bottom'), ...ITEMS.filter(i => i.slot === 'dress' && !SWIM(i))].filter(own), 1); return S;
+  const own = i => !i.kit && i.who !== 'kids' && i.who !== 'men'; side([...ITEMS.filter(i => i.slot === 'top'), ...ITEMS.filter(i => i.slot === 'outer' || SWIM(i))].filter(own), -1); side([...ITEMS.filter(i => i.slot === 'bottom'), ...ITEMS.filter(i => i.slot === 'dress' && !SWIM(i))].filter(own), 1); return S;
 }
 export function shelfSlots() { // the rooms off the hall: a column for each thing, a row for each colour
   const S = [];

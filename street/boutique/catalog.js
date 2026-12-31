@@ -1,6 +1,7 @@
 // Everything the shop sells. Edit names, prices, colours and text here.
 // who: 'women' or 'men'; leave it out for things anyone can wear.
 // cut: which pattern in garments.js draws it. f: fabric (see FABRICS in garments.js).
+import { KITITEMS } from './kit.js';
 export const SHOP = { name: 'Tamarind Row', currency: '$', delivery: 12, freeOver: 250 };
 
 export const SIZES = ['XS', 'S', 'M', 'L', 'XL'];
@@ -10,7 +11,7 @@ export const CHART = { chest: [82, 87, 92, 99, 107], waist: [64, 69, 74, 81, 89]
 export const SIZES_K = ['6-7', '8-9', '10-11'], CHART_K = { chest: [64, 70, 76], waist: [54, 58, 62], hip: [68, 75, 79] };
 export const SHOE_SIZES = ['36', '37', '38', '39', '40', '41', '42', '43', '44'];
 
-export const SLOTS = { top: 'Tops', outer: 'Coats and jackets', bottom: 'Trousers and skirts', dress: 'Dresses', shoes: 'Shoes', bag: 'Bags', hat: 'Hats and caps', glasses: 'Glasses', neck: 'Necklaces', ears: 'Earrings', belt: 'Belts', wrist: 'Watches', under: 'Underwear' };
+export const SLOTS = { top: 'Tops', outer: 'Coats and jackets', bottom: 'Trousers and skirts', dress: 'Dresses', shoes: 'Shoes', socks: 'Socks', bag: 'Bags', hat: 'Hats and caps', glasses: 'Glasses', neck: 'Necklaces', ears: 'Earrings', belt: 'Belts', wrist: 'Watches', under: 'Underwear' };
 // the website sets data-grown="no" on the page until it knows that the visitor is an adult: then the underwear is not in the shop at all
 export const GROWN = typeof document === 'undefined' || document.documentElement.dataset.grown !== 'no';
 export const partOf = it => it.on || it.slot; // where on the body it goes
@@ -184,6 +185,8 @@ export const ITEMS = [
     cols: [['Black', '#26242a'], ['Berry', '#8c2c52'], ['Ivory', '#f2eee6']] },
   { id: 'boxers', who: 'men', slot: 'under', on: 'bottom', cut: 'boxers', f: 'plain', name: 'Boxer shorts', price: 28, about: 'Three pairs with a soft waistband.',
     cols: [['Blues', '#22315e', '#7fa6d8', '#dfe6ee'], ['Greys', '#26262b', '#8f9096', '#dcdad6'], ['Brights', '#0f6b52', '#c93a26', '#e0a52a']] },
+  // national kits, sold at the football academy (kit.js)
+  ...KITITEMS,
 ];
 export const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 
