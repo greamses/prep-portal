@@ -1,6 +1,7 @@
 // How the cars move: tyres that grip and let go, a computer that can do the driving, the other traffic, and everything you must not drive through.
 // Places are measured from the middle of the park. A heading of 0 looks along +z and grows to the left.
-import { ROAD, DRIVE, BACK, RAMP, HWY, CIRCLE, GATER, INN, OUTN, FRONT, BANKR, AIRR, LANE_AT, HALF, LAKE, TUBE, MID, SHOW, land, near } from './route.js';
+import { SITES } from '../shared/sites.js';
+import { SHOPR, ROAD, DRIVE, BACK, RAMP, HWY, CIRCLE, GATER, INN, OUTN, FRONT, BANKR, AIRR, LANE_AT, HALF, LAKE, TUBE, MID, SHOW, land, near } from './route.js';
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, round = a => Math.atan2(Math.sin(a), Math.cos(a)), G = 9.81;
 /* ---------- what is solid ---------- */
 const CELL = 12, posts = new Map(), boxes = [], put = (x, z, r) => { const k = Math.floor(x / CELL) * 4096 + Math.floor(z / CELL); posts.has(k) || posts.set(k, []); posts.get(k).push([x, z, r]); };
@@ -36,19 +37,19 @@ export const JOIN = nearest(ROAD, ...DRIVE.P[DRIVE.n - 1]), LEAVE = nearest(ROAD
 const S = SHOW, FORK = RAMP.join, GO = nearest(ROAD, -28, -76), GI = nearest(ROAD, -94, -77), GW = nearest(ROAD, -56, -76.4), STAND = nearest(GATER, -52.2, -37.5), EIN = nearest(HWY, ...INN.P[0]), EOUT = nearest(HWY, ...OUTN.P[OUTN.n - 1]);
 // the three doors of the town you can be driven to: which way the highway runs past them, where you leave it and come back, where you cross over from the other side, and where you stop
 const spur = (r, way, cut, join, stand) => ({ r, way, in: nearest(HWY, ...r.P[0]), out: nearest(HWY, ...r.P[r.n - 1]), cut: nearest(HWY, S.x + cut, 0), join: nearest(r, S.x + join[0], S.z + join[1]), stand: nearest(r, S.x + stand[0], S.z + stand[1]) });
-const TOWN = { front: spur(FRONT, 1, -74, [-71, -30], [-27, -18]), bank: spur(BANKR, 1, -188, [-184, -36], [-162, -33]), air: spur(AIRR, -1, 574, [571, -73], [497, -87]) }, FSTAND = TOWN.front.stand;
+const TOWN = { front: spur(FRONT, 1, -74, [-71, -30], [-27, -18]), bank: spur(BANKR, 1, -188, [-184, -36], [-162, -33]), air: spur(AIRR, -1, 574, [571, -73], [497, -87]), ...Object.fromEntries(Object.entries(SITES).map(([k, { sx }]) => [k, spur(SHOPR[k], -1, sx + 22, [sx + 18, -68], [sx - 2, -71])])) }, SPURS = new Set(Object.values(TOWN).map(t => t.r)), EASTERN = new Set(['air', ...Object.keys(SITES).filter(k => SITES[k].sx > 0)]), FSTAND = TOWN.front.stand;
 // the little car park beside the park: in on the left, round, and stopped facing the way out
 const LOT = [[30.1, -46], [28.6, -41], [26.4, -36.4], [26.2, -31.4], [28.4, -27.2], [32.2, -26.8], [34.8, -30], [35, -35]], YARDIN = [[S.x, S.z - 17], [S.x, S.z - 13.5], [S.x, S.z - 10.45]];
-export const LOTS = { gate: [...GATER.P[STAND], Math.PI], park: [35, -35, Math.PI], front: [...FRONT.P[FSTAND], Math.PI], bank: [...BANKR.P[TOWN.bank.stand], Math.PI / 2], air: [...AIRR.P[TOWN.air.stand], -Math.PI / 2] };
+export const LOTS = { gate: [...GATER.P[STAND], Math.PI], park: [35, -35, Math.PI], front: [...FRONT.P[FSTAND], Math.PI], bank: [...BANKR.P[TOWN.bank.stand], Math.PI / 2], air: [...AIRR.P[TOWN.air.stand], -Math.PI / 2], ...Object.fromEntries(Object.keys(SITES).map(k => [k, [...SHOPR[k].P[TOWN[k].stand], -Math.PI / 2]])) };
 const cap = (r, i) => { const [x, z] = r.P[i]; return r === ROAD ? z < -56 && Math.abs(x) < 170 ? 16.5 : 36 : r === HWY ? x > 9040 ? 19 : x < 1000 ? 30 : 64 : r === RAMP ? 16 : r === CIRCLE ? 8 : 8; };
 const inLot = (x, z) => z > -44.5 && z < -20 && x > 20 && x < 43, inYard = (x, z) => Math.abs(x - S.x) < 9 && z - S.z > -17.6 && z < S.z;
 /* a way there: a list of places a couple of metres apart, each with the speed that suits it */
 let short = 0; export function planTo(x, z, h, goal, less = 0) { short = less; const P = [], J = [], add = (r, a, b, way = 1) => { if (P.length) J.push(P.length); const n = r.shut ? ((b - a) * way % r.n + r.n) % r.n : Math.max(0, (b - a) * way); for (let k = 0; k <= n; k++) { const i = r.id(a + k * way); P.push([...lane(r, i, way, sideOf(r, i)), cap(r, i), r, i, way]); } }, pts = (L, v) => { if (P.length) J.push(P.length); L.forEach(([a, b], i) => { if (i) { const [c, d] = L[i - 1], m = Math.max(1, Math.round(Math.hypot(a - c, b - d) / 1.2)); for (let k = 1; k <= m; k++) P.push([lerp(c, a, k / m), lerp(d, b, k / m), v]); } else P.push([a, b, v]); }); };
   let q = near(x, z), r = q.r, i = q.i, stop = !!goal, way = 1; const S_ = Math.sin(h), C_ = Math.cos(h), along = () => { const [tx, tz] = r.dir[i]; return S_ * tx + C_ * tz < -.1 ? -1 : 1; };
   if (inLot(x, z)) { pts([[x, z], [x + S_ * 3, z + C_ * 3], ...(z > -38 ? [[33.4, -39.6]] : []), [31.2, -43.4]], 4); add(DRIVE, 3, DRIVE.n - 1); r = ROAD; i = JOIN; way = 1; }
-  else if (inYard(x, z)) { const west = goal && goal !== 'cars' && goal !== 'air'; pts([[x, z], [S.x, S.z - 14.4]], 4); if (west) { add(INN, INN.n - 1, 0, -1); r = HWY; i = EIN; way = -1; } else { add(OUTN, 1, OUTN.n - 1); r = HWY; i = EOUT; way = 1; } }
+  else if (inYard(x, z)) { const west = goal && goal !== 'cars' && !EASTERN.has(goal); pts([[x, z], [S.x, S.z - 14.4]], 4); if (west) { add(INN, INN.n - 1, 0, -1); r = HWY; i = EIN; way = -1; } else { add(OUTN, 1, OUTN.n - 1); r = HWY; i = EOUT; way = 1; } }
   else if (r === GATER) { add(GATER, i, GATER.n - 1); r = ROAD; i = GO; way = 1; }
-  else if (r === FRONT || r === BANKR || r === AIRR) { const [k, s] = Object.entries(TOWN).find(q => q[1].r === r); if (goal === k && i < s.stand - 8) { add(r, i, s.stand); return done(P, J, true, goal); } add(r, i, r.n - 1); r = HWY; i = s.out; way = s.way; }
+  else if (SPURS.has(r)) { const [k, s] = Object.entries(TOWN).find(q => q[1].r === r); if (goal === k && i < s.stand - 8) { add(r, i, s.stand); return done(P, J, true, goal); } add(r, i, r.n - 1); r = HWY; i = s.out; way = s.way; }
   else if (r === DRIVE) { if (along() > 0) { add(DRIVE, i, DRIVE.n - 1); r = ROAD; i = JOIN; } else { add(DRIVE, i, 0, -1); pts(LOT.slice(1), 4.5); if (goal === 'park') return done(P, J, true, goal); pts([[33.4, -39.6], [31.2, -43.4]], 4); add(DRIVE, 3, DRIVE.n - 1); r = ROAD; i = JOIN; } }
   else if (r === BACK) { add(BACK, i, BACK.n - 1); pts(LOT, 4.5); if (goal === 'park') return done(P, J, true, goal); pts([[33.4, -39.6], [31.2, -43.4]], 4); add(DRIVE, 3, DRIVE.n - 1); r = ROAD; i = JOIN; }
   else if (r === INN && along() < 0) { add(INN, i, 0, -1); r = HWY; i = EIN; way = -1; } else if (r === OUTN && along() > 0) { add(OUTN, i, OUTN.n - 1); r = HWY; i = EOUT; }

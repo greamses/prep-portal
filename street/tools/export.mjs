@@ -2,10 +2,10 @@
 import fs from 'fs'; import * as THREE from 'three';
 import * as B from '../boutique/world.js'; import * as J from '../boutique/junior.js'; import * as M from '../boutique/men.js'; import * as T from '../toys/world.js'; import * as S from '../shared/street.js'; import * as K from '../park/world.js'; import * as N from '../home/world.js'; import * as Y from '../beauty/world.js'; import * as A from '../cars/world.js'; import { shades } from '../shared/trees.js';
 import * as C from '../boutique/cloth.js'; import { BODIES } from '../boutique/catalog.js';
-const ONLY = process.argv[3]; // 'cars' stands alone, far from the street
+const ONLY0 = process.argv[3], ONLY = ONLY0 === 'close' ? undefined : ONLY0; // 'cars' stands alone, far from the street; 'close' is the lane, the park and the house without the shops, which stand in the new town
 const out = process.argv[2], SIZE = 2048, g = {}, maps = {}, lamps = [], mats = {}; fs.mkdirSync(out, { recursive: true });
 const put = (m, P, I) => { const q = g[m] ??= { P: [], I: [] }, o = q.P.length / 3; for (const v of P) q.P.push(v); for (const v of I) q.I.push(v + o); };
-for (const [name, W, [ox, oz]] of [['boutique', B, S.AT.boutique], ['junior', J, S.AT.boutique], ['men', M, S.AT.boutique], ['toys', T, S.AT.toys], ['street', S, [0, 0]], ['park', K, S.AT.park], ['home', N, S.AT.home], ['beauty', Y, S.AT.beauty], ['cars', A, S.AT.cars]].filter(q => !ONLY || q[0] === ONLY)) {
+for (const [name, W, [ox, oz]] of [['boutique', B, S.AT.boutique], ['junior', J, S.AT.boutique], ['men', M, S.AT.boutique], ['toys', T, S.AT.toys], ['street', S, [0, 0]], ['park', K, S.AT.park], ['home', N, S.AT.home], ['beauty', Y, S.AT.beauty], ['cars', A, S.AT.cars]].filter(q => ONLY ? q[0] === ONLY : ONLY0 !== 'close' || ['street', 'park', 'home'].includes(q[0]))) {
   const L0 = W.buildSheets(), L = W.layout(L0, SIZE), rows = Math.floor((L.used + 7) / 4) * 4, pos = new Float32Array(SIZE * rows * 3), nor = new Float32Array(SIZE * rows * 3); for (const k in W.MATS) mats[(name === 'park' ? 'k' : name === 'home' ? 'n' : name === 'beauty' ? 'y' : name[0]) + '_' + k] = W.MATS[k][0] === '#9d8c7b' ? ['#8a5a45'] : W.MATS[k]; const at = p => [p[0] + ox, p[1], p[2] + oz];
   L0.forEach((s, i) => { const key = (name === 'park' ? 'k' : name === 'home' ? 'n' : name === 'beauty' ? 'y' : name[0]) + '_' + s.m, r = L[i];
     if (s.leaves) { const F = s.leaves, P = [...F.P]; for (let k = 0; k < P.length; k += 3) { P[k] += ox; P[k + 2] += oz; } put(key, P, F.I); F.dots.forEach((d, k) => { const q = ((r.y + Math.floor(k / r.w)) * SIZE + r.x + k % r.w) * 3; pos.set(at(d), q); nor.set(d.slice(3), q); }); return; }
@@ -16,9 +16,11 @@ if (ONLY) { const [x, z] = S.AT[ONLY], r = 90; put('ground', [x - r, -.06, z - r
 if (!ONLY) { K.blockers((m, P, I) => put('k_' + m, P.map((v, i) => v + (i % 3 === 0 ? S.AT.park[0] : i % 3 === 2 ? S.AT.park[1] : 0)), I)); shades(K.TREES.map(([k, x, z, ...r]) => [k, x + S.AT.park[0], z + S.AT.park[1], ...r]), (m, P, I) => put('t_' + m, P, I));
 shades(N.TREES.map(([k, x, z, ...r]) => [k, x + S.AT.home[0], z + S.AT.home[1], ...r]), (m, P, I) => put('t_' + m, P, I)); shades(S.TREES, (m, P, I) => put('t_' + m, P, I)); mats.t_foliage = ['#66803f']; mats.t_bark = ['#6b5b49'];
 // clothes and figures block light too
+if (ONLY0 !== 'close') {
 C.setDetail(.4); const wear = (grp, M) => { grp.updateMatrixWorld(true); grp.traverse(o => { if (!o.geometry) return; const a = o.geometry.attributes.position, v = new THREE.Vector3(), P = [], X = M.clone().multiply(o.matrixWorld); for (let i = 0; i < a.count; i++) { v.fromBufferAttribute(a, i).applyMatrix4(X); P.push(v.x, v.y, v.z); } put('cloth' + (o.material.color ? Math.round(o.material.color.r + o.material.color.g + o.material.color.b) : 1), P, Array.from(o.geometry.index.array)); }); }, made = {};
 const { railSlots, figures } = await import('../boutique/stock.js'); for (const s of railSlots()) wear(made[s.item.id] ??= C.buildGarment(s.item, 0, null, C.hangerBody(BODIES.mid), { shelf: true }), new THREE.Matrix4().makeRotationY(s.ry).setPosition(s.x, s.y, s.z));
 for (const f of figures) { const m = new C.Mannequin(f.body, 0, f.style); for (const w of f.wear) m.put(...w); m.render(); wear(m.group, new THREE.Matrix4().makeRotationY(f.ry).setPosition(f.x, f.y + m.lift, f.z)); }
+}
 }
 for (const k in g) { fs.writeFileSync(`${out}/${k}.p`, Buffer.from(new Float32Array(g[k].P).buffer)); fs.writeFileSync(`${out}/${k}.i`, Buffer.from(new Uint32Array(g[k].I).buffer)); }
 fs.writeFileSync(out + '/scene.json', JSON.stringify({ size: SIZE, maps, mats, meshes: Object.keys(g), lamps })); console.log('triangles', Object.values(g).reduce((s, q) => s + q.I.length / 3, 0));

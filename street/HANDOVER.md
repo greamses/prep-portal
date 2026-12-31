@@ -15,6 +15,10 @@ A walk-in 3D street for the browser, phones and VR glasses, made for Prep Portal
 | The house, number 9 | `home/` | `world.js` walls, furniture and collisions (local metres, lane to -z, garden to +z), `view.js` drawing, fire, curtains, switched light, `main.js` walking, stairs, sitting, sleeping, television, wardrobe |
 | Shared | `shared/` | `host.js` moves you between places, `street.js` the lane, `hud.js` menu, money and prices, `power.js` picks light or full graphics, `drone.js` deliveries, `music.js` |
 
+**The shops are in the new town (Ire City), not on the Close.** The Close has only homes; its ground floors are in `shared/street.js` (`front`). `shared/sites.js` says where each shop stands along the avenue. Every shop keeps its own old metres; `HOST.site` (`shared/host.js`) names the one you are in, `HOST.town` hands you in and out at the pavement, and `HOST.layers` draws the town and the shop into one picture, each in its own metres (`Film.paint`). `cars/shops.js` is what you see from outside: walls, upper floor, pavement, sign. Each has its own road (`SHOPR` in `cars/route.js`) and stopping place (`LOTS`). On the Close the boutique's inside is hidden (`HOST.tidy`).
+
+**The lane's baked light:** `node tools/export.mjs OUT close`, `python3 tools/bake.py OUT OUT 420 map 1 street`, `python3 tools/pack.py OUT street assets/street.webp` ('close' leaves the shops out, as they no longer stand there).
+
 Conventions: metres; `AT` in `shared/street.js` says where each place stands; each place uses its own local coordinates; `SOLID` boxes are what you cannot walk through. `LITE` and `PHONE` mean a weaker device.
 
 **Baked light.** Fixed park surfaces take their light from `park/assets/park.webp`. If you change the fixed surfaces in `park/world.js`, bake it again: `node tools/export.mjs OUT`, `python3 tools/bake.py OUT OUT 1500 map 1 park` (needs `mitsuba`), then `python3 tools/pack.py OUT park park/assets/park.webp`. Moving things (`Kit` shapes with `sunny()`) need no baking.
