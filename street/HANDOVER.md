@@ -109,3 +109,6 @@ Surgery changes size and shape only (nose, lips, chin, bust, hips); there are no
 - It opens from the location button in the main menu, the location button beside the car, the screen on the dashboard, or the M key.
 - Going somewhere: in a car, `HOST.ride.go(stop)` drives there. On foot a small arrow at the top shows the way; for the other town it leads to the cab, and the cab then knows where you want to go.
 - Television channels are the list `CHANNELS` in `shared/video.js`.
+
+## Airport boarding
+Walking up to the gate 2 desk from any side with a ticket boards you (cars/main.js, `gd`). The gate robot is hired first. Four aircraft stand at x -58, -18, 22, 62 (cars/air.js `still`, same numbers in the ground shader and cones).
