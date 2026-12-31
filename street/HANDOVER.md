@@ -133,3 +133,9 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - Dribbling: each touch sends the ball just far enough to be caught up with. Keeper: waits a moment, guesses, dives; `keeper.level` rises when you score.
 - Drills start by themselves: cross the yellow line with the ball (cones), stand in the yellow circle (passing). Bests are kept in `keep('ball')`, the day's session in `keep('foot')`.
 - Body: `RUN` and `KICK` in boutique/pose.js. Running blends in above 2.55 m/s, so walking is as before.
+
+## Sitting in the back, the cab app, tracks and smoke, the rotate key
+- You never sit in front. `s.rear` in `SPEC` (cars/car.js) is your place; IJI and AFEFE were lengthened by `LONG` for it, and a low footrest (`stool` in cars/inner.js) stands where the front passenger's seat was. The `#pov` button switches between your own eyes and the view from outside; `nextView` goes through inside, window and mirror.
+- `shared/cab.js` is the Cab app. It talks to `HOST.cab` in cars/main.js: `trip(lot)` gives road, time and fare, `book`, `cancel`, `state`. Nobody boards the cab without a booking, except in a headset, where the cab takes the card itself.
+- `cars/trail.js`: `under(spec)` is a car's shadow (its outline at eight heights laid out away from the sun, only the dark underneath when indoors or in the tunnel); `leave` makes exhaust, tyre smoke and rubber marks from gas, brake and slip; `puff` is one puff of smoke for anybody; `touch` is the smoke when an aircraft lands. AAFIN and the cab are electric, so they have no exhaust. Marks are a ring of `WAYS` pieces, the oldest go first; `wipe` empties everything when the world is moved.
+- `shared/turn.js` is the rotate key. It asks the browser to turn the screen; if that is refused the page itself lies down (style sheet, sizes and touches are swapped, see `lie` and `patch`).

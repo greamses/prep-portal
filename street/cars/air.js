@@ -5,6 +5,7 @@ import { Kit, at, box, ball, cyl, lathe, rod } from '../park/things.js';
 import { SHOW } from './route.js';
 import { LITE } from '../shared/matter.js';
 import { indoor, outdoor, glazing, quad, board, sliders, dress } from './room.js';
+import { touch, puff } from './trail.js';
 import { Jet, ROUNDTRIP, TOUR, RUN } from './jet.js';
 export const AIR = { x: 500, z: -113, w: 46, d: 17, h: 9 }, GATE2 = { x: 22, z: -17 };
 const { w: W, d: D, h: H } = AIR, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, SANS = '"Avenir Next","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif';
@@ -90,6 +91,8 @@ export function buildAir() {
   // the one that takes you round the valley
   A.tour = TOUR; A.mine = () => { if (!A.own) { A.own = new Jet(); A.own.cabin(); G.add(A.own.g, A.own.shade); } return A.own; };
   // P: you, from the middle of the hall; gives back how loud the loudest of them is
-  A.tick = (dt, P) => { A.clock += dt; let loud = 0, turn = 0, opened = 0; for (const j of A.jets) { if (A.alone) { j.g.visible = j.shade.visible = false; continue; } const t = (A.clock + j.off) % ROUNDTRIP.time, q = ROUNDTRIP.at(t); j.q = q; const d = P ? Math.hypot(P.x - q.x, q.y, P.z - q.z) : 1e3; j.g.visible = d < 1900; j.set(q, dt, 1, A.clock); if (!j.g.visible) j.shade.visible = false; const fly = q.x > -560 && q.x < 1600 && q.z < -190 && t > ROUNDTRIP.time - 60 && q.v > 4, g = (fly ? 1 : q.y > 1 ? .55 : .16) * 150 / (150 + d) * clamp(1.5 - d / 1300); if (g > loud) { loud = g; turn = q.v; } } if (P) for (const s of A.slides) { const n = Math.abs(P.x - s.position.x) < 2.6 && Math.abs(P.z - D) < 3.6 ? 1 : 0; if (n && !s.k) opened = 1; if (n !== s.k) s.set(clamp(s.k + (n ? dt : -dt) * 1.6)); } const m = new Date().getMinutes(); if (m !== sec) { sec = m; wide.again(); } A.loud = loud; return opened; };
+  // the thin brown smoke behind the engines while they push hard
+  A.haze = (j, q, d, dt) => { if (d > 700 || q.y > 160 || q.v < 24) return; j.e = (j.e || 0) + dt * (LITE ? 7 : 16); while (j.e > 1) { j.e--; const S = Math.sin(q.h), C = Math.cos(q.h), s = Math.random() < .5 ? -5.75 : 5.75; puff(AIR.x + q.x + C * s + S * 1, q.y + 1.8, AIR.z + q.z - S * s + C * 1, -S * 6, .4, -C * 6, .9, 3.4, 2.2, .075, .5); } };
+  A.tick = (dt, P) => { A.clock += dt; let loud = 0, turn = 0, opened = 0; for (const j of A.jets) { if (A.alone) { j.g.visible = j.shade.visible = false; continue; } const t = (A.clock + j.off) % ROUNDTRIP.time, q = ROUNDTRIP.at(t); j.q = q; const d = P ? Math.hypot(P.x - q.x, q.y, P.z - q.z) : 1e3; j.g.visible = d < 1900; if (j.was > .02 && q.y <= .02 && d < 900) touch(AIR.x + q.x, AIR.z + q.z, q.h); j.was = q.y; A.haze(j, q, d, dt); j.set(q, dt, 1, A.clock); if (!j.g.visible) j.shade.visible = false; const fly = q.x > -560 && q.x < 1600 && q.z < -190 && t > ROUNDTRIP.time - 60 && q.v > 4, g = (fly ? 1 : q.y > 1 ? .55 : .16) * 150 / (150 + d) * clamp(1.5 - d / 1300); if (g > loud) { loud = g; turn = q.v; } } if (P) for (const s of A.slides) { const n = Math.abs(P.x - s.position.x) < 2.6 && Math.abs(P.z - D) < 3.6 ? 1 : 0; if (n && !s.k) opened = 1; if (n !== s.k) s.set(clamp(s.k + (n ? dt : -dt) * 1.6)); } const m = new Date().getMinutes(); if (m !== sec) { sec = m; wide.again(); } A.loud = loud; return opened; };
   return A;
 }
