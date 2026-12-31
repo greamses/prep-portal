@@ -324,7 +324,7 @@ function sleeves(G, B, e, len, mat, o = {}) { // len: height the cuff ends at
     const yOf = v => lerp(len, B.capY + B.capH + e * .4, 1 - (1 - v) ** 1.3), top = B.capY + B.capH + e * .4;
     const f = (u, v) => { const y = yOf(v), d = smooth(B.Y(.74), len, y), a = u * TAU; return limb(B, s, y, a, e + d * (o.flare || 0) + (o.fold || .0025) * Math.sin(3 * a + y * 34) * Math.sin(Math.PI * v) + crease(y * 1.4, a + s) * .0016 * Math.sin(Math.PI * v), 1); };
     const D = settle(f, 16, 26, true, { pin: p => p[1] > B.capY - .012 ? 1 : 0, slackV: B.hung ? 1.003 : 1.012, slackU: 1.004, steps: 60, seed: s + 4,
-      solve: B.hung ? (P, k, O) => split(P, k, O) : (P, k) => { const y = P[k + 1], r = B.ar(Math.min(y, B.capY)) + e * .3 + .002; if (y > len - .08) outside(P, k, s * B.ax(y), B.az(y), r, r * 1.08); } });
+      solve: B.hung ? (P, k, O) => split(P, k, O) : (P, k) => { const y = P[k + 1], r = B.ar(Math.min(y, B.capY)) + e * (o.flare ? .3 + .6 * smooth(B.Y(.74), len, y) : .3) + .002; if (y > len - .08) outside(P, k, s * B.ax(y), B.az(y), r, r * 1.08); } });
     B.sleeve[s] = (y, u) => D(u, 1 - (1 - clamp((y - len) / (top - len))) ** (1 / 1.3));
     add(G, grid((u, v) => { const p = f(u, v), d = D(u, v); return [p[0] + d[0], p[1] + d[1], p[2] + d[2], p[3], p[4]]; }, 26, 48, true), mat).userData.arm = 1;
   }
@@ -372,7 +372,7 @@ function tight(G, { B, M, D }, far, off, edge, top) { snug(B, far, off, edge).fo
 const CUTS = {
   tee(G, { B, M, D, g, tucked, layer }) {
     const o = { ease: .011 + g, loose: B.man ? .08 : .6, y0: tucked ? B.waistY - .05 : B.Y(.53), y1: neck(B, .02), tucked }; 
-    shell(G, B, o, M); sleeves(G, B, .011 + g, B.Y(.69), M, { flare: layer ? 0 : .004 });
+    shell(G, B, o, M); sleeves(G, B, .011 + g, B.Y(.69), M, { flare: layer ? 0 : B.sw > .19 ? .013 : .009 });
     add(G, grid((u, v) => { const t = u * TAU - Math.PI; return shellAt(B, o.y1(t) - .012 + v * .015, t, o, .002); }, 64, 3, true), D);
   },
   longtee(G, { B, M, g, tucked }) {

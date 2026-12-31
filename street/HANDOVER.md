@@ -38,6 +38,18 @@ Short clothes (`trunks`, `bumshort`, `swimsuit`, `bikini` in `cloth.js`) are dra
 ## Not built yet
 1. Later: day and night (asked about, not confirmed), a bank, a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
 
+## The owner's queue (in this order)
+1. **Park and pocket: DONE.** A realistic horse race and boat race in the park, with other people in them, not in the game room. Remove the money card at the top of the screen; an ATM where players check their balance. Basic phone chat and dialogs. Always start in third-person view (TPV).
+2. **Beauty building, two storeys.** Manicure, pedicure, barber, hair stylist, wig sales, and different plastic surgeons. Changes to the face and body are made on the model itself (the owner named "Ara 3D gen" as the example, or anything better). Surgery is super expensive, for the very rich. No transition surgeries. Adults only; nobody is shown undressed.
+3. **Futuristic hypercar showroom.** Start with three cars. Driver and automatic mode. Views: in the car, window, mirrors, outdoors. In one the player can watch TV, play games or have a drink; another is a convertible.
+
+## The races, the cash machine, the phone
+- `park/course.js` the turf oval, the lake, rails, gantry and jetty (`K` holds every size; `along(s, r)` turns distance round the course into a place). `park/steed.js` the horse (one skin, 22 bones, gallop from curves). `park/races.js` both races: rivals, start, prizes; riders are only made when someone comes near. Changing the fence or bushes in `park/world.js` means baking `park.webp` again.
+- Winning: the horse tires if it is pushed all the way (`h.wind`); the rail is the shorter way round. To make rivals easier or harder change `want = 13.75 * h.form` (horses) and `.87 * b.form` (boats).
+- `shared/atm.js` the cash machine by the park gate. Hold a finger on its open screen for the maker's code. `shared/hud.js` keeps the money and the last 12 payments; `onMoney` tells whoever listens.
+- `shared/phone.js` contacts and answers: `WHO` is a list of [words, answer]. Nothing is sent anywhere. `shared/talk.js` what people in the park say. Neither the phone nor the talking works inside a headset yet; the cash machine does.
+- The street opens in third person (`own.step(true)` in `boutique/main.js`).
+
 ## Known faults
 - From high on the rides there is a straight line where the park lawn meets the field, and the coaster's shadow stops there (`park/beyond.js`, `park/world.js`).
 - A speck of skin by the laces of the children's sneakers; a slightly ragged edge on the camisole at the armpit.
