@@ -1,9 +1,11 @@
 // The shop: walking, reaching, dressing, paying. Nothing here is a button; things respond to being handled.
+import { plain, sculptor, hairOf } from '../shared/look.js';
+import { keep as kept } from '../shared/hud.js';
 import * as THREE from 'three';
 import { Sway } from './extras.js';
 import { Reflector } from '../vendor/Reflector.js';
 import { ITEMS, byId, BODIES, SKINS, SHOP, isSmall, partOf } from './catalog.js';
-import { buildGarment, hangerBody, setDetail, Mannequin, loadFolds, recall, LITE, clamp, lerp, smooth, sizesOf, bestSize, makeBody, fabric, fitOf, stand } from './cloth.js';
+import { buildGarment, hangerBody, setDetail, Mannequin, loadFolds, recall, LITE, clamp, lerp, smooth, sizesOf, bestSize, makeBody, fabric, fitOf, stand, headOf } from './cloth.js';
 import { handMesh, loadPeople, loadHuman, toneOf } from './body.js';
 import { makeDrone } from '../shared/drone.js';
 import { card as purse, naira, Gate } from '../shared/hud.js';
@@ -52,15 +54,16 @@ async function open() {
   await progress(.65, 'Dressing the mannequins');
   for (let i = 0; i < figures.length; i++) { const f = figures[i], m = new Mannequin(f.body, f.skin, f.style); setDetail(LITE ? .4 : .8); for (const w of f.wear) m.put(...w); m.render(); m.home = f; m.free = f.free; m.group.position.set(f.x, f.y + m.lift, f.z); m.group.rotation.y = f.ry; scene.add(m.group); people.push(m); await progress(.65 + .3 * i / figures.length); }
   await progress(.95, who ? 'Coming in' : 'Who is out today?'); await chosen;
-  await loadHuman(who, HERE + 'assets/you/', u => load(u, t => { t.anisotropy = LITE ? 4 : 8; })); avatar = new Mannequin(YOU[who].body, 2, 0); avatar.m.person = who; EYE = avatar.m.height * .00935; own.fingers(); dress(avatar); scene.add(avatar.group); own.shade();
+  await loadHuman(who, HERE + 'assets/you/', u => load(u, t => { t.anisotropy = LITE ? 4 : 8; })); avatar = new Mannequin(YOU[who].body, 2, 0); avatar.m.person = who; avatar.look = HOST.look = Object.assign(plain(), keepLook()); EYE = avatar.m.height * .00935; own.fingers(); dress(avatar); scene.add(avatar.group); own.shade();
   mirror = new Reflector(new THREE.PlaneGeometry(MIRROR.w, MIRROR.h), { textureWidth: LITE ? 512 : 1100, textureHeight: LITE ? 768 : 1650, color: '#c4c4c2', multisample: LITE ? 0 : 4 }); mirror.position.set(0, .12 + MIRROR.h / 2, MIRROR.z + .05); mirror.camera.layers.enable(5); scene.add(mirror); D.far = new THREE.MeshStandardMaterial({ color: '#b9bab8', metalness: 1, roughness: .12 }); for (const M of GLASS) { const q = M.far = new THREE.Mesh(mirror.geometry, D.far); q.position.set(M.x, .12 + M.h / 2, M.z + .05); q.scale.x = M.w / MIRROR.w; (M.k in NOOKS ? world.wing : M.k in NEXT ? world[M.k] : scene).add(q); } plaques();
   { const draw = mirror.onBeforeRender; mirror.onBeforeRender = (...a) => { const h = POSE.uHead.value, w = h.w, back = own.reflect(); h.w = 0; draw.apply(mirror, a); h.w = w; back(); }; }
   counterThings(); board(); bagThings();
   try { for (const b of JSON.parse(localStorage.getItem('tamarind-bag') || '[]')) if (byId[b.id]) bag.push(b); } catch {} D.cart.mine = bag.length > 0; fillBag();
-  resize(); R.shadowMap.needsUpdate = true; place(); HOST.person = { group: avatar.group, B: avatar.B, sole: avatar.lift * EYE / (avatar.B.H * .935), eye: EYE, tone: toneOf(avatar.m) || SKINS[2] }; HOST.you = who; HOST.drone = makeDrone(HOST, R); HOST.stranger = async (k, wear) => { await loadHuman(k, HERE + 'assets/you/', u => load(u, t => { t.anisotropy = 4; })); const m = new Mannequin(YOU[k].body, 2, 0); m.m.person = k; setDetail(LITE ? .4 : .6); for (const w of wear) m.put(...w); m.render(); return { group: m.group, B: m.B, sole: m.lift }; }; await progress(.96, 'Painting the walls'); await HOST.front; await HOST.ready(scene, cam); await progress(.98, 'Turning on the lights');
+  resize(); R.shadowMap.needsUpdate = true; place(); HOST.person = { group: avatar.group, B: avatar.B, sole: avatar.lift * EYE / (avatar.B.H * .935), eye: EYE, tone: toneOf(avatar.m) || SKINS[2] }; HOST.you = who; HOST.drone = makeDrone(HOST, R); HOST.stranger = async (k, wear, look) => { await loadHuman(k, HERE + 'assets/you/', u => load(u, t => { t.anisotropy = 4; })); const m = new Mannequin(YOU[k].body, 2, 0); m.m.person = k; if (look) m.look = Object.assign(plain(), look); setDetail(LITE ? .4 : .6); for (const w of wear) m.put(...w); m.render(); return { group: m.group, B: m.B, sole: m.lift }; }; await progress(.96, 'Painting the walls'); await HOST.front; await HOST.ready(scene, cam); await progress(.98, 'Turning on the lights');
   shopOpen = true; HOST.start(); await new Promise(ok => { let n = 0; const f = () => ++n > 2 ? ok() : requestAnimationFrame(f); f(); }); await progress(1, 'Come in'); $('door').classList.add('open'); document.body.classList.remove('chosen'); if (!R.xr.isPresenting) own.step(true); HOST.begin(); setTimeout(hint, 1600);
 }
 // layer 5: what mirrors see of you; 7: your body as you see it yourself; 8: your head, seen only from outside
+const keepLook = () => { const L = kept('look-' + who); return L && typeof L === 'object' ? L : {}; };
 const mine = o => { const f = (o, h) => { h = h || o.userData.head; o.layers.mask = 1 << 5 | 1 << (h ? 8 : 7); o.castShadow = false; for (const c of o.children) f(c, h); }; f(o, false); }, shy = () => { for (const s of ['hat', 'glasses', 'ears']) if (avatar.made && avatar.made[s]) avatar.made[s].userData.head = true; if (avatar.wear.bag && avatar.wear.bag.id === 'tote') avatar.made.bag.traverse(o => { o.userData.free = true; }); mine(avatar.group); };
 
 /* ---------- stock ---------- */
@@ -178,6 +181,10 @@ const START = { woman: [['blouse', 0], ['pleat', 1], ['wax', 0], ['cap', 1]], ma
 HOST.closet = { hung: null, isSmall: o => isSmall(byId[o.id].slot), name: o => byId[o.id].name, open() { this.hung ||= START[who].filter(([id]) => byId[id] && fits(avatar, { id })).map(([id, ci]) => ({ id, ci: Math.min(ci, byId[id].cols.length - 1) })); return this.hung; },
   unpack(g) { const L = [...(g.things || []), ...(g.own || []).map(s => ({ ...firstOf(s), s }))].filter(o => byId[o.id].slot !== 'under'); this.open().push(...L); return L.length; }, thing: o => heldThing(o.id, o.ci, null), hookY,
   can: o => fits(avatar, o), get act() { const b = dressing.find(d => d.act); return b && b.act; }, get busy() { return dressing.some(d => d.m === avatar); }, tick(dt, P) { if (dressing.length) moveCloth(dt, P); },
+  // the same clothes on a figure that has changed
+  redraw(barefoot) { this.end(); const s = avatar.wear.shoes; if (barefoot) delete avatar.wear.shoes; setDetail(LITE ? .55 : .8); avatar.render(); if (barefoot && s) avatar.wear.shoes = s; shy(); HOST.person.B = avatar.B; own.B = null; own.fingers && own.fingers(); return avatar; },
+  hair(l) { return hairOf(avatar, l); }, async head() { const w = await loadHuman('woman', HERE + 'assets/you/', u => load(u, t => { t.anisotropy = 4; })), m = new Mannequin(YOU.woman.body, 2, 0); m.m.person = 'woman'; const g = headOf(m), A = g.attributes; return { P: A.position.array, arm: A.aArm.array, N: A.normal.array, I: g.index.array, H: m.B.H }; },
+  sculpt() { const s = HOST.look.shape; HOST.look.shape = {}; this.redraw(); HOST.look.shape = s; const f = sculptor(avatar); f(s); return f; }, get figure() { return avatar; }, saveLook() { kept('look-' + who, HOST.look); },
   end() { if (dressing.some(d => d.m === avatar)) { stopDressing(avatar); for (let i = dressing.length; i--;) if (dressing[i].m === avatar) { const d = dressing[i]; dressing.splice(i, 1); if (d.way > 0) continue; d.end(); } settled(avatar); } }, // walking out of the door, you are dressed
   wear(o) { const it = byId[o.id], part = partOf(it), w = avatar.wear, own = YOU[who].own, H = this.hung; H.splice(H.indexOf(o), 1); for (const s of part === 'dress' ? ['dress', 'top', 'bottom'] : part === 'top' || part === 'bottom' ? [part, 'dress'] : [part]) if (w[s]) { const t = w[s], mine = own[s] && t.own && !t.bought; H.push({ id: t.id, ci: t.ci, ...(mine ? { s } : {}) }); if (mine) away.add(s); delete ward[s]; delete w[s]; }
     if (o.s) { away.delete(part); w[part] = firstOf(part); } else { ward[part] = { id: o.id, ci: o.ci, size: bestSize(it, avatar.m), own: true, bought: true }; w[part] = { ...ward[part] }; } decent(); for (const s in own) if (w[s] && w[s].own && !w[s].bought) { away.delete(s); for (let i = H.length; i--;) if (H[i].s === s) H.splice(i, 1); }

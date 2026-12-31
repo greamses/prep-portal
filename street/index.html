@@ -11,25 +11,27 @@
 <link rel="preload" href="assets/entry/anton.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="stylesheet" href="style.css">
-<script type="importmap">{"imports":{"three":"/street/vendor/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"/street/vendor/three.module.min.js","firebase/app":"https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js","firebase/auth":"https://www.gstatic.com/firebasejs/12.13.0/firebase-auth.js","firebase/firestore":"https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js","firebase/storage":"https://www.gstatic.com/firebasejs/12.13.0/firebase-storage.js"}}</script>
 <!-- parts -->
 <link rel="modulepreload" href="main.js" data-k="1">
 <link rel="modulepreload" href="boutique/main.js" data-k="39">
+<link rel="modulepreload" href="shared/look.js" data-k="6">
 <link rel="modulepreload" href="vendor/three.module.min.js" data-k="166">
+<link rel="modulepreload" href="shared/matter.js" data-k="5">
+<link rel="modulepreload" href="shared/power.js" data-k="1">
+<link rel="modulepreload" href="shared/hair.js" data-k="8">
+<link rel="modulepreload" href="shared/hud.js" data-k="3">
 <link rel="modulepreload" href="boutique/extras.js" data-k="14">
 <link rel="modulepreload" href="vendor/Reflector.js" data-k="2">
 <link rel="modulepreload" href="boutique/catalog.js" data-k="7">
 <link rel="modulepreload" href="boutique/cloth.js" data-k="23">
 <link rel="modulepreload" href="boutique/body.js" data-k="9">
 <link rel="modulepreload" href="boutique/builds.js" data-k="2">
-<link rel="modulepreload" href="shared/power.js" data-k="1">
 <link rel="modulepreload" href="shared/drone.js" data-k="5">
-<link rel="modulepreload" href="shared/hud.js" data-k="3">
 <link rel="modulepreload" href="park/things.js" data-k="13">
 <link rel="modulepreload" href="park/track.js" data-k="2">
 <link rel="modulepreload" href="park/cable.js" data-k="6">
 <link rel="modulepreload" href="toys/sdf.js" data-k="1">
-<link rel="modulepreload" href="shared/matter.js" data-k="5">
 <link rel="modulepreload" href="park/world.js" data-k="10">
 <link rel="modulepreload" href="shared/shape.js" data-k="1">
 <link rel="modulepreload" href="shared/street.js" data-k="5">
@@ -46,10 +48,12 @@
 <link rel="modulepreload" href="boutique/pose.js" data-k="7">
 <link rel="modulepreload" href="boutique/sound.js" data-k="1">
 <link rel="modulepreload" href="shared/alarm.js" data-k="1">
-<link rel="modulepreload" href="shared/host.js" data-k="4">
+<link rel="modulepreload" href="shared/host.js" data-k="5">
 <link rel="modulepreload" href="shared/atm.js" data-k="4">
 <link rel="modulepreload" href="shared/talk.js" data-k="2">
-<link rel="modulepreload" href="shared/phone.js" data-k="3">
+<link rel="modulepreload" href="shared/phone.js" data-k="7">
+<link rel="modulepreload" href="shared/ask.js" data-k="1">
+<link rel="modulepreload" href="shared/video.js" data-k="2">
 <link rel="modulepreload" href="shared/music.js" data-k="1">
 <link rel="modulepreload" href="shared/film.js" data-k="4">
 <link rel="modulepreload" href="shared/air.js" data-k="3">
@@ -68,8 +72,8 @@
 <link rel="modulepreload" href="toys/you/you.js" data-k="5">
 <link rel="modulepreload" href="park/main.js" data-k="19">
 <link rel="modulepreload" href="park/rides.js" data-k="11">
-<link rel="modulepreload" href="park/races.js" data-k="9">
-<link rel="modulepreload" href="park/course.js" data-k="6">
+<link rel="modulepreload" href="park/races.js" data-k="11">
+<link rel="modulepreload" href="park/course.js" data-k="8">
 <link rel="modulepreload" href="park/steed.js" data-k="7">
 <link rel="modulepreload" href="park/folk.js" data-k="2">
 <link rel="modulepreload" href="park/sound.js" data-k="2">
@@ -85,6 +89,10 @@
 <link rel="modulepreload" href="home/main.js" data-k="12">
 <link rel="modulepreload" href="home/view.js" data-k="7">
 <link rel="modulepreload" href="home/world.js" data-k="12">
+<link rel="modulepreload" href="home/tele.js" data-k="2">
+<link rel="modulepreload" href="beauty/main.js" data-k="15">
+<link rel="modulepreload" href="beauty/view.js" data-k="3">
+<link rel="modulepreload" href="beauty/world.js" data-k="7">
 <link rel="modulepreload" href="boutique/people.js" data-k="299">
 <!-- /parts -->
 </head>
@@ -114,7 +122,14 @@ document.getElementById("who").addEventListener("click", function (e) { var b = 
 <button id="tune" type="button" aria-pressed="false" aria-controls="sets" aria-label="Sound settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h7M17 7h2M5 12h2M12 12h7M5 17h8M18 17h1"/><circle cx="14.500" cy="7" r="2.200"/><circle cx="9.500" cy="12" r="2.200"/><circle cx="15.500" cy="17" r="2.200"/></svg></button>
 <div id="sets" hidden role="group" aria-label="Sound settings"><label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17.500V6l10-2v11.500"/><circle cx="6.700" cy="17.500" r="2.300"/><circle cx="16.700" cy="15.500" r="2.300"/></svg><span>Music</span><input id="v-music" type="range" min="0" max="100" step="1"></label><label><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500ZM15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg><span>Effects</span><input id="v-fx" type="range" min="0" max="100" step="1"></label></div>
 <input id="maker" type="text" hidden maxlength="14" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Maker's code" placeholder="Maker’s code">
-<section id="cell" hidden role="dialog" aria-label="Phone"><header><time id="now"></time><button id="hang" type="button" aria-label="Put the phone away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div id="people"></div><div id="thread"><nav><button id="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5l-7 7 7 7"/></svg></button><span id="whom"></span></nav><div id="talks" aria-live="polite"></div><div id="quick"></div><form id="write"><input id="words" type="text" maxlength="160" autocomplete="off" placeholder="Message" aria-label="Message"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg></button></form></div></section>
+<section id="cell" hidden role="dialog" aria-label="Phone"><div id="glass"><header><time id="now"></time><i class="lens"></i><span class="bars"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19v-3M9 19v-7M15 19V8M21 19V4"/></svg><svg viewBox="0 0 30 24" aria-hidden="true"><rect x="2" y="6" width="22" height="12" rx="3"/><rect x="4.500" y="8.500" width="13" height="7" rx="1" class="full"/><path d="M27 10v4"/></svg></span></header>
+<main id="homescr"><div id="clock"><b></b><span></span></div><div id="apps"></div><div id="dock"></div></main>
+<main id="msgs" class="app"><div id="people"></div><div id="thread"><nav><span id="whom"></span></nav><div id="talks" aria-live="polite"></div><div id="quick"></div><form id="write"><input id="words" type="text" maxlength="160" autocomplete="off" placeholder="Message" aria-label="Message"><button type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M12.500 6l6 6-6 6"/></svg></button></form></div></main>
+<main id="else" class="app"></main>
+<footer><button id="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5L7 12l9 7z"/></svg></button><button id="homebtn" type="button" aria-label="Home screen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg></button><button id="hang" type="button" aria-label="Put the phone away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></footer></div></section>
+<div id="veil" aria-hidden="true"></div>
+<div id="book" role="group" aria-label="Styles and colours"><div id="styles"></div><div id="tones"></div></div>
+<div id="fee"><button id="undo" type="button" aria-label="Put it back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H9"/></svg></button><b id="sum" aria-live="polite"></b><button id="agree" type="button" aria-label="Pay and have it done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l5 5L19.500 7"/></svg></button></div>
 <section id="speak" hidden aria-label="Conversation"><b id="named"></b><p id="line" aria-live="polite"></p><div id="reply"></div></section>
 <div id="alarm" aria-hidden="true"></div>
 <p id="how" aria-live="polite"></p>

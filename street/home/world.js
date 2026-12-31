@@ -7,7 +7,7 @@ const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0,
 export const X = 5.28, Z = 4.08, T = .22, H = 2.76, UP = 3.06, TOP = UP + 2.6, EAVE = 5.86;
 export const STAIR = { x0: 4.2, x1: X, z0: -2.2, run: .275, n: 16, rise: UP / 16 }; STAIR.z1 = STAIR.z0 + STAIR.run * 15;
 export const DOOR = { x0: 2.5, x1: 3.5, h: 2.16, z: -Z - T / 2 }, GARDEN = { x0: -2.4, x1: -.6, h: 2.35 };
-export const SOFA = { x: -1.55, z: 1.75, w: 2.3 }, TV = { x: -5.2, y: 1.3, z: 1.75, w: 1.5, h: .845 }, BED = { x: -4.12, z: 1.7, l: 2.1, w: 1.75, y: UP + .56 }, FRIDGE = { x0: 1.1, x1: 1.8, z: -3.4, h: 1.9 }, SINK = { x: -3, z: -3.77, y: .92 };
+export const SOFA = { x: -1.55, z: 1.75, w: 2.3 }, TV = { x: -5.2, y: 1.46, z: 1.75, w: 2.4, h: 1.35 }, BED = { x: -4.12, z: 1.7, l: 2.1, w: 1.75, y: UP + .56 }, FRIDGE = { x0: 1.1, x1: 1.8, z: -3.4, h: 1.9 }, SINK = { x: -3, z: -3.77, y: .92 };
 export const RAIL = { x0: -4.95, x1: -.35, y: UP + 1.72, z: -1.13 }, BENCH = { x0: -3.95, x1: -1.85, z0: -4.06, z1: -3.44, y: UP + .52 }, GLASS = { x: 1.78, y: UP + .1, z: -2.45, w: 1.05, h: 2.1 }, SHELF = { x: -5.28, z0: -4.0, z1: -1.7, y: [UP + .5, UP + 1.0, UP + 1.5, UP + 2.0] };
 export const STOOLS = [-3.2, -2.4, -1.6].map(x => [x, -.82]), ISLAND = { x0: -3.7, x1: -1.1, z0: -2.05, z1: -1.15, h: .94 }, ARMCHAIR = { x: -3.55, z: -.05 };
 export const FIRE = { x: .95, z: 3.66, w: .72, y0: .14, y1: .8, back: 3.98 }, CURTAIN = { z: Z - .2, x0: -4.95, x1: -.65, y0: UP + .02, y1: UP + 2.42 };

@@ -47,7 +47,7 @@ Short clothes (`trunks`, `bumshort`, `swimsuit`, `bikini` in `cloth.js`) are dra
 - `park/course.js` the turf oval, the lake, rails, gantry and jetty (`K` holds every size; `along(s, r)` turns distance round the course into a place). `park/steed.js` the horse (one skin, 22 bones, gallop from curves). `park/races.js` both races: rivals, start, prizes; riders are only made when someone comes near. Changing the fence or bushes in `park/world.js` means baking `park.webp` again.
 - Winning: the horse tires if it is pushed all the way (`h.wind`); the rail is the shorter way round. To make rivals easier or harder change `want = 13.75 * h.form` (horses) and `.87 * b.form` (boats).
 - `shared/atm.js` the cash machine by the park gate. Hold a finger on its open screen for the maker's code. `shared/hud.js` keeps the money and the last 12 payments; `onMoney` tells whoever listens.
-- `shared/phone.js` contacts and answers: `WHO` is a list of [words, answer]. Nothing is sent anywhere. `shared/talk.js` what people in the park say. Neither the phone nor the talking works inside a headset yet; the cash machine does.
+- `shared/phone.js` contacts and answers: `WHO` is a list of [words, answer]. Those answers are only the fallback now: `shared/ask.js` asks an AI first, on the website `POST /api/ai/chat` with the signed-in student (the chat must be open to them in the access settings), on claude.ai the `sample` capability. Only the written messages, where the player is and their play money are sent. The bank is never answered by AI. The home screen and apps are in the same file. `shared/video.js` the YouTube channels, link reader and player; `home/tele.js` the television's remote and the film laid on its screen (not in a headset: a web film cannot be shown there). Netflix, Prime Video, Showmax and Disney+ forbid being shown inside other pages, so they open in their own tab. `shared/talk.js` what people in the park say. Neither the phone nor the talking works inside a headset yet; the cash machine does.
 - The street opens in third person (`own.step(true)` in `boutique/main.js`).
 
 ## Known faults
@@ -72,3 +72,10 @@ Daylight is in `home/assets/home.webp`; the lamps, the two bedside lamps and the
 `node tools/export.mjs OUT`, `python3 tools/bake.py OUT x 640 map 1 home`, then `python3 tools/pack.py OUT home home/assets/home.webp` and the same for `homeL`, `homeB`, `homeF` with `home/assets/lamps.webp`.
 What the drone takes away lands in `HOST.sent`, arrives on the bench in the dressing room, and hangs on the rail once unpacked. `HOST.closet` (boutique/main.js) knows what hangs there and dresses the person.
 Lying still in bed for five seconds closes your eyes; a touch opens them. It is always daytime outside; the bedroom curtains make it dark.
+
+## The beauty house
+`beauty/world.js` sizes, seats (`SEATS`), walls; `beauty/view.js` what it looks like, wigs and prices; `beauty/main.js` walking, treatments, staff. `shared/look.js` changes a face or body: `sculptor` pulls the skin round a point, softly, `hairOf` styles; `shared/hair.js` grows the strands. No child can go in. Its light: `beauty` in `tools/export.mjs`, `bake.py`, `pack.py`.
+Surgery changes size and shape only (nose, lips, chin, bust, hips); there are no transition surgeries, by the owner's wish.
+
+## Horses, water, houses
+`races.hacks` are free horses, ridden without a race, mounted from the ground (`plan`, name `hack`, in `park/climb.js`); `graze` in `park/course.js` says where they may go. `races.block` keeps people out of horses. The lake draws what stands round it a second time, upside down (`Water.mirror`; things on layer 9), only when you are near and never in a headset.

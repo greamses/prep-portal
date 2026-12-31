@@ -1,5 +1,6 @@
 // Body and clothing geometry. Every garment is computed from the body's
 // measurements, so changing the body or the size changes the fit.
+import { finish } from '../shared/look.js';
 import * as THREE from 'three';
 import { figureMesh, skinOf, crownOf, roundOf, ringOf, snug } from './body.js';
 import { extras, standFor } from './extras.js';
@@ -649,10 +650,13 @@ export class Mannequin {
     const tuck = () => { if (made.top && w.bottom) { if (out) trim(made.bottom, covers('top'), .05); else trim(made.top, covers('bottom'), .06); } if (cut === 'boot' && w.bottom) trim(made.shoes, covers('bottom'), -.03); }; const late = [coming].flat().filter(Boolean), later = late.includes('bottom') || out && late.includes('top'); if (!later) tuck();
     const over = out && made.top && made.bottom; if (over && !made.outer && byId[w.bottom.id].cut !== 'boxers') made.bottom.traverse(o => { if (o.material) o.material = beneath(o.material, B.Y(.66), B.Y(.7), .022); });
     if (made.outer) for (const k of ['top', 'bottom', 'dress']) if (made[k] && !(k === 'bottom' && byId[w[k].id].slot === 'under')) made[k].traverse(o => { if (o.material) o.material = beneath(o.material, ...(/cami|slip/.test(byId[w[k].id].cut) ? [B.Y(.68), B.Y(.72)] : [B.Y(.755), B.Y(.8)]), over && k === 'bottom' ? .052 : .03); });
-    const skin = (skip = []) => { const on = k => made[k] && !skip.includes(k), all = ['top', 'bottom', 'dress', 'outer'].filter(k => !skip.includes(k)).flatMap(covers).concat(this.under || []); return figureMesh(B, { skin: FINISH[this.skin], style: this.style, hat: !!w.hat && !/band|bow|tiara/.test(byId[w.hat.id].cut), bare: !w.shoes, suit: this.m.kid ? null : [!(on('top') || on('dress')), !(on('bottom') || on('dress'))], hidden: all.length ? (x, y, z, m = .03, arm = 0) => all.some(f => (arm < .35 || f.sleeve || y > B.Y(.64) && all.some(q => q.sleeve)) && f(arm > .35 && f.sleeve ? 9 : x, y, z, m)) : null }); };
+    const skin = (skip = []) => { this.bareHead = !!w.hat && /band|bow|tiara/.test(byId[w.hat.id].cut); const on = k => made[k] && !skip.includes(k), all = ['top', 'bottom', 'dress', 'outer'].filter(k => !skip.includes(k)).flatMap(covers).concat(this.under || []); return finish(this, figureMesh(B, { skin: FINISH[this.skin], style: this.style, hat: !!w.hat && !/band|bow|tiara/.test(byId[w.hat.id].cut), bare: !w.shoes, suit: this.m.kid ? null : [!(on('top') || on('dress')), !(on('bottom') || on('dress'))], hidden: all.length ? (x, y, z, m = .03, arm = 0) => all.some(f => (arm < .35 || f.sleeve || y > B.Y(.64) && all.some(q => q.sleeve)) && f(arm > .35 && f.sleeve ? 9 : x, y, z, m)) : null })); };
     let figure = skin(late); this.group.add(figure); this.settle = late.length ? (left = []) => { const n = skin(left); n.traverse(o => o.layers.mask = this.group.children[0].layers.mask); this.group.remove(figure); figure.traverse(q => q.geometry && q.geometry.dispose()); this.group.add(n); this.group.children.unshift(this.group.children.pop()); /* the figure always comes first */ figure = n; if (!left.length) { if (later) tuck(); this.settle = null; } } : null;
     const th = [0, .3, -.3][this.style || 0] || 0, pz = B.cz(B.Y(.88)); if (th) for (const s of ['hat', 'glasses', 'ears']) if (made[s]) made[s].traverse(o => { if (o.geometry) o.geometry.translate(0, 0, -pz).rotateY(th).translate(0, 0, pz); for (const x of o.userData.spans || []) if (!x.turned) { const [X, Y, Z] = x.p; x.p = [X * Math.cos(th) + (Z - pz) * Math.sin(th), Y, pz - X * Math.sin(th) + (Z - pz) * Math.cos(th)]; x.turned = 1; } }); // the head is turned a little
-    this.made = made; for (const s in made) this.group.add(made[s]);
+    this.made = made; for (const s in made) { this.group.add(made[s]); finish(this, made[s], true); }
     this.lift = heel + sole; return this;
   }
 }
+
+// only the shape of a head, for a wig to sit on
+export const headOf = m => figureMesh(m.B ||= makeBody(m.m, 0), { skin: FINISH[m.skin], style: 0, hat: true, bare: false, suit: [true, true], hidden: null }).children[0].geometry;

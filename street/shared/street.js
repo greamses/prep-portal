@@ -2,9 +2,9 @@
 // Everything is a sheet f(u, v), drawn in the browser and measured by the light calculation. Places are in metres from the middle of the boutique's floor.
 import { shapes } from './shape.js';
 const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-export const AT = { boutique: [0, 0], toys: [-14, 2], park: [15, 42], home: [-15.5, 25.5] }; // where each building stands
+export const AT = { boutique: [0, 0], toys: [-14, 2], park: [15, 42], home: [-15.5, 25.5], beauty: [30.74, 2.5] }; // where each building stands
 export const HOLE = [15 + 8.4, 15 + 15.2, 42 + 10.2, 42 + 17.8]; // the park's pool goes down here: no ground across it
-export const LANE = { x0: -23.5, x1: 24.5, z0: 7.32, z1: 19.4, gate: [10.7, 16.3], turn: -7.55, arch: [8, 12.4], gap: [-13.35, -11.65] }; // turn: between the two shops
+export const LANE = { x0: -23.5, x1: 36.9, z0: 7.32, z1: 19.4, gate: [10.7, 16.3], turn: -7.55, arch: [8, 12.4], gap: [-13.35, -11.65] }; // turn: between the two shops
 export const MATS = {
   setts: ['#8b857c', .92, 0, 'setts', 1.68], paving: ['#a79f92', .9, 0, 'paving', 1.92], kerb: ['#aaa59c', .7, 0, 'stone', 1.1], brick: ['#9d8c7b', .95, 0, 'brick', 1.8], cap: ['#c2b8a6', .75, 0, 'stone', 1.1],
   render: ['#d2bf9f', .95, 0, 'render', 2.2], cream: ['#dfd6c4', .95, 0, 'render', 2.2], tile: ['#a4563a', .85, 0, 'boards', 1.9], trim: ['#d8d0c2', .6, 0, null, 1], iron: ['#1d1f20', .42, .4, null, 1], pane: ['#0c0f12', .1, 0, null, 1],
@@ -12,30 +12,30 @@ export const MATS = {
 };
 export const TREES = [
   // in the lane
-  ['broad', -19.4, 17.5, .86], ['round', -10.4, 17.6, .92], ['broad', -2.2, 17.5, .9], ['round', 6.6, 17.6, .9], ['broad', 18.6, 17.5, .88],
+  ['broad', -19.4, 17.5, .86], ['round', -10.4, 17.6, .92], ['broad', -2.2, 17.5, .9], ['round', 6.6, 17.6, .9], ['broad', 18.6, 17.5, .88], ['round', 31.4, 17.6, .92],
   // over the walls, wherever there is no building
-  ['round', -22.9, 3.4, .9], ['tall', -7.55, 3.2, .42], ['round', 28.2, 5.4, 1],
+  ['round', -22.9, 3.4, .9], ['tall', -7.55, 3.2, .42], ['round', 40.4, 5.2, 1],
   ['back', -26.4, 23.4, 1], ['tall', -25.6, 29.8, .95], ['back', -20.2, 40.6, 1.05], ['tall', -14.8, 41, 1], ['back', -10.4, 40.4, .95],
-  ['broad', 28.2, 10.4, 1], ['back', 28, 14.2, 1.02], ['tall', 28.4, 17.9, .9],
+  ['broad', 40.6, 10.4, 1], ['back', 40.4, 14.2, 1.02], ['tall', 40.8, 17.9, .9],
   // what you see through the gates
   ['back', -28.4, 8, 1], ['tall', -27.6, 19.4, .95], ['back', -33, 18.8, 1.05], ['broad', -33.6, 7.6, 1.05], ['back', -39, 9.4, 1.15], ['back', -39.4, 17.6, 1.1], ['back', -43.5, 13.4, 1.25],
   // the beds along the wall
-  ...Array.from({ length: 49 }, (_, i) => { const x = -22.4 + i * .95; return ['bush', x + .2 * Math.sin(i * 2.3), 18.98 + .1 * Math.sin(i * 1.7), .8 + .35 * Math.abs(Math.sin(i * 1.3)), .06]; }).filter(([, x]) => ![-15, -6.2, 2.2, 15.2, 22].some(b => Math.abs(x - b) < 1.05) && (x < 7.2 || x > 13.2 && x < 24) && Math.abs(x + 12.5) > 1.25),
+  ...Array.from({ length: 62 }, (_, i) => { const x = -22.4 + i * .95; return ['bush', x + .2 * Math.sin(i * 2.3), 18.98 + .1 * Math.sin(i * 1.7), .8 + .35 * Math.abs(Math.sin(i * 1.3)), .06]; }).filter(([, x]) => ![-15, -6.2, 2.2, 15.2, 22, 28.2, 34.4].some(b => Math.abs(x - b) < 1.05) && (x < 7.2 || x > 13.2 && x < 36.3) && Math.abs(x + 12.5) > 1.25),
   ...[-22.6, -21.6, -20.6, -19.9, -8.4, -7.5, -6.8].map((x, i) => ['bush', x, 7.78, .75 + .3 * Math.abs(Math.sin(i * 1.9)), .06]),
 ];
-const LAMPS = [[-16.2, 10.25], [-7.55, 10.25], [1.9, 16.75], [13.7, 10.25], [22.6, 16.75]], SEATS = [-15, -6.2, 2.2, 15.2, 22];
+const LAMPS = [[-16.2, 10.25], [-7.55, 10.25], [1.9, 16.75], [13.7, 10.25], [22.6, 16.75], [26.6, 10.25], [35.6, 16.75]], SEATS = [-15, -6.2, 2.2, 15.2, 22, 28.2, 34.4];
 // what you walk into: [x0, x1, z0, z1]
-export const SOLID = [[12.76, 13.54, 18.05, 18.75], [-8.32, -6.78, 7.95, 8.75], ...TREES.slice(0, 5).map(([, x, z]) => [x - .32, x + .32, z - .32, z + .32]), ...LAMPS.map(([x, z]) => [x - .12, x + .12, z - .12, z + .12]), ...SEATS.map(x => [x - .95, x + .95, 18.45, 19.4]), [LANE.x0, LANE.gap[0] + .1, 18.62, 19.9], [LANE.gap[1] - .1, LANE.arch[0] + .1, 18.62, 19.9], [LANE.arch[1] - .1, LANE.x1 + 1, 18.62, 19.9], [LANE.x0, -19.3, 7, 8.12], [-8.85, -6.25, 7, 8.12], [5.9, 9.1, 7, 7.4], [10.7, 18.3, 7, 7.4], [19.9, LANE.x1, 7, 7.4], [23.55, 24.6, 12.3, 14.7], [LANE.x0 - .5, LANE.x0 + .3, 10.05, 10.95], [LANE.x0 - .5, LANE.x0 + .3, 16.05, 16.95]];
+export const SOLID = [[12.76, 13.54, 18.05, 18.75], [-8.32, -6.78, 7.95, 8.75], ...TREES.slice(0, 6).map(([, x, z]) => [x - .32, x + .32, z - .32, z + .32]), ...LAMPS.map(([x, z]) => [x - .12, x + .12, z - .12, z + .12]), ...SEATS.map(x => [x - .95, x + .95, 18.45, 19.4]), [LANE.x0, LANE.gap[0] + .1, 18.62, 19.9], [LANE.gap[1] - .1, LANE.arch[0] + .1, 18.62, 19.9], [LANE.arch[1] - .1, LANE.x1 + 1, 18.62, 19.9], [LANE.x0, -19.3, 7, 8.12], [-8.85, -6.25, 7, 8.12], [5.9, 9.1, 7, 7.4], [10.7, 18.3, 7, 7.4], [19.9, 32.2, 7, 7.4], [33.9, LANE.x1, 7, 7.4], [LANE.x1 - .95, LANE.x1 + .1, 12.3, 14.7], [LANE.x0 - .5, LANE.x0 + .3, 10.05, 10.95], [LANE.x0 - .5, LANE.x0 + .3, 16.05, 16.95]];
 // keeps you in the lane: nobody goes through the gates, over the walls, or into a tree
-export function stay(p, at = [0, 0], r = .24) { let x = p.x + at[0], z = p.z + at[1]; for (let k = 0; k < 2; k++) for (const [a, b, c, d] of SOLID) { const l = x - a + r, e = b + r - x, n = z - c + r, f = d + r - z; if (l > 0 && e > 0 && n > 0 && f > 0) { const m = Math.min(l, e, n, f); if (m === l) x = a - r; else if (m === e) x = b + r; else if (m === n) z = c - r; else z = d + r; } } x = clamp(x, LANE.x0 + .55, LANE.x1 - .3); z = Math.min(z, stay.on && x > LANE.arch[0] && x < LANE.arch[1] || stay.home && x > LANE.gap[0] && x < LANE.gap[1] ? 20.6 : LANE.z1 - .3); p.x = x - at[0]; p.z = z - at[1]; }
+export function stay(p, at = [0, 0], r = .24) { let x = p.x + at[0], z = p.z + at[1]; for (let k = 0; k < 2; k++) for (const [a, b, c, d] of SOLID) { const l = x - a + r, e = b + r - x, n = z - c + r, f = d + r - z; if (l > 0 && e > 0 && n > 0 && f > 0) { const m = Math.min(l, e, n, f); if (m === l) x = a - r; else if (m === e) x = b + r; else if (m === n) z = c - r; else z = d + r; } } if (!stay.beauty && x > 32 && x < 34) z = Math.max(z, 7.4 + r); x = clamp(x, LANE.x0 + .55, LANE.x1 - .3); z = Math.min(z, stay.on && x > LANE.arch[0] && x < LANE.arch[1] || stay.home && x > LANE.gap[0] && x < LANE.gap[1] ? 20.6 : LANE.z1 - .3); p.x = x - at[0]; p.z = z - at[1]; }
 export const open = (x, z) => x > LANE.x0 + .45 && x < LANE.x1 - .2 && z > LANE.z0 + .2 && (z < LANE.z1 - .15 || stay.on && x > LANE.arch[0] + .3 && x < LANE.arch[1] - .3 && z < 24 || stay.home && x > LANE.gap[0] + .2 && x < LANE.gap[1] - .2 && z < 20.8); // may an eye be here?
 
 export function buildSheets() {
   const { S, sheet, quad, box, turn, pole } = shapes();
   const { x0, x1, z0, z1, gate } = LANE;
   /* the ground: flags by the shops, setts down the middle, granite between */
-  const gy = -.006, cut = [x0, -11, 1.4, 13, x1], land = (m, a, b, za, zb, d = 24) => quad(m, [a, gy, zb], [b - a, 0, 0], [0, 0, za - zb], { d });
-  for (let i = 0; i < 4; i++) { const a = cut[i], b = cut[i + 1]; land('paving', a, b, z0 - .1, 10.4); land('setts', a, b, 10.68, 16.3); land('paving', a, b, 16.58, z1); for (const z of [10.4, 16.3]) land('kerb', a, b, z, z + .28, 14); }
+  const gy = -.006, cut = [x0, -11, 1.4, 13, 25, x1], land = (m, a, b, za, zb, d = 24) => quad(m, [a, gy, zb], [b - a, 0, 0], [0, 0, za - zb], { d });
+  for (let i = 0; i < 5; i++) { const a = cut[i], b = cut[i + 1]; land('paving', a, b, z0 - .1, 10.4); land('setts', a, b, 10.68, 16.3); land('paving', a, b, 16.58, z1); for (const z of [10.4, 16.3]) land('kerb', a, b, z, z + .28, 14); }
   land('setts', -40, x0, 11, 16, 6); land('dust', -46, x0, 9.4, 11, 4); land('dust', -46, x0, 16, 17.6, 4); quad('grass', [-48, -.03, 9.4], [48 + x0, 0, 0], [0, 0, -9], { d: 3 }); quad('grass', [-48, -.03, 27], [48 + x0, 0, 0], [0, 0, -9.4], { d: 3 });
   for (const [a, b, za, zb] of [[x0, LANE.gap[0], 18.62, z1], [LANE.gap[1], LANE.arch[0], 18.62, z1], [LANE.arch[1], x1, 18.62, z1], [x0, -19.1, z0, 8.05], [-8.85, -6.25, z0, 8.05]]) { const w = b - a, n = Math.ceil(w / 14); for (let i = 0; i < n; i++) land('soil', a + w * i / n, a + w * (i + 1) / n, za, zb, 16), S[S.length - 1].f = (f => (u, v) => { const p = f(u, v); p[1] = .05; return p; })(S[S.length - 1].f); const f = za > 12 ? za : zb; box('kerb', (a + b) / 2, .05, f, w, .11, .12, 'b', { d: 12 }); }
   land('paving', LANE.arch[0], LANE.arch[1], z1, 19.72); land('paving', LANE.gap[0], LANE.gap[1], z1, 19.72);
@@ -62,7 +62,7 @@ export function buildSheets() {
   house('render', 0, 6.2, -7.1, 'shutter', [-4.4, -1.5, 1.5, 4.4], -.3); house('cream', AT.toys[0], 5.1, -3.2, 'blue', [-3.3, 0, 3.3]); house('cream', 9.95, 3.75, -.3, 'blue', [-2.3, 0, 2.3]); house('render', 19.1, 5.4, -.3, 'shutter', [-3.9, -1.3, 1.3, 3.9]);
   quad('render', [5.7, 0, -.28], [11, 0, 0], [0, 3.25, 0], { d: 4 }); quad('tile', [5.7, 3.26, -.2], [11, 0, 0], [0, 0, -10.6], { d: 2 });
   /* trees stand in iron grilles, lamps and benches between them */
-  for (const [, x, z] of TREES.slice(0, 5)) { land('soil', x - .55, x + .55, z - .55, z + .55, 20); S[S.length - 1].f = (f => (u, v) => { const p = f(u, v); p[1] = .001; return p; })(S[S.length - 1].f); for (const s of [-1, 1]) { box('kerb', x + s * .6, .012, z, .12, .05, 1.32, 'b', { d: 14 }); box('kerb', x, .012, z + s * .6, 1.08, .05, .12, 'b', { d: 14 }); } }
+  for (const [, x, z] of TREES.slice(0, 6)) { land('soil', x - .55, x + .55, z - .55, z + .55, 20); S[S.length - 1].f = (f => (u, v) => { const p = f(u, v); p[1] = .001; return p; })(S[S.length - 1].f); for (const s of [-1, 1]) { box('kerb', x + s * .6, .012, z, .12, .05, 1.32, 'b', { d: 14 }); box('kerb', x, .012, z + s * .6, 1.08, .05, .12, 'b', { d: 14 }); } }
   for (const [x, z] of LAMPS) { turn('iron', x, 0, z, v => v < .1 ? [.13 - .05 * v / .1, .28 * v / .1] : v < .16 ? [.075, .28 + .1 * (v - .1) / .06] : [lerp(.045, .03, (v - .16) / .84), lerp(.38, 3.1, (v - .16) / .84)], 12, 22, { w: .4, h: 3.2, d: 10 }); turn('iron', x, 3.08, z, v => [.03 + .1 * v, .09 * v], 6, 2, { w: .5, h: .15 }); turn('lamp', x, 3.17, z, v => [.12 + .05 * v, .36 * v], 6, 1, { w: .9, h: .36 }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; pole('iron', [x + .122 * Math.sin(a), 3.16, z + .122 * Math.cos(a)], [x + .174 * Math.sin(a), 3.54, z + .174 * Math.cos(a)], .009, { nu: 5 }); } turn('iron', x, 3.53, z, v => [.215 * (1 - v) ** .7 + .002, .19 * v], 6, 6, { w: 1, h: .3 }); turn('iron', x, 3.7, z, v => [.028 * Math.sin(v * 3.1) + .001, .08 * v], 8, 5, { w: .1, h: .1 }); }
   for (const x of SEATS) { for (let i = 0; i < 4; i++) box('wood', x, .455, 18.5 + i * .115, 1.75, .032, .095, '', { d: 18 }); for (let i = 0; i < 3; i++) box('wood', x, .6 + i * .125, 18.98 + i * .022, 1.75, .095, .03, '', { d: 18 }); for (const s of [-1, 1]) { const q = x + s * .78; box('iron', q, .43, 18.68, .045, .03, .5, '', { d: 10 }); pole('iron', [q, 0, 18.48], [q, .43, 18.5], .018); pole('iron', [q, 0, 19.02], [q, .93, 19.05], .018); pole('iron', [q, .64, 18.48], [q, .66, 19.02], .015); pole('iron', [q, .43, 18.5], [q, .64, 18.48], .015); } }
   return S;
