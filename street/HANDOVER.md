@@ -96,6 +96,13 @@ Surgery changes size and shape only (nose, lips, chin, bust, hips); there are no
 - **Hands and knees.** `boutique/pose.js` has a wrist: give a reach target `fingers` and `palm` (directions in the body's space) and the hand is laid that way. The target is the middle of the palm. Stair rails, the steering wheel and the beauty staff use it.
 - **Phone.** `shared/bank.js` is the Bank app (send, ask, savings goals, bills, freeze, week, payments). Chat in `shared/phone.js`: search, group, photos, money, place, stickers, calls, ticks; an entry is `[me, text, time, kind, data, by, heart]`.
 
+- **Robots.** `shared/robot.js` `makeRobot({accent, legs, tall})` gives the same `{q, P}` as a person, so all staff code works with it. Every service is done by a robot; people stay only where you pay (bank teller and manager, airport desk) and as the three doctors. `beauty/consult.js` is the talking corner in every surgery: sit down there and the doctor talks, then the robot operates in the big chair. `#getup` is the way out of any chair; after an operation you are helped up by yourself.
+- **You never drive.** `driver()` in `cars/main.js` puts a robot at the wheel of every car; you sit on the other side. `order()` and `told_()` are the five buttons (`#orders`: go, left, stop, right, back; keys F, Q, Space, E is out, R back); the stick steers the robot freely.
+- **Voices.** `shared/voice.js`. Robots, and everybody outside Prep Portal, speak with the best voice the browser has (`grade`). On Prep Portal people speak through `/api/tts/elevenlabs` (key on the server, signed-in and allowed users only), with the browser's voice when that says no.
+- **Shadows of people.** `shared/shadow.js`: the body as it stands, seen from the sun or the lamp, laid on the floor. `casts(group, joints)` gives anybody one.
+- **No freezing.** `shared/calm.js` has every surface's program built early and never draws one before it is ready. `bites` in `toys/sdf.js` does long sums in small pieces.
+- **Hair.** `single()` in `shared/hair.js` draws the separate wavy strands over a dark undercoat; `breeze` moves them, set each frame in `shared/host.js`.
+
 ## The map
 - `shared/atlas.js` draws the whole country from above (land, water, park, houses, roads, route). The big map and the screen in every car both use it, so they always agree. Colours are in `INK`; shop outlines in `FOOT`.
 - `shared/map.js` is the map you touch: drag, pinch, wheel, search, pins. Places are the list `P` (name, what it is, sign, where, which car stop, from which zoom it shows, corner of the paths by its door). Add a place there and it appears on the map, in the search and as somewhere to go. `N` and `LINKS` are the footpaths.

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), U = { uHip: { value: V() }, uLeg: { value: new THREE.Vector4() }, uSh: { value: V() }, uEl: { value: new THREE.Vector4() }, uArmL: { value: new THREE.Matrix3() }, uArmR: { value: new THREE.Matrix3() }, uFist: { value: new THREE.Vector4(0, 0, 0, .1) }, uCurl: { value: new THREE.Vector2() }, uLid: { value: 0 }, uBend: { value: 0 }, uFoot: { value: new THREE.Vector4() }, uTwist: { value: 0 }, uTuck: { value: 0 }, uBody: { value: new THREE.Vector4() }, uStep: { value: new THREE.Vector3() }, uHead: { value: new THREE.Vector4(9, 0, 0, 0) }, uMouth: { value: new THREE.Vector4(-9, 0, 1, 0) }, uWrL: { value: new THREE.Vector4() }, uWrR: { value: new THREE.Vector4() }, uWrist: { value: new THREE.Vector3(0, -9, 0) } };
 export const POSE = U;
-const HEAD = `uniform vec3 uHip,uSh; uniform vec4 uLeg,uEl,uFist,uHead; uniform vec2 uCurl; uniform float uLid,uBend,uTwist,uTuck; uniform vec4 uFoot,uBody,uMouth; uniform vec3 uStep,uWrist; uniform vec4 uWrL,uWrR; attribute float aArm; attribute vec3 aLid; uniform mat3 uArmL,uArmR;
+export const HEAD = `uniform vec3 uHip,uSh; uniform vec4 uLeg,uEl,uFist,uHead; uniform vec2 uCurl; uniform float uLid,uBend,uTwist,uTuck; uniform vec4 uFoot,uBody,uMouth; uniform vec3 uStep,uWrist; uniform vec4 uWrL,uWrR; attribute float aArm; attribute vec3 aLid; uniform mat3 uArmL,uArmR;
 vec3 turnX(vec3 p,vec2 c,float a){ float s=sin(a),k=cos(a); vec2 q=p.yz-c; return vec3(p.x,c.x+q.x*k-q.y*s,c.y+q.x*s+q.y*k); }
 // p: where the point rests, v: the point or a direction to carry along (o=1 for points)
 vec3 posed0(vec3 p,vec3 v,float o){

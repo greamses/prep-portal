@@ -1,6 +1,7 @@
 // A racehorse: one skin over twenty-two joints, a mane and a tail of loose hair, and the gallop worked out leg by leg. It stands on y = 0 and looks towards +z.
 import * as THREE from 'three';
-import { Kit, V, lerp, clamp, smooth, sunny, solid, smin, cap, egg, at, wire } from './things.js';
+import { Kit, V, lerp, clamp, smooth, sunny, solid, solidly, smin, cap, egg, at, wire } from './things.js';
+import { bites } from '../toys/sdf.js';
 import { LITE } from '../shared/matter.js';
 const TAU = Math.PI * 2;
 /* ---------- where the joints are, on the left side (+x) ---------- */
@@ -31,9 +32,12 @@ const P0 = (() => { const o = { body: [0, 1.25, 0], neck: NECK, mid: MID, head: 
 const parent = n => { const k = { body: null, neck: 'body', mid: 'neck', head: 'mid', dock: 'body', tail: 'dock' }; if (n in k) return k[n]; const j = n.slice(2); return j === 'hip' ? 'body' : n.slice(0, 2) + { a: 'hip', b: 'a', c: 'b' }[j]; };
 
 /* ---------- the shapes, made once ---------- */
-let made = null; const rnd = (i, j = 0) => { const s = Math.sin(i * 91.7 + j * 47.3) * 43758.5; return s - Math.floor(s); };
+let made = null, hideOf = null; const HIDE = [skin, [-.36, -.01, -.98], [.36, 2.14, 1.58], LITE ? .0168 : .0165];
+// the horse's skin is the longest sum in the park: it is worked out in small bites
+export async function breed(rest) { if (!made && !hideOf) hideOf = await bites(solidly(...HIDE), rest); await rest(); shapes(); }
+ const rnd = (i, j = 0) => { const s = Math.sin(i * 91.7 + j * 47.3) * 43758.5; return s - Math.floor(s); };
 export function shapes() { if (made) return made; const c = new THREE.Color(), k = new Kit();
-  k.add(solid(skin, [-.36, -.01, -.98], [.36, 2.14, 1.58], LITE ? .0168 : .0165), (x, y, z) => { const X = Math.abs(x), leg = smooth(.72, .42, y), muz = smooth(1.36, 1.47, z) * smooth(1.72, 1.6, y), v = Math.sin(x * 31 + z * 17) * Math.sin(y * 23 + x * 9), belly = smooth(1.05, .92, y) * smooth(.72, .8, y); if (y < .088) return c.setRGB(.06, .052, .045); if (egg(X, y, z, [.043, 1.572, 1.503], [.013, .021, .018]) < .001) return c.setRGB(.02, .015, .014); c.setRGB(1, 1, 1).multiplyScalar(1 + .06 * v); c.lerp(new THREE.Color(.09, .08, .08), Math.max(leg * .93, muz * .75)); c.multiplyScalar(1 - .2 * belly); if (X > .06 && y > 1.93) c.multiplyScalar(.45); return c; }, { rough: .47 });
+  k.add(hideOf || solid(...HIDE), (x, y, z) => { const X = Math.abs(x), leg = smooth(.72, .42, y), muz = smooth(1.36, 1.47, z) * smooth(1.72, 1.6, y), v = Math.sin(x * 31 + z * 17) * Math.sin(y * 23 + x * 9), belly = smooth(1.05, .92, y) * smooth(.72, .8, y); if (y < .088) return c.setRGB(.06, .052, .045); if (egg(X, y, z, [.043, 1.572, 1.503], [.013, .021, .018]) < .001) return c.setRGB(.02, .015, .014); c.setRGB(1, 1, 1).multiplyScalar(1 + .06 * v); c.lerp(new THREE.Color(.09, .08, .08), Math.max(leg * .93, muz * .75)); c.multiplyScalar(1 - .2 * belly); if (X > .06 && y > 1.93) c.multiplyScalar(.45); return c; }, { rough: .47 });
   for (const s of [-1, 1]) { k.add(new THREE.SphereGeometry(.0225, 18, 12), '#120b07', { rough: .05 }, at(s * .0735, 1.838, 1.246, 0, 0, 0, [.62, 1.08, 1.22])); k.add(new THREE.TorusGeometry(.0225, .0055, 6, 20), '#1a120e', { rough: .6 }, at(s * .0815, 1.842, 1.246, 0, s * Math.PI / 2, 0, [1.2, .95, 1])); }
   const body = rigged(k.geo(), 'body');
   // hair: ribbons, seen from both sides
