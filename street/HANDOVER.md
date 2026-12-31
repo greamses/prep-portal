@@ -150,3 +150,13 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - **cars/jet.js** `PUSH` and `TOUR` are the course: pushback, taxi through the near crossing at x -400, take-off, round the valley, landing, back to gate 2. `node --input-type=module --check` and a timing page are the quickest way to test a change there.
 - The plane does not leave until the first-class robot is back in the galley, so any new job must bring it home.
 - **Your driver**: buying a car calls `HOST.phone.meet('driver')`. Every message to Zuri goes to `HOST.driver(text)` in cars/main.js, which answers in plain words and really sends the car (`LOTS` nearest to you, 9.5 m short of the cab's place). `HOST.phone.tell(id, text)` lets the game write a message first.
+
+
+## Six airports, and Ife in person
+
+- `cars/towns.js` holds the five other cities (Lagos, Abuja, Kano, Nairobi, London): name, fare, ground, scenery, walls, strollers, map plan and words. All are drawn by code, in the airport's own metres (hall front at z = 17, you walk out towards +z). They are my own versions, not surveys. `CITIES` is the list to extend: add an entry there, one in `LAYS`, `LASTS`, `MAKE`, `PEOPLE`, `PLAN`, and `LOCALS` in `cars/main.js`.
+- Only one city exists at a time. `voyage(to)` in `cars/main.js` builds it while the aircraft taxies, `cloud()` closes round the windows half way, `settleIn(T)` swaps everything that is not the airport, and the cloud opens again. Going home drops the city and shows Ire City again. If a city cannot be built the flight turns back and the fare returns.
+- The ticket machine has two pages: where to, then economy or first class (`air.screen`, `air.at_`). Amina (home), Nneka (away) and Chidi sell the same tickets by speech.
+- `HOST.away` is the key of the city you are in, or ''. The cab app, the driver, the map, the shops and the phone all look at it. A reload starts at home.
+- `shared/ife.js`: Ife is a person. Ask in the chat ("Come and meet me") and they walk up from a spot you are not looking at, along the path you took yourself, so they never go through walls. "Walk with me", "Wait here for me" and "Go home" work face to face. They sit across the aisle on a flight, and step back out of sight while you ride or drive.
+- Tests: `carsTest.visit('kano')` puts you in a city at once.
