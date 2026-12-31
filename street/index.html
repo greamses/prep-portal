@@ -15,11 +15,11 @@
 <!-- parts -->
 <link rel="modulepreload" href="main.js" data-k="1">
 <link rel="modulepreload" href="boutique/main.js" data-k="39">
-<link rel="modulepreload" href="shared/look.js" data-k="6">
+<link rel="modulepreload" href="shared/look.js" data-k="9">
 <link rel="modulepreload" href="vendor/three.module.min.js" data-k="166">
 <link rel="modulepreload" href="shared/matter.js" data-k="5">
 <link rel="modulepreload" href="shared/power.js" data-k="1">
-<link rel="modulepreload" href="shared/hair.js" data-k="8">
+<link rel="modulepreload" href="shared/hair.js" data-k="9">
 <link rel="modulepreload" href="shared/hud.js" data-k="3">
 <link rel="modulepreload" href="boutique/extras.js" data-k="14">
 <link rel="modulepreload" href="vendor/Reflector.js" data-k="2">
@@ -31,6 +31,7 @@
 <link rel="modulepreload" href="park/things.js" data-k="13">
 <link rel="modulepreload" href="park/track.js" data-k="2">
 <link rel="modulepreload" href="park/cable.js" data-k="6">
+<link rel="modulepreload" href="cars/route.js" data-k="2">
 <link rel="modulepreload" href="toys/sdf.js" data-k="1">
 <link rel="modulepreload" href="park/world.js" data-k="10">
 <link rel="modulepreload" href="shared/shape.js" data-k="1">
@@ -45,12 +46,12 @@
 <link rel="modulepreload" href="boutique/men.js" data-k="2">
 <link rel="modulepreload" href="boutique/stock.js" data-k="1">
 <link rel="modulepreload" href="boutique/live.js" data-k="12">
-<link rel="modulepreload" href="boutique/pose.js" data-k="7">
+<link rel="modulepreload" href="boutique/pose.js" data-k="8">
 <link rel="modulepreload" href="boutique/sound.js" data-k="1">
 <link rel="modulepreload" href="shared/alarm.js" data-k="1">
 <link rel="modulepreload" href="shared/host.js" data-k="5">
 <link rel="modulepreload" href="shared/atm.js" data-k="4">
-<link rel="modulepreload" href="shared/talk.js" data-k="2">
+<link rel="modulepreload" href="shared/talk.js" data-k="6">
 <link rel="modulepreload" href="shared/phone.js" data-k="7">
 <link rel="modulepreload" href="shared/ask.js" data-k="1">
 <link rel="modulepreload" href="shared/video.js" data-k="2">
@@ -72,7 +73,8 @@
 <link rel="modulepreload" href="toys/you/you.js" data-k="5">
 <link rel="modulepreload" href="park/main.js" data-k="19">
 <link rel="modulepreload" href="park/rides.js" data-k="11">
-<link rel="modulepreload" href="park/races.js" data-k="11">
+<link rel="modulepreload" href="park/races.js" data-k="10">
+<link rel="modulepreload" href="park/boat.js" data-k="5">
 <link rel="modulepreload" href="park/course.js" data-k="8">
 <link rel="modulepreload" href="park/steed.js" data-k="7">
 <link rel="modulepreload" href="park/folk.js" data-k="2">
@@ -80,8 +82,9 @@
 <link rel="modulepreload" href="park/games.js" data-k="10">
 <link rel="modulepreload" href="park/puck.js" data-k="1">
 <link rel="modulepreload" href="park/lounge.js" data-k="3">
-<link rel="modulepreload" href="park/beyond.js" data-k="6">
+<link rel="modulepreload" href="park/beyond.js" data-k="8">
 <link rel="modulepreload" href="park/woods.js" data-k="2">
+<link rel="modulepreload" href="cars/road.js" data-k="6">
 <link rel="modulepreload" href="park/chess.js" data-k="6">
 <link rel="modulepreload" href="park/rules.js" data-k="2">
 <link rel="modulepreload" href="park/fun.js" data-k="9">
@@ -90,7 +93,8 @@
 <link rel="modulepreload" href="home/view.js" data-k="7">
 <link rel="modulepreload" href="home/world.js" data-k="12">
 <link rel="modulepreload" href="home/tele.js" data-k="2">
-<link rel="modulepreload" href="beauty/main.js" data-k="15">
+<link rel="modulepreload" href="beauty/main.js" data-k="20">
+<link rel="modulepreload" href="beauty/work.js" data-k="7">
 <link rel="modulepreload" href="beauty/view.js" data-k="3">
 <link rel="modulepreload" href="beauty/world.js" data-k="7">
 <link rel="modulepreload" href="boutique/people.js" data-k="299">
@@ -128,9 +132,9 @@ document.getElementById("who").addEventListener("click", function (e) { var b = 
 <main id="else" class="app"></main>
 <footer><button id="back" type="button" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5L7 12l9 7z"/></svg></button><button id="homebtn" type="button" aria-label="Home screen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/></svg></button><button id="hang" type="button" aria-label="Put the phone away"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></footer></div></section>
 <div id="veil" aria-hidden="true"></div>
-<div id="book" role="group" aria-label="Styles and colours"><div id="styles"></div><div id="tones"></div></div>
+<div id="book" role="group" aria-label="Styles and colours"><div id="kinds"></div><div id="styles"></div><div id="tones"></div><div id="dials"></div></div>
 <div id="fee"><button id="undo" type="button" aria-label="Put it back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10H9"/></svg></button><b id="sum" aria-live="polite"></b><button id="agree" type="button" aria-label="Pay and have it done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l5 5L19.500 7"/></svg></button></div>
-<section id="speak" hidden aria-label="Conversation"><b id="named"></b><p id="line" aria-live="polite"></p><div id="reply"></div></section>
+<section id="speak" hidden aria-label="Conversation"><button id="hush" type="button" aria-label="End the conversation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><b id="named"></b><p id="line" aria-live="polite"></p><p id="yousaid"></p><div id="reply"></div><form id="sayit"><button id="mic" type="button" aria-label="Speak"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6"/></svg></button><input id="talkin" type="text" maxlength="200" autocomplete="off" enterkeyhint="send" placeholder="Say something" aria-label="Say something"><button id="tell" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></form></section>
 <div id="alarm" aria-hidden="true"></div>
 <p id="how" aria-live="polite"></p>
 <script type="module" src="main.js"></script>

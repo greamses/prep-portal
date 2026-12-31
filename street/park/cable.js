@@ -1,9 +1,8 @@
 // The cable cars: a rope that goes up over the trees and the coaster to the top of a hill, round a wheel, and back.
 import * as THREE from 'three';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), soft = t => t * t * (3 - 2 * t);
-export const HILL = { x: -14, z: 112, r: 34, h: 25 };
+import { HILL, land, near, LAKE } from '../cars/route.js'; export { HILL, land };
 // how high the ground is
-export const land = (x, z) => { const d = Math.hypot(x - HILL.x, z - HILL.z), far = Math.hypot(x, z - 20), roll = clamp((far - 125) / 120); return HILL.h * soft(clamp(1 - (d - 9) / (HILL.r - 6))) + roll * (7 * Math.sin(x * .017 + 1) * Math.cos(z * .021) + 5 * Math.sin(z * .033 + x * .012)) + 0; };
 // where the town is, no tree stands
 export const HOUSE_GAP = (x, z) => z < -40 && z > -172 && x > -108 && x < 112;
 export const CABLE = { x: -18, half: 1.4, z0: 1.2, z1: 106, n: 9, dock: 2.7, hang: 3.57, floor: .3, towers: [[7.2, 6.45], [24, 17.65], [50, 26.25], [78, 32.45]] };

@@ -2,6 +2,7 @@
 // taken once from twelve sides when the park opens, that always turns the right side to you. So a thousand trees cost less than ten.
 import * as THREE from 'three';
 import { grow, foliage } from '../shared/trees.js';
+import { SKY } from './things.js';
 import { LITE } from '../shared/matter.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), KINDS = ['broad', 'round', 'tall', 'back'], AZ = 6, PITCH = [.09, .8], CELL = LITE ? 144 : 256, NEAR = LITE ? 5 : 14, REACH = LITE ? 26 : 44;
 export const SPREAD = 1.12; // how wide a tree of size 1 stands, against the sizes used in the list
@@ -15,9 +16,9 @@ export function plantWoods(R, L, land, HAZE) { // L: x, z, how far, size, number
   const [map, size] = album(R), G = new THREE.Group(), n = L.length, T = new Float32Array(n * 4), K = new Float32Array(n * 4), rnd = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
   L.forEach((t, i) => { const k = t[5] ?? Math.floor(rnd(t[4], 5) * 4), u = rnd(t[4], 9); T.set([t[0], land(t[0], t[1]) - .12, t[1], t[3] * SPREAD], i * 4); K.set([k, .82 + .3 * u, .86 + .22 * rnd(t[4], 11), .7 + .45 * rnd(t[4], 13)], i * 4); });
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = n; const aT = new THREE.InstancedBufferAttribute(T.slice(), 4), aK = new THREE.InstancedBufferAttribute(K, 4); g.setAttribute('aT', aT); g.setAttribute('aK', aK);
-  const m = new THREE.ShaderMaterial({ uniforms: { uMap: { value: map }, uSize: { value: size.map(s => new THREE.Vector4(...s)) }, uHaze: { value: V(...HAZE) } }, vertexShader: `attribute vec4 aT; attribute vec4 aK; uniform vec4 uSize[4]; varying vec2 vA,vB; varying vec3 vMix; varying float vRow; varying vec3 vTint; varying float vH;
+  const m = new THREE.ShaderMaterial({ uniforms: { uMap: { value: map }, uSize: { value: size.map(s => new THREE.Vector4(...s)) }, uHaze: { value: V(...HAZE) }, uRoot: SKY.root }, vertexShader: `attribute vec4 aT; attribute vec4 aK; uniform vec4 uSize[4]; uniform vec3 uRoot; varying vec2 vA,vB; varying vec3 vMix; varying float vRow; varying vec3 vTint; varying float vH;
 void main(){ int k=int(aK.x+.5); vec4 z=k==0?uSize[0]:k==1?uSize[1]:k==2?uSize[2]:uSize[3]; vec3 c=aT.xyz+z.xyz*aT.w; vec3 eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz, d=normalize(eye-c); vec3 r=normalize(vec3(d.z,0.,-d.x)+vec3(1e-5,0.,0.)), u=cross(d,r);
- float a=atan(d.x,d.z)/6.2831853*${AZ}.; a=mod(a+${AZ}.,${AZ}.); float i=floor(a), f=a-i; vec2 q=position.xy*.5+.5; vA=vec2((mod(i,${AZ}.)+clamp(q.x,.004,.996))/${AZ}.,clamp(q.y,.004,.996)); vB=vec2((mod(i+1.,${AZ}.)+clamp(q.x,.004,.996))/${AZ}.,vA.y); vMix=vec3(smoothstep(.2,.8,f),smoothstep(.2,.65,asin(clamp(d.y,-1.,1.))),0.); vRow=aK.x*2.; vTint=aK.yzw; vH=1.-exp(-pow(max(0.,length(aT.xz)-60.)/400.,1.45));
+ float a=atan(d.x,d.z)/6.2831853*${AZ}.; a=mod(a+${AZ}.,${AZ}.); float i=floor(a), f=a-i; vec2 q=position.xy*.5+.5; vA=vec2((mod(i,${AZ}.)+clamp(q.x,.004,.996))/${AZ}.,clamp(q.y,.004,.996)); vB=vec2((mod(i+1.,${AZ}.)+clamp(q.x,.004,.996))/${AZ}.,vA.y); vMix=vec3(smoothstep(.2,.8,f),smoothstep(.2,.65,asin(clamp(d.y,-1.,1.))),0.); vRow=aK.x*2.; vTint=aK.yzw; vH=1.-exp(-pow(max(0.,length(aT.xyz+uRoot-cameraPosition)-60.)/400.,1.45));
  vec4 w=modelViewMatrix*vec4(c+(r*position.x+u*position.y)*z.w*aT.w,1.); gl_Position=projectionMatrix*w; if(aT.w<=0.) gl_Position=vec4(2.,2.,2.,1.); }`,
     fragmentShader: `uniform sampler2D uMap; uniform vec3 uHaze; varying vec2 vA,vB; varying vec3 vMix; varying float vRow; varying vec3 vTint; varying float vH;
 vec4 at(vec2 p,float o){ return texture2D(uMap,vec2(p.x,(vRow+o+p.y)/8.)); }

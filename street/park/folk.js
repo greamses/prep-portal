@@ -1,7 +1,7 @@
 // A few other people in the park. They stroll, stop to look at the rides, and walk round you.
 import * as THREE from 'three';
 import { HOST } from '../shared/host.js';
-import { another } from '../boutique/pose.js';
+import { another, SLIT } from '../boutique/pose.js';
 import { ROUND, DODGE, SOLID } from './world.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), turn = a => Math.atan2(Math.sin(a), Math.cos(a)), lerp = (a, b, t) => a + (b - a) * t;
 // where they go: points of a round walk; a third number is how long they stand there, the fourth and fifth what they look at
@@ -13,7 +13,7 @@ export const WALKS = [
 export const LOOK = { woman: [['breton', 0], ['pleat', 0], ['sneak', 0]], man: [['shirt', 1], ['jean', 0], ['sneak', 0]], girl: [['kdress', 0], ['sneak', 0]], boy: [['ktee', 1], ['kjean', 2], ['hightop', 1], ['cap', 1]] };
 // gives a dressed person joints of their own
 export function cast(q) { const P = another(), { group, B } = q; P.bendy(group); group.rotation.order = 'YXZ'; group.traverse(o => { o.castShadow = false; o.layers.set(0); if (o.isMesh) { o.frustumCulled = true; if (o.geometry && !o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); } });
-  { const m = group.children[0].children[0].geometry, p = m.attributes.position, a = m.attributes.aArm; let low = 9, x = 0, c = 0; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9) low = Math.min(low, p.getY(i)); const l = .058 * B.H, y0 = low + l; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9 && p.getX(i) > 0 && Math.abs(p.getY(i) - y0) < .012) { x += p.getX(i); c++; } P.U.uFist.value.set(x / c, y0, 0, l); P.U.uHead.value.set(B.Y(.868), B.cz(B.Y(.86)), 0, 0); P.U.uCurl.value.set(.22, .22); P.U.uTuck.value = 0; P.U.uLid.value = 0; } return P; }
+  { const m = group.children[0].children[0].geometry, p = m.attributes.position, a = m.attributes.aArm; let low = 9, x = 0, c = 0; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9) low = Math.min(low, p.getY(i)); const l = .058 * B.H, y0 = low + l; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9 && p.getX(i) > 0 && Math.abs(p.getY(i) - y0) < .012) { x += p.getX(i); c++; } P.U.uFist.value.set(x / c, y0, 0, l); P.U.uHead.value.set(B.Y(.868), B.cz(B.Y(.86)), 0, 0); P.U.uCurl.value.set(.22, .22); P.U.uTuck.value = 0; P.U.uLid.value = 0; } { const k = q.who || group.userData.who; if (SLIT[k]) P.U.uMouth.value.set(SLIT[k] * B.H, 0, B.H, 0); } return P; }
 // dressed to ride
 export const RIDE = { woman: [['shirt', 0], ['jean', 0], ['sneak', 0]], man: [['shirt', 1], ['jean', 0], ['sneak', 0]] };
 export async function folk(park, keepOut, lite, you) {

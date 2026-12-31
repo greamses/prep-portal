@@ -16,7 +16,7 @@ import { buildWorld, wind } from './view.js';
 import { railSlots, shelfSlots, figures, lift } from './stock.js';
 import { Live, Dressing, wakes, air } from './live.js';
 import * as snd from './sound.js';
-import { walk, bendy, POSE, handAt, beat } from './pose.js';
+import { walk, bendy, POSE, SLIT, handAt, beat } from './pose.js';
 import { HOST, R, lightmap } from '../shared/host.js';
 const HERE = new URL('./', import.meta.url).href, on = (el, type, fn, o) => HOST.on('boutique', el, type, fn, o);
 
@@ -59,7 +59,7 @@ async function open() {
   { const draw = mirror.onBeforeRender; mirror.onBeforeRender = (...a) => { const h = POSE.uHead.value, w = h.w, back = own.reflect(); h.w = 0; draw.apply(mirror, a); h.w = w; back(); }; }
   counterThings(); board(); bagThings();
   try { for (const b of JSON.parse(localStorage.getItem('tamarind-bag') || '[]')) if (byId[b.id]) bag.push(b); } catch {} D.cart.mine = bag.length > 0; fillBag();
-  resize(); R.shadowMap.needsUpdate = true; place(); HOST.person = { group: avatar.group, B: avatar.B, sole: avatar.lift * EYE / (avatar.B.H * .935), eye: EYE, tone: toneOf(avatar.m) || SKINS[2] }; HOST.you = who; HOST.drone = makeDrone(HOST, R); HOST.stranger = async (k, wear, look) => { await loadHuman(k, HERE + 'assets/you/', u => load(u, t => { t.anisotropy = 4; })); const m = new Mannequin(YOU[k].body, 2, 0); m.m.person = k; if (look) m.look = Object.assign(plain(), look); setDetail(LITE ? .4 : .6); for (const w of wear) m.put(...w); m.render(); return { group: m.group, B: m.B, sole: m.lift }; }; await progress(.96, 'Painting the walls'); await HOST.front; await HOST.ready(scene, cam); await progress(.98, 'Turning on the lights');
+  resize(); R.shadowMap.needsUpdate = true; place(); HOST.person = { group: avatar.group, B: avatar.B, sole: avatar.lift * EYE / (avatar.B.H * .935), eye: EYE, tone: toneOf(avatar.m) || SKINS[2] }; HOST.you = who; POSE.uMouth.value.set(SLIT[who] * avatar.B.H, 0, avatar.B.H, 0); HOST.drone = makeDrone(HOST, R); HOST.stranger = async (k, wear, look) => { await loadHuman(k, HERE + 'assets/you/', u => load(u, t => { t.anisotropy = 4; })); const m = new Mannequin(YOU[k].body, 2, 0); m.m.person = k; if (look) m.look = Object.assign(plain(), look); setDetail(LITE ? .4 : .6); for (const w of wear) m.put(...w); m.render(); m.group.userData.who = k; return { group: m.group, B: m.B, sole: m.lift }; }; await progress(.96, 'Painting the walls'); await HOST.front; await HOST.ready(scene, cam); await progress(.98, 'Turning on the lights');
   shopOpen = true; HOST.start(); await new Promise(ok => { let n = 0; const f = () => ++n > 2 ? ok() : requestAnimationFrame(f); f(); }); await progress(1, 'Come in'); $('door').classList.add('open'); document.body.classList.remove('chosen'); if (!R.xr.isPresenting) own.step(true); HOST.begin(); setTimeout(hint, 1600);
 }
 // layer 5: what mirrors see of you; 7: your body as you see it yourself; 8: your head, seen only from outside

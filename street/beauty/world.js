@@ -11,8 +11,8 @@ export const WALL = 1.6, D1 = 1.45, D2 = -1.75, doors = [[2.4, 3.5], [-.75, .35]
 // places where something is done to you. a: where you face; do: what; who helps you, and where they stand
 const L = -Math.PI / 2; export const SEATS = [
   ...[3.2, 1.55].map(z => ({ do: 'hair', at: [-4.2, .58, z], a: L, stand: [-4.86, 0, z], mirror: [-5.56, 1.5, z, 1, 1.35], help: [-3.5, z - .12, L] })), ...[-1.6, -3.45].map(z => ({ do: 'barber', at: [-4.2, .6, z], a: L, stand: [-4.86, 0, z], mirror: [-5.56, 1.5, z, 1, 1.35], help: [-3.48, z + .12, L] })),
-  { do: 'hand', at: [.2, .56, 3.66], a: Math.PI, stand: [1.12, 0, 3.7], help: [.2, 2.1, 0, 1] }, ...[-1.2, .5].map(x => ({ do: 'foot', at: [x, .6, -.72], a: 0, stand: [x + .62, 0, .35], help: [x, .98, Math.PI, 1] })),
-  { do: 'face', at: [-3.55, UP + .58, 3.0], a: L, stand: [-4.3, UP, 2.7], mirror: [-5.56, UP + 1.5, 3, 1.5, 1.7], help: [-3.9, 3.85, 2.5] }, { do: 'eyes', at: [-3.55, UP + .58, -.15], a: L, stand: [-4.3, UP, -.45], mirror: [-5.56, UP + 1.5, -.15, 1.5, 1.7], help: [-3.9, .7, 2.5] }, { do: 'body', dais: 1, at: [-3.9, UP + .09, -3.4], a: -L, stand: [-2.9, UP, -3.4], mirror: [-5.56, UP + 1.25, -3.4, 1.7, 2.3], help: [-3.55, -2.35, 2.5] } ];
+  { do: 'hand', at: [.2, .56, 3.66], a: Math.PI, stand: [1.12, 0, 3.7], help: [.2, 2.26, 0, 1] }, ...[-1.2, .5].map(x => ({ do: 'foot', at: [x, .6, -.72], a: 0, stand: [x + .62, 0, .35], help: [x, .92, Math.PI, 1] })),
+  { do: 'face', at: [-3.55, UP + .58, 3.0], a: L, stand: [-4.3, UP, 2.7], mirror: [-5.56, UP + 1.5, 3, 1.5, 1.7], help: [-2.72, 3.45, L] }, { do: 'eyes', at: [-3.55, UP + .58, -.15], a: L, stand: [-4.3, UP, -.45], mirror: [-5.56, UP + 1.5, -.15, 1.5, 1.7], help: [-2.72, .3, L] }, { do: 'body', dais: 1, at: [-3.9, UP + .09, -3.4], a: -L, stand: [-2.9, UP, -3.4], mirror: [-5.56, UP + 1.25, -3.4, 1.7, 2.3], help: [-4.75, -2.75, 1.9] } ];
 export const WIGS = []; for (const [j, y] of [1.02, 1.72].entries()) for (let i = 0; i < 4; i++) WIGS.push([-2.55 + i * 1.12 + j * .0, y, -4.78]);
 export const TILL = { x: 2.9, y: 1.06, z: -.62 };
 export const MATS = {

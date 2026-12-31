@@ -79,3 +79,10 @@ Surgery changes size and shape only (nose, lips, chin, bust, hips); there are no
 
 ## Horses, water, houses
 `races.hacks` are free horses, ridden without a race, mounted from the ground (`plan`, name `hack`, in `park/climb.js`); `graze` in `park/course.js` says where they may go. `races.block` keeps people out of horses. The lake draws what stands round it a second time, upside down (`Water.mirror`; things on layer 9), only when you are near and never in a headset.
+
+## Newest work
+
+- **Talking.** `shared/talk.js`: touch a person, then type or use the microphone. Each place gives its people through `crowd()` (`park/main.js`, `beauty/main.js`). Answers come from `shared/ask.js` (AI) or, without it, from each person's own small list. The mouth is `uMouth` in `boutique/pose.js`. In the beauty house, asking for a style sits you down and begins it (`serve()`).
+- **Beauty house.** `beauty/work.js` is the work itself: hair strand by strand, beard, lashes, lids, lips, nails, surgery. The panel and the dials are in `beauty/main.js`, their look in `style.css`.
+- **Boats.** `park/boat.js` is the sports boat; foam and wake are in `park/course.js`.
+- **Car house, not finished and not reachable yet.** `cars/` holds the cars, road, driving, traffic and showroom. Still to write: `cars/view.js` and `cars/main.js`. To open the end of the street, copy `tools/next/street.js` over `shared/street.js` (it has `AT.cars`) and bake the street light again.
