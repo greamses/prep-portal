@@ -90,3 +90,10 @@ Surgery changes size and shape only (nose, lips, chin, bust, hips); there are no
 - **Inside a car.** `cars/cabin.js`: every surface (leather, stitches, wood, carbon, suede, metal), the door cards, the wheel, and the sunlight through the windows. `cars/cockpit.js`: the three screens (dials with the road ahead, map, clock and music). `cars/remote.js`: the side ring of the car and its key.
 - The showroom's baked light stands alone: `node tools/export.mjs OUT cars`, then `bake.py`, then `pack.py`.
 - **Bank and airport.** `cars/room.js` is the light for new halls, worked out in the shader (no baked picture): `indoor`, `outdoor`, `glazing`, `quad`, `board`, `sliders`. `cars/bank.js` the bank: cash machines (`HOST.bankATM`), savings (1% a day, `keep('save')`), the strongroom. `cars/air.js` the terminal, apron and runway; `cars/jet.js` the aircraft, its cabin, and its paths (`ROUNDTRIP` for the others, `TOUR` for the flight with you). In `cars/main.js`: `HALLS`, `crew` (everybody who works out there), `serveBank`, `serveAir`, `serveCup`, `book`, `boardJet`, `flying`. In the console `carsTest.book()` buys a ticket and `carsTest.fly.t` moves the flight along.
+
+## The map
+- `shared/atlas.js` draws the whole country from above (land, water, park, houses, roads, route). The big map and the screen in every car both use it, so they always agree. Colours are in `INK`; shop outlines in `FOOT`.
+- `shared/map.js` is the map you touch: drag, pinch, wheel, search, pins. Places are the list `P` (name, what it is, sign, where, which car stop, from which zoom it shows, corner of the paths by its door). Add a place there and it appears on the map, in the search and as somewhere to go. `N` and `LINKS` are the footpaths.
+- It opens from the location button in the main menu, the location button beside the car, the screen on the dashboard, or the M key.
+- Going somewhere: in a car, `HOST.ride.go(stop)` drives there. On foot a small arrow at the top shows the way; for the other town it leads to the cab, and the cab then knows where you want to go.
+- Television channels are the list `CHANNELS` in `shared/video.js`.
