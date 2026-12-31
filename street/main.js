@@ -7,5 +7,6 @@ import './beauty/main.js';
 import './cars/main.js';
 import { HOST, R } from './shared/host.js';
 import './shared/turn.js';
+import './shared/keys.js';
 Object.defineProperty(window, 'shopTest', { get: () => window[HOST.now + 'Test'] }); window.street = { HOST, R };
 HOST.opened.then(() => import('./shared/map.js')).then(m => m.startMap(HOST));
