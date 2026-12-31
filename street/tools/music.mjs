@@ -1,0 +1,9 @@
+// Plays every tune of tools/tunes.js into a loop: node tools/music.mjs -> assets/music/*.mp3 and the exact lengths for shared/music.js
+import { createRequire } from 'module'; import http from 'http'; import fs from 'fs'; import path from 'path'; import { spawnSync } from 'child_process';
+const { chromium } = createRequire(import.meta.url)('playwright'), root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const S = http.createServer((q, r) => { if (q.url === '/') { r.writeHead(200, { 'content-type': 'text/html' }); return r.end('<p>'); } r.writeHead(200, { 'content-type': 'text/javascript' }); r.end(fs.readFileSync(root + q.url)); }).listen(0);
+const b = await chromium.launch(), p = await b.newPage(); await p.goto('http://localhost:' + S.address().port + '/'); fs.mkdirSync(root + '/assets/music', { recursive: true }); const len = {};
+const all = await p.evaluate(async () => (await import('/tools/tunes.js')).names);
+for (const k of all) { const [n, rate, s] = await p.evaluate(async k => { const { render } = await import('/tools/tunes.js'), o = await render(k), N = o.D[0].length, u = new Int16Array(N * 2); for (let i = 0; i < N; i++) for (const c of [0, 1]) u[i * 2 + c] = Math.round(o.D[c][i] * 32767); let t = ''; const y = new Uint8Array(u.buffer); for (let i = 0; i < y.length; i += 32768) t += String.fromCharCode(...y.subarray(i, i + 32768)); return [o.n, o.rate, btoa(t)]; }, k);
+  const f = `${root}/assets/music/${k}.mp3`, r = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 's16le', '-ar', rate, '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '80k', '-ar', '44100', '-map_metadata', '-1', f], { input: Buffer.from(s, 'base64') }); if (r.status) throw Error(r.stderr); len[k] = n / rate; console.log(k, len[k].toFixed(4), fs.statSync(f).size); }
+fs.writeFileSync(root + '/assets/music/len.json', JSON.stringify(len)); console.log(JSON.stringify(len)); await b.close(); S.close();
