@@ -44,12 +44,29 @@ if mode=='map':
     for a,b in ((0,0),(1,0),(-1,0),(0,1),(0,-1)):
         d=(n+t1*a+t2*b); d/=np.linalg.norm(d,axis=1,keepdims=True); r2=mi.Ray3f(mi.Point3f(o.T),mi.Vector3f(d.astype('f4').T)); s2=sc.ray_intersect(r2); shut&=np.array(s2.is_valid())&(np.array(s2.t)<1.5)&(np.array(dr.dot(s2.n,r2.d))>0)
     print(W,'dots',len(ok),'shut in',shut.mean(),flush=True)
+    if W=='home': # the house: daylight, the lamps of each room, the two by the bed and the fire are measured apart, so that each can be switched
+        q=o-np.array([-15.5,0,25.5]); inn=(np.abs(q[:,0])<5.3)&(np.abs(q[:,2])<4.1)&(q[:,1]<5.68)&(q[:,1]>-.01); up=q[:,1]>2.95; hall=q[:,0]>1.85; stair=inn&(q[:,0]>4.18)
+        room=[inn&(~up|stair),inn&up&~hall&(q[:,2]>-.75),inn&up&~hall&(q[:,2]<=-.75),inn&(up&hall|stair)]; own=lambda p:3 if p[1]>2.95 and p[0]+15.5>1.85 else 0 if p[1]<2.95 else 2 if p[2]-25.5<-.75 else 1
+        HL=[l for l in J['lamps'] if l.get('of')=='home']; disc=lambda l:{'type':'disk','to_world':T().look_at(origin=list(l['p']),target=list(np.array(l['p'])+[0,-1,0]),up=[0,0,1])@T().scale(.13),'emitter':{'type':'area','radiance':{'type':'rgb','value':[l['k']*45]*3}}}
+        with_=lambda L:mi.load_dict({**solid,**{f'z{i}':disc(l) for i,l in enumerate(L)}}); seed=int(sys.argv[5]); Au=np.maximum(A,.02)
+        def trace(scn,sel,sec,cap):
+            k=np.flatnonzero(sel); acc=np.zeros((len(k),3)); c=0; t0=time.time(); r=dr.gather(mi.Ray3f,ray,mi.UInt32(np.repeat(k,2).astype('u4')))
+            while time.time()-t0<sec or c==0: sm=mi.load_dict({'type':'independent'}); sm.seed(seed*1000+c,len(k)*2); acc+=np.minimum(np.array(integ.sample(scn,sm,r)[0]).T,cap).reshape(-1,2,3).sum(1); c+=1
+            print('dots',len(k),'paths per dot',c*2,flush=True); return k,acc/(c*2)/Au[k]*np.pi
+        def keep(tag,jobs):
+            E=np.zeros((len(ok),3))
+            for scn,sel,sec,cap in jobs: k,e=trace(scn,sel,sec,cap); E[k]+=e
+            full=np.zeros((N*H,3),'f4'); full[ok]=E; full[ok[shut]]=-1; np.save(f'{D}/home{tag}{seed}.npy',full.reshape(H,N,3))
+        fire=mi.load_dict({**solid,'fire':{'type':'sphere','center':[-15.5+.95,.36,25.5+3.78],'radius':.1,'emitter':{'type':'area','radiance':{'type':'rgb','value':[200,200,200]}}}}); b=BUDGET
+        keep('L',[(with_([l for l in HL if not l.get('bed') and own(l['p'])==r]),room[r],b*[.05,.017,.017,.017][r],30) for r in range(4)]); keep('B',[(with_([l for l in HL if l.get('bed')]),room[1],b*.017,30)]); keep('F',[(fire,room[0],b*.05,30)])
+        keep('',[(sc,~inn,b*.12,60),(sc,inn,b*.7,60)]); continue
     S=2; idx=dr.repeat(dr.arange(mi.UInt32,len(ok)),S); R=dr.gather(mi.Ray3f,ray,idx); seed=int(sys.argv[5]); E=0; mine=BUDGET*len(ok)/sum(DOTS.values())
     for part,share in ((lit,1.),) if len(sys.argv)>7 and sys.argv[7]=='lamps' else ((sc,1.),) if W=='street' else ((sc,.6),(lit,.4)) if W=='park' else ((sc,.45),(lit,.55)):
         acc=np.zeros((len(ok),3)); c=0; t0=time.time()
         while time.time()-t0<mine*share:
             sm=mi.load_dict({'type':'independent'}); sm.seed(seed*1000+c,len(ok)*S); L=integ.sample(part,sm,R)[0]; L=np.minimum(np.array(L).T,60).reshape(-1,S,3).sum(1); acc+=L; c+=1
-        E=E+acc/(c*S)/np.maximum(A,.02)*np.pi; print('paths per dot',c*S,flush=True)
+        G=acc/(c*S)/np.maximum(A,.02)*np.pi
+        E=E+G; print('paths per dot',c*S,flush=True)
     full=np.zeros((N*H,3),'f4'); full[ok]=E; full[ok[shut]]=-1; np.save(f'{D}/{W}{seed}.npy',full.reshape(H,N,3))
 else:
     cam=lambda o,t,f,w,h,s:np.array(mi.render(mi.load_dict(scene) if False else sc,sensor=mi.load_dict({'type':'perspective','fov':f,'to_world':T().look_at(origin=o,target=t,up=[0,1,0]),'film':{'type':'hdrfilm','width':w,'height':h,'pixel_format':'rgb'}}),spp=s))

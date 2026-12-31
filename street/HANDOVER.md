@@ -12,6 +12,7 @@ A walk-in 3D street for the browser, phones and VR glasses, made for Prep Portal
 | Women's, men's and children's clothes shops | `boutique/` | cloth simulation in `cloth.js`, items in `catalog.js`, dressing in `live.js`, walks in `pose.js` |
 | Toy shop | `toys/` | physics by cannon-es |
 | Amusement park | `park/` | `rides.js` all rides, `track.js` coaster physics, `cable.js` cable cars, `beyond.js` countryside, `games.js` game room, `chess.js` and `rules.js` chess, `race.js` car race, `climb.js` getting on and off, `fun.js` swimming pool, juice bar and bouncing castle, `world.js` layout, walls and fences |
+| The house, number 9 | `home/` | `world.js` walls, furniture and collisions (local metres, lane to -z, garden to +z), `view.js` drawing, fire, curtains, switched light, `main.js` walking, stairs, sitting, sleeping, television, wardrobe |
 | Shared | `shared/` | `host.js` moves you between places, `street.js` the lane, `hud.js` menu, money and prices, `power.js` picks light or full graphics, `drone.js` deliveries, `music.js` |
 
 Conventions: metres; `AT` in `shared/street.js` says where each place stands; each place uses its own local coordinates; `SOLID` boxes are what you cannot walk through. `LITE` and `PHONE` mean a weaker device.
@@ -35,8 +36,7 @@ After adding or removing a JavaScript file run `python3 tools/parts.py`. Address
 Short clothes (`trunks`, `bumshort`, `swimsuit`, `bikini` in `cloth.js`) are drawn without the settling step, which would let them sag. The skin pictures have dark shorts painted in, so swimwear has short legs that cover them. Underwear is sold boxed and is never worn; G-strings were left out because children use the site.
 
 ## Not built yet
-1. **The owner's house**: on the lane opposite the toy shop, behind the wall (street x -22 to -7, z 19.5 to 31), with a living room, kitchen, bedroom and a wardrobe where drone deliveries arrive. Ask whether it should copy their real home.
-2. Later: day and night (asked about, not confirmed), a bank, a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
+1. Later: day and night (asked about, not confirmed), a bank, a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
 
 ## Known faults
 - From high on the rides there is a straight line where the park lawn meets the field, and the coaster's shadow stops there (`park/beyond.js`, `park/world.js`).
@@ -53,3 +53,10 @@ Grown-ups can try it on indoors; at the door they are back in their own clothes 
 ## The country round the park
 Woods: `park/woods.js`. Near trees are drawn leaf by leaf; far ones are pictures of the same trees taken when the park opens.
 Mountains, fields and shade: `park/beyond.js`. Cable cars: `park/cable.js`.
+
+## The house
+Tests: `node street/tests/house.js PORT woman use NAME` (or `dress`, `send`).
+Daylight is in `home/assets/home.webp`; the lamps, the two bedside lamps and the fire are three grey bands in `home/assets/lamps.webp`, added up in the shader (`switched` in `home/view.js`), so each can be switched. After changing fixed things in `home/world.js`:
+`node tools/export.mjs OUT`, `python3 tools/bake.py OUT x 640 map 1 home`, then `python3 tools/pack.py OUT home home/assets/home.webp` and the same for `homeL`, `homeB`, `homeF` with `home/assets/lamps.webp`.
+What the drone takes away lands in `HOST.sent`, arrives on the bench in the dressing room, and hangs on the rail once unpacked. `HOST.closet` (boutique/main.js) knows what hangs there and dresses the person.
+Lying still in bed for five seconds closes your eyes; a touch opens them. It is always daytime outside; the bedroom curtains make it dark.

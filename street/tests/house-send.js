@@ -1,0 +1,9 @@
+module.exports=async({p,E,save})=>{let ok=0,bad=0;const t=(n,v,x='')=>{v?ok++:bad++;console.log(v?'ok  ':'BAD ',n,x)};
+await E(()=>{pk(-3.0,-2.2,.1,.05,3.06);step(10)});await save();
+const r=await E(async()=>{const {parcels}=await import('./shared/shopping.js'+(window.vq||''));const P=parcels,D=street.HOST.drone;const g=P.make('clothes',['Tea dress'],boutiqueTest.D.carrier.clone());g.things=[{id:'wrap',ci:0}];g.m.visible=true;const a=D.S.is;D.touch();const L=[a,D.S.is];for(let i=0;i<1500&&D.S.path.length>1;i++)step(1);L.push(D.p.toArray().map(v=>+v.toFixed(1)).join());return L});t('drone reaches the window',r[1]==='lift',JSON.stringify(r));await E(()=>{K.turn(.1,.05);});await save();
+await E(()=>{for(let i=0;i<300&&!K.packs.length;i++)step(1);step(5)});t('the bag is on the bench',await E(()=>K.packs.length===1),await E(()=>document.getElementById('how').textContent));await E(()=>K.turn(.1,-.5));await save();
+const n=await E(()=>K.rail.length);const h=await E(()=>{const c=new (K.me.position.constructor)();const g=K.packs[0];g.m.getWorldPosition(c);c.y+=.15;const e=[K.me.position.x,4.66,K.me.position.z];K.turn(Math.atan2(-(c.x-e[0]),-(c.z-e[2])),Math.atan2(c.y-e[1],Math.hypot(c.x-e[0],c.z-e[2])));const f=K.find(K.aim(0,0));if(f&&f.k==='open')K.act(f);step(5);return f&&f.k});t('touch unpacks it',h==='open'&&await E(()=>!K.packs.length),h);t('it hangs on the rail',await E(()=>K.rail.some(r=>r.o.id==='wrap')),n+' -> '+await E(()=>K.rail.length));
+await E(()=>{K.outside(false);pk(-2.2,-3.0,Math.PI,-.1,3.06);step(20)});await save();
+// out by the front door: the door opens, back on the lane
+await E(()=>{K.outside(true);pk(3,-2.4,0,-.15,0);step(20)});await p.keyboard.down('ArrowUp');let k=await E(()=>step(260,()=>street.HOST.now!=='home'));await p.keyboard.up('ArrowUp');t('walks out to the lane',await E(()=>street.HOST.now==='toys'),k+' frames');
+await p.keyboard.down('ArrowDown');await p.keyboard.up('ArrowDown');console.log('ok',ok,'bad',bad)}
