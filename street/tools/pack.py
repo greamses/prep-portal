@@ -38,7 +38,7 @@ if WHO in('homeL','homeB','homeF'): # only how bright: the colour of a lamp or a
     import os
     if all(os.path.exists(q) for q in f): a=np.concatenate([np.load(q) for q in f],0); Image.fromarray((srgb(np.clip(a/12,0,1))*255+.5).astype('uint8')).convert('RGB').save(OUT,quality=84,method=6)
     sys.exit()
-if WHO in('street','park','home'): # eyes and cameras do not see shade as blue as it is
+if WHO in('street','park','home','cars'): # eyes and cameras do not see shade as blue as it is
     l=(m*[.3,.6,.1]).sum(2,keepdims=True); m=m*.5+l*[.515,.5,.475]
 g={'street':.72,'park':.62,'home':.55}.get(WHO,.86); ref=float(np.percentile((m*[.3,.6,.1]).sum(2),75)); ref=4. if WHO=='home' else ref; l=np.maximum((m*[.3,.6,.1]).sum(2,keepdims=True),1e-4); m=m*np.where(l<ref,(l/ref)**(g-1),1).clip(1,3) # an eye opens up in the shade
 print(WHO,'light',np.percentile(m,[50,90,99,99.9])); save(m,16,OUT,86)

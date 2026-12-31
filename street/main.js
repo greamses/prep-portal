@@ -4,5 +4,6 @@ import './toys/main.js';
 import './park/main.js';
 import './home/main.js';
 import './beauty/main.js';
+import './cars/main.js';
 import { HOST, R } from './shared/host.js';
 Object.defineProperty(window, 'shopTest', { get: () => window[HOST.now + 'Test'] }); window.street = { HOST, R };

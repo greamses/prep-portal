@@ -184,3 +184,10 @@ html, body { margin: 0; height: 100%; background: #1d1211; color: #f0e4d2; overf
 .talking #fee { visibility: hidden; } @media (max-aspect-ratio: 1/1) { .chair:has(#book.on) #speak { top: 12px; bottom: auto; padding: 9px 12px; width: calc(100vw - 7rem); left: 10px; translate: none; } .chair:has(#book.on) #reply { display: none; } } @media (min-aspect-ratio: 1/1) { .chair:has(#book.on) #speak { left: calc(50% - min(165px, 20vw)); width: min(26rem, calc(100vw - min(330px, 40vw) - 1.500rem)); } }
 @media (prefers-reduced-motion: reduce) { #mic.on, #line.wait::after { animation: none; } }
 @media (max-aspect-ratio: 1/1) { .chair #how { left: 16px; right: 84px; width: auto; max-width: none; translate: none; transform: none; text-align: left; } }
+
+/* in the car: five round buttons, low in the middle */
+#wheel { position: fixed; z-index: 2; left: 50%; bottom: max(.9rem, env(safe-area-inset-bottom)); translate: -50% 0; display: none; gap: 8px; } #wheel.on { display: flex; } .talking #wheel { display: none; }
+#wheel button { width: 48px; height: 48px; padding: 0; display: grid; place-items: center; border: 0; border-radius: 50%; background: #1d1211b8; cursor: pointer; -webkit-tap-highlight-color: transparent; } #wheel button[hidden] { display: none; }
+#wheel svg { width: 25px; height: 25px; fill: none; stroke: #fff6e8; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } #wheel button[aria-pressed="true"] { background: #f2c14b; } #wheel button[aria-pressed="true"] svg { stroke: #1d1211; } #wheel button:focus-visible { outline: 3px solid #dcb469; outline-offset: 2px; }
+@media (max-aspect-ratio: 1/1) { .drives #how, .drives.stick #how { left: 1rem; transform: none; width: calc(100vw - 6.5rem); bottom: max(1.4rem, env(safe-area-inset-bottom)); } .drives.stick #how { bottom: 11rem; } #wheel { left: auto; right: max(.8rem, env(safe-area-inset-right)); translate: none; flex-direction: column; } }
+.drives #how { bottom: calc(max(.9rem, env(safe-area-inset-bottom)) + 60px); } .drives.stick #how { bottom: calc(max(1.4rem, env(safe-area-inset-bottom)) + 140px); }
