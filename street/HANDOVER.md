@@ -114,5 +114,14 @@ Surgery changes size and shape only (nose, lips, chin, bust, hips); there are no
 - Going somewhere: in a car, `HOST.ride.go(stop)` drives there. On foot a small arrow at the top shows the way; for the other town it leads to the cab, and the cab then knows where you want to go.
 - Television channels are the list `CHANNELS` in `shared/video.js`.
 
+## The zoo
+- `cars/zoo.js` is the place (positions in metres from the gate, `ZOO`): `LAND` the enclosures, `WATER` the pools (same formula in JS `deep()` and in the ground shader), `ROCKS`, `WHO` the animals and where they start, `Life` what each does all day (graze, walk, lie, swim, come to a visitor with food), `Zo.tick` the gate, the food and the guests. It is only built when you come within about 640 m.
+- `cars/beasts.js` makes the animals: `KINDS` holds for each kind its joints, its skin as a distance formula, and its coat as GLSL drawn on the skin at rest. `breed(name, rest)` builds one kind in small bites, `new Beast(...)` is one animal, `pose(dt, look)` moves it (feet are held to the ground by the leg solver). `lioness` and `calf` reuse the skin of `lion` and `elephant`. The shadow is the animal itself flattened along the sun.
+- In `cars/main.js`: `zooTicket` (₦3,000, kept for the day under `keep('zoo')`), `hireZoo`, `pick` (food in the hand), `atZoo` (every frame). Voices are `roar`, `trumpet`, `lowing`, `honk`, `bray`, `hissing` in `park/sound.js`.
+- Road: `ZOOR` in `cars/route.js`; it is the pattern to copy for the next place (route, `TOWN` and `LOTS` in drive.js, the road list in far.js, `TOWNS` in main.js, `P` and `ROADS` in map.js, the shapes in atlas.js, `TOWN` in phone.js, people in talk.js).
+
 ## Airport boarding
 Walking up to the gate 2 desk from any side with a ticket boards you (cars/main.js, `gd`). The gate robot is hired first. Four aircraft stand at x -58, -18, 22, 62 (cars/air.js `still`, same numbers in the ground shader and cones).
+
+## Buying a car, and the test drive
+Beside a car that is not yours, in the car house or sitting in it, the ring shows a card (`wish` in cars/main.js): the first press tells the price, the second within nine seconds pays. A test drive lasts `TEST` seconds (three minutes); the flag in the ring ends it sooner (`finish`). The car then takes you home, the long way back passes while you doze, and you step out. While `f.over` is set nothing can turn it round. The card reader on each stand still works.

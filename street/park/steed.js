@@ -18,7 +18,7 @@ function trunk(x, y, z) { const X = Math.abs(x); let d = egg(x, y, z, [0, 1.235,
 function limbs(X, y, z) { const f = FORE, h = HIND, q = (x0, y0, z0, r) => Math.hypot(X - x0, y - y0, z - z0) - r; let d = smin(cap(X, y, z, f.hip, f.a, .1, .088), cap(X, y, z, f.a, f.b, .083, .043), .05); d = smin(d, egg(X, y, z, [.155, .84, .395], [.05, .13, .062]), .04); d = smin(d, q(...f.b, .049), .025); d = smin(d, cap(X, y, z, f.b, f.c, .037, .029), .025);
   let g = smin(cap(X, y, z, h.hip, h.a, .15, .108), cap(X, y, z, h.a, h.b, .1, .04), .07); g = smin(g, egg(X, y, z, [.155, .9, -.52], [.058, .15, .085]), .05); g = smin(g, q(h.b[0], h.b[1] + .01, h.b[2] - .01, .05), .03); g = smin(g, cap(X, y, z, [h.b[0], h.b[1] + .05, h.b[2] - .035], [h.b[0], h.b[1] - .12, h.b[2] - .01], .028, .026), .02); g = smin(g, cap(X, y, z, h.b, h.c, .04, .031), .025); d = Math.min(d, g);
   for (const k of [f, h]) { let e = smin(q(...k.c, .038), cap(X, y, z, k.c, [k.d[0], .085, k.d[2] - .025], .031, .035), .02); const t = clamp((.095 - y) / .095), R = .049 + .017 * t, X0 = X - k.d[0], Z0 = z - (k.d[2] - .012 + .012 * t); e = smin(e, Math.max(Math.hypot(X0, Z0 * .9) - R, y - .1 - .25 * Math.min(0, -Z0), .004 - y), .008); d = Math.min(d, e); } return d; }
-const skin = (x, y, z) => { const X = Math.abs(x), a = trunk(x, y, z); return y > 1.55 ? a : smin(a, limbs(X, y, z), y > .8 ? .07 : .005); };
+export const skin = (x, y, z) => { const X = Math.abs(x), a = trunk(x, y, z); return y > 1.55 ? a : smin(a, limbs(X, y, z), y > .8 ? .07 : .005); };
 
 /* ---------- which joint a piece of skin hangs on ---------- */
 export const NAMES = ['body', 'neck', 'mid', 'head', 'dock', 'tail']; for (const s of ['fl', 'fr', 'hl', 'hr']) for (const k of ['hip', 'a', 'b', 'c']) NAMES.push(s + k);
