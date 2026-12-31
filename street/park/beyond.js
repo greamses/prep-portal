@@ -31,7 +31,7 @@ function lawnShade() { const [a, b, c, d] = [-32, 32, TOP - 8, 33], g = new THRE
 /* ---------- the land ---------- */
 const FIELDS = ['#7d8a4c', '#8f9850', '#a89a58', '#6f8447', '#b7a563', '#82904a', '#74803f', '#99a05c'];
 function field(x, z) { const a = .32, u = x * Math.cos(a) + z * Math.sin(a), v = -x * Math.sin(a) + z * Math.cos(a), j = Math.floor(v / 62), i = Math.floor((u + 37 * rnd(j)) / 88); return { i, j, u: (u + 37 * rnd(j)) / 88 - i, v: v / 62 - j, k: Math.floor(rnd(i * 3 + 1, j) * FIELDS.length) }; }
-export const AIR = `uniform vec3 uRoot; float hazeAt(vec3 p){ return 1.-exp(-pow(max(0.,length(p+uRoot-cameraPosition)-60.)/400.,1.45)); }\n`;
+export const AIR = `uniform vec3 uRoot; float hazeAt(vec3 p){ return 1.-exp(-pow(max(0.,length(p+uRoot-cameraPosition)-60.)/(400.+6.*clamp(cameraPosition.y-40.,0.,130.)),1.45)); }\n`;
 const NOISE = `float hh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); } float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+vec2(1.)),f.x),f.y); }`;
 const WILD = new THREE.Color('#8c9b45'), tint = (x, z) => { const e = 1.5, nr = V(land(x - e, z) - land(x + e, z), 2 * e, land(x, z - e) - land(x, z + e)).normalize(), f = field(x, z), near_ = clamp((Math.hypot(x + 6, z - 40) - 62) / 26); col.set(FIELDS[f.k]).lerp(WILD, 1 - near_); const L = lit(nr); return [col.r, col.g, col.b].map((c, q) => c * L[q]); };
 function country(trees) { // rings of ground, closer together near the park

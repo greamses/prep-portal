@@ -36,7 +36,7 @@ After adding or removing a JavaScript file run `python3 tools/parts.py`. Address
 Short clothes (`trunks`, `bumshort`, `swimsuit`, `bikini` in `cloth.js`) are drawn without the settling step, which would let them sag. The skin pictures have dark shorts painted in, so swimwear has short legs that cover them. Underwear is sold boxed and is never worn; G-strings were left out because children use the site.
 
 ## Not built yet
-1. Later: day and night (asked about, not confirmed), a bank, a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
+1. Later: day and night (asked about, not confirmed), a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
 
 ## The owner's queue (in this order)
 1. **Park and pocket: DONE.** A realistic horse race and boat race in the park, with other people in them, not in the game room. Remove the money card at the top of the screen; an ATM where players check their balance. Basic phone chat and dialogs. Always start in third-person view (TPV).
@@ -89,3 +89,4 @@ Surgery changes size and shape only (nose, lips, chin, bust, hips); there are no
 - **Open world.** You leave the close by the great gate (it swings open) or by the park; never through the back wall. The showroom stands about 10 km away, past the hill tunnel, in a town (`cars/far.js`). Roads are `cars/route.js`; the ground moves under the player inside the tunnel so numbers stay small (`shift` in `cars/main.js`). A cab waits at the gate, the park and the showroom.
 - **Inside a car.** `cars/cabin.js`: every surface (leather, stitches, wood, carbon, suede, metal), the door cards, the wheel, and the sunlight through the windows. `cars/cockpit.js`: the three screens (dials with the road ahead, map, clock and music). `cars/remote.js`: the side ring of the car and its key.
 - The showroom's baked light stands alone: `node tools/export.mjs OUT cars`, then `bake.py`, then `pack.py`.
+- **Bank and airport.** `cars/room.js` is the light for new halls, worked out in the shader (no baked picture): `indoor`, `outdoor`, `glazing`, `quad`, `board`, `sliders`. `cars/bank.js` the bank: cash machines (`HOST.bankATM`), savings (1% a day, `keep('save')`), the strongroom. `cars/air.js` the terminal, apron and runway; `cars/jet.js` the aircraft, its cabin, and its paths (`ROUNDTRIP` for the others, `TOUR` for the flight with you). In `cars/main.js`: `HALLS`, `crew` (everybody who works out there), `serveBank`, `serveAir`, `serveCup`, `book`, `boardJet`, `flying`. In the console `carsTest.book()` buys a ticket and `carsTest.fly.t` moves the flight along.

@@ -1,0 +1,69 @@
+// Light for the big halls of the new town, worked out where it is needed: every point asks how much of the windows and the lamps it can see,
+// whether the sun reaches it, and what a polished floor would mirror. Nothing is stored as a picture.
+import * as THREE from 'three';
+import { SUNSIDE } from '../shared/matter.js';
+import { SKY } from '../park/things.js';
+const n = v => Number(v).toFixed(4), v3 = a => `vec3(${a.map(n).join(',')})`, S = v3(SUNSIDE.toArray()), hex = c => { const k = new THREE.Color(c); return v3([k.r, k.g, k.b]); };
+export const HAZE = [2.35, 2.65, 2.95];
+const BASE = `
+float hh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+float nn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hh(i),hh(i+vec2(1.,0.)),f.x),mix(hh(i+vec2(0.,1.)),hh(i+vec2(1.)),f.x),f.y); }
+float ff(vec2 p){ return nn(p)*.5+nn(p*2.1+3.)*.27+nn(p*4.3+7.)*.15+nn(p*8.9+1.)*.08; }
+float boxHit(vec3 o,vec3 d,vec3 a,vec3 b){ vec3 q=1./d, s=(a-o)*q, t=(b-o)*q, l=min(s,t), h=max(s,t); float n=max(max(l.x,l.y),l.z), f=min(min(h.x,h.y),h.z); return f>max(n,0.)?max(n,0.):-1.; }
+float tubeHit(vec3 o,vec3 d,vec4 c,float h){ vec2 q=o.xz-c.xy; float a=dot(d.xz,d.xz), b=dot(q,d.xz), k=dot(q,q)-c.z*c.z, e=b*b-a*k; if(e<0.) return -1.; float t=(-b-sqrt(e))/a; float y=o.y+d.y*t; return t>.01&&y<h&&y>0.?t:-1.; }
+vec3 heaven(vec3 d){ vec3 s=mix(vec3(2.7,2.95,3.1),vec3(.62,1.25,2.6),pow(clamp(d.y,0.,1.),.55)); s=mix(s,vec3(3.7,3.7,3.6),.5*smoothstep(.5,.76,nn(d.xz/(abs(d.y)+.25)*1.6+3.))*step(.02,d.y)); return mix(vec3(.62,.72,.42),s,smoothstep(-.025,.03,d.y)); }
+// what a wall, a floor or a piece of furniture is made of
+vec3 stuff(float k,vec3 c,vec3 p,vec3 N,float px,inout float rough){ vec2 q=abs(N.y)>.6?p.xz:abs(N.x)>.6?p.zy:p.xy; float nr=1.-smoothstep(.004,.05,px);
+ if(k<.5) return c;
+ if(k<1.5){ vec2 t=q/1.2, id=floor(t), f=abs(fract(t)-.5); vec2 w=q+id*7.3; vec2 s=mat2(.77,.64,-.64,.77)*w; float a=ff(w*.9), v=abs(ff(s*vec2(.6,2.1)+a*1.5)-.5); c*=.9+.16*a; c=mix(c,c*vec3(.5,.47,.44),(smoothstep(.035,.0,v)*.6+smoothstep(.12,.0,v)*.16)*step(.2,hh(id+3.))); c*=.96+.08*hh(id); float j=smoothstep(.4965-px/1.2,.4985,max(f.x,f.y))*(1.-smoothstep(.01,.06,px)); rough=mix(rough,.6,j); return c*(1.-.45*j); }
+ if(k<2.5){ vec2 t=q/vec2(1.5,2.1), id=floor(t), f=abs(fract(t)-.5)*vec2(1.5,2.1); vec2 w=q*vec2(1.,.8)+id*3.1; vec2 s=mat2(.82,.57,-.57,.82)*w; float a=ff(w*.7), v=abs(ff(s*vec2(.55,2.2)+a*1.6)-.5); c*=.84+.28*a; c=mix(c,c*vec3(.42,.4,.38),smoothstep(.06,0.,v)*.5*(.3+.7*nn(w*1.3))); c=mix(c,vec3(.8,.78,.74),smoothstep(.01,0.,abs(ff(s*vec2(.5,2.9)+a+9.)-.52))*.4*smoothstep(.35,.7,nn(w*1.7+4.))); float j=smoothstep(.746-px,.7485,f.x)+smoothstep(1.046-px,1.0485,f.y); return c*(1.-.4*clamp(j,0.,1.)*(1.-smoothstep(.01,.08,px))); }
+ if(k<3.5){ vec2 w=q; float b=floor(w.x/.62); float g=ff(vec2(w.x*26.+b*9.,w.y*.8+b*3.7)), r=nn(vec2(w.x*5.+2.*nn(vec2(w.x*2.+b,w.y*.5)),w.y*.45+b)); c*=.62+.42*r+.32*(g-.4); c*=1.-.35*nr*smoothstep(.62,.8,nn(vec2(w.x*190.,w.y*7.))); float j=abs(fract(w.x/.62)-.5); return c*(1.-.5*smoothstep(.492,.499,j)*(1.-smoothstep(.01,.06,px))); }
+ if(k<4.5) return c*(.97+.05*nn(q*2.)+.05*(nn(q*60.)-.5)*nr);
+ if(k<6.5&&k>5.5){ float g=nn(q*150.)*.6+nn(q*310.)*.4; rough=clamp(rough+.25*(g-.5)*nr,.1,1.); return c*(.9+.14*nn(q*3.)+.24*(g-.5)*nr); }
+ if(k<7.5&&k>6.5){ float g=nn(q*420.)*.5+nn(q*190.)*.5; rough=1.; return c*(.82+.3*nn(q*1.7)*.5+.42*(g-.5)*nr); }
+ if(k<8.5&&k>7.5){ rough=.3; return c*(.93+.14*nn(vec2(q.x*3.,q.y*340.))*nr); }
+ if(k<9.5&&k>8.5){ float g=hh(floor(q*85.)), h2=nn(q*70.); c=mix(c,vec3(.24,.23,.22),smoothstep(.7,.78,h2)*.5*nr); c=mix(c,vec3(.75,.68,.55),smoothstep(.72,.8,nn(q*52.+9.))*.55*nr); c*=.95+.07*nn(q*.6); vec2 f=abs(fract(q/2.4)-.5); return c*(1.-.3*smoothstep(.498-px/2.4,.4992,max(f.x,f.y))*(1.-smoothstep(.01,.09,px))); }
+ if(k<10.5&&k>9.5){ vec2 t=q/vec2(1.1,.55); t.x+=.5*mod(floor(t.y),2.); vec2 f=abs(fract(t)-.5), id=floor(t); float j=max(smoothstep(.488-px,.496,f.x),smoothstep(.476-px*2.,.49,f.y))*(1.-smoothstep(.03,.2,px)); c*=(.9+.16*hh(id))*(.88+.2*ff(q*1.3)+.1*(nn(q*44.)-.5)*nr); return c*(1.-.45*j); }
+ if(k<11.5&&k>10.5){ vec2 t=q/vec2(1.2,.6); t.x+=.5*mod(floor(t.y),2.); vec2 f=abs(fract(t)-.5); float j=max(smoothstep(.49-px,.497,f.x),smoothstep(.48-px*1.6,.494,f.y))*(1.-smoothstep(.02,.14,px)); return c*(.88+.2*hh(floor(t)))*(.92+.16*(nn(q*30.)-.5)*nr)*(1.-.45*j)*(.9+.2*nn(q*.5)); }
+ if(k<12.5&&k>11.5){ float s=abs(fract(q.x/.09)-.5); return c*(.55+.5*smoothstep(.12,.34,s))*(.92+.14*nn(q*2.)); }
+ return c; }
+`;
+export const wrap = (key, front, body, extra = {}, uni = {}) => { const { more: also = ['', ''], ...rest } = extra, m = new THREE.MeshBasicMaterial({ vertexColors: true, ...rest }); m.onBeforeCompile = s => { s.uniforms.uAt = { value: extra.userData ? extra.userData.at : new THREE.Vector3() }; s.uniforms.uDay = SKY.day; Object.assign(s.uniforms, uni); s.vertexShader = also[0] + ' attribute vec4 aRM; varying vec4 vK; varying vec3 vP; varying vec3 vNn; varying vec3 vWp; varying vec3 vWn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvK=aRM; vP=position; vNn=normal; vWp=(modelMatrix*vec4(position,1.)).xyz; vWn=mat3(modelMatrix)*normal; ' + also[1]); s.fragmentShader = 'varying vec4 vK; varying vec3 vP; varying vec3 vNn; varying vec3 vWp; varying vec3 vWn; uniform vec3 uAt; uniform float uDay;\n' + Object.keys(uni).map(k => `uniform float ${k};\n`).join('') + BASE + front + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>\n${body}`); }; m.customProgramCacheKey = () => 'room' + key; return m; };
+/* Inside. o.box: the hall [x0,y0,z0,x1,y1,z1]; o.open: bright rectangles [corner, side, side, colour] that light it; o.ceil, o.side: GLSL for what the ceiling and the walls look like in a mirror;
+   o.sun: GLSL, how much sun gets in at a point; o.things: [x0,y0,z0,x1,y1,z1,colour] furniture that throws shadows and shows in the floor; o.more: GLSL that may change E */
+export function indoor(key, o) { const [a, b, c, d, e, f] = o.box, T = o.things || [], at = o.at;
+  const front = `const vec3 B0=${v3([a, b, c])},B1=${v3([d, e, f])},SUN=${S};
+vec3 seg(vec3 a,vec3 b){ float k=clamp(dot(a,b),-.9999,.9999); return cross(a,b)*(acos(k)/sqrt(1.-k*k)); }
+float glowOf(vec3 p,vec3 N,vec3 o,vec3 u,vec3 v){ vec3 a=normalize(o-p),b=normalize(o+u-p),c=normalize(o+u+v-p),d=normalize(o+v-p); vec3 F=(seg(a,b)+seg(b,c)+seg(c,d)+seg(d,a))*.15915; float l=length(F); return max(0.,(l*l+dot(F,N))/(l+1.)); }
+vec3 lampAt(vec2 p){ ${o.ceil} }
+vec3 wallAt(vec3 p,vec3 d,int s){ ${o.side} }
+float sunIn(vec3 p){ ${o.sun || 'return 0.;'} }
+vec4 thing(vec3 o,vec3 d){ float b=1e3; vec3 c=vec3(0.); float t; ${T.map(q => `t=boxHit(o,d,${v3(q.slice(0, 3))},${v3(q.slice(3, 6))}); if(t>.0&&t<b){ b=t; c=${hex(q[6] || '#777777')}; }`).join('\n')} return vec4(c,b); }
+float hid(vec3 o){ ${T.map(q => `if(boxHit(o,SUN,${v3(q.slice(0, 3))},${v3(q.slice(3, 6))})>.0) return 0.;`).join('\n')} return 1.; }
+float foot(vec2 p){ float k=1.; vec2 q; ${T.filter(q => q[1] < .3 && q[6] !== '#flat').map(q => `q=max(abs(p-vec2(${n((q[0] + q[3]) / 2)},${n((q[2] + q[5]) / 2)}))-vec2(${n((q[3] - q[0]) / 2)},${n((q[5] - q[2]) / 2)}),0.); k*=1.-.62*exp(-length(q)*3.4);`).join('\n')} return k; }
+vec3 lightAt(vec3 p,vec3 N){ vec3 E=${v3(o.fill || [.3, .29, .27])}*(.72+.28*N.y)+${v3(o.lift || [.16, .14, .11])}*max(0.,-N.y); ${o.open.map(([q, u, v, k]) => `E+=${v3(k)}*glowOf(p,N,${v3(q)},${v3(u)},${v3(v)});`).join('\n')} return E; }
+vec3 look(vec3 o,vec3 d){ o=clamp(o,B0+.01,B1-.01); vec3 t3=(mix(B0,B1,step(0.,d))-o)/d; float t=min(min(t3.x,t3.y),t3.z); vec4 h=thing(o+d*.02,d); if(h.w<t) return h.rgb*(.55+.35*smoothstep(0.,2.5,o.y+d.y*h.w)); vec3 q=o+d*t; if(t3.y<=t) return d.y>0.?lampAt(q.xz):${hex(o.ground || '#b9b2a4')}*.75; return wallAt(q,d,t3.x<=t?(d.x<0.?0:1):(d.z<0.?2:3)); }
+`;
+  const body = `{ vec3 p=vP, N=normalize(vNn), e=normalize(p-(cameraPosition-uAt)); if(!gl_FrontFacing) N=-N; float px=max(length(dFdx(p)),length(dFdy(p))), rough=vK.x, metal=clamp(vK.y,0.,1.), k=vK.z; vec3 c;
+ if(k>4.5&&k<5.5) c=lampAt(p.xz); else { vec3 A=stuff(k,diffuseColor.rgb,p,N,px,rough); vec3 E=lightAt(p,N); if(N.y>.7&&p.y<.05) E*=foot(p.xz); else E*=mix(.62,1.,smoothstep(0.,.55,p.y)); float s=max(0.,dot(N,SUN)); if(s>0.){ float i=sunIn(p+N*.01); if(i>0.) E+=vec3(5.4,4.9,4.1)*s*i*hid(p+N*.02); }
+ vec3 r=reflect(e,N), MIR=vec3(-1.); ${o.more || ''}
+ float fr=pow(1.-clamp(-dot(e,N),0.,1.),5.), sm=1.-rough; vec3 F=mix(vec3(.04+.96*fr*sm*sm),A+(1.-A)*fr,metal); c=A*(1.-metal)*E; if(rough<.55){ vec3 m=MIR.x<0.?look(p+N*.01,r):MIR; c+=F*mix(m,E,smoothstep(.1,.55,rough)); } else c+=F*E*(metal>.5?1.:.5); c+=diffuseColor.rgb*vK.w; }
+ diffuseColor.rgb=c*uDay; }`;
+  return wrap('in' + key, front, body, { userData: { at }, side: o.two ? THREE.DoubleSide : THREE.FrontSide, ...(o.extra || {}) }, o.uni); }
+/* Outside. o.boxes and o.tubes [x, z, r, height] throw the shadows */
+export function outdoor(key, o) { const front = `const vec3 SUN=${S};
+float clearSun(vec3 p){ ${(o.boxes || []).map(q => `if(boxHit(p,SUN,${v3(q.slice(0, 3))},${v3(q.slice(3, 6))})>.02) return 0.;`).join('\n')} ${(o.tubes || []).map(q => `if(tubeHit(p,SUN,vec4(${n(q[0])},${n(q[1])},${n(q[2])},0.),${n(q[3])})>0.) return 0.;`).join('\n')} return 1.; }
+float openSky(vec3 p,vec3 N){ float k=1.; ${(o.boxes || []).map(q => `{ vec3 a=${v3(q.slice(0, 3))},b=${v3(q.slice(3, 6))}; vec3 d=max(max(a-p,p-b),0.); float l=length(d); vec3 m=normalize(clamp(p,a,b)-p+N*.001); k*=1.-.72*exp(-l*.5)*max(0.,dot(m,N)*.7+.3)*step(.02,l); vec3 g=p+N*.06; if(a.y>1.5&&p.y<a.y&&g.x>a.x&&g.x<b.x&&g.z>a.z&&g.z<b.z) k*=.62; }`).join('\n')} return k; }
+float hazeAt(vec3 p){ return 1.-exp(-pow(max(0.,length(p+uAt-cameraPosition)-60.)/(400.+6.*clamp(cameraPosition.y-40.,0.,130.)),1.45)); }
+`, shade = o.shade, body = shade ? `{ vec3 p=vP; float s=0.; for(int i=0;i<4;i++){ vec2 j=(vec2(mod(float(i),2.),floor(float(i)/2.))-.5)*.16*(1.+.0*p.x); s+=clearSun(p+vec3(j.x,.03,j.y)); } s*=.25; diffuseColor=vec4(vec3(.02,.03,.05),.6*(1.-s)*(1.-hazeAt(p))); }` : `{ vec3 p=${o.moving ? 'vWp' : 'vP'}, q=vP, M=normalize(vNn), N=normalize(${o.moving ? 'vWn' : 'vNn'}), e=normalize(p-(cameraPosition-uAt)); if(!gl_FrontFacing){ N=-N; M=-M; } float px=max(length(dFdx(p)),length(dFdy(p))), rough=vK.x, metal=clamp(vK.y,0.,1.), k=vK.z; vec3 A=stuff(k,diffuseColor.rgb,q,M,px,rough); ${o.paint || ''} float s=max(0.,dot(N,SUN)); vec3 E=mix(vec3(.86,.82,.66),vec3(1.0,1.18,1.45),.5+.5*N.y)*openSky(p,N); if(s>0.) E+=vec3(2.95,2.72,2.3)*s*clearSun(p+N*.03);
+ vec3 r=reflect(e,N); float fr=pow(1.-clamp(-dot(e,N),0.,1.),5.), sm=1.-rough; vec3 F=mix(vec3(.04+.96*fr*sm*sm),A+(1.-A)*fr,metal); vec3 c=A*(1.-metal)*E+F*mix(heaven(r)*.9,E,rough*rough)*mix(.5,1.,sm)*openSky(p,r)+diffuseColor.rgb*vK.w; float hot=pow(max(0.,dot(r,SUN)),mix(400.,8.,rough))*sm; if(hot>.002) c+=F*hot*vec3(30.,27.,22.)*clearSun(p+N*.03); diffuseColor.rgb=mix(c,${v3(HAZE)},hazeAt(p)); }`;
+  return wrap('out' + key + (shade ? 'shade' : ''), front, body, { userData: { at: o.at }, ...(shade ? { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 } : {}), ...(o.extra || {}) }, o.uni); }
+// a sheet of glass: clear when you look straight at it, a mirror of the sky from the side
+export function glazing(key, at, tint = '#dfeeea', weight = .1) { return wrap('glass' + key, `const vec3 SUN=${S};\n`, `{ vec3 p=vP, N=normalize(vNn), e=normalize(p-(cameraPosition-uAt)); if(dot(N,e)>0.) N=-N; float fr=.05+.95*pow(1.-clamp(-dot(e,N),0.,1.),5.); vec3 r=reflect(e,N); bool out_=N.z*vK.w>0.; vec3 m=out_?heaven(r):vec3(.55,.53,.48); float a=clamp(fr*(out_?1.:.6)+${n(weight)},0.,1.); diffuseColor=vec4(mix(${hex(tint)}*.35,m,clamp(fr/a,0.,1.)),a); }`, { userData: { at }, transparent: true, depthWrite: false, side: THREE.DoubleSide }); }
+export const quad = (a, u, v) => { const g = new THREE.BufferGeometry(), A = new THREE.Vector3(...a), U = new THREE.Vector3(...u), W = new THREE.Vector3(...v), N = U.clone().cross(W).normalize(), P = [A, A.clone().add(U), A.clone().add(U).add(W), A.clone().add(W)]; g.setAttribute('position', new THREE.Float32BufferAttribute(P.flatMap(p => p.toArray()), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(P.flatMap(() => N.toArray()), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; };
+// a picture drawn with a pen: signs, boards, screens
+export const board = (w, h, k, draw) => { const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const x = c.getContext('2d'); draw(x, c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { t, x, c, again(f = draw) { f(x, c.width, c.height); t.needsUpdate = true; } }; };
+// two leaves of glass that slide apart when somebody comes: along x
+export function sliders(kitGeo, glass, frame, x, z, w, h, face = 1) { const G = new THREE.Group(), L = [-1, 1].map(s => { const g = new THREE.Group(); g.add(new THREE.Mesh(kitGeo, frame), new THREE.Mesh(glassGeo(w, h, face), glass)); g.children[1].renderOrder = 3; g.side = s; G.add(g); return g; }); G.position.set(x, 0, z); G.k = 0; G.set = k => { G.k = k; for (const g of L) g.position.x = g.side * (w / 2 + (w - .06) * k); }; G.set(0); return G; }
+const glassGeo = (w, h, face) => { const g = new THREE.PlaneGeometry(w - .1, h - .12); g.translate(0, h / 2, 0); dress(g, face); return g; };
+export const dress = (g, glow = 0) => { const n = g.attributes.position.count; g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3)); const a = new Float32Array(n * 4); for (let i = 0; i < n; i++) { a[i * 4] = .05; a[i * 4 + 3] = glow; } g.setAttribute('aRM', new THREE.Float32BufferAttribute(a, 4)); return g; };
