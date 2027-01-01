@@ -259,3 +259,9 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - `stadium.js` is the bowl (one cross-section drawn round a rectangle), roof, pitch, nets, boards, gate, and `aim` (a finger on a seat). People are only made when you come near. `GAMES` says who plays in which city; `play(key)` changes sides, colours and signs.
 - main.js: `atArena` (gate, sounds, the voice calling goals), `sitDown`/`perching` (sitting, the glasses that follow the ball), `bowled` (nothing outside the bowl is drawn while you are in it). Ticket: `TICKET`, kept for the day as `match`.
 - Shirts are invented designs, no badges or real players' names.
+
+## University with primary and secondary school
+- `cars/lessons.js`: nine subjects, questions made by small functions ({q, a[4], k = right one, why, draw}); `Lesson` runs five of them. Add a subject by adding to `LEVELS`.
+- `cars/school.js`: building, three classrooms, boards, robot teachers, seated pupils (from `cars/squad.js`), honours board. `UNIWALLS` solid walls, `keep()` keeps you out of class before fees, `clear()` where the camera may go.
+- `cars/main.js`: `feesPay`, `serveUni` (the bursar), `takeDesk` (uses the stadium's `perch`), `onBoard`, `atSchool`. Saved: `keep('fees')`, `keep('seals')`.
+- Inside the school, places behind solid walls are not drawn (`bowled`).
