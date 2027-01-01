@@ -179,3 +179,11 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 
 ## Football boots
 `boutique/boots.js` sews a boot round the real foot of whoever wears it: `lastOf` measures the foot, `shape` and `upperAt` make the upper, `bootArt` draws its colours and relief, `sewBoots` adds lining, tongue, crossing laces, pull loop, plate and studs. `collarOf` tells the socks where to end. Our own design, no maker's marks.
+
+## Golf club (cars/golf.js, cars/links.js)
+
+- `links.js` is only numbers: the height of the land (`golfAt`), what grows where, three holes, the clubs, and how a ball flies, spins, bounces, rolls and drops. `golf.js` draws it and holds the game (`A`). `main.js` has the player's side: `golfFeet`, `golfStand`, `golfEye`, `carting`, `atGolf`.
+- One button (`#golf`). By your ball: hold to swing back, let go at the white mark, slide sideways to bend it, a quick tap changes the club, turning aims. Away from your ball the same button is the buggy: under 30 m you walk, further you ride on the back bench and Tayo, the robot caddie, drives. Space does the same on a keyboard. In a headset you swing the club yourself.
+- The fee is 5,000 for the day, paid to Bukola at the desk or on the card reader. Ten strokes or fewer for the round pay 8,000. Nine strokes on a hole and the ball is picked up. Water and the fence cost one stroke.
+- The grip follows the length of the arms (`pose.H`, `pose.len` in `A.hold`), so a child and a grown-up both keep two hands on the club. The caddie finds the line of short putts (`A.line`) and most of it on longer ones.
+- Kept: `links` (the day of the fee), `golfbest` (fewest strokes for a round).
