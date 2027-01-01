@@ -251,4 +251,11 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - `shared/city.js`: `CITY`, `local(text)` (writes "Ire City" as the city you are in; use `Ire\u00a0City` where home is really meant), `onCity`, `arrive`, `LOOKS` (colours per city), `paintWorld`. Every canvas sign that carries the name is painted again on arrival (`board()` in cars/room.js).
 - `cars/main.js settleIn(T)`: the whole avenue, cabs, shops and clubs stay; towers (`east.skyline(key)`), trees (`east.woods.dress`), ground colour and names change. Your own cars, the close and the park stay at home.
 - Landmarks (`cars/towns.js`) stand in their own district at `SIGHT` (cars/route.js), cab stop and map pin `sight`, only when away.
-- `STADIUM` and its lay-by `STADR` are laid already; the stop is switched off in `stopsFor` until the stadium is built.
+- `STADIUM` and its lay-by `STADR`: see the stadium below; `ARENA_` is the bowl's middle and half sizes.
+
+## Stadium (cars/stadium.js, cars/match.js, cars/squad.js)
+- `match.js` is the football as plain numbers (11 v 11, referee, two linesmen; two halves of `HALFTIME` seconds). `step(dt)` gives back what happened: kick, shot, save, goal, post, net, out, corner, foul, whistle, half, full. Nothing in it draws, so it can be tried in node and used again for the console game.
+- `squad.js` draws many people at once: one dressed figure is boiled down (`boil`), every copy bends by a row of numbers in a small picture (`Table`, `troupe`). The far crowd are pictures of real figures taken once at load (`snapshots`, `audience`), sitting or cheering.
+- `stadium.js` is the bowl (one cross-section drawn round a rectangle), roof, pitch, nets, boards, gate, and `aim` (a finger on a seat). People are only made when you come near. `GAMES` says who plays in which city; `play(key)` changes sides, colours and signs.
+- main.js: `atArena` (gate, sounds, the voice calling goals), `sitDown`/`perching` (sitting, the glasses that follow the ball), `bowled` (nothing outside the bowl is drawn while you are in it). Ticket: `TICKET`, kept for the day as `match`.
+- Shirts are invented designs, no badges or real players' names.

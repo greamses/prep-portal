@@ -28,7 +28,7 @@ export const KITITEMS = [0, 1].flatMap(kid => { const who = kid ? { who: 'kids' 
   { id: 'kitboots', slot: 'shoes', cut: 'cleat', f: 'leather', kit: 1, name: 'Football boots', price: PRICES.boots, about: 'A thin upper on moulded studs.', cols: cols('boots', 'boot2') }]);
 
 /* ---------- flags ---------- */
-export function flag(c, k, x, y, w, h) {
+export function flag(c, k, x, y, w, h) { if (k === 'none') return;
   const R = (col, a, b, d, e) => { c.fillStyle = col; c.fillRect(x + a * w, y + b * h, d * w + .5, e * h + .5); }, V = (...L) => L.forEach((q, i) => R(q, i / L.length, 0, 1 / L.length, 1)), H = (...L) => L.forEach((q, i) => R(q, 0, i / L.length, 1, 1 / L.length)), P = (col, ...L) => { c.fillStyle = col; c.beginPath(); L.forEach(([a, b], i) => c[i ? 'lineTo' : 'moveTo'](x + a * w, y + b * h)); c.closePath(); c.fill(); }, disc = (col, a, b, r) => { c.fillStyle = col; c.beginPath(); c.arc(x + a * w, y + b * h, r * h, 0, TAU); c.fill(); };
   const star = (a, b, r, line) => { c.beginPath(); for (let i = 0; i < 5; i++) { const t = i * 2 * TAU / 5 - TAU / 4; c[i ? 'lineTo' : 'moveTo'](x + a * w + Math.cos(t) * r * h, y + b * h + Math.sin(t) * r * h); } c.closePath(); if (line) { c.lineWidth = h * .055; c.strokeStyle = line; c.lineJoin = 'miter'; c.stroke(); } else c.fill('nonzero'); };
   c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
@@ -42,7 +42,7 @@ export function flag(c, k, x, y, w, h) {
 /* ---------- the pictures on the cloth, in units of 1024 across ---------- */
 const W = 1024, BODY = 640, SLEEVE = 652;
 const shade = (hex, k) => { const c = new THREE.Color(hex), t = new THREE.Color(k > 0 ? '#ffffff' : '#000000'); return '#' + c.lerp(t, Math.abs(k)).getHexString(); };
-const ART = { // on: over what part [y0, y1]. Every one repeats cleanly round the body
+const ART = { plain_() {}, // on: over what part [y0, y1]. Every one repeats cleanly round the body
   feather(c, n) { c.lineWidth = 9; for (let y = -40; y < W + 60; y += 34) for (let x = 0; x < W; x += 128) { c.strokeStyle = shade(n.shirt, (y / 34 | 0) % 2 ? .13 : -.16); c.beginPath(); c.moveTo(x, y); c.lineTo(x + 64, y + 40); c.lineTo(x + 128, y); c.stroke(); } },
   kente(c, n) { const L = ['#c8202f', '#f2c230', '#0f7a43', '#17181a']; for (const y0 of [286]) for (let r = 0; r < 4; r++) for (let x = 0; x < W; x += 32) { c.fillStyle = L[r]; const o = (x / 32 % 2) * 8; c.fillRect(x, y0 + r * 19 + (r === 1 || r === 2 ? o : 0), 32, 14); } c.fillStyle = shade(n.shirt, -.045); for (let y = 0; y < W; y += 32) for (let x = 0; x < W; x += 64) c.fillRect(x + (y / 32 % 2) * 32, y, 30, 4); },
   mesh(c, n) { c.strokeStyle = shade(n.shirt, -.24); c.lineWidth = 5; for (let y = 0; y < W + 40; y += 64) for (let x = 0; x < W; x += 64) { c.beginPath(); c.moveTo(x + 32, y); c.lineTo(x + 64, y + 32); c.lineTo(x + 32, y + 64); c.lineTo(x, y + 32); c.closePath(); c.stroke(); c.beginPath(); c.moveTo(x + 32, y + 18); c.lineTo(x + 46, y + 32); c.lineTo(x + 32, y + 46); c.lineTo(x + 18, y + 32); c.closePath(); c.stroke(); } },
@@ -56,13 +56,13 @@ const ART = { // on: over what part [y0, y1]. Every one repeats cleanly round th
   bands(c) { c.fillStyle = '#8cc3e8'; for (let x = 0; x < W; x += 128) c.fillRect(x + 32, 0, 64, BODY); }, // the white band runs down the middle
   waves(c, n) { c.lineWidth = 4; for (let y = W + 32; y > -40; y -= 24) for (let x = -64; x <= W; x += 64) { const X = x + ((y - 32) / 24 % 2 ? 32 : 0); c.fillStyle = n.shirt; c.beginPath(); c.arc(X, y, 32, 0, TAU); c.fill(); c.strokeStyle = shade(n.shirt, .13); for (const r of [30, 20, 10]) { c.beginPath(); c.arc(X, y, r, Math.PI, TAU); c.stroke(); } } } };
 export const KIT = { no: 10 };
-function drawShirt(c, n, no) { c.fillStyle = n.shirt; c.fillRect(0, 0, W, W); c.save(); ART[n.art](c, n); c.restore();
+export function drawShirt(c, n, no) { c.fillStyle = n.shirt; c.fillRect(0, 0, W, W); c.save(); ART[n.art](c, n); c.restore();
   c.save(); c.beginPath(); c.rect(0, BODY, W, W - BODY); c.clip(); c.fillStyle = n.shirt; if (/chevron|kente|spear|pin|cross|bands/.test(n.art)) c.fillRect(0, BODY, W, W); if (n.art === 'bands') { c.fillStyle = '#8cc3e8'; for (let x = 0; x < W; x += 256) c.fillRect(x + 64, BODY, 128, W); } c.fillStyle = n.trim; c.fillRect(0, W - 44, W, 44); c.fillStyle = n.shirt; c.fillRect(0, W - 58, W, 5); c.restore();
   // hem, and a line of stitching round it and at the sides
   c.fillStyle = 'rgba(0,0,0,.16)'; c.fillRect(0, 574, W, 2);
   const put = (t, x, y, s, max) => { c.font = `800 ${s}px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle'; const dark = new THREE.Color(n.ink).getHSL({}).l < .5; c.lineJoin = 'round'; if (/kente|spear|pin|chevron|bands/.test(n.art)) { c.strokeStyle = dark ? '#ffffff' : '#17181a'; c.lineWidth = s * .09; c.strokeText(t, x, y, max); } c.fillStyle = n.ink; c.fillText(t, x, y, max); };
   flag(c, n.k, 512 + 62, 150, 63, 42); put(String(no), 512 - 82, 176, 62, 90); for (const x of [0, W]) { put(n.name.toUpperCase(), x, 118, 50, 250); put(String(no), x, 262, 232, 250); } }
-function drawShorts(c, n, no) { for (const X of [0, 512]) { c.save(); c.beginPath(); c.rect(X, 0, 512, 512); c.clip(); c.fillStyle = n.shorts; c.fillRect(X, 0, 512, 512); /* the outside of the leg is a quarter of the way round */ c.fillStyle = n.side; c.beginPath(); c.moveTo(X + 104, 512); c.lineTo(X + 118, 0); c.lineTo(X + 138, 0); c.lineTo(X + 152, 512); c.fill(); c.fillRect(X, 494, 512, 9); c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(X, 488, 512, 2); c.restore(); }
+export function drawShorts(c, n, no) { for (const X of [0, 512]) { c.save(); c.beginPath(); c.rect(X, 0, 512, 512); c.clip(); c.fillStyle = n.shorts; c.fillRect(X, 0, 512, 512); /* the outside of the leg is a quarter of the way round */ c.fillStyle = n.side; c.beginPath(); c.moveTo(X + 104, 512); c.lineTo(X + 118, 0); c.lineTo(X + 138, 0); c.lineTo(X + 152, 512); c.fill(); c.fillRect(X, 494, 512, 9); c.fillStyle = 'rgba(0,0,0,.14)'; c.fillRect(X, 488, 512, 2); c.restore(); }
   c.fillStyle = n.side; c.font = `800 74px ${SANS}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(no), 52, 408, 80); flag(c, n.k, 512 + 30, 392, 48, 32); }
 const mats = {};
 export function kitMat(part, i, o = {}) { const n = NATIONS[i], shirt = part === 'shirt', worn = o.px === undefined, px = o.px || 1024, no = KIT.no, key = [part, i, px, shirt || part === 'shorts' ? no : ''].join(); if (mats[key]) return mats[key];

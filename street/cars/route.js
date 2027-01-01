@@ -32,7 +32,7 @@ const TOMUS = TOTEN.map(([x, z]) => [x + 435, z]); // the music hall's
 const TOHOOP = TOTEN.map(([x, z]) => [x - 118, z]); // and the basketball court's
 const TOSIGHT = TOTEN.map(([x, z]) => [x - 706, z]); // the landmarks of each city
 // the landmarks of a city stand in their own district, across the avenue from the men's shop: z = 36 is the edge of its pavement
-export const SIGHT = { x: -480, z: -62, half: 270 }; export const STADIUM = { x: -640, z: -86 };
+export const SIGHT = { x: -480, z: -62, half: 270 }; export const ARENA_ = [-640, -152, 80, 61]; /* the bowl: middle and half sizes */ export const STADIUM = { x: -640, z: -86 };
 export const RAMP = finish(curve(CAMP, false, 2)), HWY = finish(curve(LONG, false, 4)), CIRCLE = finish(curve(ROUND, true, 2)), GATER = finish(curve(GATEWAY, false, 1)), INN = finish(curve(INTO, false, 1)), OUTN = finish(curve(OUTOF, false, 1)), FRONT = finish(curve(VISIT, false, 1)), BANKR = finish(curve(TOBANK, false, 1)), AIRR = finish(curve(TOAIR, false, 1)), ZOOR = finish(curve(TOZOO, false, 1)), FOOTR = finish(curve(TOFOOT, false, 1)), GYMR = finish(curve(TOGYM, false, 1)), GOLFR = finish(curve(TOGOLF, false, 1)), TENR = finish(curve(TOTEN, false, 1)), HOOPR = finish(curve(TOHOOP, false, 1)), MUSR = finish(curve(TOMUS, false, 1)), SIGHTR = finish(curve(TOSIGHT, false, 1));
 // a loop off the avenue past the door of every shop, and the stadium's
 const LOOPN = sx => finish(curve(at_([[62, -57], [44, -58.4], [29, -63.2], [16, -68.8], [4, -71.1], [-8, -70.9], [-19, -67.2], [-30, -61.6], [-41, -57.8]].map(([x, z]) => [x + sx, z])), false, 1)); export const STADR = LOOPN(STADIUM.x);
