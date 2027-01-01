@@ -335,3 +335,7 @@ Zoomed in, a place shows its walls, furniture and room names, one floor at a tim
 - Videos: the camera films the game (`roll`, 30 s at most), `picker()` takes a picture or video from the device; gallery.js keeps both (`addClip`, `clipOf`, `show`). Everything stays in the player's browser.
 - No two people look the same: `vary()` in shared/look.js gives every `HOST.stranger` skin, hair, beard, glasses, hat or mask unless the call says otherwise (`look: 0` nothing, `{ only: 1 }` exactly this). Crowd figures carry all of it and switch parts on and off copy by copy (`traits` in campus/people.js, parts 11 to 14 in cars/squad.js).
 - In a car the view button goes between your eyes (`in`) and yourself in the seat (`self`); the car menu also has window, mirror and outside.
+
+## Messages (shared/chat.js)
+Hold a message (or right-click) for reactions, reply, forward, copy, select, screenshot, delete; slide it right to answer it; double tap gives a heart. A message may carry an eighth part `{ r: { emoji: [who] }, re: { t, by, s }, fw }`. Kinds added: `stick` (a sticker, drawn on a canvas from `STICK`), `log` (several messages sent on together). `paint()` draws the screenshot by hand, so a new kind of message needs a line there, in `body()` and in `told()` (what the AI reads). #msgs is inverted in dark mode: colours there are written for the light look.
+The street's keyboard marks a pressed key with `dn`; `hit` belongs to rows in lists and would stretch it. From a seat nobody looks lower than `LOWEST` (cars/main.js), or the eye sees into the collar.
