@@ -17,7 +17,7 @@ import { buildWorld, wind } from './view.js';
 import { railSlots, shelfSlots, figures, lift } from './stock.js';
 import { Live, Dressing, wakes, air } from './live.js';
 import * as snd from './sound.js';
-import { walk, bendy, POSE, STANCE, SLIT, handAt, beat } from './pose.js';
+import { fingersAt, walk, bendy, POSE, STANCE, SLIT, handAt, beat } from './pose.js';
 import { HOST, R, lightmap } from '../shared/host.js';
 const HERE = new URL('./', import.meta.url).href, on = (el, type, fn, o) => HOST.on('boutique', el, type, fn, o);
 
@@ -346,7 +346,7 @@ const own = { spin: 0, zoom: 1, px: 0, py: 0, two: null,
   grab: .44, offer: false, out: false, dist: 0, fy: 0, up: 0, rest: [V(), V()], arm: .56, side: 0,
   // where the fingers begin, so that they can close
   fingers() { const b = new THREE.Box3().setFromObject(D.bag || carrier()); own.grab = (b.max.y - b.min.y) - .01; },
-  hand() { const B = avatar.B; if (own.B === B) return; own.B = B; const g = avatar.group.children[0].children[0].geometry, p = g.attributes.position, a = g.attributes.aArm; let low = 9, x = 0, c = 0; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9) low = Math.min(low, p.getY(i)); const L = .058 * B.H, y0 = low + L; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9 && p.getX(i) > 0 && Math.abs(p.getY(i) - y0) < .012) { x += p.getX(i); c++; } POSE.uFist.value.set(x / c, y0, 0, L); POSE.uHead.value.x = B.Y(.868); POSE.uHead.value.y = B.cz(B.Y(.86)); own.arm = (B.capY - B.Y(.47)) * .96; },
+  hand() { const B = avatar.B; if (own.B === B) return; own.B = B; const g = avatar.group.children[0].children[0].geometry, p = g.attributes.position, a = g.attributes.aArm; let low = 9, x = 0, c = 0; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9) low = Math.min(low, p.getY(i)); const L = .058 * B.H, y0 = low + L; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9 && p.getX(i) > 0 && Math.abs(p.getY(i) - y0) < .012) { x += p.getX(i); c++; } POSE.uFist.value.set(x / c, y0, fingersAt(p, a, y0) - x / c, L); POSE.uHead.value.x = B.Y(.868); POSE.uHead.value.y = B.cz(B.Y(.86)); own.arm = (B.capY - B.Y(.47)) * .96; },
   shade() { const c = screen(128, 128), g = c.x.createRadialGradient(64, 64, 4, 64, 64, 62); g.addColorStop(0, '#000000a0'); g.addColorStop(1, '#00000000'); c.x.fillStyle = g; c.x.fillRect(0, 0, 128, 128); D.shade = new THREE.Mesh(new THREE.PlaneGeometry(.85, .7).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: c.t, transparent: true, depthWrite: false })); D.shade.renderOrder = -1; D.shade.layers.mask = 1 << 5; /* only where the real one is not drawn */ D.shade.visible = false; scene.add(D.shade); },
   // in the mirror everything hangs from your hands, even while you are holding it up to your eyes
   bagAt(p) { D.bag.scale.setScalar(.8); D.bag.position.copy(p).y -= own.grab * .8 - (D.bump || 0) * .02; D.bag.rotation.set(beat() * -.1, own.fy + 1.4, 0); },

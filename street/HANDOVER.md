@@ -221,6 +221,10 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - Headset: `mine()` holds the ball in the right hand and lets go when the throw slows down. Never tried on a real headset.
 
 ## How the body moves (boutique/pose.js)
+
+- Elbows (`elbow`, `pole` in boutique/pose.js): an arm that reaches bends its elbow back when it hangs, down when it points ahead, forward when it is up, never inward.
+- Handles: give a reach `grip` (the handle's radius in metres) and its point is the middle of the handle. The hand rolls round it until the wrist is in line with the forearm (`wristed`), the fingers close to that thickness, and the elbow lifts when the forearm would have to turn too far (`S.lift`). Used by golf and tennis.
+- `uFist.z` is how much further out the fingers lie than the knuckles with the thumb (`fingersAt`).
 - `walk()` bends every person. Curves: GAIT (walk, by man/woman/child), ARMS (shoulder and elbow while walking), RUN (from about 2.1 m/s; elbows near a right angle, both feet off the ground between steps).
 - Sideways is its own step (`beside`): the leading leg reaches, the other closes up. It fades in as the movement turns sideways (`SN.lat`).
 - `STANCE = { k, wide, step, turn }` is how the player stands: sink into the knees, feet apart, left (1) or right (-1) foot ahead, turning on the spot. Tennis and boxing set it each frame (cars/tennis.js `footing`, cars/main.js) and it must go back to 0 afterwards. `STANCE.drop` is how far the hips sank: hands that hold something in the world add it back.
