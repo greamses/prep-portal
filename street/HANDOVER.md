@@ -339,3 +339,16 @@ Zoomed in, a place shows its walls, furniture and room names, one floor at a tim
 ## Messages (shared/chat.js)
 Hold a message (or right-click) for reactions, reply, forward, copy, select, screenshot, delete; slide it right to answer it; double tap gives a heart. A message may carry an eighth part `{ r: { emoji: [who] }, re: { t, by, s }, fw }`. Kinds added: `stick` (a sticker, drawn on a canvas from `STICK`), `log` (several messages sent on together). `paint()` draws the screenshot by hand, so a new kind of message needs a line there, in `body()` and in `told()` (what the AI reads). #msgs is inverted in dark mode: colours there are written for the light look.
 The street's keyboard marks a pressed key with `dn`; `hit` belongs to rows in lists and would stretch it. From a seat nobody looks lower than `LOWEST` (cars/main.js), or the eye sees into the collar.
+
+## Under your thumbs (shared/pads.js, tools/pads.py)
+- The stick, buttons, steering pad and dials are pictures worked out from height maps: `python3 tools/pads.py [name]` writes `assets/pads`. Everything round shares one rule block in style.css ("under your thumbs"); a new button only joins the lists there.
+- `PADS` names the controls a player can set up; size, opacity and place (per orientation, as a share of the screen) are kept under `tamarind-pads` and reach the style sheet as `--s --o --mx --my`. Settings > Controls, or the gamepad sign in the menu, opens the editor.
+- The stick keeps hold of a thumb outside its circle. A touch on its half of the scene that slides 9 px takes the stick along, unless that finger holds something (`ptr` entry with held, carry, you, g or none) or a second finger came down with it.
+- `spread()` lays a ring of signs on the part of the circle that is on the screen, so both rings work from any place. Menu: five signs, `mscreen` and `mhands` open into more (`MORE`). Car: `dial.page` is main, look or cabin. Keep a ring at six signs or fewer.
+
+## The driver (cars/main.js, cars/drive.js, shared/places.js)
+- `findPlace` understands a place in a sentence; `mark()` makes a stop as near to any point as a car gets, over the campus lawn too. `Pilot.bk` is backing up, `far` the whole way left. AI answers may end with [go: place], [come], [stop].
+- You board by the door you touched or stand at (`sideOf`, `doorOf`, `trip.sd`), or the other one if there is no room, and slide across to the one seat with a clear view.
+
+## Groups that talk by themselves (shared/gang.js)
+`TALK` holds the written scenes, `SAY` how each person answers when no AI can be reached. `beat()` runs them: quick while the thread is open, slow and nearly silent when it is not. `missed()` fills in what was said while you were away. When all scenes were heard the AI writes the next minute. `who()` decides who answers you; sometimes nobody does.

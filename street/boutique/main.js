@@ -2,6 +2,7 @@
 import { player } from '../shared/shadow.js';
 import { plain, vary, sculptor, hairOf } from '../shared/look.js';
 import { keep as kept } from '../shared/hud.js';
+import { startPads } from '../shared/pads.js';
 import * as THREE from 'three';
 import { Sway } from './extras.js';
 import { Reflector } from '../vendor/Reflector.js';
@@ -289,10 +290,7 @@ const cardBack = () => { scene.add(D.card); D.card.position.copy(D.home); D.card
 /* ---------- eyes, feet and hands on a screen ---------- */
 // the analog stick is optional: it walks and steps sideways, and sliding anywhere else looks around
 const stick = HOST.stick;
-{ const base = $('stick'), knob = base.firstElementChild, tog = $('mode'), show = () => { document.body.classList.toggle('stick', stick.on); tog.setAttribute('aria-pressed', stick.on); }, set = (x, y) => { const l = Math.hypot(x, y), q = l > 1 ? 1 / l : 1; stick.x = x * q; stick.y = y * q; knob.style.transform = `translate(${stick.x * 38}px, ${stick.y * 38}px)`; }, at = e => { const b = base.getBoundingClientRect(); set((e.clientX - b.left - b.width / 2) / 42, (e.clientY - b.top - b.height / 2) / 42); };
-  try { stick.on = localStorage.getItem('tamarind-stick') === '1'; } catch {} show();
-  tog.addEventListener('click', () => { stick.on = !stick.on; if (stick.on) once('stick', TOUCH ? 'Left thumb walks, right thumb looks around.' : 'The stick walks, drag to look around.'); stick.id = null; set(0, 0); show(); try { localStorage.setItem('tamarind-stick', stick.on ? '1' : '0'); } catch {} canvas.focus({ preventScroll: true }); });
-  base.addEventListener('pointerdown', e => { snd.wake(); stick.id = e.pointerId; base.setPointerCapture(e.pointerId); at(e); }); base.addEventListener('pointermove', e => { if (e.pointerId === stick.id) at(e); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) base.addEventListener(n, () => { stick.id = null; set(0, 0); }); }
+startPads(HOST, { wake: () => snd.wake(), hint: () => once('stick', TOUCH ? 'Left thumb walks, right thumb looks around.' : 'The stick walks, drag to look around.') });
 const keys = HOST.keys, ptr = HOST.ptr, grip = new Grip(); let look = null, wantWalk = 0, moved = 0, cur = { x: 0, y: 0 }, reach = .95, hover = null, spot = null, lastHint = '', met = 0, asked = false;
 const aim = (x, y) => { ray.layers.set(0); ray.setFromCamera({ x, y }, cam); return ray.ray.clone(); }, ndc = e => ({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 });
 function spotFor(r) { // what lies behind the thing in your hand
