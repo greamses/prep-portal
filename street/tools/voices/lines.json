@@ -1,0 +1,2588 @@
+[
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "woman",
+  "text": "Hi! Lovely day for it, isn’t it?"
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "woman",
+  "text": "Oh, hello! Are you enjoying the park?"
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "woman",
+  "text": "You again! Good to see you."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "woman",
+  "text": "Ha, really? Tell me more."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "woman",
+  "text": "I was just thinking that."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "woman",
+  "text": "Mm. What will you do next?"
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "woman",
+  "text": "The coaster, if you’re brave. The big wheel, if you’re not. I only do the wheel."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "woman",
+  "text": "Thank you! It’s from the boutique, just outside the arch."
+ },
+ {
+  "who": "Tunde",
+  "kind": "man",
+  "role": "man",
+  "text": "Good afternoon! You look ready for a race."
+ },
+ {
+  "who": "Tunde",
+  "kind": "man",
+  "role": "man",
+  "text": "Hey there. Nice shoes."
+ },
+ {
+  "who": "Tunde",
+  "kind": "man",
+  "role": "man",
+  "text": "Back for more, I see."
+ },
+ {
+  "who": "Tunde",
+  "kind": "man",
+  "role": "man",
+  "text": "Fair enough."
+ },
+ {
+  "who": "Tunde",
+  "kind": "man",
+  "role": "man",
+  "text": "You may be right about that."
+ },
+ {
+  "who": "Tunde",
+  "kind": "man",
+  "role": "man",
+  "text": "Go on, I’m listening."
+ },
+ {
+  "who": "Tunde",
+  "kind": "man",
+  "role": "man",
+  "text": "Stay close to the rail. It’s the shorter way round."
+ },
+ {
+  "who": "Tunde",
+  "kind": "man",
+  "role": "man",
+  "text": "Badly. The tables are by the trees if you want a game."
+ },
+ {
+  "who": "Tunde",
+  "kind": "man",
+  "role": "man",
+  "text": "I raced a horse once. It’s still laughing."
+ },
+ {
+  "who": "Kene",
+  "kind": "boy",
+  "role": "boy",
+  "text": "Hi! Did you see the bouncing castle?"
+ },
+ {
+  "who": "Kene",
+  "kind": "boy",
+  "role": "boy",
+  "text": "I’ve been on the dodgems three times!"
+ },
+ {
+  "who": "Kene",
+  "kind": "boy",
+  "role": "boy",
+  "text": "Hi again!"
+ },
+ {
+  "who": "Kene",
+  "kind": "boy",
+  "role": "boy",
+  "text": "Cool!"
+ },
+ {
+  "who": "Kene",
+  "kind": "boy",
+  "role": "boy",
+  "text": "Guess how high I can jump!"
+ },
+ {
+  "who": "Kene",
+  "kind": "boy",
+  "role": "boy",
+  "text": "My turn to ask! What’s your favourite ride?"
+ },
+ {
+  "who": "Kene",
+  "kind": "boy",
+  "role": "boy",
+  "text": "Dodgems! You’re allowed to crash!"
+ },
+ {
+  "who": "Kene",
+  "kind": "boy",
+  "role": "boy",
+  "text": "The hoop is free. I got four in a row!"
+ },
+ {
+  "who": "Zainab",
+  "kind": "girl",
+  "role": "girl",
+  "text": "Hello! I’m counting the balloons."
+ },
+ {
+  "who": "Zainab",
+  "kind": "girl",
+  "role": "girl",
+  "text": "Hi! The horses here have names, you know."
+ },
+ {
+  "who": "Zainab",
+  "kind": "girl",
+  "role": "girl",
+  "text": "I’m at forty balloons now!"
+ },
+ {
+  "who": "Zainab",
+  "kind": "girl",
+  "role": "girl",
+  "text": "Really?"
+ },
+ {
+  "who": "Zainab",
+  "kind": "girl",
+  "role": "girl",
+  "text": "I saw a red balloon go over the wheel!"
+ },
+ {
+  "who": "Zainab",
+  "kind": "girl",
+  "role": "girl",
+  "text": "Hee hee!"
+ },
+ {
+  "who": "Zainab",
+  "kind": "girl",
+  "role": "girl",
+  "text": "Whichever one is behind you. They love to chase!"
+ },
+ {
+  "who": "Zainab",
+  "kind": "girl",
+  "role": "girl",
+  "text": "The merry-go-round when it goes fast!"
+ },
+ {
+  "who": "Bisi",
+  "kind": "bot",
+  "role": "hair",
+  "text": "Welcome, welcome! What are we doing with this hair today?"
+ },
+ {
+  "who": "Bisi",
+  "kind": "bot",
+  "role": "hair",
+  "text": "Hello, lovely. Sit down, let me see you."
+ },
+ {
+  "who": "Bisi",
+  "kind": "bot",
+  "role": "hair",
+  "text": "Back in my chair already? Good."
+ },
+ {
+  "who": "Bisi",
+  "kind": "bot",
+  "role": "hair",
+  "text": "Mm-hm. Tell me while I work."
+ },
+ {
+  "who": "Bisi",
+  "kind": "bot",
+  "role": "hair",
+  "text": "Your hair is telling me the same thing."
+ },
+ {
+  "who": "Bisi",
+  "kind": "bot",
+  "role": "hair",
+  "text": "With that face? Braids to the waist, and a cat-eye lash."
+ },
+ {
+  "who": "Bisi",
+  "kind": "bot",
+  "role": "hair",
+  "text": "Braids are ₦60,000, waves ₦85,000, lashes ₦35,000."
+ },
+ {
+  "who": "Bisi",
+  "kind": "bot",
+  "role": "hair",
+  "text": "Never. If it pulls, tell me, and I start again."
+ },
+ {
+  "who": "Bisi",
+  "kind": "bot",
+  "role": "hair",
+  "text": "Hold still and I’m done before your tea is cold."
+ },
+ {
+  "who": "Emeka",
+  "kind": "bot",
+  "role": "barber",
+  "text": "My guy! Fade today?"
+ },
+ {
+  "who": "Emeka",
+  "kind": "bot",
+  "role": "barber",
+  "text": "Good day. Take a seat, the clippers are warm."
+ },
+ {
+  "who": "Emeka",
+  "kind": "bot",
+  "role": "barber",
+  "text": "That line still sharp?"
+ },
+ {
+  "who": "Emeka",
+  "kind": "bot",
+  "role": "barber",
+  "text": "I hear you."
+ },
+ {
+  "who": "Emeka",
+  "kind": "bot",
+  "role": "barber",
+  "text": "True talk."
+ },
+ {
+  "who": "Emeka",
+  "kind": "bot",
+  "role": "barber",
+  "text": "My team. Every year I say it, and one year I’ll be right."
+ },
+ {
+  "who": "Emeka",
+  "kind": "bot",
+  "role": "barber",
+  "text": "Fade ₦9,000, buzz ₦5,000, beard ₦4,000."
+ },
+ {
+  "who": "Sade",
+  "kind": "bot",
+  "role": "hand",
+  "text": "Hello! Let me see those hands."
+ },
+ {
+  "who": "Sade",
+  "kind": "bot",
+  "role": "hand",
+  "text": "Welcome. Red today, or something quiet?"
+ },
+ {
+  "who": "Sade",
+  "kind": "bot",
+  "role": "hand",
+  "text": "Not chipped already, I hope!"
+ },
+ {
+  "who": "Sade",
+  "kind": "bot",
+  "role": "hand",
+  "text": "That’s lovely."
+ },
+ {
+  "who": "Sade",
+  "kind": "bot",
+  "role": "hand",
+  "text": "Mm, keep your fingers still for me."
+ },
+ {
+  "who": "Sade",
+  "kind": "bot",
+  "role": "hand",
+  "text": "Deep plum. It goes with everything and forgives everything."
+ },
+ {
+  "who": "Sade",
+  "kind": "bot",
+  "role": "hand",
+  "text": "Hands from ₦12,000, feet ₦15,000."
+ },
+ {
+  "who": "Ada",
+  "kind": "woman",
+  "role": "aid",
+  "text": "Hello. I am Ada, the steady hands in here. Talk to the doctor first."
+ },
+ {
+  "who": "Ada",
+  "kind": "woman",
+  "role": "aid",
+  "text": "Good day. The doctor decides, I do the work."
+ },
+ {
+  "who": "Ada",
+  "kind": "woman",
+  "role": "aid",
+  "text": "Welcome back."
+ },
+ {
+  "who": "Ada",
+  "kind": "woman",
+  "role": "aid",
+  "text": "Understood."
+ },
+ {
+  "who": "Ada",
+  "kind": "woman",
+  "role": "aid",
+  "text": "The doctor will know more about that."
+ },
+ {
+  "who": "Ada",
+  "kind": "woman",
+  "role": "aid",
+  "text": "My hands move less than a hair’s width off their line. You sleep, you wake, it is done."
+ },
+ {
+  "who": "Ada",
+  "kind": "woman",
+  "role": "aid",
+  "text": "I am. The doctors are not. We make a good team."
+ },
+ {
+  "who": "Dr Bello",
+  "kind": "man",
+  "role": "face",
+  "text": "Good day. I’m Dr Bello. What brings you up here?"
+ },
+ {
+  "who": "Dr Bello",
+  "kind": "man",
+  "role": "face",
+  "text": "Welcome back. How are you healing?"
+ },
+ {
+  "who": "Dr Bello",
+  "kind": "man",
+  "role": "face",
+  "text": "Take your time to think about it."
+ },
+ {
+  "who": "Dr Bello",
+  "kind": "man",
+  "role": "face",
+  "text": "I understand."
+ },
+ {
+  "who": "Dr Bello",
+  "kind": "man",
+  "role": "face",
+  "text": "Nobody needs it. Your face is a good face. Only come to me for yourself, never for other people."
+ },
+ {
+  "who": "Dr Bello",
+  "kind": "man",
+  "role": "face",
+  "text": "You sleep through it, and I work slowly. You choose every line first with the dials."
+ },
+ {
+  "who": "Dr Bello",
+  "kind": "man",
+  "role": "face",
+  "text": "From ₦30 million for one thing. It is meant to be a big decision."
+ },
+ {
+  "who": "Dr Cole",
+  "kind": "man",
+  "role": "eyes",
+  "text": "Hello, I’m Dr Cole. Eyes, brows, lips and ears."
+ },
+ {
+  "who": "Dr Cole",
+  "kind": "man",
+  "role": "eyes",
+  "text": "Good to see you again."
+ },
+ {
+  "who": "Dr Cole",
+  "kind": "man",
+  "role": "eyes",
+  "text": "I see."
+ },
+ {
+  "who": "Dr Cole",
+  "kind": "man",
+  "role": "eyes",
+  "text": "Think it over, there’s no hurry."
+ },
+ {
+  "who": "Dr Cole",
+  "kind": "man",
+  "role": "eyes",
+  "text": "Eyes, brows, lips, ears. Small changes. The best work is the work nobody notices."
+ },
+ {
+  "who": "Dr Cole",
+  "kind": "man",
+  "role": "eyes",
+  "text": "Very. You’ll be asleep, and you decide everything before I begin."
+ },
+ {
+  "who": "Dr Cole",
+  "kind": "man",
+  "role": "eyes",
+  "text": "Lips ₦24 million, eyes ₦55 million."
+ },
+ {
+  "who": "Dr Mensah",
+  "kind": "man",
+  "role": "body",
+  "text": "Welcome. Dr Mensah. Please, no hurry in here."
+ },
+ {
+  "who": "Dr Mensah",
+  "kind": "man",
+  "role": "body",
+  "text": "You’re looking well."
+ },
+ {
+  "who": "Dr Mensah",
+  "kind": "man",
+  "role": "body",
+  "text": "Mm. Tell me more."
+ },
+ {
+  "who": "Dr Mensah",
+  "kind": "man",
+  "role": "body",
+  "text": "That’s fair."
+ },
+ {
+  "who": "Dr Mensah",
+  "kind": "man",
+  "role": "body",
+  "text": "Good food and a horse ride do more than I can. But if you’re sure, I’m careful."
+ },
+ {
+  "who": "Dr Mensah",
+  "kind": "man",
+  "role": "body",
+  "text": "From ₦75 million. I did say no hurry."
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "Welcome to Tamarind Motors. Which one is calling you?"
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "Hello! Touch a paint, the car will wear it. Go on."
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "Back for another spin?"
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "Sit in one. It answers most questions."
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "Mm-hm! And the seats are real leather."
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "IJI. Over three hundred and seventy. The name means storm, and it means it."
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "AAFIN, the big one in the middle. Let it drive, raise the screen, have a drink."
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "AFEFE. Press the roof button and it folds away."
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "All three drive themselves. Touch the little steering wheel."
+ },
+ {
+  "who": "Folake",
+  "kind": "woman",
+  "role": "sales",
+  "text": "IJI is ₦1.85 billion, AAFIN ₦2.4 billion, AFEFE ₦1.6 billion. Looking is free, and so is the test drive."
+ },
+ {
+  "who": "Ngozi",
+  "kind": "woman",
+  "role": "teller",
+  "text": "Good day, and welcome to Tamarind Bank. What can I do for you?"
+ },
+ {
+  "who": "Ngozi",
+  "kind": "woman",
+  "role": "teller",
+  "text": "Next, please! Hello."
+ },
+ {
+  "who": "Ngozi",
+  "kind": "woman",
+  "role": "teller",
+  "text": "Welcome back. Balance again?"
+ },
+ {
+  "who": "Ngozi",
+  "kind": "woman",
+  "role": "teller",
+  "text": "I can look at your balance, your savings or your last payments."
+ },
+ {
+  "who": "Ngozi",
+  "kind": "woman",
+  "role": "teller",
+  "text": "Let me write that down."
+ },
+ {
+  "who": "Ngozi",
+  "kind": "woman",
+  "role": "teller",
+  "text": "No loans here, I’m afraid. The races in the park pay better than I do."
+ },
+ {
+  "who": "Ngozi",
+  "kind": "woman",
+  "role": "teller",
+  "text": "One per cent each day. Leave it alone and it looks after itself."
+ },
+ {
+  "who": "Ngozi",
+  "kind": "woman",
+  "role": "teller",
+  "text": "We open when you walk in."
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "Good day! Where are we flying to?"
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "Hello, welcome to Tamarind Air."
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "Back again? The sky must suit you."
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "The board above you has all the times."
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "Shall I get you a seat? Lagos is lovely today."
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "Gate 2 is behind you, by the big window. Look for the orange sign."
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "From thirty thousand naira to Lagos or Abuja, up to a hundred and eighty thousand to London. First class costs more."
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "That one is full today, I’m sorry. Lagos, Abuja, Kano, Nairobi and London still have seats."
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "Put it on the belt. For this flight you need only your eyes."
+ },
+ {
+  "who": "Amina",
+  "kind": "woman",
+  "role": "desk",
+  "text": "It leaves when you sit down."
+ },
+ {
+  "who": "Nneka",
+  "kind": "woman",
+  "role": "awaydesk",
+  "text": "Hello! Flying home, or on to somewhere new?"
+ },
+ {
+  "who": "Nneka",
+  "kind": "woman",
+  "role": "awaydesk",
+  "text": "Good day, welcome to Tamarind Air."
+ },
+ {
+  "who": "Nneka",
+  "kind": "woman",
+  "role": "awaydesk",
+  "text": "Hello again! Where to?"
+ },
+ {
+  "who": "Nneka",
+  "kind": "woman",
+  "role": "awaydesk",
+  "text": "The board above you has all the times."
+ },
+ {
+  "who": "Nneka",
+  "kind": "woman",
+  "role": "awaydesk",
+  "text": "Shall I get you a seat home?"
+ },
+ {
+  "who": "Nneka",
+  "kind": "woman",
+  "role": "awaydesk",
+  "text": "Gate 2 is behind you, by the big window. Look for the orange sign."
+ },
+ {
+  "who": "Nneka",
+  "kind": "woman",
+  "role": "awaydesk",
+  "text": "Tell me the city and I will tell you the fare."
+ },
+ {
+  "who": "Nneka",
+  "kind": "woman",
+  "role": "awaydesk",
+  "text": "It leaves when you sit down."
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "There you are! Finally, face to face!"
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "Hey you! I told you I was close."
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "Look who it is!"
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "Me again! What are we doing?"
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "Haha, you never change."
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "Go on, I am listening."
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "And then what happened?"
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "You look like trouble. I love it."
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "Yes! Though I would lose the shoes. Kidding!"
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "The coaster, front seat. Or a flight, I have never been to London!"
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "Horses. Unless you are afraid of losing?"
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "Better now that I can see your face and not just your texts!"
+ },
+ {
+  "who": "Ife",
+  "kind": "woman",
+  "role": "ife",
+  "text": "Get a ticket and I will sit beside you."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "gate",
+  "text": "Good day. Flying with us?"
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "gate",
+  "text": "Hello. She is fuelled and ready."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "gate",
+  "text": "Off again? I don’t blame you."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "gate",
+  "text": "Listen, that one landing now is ours too."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "gate",
+  "text": "Sit by the window if you like. I’ll call you."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "gate",
+  "text": "Safer than the roller coaster in the park, and much smoother."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "gate",
+  "text": "Twin engines, a hundred and eighty seats, and today nearly all of them are yours."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "gate",
+  "text": "The machines under the big board print them."
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "Welcome, welcome. One for the zoo?"
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "Good day. The elephants are awake."
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "Back again? They will be glad."
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "Mm. The animals say the same."
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "Take your time, they are not going anywhere."
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "Three thousand naira, and it lasts all day."
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "Elephants, giraffes, zebras, flamingos, lions, and crocodiles right at the back."
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "Thirty years. Ada the elephant was as high as my belt when I started."
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "Hello! Are you here to train?"
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "Hi. Boots on?"
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "Back for more? I like that."
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "The pitch is dry today. Perfect."
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "Ask the coach, he is by the rack."
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "Two thousand naira, and it lasts all day."
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "Shooting against the keeper, free kicks over the wall, dribbling round the cones, and passing in the yellow circle."
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "He gets better when you score. He is a bad loser."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "Hello. Here to train?"
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "Welcome to the hall."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "Back again? Good."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "The speed bag is harder than it looks."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "I had thirty fights. I won most of them."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "Two thousand five hundred naira, for the whole day."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "A ring, heavy bags, a speed bag, a mirror, and Rotimi. He is a robot, so hit as hard as you like."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "On the rack behind this wall. Red, blue, black or gold. Free with your pass."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "Nobody gets hurt here. Rotimi pulls every punch."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Good. Gloves on?"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Welcome to my ring. Pads or sparring?"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Another one? Good."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Chin down, hands up."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Small steps. Never cross your feet."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Step in as you punch. The power comes from your feet."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Slide your finger sideways on the glove. It comes round my guard, and it counts two."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Slide up. From the knees, under the chin."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Hold a glove button and both hands go up. Or step to the side when my shoulder moves."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "Straight, one point. Hook or uppercut, two. Put me down, five."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "man",
+  "role": "boxer",
+  "text": "I am made of steel. Do not worry about me."
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "Welcome. Which country today?"
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "Hello! Pick your colours."
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "Another country?"
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "Green suits everybody, I think."
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "The boots have moulded studs. Good on dry grass."
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "Sixty thousand naira for all of it: shirt, shorts, socks and boots."
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "Nigeria, Ghana, Cameroon, Senegal, Morocco, South Africa, Kenya, England, France, Brazil, Argentina and Japan."
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "It is cut to your size, children too."
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "Tell me a number and I print it."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "Hello! Court for you today?"
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "Welcome. The grass was cut this morning."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "Another set?"
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "White clothes are welcome, but nobody checks."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "Mind the lines, the chalk is fresh."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "Three thousand naira for the whole day, racket and balls included."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "Wale is on the grass. He can rally all day, and he plays a proper match if you ask him."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "The rackets hang on the veranda, behind this house. Take any colour."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "Two of the robots practise on the clay. They never stop."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "Beat Wale, first to three games, and the club pays you six thousand."
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "staddesk",
+  "text": "Good day! They are playing already."
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "staddesk",
+  "text": "Hello! Here for the football?"
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "staddesk",
+  "text": "Back for more?"
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "staddesk",
+  "text": "Three thousand five hundred naira, good all day."
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "staddesk",
+  "text": "Through the gate beside me, up the yellow steps, and touch any free seat."
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "staddesk",
+  "text": "Each half takes two and a half minutes here, and then another match begins."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "unidesk",
+  "text": "Welcome. What would you like to learn today?"
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "unidesk",
+  "text": "Good day, and welcome to school."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "unidesk",
+  "text": "Back for another lesson?"
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "unidesk",
+  "text": "Four thousand naira for the day, and every classroom is open to you."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "unidesk",
+  "text": "Counting, words and time in primary. Maths, physics and chemistry in secondary. Computing, medicine and economics in the university."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "unidesk",
+  "text": "Primary is the door on the left, secondary on the right, the university straight behind."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "unidesk",
+  "text": "Four right out of five, and a gold seal goes up on that wall with three thousand naira for you."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "Welcome. Do you play, or would you like to?"
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "Good day. The piano has just been tuned."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "Back for another tune?"
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "Listen to how quiet this room is."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "Nobody plays well on the first day. Come anyway."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "Two thousand naira for the whole day."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "Piano, drums, guitar and the talking drum. Seun teaches all four, three lessons each."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "Play a lesson well the first time and it pays three thousand."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "Seun is the robot with the purple lights. Endless patience."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "The talking drum hangs at the back on the right. Squeeze it and it speaks higher."
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "Hello. Which one calls you today?"
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "Sit anywhere that makes a sound."
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "Once more, from the top?"
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "Listen first. Then play."
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "Your hands will learn before you do."
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "Touch an instrument to sit down at it. Then touch what you want to hear."
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "Touch the neck where a chord is written, then sweep across the strings."
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "High on the skin is a high voice, low is a low one. Slide while it rings and it bends."
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "Play a lesson well the first time. Three thousand."
+ },
+ {
+  "who": "Seun",
+  "kind": "man",
+  "role": "tutor",
+  "text": "The rest between two notes."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "Hello hello! Court for you?"
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "Welcome to The Cage."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "Back for more?"
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "Mind your head on the flap."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "Good shoes today, I hope."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "Three thousand naira for the whole day, ball included."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "Fifteen points in the shoot-out pays four thousand. Beat Dayo and it is six."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "Dayo is the robot under the far basket. Talk nicely, play hard."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "I painted that floor. Three weeks, and my knees still talk about it."
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "You came to play?"
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "Ball is warm. What shall we do?"
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "Run it back?"
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "Elbow in, eyes on the ring."
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "Legs first, then hands."
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "Push the stick all the way, run at the ring, and press when you are close."
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "Stay between me and the ring. Press as I go up. When I am close and bouncing, press to steal."
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "Hold the ball button, let go at the white mark. That is the top of your jump."
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "One point inside, two from behind the orange. Win the ball, take it out first."
+ },
+ {
+  "who": "Dayo",
+  "kind": "man",
+  "role": "hoops",
+  "text": "Four thousand for the shoot-out, six thousand if you beat me."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Hello. Shall we play?"
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Good to see you. A rally, or a match?"
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Again? Gladly."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Small steps, early racket."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Watch the ball, not me."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Hold, and the ball goes up. Let go when the yellow reaches the white mark."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Hold the racket button as the ball comes. Let go when the yellow reaches the white mark."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Slide your finger sideways while you hold. The ring shows where it goes."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Slide up while you hold, and it goes over my head."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Slide down, and it dies behind the net."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Fifteen, thirty, forty, game. At forty all you need two in a row. First to three games."
+ },
+ {
+  "who": "Wale",
+  "kind": "man",
+  "role": "tennis",
+  "text": "Beat me and the club pays you six thousand."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "Good afternoon. Are you playing today?"
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "Welcome to the club."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "Another round?"
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "Mind the sand on the first. It is deeper than it looks."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "The greens are quick today."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "Five thousand naira for the whole day, clubs and buggy included."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "Three holes. Two short ones and a longer one that bends round the trees. Par is ten."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "They are on the back of the buggy. Your caddie hands you the right one."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "Tayo drives. He is outside, on the left behind the gate."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "Go round in ten or fewer, and the club pays you eight thousand."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "Ready when you are."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "Good. Let us walk it, or ride it."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "Yes?"
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "Keep your head down."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "Slow back, smooth through."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "Hold the golf button and your arms go back. Let go at the white mark. Turn to aim."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "Same button, shorter. The dots show the line. It always breaks downhill."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "While you hold, slide your finger to the side you want it to bend."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "I choose for you. Tap the button quickly and I hand you the next one."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "Swing harder than you think. The sand eats half of it."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "One stroke, and you play again from where you were."
+ },
+ {
+  "who": "Tayo",
+  "kind": "man",
+  "role": "caddie",
+  "text": "The ring shows where it lands. I tell you the metres each time."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Good. You came. Take a ball."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Hello. Shooting or dribbling today?"
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Again. That is how it is done."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Head up when you run."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Small touches. The ball is your friend."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Ball at your feet, then touch the place in the goal you want. Or hold the ball button: the longer you hold, the harder it flies."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Hold the button and slide your finger sideways before you let go."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Start at the yellow line on the right. In and out, every cone. The clock starts by itself."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Stand in the yellow circle with the ball. Hit the board that turns green."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "He needs a moment to see the ball. Low and into the corner."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Eleven metres. Pick a corner before you run, and do not change your mind."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "Hello. Would you like to feed one?"
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "Good day. Zola has been watching you."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "They remember you."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "Look at the eyelashes."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "Stand still and they come closer."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "Zola is five metres. A giraffe has seven bones in its neck, the same as you."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "Flies hate landing on stripes. That is the best answer we have."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "Half an hour a day, mostly standing."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "Half a metre of tongue, dark blue, so the sun does not burn it."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "Hello! They heard you before you saw them."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "Good day. Kojo is hoping you have a melon."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "Ada never forgets a face."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "Watch the ears. That is how they keep cool."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "She is listening to you, you know."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "Sade is two. She has not worked out what her trunk is for yet."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "No. Their backs are not made for it. They would rather have a melon."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "Ada weighs five tonnes and walks without a sound."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "Forty thousand muscles, and she can pick up one groundnut with it."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "Good day. Do not worry about the glass."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "Hello. Oba is on his stone, as always."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "Still in one piece. Good."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "Mm. Keep your voice low."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "He is only pretending to sleep."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "Five centimetres. He tried it once and was embarrassed for a week."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "Twenty hours a day. The lionesses do the work."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "I do. I am made of metal. They tried that once too."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "They can wait a year between meals. I respect that."
+ },
+ {
+  "who": "Bayo",
+  "kind": "bot",
+  "role": "teeth",
+  "text": "You can hear it eight kilometres away. The airport complains."
+ },
+ {
+  "who": "Kofi",
+  "kind": "bot",
+  "role": "cafe",
+  "text": "Welcome! What can I get you?"
+ },
+ {
+  "who": "Kofi",
+  "kind": "bot",
+  "role": "cafe",
+  "text": "Hello, hello. Coffee before you fly?"
+ },
+ {
+  "who": "Kofi",
+  "kind": "bot",
+  "role": "cafe",
+  "text": "The same again?"
+ },
+ {
+  "who": "Kofi",
+  "kind": "bot",
+  "role": "cafe",
+  "text": "Ha! Tell me more."
+ },
+ {
+  "who": "Kofi",
+  "kind": "bot",
+  "role": "cafe",
+  "text": "You can see the runway from here, you know."
+ },
+ {
+  "who": "Kofi",
+  "kind": "bot",
+  "role": "cafe",
+  "text": "Coffee and cocoa ₦1,500, zobo ₦800, a meat pie ₦1,200."
+ },
+ {
+  "who": "Kofi",
+  "kind": "bot",
+  "role": "cafe",
+  "text": "My uncle made them. He says they are crooked. I say they are lively."
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "flyer",
+  "text": "Oh, hello. Are you flying today too?"
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "flyer",
+  "text": "Look, one is coming in!"
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "flyer",
+  "text": "Still here! So am I."
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "flyer",
+  "text": "Mm. I like it here by the window."
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "flyer",
+  "text": "Is that so?"
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "flyer",
+  "text": "To Accra. My sister has a new baby and I have a suitcase full of tiny clothes."
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "flyer",
+  "text": "A little. The landing is the good part. Then it is over."
+ },
+ {
+  "who": "Zainab",
+  "kind": "woman",
+  "role": "flyer",
+  "text": "Four times. I hold on to the arm rest every time."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Welcome, welcome. First time under our glass roof?"
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Good day. Is somebody looking after you?"
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Always a pleasure."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Indeed."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Quite so. Do sit down if you like."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "My grandfather wanted columns, my mother wanted light. So we have both."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Through that door? It has sixteen bolts, and I have the patience of a chess player."
+ },
+ {
+  "who": "Musa",
+  "kind": "man",
+  "role": "rider",
+  "text": "Get in line, we start when you’re ready."
+ },
+ {
+  "who": "Musa",
+  "kind": "man",
+  "role": "rider",
+  "text": "You again? This time I win."
+ },
+ {
+  "who": "Musa",
+  "kind": "man",
+  "role": "rider",
+  "text": "Ready to lose?"
+ },
+ {
+  "who": "Musa",
+  "kind": "man",
+  "role": "rider",
+  "text": "Talk less, race more!"
+ },
+ {
+  "who": "Musa",
+  "kind": "man",
+  "role": "rider",
+  "text": "Ha! We’ll see."
+ },
+ {
+  "who": "Musa",
+  "kind": "man",
+  "role": "rider",
+  "text": "Keep something for the last bend, and stay on the inside."
+ },
+ {
+  "who": "Musa",
+  "kind": "man",
+  "role": "rider",
+  "text": "Me. Ask the horse."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "It is open. Go in and look, but the gold stays here!"
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Of course. Mind the door, it weighs four tonnes."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Pounds for London or shillings for Nairobi? Tell me how many naira to change, or give me what is left and I make it naira again."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Nothing has moved on your account yet."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Your savings are empty for now. Tell me how much to put aside."
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Your card has no limit. You have nothing to save for!"
+ },
+ {
+  "who": "Mr Adeyemi",
+  "kind": "man",
+  "role": "manager",
+  "text": "Your card has no limit."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "gate",
+  "text": "In first class you have a suite, a cold drink, lunch on a cloth and a chair that lies flat, and you go on board first. Economy is a good seat, chin chin and water."
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "You have yours already. In you go, the gate knows you."
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "One ticket, ₦3,000. It lasts all day. Straight through the gate!"
+ },
+ {
+  "who": "Baba Tunde",
+  "kind": "man",
+  "role": "zoodesk",
+  "text": "It is ₦3,000, and the card says not today. I am sorry."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "Here, a leafy branch. Hold it over the rail and wait. They come to you."
+ },
+ {
+  "who": "Jide",
+  "kind": "bot",
+  "role": "giants",
+  "text": "A whole melon. Stand at the cables and hold it out. The trunk does the rest."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "Here, a leafy branch. Hold it over the rail and wait. They come to you."
+ },
+ {
+  "who": "Sola",
+  "kind": "bot",
+  "role": "mahout",
+  "text": "A whole melon. Stand at the cables and hold it out. The trunk does the rest."
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "You have paid already. The balls are on the rack, straight ahead."
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "One session, ₦2,000. It lasts all day. The balls are on the rack inside."
+ },
+ {
+  "who": "Ify",
+  "kind": "woman",
+  "role": "footdesk",
+  "text": "It is ₦2,000, and the card says not today. I am sorry."
+ },
+ {
+  "who": "Musa",
+  "kind": "bot",
+  "role": "coach",
+  "text": "Here is a fresh one, by the rack."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "You have paid already. Go on in, the gloves are on the rack."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "One day pass, ₦2,500. Gloves are on the rack, take any colour."
+ },
+ {
+  "who": "Halima",
+  "kind": "woman",
+  "role": "boxdesk",
+  "text": "It is ₦2,500, and the card says not today. I am sorry."
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "Step into the changing room. Your own clothes are on the hook."
+ },
+ {
+  "who": "Tobe",
+  "kind": "bot",
+  "role": "kitman",
+  "text": "You are wearing your own clothes."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "You have paid already. Go on in, Dayo has the ball."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "One day, ₦3,000. The gate is open, and Dayo is under the far basket."
+ },
+ {
+  "who": "Simi",
+  "kind": "woman",
+  "role": "cagedesk",
+  "text": "It is ₦3,000, and the card says not today. I am sorry."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "You have paid already. Go on in, they are all in tune."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "One day, ₦2,000. Sit down at whichever you like."
+ },
+ {
+  "who": "Amara",
+  "kind": "woman",
+  "role": "musdesk",
+  "text": "It is ₦2,000, and the card says not today. I am sorry."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "You have paid already. Go on in, Wale is on the grass."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "One day, ₦3,000. Here is your racket. The grass court is on the right behind the gate."
+ },
+ {
+  "who": "Ireti",
+  "kind": "woman",
+  "role": "tendesk",
+  "text": "It is ₦3,000, and the card says not today. I am sorry."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "You have paid already. Tayo has the buggy, just behind the gate."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "One day on the course, ₦5,000. Tayo has your clubs, just behind the gate."
+ },
+ {
+  "who": "Bukola",
+  "kind": "woman",
+  "role": "golfdesk",
+  "text": "It is ₦5,000, and the card says not today. I am sorry."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Good hook!"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "I felt that one."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Clean!"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "One"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Two"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Three"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Four"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Five"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Hands up!"
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Hold to guard."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Step to the side."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Breathe. Shake your arms."
+ },
+ {
+  "who": "Rotimi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Good round. Breathe out."
+ },
+ {
+  "who": "Ada",
+  "kind": "bot",
+  "role": "call",
+  "text": "Half time."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Play what you like."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Listen."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Your turn."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Once more. Listen."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Nearly. Again, slower."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Good. Next part."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Yes. And now this."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Lovely. Go on."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Every note right. Your prize, ₦3,000."
+ },
+ {
+  "who": "Seun",
+  "kind": "bot",
+  "role": "call",
+  "text": "Every note right."
+ },
+ {
+  "who": "Dayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "Not today!"
+ },
+ {
+  "who": "Dayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "Too slow!"
+ },
+ {
+  "who": "Dayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "Get that out."
+ },
+ {
+  "who": "Dayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "Thank you."
+ },
+ {
+  "who": "Dayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "Five spots, five balls each. Every fifth ball counts two."
+ },
+ {
+  "who": "Dayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "Go!"
+ },
+ {
+  "who": "Dayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "Wow! What a dunk!"
+ },
+ {
+  "who": "Dayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "Thrown down!"
+ },
+ {
+  "who": "Lanre",
+  "kind": "bot",
+  "role": "call",
+  "text": "First to two games. You to serve. Play."
+ },
+ {
+  "who": "Lanre",
+  "kind": "bot",
+  "role": "call",
+  "text": "First to three games. You to serve. Play."
+ },
+ {
+  "who": "Wale",
+  "kind": "bot",
+  "role": "call",
+  "text": "Lovely shot!"
+ },
+ {
+  "who": "Wale",
+  "kind": "bot",
+  "role": "call",
+  "text": "Too good."
+ },
+ {
+  "who": "Wale",
+  "kind": "bot",
+  "role": "call",
+  "text": "Well played."
+ },
+ {
+  "who": "Wale",
+  "kind": "bot",
+  "role": "call",
+  "text": "Mine, that one."
+ },
+ {
+  "who": "Wale",
+  "kind": "bot",
+  "role": "call",
+  "text": "Close. Again."
+ },
+ {
+  "who": "Wale",
+  "kind": "bot",
+  "role": "call",
+  "text": "Good running."
+ },
+ {
+  "who": "Tayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "In the water. One stroke, and we play it again from here."
+ },
+ {
+  "who": "Tayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "Over the fence. One stroke, and we play it again from here."
+ },
+ {
+  "who": "Tayo",
+  "kind": "bot",
+  "role": "call",
+  "text": "That is nine. We pick it up and try the next one."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "call",
+  "text": "You are early. Never mind, the aircraft is ready. One moment, please."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Good day. First class, please go straight through."
+ },
+ {
+  "who": "Chidi",
+  "kind": "bot",
+  "role": "call",
+  "text": "Thank you. First class goes on board first. One moment, please."
+ }
+]

@@ -1,0 +1,13 @@
+// No freezing: a surface is drawn only once the graphics card has finished building its program. Everything in a scene is
+// handed to the card early, a few at a time, long before you come near it, and the card builds it alongside the game.
+import * as THREE from 'three';
+const queue = new Set(), asked = new WeakMap(), LONG = []; let R = null, real = null, slow = false;
+const ready = m => { const p = R.properties.get(m).currentProgram; return p ? p.isReady() : null; };
+export const built = (r, m) => { const p = r.properties.get(m).currentProgram; return !!p && p.isReady(); };
+export const calm = { LONG, late: 0, skip: 0, get left() { return queue.size; },
+  start(r) { R = r; slow = !R.extensions.has('KHR_parallel_shader_compile'); real = R.renderBufferDirect; R.renderBufferDirect = (cam, scene, geo, mat, o, group) => { if (calm.on && !mat.isMeshDepthMaterial && !mat.isMeshDistanceMaterial) { const ok = ready(mat), t = asked.get(mat); if (ok === false || ok === null && (!t || performance.now() - t.at < 2500)) { if (ok === null && !queue.has(o)) queue.add(o); if (!t) asked.set(mat, { at: performance.now() }); calm.skip++; return; } } const t0 = performance.now(); real(cam, scene, geo, mat, o, group); const d = performance.now() - t0; if (d > 30) { calm.late++; if (LONG.length < 60) LONG.push([Math.round(t0), Math.round(d), mat.name || mat.type, mat.customProgramCacheKey().slice(0, 50), o.name, ready(mat)]); } }; },
+  on: false,
+  // everything new in this scene, seen or not
+  look(scene) { scene.traverse(o => { if (o.material && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (!asked.has(m) && !R.properties.get(m).currentProgram) { queue.add(o); asked.set(m, { at: performance.now() }); } }); },
+  // a few each frame, under the same light and into the same picture as they will be drawn
+  feed(scene, cam, target, ms = 5, also = []) { if (!queue.size) return; const t0 = performance.now(), was = R.getRenderTarget(); R.setRenderTarget(target); for (const o of queue) { queue.delete(o); let top = o; while (top.parent) top = top.parent; if (top !== scene && !also.includes(top)) { for (const m of [].concat(o.material)) asked.delete(m); continue; } const kids = o.children; o.children = []; /* only this one */ try { R.compile(o, cam, top); } catch (e) { console.warn('calm', e.message); } o.children = kids; if (slow) for (const m of [].concat(o.material)) { const p = R.properties.get(m).currentProgram; if (p) p.getUniforms(); } /* a card that cannot build alongside builds one at a time */ if (performance.now() - t0 > ms) break; } R.setRenderTarget(was); } };

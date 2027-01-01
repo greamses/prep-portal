@@ -34,6 +34,20 @@ const { authenticate } = require("../middleware/auth");
 const access = require("../lib/access");
 
 const MAX_CHARS = 5000;
+/* The people of Tamarind Close (/street/, shared/voice.js): ElevenLabs' Infinity voices, which took
+   over from its default voices on 2026-12-31. new id -> the default voice it replaces, tried when
+   the new one is refused. The two children are the site's own (data/spelling/speller-voices.js). */
+const STREET = {
+  BFd5oBc2DDna33pSi4Gf: "Xb7hH8MSUJpSbSDYk0k2", "22N9cF8z0o7y23njdyaY": "pFZP5JQG7iQjIQuC4Bku",
+  QtY3JBOUKEB5xzrRfOKc: "XrExE9yKIg1WjnnlVkGX", OZ0L6eISlOejga3XjDFt: "EXAVITQu4vr4xnSDxMaL",
+  g7LVvkPWALzPxOQbF6OE: "cgSgspJ2msm6clMCkdW9", WQP7cQUF5aAS6Axh5yaa: "FGY2WhTYpPnrIDTdsKH5",
+  dvbL7qkNGZY1IqPGZAjM: "SAz9YHcvj6GT2YYXdXww", "8dEUmyPMdDdK91vboYih": "nPczCjzI2devNBz1zQrb",
+  jSuBIjxMKhqIfb0wCK1F: "IKne3meq5aSn9XLyUdCD", "6WwXjDDEMyNmFG95zycZ": "JBFqnCBsd6RMkjVDRZzb",
+  fnYMz3F5gMEDGMWcH1ex: "onwK4e9ZLuTAKqWW03F9", "7QN34D2r3hCNwbOYIeK0": "bIHbv24MWmeRgasZH58o",
+  ktkP7Nsj67dw2zcplQYt: "TX3LPaxmHKxFdv7VOQHJ", gOupLcAkjEnguROwi4oS: "CwhRBWXzGAHq8TQ4Fs17",
+  l7kNoIfnJKPg7779LI2t: "cjVigY5qzO86Huf0OWal", AaOhDHYJ1XLZk74lXhdE: "iP95p4xoKVk53GoZ742B",
+  FrS6cKLB1wg4WYgPa9GW: "pqHfZKP75CvOlQylNhV4", atemG3csutMIyK7AbS5c: "", IR4Yywb88oVWHqzWLjAs: "",
+};
 
 // ── Static on-disk cache for ElevenLabs audio ──────────────────────────
 // A stopgap "serve it from here" store until Google Cloud Storage is wired
@@ -341,9 +355,14 @@ module.exports = function () {
       // PrepBoard speaks with the same voice (its daily voice allowance
       // is counted by routes/whiteboard.js, which tells the board when to stop)
       if (!verdict.allowed && req.body?.from === "board") verdict = await access.canUse(req, "whiteboard");
+      /* the street's people: for those who may enter the street, in the street's voices only */
+      const street = req.body?.from === "street";
+      if (street) verdict = await access.canUse(req, "street");
       if (!verdict.allowed) {
         return res.status(403).json({ error: "ElevenLabs voice is not available on your plan.", reason: verdict.reason });
       }
+      if (street && !(Object.hasOwn(STREET, String(req.body?.voiceId)) && typeof req.body?.text === "string" && req.body.text.length <= 400))
+        return res.status(400).json({ error: "Not a street voice, or too long a line." });
 
       const apiKey = process.env.ELEVENLABS_API_KEY;
       if (!apiKey) {
@@ -382,7 +401,8 @@ module.exports = function () {
       if (letter && typeof text === "string" && text.length > 120) return res.status(400).json({ error: "A letter is a short line." });
       /* no voice asked for, "dansum", or one not on the list: Teacher Dansum's voice (Alice when it cannot be found) */
       /* "dansum" asks for Teacher Dansum's own voice; no voice, or one not on the list, is Alice (the default since 2026-11-12) */
-      if (letter) voiceId = LETTER_VOICES.has(voiceId) ? voiceId : "pFZP5JQG7iQjIQuC4Bku";
+      if (street) { /* checked above */ }
+      else if (letter) voiceId = LETTER_VOICES.has(voiceId) ? voiceId : "pFZP5JQG7iQjIQuC4Bku";
       else if (voiceId === "dansum") voiceId = own || ALICE;
       else if (!voiceId || !(BOARD_VOICES.has(voiceId) || voiceId === own)) voiceId = ALICE;
       const MODEL = ipaLetter ? "eleven_flash_v2" : board || lesson || letter ? "eleven_multilingual_v2" : "eleven_turbo_v2_5";
@@ -465,7 +485,11 @@ module.exports = function () {
         elResponse = await say(voiceId);
       }
       /* a voice this account cannot use (402/404): say it in Alice instead */
-      if (!elResponse.ok && voiceId !== ALICE && [400, 401, 402, 404, 422].includes(elResponse.status)) {
+      if (!elResponse.ok && street) { // never Alice for everybody: the older voice of the same character, or the browser's own
+        console.warn("[/api/tts/elevenlabs] street voice", voiceId, elResponse.status);
+        if (STREET[voiceId] && [400, 402, 404, 422].includes(elResponse.status)) elResponse = await say(STREET[voiceId]);
+      }
+      if (!elResponse.ok && !street && voiceId !== ALICE && [400, 401, 402, 404, 422].includes(elResponse.status)) {
         console.warn("[/api/tts/elevenlabs] voice", voiceId, elResponse.status, "— falling back to Alice");
         elResponse = await say(ALICE);
         fellBack = true;

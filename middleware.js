@@ -71,6 +71,7 @@ const GATED = new Set([
   "/prep-math/manim-lab/morph-test.html",
   "/prepbot-board",
   "/results-compiler",
+  "/street",
   "/tools/film-thumbnail",
   "/tools/organ-tracer",
   "/tools/promo",

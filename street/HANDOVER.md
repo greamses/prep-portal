@@ -1,0 +1,285 @@
+# Tamarind Close: handover
+
+A walk-in 3D street for the browser, phones and VR glasses, made for Prep Portal. Everything is drawn from maths in JavaScript (three.js r170, no build step, no Blender models). The people are MakeHuman bodies. Money is play money and the checkout is a demo.
+
+- Branch: `claude/boutique`. Folder: `street/`. **Do not merge into `main` until the owner says the whole street is finished.**
+- Run it: serve the repository root as static files (`npx serve .`) and open `/street/`. The page has `<base href="/street/">`, so it must be served from that path.
+- Choose a person in the address for testing: `?you=woman`, `man`, `girl` or `boy`.
+
+## What is there
+| Place | Folder | Notes |
+|---|---|---|
+| Women's, men's and children's clothes shops | `boutique/` | cloth simulation in `cloth.js`, items in `catalog.js`, dressing in `live.js`, walks in `pose.js` |
+| Toy shop | `toys/` | physics by cannon-es |
+| Amusement park | `park/` | `rides.js` all rides, `track.js` coaster physics, `cable.js` cable cars, `beyond.js` countryside, `games.js` game room, `chess.js` and `rules.js` chess, `race.js` car race, `climb.js` getting on and off, `fun.js` swimming pool, juice bar and bouncing castle, `world.js` layout, walls and fences |
+| The house, number 9 | `home/` | `world.js` walls, furniture and collisions (local metres, lane to -z, garden to +z), `view.js` drawing, fire, curtains, switched light, `main.js` walking, stairs, sitting, sleeping, television, wardrobe |
+| Shared | `shared/` | `host.js` moves you between places, `street.js` the lane, `hud.js` menu, money and prices, `power.js` picks light or full graphics, `drone.js` deliveries, `music.js` |
+
+**The shops are in the new town (Ire City), not on the Close.** The Close has only homes; its ground floors are in `shared/street.js` (`front`). `shared/sites.js` says where each shop stands along the avenue. Every shop keeps its own old metres; `HOST.site` (`shared/host.js`) names the one you are in, `HOST.town` hands you in and out at the pavement, and `HOST.layers` draws the town and the shop into one picture, each in its own metres (`Film.paint`). `cars/shops.js` is what you see from outside: walls, upper floor, pavement, sign. Each has its own road (`SHOPR` in `cars/route.js`) and stopping place (`LOTS`). On the Close the boutique's inside is hidden (`HOST.tidy`).
+
+**The lane's baked light:** `node tools/export.mjs OUT close`, `python3 tools/bake.py OUT OUT 420 map 1 street`, `python3 tools/pack.py OUT street assets/street.webp` ('close' leaves the shops out, as they no longer stand there).
+
+Conventions: metres; `AT` in `shared/street.js` says where each place stands; each place uses its own local coordinates; `SOLID` boxes are what you cannot walk through. `LITE` and `PHONE` mean a weaker device.
+
+**Baked light.** Fixed park surfaces take their light from `park/assets/park.webp`. If you change the fixed surfaces in `park/world.js`, bake it again: `node tools/export.mjs OUT`, `python3 tools/bake.py OUT OUT 1500 map 1 park` (needs `mitsuba`), then `python3 tools/pack.py OUT park park/assets/park.webp`. Moving things (`Kit` shapes with `sunny()`) need no baking.
+
+After adding or removing a JavaScript file run `python3 tools/parts.py`. Addresses such as `park.webp?v=...` carry a fingerprint of the file: change the fingerprint whenever the file changes, or browsers show the old one. `tools/to-site.sh` was used to copy a working folder into this one; you can edit here directly instead.
+
+**Tests** (`tests/`, need Playwright with Chromium): `node tests/rides.js PORT woman round` (or `wheel`, `dodge`, `coast`, `stall`, `escape`), `node tests/shops.js PORT woman`, `node tests/chess.js PORT man`, `node tests/ride-film.js PORT woman cable 0 5,20,50`, `node tests/phone-open.js PORT 10.2 16.8 park`.
+
+## What the owner wants, always
+- It must feel real: walk up to things and use your hands. Few buttons and few words; icons rather than text.
+- Nothing floats, flies, or moves by itself. A hand or a machine moves it. No detached hands, no clothes peeling or clipping through the body.
+- Light enough for ordinary phones. Load a place only when someone walks up to it. Do not draw what cannot be seen.
+- Women walk elegantly; people move fluidly. Each place has its own music, heard only inside; none on the street.
+- Children's and adults' clothes are kept apart. A child cannot enter an adult shop. An adult may enter the children's shop.
+- People are never shown undressed. Children's outfits swap directly.
+- Unpaid goods set off the alarm. Paid goods are packed and delivered by drone.
+- Rides and games cost play money; some games pay prizes.
+
+Short clothes (`trunks`, `bumshort`, `swimsuit`, `bikini` in `cloth.js`) are drawn without the settling step, which would let them sag. The skin pictures have dark shorts painted in, so swimwear has short legs that cover them. Underwear is sold boxed and is never worn; G-strings were left out because children use the site.
+
+## Not built yet
+1. Later: day and night (asked about, not confirmed), a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
+
+## The owner's queue (in this order)
+1. **Park and pocket: DONE.** A realistic horse race and boat race in the park, with other people in them, not in the game room. Remove the money card at the top of the screen; an ATM where players check their balance. Basic phone chat and dialogs. Always start in third-person view (TPV).
+2. **Beauty building, two storeys: DONE.** Manicure, pedicure, barber, hair stylist, wig sales, and different plastic surgeons. Changes to the face and body are made on the model itself (the owner named "Ara 3D gen" as the example, or anything better). Surgery is super expensive, for the very rich. No transition surgeries. Adults only; nobody is shown undressed.
+3. **Futuristic hypercar showroom: DONE.** Start with three cars. Driver and automatic mode. Views: in the car, window, mirrors, outdoors. In one the player can watch TV, play games or have a drink; another is a convertible.
+
+## The races, the cash machine, the phone
+- `park/course.js` the turf oval, the lake, rails, gantry and jetty (`K` holds every size; `along(s, r)` turns distance round the course into a place). `park/steed.js` the horse (one skin, 22 bones, gallop from curves). `park/races.js` both races: rivals, start, prizes; riders are only made when someone comes near. Changing the fence or bushes in `park/world.js` means baking `park.webp` again.
+- Winning: the horse tires if it is pushed all the way (`h.wind`); the rail is the shorter way round. To make rivals easier or harder change `want = 13.75 * h.form` (horses) and `.87 * b.form` (boats).
+- `shared/atm.js` the cash machine by the park gate. Hold a finger on its open screen for the maker's code. `shared/hud.js` keeps the money and the last 12 payments; `onMoney` tells whoever listens.
+- `shared/phone.js` contacts and answers: `WHO` is a list of [words, answer]. Those answers are only the fallback now: `shared/ask.js` asks an AI first, on the website `POST /api/ai/chat` with the signed-in student (the chat must be open to them in the access settings), on claude.ai the `sample` capability. Only the written messages, where the player is and their play money are sent. The bank is never answered by AI. The home screen and apps are in the same file. `shared/video.js` the YouTube channels, link reader and player; `home/tele.js` the television's remote and the film laid on its screen (not in a headset: a web film cannot be shown there). Netflix, Prime Video, Showmax and Disney+ forbid being shown inside other pages, so they open in their own tab. `shared/talk.js` what people in the park say. Neither the phone nor the talking works inside a headset yet; the cash machine does.
+- The street opens in third person (`own.step(true)` in `boutique/main.js`).
+
+## Known faults
+- From high on the rides there is a straight line where the park lawn meets the field, and the coaster's shadow stops there (`park/beyond.js`, `park/world.js`).
+- A speck of skin by the laces of the children's sneakers; a slightly ragged edge on the camisole at the armpit.
+- Never tried on a real phone or headset. iPhone Safari may refuse full screen and its silent switch may mute music. The coaster may cause motion sickness in VR; there is a ride speed setting.
+
+## Underwear and the adult check (important before merging)
+Underwear (bras, panties, G-strings, boxers) is only in the grown-ups' shops. `tools/to-site.sh` writes `<html data-grown="no">`
+into the website copy, and with that the underwear is not in the shop at all. When the website has verified that a visitor is an adult,
+serve the page with `data-grown="yes"` (or without the attribute). Do this on the server: do not trust something a child can change.
+Underwear and swimwear are cut from the body itself (`snug` in boutique/body.js): a formula says where the cloth ends.
+Grown-ups can try it on indoors; at the door they are back in their own clothes (`covered` in boutique/main.js). G-strings are shown on mannequins only.
+
+## The country round the park
+Woods: `park/woods.js`. Near trees are drawn leaf by leaf; far ones are pictures of the same trees taken when the park opens.
+Mountains, fields and shade: `park/beyond.js`. Cable cars: `park/cable.js`.
+
+## The house
+Tests: `node street/tests/house.js PORT woman use NAME` (or `dress`, `send`).
+Daylight is in `home/assets/home.webp`; the lamps, the two bedside lamps and the fire are three grey bands in `home/assets/lamps.webp`, added up in the shader (`switched` in `home/view.js`), so each can be switched. After changing fixed things in `home/world.js`:
+`node tools/export.mjs OUT`, `python3 tools/bake.py OUT x 640 map 1 home`, then `python3 tools/pack.py OUT home home/assets/home.webp` and the same for `homeL`, `homeB`, `homeF` with `home/assets/lamps.webp`.
+What the drone takes away lands in `HOST.sent`, arrives on the bench in the dressing room, and hangs on the rail once unpacked. `HOST.closet` (boutique/main.js) knows what hangs there and dresses the person.
+Lying still in bed for five seconds closes your eyes; a touch opens them. It is always daytime outside; the bedroom curtains make it dark.
+
+## The beauty house
+`beauty/world.js` sizes, seats (`SEATS`), walls; `beauty/view.js` what it looks like, wigs and prices; `beauty/main.js` walking, treatments, staff. `shared/look.js` changes a face or body: `sculptor` pulls the skin round a point, softly, `hairOf` styles; `shared/hair.js` grows the strands. No child can go in. Its light: `beauty` in `tools/export.mjs`, `bake.py`, `pack.py`.
+Surgery changes size and shape only (nose, lips, chin, bust, hips); there are no transition surgeries, by the owner's wish.
+
+## Horses, water, houses
+`races.hacks` are free horses, ridden without a race, mounted from the ground (`plan`, name `hack`, in `park/climb.js`); `graze` in `park/course.js` says where they may go. `races.block` keeps people out of horses. The lake draws what stands round it a second time, upside down (`Water.mirror`; things on layer 9), only when you are near and never in a headset.
+
+## Newest work
+
+- **Talking.** `shared/talk.js`: touch a person, then type or use the microphone. Each place gives its people through `crowd()` (`park/main.js`, `beauty/main.js`). Answers come from `shared/ask.js` (AI) or, without it, from each person's own small list. The mouth is `uMouth` in `boutique/pose.js`. In the beauty house, asking for a style sits you down and begins it (`serve()`).
+- **Beauty house.** `beauty/work.js` is the work itself: hair strand by strand, beard, lashes, lids, lips, nails, surgery. The panel and the dials are in `beauty/main.js`, their look in `style.css`.
+- **Boats.** `park/boat.js` is the sports boat; foam and wake are in `park/course.js`.
+- **Car house: DONE.** `cars/view.js` the building (gates, turning plate, paint balls, card readers), `cars/main.js` everything that happens in it: getting in and out, the four views, self-driving, home and self-parking, the free five-minute test drive, paint, buying, the saleswoman, traffic, mirrors. `cars/car.js` the bodies (`SPEC`), `cockpit.js` the insides, television and cup, `ayo.js` the game, `drive.js` how a car moves and the self-driver, `route.js`/`road.js` the 1:1 road. Light: `node tools/export.mjs`, `tools/bake.py`, `tools/pack.py`, all with `cars`. In the console `carsTest` moves everything by hand.
+- **Open world.** You leave the close by the great gate (it swings open) or by the park; never through the back wall. The showroom stands about 10 km away, past the hill tunnel, in a town (`cars/far.js`). Roads are `cars/route.js`; the ground moves under the player inside the tunnel so numbers stay small (`shift` in `cars/main.js`). A cab waits at the gate, the park and the showroom.
+- **Inside a car.** `cars/cabin.js`: every surface (leather, stitches, wood, carbon, suede, metal), the door cards, the wheel, and the sunlight through the windows. `cars/cockpit.js`: the three screens (dials with the road ahead, map, clock and music). `cars/remote.js`: the side ring of the car and its key.
+- The showroom's baked light stands alone: `node tools/export.mjs OUT cars`, then `bake.py`, then `pack.py`.
+- **Bank and airport.** `cars/room.js` is the light for new halls, worked out in the shader (no baked picture): `indoor`, `outdoor`, `glazing`, `quad`, `board`, `sliders`. `cars/bank.js` the bank: cash machines (`HOST.bankATM`), savings (1% a day, `keep('save')`), the strongroom. `cars/air.js` the terminal, apron and runway; `cars/jet.js` the aircraft, its cabin, and its paths (`ROUNDTRIP` for the others, `TOUR` for the flight with you). In `cars/main.js`: `HALLS`, `crew` (everybody who works out there), `serveBank`, `serveAir`, `serveCup`, `book`, `boardJet`, `flying`. In the console `carsTest.book()` buys a ticket and `carsTest.fly.t` moves the flight along.
+
+- **Three interiors.** `cars/inner.js`: `pit` + `yoke` (IJI, race cockpit), `deck` + `helm` (AFEFE, wood, painted metal, round dials), `sky` (AAFIN, stars in the roof). `SCREENS` says where flat screens sit; cars not listed there use the long bent glass. `clocks` in `cars/cockpit.js` draws the needles.
+- **In the car.** The bulb button goes through the cabin colours (`MOOD` in `cars/main.js`) and moves you inside; the view button starts with third person; the remote folds the mirrors away. Looking round stays where you leave it.
+- **Hands and knees.** `boutique/pose.js` has a wrist: give a reach target `fingers` and `palm` (directions in the body's space) and the hand is laid that way. The target is the middle of the palm. Stair rails, the steering wheel and the beauty staff use it.
+- **Phone.** `shared/bank.js` is the Bank app (send, ask, savings goals, bills, freeze, week, payments). Chat in `shared/phone.js`: search, group, photos, money, place, stickers, calls, ticks; an entry is `[me, text, time, kind, data, by, heart]`.
+
+- **Robots.** `shared/robot.js` `makeRobot({accent, legs, tall})` gives the same `{q, P}` as a person, so all staff code works with it. Every service is done by a robot; people stay only where you pay (bank teller and manager, airport desk) and as the three doctors. `beauty/consult.js` is the talking corner in every surgery: sit down there and the doctor talks, then the robot operates in the big chair. `#getup` is the way out of any chair; after an operation you are helped up by yourself.
+- **You never drive.** `driver()` in `cars/main.js` puts a robot at the wheel of every car; you sit on the other side. `order()` and `told_()` are the five buttons (`#orders`: go, left, stop, right, back; keys F, Q, Space, E is out, R back); the stick steers the robot freely.
+- **Voices.** `shared/voice.js`. Robots, and everybody outside Prep Portal, speak with the best voice the browser has (`grade`). On Prep Portal people speak through `/api/tts/elevenlabs` (key on the server, signed-in and allowed users only), with the browser's voice when that says no.
+- **Shadows of people.** `shared/shadow.js`: the body as it stands, seen from the sun or the lamp, laid on the floor. `casts(group, joints)` gives anybody one.
+- **No freezing.** `shared/calm.js` has every surface's program built early and never draws one before it is ready. `bites` in `toys/sdf.js` does long sums in small pieces.
+- **Hair.** `single()` in `shared/hair.js` draws the separate wavy strands over a dark undercoat; `breeze` moves them, set each frame in `shared/host.js`.
+
+## The map
+- `shared/atlas.js` draws the whole country from above (land, water, park, houses, roads, route). The big map and the screen in every car both use it, so they always agree. Colours are in `INK`; shop outlines in `FOOT`.
+- `shared/map.js` is the map you touch: drag, pinch, wheel, search, pins. Places are the list `P` (name, what it is, sign, where, which car stop, from which zoom it shows, corner of the paths by its door). Add a place there and it appears on the map, in the search and as somewhere to go. `N` and `LINKS` are the footpaths.
+- It opens from the location button in the main menu, the location button beside the car, the screen on the dashboard, or the M key.
+- Going somewhere: in a car, `HOST.ride.go(stop)` drives there. On foot a small arrow at the top shows the way; for the other town it leads to the cab, and the cab then knows where you want to go.
+- Television channels are the list `CHANNELS` in `shared/video.js`.
+
+## The zoo
+- `cars/zoo.js` is the place (positions in metres from the gate, `ZOO`): `LAND` the enclosures, `WATER` the pools (same formula in JS `deep()` and in the ground shader), `ROCKS`, `WHO` the animals and where they start, `Life` what each does all day (graze, walk, lie, swim, come to a visitor with food), `Zo.tick` the gate, the food and the guests. It is only built when you come within about 640 m.
+- `cars/beasts.js` makes the animals: `KINDS` holds for each kind its joints, its skin as a distance formula, and its coat as GLSL drawn on the skin at rest. `breed(name, rest)` builds one kind in small bites, `new Beast(...)` is one animal, `pose(dt, look)` moves it (feet are held to the ground by the leg solver). `lioness` and `calf` reuse the skin of `lion` and `elephant`. The shadow is the animal itself flattened along the sun.
+- In `cars/main.js`: `zooTicket` (₦3,000, kept for the day under `keep('zoo')`), `hireZoo`, `pick` (food in the hand), `atZoo` (every frame). Voices are `roar`, `trumpet`, `lowing`, `honk`, `bray`, `hissing` in `park/sound.js`.
+- Road: `ZOOR` in `cars/route.js`; it is the pattern to copy for the next place (route, `TOWN` and `LOTS` in drive.js, the road list in far.js, `TOWNS` in main.js, `P` and `ROADS` in map.js, the shapes in atlas.js, `TOWN` in phone.js, people in talk.js).
+
+## Airport boarding
+Walking up to the gate 2 desk from any side with a ticket boards you (cars/main.js, `gd`). The gate robot is hired first. Four aircraft stand at x -58, -18, 22, 62 (cars/air.js `still`, same numbers in the ground shader and cones).
+
+## Buying a car, and the test drive
+Beside a car that is not yours, in the car house or sitting in it, the ring shows a card (`wish` in cars/main.js): the first press tells the price, the second within nine seconds pays. A test drive lasts `TEST` seconds (three minutes); the flag in the ring ends it sooner (`finish`). The car then takes you home, the long way back passes while you doze, and you step out. While `f.over` is set nothing can turn it round. The card reader on each stand still works.
+
+## The football academy (cars/pitch.js)
+- `ACAD` places it on the avenue, 200 m past the zoo; gate at local z = 0, +z goes in. Pitch 100 x 64 m round (0, 45). The robot keeper has the goal at x = -50.
+- `Ball` is the whole ball: gravity, drag, spin (Magnus), bounce, rolling, posts, net, fence and whatever `bodies` holds. `aimAt` finds the strike by trying it out ahead; `strike` goes over or round the wall.
+- `buildPitch().tick(dt, you, velocity, heading, playing)` moves everything and returns events (`kick`, `goal`, `save`, `ran`...); `atPitch` in cars/main.js turns them into sounds and words.
+- Dribbling: each touch sends the ball just far enough to be caught up with. Keeper: waits a moment, guesses, dives; `keeper.level` rises when you score.
+- Drills start by themselves: cross the yellow line with the ball (cones), stand in the yellow circle (passing). Bests are kept in `keep('ball')`, the day's session in `keep('foot')`.
+- Body: `RUN` and `KICK` in boutique/pose.js. Running blends in above 2.55 m/s, so walking is as before.
+
+## Boxing hall (cars/boxing.js)
+- `GYM` is where it stands; `buildGym` makes the building, the bags, the ring and Rotimi. The road past it is `GYMR`, the stop is `LOTS.box`.
+- Everything that moves (gloves, bags, ropes, pads) uses `indoor(..., { moving: true })`, so it gets the light of the hall, not of the street.
+- `flight()` is the way a fist travels (straight, hook, upper); `A.punch` starts one, `land` and `strike` decide what it meets. Your arms come from `A.hold` (before the body is posed) and the gloves from `A.follow` (after it). A curl of 2 folds the hand away inside the glove (boutique/pose.js).
+- Bags are pendulums (`swing`), the speed bag bounces off its board (`beat`). `foe` is Rotimi: `foe.start('pads' | 'spar', child)`. Children only do pads. Leaning on the ropes for a moment ends a bout, so nobody is locked in.
+- In a headset your own hands throw the punches (`A.mine`); both fists by the face is the guard. Not yet tried on a real one.
+- Buttons `#fistl`, `#fistr`: tap, slide sideways (hook), slide up (uppercut), hold (guard). Keys: Q, E, with Shift or C; Space guards.
+- Kept: `box` (the day of the pass), `boxing` (best pads, wins, power, speed bag).
+
+## National kits (boutique/kit.js, cars/kitroom.js)
+- `NATIONS` holds twelve countries: colours, pattern, flag. The designs are our own; no real crest or maker's mark. Add a line there and a place in `BAYS` for another country.
+- `kitMat(part, i)` paints the cloth: one picture round the body (front in the middle, back at both ends), sleeves below it. `KIT.no` is the number on the back. `kitCuts` are the patterns: shirt, shorts, socks (`snug` on the leg) and boots with studs.
+- Catalogue items `kitshirt`, `kitshorts`, `kitsocks`, `kitboots` (children: `kkitshirt`, `kkitshorts`) carry `kit: 1`, so the boutique does not hang them. A new slot `socks`. A kit shirt always hangs over the shorts; socks are not drawn under long trousers.
+- `buildKits` is the room left of the academy gate. Touch a kit: it is paid once (`keep('kits')`) and hangs in the cubicle; step in and the curtain closes; `HOST.closet.suit(list)` changes everything at once behind it, `plainly()` gives back what you came in. The kit then also hangs in the wardrobe at home, and stays on in every place and sport.
+- Tobe (`kitman`, `serveKit`) fetches a country's kit when asked and prints a number from 1 to 99.
+
+## Sitting in the back, the cab app, tracks and smoke, the rotate key
+- You never sit in front. `s.rear` in `SPEC` (cars/car.js) is your place; IJI and AFEFE were lengthened by `LONG` for it, and a low footrest (`stool` in cars/inner.js) stands where the front passenger's seat was. The `#pov` button switches between your own eyes and the view from outside; `nextView` goes through inside, window and mirror.
+- `shared/cab.js` is the Cab app. It talks to `HOST.cab` in cars/main.js: `trip(lot)` gives road, time and fare, `book`, `cancel`, `state`. Nobody boards the cab without a booking, except in a headset, where the cab takes the card itself.
+- `cars/trail.js`: `under(spec)` is a car's shadow (its outline at eight heights laid out away from the sun, only the dark underneath when indoors or in the tunnel); `leave` makes exhaust, tyre smoke and rubber marks from gas, brake and slip; `puff` is one puff of smoke for anybody; `touch` is the smoke when an aircraft lands. AAFIN and the cab are electric, so they have no exhaust. Marks are a ring of `WAYS` pieces, the oldest go first; `wipe` empties everything when the world is moved.
+- `shared/turn.js` is the rotate key. It asks the browser to turn the screen; if that is refused the page itself lies down (style sheet, sizes and touches are swapped, see `lie` and `patch`).
+
+## The keyboard in the page
+`shared/keys.js`: on touch devices every text field gets `inputmode="none"` and the page shows its own letters, because a phone's keyboard does not turn when only the page is turned (`shared/turn.js`). In the phone it sits inside the phone, elsewhere at the foot of the screen (`--kb` is its height). It types through `setRangeText` and an `input` event; its last key sends an Enter `keydown` and then submits the form. New text fields need nothing. The band of the round menu follows the icons through `--r`, set in `shared/hud.js`.
+
+## Walking onto the plane, two classes, and your own driver
+- **cars/jetway.js**: the covered way from gate 2 to the plane door (floor heights, walls, room for the camera). Its walls are a little thicker for the walker than they look, so the eye never goes through the glass.
+- **cars/flight.js**: `Cabin` holds the other passengers (they wait at the gate, board, sit and walk off); `Flight` is you on board: walking, sitting, getting up, the bed, eating and drinking. What is held (glass, fork) is placed at the hand every frame.
+- **cars/classes.js** and **cars/service.js**: the shapes of a suite, a meal, a snack and the trolley, and the two robots who serve. First class: welcome drink, lunch on a laid table, a bed. Economy: called second, a trolley with a snack, a curtain between the two. Asking for the bed while the table is laid makes the robot clear it first.
+- **cars/jet.js** `PUSH` and `TOUR` are the course: pushback, taxi through the near crossing at x -400, take-off, round the valley, landing, back to gate 2. `node --input-type=module --check` and a timing page are the quickest way to test a change there.
+- The plane does not leave until the first-class robot is back in the galley, so any new job must bring it home.
+- **Your driver**: buying a car calls `HOST.phone.meet('driver')`. Every message to Zuri goes to `HOST.driver(text)` in cars/main.js, which answers in plain words and really sends the car (`LOTS` nearest to you, 9.5 m short of the cab's place). `HOST.phone.tell(id, text)` lets the game write a message first.
+
+
+## Six airports, and Ife in person
+
+- `cars/towns.js` holds the five other cities (Lagos, Abuja, Kano, Nairobi, London): name, fare, ground, scenery, walls, strollers, map plan and words. All are drawn by code, in the airport's own metres (hall front at z = 17, you walk out towards +z). They are my own versions, not surveys. `CITIES` is the list to extend: add an entry there, one in `LAYS`, `LASTS`, `MAKE`, `PEOPLE`, `PLAN`, and `LOCALS` in `cars/main.js`.
+- Only one city exists at a time. `voyage(to)` in `cars/main.js` builds it while the aircraft taxies, `cloud()` closes round the windows half way, `settleIn(T)` swaps everything that is not the airport, and the cloud opens again. Going home drops the city and shows Ire City again. If a city cannot be built the flight turns back and the fare returns.
+- The ticket machine has two pages: where to, then economy or first class (`air.screen`, `air.at_`). Amina (home), Nneka (away) and Chidi sell the same tickets by speech.
+- `HOST.away` is the key of the city you are in, or ''. The cab app, the driver, the map, the shops and the phone all look at it. A reload starts at home.
+- `shared/ife.js`: Ife is a person. Ask in the chat ("Come and meet me") and they walk up from a spot you are not looking at, along the path you took yourself, so they never go through walls. "Walk with me", "Wait here for me" and "Go home" work face to face. They sit across the aisle on a flight, and step back out of sight while you ride or drive.
+- Tests: `carsTest.visit('kano')` puts you in a city at once.
+
+## Football boots
+`boutique/boots.js` sews a boot round the real foot of whoever wears it: `lastOf` measures the foot, `shape` and `upperAt` make the upper, `bootArt` draws its colours and relief, `sewBoots` adds lining, tongue, crossing laces, pull loop, plate and studs. `collarOf` tells the socks where to end. Our own design, no maker's marks.
+
+## Golf club (cars/golf.js, cars/links.js)
+
+- `links.js` is only numbers: the height of the land (`golfAt`), what grows where, three holes, the clubs, and how a ball flies, spins, bounces, rolls and drops. `golf.js` draws it and holds the game (`A`). `main.js` has the player's side: `golfFeet`, `golfStand`, `golfEye`, `carting`, `atGolf`.
+- One button (`#golf`). By your ball: hold to swing back, let go at the white mark, slide sideways to bend it, a quick tap changes the club, turning aims. Away from your ball the same button is the buggy: under 30 m you walk, further you ride on the back bench and Tayo, the robot caddie, drives. Space does the same on a keyboard. In a headset you swing the club yourself.
+- The fee is 5,000 for the day, paid to Bukola at the desk or on the card reader. Ten strokes or fewer for the round pay 8,000. Nine strokes on a hole and the ball is picked up. Water and the fence cost one stroke.
+- The grip follows the length of the arms (`pose.H`, `pose.len` in `A.hold`), so a child and a grown-up both keep two hands on the club. The caddie finds the line of short putts (`A.line`) and most of it on longer ones.
+- Kept: `links` (the day of the fee), `golfbest` (fewest strokes for a round).
+
+## Your garage (cars/garage.js)
+- Beside number 9, outside the iron gate, in metres measured from the middle of the park: `GAR`, four bays `DENS`, walls `DENWALLS`, the paved court `onCourt`. Drawn into the country behind the park, so it is also seen from the gate and the garden.
+- Every car you own lives there (`place: 'den'`), nose to the road. `front: 1` means it waits outside its door. `leaveDen`, `toFront`, `goHome`, `enterDen` in cars/main.js are the four moves; a move is a list of legs, and the leg `way` follows a line (`placeAt`) forwards or backwards. `tidy` brings a newly bought car home once you are away from the showroom.
+- One robot and one number in the phone for each car: `CHAUF` (Zuri, Bayo, Simi, Dayo). Who drives what is kept in `cars.crew`. A fifth car needs a fifth bay and a fifth name.
+- The doors roll up for a car, and for you when you walk up to one.
+- Robots go round a car that stands on a one-way road, and back off first if they are too close (`think` in cars/drive.js). In the car park by the park the cab stands on the left (`CABLOT`) and your own cars on the right (`MINE`).
+- There is no door from inside the house into the garage: you walk out of the iron gate.
+
+## Phone: browser, app store, bookings (shared/web.js)
+- `CO` lists the companies (id, address, cab stop, colour, words people search). `PAGE[id]` draws the booking page; the browser and the company's own app show the same page. Photos: assets/web/<id>.webp, 560 x 315, taken in the game.
+- Paying and gates go through `HOST.desk` (cars/main.js): flights (`trip`, `fly`, `cancel`), day passes (`fee`, `pass`, `enter`), cars (`cars`, `buy`). Park rides bought ahead are in `rides`, a kept chair at the Beauty House in `chair`, fetched apps in `apps` (localStorage, all `tamarind-`).
+- A ticket survives closing the street; one bought in another city is paid back, because you wake up at home.
+- `notify(id, title, text)` shows the notice from above; `beat()` says when a flight boards or a chair is ready.
+
+## Tennis club (cars/tennis.js, cars/rally.js, cars/racket.js)
+
+- "Ire City Tennis Club", Court Lane, off the avenue at x 230 (`TENNIS` in `rally.js`). Grass court, clay court (two robots rally there), clubhouse with four rackets to choose from, stand, scoreboard, an umpire robot who calls the score, and a rover that picks up balls. Ireti (a person, at the hatch) sells the day pass; Wale (robot) is your partner.
+- `rally.js` is only numbers: the court, the net, how a ball flies, spins, bounces and hits the net (`TBall`), which stroke lands a ball at a chosen spot (`stroke`), in or out, and the score. `racket.js` is the racket and the strokes of the arm. `tennis.js` draws the place and holds the game (`A`). `main.js` has the player's side: `tenFeet`, `tenStand`, `tenEye`, `tenPress`, `tenLet`, `atTennis`.
+- One button (`#ten`, Space on a keyboard). First press starts a friendly rally; ask Wale for a match (first to three games, children two). Hold as the ball comes, let go at the white mark; slide sideways to aim, up for a lob, down for a drop shot. Serving: hold throws the ball up, let go at the mark; a badly timed serve often goes long. The feet go to the ball by themselves unless the stick is pushed. In a headset the racket is in the right hand and the left hand throws the ball.
+- `tenFeet` runs before the body moves and `tenStand` after it: the second sets the speed again, because the ordinary walk is too slow to start for tennis.
+- Kept: `court` (the day of the pass), `tennis` (best rally, matches won). Pass 3,000, win 6,000 play money.
+- Not there yet: spectators, doubles, playing from the far side. Headset play has not been tried on a real one.
+
+## The Cage, basketball (cars/hoops.js, cars/basket.js)
+
+- Place `HOOP` (x 112, z -20), road `HOOPR` ("Hoop Lane"), stop `hoop`. Pass 3,000 from Simi at the container; kept as `cage` (day) and `hoops` (best shoot-out, games won).
+- `hoops.js` is only numbers: ball, ring (a circle with thickness), glass, post, fence; `shotAt` finds the throw that drops in, `stray` is how far a badly timed or contested one misses. Within 2.3 m the throw leaves steeply, or it would hit the ring from below.
+- `basket.js` draws the court and runs three modes: `free` (Dayo brings the ball back), `shoot` (60 s, five spots, 25 balls, every fifth counts two, 15 points pay 4,000, children 10), `duel` (first to 7, children 5, pays 6,000). `mind` is what Dayo does: `serveMe`, `attack`, `guard`, `fetch`. Each ball carries its own shot in `q.air`.
+- `WAYS` holds the jumps: when the feet leave, how fast, and `n`, the best moment to let go. `pose()` gives ball and palms for you and for Dayo. The player's height is `hoop.up`, added in `place()` and `you.deep` (cars/main.js).
+- `hoopFeet` runs before the body moves, `hoopStand` after. A wish of `feet()` with `hard` wins over the stick (last steps of a lay-up, spots of the shoot-out).
+- Headset: `mine()` holds the ball in the right hand and lets go when the throw slows down. Never tried on a real headset.
+
+## Music hall (cars/music.js, cars/notes.js)
+
+- Place `MUS` (x 665, z -12), road `MUSR` ("Melody Way"), stop `mus`. Pass 2,000 from Amara at the desk; first finished lesson on each instrument pays 3,000. Kept as `tunes` (day) and `music` (lessons done).
+- `notes.js` makes every sound by calculation (no recordings): struck strings for the piano, plucked strings for the guitar with real chord shapes, drums, cymbals, talking drum. `Band` plays them through a limiter and follows the effects volume.
+- `music.js` holds the room, the four instruments and the lessons. `LESSONS` are public-domain or own tunes, cut in phrases: Seun plays one (`tell`), you answer (`you`), a wrong note repeats the phrase. `arms()` gives the hands, `view()` the camera for each seat, `vrTip()` playing with real hands or controllers in a headset.
+- cars/main.js: `sitTo`, `getUp`, `playing`, `pressNote`/`slideNote`/`liftNote` for fingers (several at once), `PK`/`DK`/`TK` for the computer keyboard.
+- Not done: the foot does not move the kick pedal; three lessons for each instrument; never tried on a real headset; sounds were measured, not listened to.
+
+## How the body moves (boutique/pose.js)
+
+- Elbows (`elbow`, `pole` in boutique/pose.js): an arm that reaches bends its elbow back when it hangs, down when it points ahead, forward when it is up, never inward.
+- Handles: give a reach `grip` (the handle's radius in metres) and its point is the middle of the handle. The hand rolls round it until the wrist is in line with the forearm (`wristed`), the fingers close to that thickness, and the elbow lifts when the forearm would have to turn too far (`S.lift`). Used by golf and tennis.
+- `uFist.z` is how much further out the fingers lie than the knuckles with the thumb (`fingersAt`).
+- `walk()` bends every person. Curves: GAIT (walk, by man/woman/child), ARMS (shoulder and elbow while walking), RUN (from about 2.1 m/s; elbows near a right angle, both feet off the ground between steps).
+- Sideways is its own step (`beside`): the leading leg reaches, the other closes up. It fades in as the movement turns sideways (`SN.lat`).
+- `STANCE = { k, wide, step, turn }` is how the player stands: sink into the knees, feet apart, left (1) or right (-1) foot ahead, turning on the spot. Tennis and boxing set it each frame (cars/tennis.js `footing`, cars/main.js) and it must go back to 0 afterwards. `STANCE.drop` is how far the hips sank: hands that hold something in the world add it back.
+- `uSplit`: how wide the cloth between the legs is shared. .03 for skirts and long coats, .005 for trousers and bare legs (`HOST.person.legged()`).
+- `another()` gives somebody else joints of their own. ANY memory added to `S`, `SN`, `STANCE` or `KICK` must be swapped there too: when it was not, people standing near slowed the player's run to a walk.
+- In cars/pitch.js the kick clock (`A.kick.t`) must be set after `...s`: the shot carries a flight time with the same name.
+
+
+## Speed on phones, and the outside view (latest)
+- Passengers of the aircraft (`air.cabin.G`) are drawn only within 72 m of the airport; seated ones only from the covered way or on board.
+- `shared/hair.js`: a phone gets the light hair; every hair geometry carries `userData.thin`, a thinned index for the shadow pass (`shared/shadow.js`).
+- `shared/film.js`: phones get the plain finish (no second scene pass, MSAA 2). `shared/host.js`: sharpness 1.5 down to .8, reacts at 27 ms; shop interiors only within 70 m on a phone (150 m elsewhere).
+- `toys/you/you.js` `camera()`: when there is no room behind you the view swings round or rises (`SWING`) and turns to keep you in the picture; with no room at all it uses your own eyes. It never enters the head.
+
+## Cities are copies of Ire City (latest)
+- `shared/city.js`: `CITY`, `local(text)` (writes "Ire City" as the city you are in; use `Ire\u00a0City` where home is really meant), `onCity`, `arrive`, `LOOKS` (colours per city), `paintWorld`. Every canvas sign that carries the name is painted again on arrival (`board()` in cars/room.js).
+- `cars/main.js settleIn(T)`: the whole avenue, cabs, shops and clubs stay; towers (`east.skyline(key)`), trees (`east.woods.dress`), ground colour and names change. Your own cars, the close and the park stay at home.
+- Landmarks (`cars/towns.js`) stand in their own district at `SIGHT` (cars/route.js), cab stop and map pin `sight`, only when away.
+- `STADIUM` and its lay-by `STADR`: see the stadium below; `ARENA_` is the bowl's middle and half sizes.
+
+## Stadium (cars/stadium.js, cars/match.js, cars/squad.js)
+- `match.js` is the football as plain numbers (11 v 11, referee, two linesmen; two halves of `HALFTIME` seconds). `step(dt)` gives back what happened: kick, shot, save, goal, post, net, out, corner, foul, whistle, half, full. Nothing in it draws, so it can be tried in node and used again for the console game.
+- `squad.js` draws many people at once: one dressed figure is boiled down (`boil`), every copy bends by a row of numbers in a small picture (`Table`, `troupe`). The far crowd are pictures of real figures taken once at load (`snapshots`, `audience`), sitting or cheering.
+- `stadium.js` is the bowl (one cross-section drawn round a rectangle), roof, pitch, nets, boards, gate, and `aim` (a finger on a seat). People are only made when you come near. `GAMES` says who plays in which city; `play(key)` changes sides, colours and signs.
+- main.js: `atArena` (gate, sounds, the voice calling goals), `sitDown`/`perching` (sitting, the glasses that follow the ball), `bowled` (nothing outside the bowl is drawn while you are in it). Ticket: `TICKET`, kept for the day as `match`.
+- Shirts are invented designs, no badges or real players' names.
+
+## University with primary and secondary school
+- `cars/lessons.js`: nine subjects, questions made by small functions ({q, a[4], k = right one, why, draw}); `Lesson` runs five of them. Add a subject by adding to `LEVELS`.
+- `cars/school.js`: building, three classrooms, boards, robot teachers, seated pupils (from `cars/squad.js`), honours board. `UNIWALLS` solid walls, `keep()` keeps you out of class before fees, `clear()` where the camera may go.
+- `cars/main.js`: `feesPay`, `serveUni` (the bursar), `takeDesk` (uses the stadium's `perch`), `onBoard`, `atSchool`. Saved: `keep('fees')`, `keep('seals')`.
+- Inside the school, places behind solid walls are not drawn (`bowled`).
+
+## What every city must have
+A new city is a copy of Ire City, so it gets these by itself. Anything new that belongs in a city goes on this list and in the shared avenue, never in one city only:
+airport; bank with counter and cash machines; university with primary and secondary school; stadium; car house; cabs; beauty house; zoo; football training; boxing hall; golf; lawn tennis; basketball; music hall; shops; its own money (`CASH` in shared/city.js) and its own colours and landmarks.
+
+## Money abroad (shared/city.js, hud.js, bank.js)
+`card` pays from the foreign wallet when `H.city` uses other money; `home` is always the naira account; `swap` changes (1% fee). Pounds or shillings can be bought anywhere in the Bank app; changing back needs a bank counter (`H.atBank`) or the teller. Nobody is stranded: the flight home is free when neither wallet nor account can pay. Never tell the player that the money is play money.
+
+## The phone (shared/os.js and the apps)
+os.js: settings (`prefs`), notifications (`push`, `drop`), the shade, panels (`sheet`), Settings app, and `reg`, the list of apps. An app is one entry in `reg` ({name, tile, run, core, cat, mb, tells}); the store, the home screen, the app menu and Settings all read it. gallery.js: photos and own songs (IndexedDB). phone.js: chats, groups (`S.G`), calls, camera, photos. yarn.js: the social app. tunes.js: music. store.js: the store. web.js: the browser and the companies' apps. trade.js: markets; prices are made by this world from the clock, not real ones.
+
+## Voices
+- `voice.say` (shared/voice.js) tries a recorded line first (free), then ElevenLabs through Prep Portal (people only, `from: 'street'`), then the browser's own voice. Robots never use ElevenLabs.
+- Recorded lines: `tools/voices/lines.cjs` collects every fixed sentence, `tools/voices/record.py` records them with Kokoro and writes `assets/voices/` and `shared/spoken.js`. Run both again after changing what people say; a line that was not recorded is simply spoken the other way.
+- ElevenLabs' default voices ended on 2026-12-31. The game uses the Infinity voices that replaced them. A new voice goes in `V` and `CAST` in shared/voice.js and in `STREET` in Prep Portal's server/routes/tts.js.
+
+## Who may enter on Prep Portal
+- `tools/site/door.js` is the only thing that starts the game there. Feature `street` (the whole game) and `street-grown` (the underwear) are both "off": the admin comes in, and whoever the admin grants them to in the Users panel. Any doubt keeps the door shut.
