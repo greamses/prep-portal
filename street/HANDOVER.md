@@ -313,3 +313,12 @@ os.js: settings (`prefs`), notifications (`push`, `drop`), the shade, panels (`s
 - `tools/site/door.js` is the only thing that starts the game there. Feature `street` (the whole game) and `street-grown` (the underwear) are both "off": the admin comes in, and whoever the admin grants them to in the Users panel. Any doubt keeps the door shut.
 - Speaking to people (talk.js and calls in phone.js) goes through shared/listen.js. Phones end speech recognition after the first short pause, so it is restarted and the pieces joined until 1.7 s of quiet.
 - Live voices: a long answer is asked for in two pieces so the first sentence starts early, and `voice.meet` wakes the server route. On Prep Portal the admin starts with unlimited money (tools/site/door.js).
+
+## The look of the phone (phone.css)
+- `style.css` holds the bones of the phone (grids, sizes, landscape); `phone.css` comes after it and holds the look: tokens on `#cell`, touch feedback, notices, and a face for every app.
+- Every company in the browser has a `data-look` (`LOOK` in `shared/web.js`): sky, noir, mode, fair, field, poster, club, crest, stage. A new company needs one line there. `facts()` shows its day pass, cab time and fare.
+- A new surface with its own colour or photo must be added to the dark-mode list (light apps are inverted, pictures turned back).
+- Notices (`shared/os.js`): `push()`; chats (`go: ['chat', id]`) can be answered in the banner (`answers()`); the shade groups by app, swipes away, and shows `live()` cards (cab, flight, chair).
+- Faces: `mug(id)` -> `assets/face/*.webp`, rendered from the people in the game. City pictures: `assets/web/to-*.webp`.
+- Booking times show minutes left, not the town's clock: a day there lasts 48 minutes.
+- Fonts in `assets/type/` are under the SIL Open Font License 1.1: Plus Jakarta Sans (Project Authors, 2020), Bricolage Grotesque (Project Authors, 2022), Bodoni Moda (Project Authors, 2020), Anton (Project Authors, 2020); cut down to the letters used here. Bodoni has no naira sign: keep it to names.

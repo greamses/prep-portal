@@ -6,7 +6,7 @@ const code = s => { const out = []; for (let c of String(s).replace(/[\u2080-\u2
 const width = (L, size, bold) => { let w = 0; for (const n of L) w += n < 127 ? (bold ? B : N)[n - 32] : WIDE[n] || 556; return w * size / 1000; }, str = L => '(' + L.map(n => n === 40 || n === 41 || n === 92 ? '\\' + String.fromCharCode(n) : String.fromCharCode(n)).join('') + ')', rgb = h => [1, 3, 5].map(i => (parseInt(h.slice(i, i + 2), 16) / 255).toFixed(3)).join(' ');
 const W = 595, H = 842, M = 58, f = n => +n.toFixed(2);
 export class Pdf {
-  constructor({ title, by, color = '#43307a' }) { this.title = title; this.by = by; this.color = color; this.pages = []; this.page(); }
+  constructor({ title, by, color = '#6b1e2c' }) { this.title = title; this.by = by; this.color = color; this.pages = []; this.page(); }
   page() { this.pages.push(this.out = []); this.y = M + 6; return this; }
   room(h) { if (this.y + h > H - M - 14) this.page(); return this; }
   rect(x, y, w, h, c) { this.out.push(`${rgb(c)} rg ${f(x)} ${f(H - y - h)} ${f(w)} ${f(h)} re f`); return this; }
