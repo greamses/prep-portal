@@ -11,7 +11,7 @@ import { buildPark } from './rides.js';
 import { SKY, V, lerp, clamp, smooth } from './things.js';
 import { SOLID, TOP, ARCH, ROUND, DODGE, STAND, HALF, GAME, RACE } from './world.js';
 import * as snd from './sound.js';
-import { card, PRICE, PRIZE, naira, short, wait } from '../shared/hud.js';
+import { card, keep, PRICE, PRIZE, naira, short, wait } from '../shared/hud.js';
 import { folk } from './folk.js';
 import { plan, moment } from './climb.js';
 import { walkOn, onCourse, K as TURF } from './course.js';
@@ -37,7 +37,7 @@ const seated = (o = {}) => { const S = ride.r.seat(ride.i); return Object.assign
 const NAME = { round: 'Merry-go-round', wheel: 'Big wheel', dodge: 'Bumper cars', coast: 'Roller coaster', hockey: 'Air hockey', race: 'Car race', cable: 'Cable car', horse: 'Horse race', boat: 'Boat race', chess: 'Chess', pool: 'Swimming pool', castle: 'Bouncing castle', drink: 'A drink' };
 // a ticket: the price comes off your card as you get on
 const NAMES = { round: 'Merry-go-round', wheel: 'Big wheel', dodge: 'Dodgems', coast: 'Coaster', hockey: 'Air hockey', claw: 'Claw machine', race: 'Formula race', horse: 'Horse race', boat: 'Boat race', cable: 'Cable cars', chess: 'Chess', pool: 'Swimming pool', castle: 'Bouncing castle', drink: 'Park bar' };
-function ticket(k) { const n = PRICE[k]; if (!n || k === 'claw') return true; if (!card.pay(n, NAMES[k] || 'Tamarind Park')) { say(short(n)); snd.bump(.3); return false; } snd.coins(); say(NAME[k] + ', ' + naira(n) + '.'); return true; }
+function ticket(k) { const n = PRICE[k]; if (!n || k === 'claw') return true; { const r = keep('rides') || {}; if (r[k] > 0) { r[k]--; keep('rides', r); snd.coins(); say(NAME[k] + '. Your ticket is good.'); return true; } } if (!card.pay(n, NAMES[k] || 'Tamarind Park')) { say(short(n)); snd.bump(.3); return false; } snd.coins(); say(NAME[k] + ', ' + naira(n) + '.'); return true; }
 function board(r, i) { if (ride || !r) return; if (!ticket(r.name)) { wish = null; return; } if (R.xr.isPresenting) { settleOn(r, i); return; }
   if (grip.has) drop(); Object.assign(r.s, { rider: i, t: 0, stop: false, done: false, on: false, ran: false, steer: 0, gas: 0 }); wish = null; push = 0; near = null; wantWalk = 0; ride = { r, i, t: 0, q: Q(), hold: 0, climb: { on: 1, C: plan(r, i, me.position, you), t: -1, p: you.group.position.clone().setY(0) } }; }
 // walking to the first foothold, climbing, or coming down again; yaw is where you look, in the park and not in the seat

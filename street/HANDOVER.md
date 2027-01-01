@@ -195,3 +195,9 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - The doors roll up for a car, and for you when you walk up to one.
 - Robots go round a car that stands on a one-way road, and back off first if they are too close (`think` in cars/drive.js). In the car park by the park the cab stands on the left (`CABLOT`) and your own cars on the right (`MINE`).
 - There is no door from inside the house into the garage: you walk out of the iron gate.
+
+## Phone: browser, app store, bookings (shared/web.js)
+- `CO` lists the companies (id, address, cab stop, colour, words people search). `PAGE[id]` draws the booking page; the browser and the company's own app show the same page. Photos: assets/web/<id>.webp, 560 x 315, taken in the game.
+- Paying and gates go through `HOST.desk` (cars/main.js): flights (`trip`, `fly`, `cancel`), day passes (`fee`, `pass`, `enter`), cars (`cars`, `buy`). Park rides bought ahead are in `rides`, a kept chair at the Beauty House in `chair`, fetched apps in `apps` (localStorage, all `tamarind-`).
+- A ticket survives closing the street; one bought in another city is paid back, because you wake up at home.
+- `notify(id, title, text)` shows the notice from above; `beat()` says when a flight boards or a chair is ready.
