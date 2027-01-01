@@ -322,3 +322,16 @@ os.js: settings (`prefs`), notifications (`push`, `drop`), the shade, panels (`s
 - Faces: `mug(id)` -> `assets/face/*.webp`, rendered from the people in the game. City pictures: `assets/web/to-*.webp`.
 - Booking times show minutes left, not the town's clock: a day there lasts 48 minutes.
 - Fonts in `assets/type/` are under the SIL Open Font License 1.1: Plus Jakarta Sans (Project Authors, 2020), Bricolage Grotesque (Project Authors, 2022), Bodoni Moda (Project Authors, 2020), Anton (Project Authors, 2020); cut down to the letters used here. Bodoni has no naira sign: keep it to names.
+
+## Cars on the campus and in other places
+- The university has a one-way road inside (`RINGR` in cars/route.js: gate, drive, ring, out) with six lay-bys (`RSTOPS`, `BAY` in cars/drive.js); campus/plan.js draws them (`BAYS`) and `onRoad(x, z)` says where the tarmac is. Cabs and your own cars use the lay-by nearest to you. A new stop is one line in `RSTOPS`, a name in `TOWNS` (cars/main.js) and room for the bay in the plan. Walkers wait at the kerb, robots brake for walkers (`careful`), the shuttle waits for cars.
+- `INN` in cars/main.js lists the places with a gate a car may pass once there is a ticket for the day: zoo, football academy, golf club. The gate stops the car (`gated`) and the dial shows the card. Tennis, basketball, the park and the halls are for people on foot.
+
+## The map shows what is inside (shared/rooms.js)
+Zoomed in, a place shows its walls, furniture and room names, one floor at a time (`storeys` in shared/map.js). The walls are the same boxes that stop you, so a plan is always true; only the names are written by hand. Home, beauty house and the shops are fetched the first time the map opens (`more`).
+
+## Groups, videos, looks
+- Chats has two tabs. `OPEN` in shared/phone.js lists the groups anybody can join, `FOLK` the people in them; joined and own groups live in `S.G`.
+- Videos: the camera films the game (`roll`, 30 s at most), `picker()` takes a picture or video from the device; gallery.js keeps both (`addClip`, `clipOf`, `show`). Everything stays in the player's browser.
+- No two people look the same: `vary()` in shared/look.js gives every `HOST.stranger` skin, hair, beard, glasses, hat or mask unless the call says otherwise (`look: 0` nothing, `{ only: 1 }` exactly this). Crowd figures carry all of it and switch parts on and off copy by copy (`traits` in campus/people.js, parts 11 to 14 in cars/squad.js).
+- In a car the view button goes between your eyes (`in`) and yourself in the seat (`self`); the car menu also has window, mirror and outside.
