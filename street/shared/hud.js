@@ -1,21 +1,30 @@
-// What belongs to you all along the street: the play money on your card, how loud things are, and the picture that is drawn while a place gets ready.
-import { local } from './city.js';
+// What belongs to you all along the street: the money on your card, how loud things are, and the picture that is drawn while a place gets ready.
+import { local, cash, priced, units, ngn, CASH } from './city.js'; export { ngn, units, cash, CASH };
 import * as THREE from 'three';
 const $ = s => document.getElementById(s), keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('tamarind-' + k)); localStorage.setItem('tamarind-' + k, JSON.stringify(v)); } catch {} return null; }, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-export const naira = n => '\u20a6' + Math.round(n).toLocaleString('en');
+// a price, in the money of the place you are in
+export const naira = n => cash().rate === 1 ? '\u20a6' + Math.round(n).toLocaleString('en') : priced(n);
 
-/* ---------- the card: play money, one card for the whole street ---------- */
+/* ---------- the card: one card for the whole street ---------- */
 const START = 250000; let sum = keep('card'); if (!Number.isFinite(sum) || sum < 0) sum = START; let free = keep('maker') === 1, ice = keep('ice') || 0;
 // nothing about money stands on the screen: the cash machine by the park gate shows it, and the bank writes to your phone when it moves
-const log = keep('log') || [], ears = []; export { keep }; export const onMoney = f => ears.push(f); const tell = (n, what, ok = true) => { if (ok) { log.push({ n, what, t: Date.now() }); while (log.length > 80) log.shift(); keep('log', log); } for (const f of ears) f(n, what, ok); };
-export const card = { get sum() { return free ? Infinity : sum; }, get free() { return free; }, log, can: n => !ice && (free || sum >= n), start: START, get ice() { return ice; }, freeze(on) { ice = on ? 1 : 0; keep('ice', ice); },
-  pay(n, what = 'Tamarind Close') { what = local(what); if (ice && n > 0) { tell(-n, what, false); return false; } if (!free) { if (sum < n) { tell(-n, what, false); return false; } sum -= n; keep('card', sum); } if (n > 0) tell(-n, what); return true; },
-  win(n, what = 'Tamarind Park') { if (!(n > 0)) return; if (!free) { sum += n; keep('card', sum); } tell(n, what); } };
+const log = keep('log') || [], ears = []; export { keep }; export const onMoney = f => ears.push(f); const tell = (n, what, ok = true, c = '') => { if (ok) { log.push({ n, what, t: Date.now(), ...(c ? { c } : {}) }); while (log.length > 80) log.shift(); keep('log', log); } for (const f of ears) f(n, what, ok, c); };
+// abroad you pay with the money of the place, out of your wallet; the account at home stays in naira
+const wal = Object.assign({}, keep('wallet') || {}); export const wallet = { get: c => wal[c] || 0, all: () => Object.values(CASH).filter(c => c.rate > 1 && wal[c.code] >= .01), set(c, u) { wal[c] = Math.max(0, Math.round(u * 100) / 100); keep('wallet', wal); } };
+const away_ = () => cash().rate > 1 ? cash() : null, have = out => out ? wallet.get(out.code) * out.rate : sum;
+const move = (n, what, out, ok = true) => tell(n, what, ok, out ? out.code : ''), book = o => ({ get sum() { return free ? Infinity : have(o()); }, can: n => !ice && (free || have(o()) >= n - .005),
+  pay(n, what = 'Tamarind Close') { const out = o(); what = local(what); if (ice && n > 0 || !free && have(out) < n - .005) { move(-n, what, out, false); return false; } if (!free) { if (out) wallet.set(out.code, wallet.get(out.code) - n / out.rate); else { sum -= n; keep('card', sum); } } if (n > 0) move(-n, what, out); return true; },
+  win(n, what = 'Tamarind Park') { if (!(n > 0)) return; const out = o(); if (!free) { if (out) wallet.set(out.code, wallet.get(out.code) + n / out.rate); else { sum += n; keep('card', sum); } } move(n, what, out); } });
+export const home = book(() => null), here_ = book(away_);
+export const card = Object.defineProperties({ log, start: START, freeze(on) { ice = on ? 1 : 0; keep('ice', ice); }, can: here_.can, pay: here_.pay, win: here_.win }, { sum: { get: () => here_.sum }, free: { get: () => free }, ice: { get: () => ice } });
+// the bank changes money. It keeps one in a hundred
+export const swap = { fee: .01, buy(c, n) { if (!home.can(n) || !home.pay(n, 'Changed into ' + c.name)) return 0; const u = n * (1 - swap.fee) / c.rate; wallet.set(c.code, wallet.get(c.code) + u); return u; }, sell(c, u) { u = Math.min(u, wallet.get(c.code)); if (u < .01) return 0; const n = Math.floor(u * c.rate * (1 - swap.fee)); wallet.set(c.code, wallet.get(c.code) - u); home.win(n, 'Changed from ' + c.name); return n; } };
+export const spelled = q => { const c = Object.values(CASH).find(c => c.code === q.c); return c ? units(Math.abs(q.n) / c.rate, c) : ngn(Math.abs(q.n)); };
 // savings grow by one in a hundred each day
-export const savings = { now() { const s = keep('save') || { n: 0, t: Date.now() }, d = Math.max(0, (Date.now() - s.t) / 864e5); return { n: s.n * 1.01 ** d, t: Date.now() }; }, put(n) { if (free || !card.can(n) || !card.pay(n, 'Into savings')) return false; keep('save', { n: savings.now().n + n, t: Date.now() }); return true; }, take(n) { const s = savings.now(), q = Math.floor(Math.min(s.n, n)); if (q < 1) return 0; keep('save', { n: Math.max(0, s.n - q), t: Date.now() }); card.win(q, 'From savings'); return q; } };
+export const savings = { now() { const s = keep('save') || { n: 0, t: Date.now() }, d = Math.max(0, (Date.now() - s.t) / 864e5); return { n: s.n * 1.01 ** d, t: Date.now() }; }, put(n) { if (free || !home.can(n) || !home.pay(n, 'Into savings')) return false; keep('save', { n: savings.now().n + n, t: Date.now() }); return true; }, take(n) { const s = savings.now(), q = Math.floor(Math.min(s.n, n)); if (q < 1) return 0; keep('save', { n: Math.max(0, s.n - q), t: Date.now() }); home.win(q, 'From savings'); return q; } };
 // what things in the park cost, and what winning brings. The hoop, the cans and the kite are free, so there is always a way to earn
 export const PRICE = { round: 1000, wheel: 1500, dodge: 2000, coast: 3000, hockey: 1000, claw: 1000, race: 2000, horse: 4000, boat: 4000, cable: 1500, chess: 500, pool: 1000, castle: 500, drink: 800 }, PRIZE = { chess: 20000, hockey: 15000, hoop: 1000, star: 200, race: [30000, 20000, 10000, 5000], horse: [60000, 35000, 20000, 8000], boat: [60000, 35000, 15000, 5000] };
-export const short = n => card.ice ? 'Your card is frozen. You can switch that off in the Bank app.' : 'That costs ' + naira(n) + '. Win some first: the basketball hoop and Sky Kite are free.';
+export const short = n => card.ice ? 'Your card is frozen. You can switch that off in the Bank app.' : 'That costs ' + naira(n) + '. ' + (cash().rate > 1 && home.sum >= n ? 'Change some naira into ' + cash().name + ' in the Bank app.' : 'Win some first: the basketball hoop and Sky Kite are free.');
 
 // the maker of the street never runs out: hold the screen of the cash machine, type the maker's code. Only a fingerprint of the code is kept here
 { const f = $('maker'); if (f) { const shut = () => { f.hidden = true; f.value = ''; }; for (const n of ['keydown', 'keyup']) f.addEventListener(n, q => q.stopPropagation()); f.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== f) shut(); }, 200));

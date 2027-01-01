@@ -265,3 +265,13 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - `cars/school.js`: building, three classrooms, boards, robot teachers, seated pupils (from `cars/squad.js`), honours board. `UNIWALLS` solid walls, `keep()` keeps you out of class before fees, `clear()` where the camera may go.
 - `cars/main.js`: `feesPay`, `serveUni` (the bursar), `takeDesk` (uses the stadium's `perch`), `onBoard`, `atSchool`. Saved: `keep('fees')`, `keep('seals')`.
 - Inside the school, places behind solid walls are not drawn (`bowled`).
+
+## What every city must have
+A new city is a copy of Ire City, so it gets these by itself. Anything new that belongs in a city goes on this list and in the shared avenue, never in one city only:
+airport; bank with counter and cash machines; university with primary and secondary school; stadium; car house; cabs; beauty house; zoo; football training; boxing hall; golf; lawn tennis; basketball; music hall; shops; its own money (`CASH` in shared/city.js) and its own colours and landmarks.
+
+## Money abroad (shared/city.js, hud.js, bank.js)
+`card` pays from the foreign wallet when `H.city` uses other money; `home` is always the naira account; `swap` changes (1% fee). Pounds or shillings can be bought anywhere in the Bank app; changing back needs a bank counter (`H.atBank`) or the teller. Nobody is stranded: the flight home is free when neither wallet nor account can pay. Never tell the player that the money is play money.
+
+## The phone (shared/os.js and the apps)
+os.js: settings (`prefs`), notifications (`push`, `drop`), the shade, panels (`sheet`), Settings app, and `reg`, the list of apps. An app is one entry in `reg` ({name, tile, run, core, cat, mb, tells}); the store, the home screen, the app menu and Settings all read it. gallery.js: photos and own songs (IndexedDB). phone.js: chats, groups (`S.G`), calls, camera, photos. yarn.js: the social app. tunes.js: music. store.js: the store. web.js: the browser and the companies' apps. trade.js: markets; prices are made by this world from the clock, not real ones.
