@@ -16,7 +16,7 @@ import { card as purse, Gate } from '../shared/hud.js';
 import { Trolley, Closer, Mark, payTV, drawPay, parcels } from '../shared/shopping.js';
 const HERE = new URL('./', import.meta.url).href, on = (el, type, fn, o) => HOST.on('toys', el, type, fn, o);
 
-const $ = s => document.getElementById(s), canvas = $('shop'), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rest = () => new Promise(r => setTimeout(r)), UP = V(0, 1, 0);
+const $ = s => document.getElementById(s), canvas = $('shop'), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), rest = () => { HOST.tick('toys'); return new Promise(r => setTimeout(r, 12)); }, UP = V(0, 1, 0);
 const TOUCH = matchMedia('(pointer: coarse)').matches, naira = n => '\u20a6' + n.toLocaleString('en'), fail = e => { console.error('toy shop', e); }; let shopOpen = false;
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(62, 1, .04, 1100), me = new THREE.Group(); me.add(cam); scene.add(me); cam.rotation.order = 'YXZ'; me.position.set(0, 0, 9.1); let EYE = 1.6; cam.position.y = EYE; let yaw = 0, pitch = -.03;
 const get = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };

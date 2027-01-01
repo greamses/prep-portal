@@ -1,0 +1,16 @@
+// A ring that turns while a place is being made ready, with how much of it is done. The turning is left to the screen itself (a CSS transform), so it goes on even while the phone is busy.
+const jobs = new Set(); let box = null, num = null, arc = null, last = 0, slow = 0, seen = 0, shown = 0;
+function make() { box = document.createElement('div'); box.id = 'wait'; box.hidden = true; box.setAttribute('role', 'status'); box.innerHTML = '<div><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="43"/><circle class="arc" cx="50" cy="50" r="43" pathLength="100"/></svg><svg class="turn" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 7a43 43 0 0 1 30.400 12.600"/></svg><b></b></div>'; document.body.append(box); num = box.querySelector('b'); arc = box.querySelector('.arc'); }
+// n: into how many pieces the work is cut; here(): is the person standing where it is needed
+export function job(n, here = () => false) { const j = { n, k: 0, here, step(d = 1) { j.k = Math.min(n, j.k + d); draw(); }, done() { jobs.delete(j); draw(); } }; jobs.add(j); return j; }
+function part() { let n = 0, k = 0; for (const j of jobs) if (j.show) { n += j.n; k += j.k; } return n ? Math.min(99, Math.floor(k / n * 100)) : 100; }
+function draw() { if (!box || box.hidden) return; const p = Math.max(shown, part()); shown = p; num.textContent = p + '%'; arc.style.strokeDashoffset = 100 - p; }
+// every frame: it comes up when a place you need is not there yet, or when the work makes the picture stand still
+let busy = null; // a long wait on the graphics card gets a count of its own
+export function watch(now, left = 0) { const gap = now - last; last = now; if (gap > 140 && gap < 8000) slow = Math.min(4, slow + 1 + gap / 400); else slow = Math.max(0, slow - gap / 700); if (!busy && !jobs.size && slow > 1.6 && left > 2) busy = job(left, () => slow > 1); if (busy) { busy.n = Math.max(busy.n, left + busy.k); busy.step(busy.n - left - busy.k); if (!left) { busy.done(); busy = null; } } let want = false; for (const j of jobs) { if (j.here() || slow > 1.6) j.show = true; if (j.show) want = true; } if (want) { if (!box) make(); if (box.hidden) { shown = 0; box.hidden = false; seen = now; } draw(); } else if (box && !box.hidden && now - seen > 350) { num.textContent = '100%'; arc.style.strokeDashoffset = 0; if (now - seen > 500) box.hidden = true; } return want; }
+// let the screen show the ring before the next piece of heavy work
+export const breathe = (ms = 24) => new Promise(r => setTimeout(r, ms));
+// a shop, the park or the house being opened: its pieces are counted, and the count of last time tells how many there are
+const PIECES = { toys: 20, park: 30, home: 4, beauty: 2, cars: 17, race: 10 }, open = {}; const kept = () => { try { return JSON.parse(localStorage.getItem('pieces')) || {}; } catch { return {}; } };
+export const tick = k => { const j = open[k]; if (j && !j.over) { j.m++; j.step(); } }, loaded = () => { for (const k in open) tick(k); };
+export function opening(k, ready, here) { if (open[k] || ready()) return; const j = open[k] = job(kept()[k] || PIECES[k] || 20, here); j.m = 0; const id = setInterval(() => { if (!ready()) return; clearInterval(id); j.over = true; try { const q = kept(); q[k] = Math.max(1, j.m); localStorage.setItem('pieces', JSON.stringify(q)); } catch {} j.done(); }, 250); }

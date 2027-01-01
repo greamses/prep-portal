@@ -1,7 +1,7 @@
 #!/bin/bash
 # Copies the street into a website folder: tools/to-site.sh <folder>, served at /street/
 set -e; cd "$(dirname "$0")/.."; D=$1; mkdir -p "$D"
-for f in $(find index.html style.css main.js assets boutique toys park home beauty cars uni shared vendor -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.webp' -o -name '*.bin' -o -name '*.woff2' -o -name '*.mp3' \)); do mkdir -p "$D/$(dirname $f)"; cp $f "$D/$f"; done
+for f in $(find index.html style.css main.js assets boutique toys park home beauty cars uni campus shared vendor -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.webp' -o -name '*.bin' -o -name '*.woff2' -o -name '*.mp3' \)); do mkdir -p "$D/$(dirname $f)"; cp $f "$D/$f"; done
 # the light must match the buildings, so its address changes whenever it does
 stamp() { h=$(sha256sum $1 | cut -c1-10); n=$(basename $1); sed -i "s#assets/$n'#assets/$n?v=$h'#" "$D/$2"; grep -q "$n?v=$h" "$D/$2"; }
 stamp boutique/assets/junior.webp boutique/main.js; stamp boutique/assets/men.webp boutique/main.js; stamp boutique/assets/light.webp boutique/main.js; stamp boutique/assets/env.webp boutique/main.js; stamp boutique/assets/folds.bin boutique/main.js; stamp toys/assets/light.webp toys/main.js; stamp toys/assets/env.webp toys/main.js; stamp assets/street.webp shared/host.js; stamp park/assets/park.webp park/main.js; stamp home/assets/home.webp home/main.js; stamp home/assets/lamps.webp home/main.js; stamp beauty/assets/beauty.webp beauty/main.js; stamp cars/assets/cars.webp cars/main.js

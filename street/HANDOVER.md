@@ -267,11 +267,23 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - main.js: `atArena` (gate, sounds, the voice calling goals), `sitDown`/`perching` (sitting, the glasses that follow the ball), `bowled` (nothing outside the bowl is drawn while you are in it). Ticket: `TICKET`, kept for the day as `match`.
 - Shirts are invented designs, no badges or real players' names.
 
-## University with primary and secondary school
-- `cars/lessons.js`: six subjects for the two schools (and three old university ones, no longer shown), questions made by small functions ({q, a[4], k = right one, why, draw}); `Lesson` runs five of them. Add a subject by adding to `LEVELS`.
-- `cars/school.js`: building, three classrooms, boards, robot teachers, seated pupils (from `cars/squad.js`), honours board. `UNIWALLS` solid walls, `keep()` keeps you out of class before fees, `clear()` where the camera may go.
-- `cars/main.js`: `feesPay`, `serveUni` (the bursar), `takeDesk` (uses the stadium's `perch`), `onBoard`, `atSchool`. Saved: `keep('fees')`, `keep('seals')`.
-- Inside the school, places behind solid walls are not drawn (`bowled`).
+## The school (Ire City Schools)
+- A compound of its own beside University Way (`SCH` in `campus/plan.js`): six blocks of classes (`k: 'cls'`, i 0-5) round a yard and the principal's block (i 6). Downstairs Primary 1-6, upstairs JSS 1-3 and SS 1-3 (Grade 1-12 in Kenya, Year 1-12 in the UK: `className`). It is built by the campus engine, so it is the same in every country.
+- Lessons: `uni/schools.js` (12 classes, Maths, English and Science each, written like `courses.js`); `course('P1' ... 'S3')` reads them. Primary has no homework, secondary has.
+- Robots teach (Ada downstairs, Musa upstairs). Principal, nurse, counsellor and so on are the `campoffice` robots (`SOFFICE`, `POFFICE` in `campus/inside.js`, words in `campus/life.js`). Pupils in uniform: `buildPeople(HOST, rest, true)`.
+- Only children go in (`A.kid`, `A.keep`, event `grown`); children are stopped at the university's gate. The phone's Campus app shows children their classes instead of the portal.
+
+## The university's floors, portal and doors
+- `campus/plan.js`: `b.fl` the height of each floor, `b.walls` downstairs, `b.up` upstairs, `floorAt(x, z, y)`, `hallAt`. `campus/inside.js`: kinds `fac`, `facup`, `cls`. `makeInside` is a generator; `campus.js` runs it in slices of 5 ms so that nothing freezes.
+- Applying, paying, photo and units are on the phone (`portal` in `campus/life.js`, page in `uni/app.js`). `may(id)` opens the door of your own department only.
+
+## What is drawn
+- People of the campus and school have two copies, a fine one near you and a light one further off; whoever is behind you is not drawn (`campus/people.js`).
+- `A.peep`: houses wholly behind others are not drawn. `screen_` in `cars/main.js`: districts you cannot see from inside the campus or school are not drawn. Only the floor you are on is drawn.
+- `shared/wait.js`: the ring with the percentage. Wrap any slow work in `HOST.job(pieces, () => needed here)` and call `step()`.
+
+## Ife
+- `shared/ife.js` `wander`: beside or ahead of you while you walk, off on small strolls while you stand. On stairs, round corners and when far behind they take your path (`trail`).
 
 ## The university's courses and its lecturer (uni/)
 - 21 courses, 7 in each country (`LANDS` in `uni/courses.js`), 8 units each, two a year. The words are in `uni/nigeria.js`, `kenya.js`, `britain.js`, fetched only when needed. How a unit is written is explained at the top of `courses.js`. Every unit needs 3 outcomes, 3 parts, an example, 3 terms, a check question, an assignment and 4 points with words that show them.

@@ -17,7 +17,7 @@ import { folk } from './folk.js';
 import { plan, moment } from './climb.js';
 import { walkOn, onCourse, K as TURF } from './course.js';
 import { parcels, Closer } from '../shared/shopping.js';
-const on = (el, type, fn, o) => HOST.on('park', el, type, fn, o), $ = s => document.getElementById(s), canvas = $('shop'), rest = () => new Promise(r => setTimeout(r, 12)), UP = V(0, 1, 0), TOUCH = matchMedia('(pointer: coarse)').matches, Q = () => new THREE.Quaternion(), qt = Q(), M4 = new THREE.Matrix4(), one = V(1, 1, 1);
+const on = (el, type, fn, o) => HOST.on('park', el, type, fn, o), $ = s => document.getElementById(s), canvas = $('shop'), rest = () => { HOST.tick('park'); return new Promise(r => setTimeout(r, 12)); }, UP = V(0, 1, 0), TOUCH = matchMedia('(pointer: coarse)').matches, Q = () => new THREE.Quaternion(), qt = Q(), M4 = new THREE.Matrix4(), one = V(1, 1, 1);
 for (const e of ['pointerdown', 'keydown', 'touchend']) addEventListener(e, snd.wake, { passive: true });
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .05, 1000), me = new THREE.Group(); me.add(cam); scene.add(me); cam.rotation.order = 'YXZ';
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches; let dome = null, kick = 0, walkers = null, play = null, you, park, ready = false, EYE = 1.6, yaw = Math.PI, pitch = 0, wantWalk = 0, walked = 0, then = 0, xr = null, asked = false, beats = 0, cur = { x: 0, y: 0 }, ride = null, near = null, push = 0, cool = null, wish = null, lastP = null, inner = []; const stick = HOST.stick, keys = HOST.keys, ptr = HOST.ptr, hands = [], P0 = { x: 0, z: -20 };
