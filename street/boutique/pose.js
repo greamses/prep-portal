@@ -22,14 +22,14 @@ vec3 posed0(vec3 p,vec3 v,float o){
   if(w>0.){ float l=step(0.,p.x),b=mix(uEl.w,uEl.z,l)*smoothstep(uEl.x+.045,uEl.x-.045,p.y); vec2 e=vec2(uEl.x,uEl.y); vec3 S=vec3(p.x<0.?-uSh.x:uSh.x,uSh.y,uSh.z); vec3 q=o>0.?turnX(v,e,b):turnX(v,vec2(0.),b); q=o>0.?S+(p.x<0.?uArmR:uArmL)*(q-S):(p.x<0.?uArmR:uArmL)*q; return mix(v,q,w); }
   if(p.y>uHead.x-.05){ float n=smoothstep(uHead.x-.05,uHead.x+.03,p.y); v=o>0.?turnX(v,uHead.xy,uHead.z*n):turnX(v,vec2(0.),uHead.z*n); return o>0.&&uHead.w>0.&&p.y>uHead.w?vec3(0.,uHead.w-.03,uHead.y-.08):v; }
   if(o>0.&&uHead.w>0.&&w<=0.&&p.y>uHead.w) return vec3(0.,uHead.w-.03,uHead.y-.08);
-  float h=smoothstep(uHip.x+.055,uHip.x-.1,p.y); if(h<=0.) return v; float sp=mix(.03,uSplit,smoothstep(uHip.x-.05,uHip.x-.11,p.y)),s=smoothstep(-sp,sp,p.x),a=mix(uLeg.y,uLeg.x,s)*h,n=mix(uLeg.w,uLeg.z,s), kz=p.z-uHip.z, kw=.034+.3*clamp(kz,0.,.09); n*=smoothstep(uHip.y+kw,uHip.y-kw,p.y); // a joint: the back of the knee creases, the front stretches over the knee cap
+  float h=smoothstep(uHip.x+.055,uHip.x-.1,p.y); if(h<=0.) return v; float sp=mix(.03,uSplit,smoothstep(uHip.x-.05,uHip.x-.11,p.y)),s=smoothstep(-sp,sp,p.x-normal.x*.025*step(uSplit,.02)*smoothstep(uHip.x-.16,uHip.x-.24,p.y)),a=mix(uLeg.y,uLeg.x,s)*h,n=mix(uLeg.w,uLeg.z,s), kz=p.z-uHip.z, kw=.034+.3*clamp(kz,0.,.09); n*=smoothstep(uHip.y+kw,uHip.y-kw,p.y); // a joint: the back of the knee creases, the front stretches over the knee cap
   float f=mix(uFoot.y,uFoot.x,s)*smoothstep(uFoot.z+.035,uFoot.z-.03,p.y); if(f!=0.) v=turnX(v,o>0.?uFoot.zw:vec2(0.),f); // the foot rolls from heel to toe
   if(o>0.){ float kn=mix(uLeg.w,uLeg.z,s), e=(p.y-uHip.y-.005)/.05; v.z+=.017*sin(clamp(kn,0.,1.57))*exp(-e*e)*smoothstep(-.02,.05,kz); v=turnX(v,vec2(uHip.y,uHip.z-.012),n); v=turnX(v,vec2(uHip.x,0.),a); v.y+=.085*smoothstep(.6,1.4,-a)*smoothstep(.02,.01,uSplit)*exp(-p.x*p.x/.0022)*smoothstep(.05,-.03,p.z)*smoothstep(uHip.x-.26,uHip.x-.12,p.y); /* sitting: the seat of the trousers tucks up between the thighs */ return v; } return turnX(turnX(v,vec2(0.),n),vec2(0.),a);
 }
 vec3 posed(vec3 p,vec3 v,float o){ v=posed0(p,v,o); float ar=smoothstep(.15,.7,aArm),nk=smoothstep(uSh.y+.03,uSh.y+.14,p.y),ch=max(ar,smoothstep(uHip.x+.02,uSh.y-.1,p.y)),
   up=smoothstep(uFoot.z,uHip.x,p.y),pv=(1.-ar)*up*(1.-smoothstep(uHip.x+.04,uSh.y-.14,p.y)); // the spine: hips go one way, shoulders the other, and the head stays level
   float sq=mix(.03,uSplit,smoothstep(uHip.x-.05,uHip.x-.11,p.y)); float b1=uTwist*ch*(1.-.85*nk)+uBody.z*pv,k1=cos(b1),n1=sin(b1); v=vec3(v.x*k1+v.z*n1,v.y,v.z*k1-v.x*n1);
-  if(o>0.){ v.y+=p.x*(uBody.y*pv*smoothstep(uHip.y,uHip.x,p.y)-uStep.y*ch*(1.-nk)); v.x+=uBody.x*pv+uBody.w*ch+mix(uStep.z,-uStep.x,smoothstep(-sq,sq,p.x))*(1.-ar)*(1.-clamp((p.y-uFoot.z)/(uHip.x-uFoot.z)*1.28,0.,1.)); }
+  if(o>0.){ v.y+=p.x*(uBody.y*pv*smoothstep(uHip.y,uHip.x,p.y)-uStep.y*ch*(1.-nk)); v.x+=uBody.x*pv+uBody.w*ch+mix(uStep.z,-uStep.x,smoothstep(-sq,sq,p.x-normal.x*.025*step(uSplit,.02)*smoothstep(uHip.x-.16,uHip.x-.24,p.y)))*(1.-ar)*(1.-clamp((p.y-uFoot.z)/(uHip.x-uFoot.z)*1.28,0.,1.)); }
   if(abs(uBend)>.001){ float b=uBend*max(smoothstep(.15,.7,aArm),smoothstep(uHip.x-.03,uHip.x+.16,p.y)); v=turnX(v,o>0.?vec2(uHip.x,0.):vec2(0.),b); } return v; } // bending forward from the hips
 `;
 const YY = V(0, 1, 0);

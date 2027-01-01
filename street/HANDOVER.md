@@ -220,6 +220,14 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - `hoopFeet` runs before the body moves, `hoopStand` after. A wish of `feet()` with `hard` wins over the stick (last steps of a lay-up, spots of the shoot-out).
 - Headset: `mine()` holds the ball in the right hand and lets go when the throw slows down. Never tried on a real headset.
 
+## Music hall (cars/music.js, cars/notes.js)
+
+- Place `MUS` (x 665, z -12), road `MUSR` ("Melody Way"), stop `mus`. Pass 2,000 from Amara at the desk; first finished lesson on each instrument pays 3,000. Kept as `tunes` (day) and `music` (lessons done).
+- `notes.js` makes every sound by calculation (no recordings): struck strings for the piano, plucked strings for the guitar with real chord shapes, drums, cymbals, talking drum. `Band` plays them through a limiter and follows the effects volume.
+- `music.js` holds the room, the four instruments and the lessons. `LESSONS` are public-domain or own tunes, cut in phrases: Seun plays one (`tell`), you answer (`you`), a wrong note repeats the phrase. `arms()` gives the hands, `view()` the camera for each seat, `vrTip()` playing with real hands or controllers in a headset.
+- cars/main.js: `sitTo`, `getUp`, `playing`, `pressNote`/`slideNote`/`liftNote` for fingers (several at once), `PK`/`DK`/`TK` for the computer keyboard.
+- Not done: the foot does not move the kick pedal; three lessons for each instrument; never tried on a real headset; sounds were measured, not listened to.
+
 ## How the body moves (boutique/pose.js)
 
 - Elbows (`elbow`, `pole` in boutique/pose.js): an arm that reaches bends its elbow back when it hangs, down when it points ahead, forward when it is up, never inward.
