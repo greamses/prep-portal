@@ -211,6 +211,15 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - Kept: `court` (the day of the pass), `tennis` (best rally, matches won). Pass 3,000, win 6,000 play money.
 - Not there yet: spectators, doubles, playing from the far side. Headset play has not been tried on a real one.
 
+## The Cage, basketball (cars/hoops.js, cars/basket.js)
+
+- Place `HOOP` (x 112, z -20), road `HOOPR` ("Hoop Lane"), stop `hoop`. Pass 3,000 from Simi at the container; kept as `cage` (day) and `hoops` (best shoot-out, games won).
+- `hoops.js` is only numbers: ball, ring (a circle with thickness), glass, post, fence; `shotAt` finds the throw that drops in, `stray` is how far a badly timed or contested one misses. Within 2.3 m the throw leaves steeply, or it would hit the ring from below.
+- `basket.js` draws the court and runs three modes: `free` (Dayo brings the ball back), `shoot` (60 s, five spots, 25 balls, every fifth counts two, 15 points pay 4,000, children 10), `duel` (first to 7, children 5, pays 6,000). `mind` is what Dayo does: `serveMe`, `attack`, `guard`, `fetch`. Each ball carries its own shot in `q.air`.
+- `WAYS` holds the jumps: when the feet leave, how fast, and `n`, the best moment to let go. `pose()` gives ball and palms for you and for Dayo. The player's height is `hoop.up`, added in `place()` and `you.deep` (cars/main.js).
+- `hoopFeet` runs before the body moves, `hoopStand` after. A wish of `feet()` with `hard` wins over the stick (last steps of a lay-up, spots of the shoot-out).
+- Headset: `mine()` holds the ball in the right hand and lets go when the throw slows down. Never tried on a real headset.
+
 ## How the body moves (boutique/pose.js)
 - `walk()` bends every person. Curves: GAIT (walk, by man/woman/child), ARMS (shoulder and elbow while walking), RUN (from about 2.1 m/s; elbows near a right angle, both feet off the ground between steps).
 - Sideways is its own step (`beside`): the leading leg reaches, the other closes up. It fades in as the movement turns sideways (`SN.lat`).
