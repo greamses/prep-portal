@@ -11,7 +11,7 @@ import { labBook, loadChem, needsChem } from "./board/lab.js";
 import { HANDS, setHand } from "./board/render.js";
 import { cleanBeat } from "./protocol/ops.js";
 import { createVoice, VOICES } from "./voice.js";
-import { voicePicker } from "/utils/components/voice-avatars.js";
+import { voicePicker, voiceOf, DEFAULT_VOICE } from "/utils/components/voice-avatars.js";
 import { isAdminUser } from "/utils/features.js";
 import { local } from "./kokoro-local.js";
 import { createToolDriver, TOOL_NAMES } from "./tools.js";
@@ -235,14 +235,14 @@ try { handKey = HANDS[localStorage.getItem(HAND_KEY)] ? localStorage.getItem(HAN
     redraw();
   });
   /* the voice PrepBoard speaks in: a face in the ring */
-  const VOICE_KEY = "pb-voice3"; // a new key: everyone starts on Alice (the default since 2026-11-12)
-  const ALICE = "Xb7hH8MSUJpSbSDYk0k2";
+  const VOICE_KEY = "pb-voice3"; // a new key: everyone starts on the default
+  const ALICE = DEFAULT_VOICE;
   let voiceKey = ALICE;
   let voicePick = null;
   const isAdmin = () => isAdminUser({ email: auth?.currentUser?.email });
   const isPremium = (id) => VOICES.find((v) => v.id === id)?.kind === "eleven";
   const premiumFirst = (list) => [...list.filter((v) => v.kind === "eleven"), ...list.filter((v) => v.kind !== "eleven")];
-  try { const v = localStorage.getItem(VOICE_KEY); if (VOICES.some((x) => x.id === v)) voiceKey = v; } catch {}
+  try { let v = localStorage.getItem(VOICE_KEY); v = voiceOf(v)?.id || v; if (VOICES.some((x) => x.id === v)) voiceKey = v; } catch {}
   const lookOf = () => VOICES.find((v) => v.id === voiceKey) || VOICES[0];
   const seat = $("pb-teacher"), teacher = talkingFace(lookOf().look);
   seat.append(teacher.el);

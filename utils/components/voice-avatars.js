@@ -3,7 +3,7 @@
    in, each shown as its own teacher's face instead of a name.
    ----------------------------------------------------------------------------
      ELEVEN_VOICES          the six voices: "dansum" (Teacher Dansum's own,
-                            the default) and five of ElevenLabs' default voices
+                            the default) and five of ElevenLabs' Infinity voices
      face(look)             one teacher's face: a small picture that turns its head
                             when pointed at. look = { face, bg }
      The faces (faces/<name>.webp, and faces/<name>-turn.webp: 13 pictures of the
@@ -22,17 +22,18 @@
    ========================================================================== */
 
 export const ELEVEN_VOICES = [
-  { id: "Xb7hH8MSUJpSbSDYk0k2", name: "Alice", note: "clear, British", look: { face: "alice", bg: "#f6d6e0" } },
-  { id: "nPczCjzI2devNBz1zQrb", name: "Brian", note: "deep, American", look: { face: "brian", bg: "#dcebcf" } },
-  { id: "XrExE9yKIg1WjnnlVkGX", name: "Matilda", note: "warm, American", look: { face: "matilda", bg: "#f8e3c2" } },
-  { id: "IKne3meq5aSn9XLyUdCD", name: "Charlie", note: "easy-going, Australian", look: { face: "charlie", bg: "#e2dbf3" } },
-  { id: "pFZP5JQG7iQjIQuC4Bku", name: "Lily", note: "gentle, British", look: { face: "lily", bg: "#d3eeea" } },
+  { id: "BFd5oBc2DDna33pSi4Gf", was: "Xb7hH8MSUJpSbSDYk0k2", name: "Alicia", note: "clear", look: { face: "alice", bg: "#f6d6e0" } },
+  { id: "8dEUmyPMdDdK91vboYih", was: "nPczCjzI2devNBz1zQrb", name: "Sawyer", note: "deep", look: { face: "brian", bg: "#dcebcf" } },
+  { id: "QtY3JBOUKEB5xzrRfOKc", was: "XrExE9yKIg1WjnnlVkGX", name: "Maisie", note: "warm", look: { face: "matilda", bg: "#f8e3c2" } },
+  { id: "jSuBIjxMKhqIfb0wCK1F", was: "IKne3meq5aSn9XLyUdCD", name: "Baxter", note: "easy-going", look: { face: "charlie", bg: "#e2dbf3" } },
+  { id: "22N9cF8z0o7y23njdyaY", was: "pFZP5JQG7iQjIQuC4Bku", name: "Florence", note: "gentle", look: { face: "lily", bg: "#d3eeea" } },
   { id: "dansum", name: "Teacher Dansum", note: "the teacher's own voice", look: { face: "dansum", bg: "#cfe6ef" } },
 ];
-/* Alice, ElevenLabs' clear educator, since 2026-11-12: the cloned voice was not close enough
+/* Alicia, who took over from Alice on 2026-12-31, when ElevenLabs ended its default voices (`was` = the voice
+   each of these replaces, so a choice saved before that still counts). Alice was the default since 2026-11-12: the cloned voice was not close enough
    ("I dont think eleven labs have cloned it perfectly"). Teacher Dansum's stays in the picker. */
-export const DEFAULT_VOICE = "Xb7hH8MSUJpSbSDYk0k2";
-export const voiceOf = (id) => ELEVEN_VOICES.find((v) => v.id === id) || null;
+export const DEFAULT_VOICE = "BFd5oBc2DDna33pSi4Gf";
+export const voiceOf = (id) => (id && ELEVEN_VOICES.find((v) => v.id === id || v.was === id)) || null;
 
 const FACES = "/utils/components/faces/";
 /** One teacher's face (head and shoulders) on its round background. */
@@ -66,7 +67,7 @@ const TURN = ORDER.map((f, i) => `${(i / ORDER.length * 100).toFixed(2)}%{backgr
 /* ── PrepBot's chosen voice (the chat and the lesson teacher share it) ── */
 const KEY = "pp-voice2"; // a new key: everyone starts on the new default
 export function getVoiceKey() {
-  try { const v = localStorage.getItem(KEY); if (voiceOf(v)) return v; } catch {}
+  try { const v = localStorage.getItem(KEY); if (voiceOf(v)) return voiceOf(v).id; } catch {}
   return DEFAULT_VOICE;
 }
 export function setVoiceKey(id) {

@@ -26,7 +26,7 @@ const API_BASE = location.port === "5500" ? "http://127.0.0.1:5000" : "";
 /** Roughly how long a sentence takes to say, in seconds. */
 export const estimate = (text) => 0.5 + String(text || "").split(/\s+/).filter(Boolean).length * 0.36;
 
-/* The voices the board can speak in (ElevenLabs' default voices; the server
+/* The voices the board can speak in (ElevenLabs' Infinity voices; the server
    accepts only these). */
 export const VOICES = [
   /* Kokoro: free, our own host (server/routes/tts.js /kokoro) */

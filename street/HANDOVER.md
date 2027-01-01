@@ -279,7 +279,7 @@ os.js: settings (`prefs`), notifications (`push`, `drop`), the shade, panels (`s
 ## Voices
 - `voice.say` (shared/voice.js) tries a recorded line first (free), then ElevenLabs through Prep Portal (people only, `from: 'street'`), then the browser's own voice. Robots never use ElevenLabs.
 - Recorded lines: `tools/voices/lines.cjs` collects every fixed sentence, `tools/voices/record.py` records them with Kokoro and writes `assets/voices/` and `shared/spoken.js`. Run both again after changing what people say; a line that was not recorded is simply spoken the other way.
-- ElevenLabs' default voices ended on 2026-12-31. The game uses the Infinity voices that replaced them. A new voice goes in `V` and `CAST` in shared/voice.js and in `STREET` in Prep Portal's server/routes/tts.js.
+- ElevenLabs' default voices ended on 2026-12-31. The game uses the Infinity voices that replaced them. A new voice goes in `V` and `CAST` in shared/voice.js and in `INFINITY` in Prep Portal's server/routes/tts.js.
 
 ## Who may enter on Prep Portal
 - `tools/site/door.js` is the only thing that starts the game there. Feature `street` (the whole game) and `street-grown` (the underwear) are both "off": the admin comes in, and whoever the admin grants them to in the Users panel. Any doubt keeps the door shut.

@@ -34,10 +34,10 @@ const { authenticate } = require("../middleware/auth");
 const access = require("../lib/access");
 
 const MAX_CHARS = 5000;
-/* The people of Legalé Biz (/street/, shared/voice.js): ElevenLabs' Infinity voices, which took
-   over from its default voices on 2026-12-31. new id -> the default voice it replaces, tried when
-   the new one is refused. The two children are the site's own (data/spelling/speller-voices.js). */
-const STREET = {
+/* ElevenLabs' Infinity voices, which took over from its default voices on 2026-12-31: new id -> the
+   default voice it replaces, tried when the new one is refused. PrepBot and PrepBoard use five of
+   them; the people of Legalé Biz (/street/, shared/voice.js) use them all. The two children are the site's own (data/spelling/speller-voices.js). */
+const INFINITY = {
   BFd5oBc2DDna33pSi4Gf: "Xb7hH8MSUJpSbSDYk0k2", "22N9cF8z0o7y23njdyaY": "pFZP5JQG7iQjIQuC4Bku",
   QtY3JBOUKEB5xzrRfOKc: "XrExE9yKIg1WjnnlVkGX", OZ0L6eISlOejga3XjDFt: "EXAVITQu4vr4xnSDxMaL",
   g7LVvkPWALzPxOQbF6OE: "cgSgspJ2msm6clMCkdW9", WQP7cQUF5aAS6Axh5yaa: "FGY2WhTYpPnrIDTdsKH5",
@@ -48,6 +48,8 @@ const STREET = {
   l7kNoIfnJKPg7779LI2t: "cjVigY5qzO86Huf0OWal", AaOhDHYJ1XLZk74lXhdE: "iP95p4xoKVk53GoZ742B",
   FrS6cKLB1wg4WYgPa9GW: "pqHfZKP75CvOlQylNhV4", atemG3csutMIyK7AbS5c: "", IR4Yywb88oVWHqzWLjAs: "",
 };
+/* an open page, a saved choice or a recorded lesson may still ask for the old voice */
+const RENEWED = Object.fromEntries(Object.entries(INFINITY).filter(([, old]) => old).map(([id, old]) => [old, id]));
 
 // ── Static on-disk cache for ElevenLabs audio ──────────────────────────
 // A stopgap "serve it from here" store until Google Cloud Storage is wired
@@ -361,7 +363,7 @@ module.exports = function () {
       if (!verdict.allowed) {
         return res.status(403).json({ error: "ElevenLabs voice is not available on your plan.", reason: verdict.reason });
       }
-      if (street && !(Object.hasOwn(STREET, String(req.body?.voiceId)) && typeof req.body?.text === "string" && req.body.text.length <= 400))
+      if (street && !(Object.hasOwn(INFINITY, String(req.body?.voiceId)) && typeof req.body?.text === "string" && req.body.text.length <= 400))
         return res.status(400).json({ error: "Not a street voice, or too long a line." });
 
       const apiKey = process.env.ELEVENLABS_API_KEY;
@@ -376,33 +378,33 @@ module.exports = function () {
       const board = req.body?.from === "board";
       /* a lesson film: the expressive model, a looser delivery, its own recordings */
       const lesson = req.body?.from === "lesson";
-      /* The board's voices: ElevenLabs' default (premade) voices, usable on
-         every plan. Only these, so the endpoint cannot be used to spend on
+      /* The board's voices: five of ElevenLabs' Infinity voices (a paid plan). Only these, so the endpoint cannot be used to spend on
          any voice at all. A board sentence uses the most natural model
          (multilingual v2, a little more expression); everything else keeps
          the fast one it always had. */
       /* the voices PrepBot and PrepBoard offer (utils/components/voice-avatars.js):
          Teacher Dansum's own and five of ElevenLabs' default voices */
       const BOARD_VOICES = new Set([
-        "Xb7hH8MSUJpSbSDYk0k2", "nPczCjzI2devNBz1zQrb", "XrExE9yKIg1WjnnlVkGX", "IKne3meq5aSn9XLyUdCD", "pFZP5JQG7iQjIQuC4Bku",
+        "BFd5oBc2DDna33pSi4Gf", "8dEUmyPMdDdK91vboYih", "QtY3JBOUKEB5xzrRfOKc", "jSuBIjxMKhqIfb0wCK1F", "22N9cF8z0o7y23njdyaY",
         ...String(process.env.BOARD_EXTRA_VOICES || "").split(",").map((v) => v.trim()).filter(Boolean),
       ]);
-      const ALICE = "Xb7hH8MSUJpSbSDYk0k2";
+      const ALICE = "BFd5oBc2DDna33pSi4Gf"; // Alicia, who replaced Alice
       const own = await dansumId(apiKey);
       let { text, voiceId } = req.body;
+      if (typeof voiceId === "string" && Object.hasOwn(RENEWED, voiceId)) voiceId = RENEWED[voiceId];
       /* A Spelling Bee letter (drills/js/bee.js): one of the two speller voices (Lily, the girl's;
          George, the boy's: data/spelling/speller-voices.js), never swapped for Alice. A letter
          given as IPA comes as an SSML phoneme tag, which only ElevenLabs' English Flash v2 reads;
          otherwise the model the recorded letters were made with, so the two sound alike. */
       const letter = req.body?.from === "letter";
       // + the children's voices (the small boy, two girls: data/spelling/speller-voices.js)
-      const LETTER_VOICES = new Set(["pFZP5JQG7iQjIQuC4Bku", "JBFqnCBsd6RMkjVDRZzb", "atemG3csutMIyK7AbS5c", "IR4Yywb88oVWHqzWLjAs", "hpp4J3VqNfWAUOO0d1Us"]);
+      const LETTER_VOICES = new Set(["22N9cF8z0o7y23njdyaY", "6WwXjDDEMyNmFG95zycZ", "atemG3csutMIyK7AbS5c", "IR4Yywb88oVWHqzWLjAs", "hpp4J3VqNfWAUOO0d1Us"]);
       const ipaLetter = letter && typeof text === "string" && /<phoneme[\s>]/.test(text);
       if (letter && typeof text === "string" && text.length > 120) return res.status(400).json({ error: "A letter is a short line." });
       /* no voice asked for, "dansum", or one not on the list: Teacher Dansum's voice (Alice when it cannot be found) */
       /* "dansum" asks for Teacher Dansum's own voice; no voice, or one not on the list, is Alice (the default since 2026-11-12) */
       if (street) { /* checked above */ }
-      else if (letter) voiceId = LETTER_VOICES.has(voiceId) ? voiceId : "pFZP5JQG7iQjIQuC4Bku";
+      else if (letter) voiceId = LETTER_VOICES.has(voiceId) ? voiceId : "22N9cF8z0o7y23njdyaY";
       else if (voiceId === "dansum") voiceId = own || ALICE;
       else if (!voiceId || !(BOARD_VOICES.has(voiceId) || voiceId === own)) voiceId = ALICE;
       const MODEL = ipaLetter ? "eleven_flash_v2" : board || lesson || letter ? "eleven_multilingual_v2" : "eleven_turbo_v2_5";
@@ -485,10 +487,11 @@ module.exports = function () {
         elResponse = await say(voiceId);
       }
       /* a voice this account cannot use (402/404): say it in Alice instead */
-      if (!elResponse.ok && street) { // never Alice for everybody: the older voice of the same character, or the browser's own
-        console.warn("[/api/tts/elevenlabs] street voice", voiceId, elResponse.status);
-        if (STREET[voiceId] && [400, 402, 404, 422].includes(elResponse.status)) elResponse = await say(STREET[voiceId]);
+      if (!elResponse.ok && INFINITY[voiceId] && [400, 402, 404, 422].includes(elResponse.status)) { // the older voice of the same character
+        console.warn("[/api/tts/elevenlabs] voice", voiceId, elResponse.status, "— trying the one it replaced");
+        elResponse = await say(INFINITY[voiceId]);
       }
+      // the street's people never all turn into Alicia: they use the browser's own voices instead
       if (!elResponse.ok && !street && voiceId !== ALICE && [400, 401, 402, 404, 422].includes(elResponse.status)) {
         console.warn("[/api/tts/elevenlabs] voice", voiceId, elResponse.status, "— falling back to Alice");
         elResponse = await say(ALICE);
