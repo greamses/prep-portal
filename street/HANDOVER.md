@@ -187,3 +187,11 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - The fee is 5,000 for the day, paid to Bukola at the desk or on the card reader. Ten strokes or fewer for the round pay 8,000. Nine strokes on a hole and the ball is picked up. Water and the fence cost one stroke.
 - The grip follows the length of the arms (`pose.H`, `pose.len` in `A.hold`), so a child and a grown-up both keep two hands on the club. The caddie finds the line of short putts (`A.line`) and most of it on longer ones.
 - Kept: `links` (the day of the fee), `golfbest` (fewest strokes for a round).
+
+## Your garage (cars/garage.js)
+- Beside number 9, outside the iron gate, in metres measured from the middle of the park: `GAR`, four bays `DENS`, walls `DENWALLS`, the paved court `onCourt`. Drawn into the country behind the park, so it is also seen from the gate and the garden.
+- Every car you own lives there (`place: 'den'`), nose to the road. `front: 1` means it waits outside its door. `leaveDen`, `toFront`, `goHome`, `enterDen` in cars/main.js are the four moves; a move is a list of legs, and the leg `way` follows a line (`placeAt`) forwards or backwards. `tidy` brings a newly bought car home once you are away from the showroom.
+- One robot and one number in the phone for each car: `CHAUF` (Zuri, Bayo, Simi, Dayo). Who drives what is kept in `cars.crew`. A fifth car needs a fifth bay and a fifth name.
+- The doors roll up for a car, and for you when you walk up to one.
+- Robots go round a car that stands on a one-way road, and back off first if they are too close (`think` in cars/drive.js). In the car park by the park the cab stands on the left (`CABLOT`) and your own cars on the right (`MINE`).
+- There is no door from inside the house into the garage: you walk out of the iron gate.
