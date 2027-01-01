@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Kit, at, box, cyl, rod, lathe } from '../park/things.js';
 import { indoor, outdoor, quad, board } from './room.js';
-import { GATER, ROAD, land } from './route.js';
+import { GATER, ROAD, land, PATH, pathY } from './route.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, TAU = Math.PI * 2;
 export const GAR = { x: -48.35, z: -13.2, w: 7.3, d: 4.2, h: 3, y: .055 }, DENS = [5.25, 1.75, -1.75, -5.25].map(x => GAR.x + x), DW = 1.5, DH = 2.5; // the first bay is the one next to the house
 const Z0 = GAR.z - GAR.d, TURNZ = -37.5, FRONTZ = -23.4;
@@ -13,6 +13,8 @@ export const inDen = (x, z, e = 0) => Math.abs(x - GAR.x) < GAR.w - .1 + e && z 
 /* the paved court: from the doors to the road */
 const edge = z => { for (let x = -40.4; x > -56; x -= .1) for (const r of [GATER, ROAD]) for (let i = 0; i < r.n; i++) if (Math.hypot(r.P[i][0] - x, r.P[i][1] - z) < r.w(i) + .1) return x; return -55.95; }, ROWS = 46, ROW = Array.from({ length: ROWS + 1 }, (_, i) => { const z = lerp(Z0 + .1, -39.5, i / ROWS); return [z, edge(z)]; });
 export const onCourt = (x, z) => inDen(x, z, .1) || z < Z0 + .1 && z > -39.5 && x < -40.4 && x > ROW[Math.round((z - Z0 - .1) / (-39.5 - Z0 - .1) * ROWS)][1];
+// how high the paving lies: level in the garage, and with the land outside it, as it is drawn (the older path from the gate is in cars/far.js, lot)
+export const paved = (x, z) => inDen(x, z, .1) ? GAR.y : z > PATH.z0 && z < PATH.z1 && x < PATH.x1 && x > -46 ? pathY(x, z) : onCourt(x, z) ? land(x, z) + GAR.y + .003 : null;
 /* ---------- the way in and out ---------- */
 // a smooth line from one place and heading to another: [x, z, heading, metres so far]
 function bend(a, b, n = 60) { const d = Math.hypot(a[0] - b[0], a[1] - b[1]) * .5, p1 = [a[0] + Math.sin(a[2]) * d, a[1] + Math.cos(a[2]) * d], p2 = [b[0] - Math.sin(b[2]) * d, b[1] - Math.cos(b[2]) * d], L = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t, q = k => u * u * u * a[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * b[k], e = k => u * u * (p1[k] - a[k]) + 2 * u * t * (p2[k] - p1[k]) + t * t * (b[k] - p2[k]), h = Math.atan2(e(0), e(1)), l = i ? L[i - 1][3] + Math.hypot(q(0) - L[i - 1][0], q(1) - L[i - 1][1]) : 0; L.push([q(0), q(1), h, l]); } return L; }

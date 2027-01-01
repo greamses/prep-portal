@@ -275,7 +275,7 @@ const NAV_CONFIG = [
     ],
   },
   // being tested: only the admin sees it (feature "street" in utils/features.js)
-  { text: "Tamarind Close", icon: I.games, href: "/street/", adminOnly: true },
+  { text: "Legalé Biz", icon: I.games, href: "/street/", adminOnly: true },
 ];
 
 export default NAV_CONFIG;

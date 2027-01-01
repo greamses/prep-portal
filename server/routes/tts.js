@@ -34,7 +34,7 @@ const { authenticate } = require("../middleware/auth");
 const access = require("../lib/access");
 
 const MAX_CHARS = 5000;
-/* The people of Tamarind Close (/street/, shared/voice.js): ElevenLabs' Infinity voices, which took
+/* The people of Legalé Biz (/street/, shared/voice.js): ElevenLabs' Infinity voices, which took
    over from its default voices on 2026-12-31. new id -> the default voice it replaces, tried when
    the new one is refused. The two children are the site's own (data/spelling/speller-voices.js). */
 const STREET = {

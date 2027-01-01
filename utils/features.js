@@ -191,7 +191,7 @@ export const FEATURES = [
     // Being tested: "off" still lets the admin in, and whoever is granted it in the
     // Users panel. The page opens its own door (street/door.js) and stays shut otherwise.
     id: "street",
-    label: "Tamarind Close",
+    label: "Legalé Biz",
     desc: "The 3D street and city. Off: only the admin, and people you grant it to",
     group: "Games",
     default: "off",
@@ -199,7 +199,7 @@ export const FEATURES = [
   },
   {
     id: "street-grown",
-    label: "Tamarind Close: adults' section",
+    label: "Legalé Biz: adults' section",
     desc: "The adults' clothes shelves. Keep this off and grant it to adults one by one",
     group: "Games",
     default: "off",

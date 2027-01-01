@@ -54,4 +54,6 @@ export function near(x, z, only) { const L = grid.get(key(Math.floor(x / CELL), 
   const p = R.P[n], [tx, tz] = R.dir[n], a = (x - p[0]) * tx + (z - p[1]) * tz, side = -(x - p[0]) * tz + (z - p[1]) * tx, m = R.id(n + (a < 0 ? -1 : 1)), t = clamp(Math.abs(a) / R.step), d = !R.shut && (n === 0 && a < 0 || n === R.n - 1 && a > 0) ? Math.hypot(a, side) : Math.abs(side); return { r: R, i: n, t: a / R.step, d, side, y: lerp(R.y[n], R.y[m], t) - lerp(lean(R, n), lean(R, m), t) * clamp(side, -8, 8) * (1 - ease(5.5, 12, d) * .8), s: (n + a / R.step) * R.step }; }
 // how high the ground lies, road and all
 export const land = (x, z) => { const y = wild(x, z), q = near(x, z); if (!q.r) return y; const w = q.r === HWY ? HWY.w(q.i) - HALF : 0; return q.d > 28 + w ? y : lerp(q.y, y, ease(7.5 + w, 28 + w, q.d)); };
+// the paved way from the great gate to the road: level with the lane at the gate, a hand above the land further out. It is drawn and walked on at this height
+export const PATH = { x1: -34.9, z0: -31.25, z1: -25.75 }, pathY = (x, z) => (land(x, z) + .05) * ease(0, 3.5, PATH.x1 - x);
 export const clearRoad = (x, z, r = 0) => near(x, z).d < r;

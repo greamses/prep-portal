@@ -1,4 +1,4 @@
-# Tamarind Close: handover
+# Legalé Biz: handover (the street in it is called Tamarind Close)
 
 A walk-in 3D street for the browser, phones and VR glasses, made for Prep Portal. Everything is drawn from maths in JavaScript (three.js r170, no build step, no Blender models). The people are MakeHuman bodies. Money is play money and the checkout is a demo.
 
