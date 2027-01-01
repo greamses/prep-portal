@@ -12,7 +12,7 @@ import { PHONE, lighter } from './power.js';
 import { AT, LANE, LAMPS, stay, open } from './street.js';
 import { SITES, SHOPS } from './sites.js';
 import { buildStreet, sky } from './view.js';
-import { sky as hours, lampAt, roomAt_, WARM, WHITE } from './night.js'; import { wind } from './trees.js';
+import { sky as hours, lampAt, roomAt_, WARM, WHITE } from './night.js'; import { wind } from './trees.js'; import { startSave } from './save.js';
 import { SKY } from '../park/things.js';
 import { music } from './music.js';
 import { Film } from './film.js';
@@ -31,7 +31,7 @@ const again = o => { let c; if (o.isInstancedMesh) { c = new THREE.InstancedMesh
 // narrow leaves without their fold: half the triangles, and nobody can tell from across the lane or on a small screen
 const flat = g => { const I = g.index, n = I.count, J = []; for (let i = 0; i < n;) { const q = k => I.getX(i + k); if (i + 12 <= n && q(0) === q(3) && q(8) === q(11) && q(1) === q(7) && q(2) === q(6)) { J.push(q(0), q(4), q(2), q(6), q(10), q(8)); i += 12; } else { J.push(q(0), q(1), q(2)); i += 3; } } const f = new THREE.BufferGeometry(); for (const k in g.attributes) f.setAttribute(k, g.attributes[k]); f.setIndex(J); return f; };
 // on a phone a place is only worked out when you walk up to it
-const asked = {}, asks = {}; for (const k of ['toys', 'park', 'home', 'beauty', 'cars']) asked[k] = new Promise(r => { asks[k] = () => { opening(k, () => !!(HOST.shops[k] && HOST.shops[k].ready), () => !!waiting()); r(); }; }); THREE.DefaultLoadingManager.onProgress = loaded;
+const asked = {}, asks = {}; for (const k of ['toys', 'park', 'home', 'beauty', 'cars']) asked[k] = new Promise(r => { asks[k] = () => { opening(k, () => !!(HOST.shops[k] && HOST.shops[k].ready), () => !!waiting()); r(); }; }); THREE.DefaultLoadingManager.onProgress = loaded; setTimeout(() => startSave(HOST, asks));
 // too slow? then a slightly coarser picture, step by step
 let last = 0, late = 0, seen = 0, tries = 0; const ease = () => { const n = performance.now(), d = n - last; last = n; if (d > 400 || R.xr.isPresenting || waiting()) return; late += (d - late) * .05; const top = SHARP, low = SOFT; if (++seen > 30 && late > (PHONE || LITE ? 27 : 36) && R.getPixelRatio() > low + .01) { R.setPixelRatio(Math.max(low, R.getPixelRatio() - .17)); seen = 0; tries++; } else if (seen > 260 && late < 21 && tries < 6 && R.getPixelRatio() < top - .01) { /* fast again: sharp again */ R.setPixelRatio(Math.min(top, R.getPixelRatio() + .17)); seen = 0; } else if (!LITE && seen > 160 && late > 38) { seen = 0; lighter('slow'); } };
 // a phone that runs out of room for pictures starts again, lighter

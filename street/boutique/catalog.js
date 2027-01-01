@@ -185,6 +185,13 @@ export const ITEMS = [
     cols: [['Black', '#26242a'], ['Berry', '#8c2c52'], ['Ivory', '#f2eee6']] },
   { id: 'boxers', who: 'men', slot: 'under', on: 'bottom', cut: 'boxers', f: 'plain', name: 'Boxer shorts', price: 28, about: 'Three pairs with a soft waistband.',
     cols: [['Blues', '#22315e', '#7fa6d8', '#dfe6ee'], ['Greys', '#26262b', '#8f9096', '#dcdad6'], ['Brights', '#0f6b52', '#c93a26', '#e0a52a']] },
+  // what hangs at home for the night
+  { id: 'pjw', home: 1, who: 'women', slot: 'top', cut: 'longtee', f: 'satin', name: 'Pyjama top', price: 62, about: 'Cool satin, loose and long in the sleeve.', cols: [['Dusk', '#8f9fce'], ['Rose', '#d9a0a8']] },
+  { id: 'pjwb', home: 1, who: 'women', slot: 'bottom', cut: 'wide', f: 'satin', name: 'Pyjama trousers', price: 58, about: 'Cool satin with a soft waist.', cols: [['Dusk', '#8f9fce'], ['Rose', '#d9a0a8']] },
+  { id: 'pjm', home: 1, who: 'men', slot: 'top', cut: 'shirt', f: 'stripe', name: 'Pyjama shirt', price: 62, about: 'Brushed cotton with a collar.', cols: [['Navy stripe', '#dfe6ee', '#3a5486'], ['Green stripe', '#eef2e6', '#4a7a5c']] },
+  { id: 'pjmb', home: 1, who: 'men', slot: 'bottom', cut: 'wide', f: 'stripe', name: 'Pyjama trousers', price: 58, about: 'Brushed cotton, wide in the leg.', cols: [['Navy stripe', '#dfe6ee', '#3a5486'], ['Green stripe', '#eef2e6', '#4a7a5c']] },
+  { id: 'pjk', home: 1, who: 'kids', slot: 'top', cut: 'longtee', f: 'stripe', name: 'Star pyjama top', price: 20, about: 'Soft, warm and ready for stories.', cols: [['Blue stripe', '#eef2fb', '#5a79c4'], ['Red stripe', '#fbf0ee', '#d05a5a']] },
+  { id: 'pjkb', home: 1, who: 'kids', slot: 'bottom', cut: 'jean', f: 'plain', name: 'Star pyjama trousers', price: 20, about: 'Soft, warm and ready for stories.', cols: [['Blue', '#5a79c4'], ['Red', '#d05a5a']] },
   // national kits, sold at the football academy (kit.js)
   ...KITITEMS,
 ];

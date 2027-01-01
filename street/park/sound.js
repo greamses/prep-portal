@@ -55,3 +55,10 @@ export const chime = on((t, n = 2) => { [659, 880, 988].slice(0, n).forEach((f, 
 // aircraft: a deep roar and the whine of the fans; from inside only the roar is left
 let jetN = null; export const jet = on((t, g, whine, within) => { if (!jetN) { if (g < .003) return; const n = (f, q, ty) => { const s = A.createBufferSource(), b = A.createBiquadFilter(), v = A.createGain(); s.buffer = noise; s.loop = true; b.type = ty; b.frequency.value = f; b.Q.value = q; v.gain.value = 0; s.connect(b).connect(v).connect(out); s.start(t, Math.random()); return [v, b]; }; jetN = { low: n(240, .5, 'lowpass'), mid: n(700, .6, 'bandpass'), top: n(2900, 5, 'bandpass') }; } const go = (p, v) => p.setTargetAtTime(v, t, .18); go(jetN.low[0].gain, g * .9); go(jetN.mid[0].gain, g * (within ? .12 : .34)); go(jetN.top[0].gain, g * (within ? .03 : .22)); go(jetN.top[1].frequency, 1700 + 2300 * whine); go(jetN.mid[1].frequency, 420 + 500 * whine); });
 export const ding = on(t => { tone(784, t, 1.1, .08); tone(622, t + .42, 1.3, .08); });
+// the house: water running, a flush, bubbles, a machine that hums, steam, a toothbrush
+export const pour = on((t, g) => { hiss(900 + 500 * Math.random(), .7, t, .34, .1 * g); hiss(2600 + 900 * Math.random(), .9, t, .28, .05 * g); });
+export const flush = on((t, g) => { hiss(520, .5, t, 2.6, .34 * g); hiss(1500, .6, t + .1, 1.7, .2 * g); for (let i = 0; i < 9; i++) tone(210 - i * 12 + 50 * Math.random(), t + 1.7 + i * .13, .1, .07 * g, 'sine', 120); });
+export const bubble = on((t, g) => { hiss(420, .6, t, .5, .07 * g); for (let i = 0; i < 4; i++) { const f = 190 + 380 * Math.random(); tone(f, t + .3 * Math.random(), .05, .035 * g, 'sine', f * 1.6); } });
+export const hum = on((t, f, d, g) => { tone(f, t, d, g, 'triangle', f * 1.02, .08); tone(f * 2.01, t, d, g * .3, 'sine', 0, .08); });
+export const steam = on((t, g) => { hiss(4200, .5, t, .7, .09 * g); });
+export const buzz = on((t, g) => { tone(236, t, .2, .035 * g, 'sawtooth', 240, .02); tone(472, t, .2, .016 * g, 'triangle', 0, .02); });

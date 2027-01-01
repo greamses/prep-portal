@@ -12,7 +12,7 @@ import { naira } from '../shared/hud.js';
 import { Reflector } from '../vendor/Reflector.js';
 import * as snd from '../park/sound.js';
 import { cast } from '../park/folk.js';
-import { plainOf, POSE } from '../boutique/pose.js';
+import { plainOf, POSE, wholly } from '../boutique/pose.js';
 import { Job, settle } from './work.js';
 import { consult } from './consult.js';
 import { PARTS, POLISH, LIDS, LIPS, LASH, SKIN, spot } from '../shared/look.js';
@@ -172,7 +172,7 @@ HOST.shops.beauty = { get ready() { return ready; }, face, crowd() { if (!you ||
   take(s) { resize(); me.position.copy(s.at); yaw = s.yaw; pitch = s.pitch; wantWalk = s.want; walked = s.walked; level = 0; you.arrive(s); lastP = null; then = performance.now(); scene.add(you.group); if (s.xr) { xr = s.xr; asked = true; me.rotation.set(0, s.turned, 0); cam.position.set(0, 0, 0); xr.addEventListener('end', leftVR); if (!hands.length) makeHands(); for (const H of hands) { H.gp.add(H.mesh); me.add(H.bones, H.c, H.gp, H.h); } } else place(); frame(then + 16); } };
 const mirrored_ = m => { m.camera.layers.enable(7); m.camera.layers.enable(11); return m; };
 async function open() { await HOST.opened; await HOST.need('beauty'); const [light, env] = await Promise.all([load(new URL('./assets/beauty.webp?v=33e6f4e97e', import.meta.url).href, lightmap), load(new URL('../toys/assets/env.webp', import.meta.url).href, t => { t.mapping = THREE.EquirectangularReflectionMapping; })]); if (HOST.front) await HOST.front; const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromEquirectangular(env).texture; scene.environmentIntensity = 13; const W = buildBeauty(scene, light); D = W.D; scene.add(CHAT.G); const sky = new THREE.Mesh(new THREE.SphereGeometry(170, 24, 16), HOST.sky()); sky.name = 'sky'; sky.renderOrder = -1; scene.add(sky); await HOST.scene('beauty', scene, W.all);
-  { glass = mirrored_(new Reflector(new THREE.PlaneGeometry(1, 1), { textureWidth: LITE ? 384 : 800, textureHeight: LITE ? 512 : 1060, color: '#c6c6c4', multisample: LITE ? 0 : 4 })); glass.rotation.y = Math.PI / 2; glass.camera.layers.enable(7); glass.camera.layers.enable(8); glass.visible = false; scene.add(glass); }
+  { glass = mirrored_(new Reflector(new THREE.PlaneGeometry(1, 1), { textureWidth: LITE ? 384 : 800, textureHeight: LITE ? 512 : 1060, color: '#c6c6c4', multisample: LITE ? 0 : 4 })); glass.rotation.y = Math.PI / 2; glass.camera.layers.enable(7); glass.camera.layers.enable(8); wholly(glass); glass.visible = false; scene.add(glass); }
   { const F = await HOST.closet.head(); for (const make of wigs(scene, F)) { D.wigs.push(make()); await new Promise(r => setTimeout(r, 8)); } }
   you = await become(HOST.person, { cam, scene: new THREE.Group(), lite: LITE, room: airy }); EYE = you.eye; HOST.scenes[HOST.now].scene.add(you.group); resize(); await HOST.ready(scene, cam); stay.beauty = true; ready = true; if (!PHONE) setTimeout(hire, 1500); }
 window.beautyTest = { get you() { return you; }, me, cam, scene, seats, get D() { return D; }, staff, get seat() { return seat; }, get studio() { return studio; }, get level() { return level; }, set level(v) { level = v; }, act, find, aim, begin, leave, dials, grab, sit, partAt, frame, keepOut, wig, hire, turn: (y, p = 0) => { yaw = y; pitch = p; place(); cam.updateMatrixWorld(true); }, get yaw() { return yaw; }, get open() { return ready; } };

@@ -352,3 +352,36 @@ The street's keyboard marks a pressed key with `dn`; `hit` belongs to rows in li
 
 ## Groups that talk by themselves (shared/gang.js)
 `TALK` holds the written scenes, `SAY` how each person answers when no AI can be reached. `beat()` runs them: quick while the thread is open, slow and nearly silent when it is not. `missed()` fills in what was said while you were away. When all scenes were heard the AI writes the next minute. `who()` decides who answers you; sometimes nobody does.
+
+## The smart house (home/smart.js, robot.js, bath.js, sky.js)
+- `makeSmart` (also `HOST.house`) holds the state `keep('house')`: `bot` and `brush` (bought), `clean` dust spots, `planted`, `week`, `plates`, `sky`, `later` (jobs asked for while the house was not loaded). `buy(k)` takes effect at once.
+- **Clothes:** every piece you own is in `HOST.closet.open()`; `o.at` says where it is: nothing = rail, `bag`, `boot`, `locker`, `basket`, `washer`, `dryer`, `iron`. `HOST.closet.list()` is what the phone's Home app shows. It is stored per person (`hung-woman` and so on).
+- **Robot (Tobi):** `SCRIPT` in robot.js, one generator a job; `N` and `E` are the ways through the house, stairs included. Flowers change with `week()`. It starts jobs itself when it sees plates, washing, dust or an old week in the beds.
+- **Ada** answers in the house (also to "Alexa"): `command(text)` does the work without an AI; other questions go to the AI as with everybody else.
+- **Remote** is the house key on the round menu: pages bulb, room, water, sky, scene, robot.
+- **Ceiling pictures:** `SKIES` in sky.js, a shader on the bedroom ceiling and walls, seen only in the dark.
+- **Mirrors:** wrap every `Reflector` in `wholly()` (boutique/pose.js), or you have no head in it while looking through your own eyes.
+- After changing walls or furniture in home/world.js bake again: `node tools/export.mjs OUT home`, `python3 tools/bake.py OUT OUT 760 map 7 home`, then `tools/pack.py` with `home` to `home/assets/home.webp` and `homeL homeB homeF` to `lamps.webp`.
+
+## The driver and your clothes (cars/valet.js)
+What you take off away from home goes into a bag in your hand (`closet.sack`). When one of your own cars stands within 13 m, its driver gets out, takes the bag, lays it in the boot and sits down again; `HOST.sent` then brings it to the bench in your house. The boot is `car.doors[3]` (`f.boot`), cut into the tail in `build()`; `doors[2]` is the lid in front. Football kit does not go into the bag: those clothes wait in the `locker`.
+
+## The robot company
+`PAGE.bots` in shared/web.js (tamarindrobotics.ng). It has no building, so no cab goes there.
+
+## Save and Continue (shared/save.js)
+The Save button in the ring calls `HOST.save()`: place, position, hour, clothes, city and car go to `tamarind-spot`. The character screen then shows Continue (`#carry`), which calls `HOST.resume()`.
+
+## Feet that step (shared/feet.js)
+`Feet.run` plants each foot in the world and moves it in short steps; it gives `walk(..., act)` its legs. Boxing and football both use it. `own` hands a foot over to be led by hand.
+
+## Boxing, how it moves (cars/fight.js)
+- `Fighter` is the trunk: twist, bend, sink, sway, dodges, jump, falling. You have one (`gym.me`), Ayo (`gym.man`) has one.
+- Gloves: tap straight, slide out hook, up uppercut, down body; from one glove over the other a combo (`COMBOS`, `MORE`). `#dodge` and `#jump` sit above. Keys: Q E (Shift, C, X), R T combos, F dodge, V jump, Space guard.
+- Rotimi (robot) holds pads; adults spar with Ayo, or do the dodge drill (`foe.start('slip')`). Children only do pads. `boxEye` is the side camera.
+- Kits: `kit: 2` in boutique/kit.js (`CORNERS`, `boxIds`), on the rail at the back. `boxKit(i)` changes behind a short black (`#dim`); nobody is ever seen undressed.
+
+## Football, feet on the ball (cars/footwork.js)
+- `HIT` is the moment the foot meets the ball, `LEG` its way there and through. `SKILLS`: step-overs, roulette, flick, drag back, elastico; while one lasts the ball follows the foot (`pitch.lead`), then `pitch.loose`.
+- `#skill`: tap roulette, slide left/right step-over, there and back elastico, up flick, down drag back. Key Z with A D C S Shift. Skills queue up as combos.
+- Drills `skill` and `aim` (rings in the goal) start through the coach (`pitch.train`). Anything said outside `tick` goes to `pitch.later`.
