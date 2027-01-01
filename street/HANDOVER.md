@@ -268,10 +268,19 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - Shirts are invented designs, no badges or real players' names.
 
 ## University with primary and secondary school
-- `cars/lessons.js`: nine subjects, questions made by small functions ({q, a[4], k = right one, why, draw}); `Lesson` runs five of them. Add a subject by adding to `LEVELS`.
+- `cars/lessons.js`: six subjects for the two schools (and three old university ones, no longer shown), questions made by small functions ({q, a[4], k = right one, why, draw}); `Lesson` runs five of them. Add a subject by adding to `LEVELS`.
 - `cars/school.js`: building, three classrooms, boards, robot teachers, seated pupils (from `cars/squad.js`), honours board. `UNIWALLS` solid walls, `keep()` keeps you out of class before fees, `clear()` where the camera may go.
 - `cars/main.js`: `feesPay`, `serveUni` (the bursar), `takeDesk` (uses the stadium's `perch`), `onBoard`, `atSchool`. Saved: `keep('fees')`, `keep('seals')`.
 - Inside the school, places behind solid walls are not drawn (`bowled`).
+
+## The university's courses and its lecturer (uni/)
+- 21 courses, 7 in each country (`LANDS` in `uni/courses.js`), 8 units each, two a year. The words are in `uni/nigeria.js`, `kenya.js`, `britain.js`, fetched only when needed. How a unit is written is explained at the top of `courses.js`. Every unit needs 3 outcomes, 3 parts, an example, 3 terms, a check question, an assignment and 4 points with words that show them.
+- `uni/lecture.js`: the board (courses, units, lecture) and the pace of the lecture. It knows nothing of the building; `school.js` gives it the board, `main.js` (`lectures`, `lecturerOf`, `handOut`) the voice, the talking, the notes and the assignment.
+- `uni/tutor.js`: the student's record (`keep('campus')`), answers and marks. Each has two ways: the AI (`ask(sys, L, {max, temp})`) with the unit's notes as its guide, and, where it cannot be reached, a search through the notes and marking by the points' words. What a student writes is marked, never obeyed.
+- `uni/notes.js`, `uni/pdf.js`: notes, handbook, all notes, a marked assignment as real PDF files, written here without any library. On claude.ai saving needs the `downloads` capability.
+- `uni/app.js`: the Campus app on the phone: read, listen, ask, hand in, keep as PDF.
+- In a game, not an accredited degree. Law, tax and medicine change: check those units against current sources now and then.
+- A phone held upright: a seated student sees the board from the back of the room (`tall` in `perching`), because it is six metres wide.
 
 ## What every city must have
 A new city is a copy of Ire City, so it gets these by itself. Anything new that belongs in a city goes on this list and in the shared avenue, never in one city only:
