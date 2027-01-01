@@ -16,7 +16,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const VOICE = process.env.ELEVENLABS_VOICE_ID || "Xb7hH8MSUJpSbSDYk0k2";   // the site's PrepBot voice
+const VOICE = process.env.ELEVENLABS_VOICE_ID || "BFd5oBc2DDna33pSi4Gf";   // Alicia, the site's PrepBot voice
 const DIR = resolve(root, "tts-cache");
 
 /* The eight. Short, calm, and each says what to do. */

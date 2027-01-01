@@ -86,10 +86,10 @@ for (const d of [OUT, TTS, KEPT, SFX]) fs.mkdirSync(d, { recursive: true });
 const log = (...a) => console.log(`[render ${FILM}]`, ...a);
 
 /* ── the voice: as server/routes/tts.js says a lesson line ─────────────────── */
-const ALICE = "Xb7hH8MSUJpSbSDYk0k2";
+const ALICIA = "BFd5oBc2DDna33pSi4Gf"; // she replaced Alice on 2026-12-31
 const MODEL = "eleven_multilingual_v2";
 const SETTINGS = { stability: 0.5, similarity_boost: 0.8, style: 0.12, use_speaker_boost: true, speed: 0.94 };
-let VOICE = arg("voice", ALICE);
+let VOICE = arg("voice", ALICIA);
 
 async function resolveVoice() {
   if (VOICE !== "dansum") return;
@@ -97,8 +97,8 @@ async function resolveVoice() {
   const { voices = [] } = r.ok ? await r.json() : {};
   const name = (v) => String(v.name || "").trim().toLowerCase();
   const hit = voices.find((v) => name(v) === "dansum") || voices.find((v) => name(v).includes("dansum"));
-  VOICE = hit ? hit.voice_id : ALICE;
-  log("voice dansum ->", hit ? VOICE : "not found, Alice");
+  VOICE = hit ? hit.voice_id : ALICIA;
+  log("voice dansum ->", hit ? VOICE : "not found, Alicia");
 }
 
 let paid = 0, reused = 0;

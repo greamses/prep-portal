@@ -26,8 +26,8 @@ on:
         options: [private, unlisted, public, "no"]
         default: private
       voice:
-        description: "ElevenLabs voice id, or dansum (Teacher Dansum's own). Default: Alice"
-        default: Xb7hH8MSUJpSbSDYk0k2
+        description: "ElevenLabs voice id, or dansum (Teacher Dansum's own). Default: Alicia"
+        default: BFd5oBc2DDna33pSi4Gf
 
 permissions:
   contents: write
