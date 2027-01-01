@@ -8,7 +8,7 @@ import { startWeb, webApp, storeApp, coApp, myApps, widget } from './web.js';
 import { CHANNELS, APPS, parse, go, Player } from './video.js';
 import { card, naira, PRICE, PRIZE, keep, onMoney, sound } from './hud.js';
 const $ = s => document.getElementById(s), el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s !== undefined) e.textContent = s; return e; }, pick = L => L[Math.random() * L.length | 0], WHERE = { boutique: 'on the Close', toys: 'at Kite & Drum', park: 'in the park', home: 'at Number 9', beauty: 'at the beauty house' };
-let HOST = null; const CITY = { lagos: 'Lagos', abuja: 'Abuja', kano: 'Kano', nairobi: 'Nairobi', london: 'London' }, here = () => HOST && HOST.away ? 'in ' + CITY[HOST.away] + ', where they flew to' : HOST && HOST.site ? 'at ' + SITES[HOST.site].name + ' in Ire City' : HOST && HOST.now === 'cars' ? HOST.far ? 'in Ire City' : 'on the road' : WHERE[HOST ? HOST.now : 'boutique'], money = () => card.free ? 'no limit' : naira(card.sum);
+let HOST = null; const CITY = { lagos: 'Lagos', abuja: 'Abuja', kano: 'Kano', nairobi: 'Nairobi', london: 'London' }, here = () => HOST && HOST.city && HOST.now === 'cars' ? 'in ' + CITY[HOST.city] + ', where they flew to' : HOST && HOST.site ? 'at ' + SITES[HOST.site].name + ' in Ire City' : HOST && HOST.now === 'cars' ? HOST.far ? 'in Ire City' : 'on the road' : WHERE[HOST ? HOST.now : 'boutique'], money = () => card.free ? 'no limit' : naira(card.sum);
 const earn = 'The basketball hoop and Sky Kite are free and pay every time. The races pay most: ' + naira(PRIZE.horse[0]) + ' for coming first.';
 // who is in the phone: how they greet, what they understand [words, answer], what you can tap to ask
 const WHO = {

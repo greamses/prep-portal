@@ -1,8 +1,9 @@
 // The companies of Ire City on your phone: their pages in the browser, their apps from the app store, what you have booked, and the word that comes when it is time.
 // One page for each company; the browser and the app show the same one. Paying and gates belong to the places themselves (HOST.desk).
+import { local } from './city.js';
 import { card, naira, keep, PRICE } from './hud.js';
 import { go } from './video.js';
-const el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s !== undefined) e.textContent = s; return e; }, btn = (c, s, f) => { const b = el('button', c, s); b.type = 'button'; if (f) b.onclick = f; return b; }, NS = 'http://www.w3.org/2000/svg';
+const el = (t, c, s) => { const e = document.createElement(t); if (c) e.className = c; if (s !== undefined) e.textContent = local(s); return e; }, btn = (c, s, f) => { const b = el('button', c, s); b.type = 'button'; if (f) b.onclick = f; return b; }, NS = 'http://www.w3.org/2000/svg';
 const icon = d => { const s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; }, clock = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 let HOST = null, open_ = () => {}; const LATE = 'The town is still loading. Try again in a moment.', desk = () => HOST.desk, poor = n => card.ice ? 'Your card is frozen. You can switch that off in the Bank app.' : 'That is ' + naira(n) + '. You have ' + naira(card.sum) + '.';
 // id, address, name, short name for its app, where the cab stops, colour, sign, one line, words people look for, and whether it has an app

@@ -1,4 +1,5 @@
 // What belongs to you all along the street: the play money on your card, how loud things are, and the picture that is drawn while a place gets ready.
+import { local } from './city.js';
 import * as THREE from 'three';
 const $ = s => document.getElementById(s), keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem('tamarind-' + k)); localStorage.setItem('tamarind-' + k, JSON.stringify(v)); } catch {} return null; }, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const naira = n => '\u20a6' + Math.round(n).toLocaleString('en');
@@ -8,7 +9,7 @@ const START = 250000; let sum = keep('card'); if (!Number.isFinite(sum) || sum <
 // nothing about money stands on the screen: the cash machine by the park gate shows it, and the bank writes to your phone when it moves
 const log = keep('log') || [], ears = []; export { keep }; export const onMoney = f => ears.push(f); const tell = (n, what, ok = true) => { if (ok) { log.push({ n, what, t: Date.now() }); while (log.length > 80) log.shift(); keep('log', log); } for (const f of ears) f(n, what, ok); };
 export const card = { get sum() { return free ? Infinity : sum; }, get free() { return free; }, log, can: n => !ice && (free || sum >= n), start: START, get ice() { return ice; }, freeze(on) { ice = on ? 1 : 0; keep('ice', ice); },
-  pay(n, what = 'Tamarind Close') { if (ice && n > 0) { tell(-n, what, false); return false; } if (!free) { if (sum < n) { tell(-n, what, false); return false; } sum -= n; keep('card', sum); } if (n > 0) tell(-n, what); return true; },
+  pay(n, what = 'Tamarind Close') { what = local(what); if (ice && n > 0) { tell(-n, what, false); return false; } if (!free) { if (sum < n) { tell(-n, what, false); return false; } sum -= n; keep('card', sum); } if (n > 0) tell(-n, what); return true; },
   win(n, what = 'Tamarind Park') { if (!(n > 0)) return; if (!free) { sum += n; keep('card', sum); } tell(n, what); } };
 // savings grow by one in a hundred each day
 export const savings = { now() { const s = keep('save') || { n: 0, t: Date.now() }, d = Math.max(0, (Date.now() - s.t) / 864e5); return { n: s.n * 1.01 ** d, t: Date.now() }; }, put(n) { if (free || !card.can(n) || !card.pay(n, 'Into savings')) return false; keep('save', { n: savings.now().n + n, t: Date.now() }); return true; }, take(n) { const s = savings.now(), q = Math.floor(Math.min(s.n, n)); if (q < 1) return 0; keep('save', { n: Math.max(0, s.n - q), t: Date.now() }); card.win(q, 'From savings'); return q; } };

@@ -246,3 +246,9 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - `shared/hair.js`: a phone gets the light hair; every hair geometry carries `userData.thin`, a thinned index for the shadow pass (`shared/shadow.js`).
 - `shared/film.js`: phones get the plain finish (no second scene pass, MSAA 2). `shared/host.js`: sharpness 1.5 down to .8, reacts at 27 ms; shop interiors only within 70 m on a phone (150 m elsewhere).
 - `toys/you/you.js` `camera()`: when there is no room behind you the view swings round or rises (`SWING`) and turns to keep you in the picture; with no room at all it uses your own eyes. It never enters the head.
+
+## Cities are copies of Ire City (latest)
+- `shared/city.js`: `CITY`, `local(text)` (writes "Ire City" as the city you are in; use `Ire\u00a0City` where home is really meant), `onCity`, `arrive`, `LOOKS` (colours per city), `paintWorld`. Every canvas sign that carries the name is painted again on arrival (`board()` in cars/room.js).
+- `cars/main.js settleIn(T)`: the whole avenue, cabs, shops and clubs stay; towers (`east.skyline(key)`), trees (`east.woods.dress`), ground colour and names change. Your own cars, the close and the park stay at home.
+- Landmarks (`cars/towns.js`) stand in their own district at `SIGHT` (cars/route.js), cab stop and map pin `sight`, only when away.
+- `STADIUM` and its lay-by `STADR` are laid already; the stop is switched off in `stopsFor` until the stadium is built.

@@ -2,7 +2,7 @@
 // Places are measured from the middle of the park, x to the right and z down the page.
 import { SITES, FRONTLINE } from '../shared/sites.js';
 import { WAYS, HWY, CIRCLE, ROAD, RAMP, LAKE, HILL, SHOW, TUBE } from '../cars/route.js';
-import { TOWERS, FARWOOD } from '../cars/far.js';
+import { onCity } from './city.js'; import { TOWERS, FARWOOD } from '../cars/far.js';
 import { HOUSES, WOOD } from '../park/beyond.js';
 import { ROUND, WHEEL, DODGE, STAND, POND, GAME, RACE, POOL, BAR, CASTLE, CHESS, TRACK } from '../park/world.js';
 import { K } from '../park/course.js';
@@ -27,7 +27,7 @@ const X0 = S.x + AIR.x, Z0 = S.z + AIR.z, FIXED = {
   field: made(p => { p.roundRect(X0 - 690, Z0 - 262, 1380, 260, 30); }), run: made(p => { poly(p, box(X0 - 650, X0 + 650, Z0 - 241, Z0 - 193)); }), taxi: made(p => { poly(p, box(X0 - 634, X0 + 634, Z0 - 139, Z0 - 121)); for (const q of [-621, 621]) poly(p, box(X0 + q - 13, X0 + q + 13, Z0 - 196, Z0 - 121)); poly(p, box(X0 - 150, X0 + 150, Z0 - 108, Z0 - 20)); poly(p, box(X0 - 12, X0 + 12, Z0 - 125, Z0 - 100)); }), dash: made(p => { p.moveTo(X0 - 600, Z0 - 217); p.lineTo(X0 + 600, Z0 - 217); }),
   shops: made(p => { for (const k in FOOT) poly(p, FOOT[k]); }) };
 // what is only known once it has been built: woods, houses and towers
-const late = {}; const grown = () => { const n = WOOD.length + FARWOOD.length + HOUSES.length + TOWERS.length; if (n === late.n) return; late.n = n; const seen = new Set(), g = 21; late.wood = made(p => { for (const L of [WOOD, FARWOOD]) for (const t of L) { const i = Math.floor(t[0] / g), j = Math.floor(t[1] / g), k = i * 8192 + j; if (seen.has(k)) continue; seen.add(k); disc(p, (i + .5 + .22 * Math.sin(i * 7 + j * 3)) * g, (j + .5 + .22 * Math.cos(i * 5 + j * 11)) * g, 20 + 3 * Math.sin(i * 3 + j * 5)); } });
+const late = {}; onCity(() => { late.n = -1; }); const grown = () => { const n = WOOD.length + FARWOOD.length + HOUSES.length + TOWERS.length; if (n === late.n) return; late.n = n; const seen = new Set(), g = 21; late.wood = made(p => { for (const L of [WOOD, FARWOOD]) for (const t of L) { const i = Math.floor(t[0] / g), j = Math.floor(t[1] / g), k = i * 8192 + j; if (seen.has(k)) continue; seen.add(k); disc(p, (i + .5 + .22 * Math.sin(i * 7 + j * 3)) * g, (j + .5 + .22 * Math.cos(i * 5 + j * 11)) * g, 20 + 3 * Math.sin(i * 3 + j * 5)); } });
   const put = (p, [a, b, w, d, t = 0]) => { const c = Math.cos(t), s = Math.sin(t); poly(p, [[-w, -d], [w, -d], [w, d], [-w, d]].map(([u, v]) => [a + u * c + v * s, b - u * s + v * c])); }; late.near = made(p => HOUSES.forEach(h => put(p, h))); late.far = made(p => TOWERS.forEach(h => put(p, h))); };
 // o: the place in the middle of the picture, how many dots a metre is, how far the picture is turned, and the line to follow
 export function atlas(c, W, H, { x, z, k, turn = 0, cx = W / 2, cy = H / 2, line = null, foot = null }) { grown(); const R = Math.hypot(W, H) / k, sees = q => q.b > x - R && q.a < x + R && q.d > z - R && q.c < z + R, by = x > 5000, fill = (p, f, s, w = 1) => { c.fillStyle = f; c.fill(p); if (s) { c.strokeStyle = s; c.lineWidth = w / k; c.stroke(p); } };

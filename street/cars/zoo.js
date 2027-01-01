@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Kit, at, box, ball, cyl, lathe, rod, wire, SKY, clamp, lerp, smooth } from '../park/things.js';
 import { SHOW } from './route.js';
-import { LITE } from '../shared/matter.js';
+import { LITE } from '../shared/matter.js'; import { PHONE } from '../shared/power.js'; const EASY = LITE || PHONE;
 import { outdoor, glazing, quad, board, dress } from './room.js';
 import { breed, Beast } from './beasts.js';
 export const ZOO = { x: 360, z: -20, w: 44, d: 98, gate: 2.3, till: [5.35, 1.0] };
@@ -125,7 +125,7 @@ export function buildZoo(rest, warn = () => {}) {
   Zo.held = {}; for (const [k, q] of [['leaf', leaves(4)], ['melon', (() => { const q = new Kit(); melon(q, 1, at(0, .02, .02)); return q; })()]]) { const m = Zo.held[k] = new THREE.Mesh(q.geo(), outdoor('zoohand' + k, { at: V(), moving: true })); m.visible = false; m.frustumCulled = false; }
   let started = 0, inner = null; const start = async () => { started = 1; inner = new THREE.Group(); rocks(inner, o); await rest(); const it = grass(inner, o); while (!it.next().done) await rest(); G.add(inner); for (const [n, home, x, z, s, size] of WHO) { const D = await breed(n, rest), B = new Beast(n, D, s, size); const l = new Life(B, n, home, x, z, s); l.step(.02, null, [], null); G.add(B.group); Zo.L.push(l); await rest(); } Zo.full = true; };
   // P: you, from the gate; hand: where your hand is. Gives back a word when something happens
-  Zo.tick = (dt, P, hand) => { const d = hyp(P.x, P.z - 40), said = []; if (!started && d < 640) start().catch(e => warn(e)); if (inner) inner.visible = d < 260; for (const l of Zo.L) l.B.group.visible = d < 230;
+  Zo.tick = (dt, P, hand) => { const d = hyp(P.x, P.z - 40), said = []; if (!started && d < 640) start().catch(e => warn(e)); const in_ = P.z > -7 && d < 170; if (inner) inner.visible = d < (EASY ? 130 : 260); /* behind its wall a phone need not draw the animals: only the tall ones look over it */ for (const l of Zo.L) l.B.group.visible = EASY ? hyp(l.B.x - P.x, l.B.z - P.z) < (in_ ? 85 : 48) : d < 230;
     const open = Math.abs(P.x) < 3.4 && Math.abs(P.z) < 3.6 && (Zo.pass || P.z > 0) ? 1 : 0, was = Zo.k; Zo.k = clamp(Zo.k + (open ? dt : -dt) / 1.5); if (open && !was) said.push('gate'); if (Zo.k !== was) { const a = Zo.k * Zo.k * (3 - 2 * Zo.k) * 1.7; Zo.leaf[0].rotation.y = -a; Zo.leaf[1].rotation.y = a; }
     const f = Zo.food && FOODS[Zo.food]; let guest = null, wait = null; if (f) { const L = f.who === 'giraffe' ? LAND.sav : LAND.ele, side = P.x < L[0] ? [L[0], P.z] : P.x > L[1] ? [L[1], P.z] : P.z < L[2] ? [P.x, L[2]] : [P.x, L[3]], q = hyp(P.x - side[0], P.z - side[1]); if (q < 2.6 && side[1] > L[2] - .1 && side[1] < L[3] + .1) { let b = 1e9; for (const l of Zo.L) if (l.name === f.who) { const e = hyp(l.B.x - P.x, l.B.z - P.z) - (l === Zo.guest ? 6 : 0); if (e < b) { b = e; guest = l; } } if (guest) { const back = f.who === 'giraffe' ? 2.02 * guest.B.size : 3.25 * guest.B.size, nx = Math.sign(P.x - side[0]) || 0, nz = nx ? 0 : Math.sign(P.z - side[1]); wait = { x: side[0] - (nx || 0) * back, z: side[1] - nz * back, a: Math.atan2(nx, nz) }; if (!nx) wait.x = side[0]; } } } Zo.guest = guest;
     if (d < 170) for (const l of Zo.L) { const e = hyp(l.B.x - P.x, l.B.z - P.z); if (e > 95) continue; l.step(dt, P, Zo.L, l === guest ? wait : null); l.B.shade.visible = e < (LITE ? 30 : 60); }
