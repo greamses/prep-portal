@@ -12,7 +12,8 @@ vec3 posed0(vec3 p,vec3 v,float o){
   if(o>0.&&uMouth.y>.001&&w<=0.&&p.z>.02*uMouth.z&&p.y<uMouth.x+.01*uMouth.z&&p.y>uMouth.x-.05*uMouth.z){ // speaking: the jaw drops, the lips part along their own line
     vec3 m=vec3(abs(p.x),uMouth.x-p.y,p.z)/uMouth.z; float c=smoothstep(.0125,.019,m.x), d=smoothstep(-.0002,mix(.0004,.02,c),m.y)*(1.-smoothstep(.024,.044,m.y))*(1.-smoothstep(.012,.034,m.x)), up=smoothstep(.0002,-.0004,m.y)*(1.-smoothstep(.003,.0075,-m.y))*(1.-smoothstep(.006,.016,m.x));
     v.y+=uMouth.z*uMouth.y*(up*.0014-d*.0078); v.z-=uMouth.z*uMouth.y*d*.0016; v.x*=1.-.12*uMouth.w*uMouth.y*(d+up)*(1.-c); }
-  if(w>.9&&p.y<uFist.y){ // fingers close round whatever is carried
+  float gl=p.x<0.?uCurl.y:uCurl.x; if(w>.9&&gl>1.2&&uWrist.y>0.){ if(o>0.&&p.y<uWrist.y+.012){ vec3 W=vec3(p.x<0.?-uWrist.x:uWrist.x,uWrist.y,uWrist.z); v=mix(v,W+(v-W)*.3,min(1.,(gl-1.2)*2.)); } } // inside a boxing glove
+  else if(w>.9&&p.y<uFist.y){ // fingers close round whatever is carried
     float s=p.x<0.?-1.:1.,k=s>0.?uCurl.x:uCurl.y; if(k>.01){ if(uWrist.y>0.){ float sq=1.-.4*min(1.,3.*k)*min(1.,(uFist.y-p.y)/uFist.w); v.z=o>0.?uWrist.z+(v.z-uWrist.z)*sq:v.z; } /* and they come together */ float d=uFist.y-p.y,t=3.2*k,r=uFist.w/t,a=d/uFist.w*t,e=r+(p.x*s-uFist.x); vec2 c=vec2(uFist.x-r+e*cos(a),uFist.y-e*sin(a)); if(o>0.) v=vec3(c.x*s,c.y,v.z); else { float n=v.x*s,m=v.y; v=vec3((n*cos(a)+m*sin(a))*s,m*cos(a)-n*sin(a),v.z); } } }
   if(w>0.&&p.y<uEl.x&&uWrist.y>0.){ // the forearm turns over from elbow to wrist, and the hand bends at the wrist
     float s=p.x<0.?-1.:1.; vec4 H=s>0.?uWrL:uWrR; float len=length(H.xyz); if(len+abs(H.w)>.002){ vec3 W=o>0.?vec3(uWrist.x*s,uWrist.y,uWrist.z):vec3(0.);

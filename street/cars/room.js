@@ -44,12 +44,12 @@ float foot(vec2 p){ float k=1.; vec2 q; ${T.filter(q => q[1] < .3 && q[6] !== '#
 vec3 lightAt(vec3 p,vec3 N){ vec3 E=${v3(o.fill || [.3, .29, .27])}*(.72+.28*N.y)+${v3(o.lift || [.16, .14, .11])}*max(0.,-N.y); ${o.open.map(([q, u, v, k]) => `E+=${v3(k)}*glowOf(p,N,${v3(q)},${v3(u)},${v3(v)});`).join('\n')} return E; }
 vec3 look(vec3 o,vec3 d){ o=clamp(o,B0+.01,B1-.01); vec3 t3=(mix(B0,B1,step(0.,d))-o)/d; float t=min(min(t3.x,t3.y),t3.z); vec4 h=thing(o+d*.02,d); if(h.w<t) return h.rgb*(.55+.35*smoothstep(0.,2.5,o.y+d.y*h.w)); vec3 q=o+d*t; if(t3.y<=t) return d.y>0.?lampAt(q.xz):${hex(o.ground || '#b9b2a4')}*.75; return wallAt(q,d,t3.x<=t?(d.x<0.?0:1):(d.z<0.?2:3)); }
 `;
-  const body = `{ vec3 p=vP, N=normalize(vNn), e=normalize(p-(cameraPosition-uAt)); if(!gl_FrontFacing) N=-N; float px=max(length(dFdx(p)),length(dFdy(p))), rough=vK.x, metal=clamp(vK.y,0.,1.), k=vK.z; vec3 c;
+  const body = `{ vec3 p=${o.moving ? 'vWp-uAt' : 'vP'}, N=normalize(${o.moving ? 'vWn' : 'vNn'}), e=normalize(p-(cameraPosition-uAt)); if(!gl_FrontFacing) N=-N; float px=max(length(dFdx(p)),length(dFdy(p))), rough=vK.x, metal=clamp(vK.y,0.,1.), k=vK.z; vec3 c;
  if(k>4.5&&k<5.5) c=lampAt(p.xz); else { vec3 A=stuff(k,diffuseColor.rgb,p,N,px,rough); vec3 E=lightAt(p,N); if(N.y>.7&&p.y<.05) E*=foot(p.xz); else E*=mix(.62,1.,smoothstep(0.,.55,p.y)); float s=max(0.,dot(N,SUN)); if(s>0.){ float i=sunIn(p+N*.01); if(i>0.) E+=vec3(5.4,4.9,4.1)*s*i*hid(p+N*.02); }
  vec3 r=reflect(e,N), MIR=vec3(-1.); ${o.more || ''}
  float fr=pow(1.-clamp(-dot(e,N),0.,1.),5.), sm=1.-rough; vec3 F=mix(vec3(.04+.96*fr*sm*sm),A+(1.-A)*fr,metal); c=A*(1.-metal)*E; if(rough<.55){ vec3 m=MIR.x<0.?look(p+N*.01,r):MIR; c+=F*mix(m,E,smoothstep(.1,.55,rough)); } else c+=F*E*(metal>.5?1.:.5); c+=diffuseColor.rgb*vK.w; }
  diffuseColor.rgb=c*uDay; }`;
-  return wrap('in' + key, front, body, { userData: { at }, side: o.two ? THREE.DoubleSide : THREE.FrontSide, ...(o.extra || {}) }, o.uni); }
+  return wrap('in' + key + (o.moving ? 'moves' : ''), front, body, { userData: { at }, side: o.two ? THREE.DoubleSide : THREE.FrontSide, ...(o.extra || {}) }, o.uni); }
 /* Outside. o.boxes and o.tubes [x, z, r, height] throw the shadows */
 export function outdoor(key, o) { const front = `const vec3 SUN=${S};
 float clearSun(vec3 p){ ${(o.boxes || []).map(q => `if(boxHit(p,SUN,${v3(q.slice(0, 3))},${v3(q.slice(3, 6))})>.02) return 0.;`).join('\n')} ${(o.tubes || []).map(q => `if(tubeHit(p,SUN,vec4(${n(q[0])},${n(q[1])},${n(q[2])},0.),${n(q[3])})>0.) return 0.;`).join('\n')} return 1.; }

@@ -134,6 +134,15 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - Drills start by themselves: cross the yellow line with the ball (cones), stand in the yellow circle (passing). Bests are kept in `keep('ball')`, the day's session in `keep('foot')`.
 - Body: `RUN` and `KICK` in boutique/pose.js. Running blends in above 2.55 m/s, so walking is as before.
 
+## Boxing hall (cars/boxing.js)
+- `GYM` is where it stands; `buildGym` makes the building, the bags, the ring and Rotimi. The road past it is `GYMR`, the stop is `LOTS.box`.
+- Everything that moves (gloves, bags, ropes, pads) uses `indoor(..., { moving: true })`, so it gets the light of the hall, not of the street.
+- `flight()` is the way a fist travels (straight, hook, upper); `A.punch` starts one, `land` and `strike` decide what it meets. Your arms come from `A.hold` (before the body is posed) and the gloves from `A.follow` (after it). A curl of 2 folds the hand away inside the glove (boutique/pose.js).
+- Bags are pendulums (`swing`), the speed bag bounces off its board (`beat`). `foe` is Rotimi: `foe.start('pads' | 'spar', child)`. Children only do pads. Leaning on the ropes for a moment ends a bout, so nobody is locked in.
+- In a headset your own hands throw the punches (`A.mine`); both fists by the face is the guard. Not yet tried on a real one.
+- Buttons `#fistl`, `#fistr`: tap, slide sideways (hook), slide up (uppercut), hold (guard). Keys: Q, E, with Shift or C; Space guards.
+- Kept: `box` (the day of the pass), `boxing` (best pads, wins, power, speed bag).
+
 ## National kits (boutique/kit.js, cars/kitroom.js)
 - `NATIONS` holds twelve countries: colours, pattern, flag. The designs are our own; no real crest or maker's mark. Add a line there and a place in `BAYS` for another country.
 - `kitMat(part, i)` paints the cloth: one picture round the body (front in the middle, back at both ends), sleeves below it. `KIT.no` is the number on the back. `kitCuts` are the patterns: shirt, shorts, socks (`snug` on the leg) and boots with studs.
