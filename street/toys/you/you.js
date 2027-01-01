@@ -1,6 +1,6 @@
 // You, on this street: a whole dressed person, seen through your own eyes or from outside. Every building uses this file.
 import * as THREE from 'three';
-import { POSE, bendy, walk, legTo, handAt, beat } from '../../boutique/pose.js';
+import { POSE, STANCE, bendy, walk, legTo, handAt, beat } from '../../boutique/pose.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, round = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /* ---------- who ---------- */
@@ -55,7 +55,7 @@ export async function become(who, { cam, scene, lite, room }) {
     out_(q) { return group.localToWorld(q.clone()); }, in_(q) { return group.worldToLocal(q.clone()); },
     stand(P) { bendy(group); /* whatever you have just put on moves with you */ const k = you.out ? 0 : .115; group.position.set(P.x + Math.sin(you.fy) * k, p.sole + (you.deep || 0), P.z + Math.cos(you.fy) * k); group.rotation.y = you.fy + Math.PI; group.updateMatrixWorld(true); },
     // reach: where the left and the right hand are, in your own space, or null; curl: how far each hand is closed
-    stride(P, dt, reach, curl, pitch) { group.userData.sits = false; const l = last || P, dx = P.x - l.x, dz = P.z - l.z, jump = Math.hypot(dx, dz) > .5, f = jump ? 0 : -dx * Math.sin(you.fy) - dz * Math.cos(you.fy), s = jump ? 0 : dx * Math.cos(you.fy) - dz * Math.sin(you.fy); last = { x: P.x, z: P.z };
+    stride(P, dt, reach, curl, pitch) { group.userData.sits = false; const l = last || P, dx = P.x - l.x, dz = P.z - l.z, jump = Math.hypot(dx, dz) > .5, f = jump ? 0 : -dx * Math.sin(you.fy) - dz * Math.cos(you.fy), s = jump ? 0 : dx * Math.cos(you.fy) - dz * Math.sin(you.fy), W_ = last && last.fy !== undefined && !jump && you.out ? round(you.fy - last.fy) / dt : 0; last = { x: P.x, z: P.z, fy: you.fy }; if (p.legged) POSE.uSplit.value = p.legged(); STANCE.turn = Math.abs(W_) > 9 ? 0 : W_;
       const sp = you.out ? you.v : 0, k = 1 - Math.exp(-dt * 6); M.x += (clamp((sp - M.v) / dt * .012 + sp * .018, -.05, .08) - M.x) * k; M.z += (clamp((you.out ? you.w : 0) * sp * .035, -.09, .09) - M.z) * k; M.v = sp; group.rotation.set(M.x, you.fy + Math.PI, M.z); // leaning into a start and into a bend
       const c = POSE.uCurl.value; for (const i of [0, 1]) c.setComponent(i, lerp(c.getComponent(i), curl[i], 1 - Math.exp(-dt * 9))); wink -= dt; if (wink < 0) wink = 2 + Math.random() * 3.5; POSE.uLid.value = wink < .16 ? Math.sin(wink / .16 * Math.PI) : 0; POSE.uHead.value.z = clamp(-pitch * .7, -.4, .5) * (you.out ? .4 : 1);
       group.position.y = p.sole + (you.deep || 0) - walk(B, dt, f, s, reach); group.updateMatrixWorld(true); },

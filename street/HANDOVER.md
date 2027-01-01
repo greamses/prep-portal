@@ -210,3 +210,11 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - `tenFeet` runs before the body moves and `tenStand` after it: the second sets the speed again, because the ordinary walk is too slow to start for tennis.
 - Kept: `court` (the day of the pass), `tennis` (best rally, matches won). Pass 3,000, win 6,000 play money.
 - Not there yet: spectators, doubles, playing from the far side. Headset play has not been tried on a real one.
+
+## How the body moves (boutique/pose.js)
+- `walk()` bends every person. Curves: GAIT (walk, by man/woman/child), ARMS (shoulder and elbow while walking), RUN (from about 2.1 m/s; elbows near a right angle, both feet off the ground between steps).
+- Sideways is its own step (`beside`): the leading leg reaches, the other closes up. It fades in as the movement turns sideways (`SN.lat`).
+- `STANCE = { k, wide, step, turn }` is how the player stands: sink into the knees, feet apart, left (1) or right (-1) foot ahead, turning on the spot. Tennis and boxing set it each frame (cars/tennis.js `footing`, cars/main.js) and it must go back to 0 afterwards. `STANCE.drop` is how far the hips sank: hands that hold something in the world add it back.
+- `uSplit`: how wide the cloth between the legs is shared. .03 for skirts and long coats, .005 for trousers and bare legs (`HOST.person.legged()`).
+- `another()` gives somebody else joints of their own. ANY memory added to `S`, `SN`, `STANCE` or `KICK` must be swapped there too: when it was not, people standing near slowed the player's run to a walk.
+- In cars/pitch.js the kick clock (`A.kick.t`) must be set after `...s`: the shot carries a flight time with the same name.
