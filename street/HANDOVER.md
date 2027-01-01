@@ -239,3 +239,10 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - `uSplit`: how wide the cloth between the legs is shared. .03 for skirts and long coats, .005 for trousers and bare legs (`HOST.person.legged()`).
 - `another()` gives somebody else joints of their own. ANY memory added to `S`, `SN`, `STANCE` or `KICK` must be swapped there too: when it was not, people standing near slowed the player's run to a walk.
 - In cars/pitch.js the kick clock (`A.kick.t`) must be set after `...s`: the shot carries a flight time with the same name.
+
+
+## Speed on phones, and the outside view (latest)
+- Passengers of the aircraft (`air.cabin.G`) are drawn only within 72 m of the airport; seated ones only from the covered way or on board.
+- `shared/hair.js`: a phone gets the light hair; every hair geometry carries `userData.thin`, a thinned index for the shadow pass (`shared/shadow.js`).
+- `shared/film.js`: phones get the plain finish (no second scene pass, MSAA 2). `shared/host.js`: sharpness 1.5 down to .8, reacts at 27 ms; shop interiors only within 70 m on a phone (150 m elsewhere).
+- `toys/you/you.js` `camera()`: when there is no room behind you the view swings round or rises (`SWING`) and turns to keep you in the picture; with no room at all it uses your own eyes. It never enters the head.
