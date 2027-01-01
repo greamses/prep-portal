@@ -201,3 +201,12 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - Paying and gates go through `HOST.desk` (cars/main.js): flights (`trip`, `fly`, `cancel`), day passes (`fee`, `pass`, `enter`), cars (`cars`, `buy`). Park rides bought ahead are in `rides`, a kept chair at the Beauty House in `chair`, fetched apps in `apps` (localStorage, all `tamarind-`).
 - A ticket survives closing the street; one bought in another city is paid back, because you wake up at home.
 - `notify(id, title, text)` shows the notice from above; `beat()` says when a flight boards or a chair is ready.
+
+## Tennis club (cars/tennis.js, cars/rally.js, cars/racket.js)
+
+- "Ire City Tennis Club", Court Lane, off the avenue at x 230 (`TENNIS` in `rally.js`). Grass court, clay court (two robots rally there), clubhouse with four rackets to choose from, stand, scoreboard, an umpire robot who calls the score, and a rover that picks up balls. Ireti (a person, at the hatch) sells the day pass; Wale (robot) is your partner.
+- `rally.js` is only numbers: the court, the net, how a ball flies, spins, bounces and hits the net (`TBall`), which stroke lands a ball at a chosen spot (`stroke`), in or out, and the score. `racket.js` is the racket and the strokes of the arm. `tennis.js` draws the place and holds the game (`A`). `main.js` has the player's side: `tenFeet`, `tenStand`, `tenEye`, `tenPress`, `tenLet`, `atTennis`.
+- One button (`#ten`, Space on a keyboard). First press starts a friendly rally; ask Wale for a match (first to three games, children two). Hold as the ball comes, let go at the white mark; slide sideways to aim, up for a lob, down for a drop shot. Serving: hold throws the ball up, let go at the mark; a badly timed serve often goes long. The feet go to the ball by themselves unless the stick is pushed. In a headset the racket is in the right hand and the left hand throws the ball.
+- `tenFeet` runs before the body moves and `tenStand` after it: the second sets the speed again, because the ordinary walk is too slow to start for tennis.
+- Kept: `court` (the day of the pass), `tennis` (best rally, matches won). Pass 3,000, win 6,000 play money.
+- Not there yet: spectators, doubles, playing from the far side. Headset play has not been tried on a real one.

@@ -38,6 +38,7 @@ export const hissing = on((t, g) => { hiss(900, .5, t, 1.6, .3 * g); throat(t, 1
 export const thump = on((t, g) => { tone(150, t, .11, .55 * g, 'sine', 62, .002); hiss(900, .8, t, .045, .28 * g); hiss(240, .7, t, .09, .3 * g); });
 export const post = on((t, g) => { for (const [f, d, v] of [[412, 1.1, .13], [923, .8, .08], [1544, .5, .05], [2310, .3, .03]]) tone(f, t, d, v * g, 'sine', 0, .002); hiss(1500, .8, t, .04, .3 * g); });
 export const netting = on((t, g) => { hiss(2600, .6, t, .3, .16 * g); hiss(1100, .6, t + .03, .24, .14 * g); });
+export const pock = on((t, g) => { tone(520, t, .07, .34 * g, 'sine', 330, .001); tone(1180, t, .035, .12 * g, 'triangle', 800, .001); hiss(1900, 1.1, t, .03, .3 * g); hiss(420, .9, t, .06, .22 * g); }); // strings on felt
 export const whistle = on((t, n = 1) => { for (let i = 0; i < n; i++) for (let j = 0; j < 9; j++) { tone(2650 + 90 * (j % 2), t + i * .42 + j * .034, .036, .07, 'triangle', 0, .004); hiss(2700, 5, t + i * .42 + j * .034, .04, .05); } });
 export const munch = on((t, g) => { for (let i = 0; i < 6; i++) { hiss(1800 + 900 * Math.random(), .9, t + i * .34, .11, .2 * g); hiss(500, .8, t + i * .34 + .05, .08, .16 * g); } });
 export const coins = on(t => { [1320, 1760, 2210].forEach((f, i) => tone(f, t + i * .07, .2, .05)); });
