@@ -3,7 +3,7 @@
 import { finish } from '../shared/look.js';
 import { kitCuts } from './kit.js';
 import * as THREE from 'three';
-import { figureMesh, skinOf, crownOf, roundOf, ringOf, snug } from './body.js';
+import { figureMesh, skinOf, crownOf, roundOf, ringOf, snug, footPoints } from './body.js';
 import { extras, standFor } from './extras.js';
 import { BUILDS } from './builds.js';
 import { ITEMS, SIZES, CHART, CHART_K, SIZES_K, SHOE_SIZES, BODIES, FINISH, byId, isSmall, partOf } from './catalog.js';
@@ -564,7 +564,7 @@ function shoe(G, { B, M, D, heel }, e, k) {
   }
 }
 
-Object.assign(CUTS, extras({ add, grid, tube, flat, brass, shellAt, foot, shoe, lerp, smooth, clamp, TAU, skinOf, crownOf, roundOf, ringOf, LITE }), kitCuts({ add, grid, shell, sleeves, shellAt, trousers, cord, snug, foot, footShape, flat, neck, relief, insideDark, lerp }));
+Object.assign(CUTS, extras({ add, grid, tube, flat, brass, shellAt, foot, shoe, lerp, smooth, clamp, TAU, skinOf, crownOf, roundOf, ringOf, LITE }), kitCuts({ add, grid, shell, sleeves, shellAt, trousers, cord, snug, foot, footShape, flat, neck, relief, insideDark, lerp, points: footPoints, LITE }));
 
 /* ---------- putting an item on a body ---------- */
 export const HEEL = { stiletto: .1, strappy: .1, pump: .07, boot: .035, sandal: .05 }, SOLE = { sneaker: .026, hightop: .026, sandal: .008, loafer: .011, pump: .005, stiletto: .004, strappy: .006, boot: .01, cleat: .021 };
@@ -642,7 +642,7 @@ export class Mannequin {
   render(coming) { // coming: the slot being put on right now, so what lies under it still shows
     const old = this.group.children.slice(); old.forEach(o => { o.userData.live && o.userData.live.dispose(); o.traverse(q => q.geometry && !q.userData.keep && q.geometry.dispose()); }); this.group.clear();
     const w = this.wear, cut = w.shoes && byId[w.shoes.id].cut, heel = HEEL[cut] || 0, sole = SOLE[cut] || 0;
-    const full = Object.values(w).reduce((s, e) => Math.max(s, { aline: .075, gown: .05, pleat: .035, wrap: .035, mini: .02, trench: .03 }[byId[e.id].cut] || 0), 0), B = this.B = makeBody(this.m, full); B.spread = full; B.shod = !!w.shoes; if (cut && !['boot', 'sneaker', 'hightop', 'cleat'].includes(cut)) B.shoe = { cut, F: footShape(heel, cut === 'stiletto'), closed: cut === 'stiletto' ? 'point' : /pump|loafer/.test(cut) };
+    const full = Object.values(w).reduce((s, e) => Math.max(s, { aline: .075, gown: .05, pleat: .035, wrap: .035, mini: .02, trench: .03 }[byId[e.id].cut] || 0), 0), B = this.B = makeBody(this.m, full); B.spread = full; B.shod = !!w.shoes; B.cleat = cut === 'cleat'; if (cut && !['boot', 'sneaker', 'hightop', 'cleat'].includes(cut)) B.shoe = { cut, F: footShape(heel, cut === 'stiletto'), closed: cut === 'stiletto' ? 'point' : /pump|loafer/.test(cut) };
     const out = w.top && byId[w.top.id].kit || B.man && !w.belt; // his shirt hangs over his trousers, unless he wears a belt
     const cloth = p => { let k = 0; for (const s of ['top', 'dress', 'outer']) if (made[s] && made[s].userData.cover.some(f => f(p[0], p[1], p[2], .004))) k = Math.max(k, s === 'outer' ? .03 : .0125); return k; }; cloth.key = ['top', 'dress', 'outer'].map(s => w[s] ? w[s].id + w[s].size : '').join();
     const made = {}; for (const slot of Object.keys(w).sort((a, b) => /neck|wrist/.test(a) - /neck|wrist/.test(b))) { const e = w[slot]; made[slot] = buildGarment(byId[e.id], e.ci, e.size, B, { heel: slot === 'shoes' ? heel : heel + sole, tucked: slot === 'top' && !!w.bottom && !out, over: slot === 'top' && !!w.bottom && out, layer: w.outer && slot !== 'neck' ? .024 : 0, cloth: slot === 'neck' ? Object.assign(cloth, { front: frontOf(B, ['top', 'dress', 'outer'].map(s => made[s]).filter(Boolean)) }) : slot === 'wrist' ? sleeveOf(['top', 'outer', 'dress'].map(s => made[s]).filter(Boolean)) : null }); made[slot].userData.pick = { ...e, slot, who: this }; }

@@ -131,6 +131,8 @@ export function crownOf(B, z) {
   for (let i = 0; i <= K; i++) if (!R[i]) { let a = i, c = i; while (a > 0 && !R[a]) a--; while (c < K && !R[c]) c++; R[i] = R[a] && R[c] ? (R[a] + R[c]) / 2 : R[a] || R[c] || .08; } for (let n = 0; n < 4; n++) { const S = R.slice(); for (let i = 1; i < K; i++) R[i] = (S[i - 1] + S[i] * 2 + S[i + 1]) / 4; for (let i = 0; i <= K / 2; i++) R[i] = R[K - i] = Math.max(R[i], R[K - i]); }
   return crowns[key] = { y, r: a => { const p = clamp((a / 1.75 + 1) / 2) * K, i = Math.min(K - 1, p | 0); return R[i] + (R[i + 1] - R[i]) * (p - i); } };
 }
+// every point of the body as it stands, for a boot to be built round its foot
+export const footPoints = B => frameOf(B.m) ? shaped(B, 0).P : null;
 // the round of a wrist or an ankle at height y, measured on the figure itself: centre and half-widths
 const rounds = {};
 export function roundOf(B, y, arm) {

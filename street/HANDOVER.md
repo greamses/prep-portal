@@ -176,3 +176,6 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - `HOST.away` is the key of the city you are in, or ''. The cab app, the driver, the map, the shops and the phone all look at it. A reload starts at home.
 - `shared/ife.js`: Ife is a person. Ask in the chat ("Come and meet me") and they walk up from a spot you are not looking at, along the path you took yourself, so they never go through walls. "Walk with me", "Wait here for me" and "Go home" work face to face. They sit across the aisle on a flight, and step back out of sight while you ride or drive.
 - Tests: `carsTest.visit('kano')` puts you in a city at once.
+
+## Football boots
+`boutique/boots.js` sews a boot round the real foot of whoever wears it: `lastOf` measures the foot, `shape` and `upperAt` make the upper, `bootArt` draws its colours and relief, `sewBoots` adds lining, tongue, crossing laces, pull loop, plate and studs. `collarOf` tells the socks where to end. Our own design, no maker's marks.
