@@ -40,7 +40,7 @@ After adding or removing a JavaScript file run `python3 tools/parts.py`. Address
 Short clothes (`trunks`, `bumshort`, `swimsuit`, `bikini` in `cloth.js`) are drawn without the settling step, which would let them sag. The skin pictures have dark shorts painted in, so swimwear has short legs that cover them. Underwear is sold boxed and is never worn; G-strings were left out because children use the site.
 
 ## Not built yet
-1. Later: day and night (asked about, not confirmed), a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
+1. Later: a laboratory, a zoo, and a football match on the lounge TV with invented teams and kits.
 
 ## The owner's queue (in this order)
 1. **Park and pocket: DONE.** A realistic horse race and boat race in the park, with other people in them, not in the game room. Remove the money card at the top of the screen; an ATM where players check their balance. Basic phone chat and dialogs. Always start in third-person view (TPV).
@@ -175,6 +175,13 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 - The ticket machine has two pages: where to, then economy or first class (`air.screen`, `air.at_`). Amina (home), Nneka (away) and Chidi sell the same tickets by speech.
 - `HOST.away` is the key of the city you are in, or ''. The cab app, the driver, the map, the shops and the phone all look at it. A reload starts at home.
 - `shared/ife.js`: Ife is a person. Ask in the chat ("Come and meet me") and they walk up from a spot you are not looking at, along the path you took yourself, so they never go through walls. "Walk with me", "Wait here for me" and "Go home" work face to face. They sit across the aisle on a flight, and step back out of sight while you ride or drive.
+- Ife leaves when you say goodbye (`BYE` in `shared/talk.js`, in the chat and face to face): back along the path they came by, or to their own car, and they vanish only out of your sight. "This car is for you" (`gift`), or "Give a car" behind the plus in their chat, hands over one of your cars: `HOST.garage` and `HOST.ifeCar` in `cars/main.js`, kept as `hers` in `keep('cars')`. After that they come to you by car wherever cars can stop.
+
+## Day and night
+- `shared/night.js` keeps the hour (`sky.h`, one game minute is two seconds, kept as `keep('sky')`) and the table `K` of what each hour looks like. The places stay lit for the day; `Dusk` is one pass over the finished picture, run by `shared/film.js` only when it is not full day: depth gives the place of every dot, and that gets moonlight, the nearest lamps (`lampAt`, `postAt`), headlights (`BEAMS`) or stays as it is inside a lit room (`roomAt_`). Lamps and rooms are in metres from the middle of the park; `HOST.by()` takes the place you are in there.
+- A dot with alpha under .9 gives its own light: screens (`tame` in film.js) and windows (`gGlow`, `gLamp` in the shaders of `cars/room.js`, `cars/far.js`, `cars/towns.js`). `park/lights.js` has the posts, strings and ride bulbs.
+- Weak machines without the film get a dark veil instead (`plain`); a headset stays in daylight.
+- "Night outside" in the shade of the phone jumps between 9 in the evening and 9 in the morning; sleeping in the bed wakes you at 7. The phone shows the hour of the game (`sky.when`).
 - Tests: `carsTest.visit('kano')` puts you in a city at once.
 
 ## Football boots
