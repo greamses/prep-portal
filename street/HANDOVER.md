@@ -283,3 +283,5 @@ os.js: settings (`prefs`), notifications (`push`, `drop`), the shade, panels (`s
 
 ## Who may enter on Prep Portal
 - `tools/site/door.js` is the only thing that starts the game there. Feature `street` (the whole game) and `street-grown` (the underwear) are both "off": the admin comes in, and whoever the admin grants them to in the Users panel. Any doubt keeps the door shut.
+- Speaking to people (talk.js and calls in phone.js) goes through shared/listen.js. Phones end speech recognition after the first short pause, so it is restarted and the pieces joined until 1.7 s of quiet.
+- Live voices: a long answer is asked for in two pieces so the first sentence starts early, and `voice.meet` wakes the server route. On Prep Portal the admin starts with unlimited money (tools/site/door.js).

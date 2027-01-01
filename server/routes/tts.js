@@ -49,6 +49,7 @@ const INFINITY = {
   FrS6cKLB1wg4WYgPa9GW: "pqHfZKP75CvOlQylNhV4", atemG3csutMIyK7AbS5c: "", IR4Yywb88oVWHqzWLjAs: "",
 };
 /* an open page, a saved choice or a recorded lesson may still ask for the old voice */
+const refused = new Set(); // new voices this account was just told it cannot use
 const RENEWED = Object.fromEntries(Object.entries(INFINITY).filter(([, old]) => old).map(([id, old]) => [old, id]));
 
 // ── Static on-disk cache for ElevenLabs audio ──────────────────────────
@@ -389,7 +390,8 @@ module.exports = function () {
         ...String(process.env.BOARD_EXTRA_VOICES || "").split(",").map((v) => v.trim()).filter(Boolean),
       ]);
       const ALICE = "BFd5oBc2DDna33pSi4Gf"; // Alicia, who replaced Alice
-      const own = await dansumId(apiKey);
+      if (street && req.body.text.trim() === "") return res.status(204).end(); // the game wakes this route before the first line
+      const own = street ? null : await dansumId(apiKey);
       let { text, voiceId } = req.body;
       if (typeof voiceId === "string" && Object.hasOwn(RENEWED, voiceId)) voiceId = RENEWED[voiceId];
       /* A Spelling Bee letter (drills/js/bee.js): one of the two speller voices (Lily, the girl's;
@@ -407,7 +409,7 @@ module.exports = function () {
       else if (letter) voiceId = LETTER_VOICES.has(voiceId) ? voiceId : "22N9cF8z0o7y23njdyaY";
       else if (voiceId === "dansum") voiceId = own || ALICE;
       else if (!voiceId || !(BOARD_VOICES.has(voiceId) || voiceId === own)) voiceId = ALICE;
-      const MODEL = ipaLetter ? "eleven_flash_v2" : board || lesson || letter ? "eleven_multilingual_v2" : "eleven_turbo_v2_5";
+      const MODEL = ipaLetter ? "eleven_flash_v2" : board || lesson || letter ? "eleven_multilingual_v2" : street ? "eleven_flash_v2_5" : "eleven_turbo_v2_5"; // the street answers at once: the quickest model
       /* A CLONED VOICE WANTS STEADY SETTINGS: low stability and high style made the user's own voice
          wobble and sound read out ("It is my voice but robotic"). A touch slower, as a teacher talks. */
       const SETTINGS = letter
@@ -454,7 +456,7 @@ module.exports = function () {
       }
 
       let plain = false; // true: the lesson extras were refused, so ask without them
-      const say = (vid) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vid}${marked ? "/with-timestamps" : ""}`, {
+      const say = (vid) => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${vid}${marked ? "/with-timestamps" : ""}${street ? "?output_format=mp3_44100_64" : ""}`, {
         method: "POST",
         headers: {
           "xi-api-key": apiKey,
@@ -479,7 +481,7 @@ module.exports = function () {
       });
 
       let fellBack = false; // said in Alice instead: never remembered as the asked-for voice
-      let elResponse = await say(voiceId);
+      let elResponse = await say(refused.has(voiceId) && INFINITY[voiceId] ? INFINITY[voiceId] : voiceId); // a voice refused a moment ago is not asked again
       /* the same voice first, without the lesson extras, before ever changing whose voice it is */
       if (!elResponse.ok && lesson && [400, 422].includes(elResponse.status)) {
         console.warn("[/api/tts/elevenlabs] lesson extras refused:", (await elResponse.text().catch(() => "")).slice(0, 200));
@@ -489,7 +491,7 @@ module.exports = function () {
       /* a voice this account cannot use (402/404): say it in Alice instead */
       if (!elResponse.ok && INFINITY[voiceId] && [400, 402, 404, 422].includes(elResponse.status)) { // the older voice of the same character
         console.warn("[/api/tts/elevenlabs] voice", voiceId, elResponse.status, "— trying the one it replaced");
-        elResponse = await say(INFINITY[voiceId]);
+        if (!refused.has(voiceId)) { refused.add(voiceId); setTimeout(() => refused.delete(voiceId), 6e5).unref(); elResponse = await say(INFINITY[voiceId]); }
       }
       // the street's people never all turn into Alicia: they use the browser's own voices instead
       if (!elResponse.ok && !street && voiceId !== ALICE && [400, 401, 402, 404, 422].includes(elResponse.status)) {
