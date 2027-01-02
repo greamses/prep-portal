@@ -435,3 +435,14 @@ It is modelled long and pushed back (`z > 1.05` is divided by .6) in `skin`, `co
 - `cars/bike.js` holds the three bikes (shapes), `cars/bikes.js` the showroom beside Tamarind Motors and the riding: walking up, leg over, helmet on, hands on the bars, lean, side stand. What is owned, its colour and where it stands is kept under `bikes`. Called from the phone a bike comes by itself along the road (`bring`). Not ridden in the headset yet; it says so. Grown-ups only.
 - `cars/bizjet.js` holds the hangar beside the airport (`HANGAR`), the two jets (`Biz`; `e` is how much longer the cabin is) and the flight (`Private`, the same interface as `Flight` in `cars/flight.js`). Stepping on the steps takes you on board; the screen on the cabin wall sells the jet, and shows the cities once it is yours. Its way through the air is `TOURLIST` of `cars/jet.js` with its own start and end. The hangar is built when you come within 420 m of it. Owned jets and colours are kept under `jets`. A flight of your own needs no ticket.
 - Both shops have a page in the phone's browser (`PAGE.bikes`, `PAGE.jets` in `shared/web.js`), a row in the map, a seller (`bikedesk`, `jetdesk` in `shared/talk.js`) and a topic in Guide.
+
+## The harbour end of the town: house, yachts, spelling (cars/eastend.js)
+- `cars/eastend.js` joins four things and is the only one `cars/main.js` talks to: `harbour.js` (sea, quay, lighthouse island, dolphins), `yacht.js`, `homes.js`, `bee.js`. Places are measured from the car house and live in `cars/route.js` (COAST, QUAY, PLOT, BEE, PORTR).
+- House: `cars/homeplan.js` holds the three houses without three.js, so the phone can use it; `drawPlan(put, ...)` draws the same plan on a canvas and in the PDF (`homepdf.js`). `homes.js` shows everything from one number, 0 to 1. Time counts while you are away. Saved as `keep('estate')`. The engineer's answers are `serve` in `homes.js`; the AI gets the state of the work in `as`.
+- Yachts: `Sail` has the same shape as a flight, with `boat: 1`. Saved as `keep('yachts')`.
+- Spelling: words in `shared/words.js`, one champion per real year, saved as `keep('bee')`. A child spells, a grown-up judges.
+- `HOST.openCo(id, { k })` opens a company's page on the phone, with one thing chosen.
+- Photos in `assets/web/` were taken in the game.
+
+## Touching things in the house
+`find` in `home/main.js` gives back the thing that was touched with its distance in `d`. What it is, is in `what`. Test touches with real pointer events on the canvas, not by calling `act`: a name clash there once left the whole bathroom dead.

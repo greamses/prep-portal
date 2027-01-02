@@ -1,6 +1,6 @@
 // What is inside a place, drawn on the map once you are near enough: walls, furniture, the names of the rooms and, where there are stairs, one floor at a time.
 // The walls are the same ones that stop you in the street, so that the plan is always true.
-import { HOUSES, ROOMX, OFFICES, GROUND, CAMP } from '../campus/plan.js'; import { SHOW } from '../cars/route.js'; import { SITES } from './sites.js'; import { AT } from './street.js'; import { LANDS, landOf } from '../uni/courses.js';
+import { HOUSES, ROOMX, OFFICES, GROUND, CAMP } from '../campus/plan.js'; import { SHOW, BEE } from '../cars/route.js'; import { BEEWALLS, BEEROOMS } from '../cars/bee.js'; import { SITES } from './sites.js'; import { AT } from './street.js'; import { LANDS, landOf } from '../uni/courses.js';
 import { BANK, BANKWALLS } from '../cars/bank.js'; import { AIR, AIRWALLS } from '../cars/air.js'; import { GYM, GYMWALLS } from '../cars/boxing.js'; import { MUS, MUSWALLS } from '../cars/music.js'; import { SEA, SEAWALLS } from '../cars/aqua.js'; import { ZOO, ZOOWALLS } from '../cars/zoo.js'; import { ACAD, PITCHWALLS } from '../cars/pitch.js'; import { GOLF } from '../cars/links.js'; import { GOLFWALLS } from '../cars/golf.js'; import { TENNIS } from '../cars/rally.js'; import { TENNISWALLS } from '../cars/tennis.js'; import { HOOP } from '../cars/hoops.js'; import { HOOPWALLS } from '../cars/basket.js';
 const S = SHOW, L = [], on = (o, a) => a.map(([t, x, z, w]) => [t, o.x + S.x + x, o.z + S.z + z, w]);
 // open: it has no roof, so only the names and the walls are drawn, not a floor
@@ -8,6 +8,7 @@ const add = (key, box, floors, open) => L.push({ key, box, floors, open, big: Ma
 hall('bank', BANK, BANKWALLS, [['Cash machines', -10.4, -3.2, 4], ['Counter', 0, 4.9, 8], ['Vault', 10, 5.6, 5], ['Waiting hall', 0, -2, 9], ['Manager', 9.6, -5.2, 5]]);
 hall('air', AIR, AIRWALLS, [['Check-in', -26, -5.4, 18], ['Departures hall', -4, 6, 18], ['Café', 38, 6.2, 7], ['Gate', 27, -12, 5]]);
 hall('box', GYM, GYMWALLS, [['Ring', 0, 3.4, 5], ['Bags', -9.5, 2, 5], ['Front desk', 3, -6.5, 5], ['Entrance', 0, -8.2, 4]]);
+hall('bee', BEE, BEEWALLS, BEEROOMS);
 hall('mus', MUS, MUSWALLS, [['Piano', 4.6, 1.8, 3], ['Drums', -6.2, 6.2, 4], ['Guitars', .6, 6.4, 3], ['Singing', 9.2, 5.6, 4], ['Front desk', 3, -5.6, 5]]);
 hall('sea', SEA, SEAWALLS, [['Tickets', 5.5, -17, 5], ['Glass tunnel', 0, -2, 4], ['Reef', -13, -3, 9], ['Kelp forest', 20, -8, 6], ['Dolphins', 12, 4, 8], ['Great hall', 0, 12, 12], ['Jellyfish', 18.5, 17, 5]]);
 yard('zoo', ZOO, ZOOWALLS, [['Elephants', -22, 20, 20], ['Flamingos', -22, 54, 18], ['Crocodiles', -22, 79, 18], ['Giraffes, zebras and rhinos', 22, 30, 24], ['Lions', 22, 72, 18], ['Hippos', -22, 113, 18], ['Cheetahs', 22, 113, 18], ['Tickets', 5.4, 1.4, 5], ['Food stand', 3, 27, 6]]);

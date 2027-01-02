@@ -11,6 +11,7 @@ export class Pdf {
   room(h) { if (this.y + h > H - M - 14) this.page(); return this; }
   rect(x, y, w, h, c) { this.out.push(`${rgb(c)} rg ${f(x)} ${f(H - y - h)} ${f(w)} ${f(h)} re f`); return this; }
   put(s, x, y, size, { bold = 0, color = '#1f2427' } = {}) { this.out.push(`BT /F${bold ? 2 : 1} ${size} Tf ${rgb(color)} rg ${f(x)} ${f(H - y)} Td ${str(Array.isArray(s) ? s : code(s))} Tj ET`); return this; }
+  wide(s, size, bold) { return width(code(s), size, bold); }
   wrap(s, size, w, bold) { const L = []; for (const part of String(s).split('\n')) { let line = []; for (let word of part.split(/\s+/)) { let c = code(word); while (width(c, size, bold) > w) { let k = c.length; while (k > 1 && width(c.slice(0, k), size, bold) > w) k--; if (line.length) { L.push(line); line = []; } L.push(c.slice(0, k)); c = c.slice(k); } const t = line.length ? [...line, 32, ...c] : c; if (width(t, size, bold) > w) { L.push(line); line = c; } else line = t; } L.push(line); } return L; }
   text(s, { size = 10.5, bold = 0, color = '#1f2427', lead = 1.46, x = M, w = W - 2 * M - (x - M), after = 7, keep = 0 } = {}) { const L = this.wrap(s, size, w, bold), h = size * lead; this.room(Math.min(L.length, keep ? L.length : 2) * h); for (const l of L) { this.room(h); this.put(l, x, this.y + size, size, { bold, color }); this.y += h; } this.y += after; return this; }
   head(s, size = 13) { this.room(size * 1.4 + 46); this.y += 7; return this.text(s, { size, bold: 1, color: this.color, lead: 1.25, after: 4 }); }
