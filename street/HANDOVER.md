@@ -452,3 +452,7 @@ It is modelled long and pushed back (`z > 1.05` is divided by .6) in `skin`, `co
 
 ## The Boutique app (shared/orders.js, `wearPage`)
 Women, Men and Children in one app, each rail with its own bag; it is on the phone from the start (`co:wear`). Inner wear (`slot: 'under'`) is sold there only when `GROWN` is true and the player is not a child. At home it goes into the drawer (`HOST.closet.drawer`, saved as `drawer-<who>`), not on the rail.
+
+### No freeze when the picture gets simpler, and your whole body in the jets
+- `shared/film.js`: a machine that stays slow gets `film.lean` (no glow, no fine edges) into the same picture. Never set `film.on = false` while playing: every surface would build its program again in one frame (6.5 s measured, 45 ms now). The plain picture also goes through `calm`.
+- `cars/bizjet.js`: `Private.behind()` is the outside view while you stand or walk in a private jet; where the cabin has no room, the near plane moves forward so that walls between the eye and you are left out. `Private.clear()` says where the eye may be.
