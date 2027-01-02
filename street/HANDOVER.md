@@ -275,7 +275,7 @@ Beside a car that is not yours, in the car house or sitting in it, the ring show
 
 ## The university's floors, portal and doors
 - `campus/plan.js`: `b.fl` the height of each floor, `b.walls` downstairs, `b.up` upstairs, `floorAt(x, z, y)`, `hallAt`. `campus/inside.js`: kinds `fac`, `facup`, `cls`. `makeInside` is a generator; `campus.js` runs it in slices of 5 ms so that nothing freezes.
-- Applying, paying, photo and units are on the phone (`portal` in `campus/life.js`, page in `uni/app.js`). `may(id)` opens the door of your own department only.
+- Applying, paying, photo and units are on the phone (`portal` in `campus/life.js`, page in `uni/app.js`). Every building is open to every grown-up. The doors of the classrooms are `CLASSDOORS` (campus/plan.js) and `swing`, `shutAt` (campus/campus.js): one set of three leaves hung on the floor you are on. A class opens when `registered(id, unit)`; otherwise it stays shut and `notYours` (campus/life.js) is the notice. Rooms without a unit stand open. Somebody inside is always let out. The houses are solid boxes for cars only: `bump(x, z, r, walking)` leaves them out on foot.
 
 ## What is drawn
 - People of the campus and school have two copies, a fine one near you and a light one further off; whoever is behind you is not drawn (`campus/people.js`).
@@ -324,7 +324,7 @@ os.js: settings (`prefs`), notifications (`push`, `drop`), the shade, panels (`s
 - Fonts in `assets/type/` are under the SIL Open Font License 1.1: Plus Jakarta Sans (Project Authors, 2020), Bricolage Grotesque (Project Authors, 2022), Bodoni Moda (Project Authors, 2020), Anton (Project Authors, 2020); cut down to the letters used here. Bodoni has no naira sign: keep it to names.
 
 ## Cars on the campus and in other places
-- The university has a one-way road inside (`RINGR` in cars/route.js: gate, drive, ring, out) with six lay-bys (`RSTOPS`, `BAY` in cars/drive.js); campus/plan.js draws them (`BAYS`) and `onRoad(x, z)` says where the tarmac is. Cabs and your own cars use the lay-by nearest to you. A new stop is one line in `RSTOPS`, a name in `TOWNS` (cars/main.js) and room for the bay in the plan. Walkers wait at the kerb, robots brake for walkers (`careful`), the shuttle waits for cars.
+- The university has a one-way road inside (`RINGR` in cars/route.js: gate, drive, ring, out) with six lay-bys (`RSTOPS`, `BAY` in cars/drive.js); campus/plan.js draws them (`BAYS`) and `onRoad(x, z)` says where the tarmac is. Cabs use the lay-by nearest to you; your own driver comes along the inner roads. A new stop is one line in `RSTOPS`, a name in `TOWNS` (cars/main.js) and room for the bay in the plan. Walkers wait at the kerb, robots brake for walkers (`careful`), the shuttle waits for cars.
 - `INN` in cars/main.js lists the places with a gate a car may pass once there is a ticket for the day: zoo, football academy, golf club. The gate stops the car (`gated`) and the dial shows the card. Tennis, basketball, the park and the halls are for people on foot.
 
 ## The map shows what is inside (shared/rooms.js)
@@ -347,7 +347,7 @@ The street's keyboard marks a pressed key with `dn`; `hit` belongs to rows in li
 - `spread()` lays a ring of signs on the part of the circle that is on the screen, so both rings work from any place. Menu: five signs, `mscreen` and `mhands` open into more (`MORE`). Car: `dial.page` is main, look or cabin. Keep a ring at six signs or fewer.
 
 ## The driver (cars/main.js, cars/drive.js, shared/places.js)
-- `findPlace` understands a place in a sentence; `mark()` makes a stop as near to any point as a car gets, over the campus lawn too. `Pilot.bk` is backing up, `far` the whole way left. AI answers may end with [go: place], [come], [stop].
+- `findPlace` understands a place in a sentence; `mark()` makes a stop as near to any point as a car gets. He stays on the tar: inside the university that is `INNERS` in cars/route.js, three one-way roads off the ring that pass every entrance. `DOORS` in cars/drive.js keeps him 6.5 m clear of the way in, at the kerb beside it. `Pilot.bk` is backing up, `far` the whole way left. AI answers may end with [go: place], [come], [stop].
 - You board by the door you touched or stand at (`sideOf`, `doorOf`, `trip.sd`), or the other one if there is no room, and slide across to the one seat with a clear view.
 
 ## Groups that talk by themselves (shared/gang.js)

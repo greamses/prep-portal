@@ -6,8 +6,8 @@ export const passed = (id, i) => of(id, i).mark >= LANDS[landWith(id)].pass, yea
 export const registered = (id, i, s = me()) => s.course === id && !!s.card && (s.reg || 0) >= Math.floor(i / 2) + 1;
 // a child belongs to a class of the school
 let mine_ = keep('class') || null; export const myClass = () => mine_, joinClass = id => { mine_ = id; keep('class', id); };
-// you may enter one department only: the one you are registered in
-export const may = id => { const s = me(); return s.course === id && (s.reg || 0) > 0; };
+// every house is open to everybody; a classroom is for those who are registered for the unit taught there. What the notice at a closed one says:
+export const notYours = (id, i) => { const s = me(), code = codeOf(id, i); if (s.course === id) return s.card && (s.reg || 0) > 0 ? [code + ' is not your class yet', 'It is a ' + YEARS[Math.floor(i / 2)] + ' year unit. Pass the units before it, then register for it here.'] : [code + ' is closed to you', 'Finish your registration here and the door opens.']; return [code + ' is not your class', s.course ? 'You study ' + nameOf(s.course) + '. Your classrooms are in that building.' : 'Only registered students can go in. Apply and register here.']; };
 // everything about being a student is done on the phone, one step after the other
 export const STEPS = ['Apply', 'Pay', 'Photo', 'Units'];
 export const step = (s = me()) => !s.course ? 0 : (s.paid || 0) < year(s) ? 1 : !s.card ? 2 : (s.reg || 0) < year(s) ? 3 : 4;
@@ -16,7 +16,7 @@ export const portal = H => { const tell = (t, s, go) => H.push && H.push('campus
   apply(id) { const m = me(); if (m.course && standing(m.course).done) return 'You have passed units in ' + nameOf(m.course) + ' already, so you stay with it until you graduate.'; Object.assign(m, { course: id, at: Date.now(), reg: 0, paid: m.paid || 0, card: null, no: null }); save(); join(id); return ''; },
   pay() { const m = me(), y = year(m); if (!H.card.can(TUITION)) return 'The card says no. Tuition is more than you have just now.'; if (!H.card.pay(TUITION, school() + ' tuition')) return 'The payment did not go through.'; m.paid = y; save(); return ''; },
   photo() { const m = me(), shot = H.portrait && H.portrait(); m.card = shot || 1; m.no = number(landOf(), m.course); save(); return ''; },
-  units() { const m = me(), y = year(m); m.reg = y; save(); tell('You are registered', codeOf(m.course, y * 2 - 2) + ' and ' + codeOf(m.course, y * 2 - 1) + '. The doors of your department are open to you.', m.course); return ''; } }; };
+  units() { const m = me(), y = year(m); m.reg = y; save(); tell('You are registered', codeOf(m.course, y * 2 - 2) + ' and ' + codeOf(m.course, y * 2 - 1) + '. The doors of their classrooms are open to you.', m.course); return ''; } }; };
 export const school = () => local('Ire City University');
 // what comes next, in one line, and in which house
 export function next(s = me()) { const f = s.course && LANDS[landOf()].L.findIndex(c => c[0] === s.course), y = year(s); if (!s.course) return ['Apply and register here, on your phone', 'phone']; if (s.grad) return ['You have graduated. Well done!', null]; if (done(s)) return ['All eight units passed. Go to the Registry for your graduation', 'senate']; if ((s.paid || 0) < y) return [`Pay your ${YEARS[y - 1]} year fees`, 'phone']; if (!s.card) return ['Take the photo for your student card', 'phone']; if ((s.reg || 0) < y) return [`Register your ${YEARS[y - 1]} year units`, 'phone']; const u = [y * 2 - 2, y * 2 - 1].find(i => !passed(s.course, i)) ?? 0; return !of(s.course, u).heard ? [`Go to your department for ${codeOf(s.course, u)}: ${u ? 'its classroom is on the ' + ['', 'first', 'second', 'third'][u < 4 ? 1 : u < 6 ? 2 : 3] + ' floor' : 'the lecture theatre, on the ground floor'}`, 'fac' + f] : [`Hand in the assignment for ${codeOf(s.course, u)}`, 'library']; }
