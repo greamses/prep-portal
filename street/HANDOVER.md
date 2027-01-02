@@ -406,6 +406,7 @@ Binoculars: `spying`, `#zoom`, at the rail and in the basket. `WILD` is the safa
 Fingers are three straight bones with three joints for every hand in the game (`knuckles` in boutique/pose.js, mirrored in JS as `knuckled`). Measure, do not guess: elbow level with the keys, forearm flat (under 6 degrees), wrist straight, only the fingers curve down. `music.bench` is the height of the bench; `way`, `finger`, `pianists` in cars/music.js.
 
 ## First person at the instruments
+- **Guitar arm:** `STRUM` in cars/music.js has one lap height and one arm for women, men and children; the strumming forearm goes over its top edge; `roll` lifts the elbow out past the body. Both were found together by search, so if you move one, measure again that no arm point is inside the body (`bent` in boutique/pose.js gives each skin point after posing).
 `belowShoulder` in cars/main.js turns the view so the picture ends at the bottom of the shoulder: no head, neck or shoulder. Only the guitar and the talking drum hide the head itself.
 
 ## The newer animals (cars/wilder.js) and the longer zoo
