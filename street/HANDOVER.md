@@ -418,3 +418,9 @@ Lion, lioness, cheetah, rhino, hippo and wildebeest are described in `more()` an
 - `REEF` holds the small fish (outline, fins, pattern), `BIG` dolphin, turtle and manta ray. `n: [full, phone]` is how many. The swimming itself is in the vertex shader, the steering in `sealife().tick`; `room()` is the distance to the nearest glass, rock or tunnel, and noses are clamped inside.
 - A dolphin comes to whoever stands at the glass (`hello`). Touch a creature for its name and a fact (`pick`).
 - The reef and the animals are made when you come within 260 m and drawn only when you are inside or at the door.
+
+## Recording the game (shared/record.js)
+The round menu, under Screen, has a record button. It copies the drawn picture (`HOST.draw` is wrapped while it runs) onto a sheet of its own, long side 1280, so buttons, words and the phone are never in the film. `#dim` and `#doze` are painted in as black, a loading page pauses it, leaving the page ends it, five minutes is the most. Sound comes from `hear` in shared/gallery.js; voices that play as their own `Audio` are led in by `lend`. The browser's built-in speech cannot be recorded. The film goes to Photos in the phone and can be saved or shared from the card.
+
+## The lion's face
+It is modelled long and pushed back (`z > 1.05` is divided by .6) in `skin`, `coat` and `bald` in cars/wilder.js. Change all three together, with `eye` and the whiskers.

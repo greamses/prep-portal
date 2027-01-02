@@ -9,10 +9,11 @@ const limb = (X, y, z, P, k) => { let d = 9; for (let i = 0; i < P.length - 1; i
 const paw = (X, y, z, x0, z0, s) => { let q = egg(X, y, z, [x0, .05 * s, z0 + .04 * s], [.066 * s, .052 * s, .088 * s]); for (const i of [-1.5, -.5, .5, 1.5]) q = smin(q, egg(X, y, z, [x0 + i * .031 * s, .036 * s, z0 + (.112 - Math.abs(i) * .013) * s], [.0195 * s, .034 * s, .04 * s]), .01 * s); return Math.max(q, .004 - y); };
 export const more = ({ flat, chain, rnd, out }) => {
   const K = {
-    lion: { box: [[-.42, -.01, -1.16], [.42, 1.44, 1.42]], h: LITE ? .0142 : .0138, blend: .1, tall: 1.2, long: 2.2, walk: .8, stride: .62, lift: .09, front: true, eye: [.0625, 1.172, 1.158, .0195, '#d08c1c'],
+    // the face is modelled long and then pushed back into the mane: a cat's muzzle is short and deep (FACE in skin, coat and bald)
+    lion: { box: [[-.42, -.01, -1.16], [.42, 1.44, 1.3]], h: LITE ? .0142 : .0138, blend: .1, tall: 1.2, long: 2.2, walk: .8, stride: .62, lift: .09, front: true, eye: [.0615, 1.172, 1.116, .0195, '#d08c1c'],
       fore: leg(.135, [.88, .47], [.6, .36], [.31, .43], [.09, .41], [.02, .5]), hind: leg(.13, [.86, -.6], [.62, -.4], [.3, -.76], [.09, -.68], [.02, -.58]),
-      neck: [[.98, .5], [1.08, .78], [1.12, 1.0], [1.02, 1.28]], tail: [[.93, -.83], [.62, -1.0], [.32, -1.08]],
-      skin(x, y, z) { const X = Math.abs(x);
+      neck: [[.98, .5], [1.08, .78], [1.12, 1.0], [1.03, 1.19]], tail: [[.93, -.83], [.62, -1.0], [.32, -1.08]],
+      skin(x, y, z) { const X = Math.abs(x); if (z > 1.05) z = 1.05 + (z - 1.05) / .6;
         // the trunk: a deep chest, ribs, a tucked waist, and the loose fold under the belly
         let d = egg(x, y, z, [0, .8, .4], [.185, .285, .33]); d = smin(d, egg(x, y, z, [0, .82, -.02], [.185, .225, .46]), .12); d = smin(d, egg(x, y, z, [0, .87, -.45], [.148, .165, .32]), .12); d = smin(d, egg(x, y, z, [0, .88, -.66], [.14, .17, .2]), .1); d = smin(d, egg(x, y, z, [0, .635, -.2], [.06, .06, .3]), .1);
         // shoulder blade, upper arm, haunch and thigh stand out under the skin
@@ -20,26 +21,26 @@ export const more = ({ flat, chain, rnd, out }) => {
         d = smin(d, limb(x, y, z, [[0, 1.0, .5, .075], [0, .985, .1, .06], [0, 1.0, -.55, .062]], .08), .1);
         d = smin(d, flat(x, y, z, [0, .9, .5], [0, 1.1, .92], .205, .13, 1.1), .12);
         // the skull: broad cheeks, a long flat bridge, a deep square muzzle
-        d = smin(d, egg(x, y, z, [0, 1.16, .985], [.116, .108, .15]), .06); d = smin(d, egg(X, y, z, [.082, 1.085, 1.03], [.058, .08, .1]), .045); d = smin(d, flat(x, y, z, [0, 1.19, 1.08], [0, 1.118, 1.275], .07, .05, .82), .035);
-        d = smin(d, egg(X, y, z, [.0375, 1.06, 1.262], [.0455, .047, .066]), .018); d = smin(d, egg(x, y, z, [0, 1.07, 1.19], [.072, .055, .1]), .04);
-        let j = smin(cap(x, y, z, [0, 1.01, 1.08], [0, 1.006, 1.235], .056, .036), egg(x, y, z, [0, 1.0, 1.258], [.04, .034, .038]), .03); d = smin(d, j, .02);
+        d = smin(d, egg(x, y, z, [0, 1.16, .985], [.116, .108, .15]), .06); d = smin(d, egg(X, y, z, [.082, 1.085, 1.03], [.058, .08, .1]), .045); d = smin(d, flat(x, y, z, [0, 1.19, 1.08], [0, 1.118, 1.275], .074, .056, .82), .035);
+        d = smin(d, egg(X, y, z, [.0445, 1.06, 1.262], [.053, .049, .066]), .018); d = smin(d, egg(x, y, z, [0, 1.07, 1.19], [.086, .058, .1]), .04);
+        let j = smin(cap(x, y, z, [0, 1.01, 1.08], [0, 1.006, 1.235], .056, .036), egg(x, y, z, [0, 1.0, 1.25], [.05, .034, .04]), .03); d = smin(d, j, .02);
         d = Math.max(d, -flat(x, y - 1.022 + .55 * X * X / .05 * .05 * 9, z, [0, 0, 1.24], [0, 0, 1.36], .003, .003, .05)); // the lips
-        d = smin(d, egg(X, y, z, [.056, 1.203, 1.118], [.034, .017, .036]), .022); d = Math.max(d, -egg(X, y, z, [.064, 1.172, 1.163], [.022, .0115, .02])); d = smin(d, egg(X, y, z, [.066, 1.152, 1.138], [.026, .01, .024]), .014); // brow, socket, lower lid
-        d = smin(d, egg(x, y, z, [0, 1.108, 1.318], [.036, .02, .018]), .01); d = Math.max(d, -egg(X, y, z, [.0185, 1.102, 1.335], [.009, .0065, .012]));
+        d = smin(d, egg(X, y, z, [.056, 1.203, 1.118], [.034, .017, .036]), .022); d = Math.max(d, -egg(X, y, z, [.0625, 1.172, 1.175], [.025, .0125, .03])); d = smin(d, egg(X, y, z, [.066, 1.152, 1.138], [.026, .01, .024]), .014); // brow, socket, lower lid
+        d = smin(d, egg(x, y, z, [0, 1.108, 1.318], [.042, .021, .018]), .01); d = Math.max(d, -egg(X, y, z, [.0185, 1.102, 1.335], [.009, .0065, .012]));
         d = smin(d, Math.max(egg(X, y, z, [.118, 1.245, .95], [.054, .06, .028]), -egg(X, y, z, [.123, 1.247, .98], [.041, .048, .026])), .025);
         return smin(d, chain(x, y, z, [[0, .93, -.8, .05], [0, .73, -.96, .031], [0, .5, -1.05, .025], [0, .32, -1.08, .021]], .04), .05); },
       legs(X, y, z) { let d = limb(X, y, z, [[.125, .78, .43, .105], [.138, .585, .365, .084], [.137, .44, .395, .068], [.135, .3, .43, .052], [.135, .17, .425, .049], [.135, .08, .41, .05]], .05); d = smin(d, paw(X, y, z, .135, .4, 1.1), .03);
         let g = limb(X, y, z, [[.115, .78, -.57, .13], [.13, .6, -.44, .1], [.131, .46, -.59, .064], [.13, .315, -.752, .042], [.13, .2, -.735, .039], [.13, .08, -.69, .042]], .05); g = smin(g, egg(X, y, z, [.13, .325, -.785], [.026, .04, .026]), .02); g = smin(g, paw(X, y, z, .13, -.69, 1.02), .03); return Math.min(d, g); }, join: [.55, .06],
-      fur: .0125, comb: 'vec3(0.,-.45,-.9)', bald: 'fl=mix(1.,.3,smoothstep(1.02,1.16,p.z))*smoothstep(.0,.05,p.y)*smoothstep(.028,.05,length((p-vec3(0.,1.105,1.325))*vec3(1.,1.3,1.)))*smoothstep(.02,.034,length(vec3(abs(p.x),p.yz)-vec3(.0625,1.172,1.166))); if(p.y>1.2&&p.z<1.) fl*=.6;',
-      coat: `float X=abs(p.x), m1=nn3(p*3.1), m2=nn3(p*vec3(9.,7.,5.)); vec3 c=mix(vec3(.37,.195,.066),vec3(.46,.265,.1),m1*.6+m2*.4); c=mix(c,vec3(.25,.13,.05),smoothstep(.86,1.03,p.y)*smoothstep(.9,.5,p.z)*.6);
+      fur: .0125, comb: 'vec3(0.,-.45,-.9)', bald: 'p.z=p.z<1.05?p.z:1.05+(p.z-1.05)/.6; fl=mix(1.,.3,smoothstep(1.02,1.16,p.z))*smoothstep(.0,.05,p.y)*smoothstep(.028,.05,length((p-vec3(0.,1.105,1.325))*vec3(1.,1.3,1.)))*smoothstep(.02,.034,length(vec3(abs(p.x),p.yz)-vec3(.0625,1.172,1.166))); if(p.y>1.2&&p.z<1.) fl*=.6;',
+      coat: `p.z=p.z<1.05?p.z:1.05+(p.z-1.05)/.6; float X=abs(p.x), m1=nn3(p*3.1), m2=nn3(p*vec3(9.,7.,5.)); vec3 c=mix(vec3(.37,.195,.066),vec3(.46,.265,.1),m1*.6+m2*.4); c=mix(c,vec3(.25,.13,.05),smoothstep(.86,1.03,p.y)*smoothstep(.9,.5,p.z)*.6);
         float low=smoothstep(-.1,-.8,N.y)*smoothstep(.25,.4,p.y)*step(-.78,p.z); c=mix(c,vec3(.56,.41,.24),max(low*.8,smoothstep(.125,.06,X)*smoothstep(.74,.6,p.y)*.75*step(-.78,p.z))); c=mix(c,vec3(.5,.33,.16),smoothstep(.36,.12,p.y)*.45*step(-.85,p.z));
         float fc=smoothstep(1.0,1.1,p.z); c=mix(c,vec3(.42,.235,.09),fc*.5); c=mix(c,vec3(.64,.53,.4),fc*smoothstep(1.085,1.045,p.y)*smoothstep(.02,.045,length(vec2(X,p.y-1.11))));
         c=mix(c,vec3(.62,.47,.3),fc*smoothstep(.034,.01,length(vec2(X-.066,(p.y-1.137)*1.25)))*.85); c=mix(c,vec3(.7,.57,.4),fc*smoothstep(.024,.01,length(vec2(X-.05,(p.y-1.213)*1.5)))*.25);
         c=mix(c,vec3(.17,.1,.055),fc*smoothstep(.0065,.002,abs(X-.033-.25*(1.165-p.y)))*smoothstep(1.1,1.125,p.y)*smoothstep(1.172,1.155,p.y)*.75);
-        vec3 no=(vec3(X,p.y,p.z)-vec3(0.,1.106,1.322))/vec3(.034,.02,.026); c=mix(c,vec3(.13,.058,.045)*(.8+.4*nn3(p*260.)),smoothstep(1.12,.95,length(no)+max(0.,(1.1-p.y)*18.)*X*14.)); c=mix(c,vec3(.03,.018,.014),smoothstep(.0035,.0012,abs(X))*step(p.y,1.098)*step(1.03,p.y)*step(1.28,p.z));
+        vec3 no=(vec3(X,p.y,p.z)-vec3(0.,1.106,1.322))/vec3(.04,.021,.026); c=mix(c,vec3(.13,.058,.045)*(.8+.4*nn3(p*260.)),smoothstep(1.12,.95,length(no)+max(0.,(1.1-p.y)*18.)*X*14.)); c=mix(c,vec3(.03,.018,.014),smoothstep(.0035,.0012,abs(X))*step(p.y,1.098)*step(1.03,p.y)*step(1.28,p.z));
         float lip=abs(p.y-1.022+4.95*X*X); c=mix(c,vec3(.035,.02,.017),smoothstep(.0085,.004,lip)*step(1.17,p.z)*step(X,.075));
-        vec3 ey=(vec3(X,p.yz)-vec3(.0625,1.172,1.16))/vec3(.031,.019,.032); c=mix(c,vec3(.02,.013,.01),smoothstep(1.18,.95,length(ey)));
-        if(p.z>1.215&&p.y>1.035&&p.y<1.085&&X>.02){ vec2 g=vec2(p.z*105.+floor(p.y*112.)*.5,p.y*112.); c=mix(c,vec3(.05,.03,.022),smoothstep(.3,.17,length(fract(g)-.5))*.85); }
+        vec3 ey=(vec3(X,p.yz)-vec3(.0625,1.172,1.17))/vec3(.03,.0175,.05); c=mix(c,vec3(.02,.013,.01),smoothstep(1.18,.95,length(ey)));
+        if(p.z>1.215&&p.y>1.035&&p.y<1.085&&X>.02){ vec2 g=vec2(p.z*63.+floor(p.y*112.)*.5,p.y*112.); c=mix(c,vec3(.05,.03,.022),smoothstep(.3,.17,length(fract(g)-.5))*.85); }
         if(p.y>1.195&&X>.075&&p.z<1.){ float front=smoothstep(.2,.6,N.z); c=mix(mix(vec3(.045,.03,.022),c,smoothstep(1.285,1.3,p.y)*.6),vec3(.6,.47,.33),front); }
         c=mix(c,c*.45,smoothstep(.03,.008,p.y)); c*=.74+.5*fur; H=.0016*fur; R=.88;`,
       // the mane has a body of its own, and the locks grow out of it
@@ -50,7 +51,7 @@ export const more = ({ flat, chain, rnd, out }) => {
             const dark = clamp(u * 1.15 - .08 + (top < -.35 ? .32 : 0) + .34 * (rnd(i, 8) - .5)), mix3 = (a_, b_, c_) => a_.map((v, k) => dark < .5 ? lerp(v, b_[k], dark * 2) : lerp(b_[k], c_[k], dark * 2 - 1)); B.lock(L, .011 + .009 * rnd(i, 12), dir.clone().cross(d).normalize(), mix3([.3, .15, .05], [.15, .066, .023], [.028, .016, .011]), mix3([.5, .29, .11], [.27, .13, .046], [.066, .035, .02]), p, null, rnd(i, 15)); }
           // the crown between the ears: hair that stands up a little and falls back
           for (let i = 0; i < 1000 * q; i++) { const x = (rnd(i, 21) - .5) * .27, z = lerp(.84, 1.035, rnd(i, 22)), dir = V(x * 2.2, 1, .3).normalize(), p = i % 5 > 2 ? out(M, V(x * .6, 1.19 + .1 * rnd(i, 28), .85), V(x * 2, .25, 1).normalize(), .3) : out(i % 5 > 1 ? f : M, V(x * .7, 1.12, z), dir, .4), len = .1 + .08 * rnd(i, 23), d = V(x * 1.5 + (rnd(i, 24) - .5) * .35, .5, -.62).normalize(), L = [p.clone().addScaledVector(dir, -.012)], c = p.clone(); for (let j = 1; j <= 5; j++) { c.addScaledVector(d, len / 5); L.push(c.clone()); d.add(V(0, -.17, -.12)).normalize(); } const k = rnd(i, 25); B.lock(L, .01 + .007 * rnd(i, 26), dir.clone().cross(d).normalize(), [lerp(.3, .17, k), lerp(.15, .075, k), lerp(.05, .025, k)], [lerp(.5, .3, k), lerp(.29, .15, k), lerp(.11, .05, k)], p, null, rnd(i, 27)); } }
-        for (const s of [-1, 1]) for (let i = 0; i < 20; i++) { const y = 1.042 + .0095 * (i % 4), z = 1.292 - .013 * Math.floor(i / 4), p = V(s * .078, y, z); B.lock([p, p.clone().add(V(s * .05, -.004 * (i % 3), .004)), p.clone().add(V(s * .12, -.03 + .008 * (i % 4), -.02 - .004 * i / 4))], .0008, V(0, 1, 0), [.7, .66, .6], [.8, .78, .72], null, hd); } } },
+        for (const s of [-1, 1]) for (let i = 0; i < 20; i++) { const y = 1.042 + .0095 * (i % 4), z = 1.19 - .008 * Math.floor(i / 4), p = V(s * .092, y, z); B.lock([p, p.clone().add(V(s * .05, -.004 * (i % 3), .004)), p.clone().add(V(s * .12, -.03 + .008 * (i % 4), -.02 - .004 * i / 4))], .0008, V(0, 1, 0), [.7, .66, .6], [.8, .78, .72], null, hd); } } },
 
     cheetah: { box: [[-.26, -.01, -1.18], [.26, .99, .92]], h: LITE ? .0118 : .0108, size: 1.05, blend: .07, tall: .9, long: 1.5, walk: .85, stride: .52, lift: .08, front: true, eye: [.0315, .8535, .7345, .0118, '#b8741a'],
       fore: leg(.08, [.62, .33], [.45, .25], [.23, .315], [.065, .3], [.015, .36]), hind: leg(.08, [.63, -.42], [.47, -.27], [.245, -.545], [.065, -.485], [.015, -.41]),

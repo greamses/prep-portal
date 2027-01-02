@@ -10,3 +10,4 @@ import './shared/turn.js';
 import './shared/keys.js';
 Object.defineProperty(window, 'shopTest', { get: () => window[HOST.now + 'Test'] }); window.street = { HOST, R };
 HOST.opened.then(() => import('./shared/map.js')).then(m => m.startMap(HOST));
+HOST.opened.then(() => import('./shared/record.js')).then(m => m.startRecorder(HOST, R));
