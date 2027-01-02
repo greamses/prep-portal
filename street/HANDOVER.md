@@ -441,6 +441,9 @@ It is modelled long and pushed back (`z > 1.05` is divided by .6) in `skin`, `co
 - House: `cars/homeplan.js` holds the three houses without three.js, so the phone can use it; `drawPlan(put, ...)` draws the same plan on a canvas and in the PDF (`homepdf.js`). `homes.js` shows everything from one number, 0 to 1. Time counts while you are away. Saved as `keep('estate')`. The engineer's answers are `serve` in `homes.js`; the AI gets the state of the work in `as`.
 - Yachts: `Sail` has the same shape as a flight, with `boat: 1`. Saved as `keep('yachts')`.
 - Spelling: words in `shared/words.js`, one champion per real year, saved as `keep('bee')`. A child spells, a grown-up judges.
+- The spelling hall is run like a television final, in three files: `cars/beehall.js` (the building; the wall of light is a shader, `HEX`, and the stage floor mirrors the same function), `cars/beeui.js` (the graphics over the picture, classes start with `s-`) and `cars/bee.js` (what happens). `shared/words.js` also holds the origin and type of each word (`FACTS`): a new word needs both.
+- While it runs `bee.pose` says where the player is (chair, microphone, judges' table) and where the television camera stands; `beeing()` in `cars/main.js` obeys it. `SHOT` in `bee.js` lists the cameras. In a headset there is no television picture: you stand in the place itself and use the board.
+- The finalists are seven (five on weak phones: `FIELD`). The parents are two figures drawn many times (`makeCrowd`). Ninety seconds a word, no questions in the last thirty; word meanings every third round from the city round on; a spell-off when two are left after four rounds of the final. Name and look are our own, not those of any real competition.
 - `HOST.openCo(id, { k })` opens a company's page on the phone, with one thing chosen.
 - Photos in `assets/web/` were taken in the game.
 

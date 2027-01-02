@@ -112,7 +112,37 @@ manoeuvre|a skilful movement|Parking the lorry was a difficult ~.
 chrysanthemum|a garden flower with many petals|She wore a ~ in her hair.
 onomatopoeia|a word that sounds like what it means|The word buzz is an example of ~.
 `)];
-export const RIVALS = [['girl', 'Kemi', 'Sunbird Primary', .9], ['boy', 'Tobi', 'Mango Tree Primary', .82], ['girl', 'Halima', 'River Primary', .94], ['boy', 'Chuka', 'Hillside Primary', .86]];
+// where a word comes from and what kind of word it is: a speller may ask for both
+const KINDS = { n: 'Noun', v: 'Verb', a: 'Adjective', d: 'Adverb', c: 'Conjunction', m: 'Number' }, FACTS = {};
+`
+  n|Old English|friend bridge knee thumb water morning honey ladder winter Friday Wednesday neighbour business weather neighbourhood island answer
+  n|Latin|pencil doctor market circle library calendar February temperature hospital question experiment pronunciation secretary conscience independence accommodation
+  n|Greek|school machine centre elephant crocodile rhythm skeleton electricity encyclopaedia cemetery photographer pneumonia hippopotamus archaeologist catastrophe chrysanthemum onomatopoeia
+  n|French|people bottle rabbit farmer money turtle blanket scissors vegetable surprise mountain language journey village government environment parliament restaurant volunteer guarantee bureau lieutenant manoeuvre
+  n|Old English, from Latin|kitchen butter
+  n|Old Norse|window
+  n|Sanskrit, through Arabic|orange
+  n|Old French, from Germanic|garden
+  n|Nahuatl, through Spanish|chocolate
+  n|Italian|umbrella
+  n|Middle English|knowledge ceiling breakfast
+  n|English, from Latin|committee
+  n|Not known|beach monkey
+  v|Old English|laugh believe
+  v|Latin|receive exaggerate
+  a|Old English|yellow enough
+  a|Greek, through Latin|purple
+  a|French|beautiful dangerous mischievous embarrassed
+  a|Latin|different separate special necessary excellent
+  a|Italian, through French|favourite
+  d|Middle English|tomorrow
+  d|Latin|immediately definitely
+  c|English, from French|because
+  m|Old English|eight
+`.trim().split('\n').forEach(l => { const [k, from, L] = l.trim().split('|'); for (const w of L.split(' ')) FACTS[w] = { kind: KINDS[k], from }; });
+for (const L of WORDS) for (const q of L) Object.assign(q, FACTS[q.w]);
+// the finalists: who they are, how well they spell, their number, age and what they like
+export const RIVALS = [['girl', 'Kemi', 'Sunbird Primary', .9, 14, 10, 'Draws every evening'], ['boy', 'Tobi', 'Mango Tree Primary', .84, 23, 11, 'Plays the talking drum'], ['girl', 'Halima', 'River Primary', .94, 7, 10, 'Reads on the school bus'], ['boy', 'Chuka', 'Hillside Primary', .86, 31, 9, 'Keeps two tortoises'], ['girl', 'Zainab', 'Crescent Primary', .88, 52, 11, 'Wants to fly aeroplanes'], ['boy', 'Ebuka', 'Lagoon View Primary', .8, 38, 9, 'Goalkeeper of his class'], ['girl', 'Timi', 'Palm Grove Primary', .87, 60, 10, 'Sings in the choir']];
 export const ROUNDS = [['School round', 0, 3], ['City round', 1, 4], ['National final', 2, 99]];
 // the same year always brings the words in the same order
 export function order(year, r, turn = 0) { const a = [...WORDS[r]]; let s = (year * 7919 + r * 104729 + turn * 611953) % 2147483647; for (let i = a.length - 1; i > 0; i--) { s = s * 48271 % 2147483647; const j = s % (i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }

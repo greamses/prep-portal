@@ -11,6 +11,10 @@ export const clink = on(t => { for (const f of [2150, 3420, 5230]) tone(f * (.97
 export const cloth = on(t => { hiss(2400, .6, t, .26, .09); hiss(5200, .8, t + .06, .16, .04); });
 export const step = on((t, out) => { hiss(out ? 900 : 320, 1, t, .07, .16); tone(out ? 130 : 95, t, .07, .1); });
 export const chime = on(t => { [1568, 2093, 2637].forEach((f, i) => { tone(f, t + i * .13, 1.5, .05); tone(f * 2.76, t + i * .13, .5, .012); }); });
+// a hall that claps: every clap is a short burst of its own
+export const applause = on((t, k = 1, d = 3.4) => { for (let i = 0; i < 70 * k + 20; i++) { const a = Math.random() * d, g = .05 * Math.min(1, a * 3) * Math.min(1, (d - a) * .8) * (.4 + Math.random() * .6); if (g > .002) hiss(900 + Math.random() * 1500, 1.1, t + a, .045, g); } });
+// the little bell on the judges' table
+export const bell = on((t, k = 1) => { for (const [f, d, g] of [[2093, 2.2, .1], [4186 * 1.01, 1.2, .045], [6350, .6, .02]]) tone(f, t, d, g * k); hiss(5200, 1, t, .03, .05 * k); });
 export const beep = on(t => tone(1890, t, .11, .09, 'square'));
 export const paid = on(t => { tone(1318, t, .16, .08); tone(1760, t + .15, .3, .08); });
 export const print = on(t => { for (let i = 0; i < 22; i++) hiss(3100, 5, t + .4 + i * .06, .04, .09); });
