@@ -34,6 +34,12 @@ export const trumpet = on((t, g) => { throat(t, 1.25, [[0, 300], [.15, 560], [.5
 export const lowing = on((t, g) => { throat(t, 2.4, [[0, 26], [.5, 32], [1, 24]], .55 * g, [[70, 1], [130, .7], [260, .3]], .5, 1.5); });
 export const honk = on((t, g) => { for (let i = 0; i < 3 + 3 * Math.random(); i++) throat(t + i * .19 + .05 * Math.random(), .15, [[0, 380 + 60 * Math.random()], [1, 300]], .09 * g, [[620, 1], [1300, .7], [2300, .3]], .5, 3); });
 export const bray = on((t, g) => { for (let i = 0; i < 4; i++) { throat(t + i * .42, .2, [[0, 520], [1, 760]], .1 * g, [[900, 1], [1900, .6]], .35, 3); throat(t + i * .42 + .2, .18, [[0, 300], [1, 240]], .1 * g, [[600, 1], [1100, .5]], .6, 2); } });
+export const snort = on((t, g) => { for (const u of [0, .55]) { hiss(700, .8, t + u, .34, .34 * g); throat(t + u, .42, [[0, 62], [.4, 78], [1, 44]], .4 * g, [[130, 1], [290, .7], [620, .3]], .9, 1.5); } });
+export const grunts = on((t, g) => { for (let i = 0; i < 5; i++) throat(t + (i ? .75 + i * .3 : 0), i ? .22 : .8, [[0, i ? 70 : 62], [.3, i ? 92 : 104], [1, 50]], .5 * g, [[120, 1], [300, .8], [560, .35]], .85, 1.5); });
+export const gnu = on((t, g) => { for (let i = 0; i < 2; i++) throat(t + i * .6, .42, [[0, 120], [.3, 155], [1, 105]], .28 * g, [[330, 1], [720, .7], [1300, .25]], .5, 2.2); });
+export const mew = on((t, g) => { for (let i = 0; i < 3; i++) throat(t + i * .5, .16, [[0, 900], [.4, 1500], [1, 800]], .07 * g, [[1100, 1], [2300, .5]], .15, 3); });
+// a dolphin: a run of clicks, then its own whistle
+export const clicks = on((t, g) => { for (let i = 0; i < 22; i++) hiss(3800, 2.5, t + i * .028 * (1 - i * .018), .008, .1 * g); throat(t + .7, .55, [[0, 1900], [.3, 3300], [.6, 2500], [1, 3900]], .045 * g, [[2600, 1], [3600, .7]], .04, 1.2); });
 export const hissing = on((t, g) => { hiss(900, .5, t, 1.6, .3 * g); throat(t, 1.5, [[0, 34], [1, 28]], .35 * g, [[95, 1], [210, .6]], .9, 1.4); });
 export const thump = on((t, g) => { tone(150, t, .11, .55 * g, 'sine', 62, .002); hiss(900, .8, t, .045, .28 * g); hiss(240, .7, t, .09, .3 * g); });
 export const post = on((t, g) => { for (const [f, d, v] of [[412, 1.1, .13], [923, .8, .08], [1544, .5, .05], [2310, .3, .03]]) tone(f, t, d, v * g, 'sine', 0, .002); hiss(1500, .8, t, .04, .3 * g); });

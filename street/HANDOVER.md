@@ -400,7 +400,20 @@ Seven cameras, none in the bathroom. `HOST.cctv.shoot(i, canvas)` draws one pict
 
 ## The balloon at Nairobi (cars/balloon.js)
 `makeBalloon(T, AT, say)` hangs on the town as `town.balloon`, in the town's own metres. Hot air lifts it: `heat` .5 floats, `burn` adds, `vent` lets out. `windAt(y)`: low out over the plain, middle to the east, high back home; that is the only steering. `pilots()` flies whenever you have not touched the burner for 24 s; `home()` brings it back, and at the field the crew walk it in (`caught`). In `cars/main.js`: `flyUp` (pay and walk in), `aloftBy` (each frame), `#burn` and `#vent` (Space or B, X), touch Juma to go home. Children stand on a step (`A.small`).
-Binoculars: `spying`, `#zoom`, at the rail and in the basket. `WILD` is the safari list (kept as `tamarind-safari`); all six pay `PRIZE`. What is behind the wicker does not count (`A.hides`).
+Binoculars: `spying`, `#zoom`, at the rail and in the basket. `WILD` is the safari list (kept as `tamarind-safari`); all ten pay `PRIZE`. What is behind the wicker does not count (`A.hides`).
 
 ## Hands on the piano
 Fingers are three straight bones with three joints for every hand in the game (`knuckles` in boutique/pose.js, mirrored in JS as `knuckled`). Measure, do not guess: elbow level with the keys, forearm flat (under 6 degrees), wrist straight, only the fingers curve down. `music.bench` is the height of the bench; `way`, `finger`, `pianists` in cars/music.js.
+
+## First person at the instruments
+`belowShoulder` in cars/main.js turns the view so the picture ends at the bottom of the shoulder: no head, neck or shoulder. Only the guitar and the talking drum hide the head itself.
+
+## The newer animals (cars/wilder.js) and the longer zoo
+Lion, lioness, cheetah, rhino, hippo and wildebeest are described in `more()` and bred by cars/beasts.js. `fur` gives shell fur (only drawn near you), `mane` a mane of locks over a soft volume. The zoo is 134 m deep: hippos at the back left (they sink into the pool, `WADE`), cheetahs at the back right. Voices: `VOICE` in cars/main.js, sounds in park/sound.js.
+
+## Aquarium (cars/aqua.js, cars/fish.js)
+- Place `SEA` (x 166, z -6.5), road `SEAR` ("Coral Way"), stop `sea`. Ticket 4,000 from Marina at the desk, kept as `reef` (day). `seaPay`, `serveSea`, `atSea` in cars/main.js.
+- One tank `TANK` 48 x 20 x 8.7 m, a walk-through tunnel `TUN`, a 48 m wall of glass, two round jellyfish tanks. Everything under water uses one piece of shader, `WATER` (light, ripples, colour lost with distance); `uAt` is the middle of the building.
+- `REEF` holds the small fish (outline, fins, pattern), `BIG` dolphin, turtle and manta ray. `n: [full, phone]` is how many. The swimming itself is in the vertex shader, the steering in `sealife().tick`; `room()` is the distance to the nearest glass, rock or tunnel, and noses are clamped inside.
+- A dolphin comes to whoever stands at the glass (`hello`). Touch a creature for its name and a fact (`pick`).
+- The reef and the animals are made when you come within 260 m and drawn only when you are inside or at the door.

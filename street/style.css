@@ -377,3 +377,5 @@ img.wide { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 
 #dim { position: fixed; inset: 0; z-index: 5; background: #000; opacity: 0; pointer-events: none; transition: opacity .28s; } #dim.on { opacity: 1; }
 body.gloved #how { bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 184px); }
 #skill.far { opacity: calc(var(--o, 1) * .55); } @media (orientation: portrait) { body:has(#kick:not([hidden])) #how { bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 176px); } }
+
+.lowkeys #tuner { top: auto !important; bottom: calc(max(1.1rem, env(safe-area-inset-bottom)) + 4px); }
