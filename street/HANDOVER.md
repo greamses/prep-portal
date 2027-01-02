@@ -397,3 +397,10 @@ With a robot the shopping waits at the front door. It opens the door, carries th
 
 ## Cameras (home/cctv.js, app `cctv`)
 Seven cameras, none in the bathroom. `HOST.cctv.shoot(i, canvas)` draws one picture, also when you are away from home. The list below the pictures is `H.log` in `home/smart.js`.
+
+## The balloon at Nairobi (cars/balloon.js)
+`makeBalloon(T, AT, say)` hangs on the town as `town.balloon`, in the town's own metres. Hot air lifts it: `heat` .5 floats, `burn` adds, `vent` lets out. `windAt(y)`: low out over the plain, middle to the east, high back home; that is the only steering. `pilots()` flies whenever you have not touched the burner for 24 s; `home()` brings it back, and at the field the crew walk it in (`caught`). In `cars/main.js`: `flyUp` (pay and walk in), `aloftBy` (each frame), `#burn` and `#vent` (Space or B, X), touch Juma to go home. Children stand on a step (`A.small`).
+Binoculars: `spying`, `#zoom`, at the rail and in the basket. `WILD` is the safari list (kept as `tamarind-safari`); all six pay `PRIZE`. What is behind the wicker does not count (`A.hides`).
+
+## Hands on the piano
+Fingers are three straight bones with three joints for every hand in the game (`knuckles` in boutique/pose.js, mirrored in JS as `knuckled`). Measure, do not guess: elbow level with the keys, forearm flat (under 6 degrees), wrist straight, only the fingers curve down. `music.bench` is the height of the bench; `way`, `finger`, `pianists` in cars/music.js.

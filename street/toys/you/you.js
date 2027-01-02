@@ -1,6 +1,6 @@
 // You, on this street: a whole dressed person, seen through your own eyes or from outside. Every building uses this file.
 import * as THREE from 'three';
-import { fingersAt, POSE, STANCE, bendy, walk, legTo, handAt, beat } from '../../boutique/pose.js';
+import { fingersAt, fingersOf, POSE, STANCE, bendy, walk, legTo, handAt, beat } from '../../boutique/pose.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, round = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 /* ---------- who ---------- */
@@ -21,7 +21,7 @@ async function person(who, lite) {
   { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(skin.image, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; tone = `rgb(${d[0]},${d[1]},${d[2]})`; }
   const T = t => y => { const q = clamp(y / h.H, 0, 1) * 80, i = Math.min(79, Math.floor(q)); return lerp(t[i], t[i + 1], q - i); }, Y = f => f * h.H, B = { H: h.H, Y, hipY: h.hip, capY: h.cap, man: h.man, ax: T(h.ax), az: T(h.az), lz: T(h.lz) };
   bendy(group); // where the fingers begin, so that they can close
-  { const p = group.children[0].geometry.attributes.position, a = group.children[0].geometry.attributes.aArm; let low = 9, x = 0, c = 0; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9) low = Math.min(low, p.getY(i)); const L = .058 * B.H, y0 = low + L; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9 && p.getX(i) > 0 && Math.abs(p.getY(i) - y0) < .012) { x += p.getX(i); c++; } POSE.uFist.value.set(x / c, y0, fingersAt(p, a, y0) - x / c, L); POSE.uHead.value.x = B.Y(.868); POSE.uHead.value.y = h.neck; }
+  { const p = group.children[0].geometry.attributes.position, a = group.children[0].geometry.attributes.aArm; let low = 9, x = 0, c = 0; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9) low = Math.min(low, p.getY(i)); const L = .058 * B.H, y0 = low + L; for (let i = 0; i < p.count; i++) if (a.getX(i) > .9 && p.getX(i) > 0 && Math.abs(p.getY(i) - y0) < .012) { x += p.getX(i); c++; } POSE.uFist.value.set(x / c, y0, fingersAt(p, a, y0) - x / c, L); fingersOf(POSE, p, a, low); POSE.uHead.value.x = B.Y(.868); POSE.uHead.value.y = h.neck; }
   return { group, B, sole: h.sole, eye: B.H * .935, tone, hand: V(B.ax(B.Y(.47)) + .03, B.Y(.475), .07) };
 }
 
