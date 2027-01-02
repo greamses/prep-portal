@@ -446,3 +446,6 @@ It is modelled long and pushed back (`z > 1.05` is divided by .6) in `skin`, `co
 
 ## Touching things in the house
 `find` in `home/main.js` gives back the thing that was touched with its distance in `d`. What it is, is in `what`. Test touches with real pointer events on the canvas, not by calling `act`: a name clash there once left the whole bathroom dead.
+
+## The Boutique app (shared/orders.js, `wearPage`)
+Women, Men and Children in one app, each rail with its own bag; it is on the phone from the start (`co:wear`). Inner wear (`slot: 'under'`) is sold there only when `GROWN` is true and the player is not a child. At home it goes into the drawer (`HOST.closet.drawer`, saved as `drawer-<who>`), not on the rail.
