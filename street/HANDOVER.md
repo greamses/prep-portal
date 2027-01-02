@@ -385,3 +385,15 @@ The Save button in the ring calls `HOST.save()`: place, position, hour, clothes,
 - `HIT` is the moment the foot meets the ball, `LEG` its way there and through. `SKILLS`: step-overs, roulette, flick, drag back, elastico; while one lasts the ball follows the foot (`pitch.lead`), then `pitch.loose`.
 - `#skill`: tap roulette, slide left/right step-over, there and back elastico, up flick, down drag back. Key Z with A D C S Shift. Skills queue up as combos.
 - Drills `skill` and `aim` (rings in the goal) start through the coach (`pitch.train`). Anything said outside `tick` goes to `pitch.later`.
+
+## One thing after the other (home/ritual.js)
+Nothing in the house changes by itself. One touch starts a row of steps that you see: walk to the mirror, shoes off one at a time, each old thing off, each new thing on, and then to bed or into the bath. `makeRitual` runs generator steps (`go`, `face`, `for`, `until`, `now`). Pushing the stick for half a second stops it at once. The shoes stand where you took them off and the day clothes lie folded (`makePile`) until you get dressed. Children are never undressed: their clothes change directly. Men swim in shorts and a vest. The toilet does not flush by itself and the bath does not drain by itself.
+
+## Shopping from the phone (shared/orders.js)
+`SELLS` are the shops with their own web page. An order has legs: 0 to the shop, 1 packing, 2 on the way home, 3 at the door. `by` is a driver (free) or `drone` (1,500). When you can see the car it really drives (`HOST.errand` in `cars/main.js`); when you cannot, only the clock runs. An order waits at most 180 seconds for a car in sight, then it goes on. Orders are kept (`tamarind-orders`) and go on after a reload.
+
+## The robot takes it in (home/robot.js, job `parcels`)
+With a robot the shopping waits at the front door. It opens the door, carries the bag upstairs and hangs each thing; toys go on the top shelf. Without one the shopping lies on the bench in the dressing room.
+
+## Cameras (home/cctv.js, app `cctv`)
+Seven cameras, none in the bathroom. `HOST.cctv.shoot(i, canvas)` draws one picture, also when you are away from home. The list below the pictures is `H.log` in `home/smart.js`.

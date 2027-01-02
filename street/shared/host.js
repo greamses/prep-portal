@@ -17,7 +17,7 @@ import { SKY } from '../park/things.js';
 import { music } from './music.js';
 import { Film } from './film.js';
 import { Air } from './air.js';
-import { wait, waiting, card } from './hud.js'; import { watch, tick, loaded, opening, job } from './wait.js';
+import { parcels } from './shopping.js'; import { wait, waiting, card } from './hud.js'; import { watch, tick, loaded, opening, job } from './wait.js';
 const SKYROOT = SKY.root, canvas = document.getElementById('shop'), CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const SHARP = Math.min(devicePixelRatio, LITE ? 1.25 : PHONE ? 1.5 : 2), SOFT = Math.min(SHARP, PHONE || LITE ? .8 : 1); R.setPixelRatio(SHARP); R.toneMapping = THREE.NeutralToneMapping; R.shadowMap.enabled = !LITE; R.shadowMap.type = THREE.PCFSoftShadowMap; R.shadowMap.autoUpdate = false; R.xr.enabled = true; R.xr.setFramebufferScaleFactor(LITE ? .9 : 1); usePainter(R);
@@ -37,7 +37,7 @@ let last = 0, late = 0, seen = 0, tries = 0; const ease = () => { const n = perf
 // a phone that runs out of room for pictures starts again, lighter
 canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); lighter('room'); wait('the street again'); try { const [n, at] = JSON.parse(sessionStorage.getItem('again') || '[0,0]') || [0, 0], k = Date.now() - at > 12e4 ? 0 : n; if (k < 3) { sessionStorage.setItem('again', JSON.stringify([k + 1, Date.now()])); setTimeout(() => location.reload(), 900); } } catch {} });
 export const HOST = {
-  card, tick, job, need: k => PHONE ? asked[k] /* a headset builds everything at once: a waiting picture cannot be shown inside it */ : Promise.resolve(), ready: (s, c) => film.ready(s, c),
+  card, tick, job, R, parcel: (...a) => parcels.pack(...a), fetch: k => { if (asks[k] && !(HOST.shops[k] && HOST.shops[k].ready)) asks[k](); }, need: k => PHONE ? asked[k] /* a headset builds everything at once: a waiting picture cannot be shown inside it */ : Promise.resolve(), ready: (s, c) => film.ready(s, c),
   // walking faster: the stick pushed all the way, a long slide, or Shift
   hurry: 0, pace(dt, slide = 0) { const S = HOST.stick, K = HOST.keys, far = v => Math.min(1, Math.max(0, v)), on = K.ShiftLeft || K.ShiftRight ? 1 : Math.max(S.on ? far((Math.hypot(S.x, S.y) - .7) / .28) : 0, far((slide - .8) / .6)) /* a little is a stroll, all the way is a fast walk */; HOST.hurry += (on - HOST.hurry) * (1 - Math.exp(-dt * (on > HOST.hurry ? 2.6 : 4))); if (HOST.hurry < .01) HOST.hurry = 0; return 1 + .75 * HOST.hurry; },
   now: 'boutique', shops: {}, keys: {}, ptr: new Map(), stick: { on: false, x: 0, y: 0, id: null }, src: [], person: null, opened: new Promise(r => { up = r; }), begin: () => up(),
