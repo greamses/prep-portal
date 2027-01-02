@@ -424,3 +424,9 @@ The round menu, under Screen, has a record button. It copies the drawn picture (
 
 ## The lion's face
 It is modelled long and pushed back (`z > 1.05` is divided by .6) in `skin`, `coat` and `bald` in cars/wilder.js. Change all three together, with `eye` and the whiskers.
+
+## Sleeping, the Guide app, The Square
+- `home/sleep.js`: seven ways to lie (`P`), changed every 5 to 8 seconds while asleep (`Sleeper`). `underBody` is the soft shadow on the sheet. Children lie lower (`you.B.H < 1.5` in `home/main.js`).
+- `shared/help.js`, the Guide: `HOW` holds every topic: name, words that find it, what to do, and the buttons to press in order (`@cab` is an app on the phone). Add a line there for every new thing in the game. The AI answers only from that list and ends with `[key]`; when it cannot be reached the words are matched instead. `teach(path, HOST)` rings the real button.
+- `shared/square.js`, The Square: real people, through `utils/live` (Firebase Realtime Database, room `live/street/square`). Messages are `m…` keys of the room's state, the last 60 are kept. `clean()` takes out links, addresses, numbers and bad words, both when sending and when showing. Three reports hide a message for everybody. It opens only on the site for somebody who is signed in. Free plan of Firebase: 100 people at once.
+- `cars/squad.js` borrows the bending code of `boutique/pose.js` but declares the joints itself: a new uniform there must be declared and set here as well, or nobody is drawn in the stadium and on the campus.
